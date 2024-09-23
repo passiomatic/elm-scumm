@@ -1,0 +1,10 @@
+{
+    "targets": {
+        "Adventure": {
+            "inputs": [
+                "src/Main.elm"
+            ],
+            "output": "build/main.js"
+        }
+    }
+}

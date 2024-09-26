@@ -9,7 +9,9 @@ import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (onClick)
 import NarrativeEngine.Core.Rules as Rules
-import NarrativeEngine.Core.WorldModel as WorldModel
+import NarrativeEngine.Core.WorldModel as WorldModel exposing (WorldModel)
+import NarrativeEngine.Syntax.EntityParser as EntityParser
+import World
 
 
 
@@ -31,84 +33,6 @@ components in this same way if desired.
 -}
 type alias MyEntity =
     WorldModel.NarrativeComponent (DescriptionComponent {})
-
-
-{-| Our concrete world model using our custom entities.
--}
-type alias MyWorldModel =
-    Dict String MyEntity
-
-
-{-| A handy entity builder.
--}
-entity : WorldModel.ID -> String -> String -> ( String, MyEntity )
-entity id name description =
-    ( id
-    , { name = name
-      , description = description
-      , tags = WorldModel.emptyTags
-      , stats = WorldModel.emptyStats
-      , links = WorldModel.emptyLinks
-      }
-    )
-
-
-{-| Populating the world model with all of our entities and their starting
-properties. I am capitalizing entity IDs just as a convention, it isn't required.
-Also note that we are using characters/items/locations because it is convenient for
-this example, but there is nothing requiring us to use those entity types.
-
-Note that the world model is stateful and needs to be stored in the model.
-
--}
-initialWorldModel : MyWorldModel
-initialWorldModel =
-    Dict.fromList
-        [ -- locations
-          entity "CAVE"
-            "Dark cavern"
-            "Caves are dark and scary, and habitats for two things: goblins and bags of gold."
-            |> WorldModel.tag "location"
-            |> WorldModel.tag "dark"
-        , entity "CAVE_ENTRANCE"
-            "Entrance to a cave"
-            "This seems like a relatively safe place to be."
-            |> WorldModel.tag "location"
-
-        -- characters
-        , entity "PLAYER"
-            "Yourself"
-            "You are a mostly fearless explorer in search of gold."
-            |> WorldModel.stat "fear" 1
-            |> WorldModel.stat "bagsOfGoldCollected" 0
-            |> WorldModel.link "location" "CAVE_ENTRANCE"
-        , entity "GOBLIN"
-            "Sleepy goblin"
-            "Big, green, ugly, and can't seem to keep his eyes open."
-            |> WorldModel.tag "character"
-            |> WorldModel.tag "sleeping"
-            |> WorldModel.link "location" "CAVE"
-
-        -- items
-        , entity "LIGHTER"
-            "Pocket lighter"
-            "You don't smoke, but it's useful to have a lighter on hand, though it's not much of a light source."
-            |> WorldModel.tag "item"
-            |> WorldModel.stat "illumination" 2
-            |> WorldModel.stat "fuel" 10
-            |> WorldModel.link "location" "PLAYER"
-        , entity "TORCH"
-            "Torch"
-            "This is the go-to illumination solution for adventurers."
-            |> WorldModel.tag "item"
-            |> WorldModel.stat "illumination" 0
-            |> WorldModel.link "location" "CAVE_ENTRANCE"
-        , entity "BAG_OF_GOLD"
-            "Bag of gold"
-            "This is what makes it all worthwhile."
-            |> WorldModel.tag "item"
-            |> WorldModel.link "location" "CAVE"
-        ]
 
 
 
@@ -252,7 +176,7 @@ rules =
             "moving around"
             { trigger = Rules.EntityTrigger <| WorldModel.MatchAny [ WorldModel.HasTag "location" ]
             , conditions = []
-            , changes = [ WorldModel.Update "PLAYER" [ WorldModel.SetLink "location"  (WorldModel.SpecificLinkTarget "$")  ] ]
+            , changes = [ WorldModel.Update "PLAYER" [ WorldModel.SetLink "location" (WorldModel.SpecificLinkTarget "$") ] ]
             , narrative = "You go explore over there."
             }
 
@@ -290,7 +214,7 @@ rules =
             { trigger = Rules.EntityTrigger <| WorldModel.MatchAny [ WorldModel.HasTag "location", WorldModel.HasTag "dark" ]
             , conditions =
                 [ WorldModel.MatchAny
-                    [ WorldModel.HasStat "illumination" GT (WorldModel.SpecificStat 5) 
+                    [ WorldModel.HasStat "illumination" GT (WorldModel.SpecificStat 5)
                     , WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match "PLAYER" []))
                     ]
                 ]
@@ -304,14 +228,21 @@ rules =
 In this simple example, the only other state we have is our story text.
 -}
 type alias Model =
-    { worldModel : MyWorldModel
+    { worldModel : EntityParser.ParsedWorldModel (DescriptionComponent {})
     , story : String
     }
 
 
+
+-- TODO
+-- type Model a =
+--     Loading
+--     | Playing { worldModel : WorldModel a, story : String }
+
+
 initialModel : Model
 initialModel =
-    { worldModel = initialWorldModel
+    { worldModel = World.world
     , story = "You are a (mostly) brave adventurer, searching the lands for bags of gold.  You have climbed this mountain and arrived at the mouth of a cave."
     }
 
@@ -327,14 +258,14 @@ type Msg
 -- a couple of helpers to lookup name/description info from an entity ID
 
 
-getDescription : WorldModel.ID -> MyWorldModel -> String
+getDescription : WorldModel.ID -> WorldModel (DescriptionComponent {}) -> String
 getDescription entityID worldModel_ =
     Dict.get entityID worldModel_
         |> Maybe.map .description
         |> Maybe.withDefault ("ERROR can't find description for " ++ entityID)
 
 
-getName : WorldModel.ID -> MyWorldModel -> String
+getName : WorldModel.ID -> WorldModel (DescriptionComponent {}) -> String
 getName entityID worldModel_ =
     Dict.get entityID worldModel_
         |> Maybe.map .name
@@ -349,55 +280,70 @@ update : Msg -> Model -> Model
 update msg model =
     case msg of
         InteractWith entityID ->
-            case Rules.findMatchingRule entityID rules model.worldModel of
-                Just ( ruleID, { changes, narrative } ) ->
-                    -- we could change something else in the model based on the
-                    -- matched RuleID, but in this case we just log it to help with
-                    -- debuggin
-                    let
-                        debug =
-                            Debug.log "Matched rule: " ruleID
-                    in
-                    { model
-                        | worldModel = WorldModel.applyChanges changes entityID model.worldModel
-                        , story = narrative
-                    }
+            case model.worldModel of
+                Ok worldModel ->
+                    case Rules.findMatchingRule entityID rules worldModel of
+                        Just ( ruleID, { changes, narrative } ) ->
+                            -- we could change something else in the model based on the
+                            -- matched RuleID, but in this case we just log it to help with
+                            -- debuggin
+                            let
+                                debug =
+                                    Debug.log "Matched rule: " ruleID
+                            in
+                            { model
+                              -- Make a Result again
+                                | worldModel = Ok <| WorldModel.applyChanges changes entityID worldModel
+                                , story = narrative
+                            }
 
-                Nothing ->
-                    -- no rule matched, so lets just show the description of the
-                    -- entity that the player interacted with
-                    { model | story = getDescription entityID model.worldModel }
+                        Nothing ->
+                            -- no rule matched, so lets just show the description of the
+                            -- entity that the player interacted with
+                            { model | story = getDescription entityID worldModel }
+
+                Err _ ->
+                    model
+
+
+view model =
+    case model.worldModel of
+        Ok world ->
+            playingView model.story world
+
+        Err _ ->
+            div [] [ text "Error loading entities/rules" ]
 
 
 {-| You can build your view how ever you want, querying the world model as needed.
 Here we just build a very simple example.
 -}
-view : Model -> Html Msg
-view model =
+playingView : String -> WorldModel (DescriptionComponent {}) -> Html Msg
+playingView story worldModel =
     let
         -- we can get links and stats directly
         currentLocation =
-            WorldModel.getLink "PLAYER" "location" model.worldModel
+            WorldModel.getLink "PLAYER" "location" worldModel
                 |> Maybe.withDefault "ERROR"
 
         fearLevel =
-            WorldModel.getStat "PLAYER" "fear" model.worldModel
+            WorldModel.getStat "PLAYER" "fear" worldModel
                 |> Maybe.map String.fromInt
                 |> Maybe.withDefault "ERROR can't find PLAYER's fear stat"
 
         -- we can query the world model as needed
         inventory =
-            WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "item", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match "PLAYER" [])) ]) model.worldModel
+            WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "item", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match "PLAYER" [])) ]) worldModel
 
         locations =
-            WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "location" ]) model.worldModel
+            WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "location" ]) worldModel
                 |> List.filter (\( locationID, _ ) -> locationID /= currentLocation)
 
         items =
-            WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "item", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match currentLocation [])) ]) model.worldModel
+            WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "item", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match currentLocation [])) ]) worldModel
 
         characters =
-            WorldModel.query( WorldModel.MatchAny [ WorldModel.HasTag "character", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match currentLocation [])) ]) model.worldModel
+            WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "character", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match currentLocation [])) ]) worldModel
 
         -- we can also assert against the world model
         isQuestComplete =
@@ -406,8 +352,8 @@ view model =
         -- WorldModel.HasStat "bagsOfGoldCollected" GT 0
     in
     div [ style "width" "70%", style "margin" "auto" ]
-        [ h1 [] [ text <| "You are currently located in the " ++ getName currentLocation model.worldModel ]
-        , h2 [] [ text <| getDescription currentLocation model.worldModel ]
+        [ h1 [] [ text <| "You are currently located in the " ++ getName currentLocation worldModel ]
+        , h2 [] [ text <| getDescription currentLocation worldModel ]
         , h3 [] [ text <| "Fear level: " ++ fearLevel ]
         , div [ style "display" "flex" ]
             [ div [ style "flex" "0 0 auto" ]
@@ -421,7 +367,7 @@ view model =
                 , div [] <| List.map entityView locations
                 ]
             , div [ style "flex" "1 1 auto", style "font-size" "2em", style "padding" "0 2em" ]
-                [ em [] [ text model.story ]
+                [ em [] [ text story ]
                 , if isQuestComplete then
                     p [] [ strong [] [ text "Congratulations, you win!" ] ]
 

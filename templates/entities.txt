@@ -1,0 +1,13 @@
+module World exposing (world)
+
+import NarrativeEngine.Syntax.EntityParser as EntityParser
+import NarrativeEngine.Syntax.RuleParser as RuleParser
+import Utils
+
+world =
+    EntityParser.parseMany Utils.makeEntity
+        [                  
+        {% for id, content in entities.items() -%}    
+            ("{{id}}{% for prop in content.props %}{{prop}}{% endfor %}", { name="{{content.name}}", description="""{{content.description | join (" ")}}""" }){% if not loop.last %},{% endif %}
+        {% endfor -%}
+        ]

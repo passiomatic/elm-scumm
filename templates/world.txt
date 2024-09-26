@@ -1,5 +1,6 @@
-module World exposing (world)
+module World exposing (world, rules)
 
+import Dict
 import NarrativeEngine.Syntax.EntityParser as EntityParser
 import NarrativeEngine.Syntax.RuleParser as RuleParser
 import Utils
@@ -11,3 +12,16 @@ world =
             ("{{id}}{% for prop in content.props %}{{prop}}{% endfor %}", { name="{{content.name}}", description="""{{content.description | join (" ")}}""" }){% if not loop.last %},{% endif %}
         {% endfor -%}
         ]
+
+rules =
+    RuleParser.parseRules 
+        Utils.makeRule
+        (Dict.fromList        
+            [                  
+            {% for id, content in rules.items() -%}    
+                ("{{id}}", ("""
+{{ content.props | join ("\n") }}
+""", { narrative="""{{content.narrative | join (" ")}}""" })){% if not loop.last %},{% endif %}
+            {% endfor -%}
+            ]
+        )

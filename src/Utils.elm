@@ -1,5 +1,6 @@
 module Utils exposing (..)
 
+import NarrativeEngine.Core.Rules as Rules
 import NarrativeEngine.Core.WorldModel as WorldModel
 
 
@@ -9,18 +10,34 @@ type alias DescriptionComponent a =
     { a | name : String, description : String }
 
 
-{-| Our concrete entity, complete with our custom component (you could add additional
-components in this same way if desired.
+{-| Concrete game entity, complete with our custom component.
 -}
-type alias MyEntity =
+type alias GameEntity =
     WorldModel.NarrativeComponent (DescriptionComponent {})
 
 
-makeEntity : DescriptionComponent {} -> WorldModel.NarrativeComponent {} -> MyEntity
+{-| Concrete game rule, complete with custom fields.
+-}
+type alias GameRule =
+    Rules.Rule
+        { narrative : String
+        }
+
+
+makeEntity : DescriptionComponent {} -> WorldModel.NarrativeComponent {} -> GameEntity
 makeEntity props component =
     { name = props.name
     , description = props.description
     , tags = component.tags
     , stats = component.stats
     , links = component.links
+    }
+
+
+makeRule : { narrative : String } -> Rules.Rule {} -> GameRule
+makeRule props rule =
+    { narrative = props.narrative
+    , trigger = rule.trigger
+    , conditions = rule.conditions
+    , changes = rule.changes
     }

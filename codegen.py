@@ -5,8 +5,9 @@ from marko.block import Heading, Paragraph
 from jinja2 import Environment, FileSystemLoader
 
 env = Environment(loader=FileSystemLoader(searchpath=os.getcwd()))
-template = env.get_template('./templates/entities.txt')
+template = env.get_template('./templates/world.txt')
 
+RULE_PREFIXES = ('ON:', 'IF:', 'DO:', 'on:', 'if:', 'do:')
 HEADING_LEVELS = [1, 2]
 INPUT_DIR = Path('./game')
 OUTPUT_DIR = Path('./src')
@@ -44,12 +45,42 @@ def parse_entries_markdown(text):
     return entities
 
 
+def parse_rules_markdown(text):
+    parsed = marko.parse(text)
+
+    rules = {}
+    current_rule_id = None
+
+    for element in parsed.children:
+        if isinstance(element, Heading) and (element.level in HEADING_LEVELS):
+            current_rule_id = element.children[0].children
+            rules[current_rule_id] = {'props': [],
+                                      'narrative': []}
+        elif current_rule_id:
+            if isinstance(element, Paragraph):
+                for child in element.children:
+                    text = child.children
+                    if text.startswith(RULE_PREFIXES):
+                        rules[current_rule_id]['props'].append(text)
+                    else:
+                        if text.strip():
+                            rules[current_rule_id]['narrative'].append(
+                                text.strip())
+
+    return rules
+
+
 if __name__ == "__main__":
+    entities = rules = []
     with open(INPUT_DIR.joinpath('Entities.md'), encoding='utf-8') as f:
-        parsed_entities = parse_entries_markdown(f.read())
-        entities = template.render(entities=parsed_entities)
-        print(entities)
-        output_path = OUTPUT_DIR.joinpath('World.elm')
-        with open(output_path, 'w', encoding='utf-8') as f:
-            f.write(entities)
-            print(f"Written {output_path} file.")
+        entities = parse_entries_markdown(f.read())
+
+    with open(INPUT_DIR.joinpath('Rules.md'), encoding='utf-8') as f:
+        rules = parse_rules_markdown(f.read())
+
+    world_source = template.render(entities=entities, rules=rules)
+    output_path = OUTPUT_DIR.joinpath('World.elm')
+    with open(output_path, 'w', encoding='utf-8') as f:
+        f.write(world_source)
+        print(f"Written {len(entities)} entities and {
+              len(rules)} rules into {output_path} file.")

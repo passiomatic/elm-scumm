@@ -11,6 +11,7 @@ import Html.Events exposing (onClick)
 import NarrativeEngine.Core.Rules as Rules
 import NarrativeEngine.Core.WorldModel as WorldModel exposing (WorldModel)
 import NarrativeEngine.Syntax.EntityParser as EntityParser
+import NarrativeEngine.Syntax.RuleParser as RuleParser
 import World
 
 
@@ -229,6 +230,7 @@ In this simple example, the only other state we have is our story text.
 -}
 type alias Model =
     { worldModel : EntityParser.ParsedWorldModel (DescriptionComponent {})
+    , rules: RuleParser.ParsedRules { narrative : String }
     , story : String
     }
 
@@ -243,6 +245,7 @@ type alias Model =
 initialModel : Model
 initialModel =
     { worldModel = World.world
+    , rules = World.rules
     , story = "You are a (mostly) brave adventurer, searching the lands for bags of gold.  You have climbed this mountain and arrived at the mouth of a cave."
     }
 

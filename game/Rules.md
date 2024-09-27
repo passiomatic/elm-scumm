@@ -19,6 +19,13 @@ DO: $.location=PLAYER
 
 That might be useful. You take it with you.
 
+## Items that cannot picked up
+ON: *.item.!can_pickup
+IF: 
+DO:
+
+I cannot pick that up.
+
 ## Moving around
 ON: *.location
 IF:

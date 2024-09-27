@@ -21,6 +21,7 @@ Caves are dark and scary, and habitats for two things: goblins and bags of gold.
 
 ## BAG_OF_GOLD: Bag of gold
 .item
+.can_pickup
 .location=CAVE
 
 This is what makes it all worthwhile.
@@ -28,6 +29,7 @@ This is what makes it all worthwhile.
 
 ## TORCH: Torch
 .item
+.can_pickup
 .illumination=0
 .location=CAVE_ENTRANCE
 
@@ -36,6 +38,7 @@ This is the go-to illumination solution for adventurers.
 
 ## LIGHTER: Pocket lighter
 .item
+.can_pickup
 .illumination=2
 .fuel=10
 .location=PLAYER

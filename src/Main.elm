@@ -8,6 +8,7 @@ import Html.Events as E exposing (onClick)
 import NarrativeEngine.Core.Rules as Rules
 import NarrativeEngine.Core.WorldModel as WorldModel exposing (WorldModel)
 import NarrativeEngine.Syntax.EntityParser as EntityParser
+import NarrativeEngine.Syntax.Helpers as Helpers
 import World
 
 
@@ -124,8 +125,8 @@ view model =
         Ok world ->
             playingView model.story model.verb world
 
-        Err _ ->
-            div [] [ text "Error loading entities/rules" ]
+        Err parseErrors ->
+            Helpers.parseErrorsView parseErrors
 
 
 {-| You can build your view how ever you want, querying the world model as needed.
@@ -164,25 +165,19 @@ playingView story verb worldModel =
 
         -- WorldModel.HasStat "bagsOfGoldCollected" GT 0
     in
-    div [ A.class "location"]
-        [ h1 [] [ text <| "You are currently located in the " ++ getName currentLocation worldModel ]
+    div [ A.class "" ]
+        [ h1 [] [ text <| "" ++ getName currentLocation worldModel ]
         , p [] [ text <| getDescription currentLocation worldModel ]
-        , H.div [ A.style "position" "relative" ] [
-            img [ A.class "location__artwork", A.src (locationArtworkUrl currentLocation), A.alt ""] []
+        , H.div [ A.class "location" ]
+            [ H.div [ A.class "location__notice" ]
+                [ text story ]
+            , img [ A.class "location__artwork", A.src (locationArtworkUrl currentLocation), A.alt "" ] []
             , stripView verb inventory
-        ]
-        -- , div [ style "flex" "1 1 auto", style "font-size" "2em", style "padding" "0 2em" ]
-        --     [ em [] [ text story ]
-        --     , if isQuestComplete then
-        --         p [] [ strong [] [ text "Congratulations, you win!" ] ]
-
-        --       else
-        --         -- render nothing
-        --         text "-"
-        --     ]
+            ]
         , div []
             [ div [ style "flex" "0 0 auto" ]
                 [ h3 [] [ text <| "Fear level: " ++ fearLevel ]
+
                 -- , h3 [] [ text "You have:" ]
                 -- , div [] <| List.map entityView inventory
                 , h3 [] [ text "You see the following items:" ]
@@ -197,7 +192,7 @@ playingView story verb worldModel =
 
 
 locationArtworkUrl location =
-    Debug.log "URL" ("art/" ++ String.toLower location ++ ".jpg")
+    "art/" ++ String.toLower location ++ ".jpg"
 
 
 verbs =
@@ -212,35 +207,40 @@ stripView verb inventory =
     H.div
         [ A.class "strip"
         ]
-        (List.concat [
-            verbsView verb
-            , invertoryView inventory
-        ])
+        (List.concat
+            [ verbsView verb
+            , inventoryView inventory
+            ]
+        )
+
 
 verbsView current =
     List.map
         (\( tagger, icon, label ) ->
             H.button
                 [ A.type_ "button"
-                , A.class "strip__verb"
+                , A.classList
+                    [ ( "strip__verb", True )
+                    , ( "current", tagger == current )
+                    ]
                 , onClick <| VerbClicked tagger
                 ]
                 [ H.img [ A.src ("art/ui/" ++ icon), A.width 80, A.height 80, A.alt "" ] [], text label ]
         )
         verbs
 
-invertoryView inventory = 
+
+inventoryView inventory =
     List.map
-        (\(  ( id, item ) ) ->
+        (\( id, item ) ->
             H.button
                 [ A.type_ "button"
                 , A.class "strip__item"
                 , E.onClick <| InteractWith id
                 ]
-                [ text item.name  ]
+                [ text item.name ]
         )
         inventory
-
 
 
 {-| This simply uses our name/descriptions component to show the name of the entity.

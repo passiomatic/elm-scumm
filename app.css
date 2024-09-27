@@ -10,6 +10,10 @@ body {
 
 /* Location */
 
+.location {
+    position: relative;
+}
+
 .location__artwork {
     width: 100%;
     height: auto;

@@ -26,6 +26,19 @@ DO:
 
 I cannot pick that up.
 
+# Observe unlit torch
+ON: TORCH.location=PLAYER.illumination=0
+
+A perfectly useful torch, except for the fact that is unlit.
+
+# Light the torch
+
+ON: LIGHTER.location=PLAYER.fuel>0
+IF: TORCH.location=PLAYER.illumination=0
+DO: TORCH.illumination=7.LIGHTER=fuel-1.PLAYER=fear-1
+
+Brilliant! You have a bright torch now, fear no more!
+
 ## Moving around
 ON: *.location
 IF:

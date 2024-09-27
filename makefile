@@ -3,7 +3,10 @@ all: run
 run:
 	elm reactor
 
-build:
+clean: 
+	rm -r build/
+
+build: clean
 	elm make src/Main.elm
 
 build-opt:
@@ -11,3 +14,6 @@ build-opt:
 
 codegen:
 	python3 codegen.py
+
+dev:
+	npx elm-watch hot

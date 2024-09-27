@@ -1,0 +1,58 @@
+html,
+body {
+    height: 100%;
+}
+
+body {
+    font: normal 120%/1.7rem sans-serif;
+    display: flex;
+}
+
+/* Location */
+
+.location__artwork {
+    width: 100%;
+    height: auto;
+}
+
+/* HUD STRIP */
+
+.strip {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    right: 0;
+    z-index: 1;
+
+    display: flex;
+    justify-content: center;
+    font-size: .875rem;
+}
+
+.strip__verb {
+    padding: .5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .25rem;
+    border: 2px solid #666;
+    background: #444;
+    color: #ddd;
+}
+
+.strip__verb.current {
+    border: 2px solid brown;
+}
+
+.strip__item {
+    padding: .5rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .25rem;
+    border: 2px solid #666;
+    background: #444;
+    color: #ddd;
+}

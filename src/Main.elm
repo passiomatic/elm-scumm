@@ -241,7 +241,7 @@ playingView story verb worldModel debugState =
                 , div [] <| List.map entityView locations
                 ]
             ]
-        , Debug.debugBar DebugSeachWorldModel worldModel debugState
+        , H.div [ A.class "narrative-debug-bar"] [ Debug.debugBar DebugSeachWorldModel worldModel debugState ]
         ]
 
 

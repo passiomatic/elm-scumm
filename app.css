@@ -5,7 +5,7 @@ body {
 
 body {
     font: normal 120%/1.7rem sans-serif;
-    display: flex;
+    /* display: flex; */
 }
 
 /* Location */
@@ -59,4 +59,17 @@ body {
     border: 2px solid #666;
     background: #444;
     color: #ddd;
+}
+
+/* Debug */ 
+
+.narrative-debug-bar > div {
+    margin: 0 1rem 1rem 1rem;
+    border-radius: .5rem;
+    padding: .75rem;
+    /* background: #555; */
+}
+
+.narrative-debug-bar ul {
+    margin: .5rem 0 0 0;
 }

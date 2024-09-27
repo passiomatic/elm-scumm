@@ -6,7 +6,8 @@ import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
 import Html.Events as E exposing (onClick)
 import NarrativeEngine.Core.Rules as Rules
-import NarrativeEngine.Core.WorldModel as WorldModel exposing (WorldModel)
+import NarrativeEngine.Core.WorldModel as WorldModel exposing (ChangeEntity(..), ChangeWorld(..), WorldModel)
+import NarrativeEngine.Debug as Debug
 import NarrativeEngine.Syntax.EntityParser as EntityParser
 import NarrativeEngine.Syntax.Helpers as Helpers
 import World
@@ -32,6 +33,7 @@ type alias Model =
     { worldModel : EntityParser.ParsedWorldModel (DescriptionComponent {})
     , story : String
     , verb : Verb
+    , debugState : Debug.State
     }
 
 
@@ -47,6 +49,7 @@ initialModel =
     { worldModel = World.world
     , story = "You are a (mostly) brave adventurer, searching the lands for bags of gold.  You have climbed this mountain and arrived at the mouth of a cave."
     , verb = Walk
+    , debugState = Debug.init
     }
 
 
@@ -56,6 +59,7 @@ other messages as well if desired.
 type Msg
     = InteractWith WorldModel.ID
     | VerbClicked Verb
+    | DebugSeachWorldModel String
 
 
 type Verb
@@ -99,31 +103,80 @@ update msg model =
                             -- matched RuleID, but in this case we just log it to help with
                             -- debuggin
                             let
-                                debug =
-                                    Debug.log "Matched rule: " ruleID
+                                -- debug =
+                                --     Debug.log "Matched rule: " ruleID
+
+                                newDebugState =
+                                    (Debug.setLastMatchedRuleId ruleID >> Debug.setLastInteractionId entityID) model.debugState
                             in
                             { model
-                              -- Make a Result again
+                                -- Make a Result again
                                 | worldModel = Ok <| WorldModel.applyChanges changes entityID worldModel
+                                , debugState = newDebugState
                                 , story = narrative
                             }
 
                         Nothing ->
-                            -- no rule matched, so lets just show the description of the
-                            -- entity that the player interacted with
-                            { model | story = getDescription entityID worldModel }
+                            let
+                                newDebugState =
+                                    (Debug.setLastMatchedRuleId "**No matching rule**" >> Debug.setLastInteractionId entityID) model.debugState
+                            in
+                            { model
+                                | story = getDescription entityID worldModel
+                                , debugState = newDebugState
+                            }
 
                 ( _, _ ) ->
                     model
 
         VerbClicked newVerb ->
-            { model | verb = newVerb }
+            case model.worldModel of
+                Ok worldModel ->
+                    let
+                        changes =
+                            [ Update "PLAYER"
+                                [ RemoveTag <| verbTag model.verb
+                                , AddTag <| verbTag newVerb
+                                ]
+                            ]
+                    in
+                    { model
+                        | worldModel = Ok <| WorldModel.applyChanges changes "PLAYER" worldModel
+                        , verb = newVerb
+                    }
+
+                Err _ ->
+                    model
+
+        DebugSeachWorldModel text ->
+            let
+                newDebugState =
+                    Debug.updateSearch text model.debugState
+            in
+            { model | debugState = newDebugState }
+        
+
+
+
+verbTag verb =
+    case verb of
+        Look ->
+            "looking"
+
+        Walk ->
+            "walking"
+
+        Use ->
+            "using"
+
+        Talk ->
+            "talking"
 
 
 view model =
     case model.worldModel of
         Ok world ->
-            playingView model.story model.verb world
+            playingView model.story model.verb world model.debugState
 
         Err parseErrors ->
             Helpers.parseErrorsView parseErrors
@@ -132,8 +185,8 @@ view model =
 {-| You can build your view how ever you want, querying the world model as needed.
 Here we just build a very simple example.
 -}
-playingView : String -> Verb -> WorldModel (DescriptionComponent {}) -> Html Msg
-playingView story verb worldModel =
+playingView : String -> Verb -> WorldModel (DescriptionComponent {}) -> Debug.State -> Html Msg
+playingView story verb worldModel debugState =
     let
         -- we can get links and stats directly
         currentLocation =
@@ -188,6 +241,7 @@ playingView story verb worldModel =
                 , div [] <| List.map entityView locations
                 ]
             ]
+        , Debug.debugBar DebugSeachWorldModel worldModel debugState
         ]
 
 

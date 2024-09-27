@@ -2,6 +2,7 @@
 .fear=1
 .bagsOfGoldCollected=0
 .location=CAVE_ENTRANCE
+.walking 
 
 You are a mostly fearless explorer in search of gold.
 

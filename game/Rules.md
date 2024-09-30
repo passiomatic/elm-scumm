@@ -35,7 +35,7 @@ A perfectly useful torch, except for the fact that is unlit.
 
 ON: LIGHTER.location=PLAYER.fuel>0
 IF: TORCH.location=PLAYER.illumination=0
-DO: TORCH.illumination=7.LIGHTER=fuel-1.PLAYER=fear-1
+DO: TORCH.illumination=7.LIGHTER.fuel-1.PLAYER.fear-1
 
 Brilliant! You have a bright torch now, fear no more!
 

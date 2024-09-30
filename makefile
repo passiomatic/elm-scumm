@@ -6,14 +6,14 @@ run:
 clean: 
 	rm -r build/
 
-build: clean
+build: clean codegen
 	elm make src/Main.elm
 
-build-opt:
+build-opt: clean codegen
 	elm make src/Main.elm --optimize
 
 codegen:
 	python3 codegen.py
 
-dev:
+dev: codegen
 	npx elm-watch hot

@@ -1,15 +1,17 @@
 import os
 import marko
+import json
 from pathlib import Path
 from marko.block import Heading, Paragraph
 from jinja2 import Environment, FileSystemLoader
+import tiled
 
 env = Environment(loader=FileSystemLoader(searchpath=os.getcwd()))
 template = env.get_template('./templates/world.txt')
 
 RULE_PREFIXES = ('ON:', 'IF:', 'DO:', 'on:', 'if:', 'do:')
 HEADING_LEVELS = [1, 2]
-INPUT_DIR = Path('./game')
+GAME_DIR = Path('./game')
 OUTPUT_DIR = Path('./src')
 
 
@@ -36,7 +38,8 @@ def parse_entries_markdown(text):
                 for child in element.children:
                     text = child.children
                     if text.startswith('.'):
-                        entities[current_entity_id]['props'].append(text)
+                        entities[current_entity_id]['props'].append(
+                            text.strip())
                     else:
                         if text.strip():
                             entities[current_entity_id]['description'].append(
@@ -70,12 +73,37 @@ def parse_rules_markdown(text):
     return rules
 
 
+def parse_tiled_objects(filename):
+    objects = []
+    with open(filename) as infile:
+        data = json.load(infile)
+        objects = tiled.get_level_objects(data)
+
+    return objects
+
+
+def is_location(content):
+    return '.location' in content['props']
+
+
 if __name__ == "__main__":
     entities = rules = []
-    with open(INPUT_DIR.joinpath('Entities.md'), encoding='utf-8') as f:
+    with open(GAME_DIR.joinpath('Entities.md'), encoding='utf-8') as f:
         entities = parse_entries_markdown(f.read())
 
-    with open(INPUT_DIR.joinpath('Rules.md'), encoding='utf-8') as f:
+    for entity_id, content in entities.items():
+        if is_location(content):
+            try:
+                location_objects = parse_tiled_objects(
+                    GAME_DIR.joinpath(f"{entity_id.lower()}.tmj"))
+            except IOError:
+                print(f"WARNING: could not find Tiled file for {
+                      entity_id} entity, skipped")
+                continue
+
+            print(location_objects)
+
+    with open(GAME_DIR.joinpath('Rules.md'), encoding='utf-8') as f:
         rules = parse_rules_markdown(f.read())
 
     world_source = template.render(entities=entities, rules=rules)

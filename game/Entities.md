@@ -3,6 +3,7 @@
 .bagsOfGoldCollected=0
 .location=CAVE_ENTRANCE
 .walking 
+.verb=VERB_WALK
 
 You are a mostly fearless explorer in search of gold.
 
@@ -53,3 +54,16 @@ You don't smoke, but it's useful to have a lighter on hand, though it's not much
 .location=CAVE
 
 Big, green, ugly, and can't seem to keep his eyes open.
+
+
+## VERB_WALK: Walk to
+.verb
+
+## VERB_LOOK: Look at
+.verb
+
+## VERB_TALK: Talk to
+.verb
+
+## VERB_USE: Use/grab
+.verb

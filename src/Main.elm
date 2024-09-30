@@ -6,24 +6,12 @@ import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
 import Html.Events as E exposing (onClick)
 import NarrativeEngine.Core.Rules as Rules
-import NarrativeEngine.Core.WorldModel as WorldModel exposing (ChangeEntity(..), ChangeWorld(..), WorldModel)
+import NarrativeEngine.Core.WorldModel as WorldModel exposing (ChangeEntity(..), ChangeWorld(..), WorldModel, LinkTarget(..))
 import NarrativeEngine.Debug as Debug
 import NarrativeEngine.Syntax.EntityParser as EntityParser
 import NarrativeEngine.Syntax.Helpers as Helpers
+import Game exposing (GameEntity, DescriptionComponent, GameRule)
 import World
-
-
-{-| A "component" that adds a name and description to an entity.
--}
-type alias DescriptionComponent a =
-    { a | name : String, description : String }
-
-
-{-| Our concrete entity, complete with our custom component (you could add additional
-components in this same way if desired.
--}
-type alias MyEntity =
-    WorldModel.NarrativeComponent (DescriptionComponent {})
 
 
 {-| Our model holds our world model, as well as any other state needed for the game.
@@ -69,24 +57,6 @@ type Verb
     | Talk
 
 
-
--- a couple of helpers to lookup name/description info from an entity ID
-
-
-getDescription : WorldModel.ID -> WorldModel (DescriptionComponent {}) -> String
-getDescription entityID worldModel_ =
-    Dict.get entityID worldModel_
-        |> Maybe.map .description
-        |> Maybe.withDefault ("ERROR can't find description for " ++ entityID)
-
-
-getName : WorldModel.ID -> WorldModel (DescriptionComponent {}) -> String
-getName entityID worldModel_ =
-    Dict.get entityID worldModel_
-        |> Maybe.map .name
-        |> Maybe.withDefault ("ERROR can't find name for " ++ entityID)
-
-
 {-| We update our game whenever the player clicks on an entity. We need to check if
 any of our rules triggered, and if so, we need to apply the changes, and set the new
 story text.
@@ -105,12 +75,11 @@ update msg model =
                             let
                                 -- debug =
                                 --     Debug.log "Matched rule: " ruleID
-
                                 newDebugState =
                                     (Debug.setLastMatchedRuleId ruleID >> Debug.setLastInteractionId entityID) model.debugState
                             in
                             { model
-                                -- Make a Result again
+                              -- Make a Result again
                                 | worldModel = Ok <| WorldModel.applyChanges changes entityID worldModel
                                 , debugState = newDebugState
                                 , story = narrative
@@ -122,7 +91,7 @@ update msg model =
                                     (Debug.setLastMatchedRuleId "**No matching rule**" >> Debug.setLastInteractionId entityID) model.debugState
                             in
                             { model
-                                | story = getDescription entityID worldModel
+                                | story = Game.getDescription entityID worldModel
                                 , debugState = newDebugState
                             }
 
@@ -137,7 +106,8 @@ update msg model =
                             [ Update "PLAYER"
                                 [ RemoveTag <| verbTag model.verb
                                 , AddTag <| verbTag newVerb
-                                ]
+                                , SetLink "verb" (SpecificLinkTarget (verbTag2 newVerb))
+                                ] 
                             ]
                     in
                     { model
@@ -154,8 +124,6 @@ update msg model =
                     Debug.updateSearch text model.debugState
             in
             { model | debugState = newDebugState }
-        
-
 
 
 verbTag verb =
@@ -171,6 +139,20 @@ verbTag verb =
 
         Talk ->
             "talking"
+
+verbTag2 verb =
+    case verb of
+        Look ->
+            "VERB_LOOK"
+
+        Walk ->
+            "VERB_WALK"
+
+        Use ->
+            "VERB_USE"
+
+        Talk ->
+            "VERB_LOOK"
 
 
 view model =
@@ -219,12 +201,12 @@ playingView story verb worldModel debugState =
         -- WorldModel.HasStat "bagsOfGoldCollected" GT 0
     in
     div [ A.class "" ]
-        [ h1 [] [ text <| "" ++ getName currentLocation worldModel ]
-        , p [] [ text <| getDescription currentLocation worldModel ]
+        [ h1 [] [ text <| "" ++ Game.getName currentLocation worldModel ]
+        , p [] [ text <| Game.getDescription currentLocation worldModel ]
         , H.div [ A.class "location" ]
             [ H.div [ A.class "location__notice" ]
                 [ text story ]
-            , img [ A.class "location__artwork", A.src (locationArtworkUrl currentLocation), A.alt "" ] []
+            , img [ A.class "location__artwork", A.src (locationArtworkUrl currentLocation), A.width 1344, A.height 768, A.alt "" ] []
             , stripView verb inventory
             ]
         , div []
@@ -241,7 +223,7 @@ playingView story verb worldModel debugState =
                 , div [] <| List.map entityView locations
                 ]
             ]
-        , H.div [ A.class "narrative-debug-bar"] [ Debug.debugBar DebugSeachWorldModel worldModel debugState ]
+        , H.div [ A.class "narrative-debug-bar" ] [ Debug.debugBar DebugSeachWorldModel worldModel debugState ]
         ]
 
 
@@ -299,7 +281,7 @@ inventoryView inventory =
 
 {-| This simply uses our name/descriptions component to show the name of the entity.
 -}
-entityView : ( WorldModel.ID, MyEntity ) -> Html Msg
+entityView : ( WorldModel.ID, GameEntity) -> Html Msg
 entityView ( id, { name, description } ) =
     li [ onClick <| InteractWith id, style "cursor" "pointer" ] [ text name ]
 

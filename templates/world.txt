@@ -3,10 +3,10 @@ module World exposing (world, rules)
 import Dict
 import NarrativeEngine.Syntax.EntityParser as EntityParser
 import NarrativeEngine.Syntax.RuleParser as RuleParser
-import Utils
+import Game
 
 world =
-    EntityParser.parseMany Utils.makeEntity
+    EntityParser.parseMany Game.makeEntity
         [                  
         {% for id, content in entities.items() -%}    
             ("{{id}}{% for prop in content.props %}{{prop}}{% endfor %}", { name="{{content.name}}", description="""{{content.description | join (" ")}}""" }){% if not loop.last %},{% endif %}
@@ -15,7 +15,7 @@ world =
 
 rules =
     RuleParser.parseRules 
-        Utils.makeRule
+        Game.makeRule
         (Dict.fromList        
             [                  
             {% for id, content in rules.items() -%}    

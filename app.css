@@ -12,10 +12,15 @@ body {
 
 .location {
     position: relative;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
 }
 
 .location__artwork {
-    width: 100%;
+    margin:0 auto;
+    max-width: 100%;
     height: auto;
 }
 

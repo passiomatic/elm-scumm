@@ -11,22 +11,23 @@ type alias DescriptionComponent a =
     { a | name : String, description : String }
 
 
-
--- type alias ArtworkComponent a =
---     { a | top : Float, left : Float, width : Float, height : Float, artworlUrl: String, iconUrl : String }
-
-
-{-| Concrete game entity, complete with our custom component.
+{-| Concrete game entity, complete with custom fields
 -}
 type alias GameEntity =
+    -- WorldModel.NarrativeComponent EntityData
     WorldModel.NarrativeComponent (DescriptionComponent {})
 
--- type GameEntity
---     = ItemEntity (WorldModel.NarrativeComponent (DescriptionComponent (ArtworkComponent {})))
---     | SpriteEntity (WorldModel.NarrativeComponent (DescriptionComponent ...)
---     | LocationEntity (WorldModel.NarrativeComponent (DescriptionComponent {}))
 
+type alias EntityData =
+    { name : String
+    , artworkUrl : String
+    , iconUrl : Maybe String
+    , width : Int
+    , height : Int
+    }
 
+-- type alias SpawnData =
+--     { id : String, top : Float, left : Float }
 
 {-| Concrete game rule, complete with custom fields.
 -}
@@ -46,6 +47,23 @@ makeEntity props component =
     }
 
 
+
+-- makeEntity : EntityData -> WorldModel.NarrativeComponent a -> GameEntity
+-- makeEntity data narrative =
+--     narrative
+--         { name = props.name
+--         , artworkUrl = props.artworkUrl
+--         , iconUrl = props.iconUrl
+--         , top = props.top
+--         , left = props.left
+--         , width = props.width
+--         , height = props.height
+--         , tags = component.tags
+--         , stats = component.stats
+--         , links = component.links
+--         }
+
+
 makeRule : { narrative : String } -> Rules.Rule {} -> GameRule
 makeRule props rule =
     { narrative = props.narrative
@@ -62,7 +80,7 @@ getDescription entityID worldModel_ =
         |> Maybe.withDefault ("*ERROR* can't find description for " ++ entityID)
 
 
-getName : WorldModel.ID -> WorldModel (DescriptionComponent {}) -> String
+getName : WorldModel.ID -> WorldModel { a | name : String } -> String
 getName entityID worldModel_ =
     Dict.get entityID worldModel_
         |> Maybe.map .name

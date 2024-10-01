@@ -173,36 +173,36 @@ playingView story verb worldModel debugState =
         -- we can get links and stats directly
         currentLocation =
             WorldModel.getLink "PLAYER" "location" worldModel
-                |> Maybe.withDefault "ERROR"
+                |> Maybe.withDefault "**ERROR**: could now find player current location"
 
-        fearLevel =
-            WorldModel.getStat "PLAYER" "fear" worldModel
-                |> Maybe.map String.fromInt
-                |> Maybe.withDefault "ERROR can't find PLAYER's fear stat"
+        -- fearLevel =
+        --     WorldModel.getStat "PLAYER" "fear" worldModel
+        --         |> Maybe.map String.fromInt
+        --         |> Maybe.withDefault "ERROR can't find PLAYER's fear stat"
 
         -- we can query the world model as needed
         inventory =
             WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "item", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match "PLAYER" [])) ]) worldModel
 
-        locations =
-            WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "location" ]) worldModel
-                |> List.filter (\( locationID, _ ) -> locationID /= currentLocation)
+        -- locations =
+        --     WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "location" ]) worldModel
+        --         |> List.filter (\( locationID, _ ) -> locationID /= currentLocation)
 
         items =
             WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "item", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match currentLocation [])) ]) worldModel
 
-        characters =
-            WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "character", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match currentLocation [])) ]) worldModel
+        -- verbs =
+        --     WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "verb" ]) worldModel
 
-        -- we can also assert against the world model
-        isQuestComplete =
-            False
+
+        -- characters =
+        --     WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "character", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match currentLocation [])) ]) worldModel
 
         -- WorldModel.HasStat "bagsOfGoldCollected" GT 0
     in
     div [ A.class "" ]
         [ h1 [] [ text <| "" ++ Game.getName currentLocation worldModel ]
-        , p [] [ text <| Game.getDescription currentLocation worldModel ]
+        --, p [] [ text <| Game.getDescription currentLocation worldModel ]
         , H.div [ A.class "location" ]
             [ H.div [ A.class "location__notice" ]
                 [ text story ]
@@ -211,16 +211,15 @@ playingView story verb worldModel debugState =
             ]
         , div []
             [ div [ style "flex" "0 0 auto" ]
-                [ h3 [] [ text <| "Fear level: " ++ fearLevel ]
-
+                [ 
                 -- , h3 [] [ text "You have:" ]
                 -- , div [] <| List.map entityView inventory
-                , h3 [] [ text "You see the following items:" ]
+                h3 [] [ text "You see the following items:" ]
                 , div [] <| List.map entityView items
-                , h3 [] [ text "You see the following characters:" ]
-                , div [] <| List.map entityView characters
-                , h3 [] [ text "Places near by:" ]
-                , div [] <| List.map entityView locations
+                -- , h3 [] [ text "You see the following characters:" ]
+                -- , div [] <| List.map entityView characters
+                -- , h3 [] [ text "Places near by:" ]
+                -- , div [] <| List.map entityView locations
                 ]
             ]
         , H.div [ A.class "narrative-debug-bar" ] [ Debug.debugBar DebugSeachWorldModel worldModel debugState ]

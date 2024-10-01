@@ -101,7 +101,8 @@ if __name__ == "__main__":
                       entity_id} entity, skipped")
                 continue
 
-            print(location_objects)
+            #print(location_objects)
+            content.update(location_objects)
 
     with open(GAME_DIR.joinpath('Rules.md'), encoding='utf-8') as f:
         rules = parse_rules_markdown(f.read())

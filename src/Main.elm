@@ -2,43 +2,51 @@ module Main exposing (main)
 
 import Browser
 import Dict exposing (Dict)
+import Game exposing (DescriptionComponent, GameEntity, GameRule)
 import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
 import Html.Events as E exposing (onClick)
-import NarrativeEngine.Core.Rules as Rules
-import NarrativeEngine.Core.WorldModel as WorldModel exposing (ChangeEntity(..), ChangeWorld(..), WorldModel, LinkTarget(..))
+import NarrativeEngine.Core.Rules as Rules exposing (Rules)
+import NarrativeEngine.Core.WorldModel as WorldModel exposing (ChangeEntity(..), ChangeWorld(..), LinkTarget(..), WorldModel)
 import NarrativeEngine.Debug as Debug
-import NarrativeEngine.Syntax.EntityParser as EntityParser
+-- import NarrativeEngine.Syntax.EntityParser as EntityParser
 import NarrativeEngine.Syntax.Helpers as Helpers
-import Game exposing (GameEntity, DescriptionComponent, GameRule)
 import World
+import Game exposing (GameRule)
 
 
-{-| Our model holds our world model, as well as any other state needed for the game.
-In this simple example, the only other state we have is our story text.
--}
-type alias Model =
-    { worldModel : EntityParser.ParsedWorldModel (DescriptionComponent {})
+type alias PlayingModel =
+    { world : WorldModel (DescriptionComponent {})
+    , rules: Rules { narrative: String }
     , story : String
     , verb : Verb
     , debugState : Debug.State
     }
 
 
-
--- TODO
--- type Model a =
---     Loading
---     | Playing { worldModel : WorldModel a, story : String }
+type Model
+    = Error Helpers.ParseErrors
+    | Playing PlayingModel
 
 
 initialModel : Model
 initialModel =
-    { worldModel = World.world
-    , story = "You are a (mostly) brave adventurer, searching the lands for bags of gold.  You have climbed this mountain and arrived at the mouth of a cave."
-    , verb = Walk
-    , debugState = Debug.init
-    }
+    case (World.world, World.rules) of
+        (Ok world, Ok rules) ->
+            Playing
+                { world = world
+                , rules = rules
+                , story = "You are a (mostly) brave adventurer, searching the lands for bags of gold.  You have climbed this mountain and arrived at the mouth of a cave."
+                , verb = Walk
+                , debugState = Debug.init
+                }
+
+        (Err parseErrors, _) ->
+            Error parseErrors
+
+
+        (_, Err parseErrors) ->
+            Error parseErrors
 
 
 {-| We only track a single message - interacting with an entity. But you could have
@@ -57,73 +65,74 @@ type Verb
     | Talk
 
 
+update : Msg -> Model -> Model
+update msg model =
+    case model of 
+        Playing model_ ->
+            playingUpdate msg model_
+        
+        Error _ ->
+            model
+
 {-| We update our game whenever the player clicks on an entity. We need to check if
 any of our rules triggered, and if so, we need to apply the changes, and set the new
 story text.
 -}
-update : Msg -> Model -> Model
-update msg model =
-    case msg of
-        InteractWith entityID ->
-            case ( model.worldModel, World.rules ) of
-                ( Ok worldModel, Ok rules ) ->
-                    case Rules.findMatchingRule entityID rules worldModel of
-                        Just ( ruleID, { changes, narrative } ) ->
-                            -- we could change something else in the model based on the
-                            -- matched RuleID, but in this case we just log it to help with
-                            -- debuggin
-                            let
-                                -- debug =
-                                --     Debug.log "Matched rule: " ruleID
-                                newDebugState =
-                                    (Debug.setLastMatchedRuleId ruleID >> Debug.setLastInteractionId entityID) model.debugState
-                            in
-                            { model
-                              -- Make a Result again
-                                | worldModel = Ok <| WorldModel.applyChanges changes entityID worldModel
-                                , debugState = newDebugState
-                                , story = narrative
-                            }
-
-                        Nothing ->
-                            let
-                                newDebugState =
-                                    (Debug.setLastMatchedRuleId "**No matching rule**" >> Debug.setLastInteractionId entityID) model.debugState
-                            in
-                            { model
-                                | story = Game.getDescription entityID worldModel
-                                , debugState = newDebugState
-                            }
-
-                ( _, _ ) ->
-                    model
-
-        VerbClicked newVerb ->
-            case model.worldModel of
-                Ok worldModel ->
+playingUpdate : Msg -> PlayingModel -> Model
+playingUpdate msg model =
+    case msg of        
+        InteractWith entityID ->             
+            case Rules.findMatchingRule entityID model.rules model.world of
+                Just ( ruleID, { changes, narrative } ) ->
+                    -- we could change something else in the model based on the
+                    -- matched RuleID, but in this case we just log it to help with
+                    -- debuggin
                     let
-                        changes =
-                            [ Update "PLAYER"
-                                [ RemoveTag <| verbTag model.verb
-                                , AddTag <| verbTag newVerb
-                                , SetLink "verb" (SpecificLinkTarget (verbTag2 newVerb))
-                                ] 
-                            ]
+                        -- debug =
+                        --     Debug.log "Matched rule: " ruleID
+                        newDebugState =
+                            (Debug.setLastMatchedRuleId ruleID >> Debug.setLastInteractionId entityID) model.debugState
                     in
-                    { model
-                        | worldModel = Ok <| WorldModel.applyChanges changes "PLAYER" worldModel
-                        , verb = newVerb
+                    Playing { model
+                        -- Make a Result again
+                        | world = WorldModel.applyChanges changes entityID model.world
+                        , debugState = newDebugState
+                        , story = narrative
                     }
 
-                Err _ ->
-                    model
+                Nothing ->
+                    let
+                        newDebugState =
+                            (Debug.setLastMatchedRuleId "**No matching rule**" >> Debug.setLastInteractionId entityID) model.debugState
+                    in
+                    Playing { model
+                        | story = Game.getDescription entityID model.world
+                        , debugState = newDebugState
+                    }
+
+ 
+
+        VerbClicked newVerb ->
+            let
+                changes =
+                    [ Update "PLAYER"
+                        [ RemoveTag <| verbTag model.verb
+                        , AddTag <| verbTag newVerb
+                        , SetLink "verb" (SpecificLinkTarget (verbTag2 newVerb))
+                        ]
+                    ]
+            in
+            Playing { model
+                | world = WorldModel.applyChanges changes "PLAYER" model.world
+                , verb = newVerb
+            }
 
         DebugSeachWorldModel text ->
             let
                 newDebugState =
                     Debug.updateSearch text model.debugState
             in
-            { model | debugState = newDebugState }
+            Playing { model | debugState = newDebugState }
 
 
 verbTag verb =
@@ -139,6 +148,7 @@ verbTag verb =
 
         Talk ->
             "talking"
+
 
 verbTag2 verb =
     case verb of
@@ -156,73 +166,69 @@ verbTag2 verb =
 
 
 view model =
-    case model.worldModel of
-        Ok world ->
-            playingView model.story model.verb world model.debugState
+    case model of
+        Playing model_ ->
+            playingView model_
 
-        Err parseErrors ->
+        Error parseErrors ->
             Helpers.parseErrorsView parseErrors
 
 
 {-| You can build your view how ever you want, querying the world model as needed.
 Here we just build a very simple example.
 -}
-playingView : String -> Verb -> WorldModel (DescriptionComponent {}) -> Debug.State -> Html Msg
-playingView story verb worldModel debugState =
+playingView : PlayingModel -> Html Msg
+playingView model =
     let
         -- we can get links and stats directly
         currentLocation =
-            WorldModel.getLink "PLAYER" "location" worldModel
+            WorldModel.getLink "PLAYER" "location" model.world
                 |> Maybe.withDefault "**ERROR**: could now find player current location"
 
         -- fearLevel =
-        --     WorldModel.getStat "PLAYER" "fear" worldModel
+        --     WorldModel.getStat "PLAYER" "fear" world
         --         |> Maybe.map String.fromInt
         --         |> Maybe.withDefault "ERROR can't find PLAYER's fear stat"
-
         -- we can query the world model as needed
         inventory =
-            WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "item", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match "PLAYER" [])) ]) worldModel
+            WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "item", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match "PLAYER" [])) ]) model.world
 
         -- locations =
-        --     WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "location" ]) worldModel
+        --     WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "location" ]) world
         --         |> List.filter (\( locationID, _ ) -> locationID /= currentLocation)
-
         items =
-            WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "item", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match currentLocation [])) ]) worldModel
+            WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "item", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match currentLocation [])) ]) model.world
 
         -- verbs =
-        --     WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "verb" ]) worldModel
-
-
+        --     WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "verb" ]) world
         -- characters =
-        --     WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "character", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match currentLocation [])) ]) worldModel
-
+        --     WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "character", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match currentLocation [])) ]) world
         -- WorldModel.HasStat "bagsOfGoldCollected" GT 0
     in
     div [ A.class "" ]
-        [ h1 [] [ text <| "" ++ Game.getName currentLocation worldModel ]
-        --, p [] [ text <| Game.getDescription currentLocation worldModel ]
+        [ h1 [] [ text <| "" ++ Game.getName currentLocation model.world ]
+
+        --, p [] [ text <| Game.getDescription currentLocation world ]
         , H.div [ A.class "location" ]
             [ H.div [ A.class "location__notice" ]
-                [ text story ]
+                [ text model.story ]
             , img [ A.class "location__artwork", A.src (locationArtworkUrl currentLocation), A.width 1344, A.height 768, A.alt "" ] []
-            , stripView verb inventory
+            , stripView model.verb inventory
             ]
         , div []
             [ div [ style "flex" "0 0 auto" ]
-                [ 
-                -- , h3 [] [ text "You have:" ]
-                -- , div [] <| List.map entityView inventory
-                h3 [] [ text "You see the following items:" ]
+                [ -- , h3 [] [ text "You have:" ]
+                  -- , div [] <| List.map entityView inventory
+                  h3 [] [ text "You see the following items:" ]
                 , div [] <| List.map entityView items
+
                 -- , h3 [] [ text "You see the following characters:" ]
                 -- , div [] <| List.map entityView characters
                 -- , h3 [] [ text "Places near by:" ]
                 -- , div [] <| List.map entityView locations
                 ]
             ]
-        , H.div [ A.class "narrative-debug-bar" ] [ Debug.debugBar DebugSeachWorldModel worldModel debugState ]
+        , H.div [ A.class "narrative-debug-bar" ] [ Debug.debugBar DebugSeachWorldModel model.world model.debugState ]
         ]
 
 
@@ -280,7 +286,7 @@ inventoryView inventory =
 
 {-| This simply uses our name/descriptions component to show the name of the entity.
 -}
-entityView : ( WorldModel.ID, GameEntity) -> Html Msg
+entityView : ( WorldModel.ID, GameEntity ) -> Html Msg
 entityView ( id, { name, description } ) =
     li [ onClick <| InteractWith id, style "cursor" "pointer" ] [ text name ]
 

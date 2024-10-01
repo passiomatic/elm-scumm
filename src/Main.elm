@@ -12,7 +12,6 @@ import NarrativeEngine.Debug as Debug
 -- import NarrativeEngine.Syntax.EntityParser as EntityParser
 import NarrativeEngine.Syntax.Helpers as Helpers
 import World
-import Game exposing (GameRule)
 
 
 type alias PlayingModel =
@@ -41,14 +40,15 @@ initialModel =
                 , debugState = Debug.init
                 }
 
-        (Err parseErrors, _) ->
-            Error parseErrors
+        (Err entityErrors, Err rulesErrors) ->
+            Error <| List.concat [ entityErrors, rulesErrors ]
 
+        (Err entityErrors, _) ->
+            Error entityErrors
 
-        (_, Err parseErrors) ->
-            Error parseErrors
-
-
+        (_, Err rulesErrors) ->
+            Error rulesErrors
+            
 {-| We only track a single message - interacting with an entity. But you could have
 other messages as well if desired.
 -}

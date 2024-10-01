@@ -1,5 +1,7 @@
 module Main exposing (main)
 
+-- import NarrativeEngine.Syntax.EntityParser as EntityParser
+
 import Browser
 import Dict exposing (Dict)
 import Game exposing (DescriptionComponent, GameEntity, GameRule)
@@ -9,14 +11,13 @@ import Html.Events as E exposing (onClick)
 import NarrativeEngine.Core.Rules as Rules exposing (Rules)
 import NarrativeEngine.Core.WorldModel as WorldModel exposing (ChangeEntity(..), ChangeWorld(..), LinkTarget(..), WorldModel)
 import NarrativeEngine.Debug as Debug
--- import NarrativeEngine.Syntax.EntityParser as EntityParser
 import NarrativeEngine.Syntax.Helpers as Helpers
 import World
 
 
 type alias PlayingModel =
     { world : WorldModel (DescriptionComponent {})
-    , rules: Rules { narrative: String }
+    , rules : Rules { narrative : String }
     , story : String
     , verb : Verb
     , debugState : Debug.State
@@ -28,27 +29,30 @@ type Model
     | Playing PlayingModel
 
 
-initialModel : Model
-initialModel =
-    case (World.world, World.rules) of
-        (Ok world, Ok rules) ->
-            Playing
+init : () -> ( Model, Cmd Msg )
+init flags =
+    case ( World.world, World.rules ) of
+        ( Ok world, Ok rules ) ->
+            ( Playing
                 { world = world
                 , rules = rules
                 , story = "You are a (mostly) brave adventurer, searching the lands for bags of gold.  You have climbed this mountain and arrived at the mouth of a cave."
                 , verb = Walk
                 , debugState = Debug.init
                 }
+            , Cmd.none
+            )
 
-        (Err entityErrors, Err rulesErrors) ->
-            Error <| List.concat [ entityErrors, rulesErrors ]
+        ( Err entityErrors, Err rulesErrors ) ->
+            (Error <| List.concat [ entityErrors, rulesErrors ], Cmd.none)
 
-        (Err entityErrors, _) ->
-            Error entityErrors
+        ( Err entityErrors, _ ) ->
+            (Error entityErrors, Cmd.none)
 
-        (_, Err rulesErrors) ->
-            Error rulesErrors
-            
+        ( _, Err rulesErrors ) ->
+            (Error rulesErrors, Cmd.none)
+
+
 {-| We only track a single message - interacting with an entity. But you could have
 other messages as well if desired.
 -}
@@ -65,23 +69,24 @@ type Verb
     | Talk
 
 
-update : Msg -> Model -> Model
+update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
-    case model of 
+    case model of
         Playing model_ ->
             playingUpdate msg model_
-        
+
         Error _ ->
-            model
+            ( model, Cmd.none )
+
 
 {-| We update our game whenever the player clicks on an entity. We need to check if
 any of our rules triggered, and if so, we need to apply the changes, and set the new
 story text.
 -}
-playingUpdate : Msg -> PlayingModel -> Model
+playingUpdate : Msg -> PlayingModel -> ( Model, Cmd Msg )
 playingUpdate msg model =
-    case msg of        
-        InteractWith entityID ->             
+    case msg of
+        InteractWith entityID ->
             case Rules.findMatchingRule entityID model.rules model.world of
                 Just ( ruleID, { changes, narrative } ) ->
                     -- we could change something else in the model based on the
@@ -93,24 +98,28 @@ playingUpdate msg model =
                         newDebugState =
                             (Debug.setLastMatchedRuleId ruleID >> Debug.setLastInteractionId entityID) model.debugState
                     in
-                    Playing { model
-                        -- Make a Result again
-                        | world = WorldModel.applyChanges changes entityID model.world
-                        , debugState = newDebugState
-                        , story = narrative
-                    }
+                    ( Playing
+                        { model
+                          -- Make a Result again
+                            | world = WorldModel.applyChanges changes entityID model.world
+                            , debugState = newDebugState
+                            , story = narrative
+                        }
+                    , Cmd.none
+                    )
 
                 Nothing ->
                     let
                         newDebugState =
                             (Debug.setLastMatchedRuleId "**No matching rule**" >> Debug.setLastInteractionId entityID) model.debugState
                     in
-                    Playing { model
-                        | story = Game.getDescription entityID model.world
-                        , debugState = newDebugState
-                    }
-
- 
+                    ( Playing
+                        { model
+                            | story = Game.getDescription entityID model.world
+                            , debugState = newDebugState
+                        }
+                    , Cmd.none
+                    )
 
         VerbClicked newVerb ->
             let
@@ -122,17 +131,20 @@ playingUpdate msg model =
                         ]
                     ]
             in
-            Playing { model
-                | world = WorldModel.applyChanges changes "PLAYER" model.world
-                , verb = newVerb
-            }
+            ( Playing
+                { model
+                    | world = WorldModel.applyChanges changes "PLAYER" model.world
+                    , verb = newVerb
+                }
+            , Cmd.none
+            )
 
         DebugSeachWorldModel text ->
             let
                 newDebugState =
                     Debug.updateSearch text model.debugState
             in
-            Playing { model | debugState = newDebugState }
+            ( Playing { model | debugState = newDebugState }, Cmd.none )
 
 
 verbTag verb =
@@ -291,10 +303,16 @@ entityView ( id, { name, description } ) =
     li [ onClick <| InteractWith id, style "cursor" "pointer" ] [ text name ]
 
 
+subscriptions : Model -> Sub Msg
+subscriptions _ =
+    Sub.none
+
+
 main : Program () Model Msg
 main =
-    Browser.sandbox
-        { init = initialModel
+    Browser.element
+        { init = init
         , view = view
         , update = update
+        , subscriptions = subscriptions
         }

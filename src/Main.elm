@@ -12,6 +12,9 @@ import NarrativeEngine.Core.Rules as Rules exposing (Rules)
 import NarrativeEngine.Core.WorldModel as WorldModel exposing (ChangeEntity(..), ChangeWorld(..), LinkTarget(..), WorldModel)
 import NarrativeEngine.Debug as Debug
 import NarrativeEngine.Syntax.Helpers as Helpers
+import Canvas exposing (..)
+import Canvas.Settings exposing (..)
+import Color exposing (Color)
 import World
 
 
@@ -115,8 +118,8 @@ playingUpdate msg model =
                     in
                     ( Playing
                         { model
-                            | story = Game.getDescription entityID model.world
-                            , debugState = newDebugState
+                            -- | story = Game.getDescription entityID model.world
+                            | debugState = newDebugState
                         }
                     , Cmd.none
                     )
@@ -218,12 +221,12 @@ playingView model =
         -- WorldModel.HasStat "bagsOfGoldCollected" GT 0
     in
     div [ A.class "" ]
-        [ h1 [] [ text <| "" ++ Game.getName currentLocation model.world ]
+        [ h1 [] [ H.text <| "" ++ Game.getName currentLocation model.world ]
 
         --, p [] [ text <| Game.getDescription currentLocation world ]
         , H.div [ A.class "location" ]
             [ H.div [ A.class "location__notice" ]
-                [ text model.story ]
+                [ H.text model.story ]
             , img [ A.class "location__artwork", A.src (locationArtworkUrl currentLocation), A.width 1344, A.height 768, A.alt "" ] []
             , stripView model.verb inventory
             ]
@@ -231,7 +234,7 @@ playingView model =
             [ div [ style "flex" "0 0 auto" ]
                 [ -- , h3 [] [ text "You have:" ]
                   -- , div [] <| List.map entityView inventory
-                  h3 [] [ text "You see the following items:" ]
+                  h3 [] [ H.text "You see the following items:" ]
                 , div [] <| List.map entityView items
 
                 -- , h3 [] [ text "You see the following characters:" ]
@@ -240,8 +243,28 @@ playingView model =
                 -- , div [] <| List.map entityView locations
                 ]
             ]
+        , canvasView model
         , H.div [ A.class "narrative-debug-bar" ] [ Debug.debugBar DebugSeachWorldModel model.world model.debugState ]
         ]
+
+h : number
+h =
+    500
+
+
+w : number
+w =
+    32 * 8
+
+canvasView : PlayingModel -> Html Msg
+canvasView model =
+    Canvas.toHtmlWith
+        { width = w
+        , height = h
+        , textures = []
+        }
+        []
+        [ shapes [ fill (Color.rgb 0.85 0.92 1) ] [ rect ( 0, 0 ) w h ] ]        
 
 
 locationArtworkUrl location =
@@ -278,7 +301,7 @@ verbsView current =
                     ]
                 , onClick <| VerbClicked tagger
                 ]
-                [ H.img [ A.src ("art/ui/" ++ icon), A.width 80, A.height 80, A.alt "" ] [], text label ]
+                [ H.img [ A.src ("art/ui/" ++ icon), A.width 80, A.height 80, A.alt "" ] [], H.text label ]
         )
         verbs
 
@@ -291,16 +314,17 @@ inventoryView inventory =
                 , A.class "strip__item"
                 , E.onClick <| InteractWith id
                 ]
-                [ text item.name ]
+                [ H.text item.name ]
         )
         inventory
+
 
 
 {-| This simply uses our name/descriptions component to show the name of the entity.
 -}
 entityView : ( WorldModel.ID, GameEntity ) -> Html Msg
-entityView ( id, { name, description } ) =
-    li [ onClick <| InteractWith id, style "cursor" "pointer" ] [ text name ]
+entityView ( id, { name } ) =
+    li [ onClick <| InteractWith id, style "cursor" "pointer" ] [ H.text name ]
 
 
 subscriptions : Model -> Sub Msg

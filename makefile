@@ -13,7 +13,10 @@ build-opt: clean codegen
 	elm make src/Main.elm --optimize --output build/app.js
 
 codegen:
-	python3 codegen.py
+	./codegen.py
+
+sprites: 
+	./texture-packer.py game/hero.json
 
 dev: codegen
 	npx elm-watch hot

@@ -43,14 +43,14 @@ init flags =
             , Cmd.none
             )
 
+        ( Err entityErrors, Ok _ ) ->
+            ( Error entityErrors, Cmd.none )
+
+        ( Ok _, Err rulesErrors ) ->
+            ( Error rulesErrors, Cmd.none )
+
         ( Err entityErrors, Err rulesErrors ) ->
-            (Error <| List.concat [ entityErrors, rulesErrors ], Cmd.none)
-
-        ( Err entityErrors, _ ) ->
-            (Error entityErrors, Cmd.none)
-
-        ( _, Err rulesErrors ) ->
-            (Error rulesErrors, Cmd.none)
+            ( Error <| List.concat [ entityErrors, rulesErrors ], Cmd.none )
 
 
 {-| We only track a single message - interacting with an entity. But you could have

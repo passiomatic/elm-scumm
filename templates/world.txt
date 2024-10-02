@@ -9,7 +9,7 @@ world =
     EntityParser.parseMany Game.makeEntity
         [                  
         {% for id, content in entities.items() -%}    
-            ("{{id}}{% for prop in content.props %}{{prop}}{% endfor %}", { name="{{content.name}}", description="""{{content.description | join (" ")}}""" }){% if not loop.last %},{% endif %}
+            ("{{id}}{% for prop in content.props %}{{prop}}{% endfor %}", { name="{{content.name}}" }){% if not loop.last %},{% endif %}
         {% endfor -%}
         ]
 

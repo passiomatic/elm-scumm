@@ -8,39 +8,55 @@ import NarrativeEngine.Core.WorldModel as WorldModel exposing (WorldModel)
 {-| A "component" that adds a name and description to an entity.
 -}
 type alias DescriptionComponent a =
-    { a | name : String, description : String }
+    { a | name : String }
 
 
-{-| Concrete game entity, complete with custom fields
--}
 type alias GameEntity =
     -- WorldModel.NarrativeComponent EntityData
     WorldModel.NarrativeComponent (DescriptionComponent {})
 
 
-type alias EntityData =
+type Direction
+    = North
+    | East
+    | South
+    | West
+
+
+type Status
+    = Walk
+    | Talk -- String
+    | Idle
+
+type alias LocationData =
+    { name : String
+    , artworkUrl : String
+    , width : Float
+    , height : Float
+    }
+
+type alias SpriteData =
     { name : String
     , artworkUrl : String
     , iconUrl : Maybe String
-    , width : Int
-    , height : Int
+    , top : Float
+    , left : Float
+    , width : Float
+    , height : Float
+    , status: Status
+    , direction : Direction
     }
 
--- type alias SpawnData =
---     { id : String, top : Float, left : Float }
-
-{-| Concrete game rule, complete with custom fields.
--}
 type alias GameRule =
     Rules.Rule
         { narrative : String
+        --, animation_queue: List Animation
         }
 
 
 makeEntity : DescriptionComponent {} -> WorldModel.NarrativeComponent {} -> GameEntity
 makeEntity props component =
     { name = props.name
-    , description = props.description
     , tags = component.tags
     , stats = component.stats
     , links = component.links
@@ -51,16 +67,17 @@ makeEntity props component =
 -- makeEntity : EntityData -> WorldModel.NarrativeComponent a -> GameEntity
 -- makeEntity data narrative =
 --     narrative
---         { name = props.name
---         , artworkUrl = props.artworkUrl
---         , iconUrl = props.iconUrl
---         , top = props.top
---         , left = props.left
---         , width = props.width
---         , height = props.height
---         , tags = component.tags
---         , stats = component.stats
---         , links = component.links
+--         { name = data.name
+--         , artworkUrl = data.artworkUrl
+--         , iconUrl = Just data.iconUrl
+--         , top = data.top
+--         , left = data.left
+--         , width = data.width
+--         , height = data.height
+--         , direction = West
+--         , tags = narrative.tags
+--         , stats = narrative.stats
+--         , links = narrative.links
 --         }
 
 
@@ -73,11 +90,11 @@ makeRule props rule =
     }
 
 
-getDescription : WorldModel.ID -> WorldModel (DescriptionComponent {}) -> String
-getDescription entityID worldModel_ =
-    Dict.get entityID worldModel_
-        |> Maybe.map .description
-        |> Maybe.withDefault ("*ERROR* can't find description for " ++ entityID)
+-- getDescription : WorldModel.ID -> WorldModel (DescriptionComponent {}) -> String
+-- getDescription entityID worldModel_ =
+--     Dict.get entityID worldModel_
+--         |> Maybe.map .description
+--         |> Maybe.withDefault ("*ERROR* can't find description for " ++ entityID)
 
 
 getName : WorldModel.ID -> WorldModel { a | name : String } -> String

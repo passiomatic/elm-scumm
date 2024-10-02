@@ -3,6 +3,9 @@ module Main exposing (main)
 -- import NarrativeEngine.Syntax.EntityParser as EntityParser
 
 import Browser
+import Canvas exposing (..)
+import Canvas.Settings exposing (..)
+import Color exposing (Color)
 import Dict exposing (Dict)
 import Game exposing (DescriptionComponent, GameEntity, GameRule)
 import Html as H exposing (..)
@@ -12,9 +15,6 @@ import NarrativeEngine.Core.Rules as Rules exposing (Rules)
 import NarrativeEngine.Core.WorldModel as WorldModel exposing (ChangeEntity(..), ChangeWorld(..), LinkTarget(..), WorldModel)
 import NarrativeEngine.Debug as Debug
 import NarrativeEngine.Syntax.Helpers as Helpers
-import Canvas exposing (..)
-import Canvas.Settings exposing (..)
-import Color exposing (Color)
 import World
 
 
@@ -118,7 +118,7 @@ playingUpdate msg model =
                     in
                     ( Playing
                         { model
-                            -- | story = Game.getDescription entityID model.world
+                          -- | story = Game.getDescription entityID model.world
                             | debugState = newDebugState
                         }
                     , Cmd.none
@@ -227,7 +227,9 @@ playingView model =
         , H.div [ A.class "location" ]
             [ H.div [ A.class "location__notice" ]
                 [ H.text model.story ]
-            , img [ A.class "location__artwork", A.src (locationArtworkUrl currentLocation), A.width 1344, A.height 768, A.alt "" ] []
+
+            -- , img [ A.class "location__artwork", A.src (locationArtworkUrl currentLocation), A.width 1344, A.height 768, A.alt "" ] []
+            , sceneView model
             , stripView model.verb inventory
             ]
         , div []
@@ -243,32 +245,33 @@ playingView model =
                 -- , div [] <| List.map entityView locations
                 ]
             ]
-        , canvasView model
         , H.div [ A.class "narrative-debug-bar" ] [ Debug.debugBar DebugSeachWorldModel model.world model.debugState ]
         ]
 
+
 h : number
 h =
-    500
+    756
 
 
 w : number
 w =
-    32 * 8
+    1344
 
-canvasView : PlayingModel -> Html Msg
-canvasView model =
+
+sceneView : PlayingModel -> Html Msg
+sceneView model =
     Canvas.toHtmlWith
         { width = w
         , height = h
         , textures = []
         }
-        []
-        [ shapes [ fill (Color.rgb 0.85 0.92 1) ] [ rect ( 0, 0 ) w h ] ]        
+        [ A.class "location__artwork" ]
+        [ shapes [ fill (Color.rgb 0.85 0.92 1) ] [ rect ( 0, 0 ) w h ] ]
 
 
-locationArtworkUrl location =
-    "art/" ++ String.toLower location ++ ".jpg"
+-- locationArtworkUrl location =
+--     "art/" ++ String.toLower location ++ ".jpg"
 
 
 verbs =
@@ -317,7 +320,6 @@ inventoryView inventory =
                 [ H.text item.name ]
         )
         inventory
-
 
 
 {-| This simply uses our name/descriptions component to show the name of the entity.

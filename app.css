@@ -19,7 +19,8 @@ body {
 }
 
 .location__artwork {
-    margin:0 auto;
+    margin: 0 auto;
+    aspect-ratio: 16/9;
     max-width: 100%;
     height: auto;
 }
@@ -66,9 +67,9 @@ body {
     color: #ddd;
 }
 
-/* Debug */ 
+/* Debug */
 
-.narrative-debug-bar > div {
+.narrative-debug-bar>div {
     margin: 0 1rem 1rem 1rem;
     border-radius: .5rem;
     padding: .75rem;

@@ -4,5 +4,8 @@
   },
   "devDependencies": {
     "elm-watch": "^1.1.3"
+  },
+  "dependencies": {
+    "elm-format": "^0.8.7"
   }
 }

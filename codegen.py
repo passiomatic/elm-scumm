@@ -76,11 +76,13 @@ def parse_rules_markdown(text):
 
 def parse_tiled_objects(filename):
     objects = []
+    w = h = 0
     with open(filename) as infile:
         data = json.load(infile)
         objects = tiled.get_level_objects(data)
-
-    return objects
+        w = data['tilewidth'] * data['width']
+        h = data['tileheight'] * data['height']
+    return objects, w, h
 
 
 def is_location(content):
@@ -89,13 +91,14 @@ def is_location(content):
 
 if __name__ == "__main__":
     entities = rules = []
+    locations = {}
     with open(GAME_DIR.joinpath('Entities.md'), encoding='utf-8') as f:
         entities = parse_entries_markdown(f.read())
 
     for entity_id, content in entities.items():
         if is_location(content):
             try:
-                location_objects = parse_tiled_objects(
+                location_objects, w, h = parse_tiled_objects(
                     GAME_DIR.joinpath(f"{entity_id.lower()}.tmj"))
             except IOError:
                 print(f"WARNING: could not find Tiled file for {
@@ -103,14 +106,16 @@ if __name__ == "__main__":
                 continue
 
             #print(location_objects)
-            content.update(location_objects)
+            locations[entity_id] = {"width": w, "height": h, "artworkUrl": f"./art/{entity_id.lower()}.jpg"}
+            #content.update(location_objects)
 
     with open(GAME_DIR.joinpath('Rules.md'), encoding='utf-8') as f:
         rules = parse_rules_markdown(f.read())
 
-    world_source = template.render(entities=entities, rules=rules)
+    world_source = template.render(entities=entities, rules=rules, locations=locations)
     output_path = OUTPUT_DIR.joinpath('World.elm')
     with open(output_path, 'w', encoding='utf-8') as f:
         f.write(world_source)
         print(f"Written {len(entities)} entities and {
               len(rules)} rules into {output_path} file.")
+

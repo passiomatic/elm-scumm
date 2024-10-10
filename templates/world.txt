@@ -1,10 +1,33 @@
-module World exposing (world, rules)
+module World exposing (..)
 
-import Dict
+import Dict exposing (Dict)
+--import NarrativeEngine.Core.WorldModel as WorldModel
 import NarrativeEngine.Syntax.EntityParser as EntityParser
 import NarrativeEngine.Syntax.RuleParser as RuleParser
-import Game
+import Canvas.Texture as Texture exposing (Texture)
+import Game exposing (LocationData)
 
+-- GAME TEXTURES
+
+charactersAtlas = 
+    "characters"
+
+itemsAtlas = 
+    "items"
+
+textures : (String -> Maybe Texture -> msg) -> List (Texture.Source msg)
+textures tagger =
+    [ 
+    --Texture.loadFromImageUrl "./art/items.png" (tagger itemsAtlas)
+    --, Texture.loadFromImageUrl "./art/characters.png" (tagger charactersAtlas)
+    {% for id, content in locations.items() -%}    
+        Texture.loadFromImageUrl "{{content.artworkUrl}}" (tagger "{{id}}"){% if not loop.last %},{% endif %}
+    {% endfor -%}
+    ]
+
+-- GAME ENTIIES
+
+world : EntityParser.ParsedWorldModel (Game.DescriptionComponent {})
 world =
     EntityParser.parseMany Game.makeEntity
         [                  
@@ -13,6 +36,10 @@ world =
         {% endfor -%}
         ]
 
+
+-- GAME RULES 
+
+rules : RuleParser.ParsedRules { narrative : String }
 rules =
     RuleParser.parseRules 
         Game.makeRule

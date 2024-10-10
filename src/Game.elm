@@ -29,16 +29,13 @@ type Status
     | Idle
 
 type alias LocationData =
-    { name : String
-    , artworkUrl : String
+    { artworkUrl : String
     , width : Float
     , height : Float
     }
 
 type alias SpriteData =
-    { name : String
-    , artworkUrl : String
-    , iconUrl : Maybe String
+    { iconUrl : Maybe String
     , top : Float
     , left : Float
     , width : Float
@@ -64,8 +61,8 @@ makeEntity props component =
 
 
 
--- makeEntity : EntityData -> WorldModel.NarrativeComponent a -> GameEntity
--- makeEntity data narrative =
+-- makeSprite : EntityData -> WorldModel.NarrativeComponent a -> GameEntity
+-- makeSprite data narrative =
 --     narrative
 --         { name = data.name
 --         , artworkUrl = data.artworkUrl

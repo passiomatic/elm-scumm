@@ -16,7 +16,7 @@ codegen:
 	./codegen.py
 
 sprites: 
-	./texture-packer.py game/hero.json
+	./texture-packer.py game/entities.json
 
 dev: codegen
 	npx elm-watch hot

@@ -15,7 +15,9 @@
             "elm/random": "1.0.0",
             "elm/time": "1.0.0",
             "joakin/elm-canvas": "5.0.0",
-            "jschomay/elm-narrative-engine": "6.0.3"
+            "jschomay/elm-narrative-engine": "6.0.3",
+            "justgook/alt-linear-algebra": "2.0.0",
+            "mpizenberg/elm-pointer-events": "5.0.0"
         },
         "indirect": {
             "elm/bytes": "1.0.8",

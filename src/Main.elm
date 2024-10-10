@@ -5,6 +5,7 @@ module Main exposing (main)
 import Browser
 import Canvas exposing (..)
 import Canvas.Settings exposing (..)
+import Canvas.Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Game exposing (DescriptionComponent, GameEntity, GameRule)
@@ -23,9 +24,12 @@ type alias PlayingModel =
     , rules : Rules { narrative : String }
     , story : String
     , verb : Verb
+    , textures: Dict String Texture
     , debugState : Debug.State
     }
 
+playerID = 
+    "PlAYER"
 
 type Model
     = Error Helpers.ParseErrors
@@ -41,6 +45,7 @@ init flags =
                 , rules = rules
                 , story = "You are a (mostly) brave adventurer, searching the lands for bags of gold.  You have climbed this mountain and arrived at the mouth of a cave."
                 , verb = Walk
+                , textures = Dict.empty
                 , debugState = Debug.init
                 }
             , Cmd.none
@@ -63,6 +68,7 @@ type Msg
     = InteractWith WorldModel.ID
     | VerbClicked Verb
     | DebugSeachWorldModel String
+    | TextureLoaded String (Maybe Texture)
 
 
 type Verb
@@ -127,7 +133,7 @@ playingUpdate msg model =
         VerbClicked newVerb ->
             let
                 changes =
-                    [ Update "PLAYER"
+                    [ Update playerID
                         [ RemoveTag <| verbTag model.verb
                         , AddTag <| verbTag newVerb
                         , SetLink "verb" (SpecificLinkTarget (verbTag2 newVerb))
@@ -136,7 +142,7 @@ playingUpdate msg model =
             in
             ( Playing
                 { model
-                    | world = WorldModel.applyChanges changes "PLAYER" model.world
+                    | world = WorldModel.applyChanges changes playerID model.world
                     , verb = newVerb
                 }
             , Cmd.none
@@ -148,6 +154,18 @@ playingUpdate msg model =
                     Debug.updateSearch text model.debugState
             in
             ( Playing { model | debugState = newDebugState }, Cmd.none )
+
+        TextureLoaded name maybeTexture -> 
+            let
+                newTextures = 
+                    case maybeTexture of 
+                        Just texture -> 
+                            Dict.insert name texture model.textures
+                        Nothing ->
+                            Debug.log ("Cannot find texture " ++ name) model.textures
+            in
+            ( Playing { model | textures = newTextures }, Cmd.none )
+
 
 
 verbTag verb =
@@ -264,14 +282,10 @@ sceneView model =
     Canvas.toHtmlWith
         { width = w
         , height = h
-        , textures = []
+        , textures = World.textures TextureLoaded
         }
         [ A.class "location__artwork" ]
         [ shapes [ fill (Color.rgb 0.85 0.92 1) ] [ rect ( 0, 0 ) w h ] ]
-
-
--- locationArtworkUrl location =
---     "art/" ++ String.toLower location ++ ".jpg"
 
 
 verbs =

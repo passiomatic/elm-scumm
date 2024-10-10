@@ -5,7 +5,7 @@ module Main exposing (main)
 import Browser
 import Canvas exposing (..)
 import Canvas.Settings exposing (..)
-import Canvas.Texture exposing (Texture)
+import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Game exposing (DescriptionComponent, GameEntity, GameRule)
@@ -24,12 +24,14 @@ type alias PlayingModel =
     , rules : Rules { narrative : String }
     , story : String
     , verb : Verb
-    , textures: Dict String Texture
+    , textures : Dict String Texture
     , debugState : Debug.State
     }
 
-playerID = 
+
+playerID =
     "PlAYER"
+
 
 type Model
     = Error Helpers.ParseErrors
@@ -155,17 +157,17 @@ playingUpdate msg model =
             in
             ( Playing { model | debugState = newDebugState }, Cmd.none )
 
-        TextureLoaded name maybeTexture -> 
+        TextureLoaded name maybeTexture ->
             let
-                newTextures = 
-                    case maybeTexture of 
-                        Just texture -> 
+                newTextures =
+                    case maybeTexture of
+                        Just texture ->
                             Dict.insert name texture model.textures
+
                         Nothing ->
                             Debug.log ("Cannot find texture " ++ name) model.textures
             in
             ( Playing { model | textures = newTextures }, Cmd.none )
-
 
 
 verbTag verb =
@@ -266,26 +268,45 @@ playingView model =
         , H.div [ A.class "narrative-debug-bar" ] [ Debug.debugBar DebugSeachWorldModel model.world model.debugState ]
         ]
 
+renderLocation: String -> Dict String Texture -> Renderable
+renderLocation name textures =
+    case Dict.get name textures of
+        Just texture ->
+            Canvas.texture [] ( 0, 0 ) texture
 
-h : number
-h =
+        Nothing ->
+            Canvas.shapes [ fill Color.purple ] [ rect ( 0, 0 ) canvasWidth canvasHeight ]
+
+
+
+-- Texture.sprite
+--     { x = 0
+--     , y = 0
+--     , width = canvasWidth
+--     , height = canvasHeight
+--     }
+--     texture
+
+
+canvasHeight : number
+canvasHeight =
     756
 
 
-w : number
-w =
+canvasWidth : number
+canvasWidth =
     1344
 
 
 sceneView : PlayingModel -> Html Msg
 sceneView model =
     Canvas.toHtmlWith
-        { width = w
-        , height = h
+        { width = canvasWidth
+        , height = canvasHeight
         , textures = World.textures TextureLoaded
         }
         [ A.class "location__artwork" ]
-        [ shapes [ fill (Color.rgb 0.85 0.92 1) ] [ rect ( 0, 0 ) w h ] ]
+        [ renderLocation "CAVE_ENTRANCE" model.textures ]
 
 
 verbs =

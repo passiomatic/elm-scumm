@@ -102,13 +102,13 @@ if __name__ == "__main__":
                 location_objects, location_images, w, h = parse_tiled_objects(
                     GAME_DIR.joinpath(f"{entity_id.lower()}.tmj"))
             except IOError:
-                print(f"WARNING: could not find Tiled file for {
-                      entity_id} entity, skipped")
+                print(f"WARNING: could not find Tiled file for {entity_id} location, skipped")
                 continue
 
-            print(location_objects)
-            print(location_images)
-            locations[entity_id] = {"width": w, "height": h, "artworkUrl": f"./art/{entity_id.lower()}.jpg"}
+            # print(location_objects)
+            # print(location_images)            
+            image_path = Path(location_images[0]['image'])
+            locations[entity_id] = {"width": w, "height": h, "artworkUrl": image_path.name}
             #content.update(location_objects)
 
     with open(GAME_DIR.joinpath('Rules.md'), encoding='utf-8') as f:
@@ -120,4 +120,3 @@ if __name__ == "__main__":
         f.write(world_source)
         print(f"Written {len(entities)} entities and {
               len(rules)} rules into {output_path} file.")
-

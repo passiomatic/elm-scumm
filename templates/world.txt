@@ -21,7 +21,7 @@ textures tagger =
     --Texture.loadFromImageUrl "./art/items.png" (tagger itemsAtlas)
     --, Texture.loadFromImageUrl "./art/characters.png" (tagger charactersAtlas)
     {% for id, content in locations.items() -%}    
-        Texture.loadFromImageUrl "{{content.artworkUrl}}" (tagger "{{id}}"){% if not loop.last %},{% endif %}
+        Texture.loadFromImageUrl "./art/{{content.artworkUrl}}" (tagger "{{id}}"){% if not loop.last %},{% endif %}
     {% endfor -%}
     ]
 

@@ -4,12 +4,20 @@
         "."
     ],
     "fileStates": {
+        "cave-entrance.tmj": {
+            "scale": 0.5697172619047619,
+            "selectedLayer": 0,
+            "viewCenter": {
+                "x": 394.05511296852546,
+                "y": 383.52357320099253
+            }
+        },
         "cave_entrance.tmj": {
             "scale": 0.6008184523809523,
-            "selectedLayer": 1,
+            "selectedLayer": 0,
             "viewCenter": {
-                "x": 696.5498452012384,
-                "y": 473.5207430340557
+                "x": 641.6247678018577,
+                "y": 440.23281733746137
             }
         },
         "cave_entrance.tsx": {
@@ -28,6 +36,7 @@
     "project": "Locations.tiled-project",
     "recentFiles": [
         "cave_entrance.tmj",
+        "cave-entrance.tmj",
         "locations.tsx"
     ],
     "tileset.lastUsedFilter": "Tiled tileset files (*.tsx *.xml)"

@@ -5,6 +5,7 @@ module Main exposing (main)
 import Browser
 import Canvas exposing (..)
 import Canvas.Settings exposing (..)
+import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
@@ -30,7 +31,7 @@ type alias PlayingModel =
 
 
 playerID =
-    "PlAYER"
+    "PLAYER"
 
 
 type Model
@@ -216,12 +217,12 @@ playingView : PlayingModel -> Html Msg
 playingView model =
     let
         -- we can get links and stats directly
-        currentLocation =
-            WorldModel.getLink "PLAYER" "location" model.world
+        currentLocation =            
+            WorldModel.getLink playerID "location" model.world
                 |> Maybe.withDefault "**ERROR**: could now find player current location"
 
         -- fearLevel =
-        --     WorldModel.getStat "PLAYER" "fear" world
+        --     WorldModel.getStat playerID "fear" world
         --         |> Maybe.map String.fromInt
         --         |> Maybe.withDefault "ERROR can't find PLAYER's fear stat"
         -- we can query the world model as needed
@@ -241,16 +242,14 @@ playingView model =
         -- WorldModel.HasStat "bagsOfGoldCollected" GT 0
     in
     div [ A.class "" ]
-        [ h1 [] [ H.text <| "" ++ Game.getName currentLocation model.world ]
-
-        --, p [] [ text <| Game.getDescription currentLocation world ]
-        , H.div [ A.class "location" ]
+        [ H.div [ A.class "location" ]
             [ H.div [ A.class "location__notice" ]
                 [ H.text model.story ]
 
             -- , img [ A.class "location__artwork", A.src (locationArtworkUrl currentLocation), A.width 1344, A.height 768, A.alt "" ] []
             , sceneView model
-            , stripView model.verb inventory
+
+            -- , stripView model.verb inventory
             ]
         , div []
             [ div [ style "flex" "0 0 auto" ]
@@ -268,11 +267,20 @@ playingView model =
         , H.div [ A.class "narrative-debug-bar" ] [ Debug.debugBar DebugSeachWorldModel model.world model.debugState ]
         ]
 
-renderLocation: String -> Dict String Texture -> Renderable
-renderLocation name textures =
-    case Dict.get name textures of
-        Just texture ->
-            Canvas.texture [] ( 0, 0 ) texture
+
+renderLocation : Maybe String -> Dict String Texture -> Renderable
+renderLocation maybeName textures =
+    case maybeName of
+        Just name ->
+            case Dict.get name textures of
+                Just texture ->
+                    Canvas.group []
+                        [ Canvas.texture [] ( 0, 0 ) texture
+                        , renderLabel name
+                        ]
+
+                Nothing ->
+                    Canvas.shapes [ fill Color.purple ] [ rect ( 0, 0 ) canvasWidth canvasHeight ]
 
         Nothing ->
             Canvas.shapes [ fill Color.purple ] [ rect ( 0, 0 ) canvasWidth canvasHeight ]
@@ -300,13 +308,27 @@ canvasWidth =
 
 sceneView : PlayingModel -> Html Msg
 sceneView model =
+    let
+        maybeLocationID =
+            WorldModel.getLink playerID "location" model.world
+    in
     Canvas.toHtmlWith
         { width = canvasWidth
         , height = canvasHeight
         , textures = World.textures TextureLoaded
         }
         [ A.class "location__artwork" ]
-        [ renderLocation "CAVE_ENTRANCE" model.textures ]
+        [ renderLocation maybeLocationID model.textures ]
+
+
+renderLabel : String -> Renderable
+renderLabel text =
+    Canvas.text
+        [ Text.font { size = 12, family = "sans-serif" }
+        , Canvas.Settings.fill Color.white
+        ]
+        ( 8, canvasHeight - 12 )
+        text
 
 
 verbs =

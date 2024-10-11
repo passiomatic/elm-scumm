@@ -79,10 +79,11 @@ def parse_tiled_objects(filename):
     w = h = 0
     with open(filename) as infile:
         data = json.load(infile)
-        objects = tiled.get_level_objects(data)
+        objects = tiled.get_object_layers(data)
+        images = tiled.get_image_layers(data)
         w = data['tilewidth'] * data['width']
         h = data['tileheight'] * data['height']
-    return objects, w, h
+    return objects, images, w, h
 
 
 def is_location(content):
@@ -98,14 +99,15 @@ if __name__ == "__main__":
     for entity_id, content in entities.items():
         if is_location(content):
             try:
-                location_objects, w, h = parse_tiled_objects(
+                location_objects, location_images, w, h = parse_tiled_objects(
                     GAME_DIR.joinpath(f"{entity_id.lower()}.tmj"))
             except IOError:
                 print(f"WARNING: could not find Tiled file for {
                       entity_id} entity, skipped")
                 continue
 
-            #print(location_objects)
+            print(location_objects)
+            print(location_images)
             locations[entity_id] = {"width": w, "height": h, "artworkUrl": f"./art/{entity_id.lower()}.jpg"}
             #content.update(location_objects)
 

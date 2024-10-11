@@ -275,19 +275,23 @@ def serialize_level(name, level):
     return output
 
 
-def get_level_objects(level):
-
+def get_object_layers(data):
     object_layers = filter(is_visible, filter(
-        is_object_layer, level['layers']))
+        is_object_layer, data['layers']))
     objects = [(layer['name'].lower(), serialize_objects_layer(
-        level, layer['objects'])) for layer in object_layers]
-
+        data, layer['objects'])) for layer in object_layers]
     return objects
 
+def get_image_layers(data):
+    image_layers = filter(is_visible, filter(
+        is_image_layer, data['layers']))
+    return list(image_layers)
 
 def is_object_layer(layer):
     return layer['type'] == "objectgroup"
 
+def is_image_layer(layer):
+    return layer['type'] == "imagelayer"
 
 def is_visible(layer):
     return layer['visible'] is True

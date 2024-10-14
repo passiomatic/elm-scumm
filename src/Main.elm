@@ -104,31 +104,20 @@ playingUpdate msg model =
                     -- we could change something else in the model based on the
                     -- matched RuleID, but in this case we just log it to help with
                     -- debuggin
-                    let
-                        -- debug =
-                        --     Debug.log "Matched rule: " ruleID
-                        newDebugState =
-                            (Debug.setLastMatchedRuleId ruleID >> Debug.setLastInteractionId entityID) model.debugState
-                    in
                     ( Playing
                         { model
-                          -- Make a Result again
                             | world = WorldModel.applyChanges changes entityID model.world
-                            , debugState = newDebugState
+                            , debugState = updateDebugState ruleID entityID model.debugState
                             , story = narrative
                         }
                     , Cmd.none
                     )
 
                 Nothing ->
-                    let
-                        newDebugState =
-                            (Debug.setLastMatchedRuleId "**No matching rule**" >> Debug.setLastInteractionId entityID) model.debugState
-                    in
                     ( Playing
                         { model
                           -- | story = Game.getDescription entityID model.world
-                            | debugState = newDebugState
+                            | debugState = updateDebugState  "**No matching rule**" entityID model.debugState 
                         }
                     , Cmd.none
                     )
@@ -137,9 +126,7 @@ playingUpdate msg model =
             let
                 changes =
                     [ Update playerID
-                        [ RemoveTag <| verbTag model.verb
-                        , AddTag <| verbTag newVerb
-                        , SetLink "verb" (SpecificLinkTarget (verbTag2 newVerb))
+                        [ SetLink "verb" (SpecificLinkTarget (verbTag newVerb))
                         ]
                     ]
             in
@@ -171,22 +158,13 @@ playingUpdate msg model =
             ( Playing { model | textures = newTextures }, Cmd.none )
 
 
+
+updateDebugState ruleID entityID debugState = 
+    debugState
+        |> Debug.setLastMatchedRuleId ruleID
+        |> Debug.setLastInteractionId entityID
+
 verbTag verb =
-    case verb of
-        Look ->
-            "looking"
-
-        Walk ->
-            "walking"
-
-        Use ->
-            "using"
-
-        Talk ->
-            "talking"
-
-
-verbTag2 verb =
     case verb of
         Look ->
             "VERB_LOOK"

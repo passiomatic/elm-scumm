@@ -16,30 +16,37 @@
         {
          "draworder":"topdown",
          "id":4,
-         "name":"Items",
+         "name":"Spawns",
          "objects":[
-                {
-                 "height":95.8463178518203,
-                 "id":5,
-                 "name":"TORCH",
-                 "rotation":0,
-                 "type":"",
-                 "visible":true,
-                 "width":89.1887327125016,
-                 "x":384.95889824856,
-                 "y":550.808006815565
-                }, 
                 {
                  "height":0,
                  "id":6,
                  "name":"PLAYER",
                  "point":true,
+                 "properties":[
+                        {
+                         "name":"Dir",
+                         "type":"string",
+                         "value":"West"
+                        }],
                  "rotation":0,
                  "type":"",
                  "visible":true,
                  "width":0,
                  "x":880.253766851705,
                  "y":689.928628072958
+                }, 
+                {
+                 "height":0,
+                 "id":7,
+                 "name":"TORCH",
+                 "point":true,
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":371.160371517028,
+                 "y":629.141795665635
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -48,7 +55,7 @@
          "y":0
         }],
  "nextlayerid":6,
- "nextobjectid":7,
+ "nextobjectid":8,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.11.0",

@@ -6,17 +6,20 @@ run:
 clean: 
 	rm -r build/
 
-build: clean codegen
+build: clean codegen copy
 	elm make src/Main.elm --output build/app.js
 
-build-opt: clean codegen
+build-opt: clean codegen copy
 	elm make src/Main.elm --optimize --output build/app.js
 
 codegen:
 	./codegen.py
 
 sprites: 
-	./texture-packer.py game/entities.json
+	./texture-packer.py game/items.json
+
+copy: 
+	cp ./game/*.png ./art
 
 dev: codegen
 	npx elm-watch hot

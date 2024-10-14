@@ -28,11 +28,13 @@ type Status
     | Talk -- String
     | Idle
 
+
 type alias LocationData =
     { artworkUrl : String
     , width : Float
     , height : Float
     }
+
 
 type alias SpriteData =
     { iconUrl : Maybe String
@@ -40,13 +42,25 @@ type alias SpriteData =
     , left : Float
     , width : Float
     , height : Float
-    , status: Status
+    , status : Status
     , direction : Direction
     }
+
+
+type alias SpawnData =
+    { entityID : WorldModel.ID
+    , x : Float
+    , y : Float
+    -- , width : Float
+    -- , height : Float
+    , direction : Direction
+    }
+
 
 type alias GameRule =
     Rules.Rule
         { narrative : String
+
         --, animation_queue: List Animation
         }
 
@@ -85,6 +99,7 @@ makeRule props rule =
     , conditions = rule.conditions
     , changes = rule.changes
     }
+
 
 
 -- getDescription : WorldModel.ID -> WorldModel (DescriptionComponent {}) -> String

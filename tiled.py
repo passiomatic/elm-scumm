@@ -129,6 +129,7 @@ def get_objects_layer(level, objects):
     order = level['renderorder']
 
     def get_object(object):
+        entity_id = object['name']
 
         # Check object type
         if "polyline" in object:
@@ -144,15 +145,6 @@ def get_objects_layer(level, objects):
             for point in object['polyline'][1:]:
                 p1 = Vec2(converter(start_point['x'], start_point['y']))
                 p2 = Vec2(converter(point['x'], point['y']))
-                # vx = p2.v[0] - p1.v[0]
-                # vy = p2.v[1] - p1.v[1]
-                # Rotate 90 ccw
-                # rx = -vy
-                # ry = vx
-                # length = math.sqrt(rx * rx + ry * ry)
-                # nx = rx / length
-                # ny = ry / length
-                # normal = Vec2((nx, ny))
                 points.append({'p1': p1, 'p2': p2})
                 start_point = point
 
@@ -160,16 +152,11 @@ def get_objects_layer(level, objects):
 
         # A point is intended as spawn position for an entity
 
-        elif "point" in object:
-            name = object['name']
+        elif "point" in object:            
             p = convert_point_position(
                 level_w, level_h, object['x'], object['y'])
-            if name == "PLAYER":
-                type_ = Identity("Player (PlayerData 0)")
-            else:
-                type_ = Identity(name)
-            # Always facing right
-            return [{'position': Vec2(p), 'side':  Identity("1"), 'type_': type_}]
+            # @@FIXME Always facing East for now
+            return [{'id': entity_id, 'x': p[0], 'y': p[1], 'direction': 'East'}]
 
         # At last assume a rectangle object
 
@@ -178,8 +165,7 @@ def get_objects_layer(level, objects):
                 order, level_w, level_h, object['width'], object['height'], object['x'], object['y'])
             w = object['width']
             h = object['height']
-            # return [serialize_record({'startPosition': Vec2((originX, originY)), "width": int(w),  'height': int(h), 'offset': get_property(object, "offset", Vec2((0, 100))), 'period': get_property(object, "period", 5)})]
-            return [{'top': originX, 'left': originY,  "width": int(w),  'height': int(h)}]
+            return [{'top': originX, 'left': originY,  "width": int(w),  'height': int(h), 'id': name}]
 
     all_objects = []
     for object in objects:
@@ -232,12 +218,12 @@ def serialize_objects_layer(level, objects):
             name = object['name']
             p = convert_point_position(
                 level_w, level_h, object['x'], object['y'])
-            if name == "PLAYER":
-                type_ = Identity("Player (PlayerData 0)")
-            else:
-                type_ = Identity(name)
+            # if name == "PLAYER":
+            #     type_ = Identity("Player (PlayerData 0)")
+            # else:
+            type_ = Identity(name)
             # Always facing right
-            return [serialize_record({'position': Vec2(p), 'side':  Identity("1"), 'type_': type_})]
+            return [serialize_record({'x': Vec2(p), 'side':  Identity("1"), 'type_': type_})]
 
         # At last assume a rectangle object
 
@@ -278,7 +264,7 @@ def serialize_level(name, level):
 def get_object_layers(data):
     object_layers = filter(is_visible, filter(
         is_object_layer, data['layers']))
-    objects = [(layer['name'].lower(), serialize_objects_layer(
+    objects = [(layer['name'].lower(), get_objects_layer(
         data, layer['objects'])) for layer in object_layers]
     return objects
 

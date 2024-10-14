@@ -14,10 +14,10 @@
         },
         "cave_entrance.tmj": {
             "scale": 0.6008184523809523,
-            "selectedLayer": 0,
+            "selectedLayer": 1,
             "viewCenter": {
-                "x": 641.6247678018577,
-                "y": 440.23281733746137
+                "x": 879.6334365325077,
+                "y": 689.8922600619195
             }
         },
         "cave_entrance.tsx": {

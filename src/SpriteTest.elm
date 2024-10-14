@@ -7,7 +7,6 @@ import Canvas.Settings exposing (..)
 import Canvas.Settings.Advanced exposing (..)
 import Canvas.Settings.Text exposing (..)
 import Canvas.Texture as Texture exposing (Texture)
--- import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Html exposing (Html)
 import Html.Attributes

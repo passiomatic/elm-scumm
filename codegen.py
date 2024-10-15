@@ -15,6 +15,9 @@ HEADING_LEVELS = [1, 2]
 GAME_DIR = Path('./game')
 OUTPUT_DIR = Path('./src')
 
+SPRITE_COMP = 'SpriteComponent'
+LOCATION_COMP = 'LocationComponent'
+VERB_COMP = 'VerbComponent'
 
 def parse_entries_markdown(text):
     parsed = marko.parse(text)
@@ -32,21 +35,42 @@ def parse_entries_markdown(text):
                 # CAVE_ENTRANCE
                 current_entity_id = name = entity
             entities[current_entity_id] = {'props': [],
-                                           'description': [],
+                                           'component': SPRITE_COMP,
+                                           'data': {}, # Filled from Tiled data
                                            'name': name.strip()}
         elif current_entity_id:
             if isinstance(element, Paragraph):
                 for child in element.children:
-                    text = child.children
-                    if text.startswith('.'):
-                        entities[current_entity_id]['props'].append(
-                            text.strip())
-                    else:
-                        if text.strip():
-                            entities[current_entity_id]['description'].append(
-                                text.strip())
+                    text = child.children           
+                    if text.startswith('.'):             
+                        if is_link_prop(text):
+                            print('In', current_entity_id, 'LINK', text)
+                            # pass
+                        else:
+                            if text == '.location':
+                                entities[current_entity_id]['component'] = LOCATION_COMP
+                            elif text == '.verb':
+                                entities[current_entity_id]['component'] = VERB_COMP
 
+                    # Copy current prop
+                    entities[current_entity_id]['props'].append(
+                        text.strip())
     return entities
+
+
+def is_link_prop(prop):                    
+    try:
+        key, value = prop.split('=')
+    except ValueError:
+        return False
+
+    try:
+        int(value)
+    except ValueError:
+        return True
+
+    return False
+
 
 
 def parse_rules_markdown(text):
@@ -91,25 +115,35 @@ def is_location(content):
 
 
 if __name__ == "__main__":
-    entities = rules = []
-    locations = {}
+    locations = entities = rules = {}
     with open(GAME_DIR.joinpath('Entities.md'), encoding='utf-8') as f:
         entities = parse_entries_markdown(f.read())
 
     for entity_id, content in entities.items():
         if is_location(content):
             try:
-                location_spawns, location_images, w, h = parse_tiled_objects(
+                location_objects, location_images, w, h = parse_tiled_objects(
                     GAME_DIR.joinpath(f"{entity_id.lower()}.tmj"))
             except IOError:
                 print(f"WARNING: could not find Tiled file for {entity_id} location, skipped")
                 continue
 
-            # print(location_spawns)
-            # print(location_images)            
+            # FIXME Grab the first image for now 
             image_path = Path(location_images[0]['image'])
             locations[entity_id] = {"width": w, "height": h, "artworkUrl": image_path.name}
-            #content.update(location_spawns)
+
+            # Extract all entity spawn points for this location             
+            for props in location_objects['spawns']:
+                entity_id2 = props['id']
+                # if entities[entity_id]['component'] == LOCATION_COMP:
+                #     #entities[entity_id]['data'] = {'top': 0, 'left': 0, 'width': 0, 'height': 0}
+                if entities[entity_id2]['component'] == VERB_COMP:
+                    entities[entity_id2]['data'] = {'name': content['name']}
+                else:
+                    entities[entity_id2]['data'] = {'name': content['name'], 'top': 0, 'left': 0, 'width': 0, 'height': 0, 'direction': 'East', 'status': 'Idle'}
+
+            # Update *this* location
+            entities[entity_id]['data'] = {'name': content['name'], 'top': 0, 'left': 0, 'width': 0, 'height': 0}
 
     with open(GAME_DIR.joinpath('Rules.md'), encoding='utf-8') as f:
         rules = parse_rules_markdown(f.read())

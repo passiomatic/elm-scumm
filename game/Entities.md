@@ -2,7 +2,6 @@
 .fear=1
 .bagsOfGoldCollected=0
 .location=CAVE_ENTRANCE
-.walking 
 .verb=VERB_WALK
 
 ## CAVE_ENTRANCE: Entrance to a cave

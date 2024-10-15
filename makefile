@@ -21,5 +21,5 @@ sprites:
 copy: 
 	cp ./game/*.png ./art
 
-dev: codegen
+dev: codegen copy
 	npx elm-watch hot

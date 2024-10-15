@@ -104,7 +104,7 @@ spriteFrame dir time anim frames =
         index =
             modBy anim.frameCount (time.now // anim.frameDuration)
     in
-    frame index frames
+    frameAt index frames
         |> Playground.move x y
         |> (case ( dir, anim.side ) of
                 ( West, East ) ->
@@ -118,8 +118,8 @@ spriteFrame dir time anim frames =
            )
 
 
-frame : Int -> ( a, List a ) -> a
-frame index ( head, rest ) =
+frameAt : Int -> ( a, List a ) -> a
+frameAt index ( head, rest ) =
     case index of
         0 ->
             head

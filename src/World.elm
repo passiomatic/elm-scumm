@@ -5,7 +5,7 @@ import Dict exposing (Dict)
 import NarrativeEngine.Syntax.EntityParser as EntityParser
 import NarrativeEngine.Syntax.RuleParser as RuleParser
 import Canvas.Texture as Texture exposing (Texture)
-import Game exposing (LocationData)
+import Game exposing (LocationData, SpriteData, EntityComponent(..))
 
 -- GAME TEXTURES
 
@@ -18,29 +18,40 @@ itemsAtlas =
 textures : (String -> Maybe Texture -> msg) -> List (Texture.Source msg)
 textures tagger =
     [ 
-    --Texture.loadFromImageUrl "./art/items.png" (tagger itemsAtlas)
-    --, Texture.loadFromImageUrl "./art/characters.png" (tagger charactersAtlas)
+    Texture.loadFromImageUrl "./art/items.png" (tagger itemsAtlas),
+    --, Texture.loadFromImageUrl "./art/characters.png" (tagger charactersAtlas),
     Texture.loadFromImageUrl "./art/cave_entrance.jpg" (tagger "CAVE_ENTRANCE")
     ]
 
 -- GAME ENTIIES
 
-world : EntityParser.ParsedWorldModel (Game.DescriptionComponent {})
+world : EntityParser.ParsedWorldModel EntityComponent  
 world =
     EntityParser.parseMany Game.makeEntity
         [                  
-        ("PLAYER.fear=1.bagsOfGoldCollected=0.location=CAVE_ENTRANCE.walking.verb=VERB_WALK", { name="Yourself" }),
-        ("CAVE_ENTRANCE.location", { name="Entrance to a cave" }),
-        ("CAVE.location.dark", { name="Dark cavern" }),
-        ("BAG_OF_GOLD.item.can_pickup.location=CAVE", { name="Bag of gold" }),
-        ("TORCH.item.can_pickup.illumination=0.location=CAVE_ENTRANCE", { name="Torch" }),
-        ("LIGHTER.item.can_pickup.illumination=2.fuel=10.location=PLAYER", { name="Pocket lighter" }),
-        ("GOBLIN.character.sleeping.location=CAVE", { name="Sleepy goblin" }),
-        ("VERB_WALK.verb", { name="Walk to" }),
-        ("VERB_LOOK.verb", { name="Look at" }),
-        ("VERB_TALK.verb", { name="Talk to" }),
-        ("VERB_USE.verb", { name="Use/grab" })
-        ]
+        ("PLAYER.fear=1.bagsOfGoldCollected=0.location=CAVE_ENTRANCE.verb=VERB_WALK", SpriteComponent { name=Entrance to a cave, top=0, left=0, width=0, height=0, direction=East, status=Idle}
+),
+            ("CAVE_ENTRANCE.location", LocationComponent { name=Entrance to a cave, top=0, left=0, width=0, height=0}
+),
+            ("CAVE.location.dark", LocationComponent { }
+),
+            ("BAG_OF_GOLD.item.can_pickup.location=CAVE", SpriteComponent { }
+),
+            ("TORCH.item.can_pickup.illumination=0.location=CAVE_ENTRANCE", SpriteComponent { name=Entrance to a cave, top=0, left=0, width=0, height=0, direction=East, status=Idle}
+),
+            ("LIGHTER.item.can_pickup.illumination=2.fuel=10.location=PLAYER", SpriteComponent { }
+),
+            ("GOBLIN.character.sleeping.location=CAVE", SpriteComponent { }
+),
+            ("VERB_WALK.verb", VerbComponent { }
+),
+            ("VERB_LOOK.verb", VerbComponent { }
+),
+            ("VERB_TALK.verb", VerbComponent { }
+),
+            ("VERB_USE.verb", VerbComponent { }
+)
+            ]
 
 
 -- GAME RULES 

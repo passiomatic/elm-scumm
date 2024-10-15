@@ -1,3 +1,7 @@
+{% macro emit_props(props) -%}
+    { {% for key, value in props.items() %}{{key}}={{value}}{% if not loop.last %}, {% endif %}{% endfor -%} }
+{% endmacro -%}
+
 module World exposing (..)
 
 import Dict exposing (Dict)
@@ -5,7 +9,7 @@ import Dict exposing (Dict)
 import NarrativeEngine.Syntax.EntityParser as EntityParser
 import NarrativeEngine.Syntax.RuleParser as RuleParser
 import Canvas.Texture as Texture exposing (Texture)
-import Game exposing (LocationData)
+import Game exposing (LocationData, SpriteData, EntityComponent(..))
 
 -- GAME TEXTURES
 
@@ -18,8 +22,8 @@ itemsAtlas =
 textures : (String -> Maybe Texture -> msg) -> List (Texture.Source msg)
 textures tagger =
     [ 
-    --Texture.loadFromImageUrl "./art/items.png" (tagger itemsAtlas)
-    --, Texture.loadFromImageUrl "./art/characters.png" (tagger charactersAtlas)
+    Texture.loadFromImageUrl "./art/items.png" (tagger itemsAtlas),
+    --, Texture.loadFromImageUrl "./art/characters.png" (tagger charactersAtlas),
     {% for id, content in locations.items() -%}    
         Texture.loadFromImageUrl "./art/{{content.artworkUrl}}" (tagger "{{id}}"){% if not loop.last %},{% endif %}
     {% endfor -%}
@@ -27,12 +31,18 @@ textures tagger =
 
 -- GAME ENTIIES
 
-world : EntityParser.ParsedWorldModel (Game.DescriptionComponent {})
+world : EntityParser.ParsedWorldModel EntityComponent  
 world =
     EntityParser.parseMany Game.makeEntity
         [                  
         {% for id, content in entities.items() -%}    
-            ("{{id}}{% for prop in content.props %}{{prop}}{% endfor %}", { name="{{content.name}}" }){% if not loop.last %},{% endif %}
+            {% if content.component == 'SpriteComponent' -%}
+                ("{{id}}{% for prop in content.props %}{{prop}}{% endfor %}", {{content.component}} {{ emit_props(content.data) }}){% if not loop.last %},{% endif %}
+            {% elif content.component == 'LocationComponent' -%}
+                ("{{id}}{% for prop in content.props %}{{prop}}{% endfor %}", {{content.component}} {{ emit_props(content.data) }}){% if not loop.last %},{% endif %}
+            {% else -%}
+                ("{{id}}{% for prop in content.props %}{{prop}}{% endfor %}", {{content.component}} {{ emit_props(content.data) }}){% if not loop.last %},{% endif %}
+            {% endif -%}            
         {% endfor -%}
         ]
 

@@ -264,8 +264,8 @@ def serialize_level(name, level):
 def get_object_layers(data):
     object_layers = filter(is_visible, filter(
         is_object_layer, data['layers']))
-    objects = [(layer['name'].lower(), get_objects_layer(
-        data, layer['objects'])) for layer in object_layers]
+    objects = {layer['name'].lower(): get_objects_layer(
+        data, layer['objects']) for layer in object_layers}
     return objects
 
 def get_image_layers(data):

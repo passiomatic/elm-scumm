@@ -9,7 +9,7 @@ import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Game exposing (DescriptionComponent, GameEntity, GameRule)
+import Game exposing (EntityComponent, GameRule)
 import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
 import Html.Events as E exposing (onClick)
@@ -21,7 +21,7 @@ import World
 
 
 type alias PlayingModel =
-    { world : WorldModel (DescriptionComponent {})
+    { world : WorldModel EntityComponent
     , rules : Rules { narrative : String }
     , story : String
     , verb : Verb
@@ -224,23 +224,8 @@ playingView model =
             [ H.div [ A.class "location__notice" ]
                 [ H.text model.story ]
 
-            -- , img [ A.class "location__artwork", A.src (locationArtworkUrl currentLocation), A.width 1344, A.height 768, A.alt "" ] []
             , sceneView model
-
             -- , stripView model.verb inventory
-            ]
-        , div []
-            [ div [ style "flex" "0 0 auto" ]
-                [ -- , h3 [] [ text "You have:" ]
-                  -- , div [] <| List.map entityView inventory
-                  h3 [] [ H.text "You see the following items:" ]
-                , div [] <| List.map entityView items
-
-                -- , h3 [] [ text "You see the following characters:" ]
-                -- , div [] <| List.map entityView characters
-                -- , h3 [] [ text "Places near by:" ]
-                -- , div [] <| List.map entityView locations
-                ]
             ]
         , H.div [ A.class "narrative-debug-bar" ] [ Debug.debugBar DebugSeachWorldModel model.world model.debugState ]
         ]
@@ -263,7 +248,15 @@ renderLocation maybeName textures =
         Nothing ->
             Canvas.shapes [ fill Color.purple ] [ rect ( 0, 0 ) canvasWidth canvasHeight ]
 
-
+-- renderItems: List ( WorldModel.ID, GameEntity ) ->  Dict String -> Texture -> List Renderable 
+-- renderItems items textures = 
+--     List.map (\(id, item) -> 
+            -- case Dict.get name textures of
+            --     Just texture ->
+            --         Canvas.sprite {x=item.x, y=item.y, width=80, height=80} texture
+            --     Nothing ->
+            --         Canvas.shapes [ fill Color.purple ] [ rect ( item.x, item.y ) 80 80 ]
+--     ) items
 
 -- Texture.sprite
 --     { x = 0
@@ -272,6 +265,9 @@ renderLocation maybeName textures =
 --     , height = canvasHeight
 --     }
 --     texture
+
+-- renderScene entities textures = 
+
 
 
 canvasHeight : number
@@ -360,8 +356,8 @@ inventoryView inventory =
 {-| This simply uses our name/descriptions component to show the name of the entity.
 -}
 entityView : ( WorldModel.ID, GameEntity ) -> Html Msg
-entityView ( id, { name } ) =
-    li [ onClick <| InteractWith id, style "cursor" "pointer" ] [ H.text name ]
+entityView ( id, _ ) =
+    li [ onClick <| InteractWith id, style "cursor" "pointer" ] [ H.text id ]
 
 
 subscriptions : Model -> Sub Msg

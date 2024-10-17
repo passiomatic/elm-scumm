@@ -28,6 +28,11 @@
                          "name":"Dir",
                          "type":"string",
                          "value":"West"
+                        }, 
+                        {
+                         "name":"Status",
+                         "type":"string",
+                         "value":"Idle"
                         }],
                  "rotation":0,
                  "type":"",
@@ -55,7 +60,7 @@
          "y":0
         }],
  "nextlayerid":6,
- "nextobjectid":8,
+ "nextobjectid":9,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.11.0",

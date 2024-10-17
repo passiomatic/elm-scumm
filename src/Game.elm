@@ -4,11 +4,11 @@ import Dict exposing (Dict)
 import NarrativeEngine.Core.Rules as Rules
 import NarrativeEngine.Core.WorldModel as WorldModel exposing (WorldModel)
 
-
+-- EntityData
 type EntityComponent
     = LocationComponent LocationData
     | SpriteComponent SpriteData
-    | VerbComponent { name : String }
+    -- | VerbComponent
 
 
 type Direction
@@ -30,6 +30,7 @@ type alias LocationData =
     , left : Float
     , width : Float
     , height : Float
+    , spawns : Dict WorldModel.ID SpriteData
     }
 
 
@@ -43,16 +44,15 @@ type alias SpriteData =
     , direction : Direction
     }
 
-
-
--- type alias SpawnData =
---     { entityID : WorldModel.ID
---     , x : Float
---     , y : Float
---     -- , width : Float
---     -- , height : Float
---     , direction : Direction
---     }
+-- EntityComponent
+type alias EntityData =
+    { name : String
+    , top : Float
+    , left : Float
+    , width : Float
+    , height : Float
+    , data: EntityComponent
+    }
 
 
 type alias GameRule =
@@ -63,11 +63,12 @@ type alias GameRule =
         }
 
 
-makeEntity : EntityComponent -> WorldModel.NarrativeComponent a -> WorldModel.NarrativeComponent EntityComponent
-makeEntity _ component =
-    { tags = component.tags
-    , stats = component.stats
-    , links = component.links
+makeEntity : { entity : EntityComponent } -> WorldModel.NarrativeComponent a -> WorldModel.NarrativeComponent { entity : EntityComponent }
+makeEntity entity narrative =
+    { tags = narrative.tags
+    , stats = narrative.stats
+    , links = narrative.links
+    , entity = entity.entity
     }
 
 
@@ -96,6 +97,26 @@ makeRule props rule =
     , conditions = rule.conditions
     , changes = rule.changes
     }
+
+
+
+-- BUILT-IN ENTITIES
+
+
+-- verbs =
+--     [ ( "VERB_WALK.verb"
+--       , {entity=VerbComponent}
+--       )
+--     , ( "VERB_LOOK.verb"
+--       , {entity=VerbComponent}
+--       )
+--     , ( "VERB_TALK.verb"
+--       , {entity=VerbComponent}
+--       )
+--     , ( "VERB_USE.verb"
+--       , {entity=VerbComponent}
+--       )
+--     ]
 
 
 

@@ -41,12 +41,12 @@ type Model
 
 init : () -> ( Model, Cmd Msg )
 init flags =
-    case ( World.world, World.rules ) of
-        ( Ok world, Ok rules ) ->
+    case ( World.entities, World.rules ) of
+        ( Ok entities, Ok rules ) ->
             ( Playing
-                { world = world
+                { world = entities
                 , rules = rules
-                , story = "You are a (mostly) brave adventurer, searching the lands for bags of gold.  You have climbed this mountain and arrived at the mouth of a cave."
+                , story = "You are a (mostly) brave adventurer"
                 , verb = Walk
                 , textures = Dict.empty
                 , debugState = Debug.init

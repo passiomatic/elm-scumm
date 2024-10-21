@@ -1,0 +1,230 @@
+--- BANK ROOM ----------------------------------------------------
+
+class Bank
+{
+    background = "Bank"  // the data file to load (Bank.json)
+
+    // Called when the room is entered, after objects are inited.
+    enter = function()
+    {
+    }
+
+    // Called when exiting, before objects are destroyed and new room's enter code is run
+    exit = function()
+    {
+    }
+
+    objects =
+    {
+        bankPainting =
+        {
+            name = "Cheap Painting"
+            lookAt = function()
+            {
+                currentActor.say("I'd think a bank could afford a better painting.")    // .say() not working yet
+            }
+        }
+
+        bankToMainStreetDoor =
+        {
+            name = "Door"
+            quickExit = true    // Actor exits before fully reaching the door
+            walkTo = function()
+            {
+            }
+        }
+    }
+}
+
+newRoom(Bank);
+
+detective <- Actor("DetectiveFemaleWalk")
+detective.room(Bank)
+detective.at(160,10)
+
+cameraFollow(detective)
+
+--- TEST ROOM ----------------------------------------------------
+
+TestStreet <-
+{
+    background = "TestStreet"
+    enter = function()
+    {
+        print("Entering TestStreet")
+    }
+    exit = function()
+    {
+    }
+    TestStreetToBankDoor =
+    {
+        name = "Bank Door"
+        walkTo = function()
+        {
+            enterRoomFromDoor(Bank.bankToMainStreetDoor)
+        }
+    }
+}
+
+--- JSON DESC ----------------------------------------------------
+
+background: "bank"
+name: "Bank"
+sheet: "BankSheet"
+objects: [
+    {
+        hotspot: "{{146,114},{171,88}}"
+        name: "bankClock"
+        pos: "{158,101}"
+        usedir: DIR_BACK
+        usepos: "{159,26}"
+        zsort: 88
+        animations: [
+            {
+                name: "state1"
+                frames: [ "bank_clock1", "bank_clock2", "bank_clock3" ]
+            }
+            {
+                name: "state0"
+                frames: [ "bank_clock3", "bank_clock2", "bank_clock1" ]
+            }
+        ]
+    }
+    {
+        image: "bank_rope"
+        name: "bankRope"
+        pos: "{300,32}"
+        prop: TRUE
+        zsort: 6
+    }
+    ...snip...
+]
+
+--- BANK ROOM 2 ----------------------------------------------------
+
+Bank <-
+{
+    background = "Bank"
+
+    ... snip ...
+
+    bankFlyer =
+    {
+        icon = "bank_flyer"  // Need a better way to specify this. Hack for now.
+        name = "Bank Flyer"
+        verbLookAt = function()
+        {
+            currentActor.say("'Open an account TODAY and get a FREE toaster.'")
+        }
+    }
+
+    bankFlyerHolder =
+    {
+        name = "Bank Flyers"
+        flyers_left = 1
+        verbLookAt = function()
+        {
+            if (flyers_left) {
+                currentActor.say("It's a stack of promotional bank flyers.")
+            } else {
+                currentActor.say("It's empty.")
+            }
+        }
+        verbPickup = function()
+        {
+            if (flyers_left) {
+                flyers_left -= 1
+                pickupObject(bankFlyer)
+                if (flyers_left == 0) {
+                    setObjectState(bankFlyerHolder, EMPTY) // pickupObject might do this by default in the future.
+                }
+            } else {
+                verbLookAt()
+            }
+        }
+    }
+
+    ... snip ...
+
+}
+
+
+// https://blog.thimbleweedpark.com/walkbox_video.html
+
+SheriffsOffice <-
+{
+    background = "SheriffsOffice"
+
+    enter = function()
+    {
+        if (sheriffsOfficeJailDoor.jail_door_state == OPEN) {
+            walkboxHidden("jail_door", NO)
+        } else {
+            walkboxHidden("jail_door", YES)
+        }
+    }
+
+    exit = function()
+    {
+    }
+
+    jail_close_duration = 1.5
+
+    function openJailDoor() {
+        objectOffsetTo(sheriffsOfficeJailDoor, -60, 0, SheriffsOffice.jail_close_duration)
+        objectTouchable(sheriffsOfficeJailDoor, NO)
+        breaktime(jail_close_duration)
+        objectTouchable(sheriffsOfficeJailDoor, YES)
+        sheriffsOfficeJailDoor.jail_door_state = OPEN
+        walkboxHidden("jail_door", NO)
+    }
+
+    function closeJailDoor() {
+        walkboxHidden("jail_door", YES)
+        objectOffsetTo(sheriffsOfficeJailDoor, 0, 0, SheriffsOffice.jail_close_duration)
+        objectTouchable(sheriffsOfficeJailDoor, NO)
+        breaktime(jail_close_duration)
+        objectTouchable(sheriffsOfficeJailDoor, YES)
+        sheriffsOfficeJailDoor.jail_door_state = CLOSED
+    }
+
+...
+
+    sheriffsOfficeJailDoor =
+    {
+        name = "Jail Door"
+        useDist = 20
+        jail_door_state = CLOSED
+        verbLookAt = function()
+        {
+            if (jail_door_state == CLOSED) {
+                sayLine("The door is closed.")
+            } else {
+                sayLine("The door is wide open.")
+            }
+        }
+        verbOpen = function()
+        {
+            if (actorInWalkbox(currentActor, "jail")) {
+                sayLine("I can't open it from in here.")
+                return
+            }
+            if (jail_door_state == OPEN) {
+                sayLine("The door already open.")
+            } else {
+                startthread(openJailDoor)
+            }
+        }
+        verbClose = function()
+        {
+            if (jail_door_state == CLOSED) {
+                sayLine("The door is already closed.")
+            } else {
+                startthread(closeJailDoor)
+            }
+        }
+    }
+
+...
+
+}

@@ -3,7 +3,7 @@ module Sprites exposing (..)
 {-| Sprites for game scene and entities.
 -}
 
-import Game exposing (Direction(..))
+import Actor exposing (Direction(..))
 -- import Env
 -- import Playground exposing (Shape, Time)
 -- import Playground.Extra exposing (sprite)

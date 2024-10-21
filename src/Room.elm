@@ -1,11 +1,31 @@
-module Room exposing (..)
+module Room exposing (Room, render)
 
-import Canvas exposing (..)
+import Canvas exposing (Point, Renderable)
 import Canvas.Settings exposing (..)
 import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
+
+
+type alias ID =
+    String
+
+
+type alias Room =
+    { id : ID
+    , top : Float
+    , left : Float
+    , width : Float
+    , height : Float
+
+    -- , tags : Tags
+    , actors : List ID
+    , walkZone : List Point
+
+    --, onEnter : ID -> WorldModel -> WorldModel
+    --, onExit : ID -> WorldModel -> WorldModel
+    }
 
 
 canvasHeight : Float
@@ -31,12 +51,12 @@ render maybeName textures =
 
                 Nothing ->
                     Canvas.group []
-                        [ Canvas.shapes [ fill Color.purple ] [ rect ( 0, 0 ) canvasWidth canvasHeight ]
+                        [ Canvas.shapes [ fill Color.purple ] [ Canvas.rect ( 0, 0 ) canvasWidth canvasHeight ]
                         , renderLabel name
                         ]
 
         Nothing ->
-            Canvas.shapes [ fill Color.purple ] [ rect ( 0, 0 ) canvasWidth canvasHeight ]
+            Canvas.shapes [ fill Color.purple ] [ Canvas.rect ( 0, 0 ) canvasWidth canvasHeight ]
 
 
 renderLabel : String -> Renderable

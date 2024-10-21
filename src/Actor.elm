@@ -5,6 +5,7 @@ module Actor exposing (..)
 
 import Canvas exposing (Point)
 import Dict exposing (Dict)
+import Game exposing (Change(..))
 import Room exposing (Room)
 import Set exposing (Set)
 
@@ -21,10 +22,16 @@ type Actor
     = Actor ActorData
 
 
+type alias VerbContext =
+    { actors : Dict ID Actor
+    , currentRoom : Room
+    }
 
 
 type alias ActorData =
-    { status : Status
+    { position : Point
+
+    -- , status : Status
     , direction : Direction
     , description : String
     , tags : Tags
@@ -33,23 +40,21 @@ type alias ActorData =
 
     -- , hitBox: Rect
     -- verbPosition: Point -- + use direction
-    --
-    , onWalkTo : Actor -> Room -> WorldModel -> WorldModel
-    , onLookAt : Actor -> Room -> WorldModel -> WorldModel
-    , onUse : Actor -> Room -> WorldModel -> WorldModel
-    , onUseWith : Actor -> Actor -> Room -> WorldModel -> WorldModel
-    , onTalkTo : Actor -> Room -> WorldModel -> WorldModel
-    , onPickUp : Actor -> Room -> WorldModel -> WorldModel
+    -- animation ???
+    -- room: RoomID
+    , onWalkTo : Actor -> VerbContext -> Change
+    , onLookAt : Actor -> VerbContext -> Change
+    , onUse : Actor -> VerbContext -> Change
+    , onUseWith : Actor -> Actor -> VerbContext -> Change
+    , onTalkTo : Actor -> VerbContext -> Change
+    , onPickUp : Actor -> VerbContext -> Change
     }
 
 
 
 -- makeActor : () -> Actor
 -- makeActor data =
---     { top = 0
---     , left = 0
---     , width = 0
---     , height = 0
+--     { position = (0,0)
 --     , tags = Set.empty
 --     , description = ""
 --     , links = Dict.empty
@@ -165,56 +170,62 @@ decStat key delta (Actor actorData) =
 
 
 type Verb
-    = WalkToVerb
-    | LookAtVerb
-    | UseVerb
-    | UseWithVerb Actor
-    | TalkToVerb
-    | PickUpVerb
+    = WalkTo
+    | LookAt
+    | Use
+    | UseWith Actor
+    | TalkTo
+    | PickUp
 
 
 verbLabel : Verb -> String
 verbLabel verb =
     case verb of
-        LookAtVerb ->
+        LookAt ->
             "Look at"
 
-        WalkToVerb ->
+        WalkTo ->
             "Walk to"
 
-        UseVerb ->
+        Use ->
             "Use"
 
-        UseWithVerb _ ->
+        UseWith _ ->
             "Use with"
 
-        TalkToVerb ->
+        TalkTo ->
             "Talk to"
 
-        PickUpVerb ->
+        PickUp ->
             "Pick up"
 
 
-runVerb : Verb -> Room -> Actor -> Actor
-runVerb verb room (Actor actorData) =
+runVerb : Verb -> Room -> Actor -> { a | actors : Dict ID Actor } -> Change
+runVerb verb room (Actor actorData) model =
+    let
+        context =
+            { actors = model.actors
+            , currentRoom = room
+            }
+    in
     case verb of
-        LookAtVerb ->
-            actorData.onLookAt (Actor actorData) room
+        LookAt ->
+            actorData.onLookAt (Actor actorData) context
 
-        UseVerb ->
-            actorData.onUse (Actor actorData) room
+        Use ->
+            actorData.onUse (Actor actorData) context
 
-        UseWithVerb other ->
-            actorData.onUseWith (Actor actorData) other room
+        UseWith other ->
+            actorData.onUseWith (Actor actorData) other context
 
-        TalkToVerb ->
-            actorData.onTalkTo (Actor actorData) room
+        TalkTo ->
+            actorData.onTalkTo (Actor actorData) context
 
-        WalkToVerb ->
-            actorData.onWalkTo (Actor actorData) room
+        WalkTo ->
+            actorData.onWalkTo (Actor actorData) context
 
-        PickUpVerb ->
-            actorData.onPickUp (Actor actorData) room
+        PickUp ->
+            actorData.onPickUp (Actor actorData) context
 
 
 

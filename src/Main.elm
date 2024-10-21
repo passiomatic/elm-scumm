@@ -1,84 +1,58 @@
 module Main exposing (main)
 
--- import NarrativeEngine.Syntax.EntityParser as EntityParser
-
 import Browser
 import Canvas exposing (..)
 import Canvas.Settings exposing (..)
-import Canvas.Settings.Text as Text
+
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Game exposing (EntityComponent, GameRule)
 import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
-import Html.Events as E exposing (onClick)
-import NarrativeEngine.Core.Rules as Rules exposing (Rules)
-import NarrativeEngine.Core.WorldModel as WorldModel exposing (ChangeEntity(..), ChangeWorld(..), LinkTarget(..), WorldModel)
-import NarrativeEngine.Debug as Debug
-import NarrativeEngine.Syntax.Helpers as Helpers
+import Html.Events.Extra.Mouse as Mouse
 import World
+import Actor exposing (Actor(..), Verb(..))
+import Room exposing (Room)
+import Geometry exposing (Rect)
 
 
 type alias PlayingModel =
-    { world : WorldModel EntityComponent
-    , rules : Rules { narrative : String }
-    , story : String
+    { dialogue : String
     , verb : Verb
+    , rooms: Dict ID Room
+    , actors: Dict ID Actor 
     , textures : Dict String Texture
-    , debugState : Debug.State
+    , debug: Bool 
     }
 
 
-playerID =
-    "PLAYER"
-
-
 type Model
-    = Error Helpers.ParseErrors
+    = Loading
     | Playing PlayingModel
 
 
 init : () -> ( Model, Cmd Msg )
 init flags =
-    case ( World.entities, World.rules ) of
-        ( Ok entities, Ok rules ) ->
-            ( Playing
-                { world = entities
-                , rules = rules
-                , story = "You are a (mostly) brave adventurer"
-                , verb = Walk
-                , textures = Dict.empty
-                , debugState = Debug.init
-                }
-            , Cmd.none
-            )
-
-        ( Err entityErrors, Ok _ ) ->
-            ( Error entityErrors, Cmd.none )
-
-        ( Ok _, Err rulesErrors ) ->
-            ( Error rulesErrors, Cmd.none )
-
-        ( Err entityErrors, Err rulesErrors ) ->
-            ( Error <| List.concat [ entityErrors, rulesErrors ], Cmd.none )
+        ( Playing
+            { dialogue = "You are a (mostly) brave adventurer"
+            , verb = WalkToVerb
+            , rooms = Dict.empty
+            , actors = Dict.empty
+            , textures = Dict.empty
+            , debug = True
+            }
+        , Cmd.none
+        )
 
 
 {-| We only track a single message - interacting with an entity. But you could have
 other messages as well if desired.
 -}
 type Msg
-    = InteractWith WorldModel.ID
-    | VerbClicked Verb
-    | DebugSeachWorldModel String
+    = VerbClicked Verb
     | TextureLoaded String (Maybe Texture)
+    | Click ( Float, Float )
 
-
-type Verb
-    = Walk
-    | Look
-    | Use
-    | Talk
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
@@ -87,8 +61,20 @@ update msg model =
         Playing model_ ->
             playingUpdate msg model_
 
-        Error _ ->
+        Loading ->
             ( model, Cmd.none )
+
+findActorAt: Point -> List Actor -> List Actor
+findActorAt point actors = 
+    List.foldl (\actor found -> 
+        if Geometry.isPointInside point actor
+            actor :: found
+        else
+            found
+    )   
+    []
+    actors
+
 
 
 {-| We update our game whenever the player clicks on an entity. We need to check if
@@ -98,52 +84,32 @@ story text.
 playingUpdate : Msg -> PlayingModel -> ( Model, Cmd Msg )
 playingUpdate msg model =
     case msg of
-        InteractWith entityID ->
-            case Rules.findMatchingRule entityID model.rules model.world of
-                Just ( ruleID, { changes, narrative } ) ->
-                    -- we could change something else in the model based on the
-                    -- matched RuleID, but in this case we just log it to help with
-                    -- debuggin
-                    ( Playing
-                        { model
-                            | world = WorldModel.applyChanges changes entityID model.world
-                            , debugState = updateDebugState ruleID entityID model.debugState
-                            , story = narrative
-                        }
-                    , Cmd.none
-                    )
+        Click point ->
+            let
+                actors = []
 
-                Nothing ->
-                    ( Playing
-                        { model
-                          -- | story = Game.getDescription entityID model.world
-                            | debugState = updateDebugState  "**No matching rule**" entityID model.debugState 
-                        }
-                    , Cmd.none
-                    )
+                roomPoint = Geometry.toRoomPoint point {width=canvasWidth, height=canvasHeight } 
+                newModel = 
+                    case findActorAt roomPoint actors of 
+                        target :: _ ->
+                            Actor.runVerb target model.actors
+
+                        []->
+                            model
+                _ =
+                    Debug.log "p"  point  
+            in
+            ( newModel
+            , Cmd.none
+            )
 
         VerbClicked newVerb ->
-            let
-                changes =
-                    [ Update playerID
-                        [ SetLink "verb" (SpecificLinkTarget (verbTag newVerb))
-                        ]
-                    ]
-            in
             ( Playing
                 { model
-                    | world = WorldModel.applyChanges changes playerID model.world
                     , verb = newVerb
                 }
             , Cmd.none
             )
-
-        DebugSeachWorldModel text ->
-            let
-                newDebugState =
-                    Debug.updateSearch text model.debugState
-            in
-            ( Playing { model | debugState = newDebugState }, Cmd.none )
 
         TextureLoaded name maybeTexture ->
             let
@@ -158,34 +124,13 @@ playingUpdate msg model =
             ( Playing { model | textures = newTextures }, Cmd.none )
 
 
-
-updateDebugState ruleID entityID debugState = 
-    debugState
-        |> Debug.setLastMatchedRuleId ruleID
-        |> Debug.setLastInteractionId entityID
-
-verbTag verb =
-    case verb of
-        Look ->
-            "VERB_LOOK"
-
-        Walk ->
-            "VERB_WALK"
-
-        Use ->
-            "VERB_USE"
-
-        Talk ->
-            "VERB_LOOK"
-
-
 view model =
     case model of
         Playing model_ ->
             playingView model_
 
-        Error parseErrors ->
-            Helpers.parseErrorsView parseErrors
+        Loading ->
+            model
 
 
 {-| You can build your view how ever you want, querying the world model as needed.
@@ -193,81 +138,16 @@ Here we just build a very simple example.
 -}
 playingView : PlayingModel -> Html Msg
 playingView model =
-    let
-        -- we can get links and stats directly
-        currentLocation =            
-            WorldModel.getLink playerID "location" model.world
-                |> Maybe.withDefault "**ERROR**: could now find player current location"
-
-        -- fearLevel =
-        --     WorldModel.getStat playerID "fear" world
-        --         |> Maybe.map String.fromInt
-        --         |> Maybe.withDefault "ERROR can't find PLAYER's fear stat"
-        -- we can query the world model as needed
-        inventory =
-            WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "item", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match "PLAYER" [])) ]) model.world
-
-        -- locations =
-        --     WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "location" ]) world
-        --         |> List.filter (\( locationID, _ ) -> locationID /= currentLocation)
-        items =
-            WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "item", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match currentLocation [])) ]) model.world
-
-        -- verbs =
-        --     WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "verb" ]) world
-        -- characters =
-        --     WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "character", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match currentLocation [])) ]) world
-        -- WorldModel.HasStat "bagsOfGoldCollected" GT 0
-    in
     div [ A.class "" ]
         [ H.div [ A.class "location" ]
             [ H.div [ A.class "location__notice" ]
                 [ H.text model.story ]
-
             , sceneView model
+
             -- , stripView model.verb inventory
             ]
         , H.div [ A.class "narrative-debug-bar" ] [ Debug.debugBar DebugSeachWorldModel model.world model.debugState ]
         ]
-
-
-renderLocation : Maybe String -> Dict String Texture -> Renderable
-renderLocation maybeName textures =
-    case maybeName of
-        Just name ->
-            case Dict.get name textures of
-                Just texture ->
-                    Canvas.group []
-                        [ Canvas.texture [] ( 0, 0 ) texture
-                        , renderLabel name
-                        ]
-
-                Nothing ->
-                    Canvas.shapes [ fill Color.purple ] [ rect ( 0, 0 ) canvasWidth canvasHeight ]
-
-        Nothing ->
-            Canvas.shapes [ fill Color.purple ] [ rect ( 0, 0 ) canvasWidth canvasHeight ]
-
--- renderItems: List ( WorldModel.ID, GameEntity ) ->  Dict String -> Texture -> List Renderable 
--- renderItems items textures = 
---     List.map (\(id, item) -> 
-            -- case Dict.get name textures of
-            --     Just texture ->
-            --         Canvas.sprite {x=item.x, y=item.y, width=80, height=80} texture
-            --     Nothing ->
-            --         Canvas.shapes [ fill Color.purple ] [ rect ( item.x, item.y ) 80 80 ]
---     ) items
-
--- Texture.sprite
---     { x = 0
---     , y = 0
---     , width = canvasWidth
---     , height = canvasHeight
---     }
---     texture
-
--- renderScene entities textures = 
-
 
 
 canvasHeight : number
@@ -291,73 +171,56 @@ sceneView model =
         , height = canvasHeight
         , textures = World.textures TextureLoaded
         }
-        [ A.class "location__artwork" ]
-        [ renderLocation maybeLocationID model.textures ]
+        [ A.class "location__artwork", Mouse.onClick (.offsetPos >> Click) ]
+        [ Room.render maybeLocationID model.textures ]
+
+-- verbs =
+--     [ ( Walk, "walk.png", "Walk To" )
+--     , ( Look, "look.png", "Look At" )
+--     , ( Use, "use.png", "Use/Grab" )
+--     , ( Talk, "talk.png", "Talk To" )
+--     ]
 
 
-renderLabel : String -> Renderable
-renderLabel text =
-    Canvas.text
-        [ Text.font { size = 12, family = "sans-serif" }
-        , Canvas.Settings.fill Color.white
-        ]
-        ( 8, canvasHeight - 12 )
-        text
+-- stripView verb inventory =
+--     H.div
+--         [ A.class "strip"
+--         ]
+--         (List.concat
+--             [ verbsView verb
+--             , inventoryView inventory
+--             ]
+--         )
 
 
-verbs =
-    [ ( Walk, "walk.png", "Walk To" )
-    , ( Look, "look.png", "Look At" )
-    , ( Use, "use.png", "Use/Grab" )
-    , ( Talk, "talk.png", "Talk To" )
-    ]
+-- verbsView current =
+--     List.map
+--         (\( tagger, icon, label ) ->
+--             H.button
+--                 [ A.type_ "button"
+--                 , A.classList
+--                     [ ( "strip__verb", True )
+--                     , ( "current", tagger == current )
+--                     ]
+--                 , onClick <| VerbClicked tagger
+--                 ]
+--                 [ H.img [ A.src ("art/ui/" ++ icon), A.width 80, A.height 80, A.alt "" ] [], H.text label ]
+--         )
+--         verbs
 
 
-stripView verb inventory =
-    H.div
-        [ A.class "strip"
-        ]
-        (List.concat
-            [ verbsView verb
-            , inventoryView inventory
-            ]
-        )
+-- inventoryView inventory =
+--     List.map
+--         (\( id, item ) ->
+--             H.button
+--                 [ A.type_ "button"
+--                 , A.class "strip__item"
+--                 , E.onClick <| InteractWith id
+--                 ]
+--                 [ H.text item.name ]
+--         )
+--         inventory
 
-
-verbsView current =
-    List.map
-        (\( tagger, icon, label ) ->
-            H.button
-                [ A.type_ "button"
-                , A.classList
-                    [ ( "strip__verb", True )
-                    , ( "current", tagger == current )
-                    ]
-                , onClick <| VerbClicked tagger
-                ]
-                [ H.img [ A.src ("art/ui/" ++ icon), A.width 80, A.height 80, A.alt "" ] [], H.text label ]
-        )
-        verbs
-
-
-inventoryView inventory =
-    List.map
-        (\( id, item ) ->
-            H.button
-                [ A.type_ "button"
-                , A.class "strip__item"
-                , E.onClick <| InteractWith id
-                ]
-                [ H.text item.name ]
-        )
-        inventory
-
-
-{-| This simply uses our name/descriptions component to show the name of the entity.
--}
-entityView : ( WorldModel.ID, GameEntity ) -> Html Msg
-entityView ( id, _ ) =
-    li [ onClick <| InteractWith id, style "cursor" "pointer" ] [ H.text id ]
 
 
 subscriptions : Model -> Sub Msg

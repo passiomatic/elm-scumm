@@ -6,6 +6,7 @@ module Actor exposing (..)
 import Canvas exposing (Point)
 import Dict exposing (Dict)
 import Game exposing (Change(..))
+import Geometry exposing (Rect)
 import Room exposing (Room)
 import Set exposing (Set)
 
@@ -38,7 +39,7 @@ type alias ActorData =
     , links : Links -- For doors this links to other Rooms
     , stats : Stats
 
-    -- , hitBox: Rect
+    , hitBox: Rect
     -- verbPosition: Point -- + use direction
     -- animation ???
     -- room: RoomID
@@ -245,3 +246,17 @@ runVerb verb room (Actor actorData) model =
 --     , height = canvasHeight
 --     }
 --     texture
+
+
+findActorAt : Point -> List Actor -> List Actor
+findActorAt point actors =
+    List.foldl
+        (\(Actor actorData) found ->
+            if Geometry.isPointInside point actorData.hitBox then
+                (Actor actorData) :: found
+
+            else
+                found
+        )
+        []
+        actors

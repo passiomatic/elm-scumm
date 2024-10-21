@@ -1,28 +1,27 @@
 module Main exposing (main)
 
+import Actor exposing (Actor(..), Verb(..))
 import Browser
 import Canvas exposing (..)
 import Canvas.Settings exposing (..)
-
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
+import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
 import Html.Events.Extra.Mouse as Mouse
-import World
-import Actor exposing (Actor(..), Verb(..))
 import Room exposing (Room)
-import Geometry exposing (Rect)
+import World
 
 
 type alias PlayingModel =
     { dialogue : String
     , verb : Verb
-    , rooms: Dict ID Room
-    , actors: Dict ID Actor 
+    , rooms : Dict ID Room
+    , actors : Dict ID Actor
     , textures : Dict String Texture
-    , debug: Bool 
+    , debug : Bool
     }
 
 
@@ -33,16 +32,16 @@ type Model
 
 init : () -> ( Model, Cmd Msg )
 init flags =
-        ( Playing
-            { dialogue = "You are a (mostly) brave adventurer"
-            , verb = WalkToVerb
-            , rooms = Dict.empty
-            , actors = Dict.empty
-            , textures = Dict.empty
-            , debug = True
-            }
-        , Cmd.none
-        )
+    ( Playing
+        { dialogue = "You are a (mostly) brave adventurer"
+        , verb = WalkToVerb
+        , rooms = Dict.empty
+        , actors = Dict.empty
+        , textures = Dict.empty
+        , debug = True
+        }
+    , Cmd.none
+    )
 
 
 {-| We only track a single message - interacting with an entity. But you could have
@@ -54,60 +53,50 @@ type Msg
     | Click ( Float, Float )
 
 
-
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case model of
         Playing model_ ->
-            playingUpdate msg model_
+            let
+                ( newModel, newMsg ) =
+                    playingUpdate msg model_
+            in
+            ( Playing newModel, newMsg )
 
         Loading ->
             ( model, Cmd.none )
 
-findActorAt: Point -> List Actor -> List Actor
-findActorAt point actors = 
-    List.foldl (\actor found -> 
-        if Geometry.isPointInside point actor
-            actor :: found
-        else
-            found
-    )   
-    []
-    actors
 
-
-
-{-| We update our game whenever the player clicks on an entity. We need to check if
-any of our rules triggered, and if so, we need to apply the changes, and set the new
-story text.
--}
-playingUpdate : Msg -> PlayingModel -> ( Model, Cmd Msg )
+playingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
 playingUpdate msg model =
     case msg of
         Click point ->
             let
-                actors = []
+                actors =
+                    []
 
-                roomPoint = Geometry.toRoomPoint point {width=canvasWidth, height=canvasHeight } 
-                newModel = 
-                    case findActorAt roomPoint actors of 
+                roomPoint =
+                    Geometry.toRoomPoint point { width = canvasWidth, height = canvasHeight }
+
+                changes =
+                    case Actor.findActorAt roomPoint actors of
                         target :: _ ->
-                            Actor.runVerb target model.actors
+                            Actor.runVerb model.verb () target model
 
-                        []->
+                        [] ->
                             model
+
                 _ =
-                    Debug.log "p"  point  
+                    Debug.log "p" point
             in
-            ( newModel
+            ( model
             , Cmd.none
             )
 
         VerbClicked newVerb ->
-            ( Playing
-                { model
-                    , verb = newVerb
-                }
+            ( { model
+                | verb = newVerb
+              }
             , Cmd.none
             )
 
@@ -121,7 +110,7 @@ playingUpdate msg model =
                         Nothing ->
                             Debug.log ("Cannot find texture " ++ name) model.textures
             in
-            ( Playing { model | textures = newTextures }, Cmd.none )
+            ( { model | textures = newTextures }, Cmd.none )
 
 
 view model =
@@ -174,14 +163,14 @@ sceneView model =
         [ A.class "location__artwork", Mouse.onClick (.offsetPos >> Click) ]
         [ Room.render maybeLocationID model.textures ]
 
+
+
 -- verbs =
 --     [ ( Walk, "walk.png", "Walk To" )
 --     , ( Look, "look.png", "Look At" )
 --     , ( Use, "use.png", "Use/Grab" )
 --     , ( Talk, "talk.png", "Talk To" )
 --     ]
-
-
 -- stripView verb inventory =
 --     H.div
 --         [ A.class "strip"
@@ -191,8 +180,6 @@ sceneView model =
 --             , inventoryView inventory
 --             ]
 --         )
-
-
 -- verbsView current =
 --     List.map
 --         (\( tagger, icon, label ) ->
@@ -207,8 +194,6 @@ sceneView model =
 --                 [ H.img [ A.src ("art/ui/" ++ icon), A.width 80, A.height 80, A.alt "" ] [], H.text label ]
 --         )
 --         verbs
-
-
 -- inventoryView inventory =
 --     List.map
 --         (\( id, item ) ->
@@ -220,7 +205,6 @@ sceneView model =
 --                 [ H.text item.name ]
 --         )
 --         inventory
-
 
 
 subscriptions : Model -> Sub Msg

@@ -34,15 +34,18 @@ actors : Dict ActorID Actor
 actors =
     Dict.fromList
         [ ( Actor.heroID
-          , Actor.make Actor.heroID "Cave entrance"
+          , Actor.make Actor.heroID "The hero"
+                |> Actor.setPosition ( 100, 100 )
             -- |> Actor.setLink "room" "cave-entrance"
           )
         , ( "torch"
           , Actor.make "torch" "Torch"
+                |> Actor.setPosition ( 200, 100 )
                 |> Actor.addTag "item"
           )
         , ( "lighter"
           , Actor.make "lighter" "Lighter"
+                |> Actor.setPosition ( 50, 100 )
                 |> Actor.addTag "item"
           )
         ]
@@ -57,7 +60,7 @@ rooms =
         [ ( "cave-entrance"
           , Room.make "cave-entrance"
                 |> Room.addActor Actor.heroID
-                |> Room.addActor "torch" 
+                |> Room.addActor "torch"
                 |> Room.addActor "lighter"
           )
         ]

@@ -3,9 +3,10 @@ module Actor exposing (..)
 {-| Actor type and helpers.
 -}
 
+-- import Game exposing (Change(..))
+
 import Canvas exposing (Point)
 import Dict exposing (Dict)
--- import Game exposing (Change(..))
 import Geometry exposing (Rect)
 import Room exposing (Room)
 import Set exposing (Set)
@@ -67,12 +68,25 @@ make id name =
         , stats = Dict.empty
         , links = Dict.empty
         , onWalkTo = \_ _ -> []
-        , onLookAt = \_ _ -> []
+        , onLookAt = defaultLookAt
         , onUse = \_ _ -> []
         , onUseWith = \_ _ _ -> []
         , onTalkTo = \_ _ -> []
         , onPickUp = \_ _ -> []
         }
+
+defaultLookAt: Actor -> VerbContext -> List Change
+defaultLookAt (Actor target) _ = 
+    [ sayLine target target.description 
+    ]
+
+sayLine : { a | id : ActorID } -> String -> Change
+sayLine target text = 
+    ActorSay target.id text
+
+setPosition : Point -> Actor -> Actor
+setPosition position (Actor data) =
+    Actor { data | position = position }
 
 
 type Direction
@@ -100,15 +114,15 @@ type alias Tags =
 {-| Add a tag to an actor.
 -}
 addTag : String -> Actor -> Actor
-addTag value (Actor actorData) =
-    Actor { actorData | tags = Set.insert value actorData.tags }
+addTag value (Actor data) =
+    Actor { data | tags = Set.insert value data.tags }
 
 
 {-| Remove an tag from an actor. If the tag is not found, no changes are made.
 -}
 removeTag : String -> Actor -> Actor
-removeTag value (Actor actorData) =
-    Actor { actorData | tags = Set.remove value actorData.tags }
+removeTag value (Actor data) =
+    Actor { data | tags = Set.remove value data.tags }
 
 
 {-| "Links" on an entity.
@@ -123,8 +137,8 @@ type alias Links =
 {-| Add a link to an actor. The key is the type of relationship, and the value is intended to be the id of another actor.
 -}
 setLink : String -> ActorID -> Actor -> Actor
-setLink key value (Actor actorData) =
-    Actor { actorData | links = Dict.insert key value actorData.links }
+setLink key value (Actor data) =
+    Actor { data | links = Dict.insert key value data.links }
 
 
 {-| "Stats" on an entity.
@@ -147,32 +161,32 @@ type alias Stats =
 {-| Add a stat to a narrative component. A stat is a key and a numeric value on any scale you like.
 -}
 setStat : String -> Int -> Actor -> Actor
-setStat key value (Actor actorData) =
-    Actor { actorData | stats = Dict.insert key value actorData.stats }
+setStat key value (Actor data) =
+    Actor { data | stats = Dict.insert key value data.stats }
 
 
 {-| If the specified stat has not been set, this will assume it was 0, and adjust from there.
 -}
 incStat : String -> Int -> Actor -> Actor
-incStat key delta (Actor actorData) =
+incStat key delta (Actor data) =
     let
         current =
-            Dict.get key actorData.stats
+            Dict.get key data.stats
                 |> Maybe.withDefault 0
     in
-    Actor { actorData | stats = Dict.insert key (current + delta) actorData.stats }
+    Actor { data | stats = Dict.insert key (current + delta) data.stats }
 
 
 {-| If the specified stat has not been set, this will assume it was 0, and adjust from there.
 -}
 decStat : String -> Int -> Actor -> Actor
-decStat key delta (Actor actorData) =
+decStat key delta (Actor data) =
     let
         current =
-            Dict.get key actorData.stats
+            Dict.get key data.stats
                 |> Maybe.withDefault 0
     in
-    Actor { actorData | stats = Dict.insert key (current - delta) actorData.stats }
+    Actor { data | stats = Dict.insert key (current - delta) data.stats }
 
 
 
@@ -227,7 +241,7 @@ type Change
 
 
 runVerb : Verb -> Room -> Actor -> { a | actors : Dict ActorID Actor } -> List Change
-runVerb verb room (Actor actorData) model =
+runVerb verb room (Actor data) model =
     let
         context =
             { actors = model.actors
@@ -236,22 +250,22 @@ runVerb verb room (Actor actorData) model =
     in
     case verb of
         LookAt ->
-            actorData.onLookAt (Actor actorData) context
+            data.onLookAt (Actor data) context
 
         Use ->
-            actorData.onUse (Actor actorData) context
+            data.onUse (Actor data) context
 
         UseWith other ->
-            actorData.onUseWith (Actor actorData) other context
+            data.onUseWith (Actor data) other context
 
         TalkTo ->
-            actorData.onTalkTo (Actor actorData) context
+            data.onTalkTo (Actor data) context
 
         WalkTo ->
-            actorData.onWalkTo (Actor actorData) context
+            data.onWalkTo (Actor data) context
 
         PickUp ->
-            actorData.onPickUp (Actor actorData) context
+            data.onPickUp (Actor data) context
 
 
 
@@ -276,9 +290,23 @@ runVerb verb room (Actor actorData) model =
 findAt : Point -> List Actor -> List Actor
 findAt point actors =
     List.foldl
-        (\(Actor actorData) found ->
-            if Geometry.isPointInside point actorData.hitBox then
-                Actor actorData :: found
+        (\(Actor data) found ->
+            if Geometry.isPointInside point data.hitBox then
+                Actor data :: found
+
+            else
+                found
+        )
+        []
+        actors
+
+
+getMany : List ActorID -> Dict ActorID Actor -> List Actor
+getMany ids actors =
+    Dict.foldl
+        (\id actor found ->
+            if List.member id ids then
+                actor :: found
 
             else
                 found

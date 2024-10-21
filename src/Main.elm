@@ -75,14 +75,15 @@ playingUpdate msg model =
                 maybeRoom =
                     Room.currentRoom model
 
-                actors =
-                    []
-
+                roomActors =
+                    Actor.getMany maybeRoom.actors model.actors
+                
+                
                 roomPoint =
                     Geometry.toRoomPoint point { width = canvasWidth, height = canvasHeight }
 
                 changes =
-                    case Actor.findAt roomPoint actors of
+                    case Actor.findAt roomPoint roomActors of
                         target :: _ ->
                             Actor.runVerb model.verb maybeRoom target model
 

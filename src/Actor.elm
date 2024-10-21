@@ -75,14 +75,17 @@ make id name =
         , onPickUp = \_ _ -> []
         }
 
-defaultLookAt: Actor -> VerbContext -> List Change
-defaultLookAt (Actor target) _ = 
-    [ sayLine target target.description 
+
+defaultLookAt : Actor -> VerbContext -> List Change
+defaultLookAt (Actor target) _ =
+    [ sayLine target target.description
     ]
 
+
 sayLine : { a | id : ActorID } -> String -> Change
-sayLine target text = 
+sayLine target text =
     ActorSay target.id text
+
 
 setPosition : Point -> Actor -> Actor
 setPosition position (Actor data) =

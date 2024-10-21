@@ -72,11 +72,12 @@ playingUpdate msg model =
     case msg of
         Click point ->
             let
-                maybeRoom =
+                room =
                     Room.currentRoom model
+                        |> Maybe.withDefault (Room.make "**error**")
 
                 roomActors =
-                    Actor.getMany maybeRoom.actors model.actors
+                    Actor.getMany room.actors model.actors
                 
                 
                 roomPoint =
@@ -85,7 +86,7 @@ playingUpdate msg model =
                 changes =
                     case Actor.findAt roomPoint roomActors of
                         target :: _ ->
-                            Actor.runVerb model.verb maybeRoom target model
+                            Actor.runVerb model.verb room target model
 
                         [] ->
                             []

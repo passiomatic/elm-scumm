@@ -75,7 +75,6 @@ make id name =
         , onPickUp = \_ _ -> []
         }
 
-
 defaultLookAt : Actor -> VerbContext -> List Change
 defaultLookAt (Actor target) _ =
     [ sayLine target target.description
@@ -303,6 +302,13 @@ findAt point actors =
         []
         actors
 
+get : ActorID -> Dict ActorID Actor -> Actor
+get id actors = 
+    case Dict.get id actors of 
+        Just actor ->
+            actor
+        Nothing -> 
+            make "**error**" "Actor not found"
 
 getMany : List ActorID -> Dict ActorID Actor -> List Actor
 getMany ids actors =

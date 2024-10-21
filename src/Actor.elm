@@ -5,7 +5,10 @@ module Actor exposing (..)
 
 -- import Game exposing (Change(..))
 
-import Canvas exposing (Point)
+import Canvas exposing (Point, Renderable)
+import Canvas.Settings as Settings
+import Canvas.Texture as Texture exposing (Texture)
+import Color exposing (Color)
 import Dict exposing (Dict)
 import Geometry exposing (Rect)
 import Room exposing (Room)
@@ -74,6 +77,7 @@ make id name =
         , onTalkTo = \_ _ -> []
         , onPickUp = \_ _ -> []
         }
+
 
 defaultLookAt : Actor -> VerbContext -> List Change
 defaultLookAt (Actor target) _ =
@@ -270,23 +274,17 @@ runVerb verb room (Actor data) model =
             data.onPickUp (Actor data) context
 
 
+render : Actor -> Maybe Texture -> Renderable
+render (Actor data) maybeTexture =
+    -- let
+    --     (x, y ) = data.position
+    -- in
+    case maybeTexture of
+        Just texture ->
+            Canvas.texture [] data.position <| Texture.sprite { x = 0, y = 0, width = 80, height = 80 } texture
 
--- render: List ( WorldModel.ID, GameEntity ) ->  Dict String -> Texture -> List Renderable
--- render items textures =
---     List.map (\(id, item) ->
--- case Dict.get name textures of
---     Just texture ->
---         Canvas.sprite {x=item.x, y=item.y, width=80, height=80} texture
---     Nothing ->
---         Canvas.shapes [ fill Color.purple ] [ rect ( item.x, item.y ) 80 80 ]
---     ) items
--- Texture.sprite
---     { x = 0
---     , y = 0
---     , width = canvasWidth
---     , height = canvasHeight
---     }
---     texture
+        Nothing ->
+            Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect data.position 80 80 ]
 
 
 findAt : Point -> List Actor -> List Actor
@@ -302,13 +300,16 @@ findAt point actors =
         []
         actors
 
+
 get : ActorID -> Dict ActorID Actor -> Actor
-get id actors = 
-    case Dict.get id actors of 
+get id actors =
+    case Dict.get id actors of
         Just actor ->
             actor
-        Nothing -> 
+
+        Nothing ->
             make "**error**" "Actor not found"
+
 
 getMany : List ActorID -> Dict ActorID Actor -> List Actor
 getMany ids actors =

@@ -21,6 +21,7 @@ type alias PlayingModel =
     , rooms : Dict RoomID Room
     , actors : Dict ActorID Actor
     , textures : Dict String Texture
+    -- TODO actorAtlas : Texture 
     , debug : Bool
     }
 

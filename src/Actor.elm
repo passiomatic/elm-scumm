@@ -5,13 +5,13 @@ module Actor exposing (..)
 
 import Canvas exposing (Point)
 import Dict exposing (Dict)
-import Game exposing (Change(..))
+-- import Game exposing (Change(..))
 import Geometry exposing (Rect)
 import Room exposing (Room)
 import Set exposing (Set)
 
 
-type alias ID =
+type alias ActorID =
     String
 
 
@@ -24,13 +24,15 @@ type Actor
 
 
 type alias VerbContext =
-    { actors : Dict ID Actor
+    { actors : Dict ActorID Actor
     , currentRoom : Room
     }
 
 
 type alias ActorData =
-    { position : Point
+    { id : ActorID
+    , name : String
+    , position : Point
 
     -- , status : Status
     , direction : Direction
@@ -38,32 +40,39 @@ type alias ActorData =
     , tags : Tags
     , links : Links -- For doors this links to other Rooms
     , stats : Stats
+    , hitBox : Rect
 
-    , hitBox: Rect
-    -- verbPosition: Point -- + use direction
+    -- usePosition: Point -- + use direction
     -- animation ???
     -- room: RoomID
-    , onWalkTo : Actor -> VerbContext -> Change
-    , onLookAt : Actor -> VerbContext -> Change
-    , onUse : Actor -> VerbContext -> Change
-    , onUseWith : Actor -> Actor -> VerbContext -> Change
-    , onTalkTo : Actor -> VerbContext -> Change
-    , onPickUp : Actor -> VerbContext -> Change
+    , onWalkTo : Actor -> VerbContext -> List Change
+    , onLookAt : Actor -> VerbContext -> List Change
+    , onUse : Actor -> VerbContext -> List Change
+    , onUseWith : Actor -> Actor -> VerbContext -> List Change
+    , onTalkTo : Actor -> VerbContext -> List Change
+    , onPickUp : Actor -> VerbContext -> List Change
     }
 
 
-
--- makeActor : () -> Actor
--- makeActor data =
---     { position = (0,0)
---     , tags = Set.empty
---     , description = ""
---     , links = Dict.empty
---     , onLook = \_ world -> world
---     , onUse = \_ world -> world
---     , onUseWith = \_ _ world -> world
---     , onTalkTo = \_ world -> world
---     }
+make : ActorID -> String -> Actor
+make id name =
+    Actor
+        { id = id
+        , name = name
+        , position = ( 0, 0 )
+        , direction = West
+        , description = ""
+        , hitBox = Rect ( 0, 0 ) 100 100
+        , tags = Set.empty
+        , stats = Dict.empty
+        , links = Dict.empty
+        , onWalkTo = \_ _ -> []
+        , onLookAt = \_ _ -> []
+        , onUse = \_ _ -> []
+        , onUseWith = \_ _ _ -> []
+        , onTalkTo = \_ _ -> []
+        , onPickUp = \_ _ -> []
+        }
 
 
 type Direction
@@ -108,12 +117,12 @@ E.g.: "locatedIn", "knows", "suspects", etc.
 
 -}
 type alias Links =
-    Dict String ID
+    Dict String ActorID
 
 
 {-| Add a link to an actor. The key is the type of relationship, and the value is intended to be the id of another actor.
 -}
-setLink : String -> ID -> Actor -> Actor
+setLink : String -> ActorID -> Actor -> Actor
 setLink key value (Actor actorData) =
     Actor { actorData | links = Dict.insert key value actorData.links }
 
@@ -201,7 +210,23 @@ verbLabel verb =
             "Pick up"
 
 
-runVerb : Verb -> Room -> Actor -> { a | actors : Dict ID Actor } -> Change
+{-| A render or world change triggered by actor game logic.
+
+    ActorEnter ID Room
+    ActorExit ID Room
+    | ActorStatUpdate ID a -> b
+    OpenCurtains
+    CloseCurtains
+
+-}
+type Change
+    = ActorSay ActorID String
+    | ActorWalkTo ActorID Point
+    | ActorPickUp ActorID
+    | ActorSetDirection ActorID Direction
+
+
+runVerb : Verb -> Room -> Actor -> { a | actors : Dict ActorID Actor } -> List Change
 runVerb verb room (Actor actorData) model =
     let
         context =
@@ -248,12 +273,12 @@ runVerb verb room (Actor actorData) model =
 --     texture
 
 
-findActorAt : Point -> List Actor -> List Actor
-findActorAt point actors =
+findAt : Point -> List Actor -> List Actor
+findAt point actors =
     List.foldl
         (\(Actor actorData) found ->
             if Geometry.isPointInside point actorData.hitBox then
-                (Actor actorData) :: found
+                Actor actorData :: found
 
             else
                 found

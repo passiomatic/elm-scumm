@@ -1,6 +1,6 @@
 module Main exposing (main)
 
-import Actor exposing (Actor(..), Verb(..))
+import Actor exposing (Actor(..), ActorID, Verb(..))
 import Browser
 import Canvas exposing (..)
 import Canvas.Settings exposing (..)
@@ -18,8 +18,8 @@ import World
 type alias PlayingModel =
     { dialogue : String
     , verb : Verb
-    , rooms : Dict ID Room
-    , actors : Dict ID Actor
+    , rooms : Dict ActorID Room
+    , actors : Dict ActorID Actor
     , textures : Dict String Texture
     , debug : Bool
     }
@@ -34,9 +34,9 @@ init : () -> ( Model, Cmd Msg )
 init flags =
     ( Playing
         { dialogue = "You are a (mostly) brave adventurer"
-        , verb = WalkToVerb
-        , rooms = Dict.empty
-        , actors = Dict.empty
+        , verb = WalkTo
+        , rooms = World.rooms
+        , actors = World.actors
         , textures = Dict.empty
         , debug = True
         }
@@ -72,6 +72,9 @@ playingUpdate msg model =
     case msg of
         Click point ->
             let
+                maybeRoom =
+                    Room.currentRoom model
+
                 actors =
                     []
 
@@ -79,12 +82,12 @@ playingUpdate msg model =
                     Geometry.toRoomPoint point { width = canvasWidth, height = canvasHeight }
 
                 changes =
-                    case Actor.findActorAt roomPoint actors of
+                    case Actor.findAt roomPoint actors of
                         target :: _ ->
-                            Actor.runVerb model.verb () target model
+                            Actor.runVerb model.verb maybeRoom target model
 
                         [] ->
-                            model
+                            []
 
                 _ =
                     Debug.log "p" point
@@ -119,7 +122,7 @@ view model =
             playingView model_
 
         Loading ->
-            model
+            H.div [] [ H.text "Loading..." ]
 
 
 {-| You can build your view how ever you want, querying the world model as needed.
@@ -130,12 +133,11 @@ playingView model =
     div [ A.class "" ]
         [ H.div [ A.class "location" ]
             [ H.div [ A.class "location__notice" ]
-                [ H.text model.story ]
+                [ H.text model.dialogue ]
             , sceneView model
 
             -- , stripView model.verb inventory
             ]
-        , H.div [ A.class "narrative-debug-bar" ] [ Debug.debugBar DebugSeachWorldModel model.world model.debugState ]
         ]
 
 
@@ -152,16 +154,22 @@ canvasWidth =
 sceneView : PlayingModel -> Html Msg
 sceneView model =
     let
-        maybeLocationID =
-            WorldModel.getLink playerID "location" model.world
+        maybeRoom =
+            Room.currentRoom model
     in
-    Canvas.toHtmlWith
-        { width = canvasWidth
-        , height = canvasHeight
-        , textures = World.textures TextureLoaded
-        }
-        [ A.class "location__artwork", Mouse.onClick (.offsetPos >> Click) ]
-        [ Room.render maybeLocationID model.textures ]
+    case maybeRoom of
+        Just room ->
+            Canvas.toHtmlWith
+                { width = canvasWidth
+                , height = canvasHeight
+                , textures = World.textures TextureLoaded
+                }
+                [ A.class "location__artwork", Mouse.onClick (.offsetPos >> Click) ]
+                [ Room.render room model.textures ]
+
+        Nothing ->
+            H.div [] [ H.text ("Room ID not found " ++ "cave-entrance") ]
+
 
 
 

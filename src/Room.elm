@@ -1,4 +1,6 @@
-module Room exposing (Room, RoomID, currentRoom, make, render)
+module Room exposing (Room, RoomID, addActor, currentRoom, make, render)
+
+-- import Actor exposing (Actor)
 
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
@@ -12,6 +14,14 @@ type alias RoomID =
     String
 
 
+
+-- FIXME: Should be Actor.ActorID
+
+
+type alias ActorID =
+    String
+
+
 type alias Room =
     { id : RoomID
     , top : Float
@@ -20,7 +30,7 @@ type alias Room =
     , height : Float
 
     -- , tags : Tags
-    , actors : List String -- FIXME: Should be ActorID
+    , actors : List ActorID
     , walkZone : List Point
 
     --, onEnter : ActorID -> WorldModel -> WorldModel
@@ -41,6 +51,11 @@ make id =
     --, onEnter : ID -> WorldModel -> WorldModel
     --, onExit : ID -> WorldModel -> WorldModel
     }
+
+
+addActor : ActorID -> Room -> Room
+addActor id room =
+    { room | actors = id :: room.actors }
 
 
 canvasHeight : Float
@@ -67,6 +82,7 @@ render room textures =
                 [ Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect ( 0, 0 ) room.width room.height ]
                 , renderLabel room.id
                 ]
+
 
 renderLabel : String -> Renderable
 renderLabel text =

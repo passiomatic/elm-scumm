@@ -54,5 +54,10 @@ actors =
 
 rooms =
     Dict.fromList
-        [ ( "cave-entrance", Room.make "cave-entrance" )
+        [ ( "cave-entrance"
+          , Room.make "cave-entrance"
+                |> Room.addActor Actor.heroID
+                |> Room.addActor "torch" 
+                |> Room.addActor "lighter"
+          )
         ]

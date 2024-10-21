@@ -11,14 +11,14 @@ import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
 import Html.Events.Extra.Mouse as Mouse
-import Room exposing (Room)
+import Room exposing (Room, RoomID)
 import World
 
 
 type alias PlayingModel =
     { dialogue : String
     , verb : Verb
-    , rooms : Dict ActorID Room
+    , rooms : Dict RoomID Room
     , actors : Dict ActorID Actor
     , textures : Dict String Texture
     , debug : Bool

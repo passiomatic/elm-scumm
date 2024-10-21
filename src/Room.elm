@@ -1,7 +1,7 @@
-module Room exposing (Room, make, render, currentRoom)
+module Room exposing (Room, RoomID, currentRoom, make, render)
 
 import Canvas exposing (Point, Renderable)
-import Canvas.Settings exposing (..)
+import Canvas.Settings as Settings
 import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
@@ -20,11 +20,11 @@ type alias Room =
     , height : Float
 
     -- , tags : Tags
-    , actors : List String
+    , actors : List String -- FIXME: Should be ActorID
     , walkZone : List Point
 
-    --, onEnter : ID -> WorldModel -> WorldModel
-    --, onExit : ID -> WorldModel -> WorldModel
+    --, onEnter : ActorID -> WorldModel -> WorldModel
+    --, onExit : ActorID -> WorldModel -> WorldModel
     }
 
 
@@ -64,21 +64,15 @@ render room textures =
 
         Nothing ->
             Canvas.group []
-                [ Canvas.shapes [ fill Color.purple ] [ Canvas.rect ( 0, 0 ) room.width room.height ]
+                [ Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect ( 0, 0 ) room.width room.height ]
                 , renderLabel room.id
                 ]
-
-
-
--- Nothing ->
---     Canvas.shapes [ fill Color.purple ] [ Canvas.rect ( 0, 0 ) canvasWidth canvasHeight ]
-
 
 renderLabel : String -> Renderable
 renderLabel text =
     Canvas.text
         [ Text.font { size = 12, family = "sans-serif" }
-        , Canvas.Settings.fill Color.white
+        , Settings.fill Color.white
         ]
         ( 8, canvasHeight - 12 )
         text

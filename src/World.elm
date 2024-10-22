@@ -3,6 +3,7 @@ module World exposing (..)
 import Actor exposing (Actor, ActorID)
 import Canvas.Texture as Texture exposing (Texture)
 import Dict exposing (Dict)
+import Geometry exposing (Rect)
 import Room
 
 
@@ -22,7 +23,7 @@ textures : (String -> Maybe Texture -> msg) -> List (Texture.Source msg)
 textures tagger =
     [ Texture.loadFromImageUrl "./art/items.png" (tagger itemsAtlas)
     , --, Texture.loadFromImageUrl "./art/characters.png" (tagger charactersAtlas),
-      Texture.loadFromImageUrl "./art/cave_entrance.jpg" (tagger "cave-entrance")
+      Texture.loadFromImageUrl "./art/cave_entrance2.jpg" (tagger "cave-entrance")
     ]
 
 
@@ -41,11 +42,13 @@ actors =
         , ( "torch"
           , Actor.make "torch" "Torch"
                 |> Actor.setPosition ( 200, 190 )
+                |> Actor.setHitBox (Rect ( 200, 190 ) 80 80)
                 |> Actor.addTag "item"
           )
         , ( "lighter"
           , Actor.make "lighter" "Lighter"
                 |> Actor.setPosition ( 50, 200 )
+                |> Actor.setHitBox (Rect ( 50, 200 ) 80 80)
                 |> Actor.addTag "item"
           )
         ]
@@ -54,7 +57,10 @@ actors =
 
 -- ROOMS
 
-startRoomID = "cave-entrance"
+
+startRoomID =
+    "cave-entrance"
+
 
 rooms =
     Dict.fromList

@@ -66,7 +66,7 @@ make id name =
         , position = ( 0, 0 )
         , direction = West
         , description = ""
-        , hitBox = Rect ( 0, 0 ) 100 100
+        , hitBox = Rect ( 0, 0 ) 0 0
         , tags = Set.empty
         , stats = Dict.empty
         , links = Dict.empty
@@ -93,6 +93,11 @@ sayLine target text =
 setPosition : Point -> Actor -> Actor
 setPosition position (Actor data) =
     Actor { data | position = position }
+
+
+setHitBox : Rect -> Actor -> Actor
+setHitBox rect (Actor data) =
+    Actor { data | hitBox = rect }
 
 
 type Direction

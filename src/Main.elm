@@ -21,8 +21,9 @@ type alias PlayingModel =
     , rooms : Dict RoomID Room
     , actors : Dict ActorID Actor
     , textures : Dict String Texture
-    -- TODO actorAtlas : Texture 
-    , currentRoomID: RoomID 
+
+    -- TODO actorAtlas : Texture
+    , currentRoomID : RoomID
     , debug : Bool
     }
 
@@ -81,15 +82,15 @@ playingUpdate msg model =
 
                 roomActors =
                     Actor.getMany room.actors model.actors
-                
-                
-                roomPoint =
-                    Geometry.toRoomPoint point { width = canvasWidth, height = canvasHeight }
 
+                roomPoint =
+                    point
+
+                -- Geometry.toRoomPoint point { width = canvasWidth, height = canvasHeight }
                 changes =
                     case Actor.findAt roomPoint roomActors of
                         target :: _ ->
-                            Actor.runVerb model.verb room target model
+                            Actor.runVerb model.verb room (Debug.log "target" target) model
 
                         [] ->
                             []
@@ -166,7 +167,7 @@ sceneView model =
         Just room ->
             let
                 roomActors =
-                    Actor.getMany room.actors model.actors    
+                    Actor.getMany room.actors model.actors
 
                 maybeActorAtlas =
                     Dict.get World.itemsAtlas model.textures
@@ -177,18 +178,19 @@ sceneView model =
                 , textures = World.textures TextureLoaded
                 }
                 [ A.class "location__artwork", Mouse.onClick (.offsetPos >> Click) ]
-                (Room.render room model.textures :: renderActors roomActors maybeActorAtlas )
+                (Room.render room model.textures :: renderActors roomActors maybeActorAtlas)
 
         Nothing ->
-            H.div [] [ H.text ("Room ID not found " ++  World.startRoomID) ]
+            H.div [] [ H.text ("Room ID not found " ++ World.startRoomID) ]
 
-renderActors: List Actor -> Maybe Texture -> List Renderable
-renderActors actors atlas = 
-    List.map (\actor -> 
-        Actor.render actor atlas
-    )
-    actors
 
+renderActors : List Actor -> Maybe Texture -> List Renderable
+renderActors actors atlas =
+    List.map
+        (\actor ->
+            Actor.render actor atlas
+        )
+        actors
 
 
 

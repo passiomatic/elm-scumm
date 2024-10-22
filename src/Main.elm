@@ -22,6 +22,7 @@ type alias PlayingModel =
     , actors : Dict ActorID Actor
     , textures : Dict String Texture
     -- TODO actorAtlas : Texture 
+    , currentRoomID: RoomID 
     , debug : Bool
     }
 
@@ -39,6 +40,7 @@ init flags =
         , rooms = World.rooms
         , actors = World.actors
         , textures = Dict.empty
+        , currentRoomID = World.startRoomID
         , debug = True
         }
     , Cmd.none
@@ -162,16 +164,30 @@ sceneView model =
     in
     case maybeRoom of
         Just room ->
+            let
+                roomActors =
+                    Actor.getMany room.actors model.actors    
+
+                maybeActorAtlas =
+                    Dict.get World.itemsAtlas model.textures
+            in
             Canvas.toHtmlWith
                 { width = canvasWidth
                 , height = canvasHeight
                 , textures = World.textures TextureLoaded
                 }
                 [ A.class "location__artwork", Mouse.onClick (.offsetPos >> Click) ]
-                [ Room.render room model.textures ]
+                (Room.render room model.textures :: renderActors roomActors maybeActorAtlas )
 
         Nothing ->
-            H.div [] [ H.text ("Room ID not found " ++ "cave-entrance") ]
+            H.div [] [ H.text ("Room ID not found " ++  World.startRoomID) ]
+
+renderActors: List Actor -> Maybe Texture -> List Renderable
+renderActors actors atlas = 
+    List.map (\actor -> 
+        Actor.render actor atlas
+    )
+    actors
 
 
 

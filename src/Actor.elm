@@ -7,6 +7,7 @@ module Actor exposing (..)
 
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
+import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
@@ -45,8 +46,8 @@ type alias ActorData =
     , links : Links -- For doors this links to other Rooms
     , stats : Stats
     , hitBox : Rect
+    , usePosition : Point
 
-    -- usePosition: Point -- + use direction
     -- animation ???
     -- room: RoomID
     , onWalkTo : Actor -> VerbContext -> List Change
@@ -58,6 +59,21 @@ type alias ActorData =
     }
 
 
+setPosition : Point -> Actor -> Actor
+setPosition position (Actor data) =
+    Actor { data | position = position, usePosition = position }
+
+
+setDescription : String -> Actor -> Actor
+setDescription description (Actor data) =
+    Actor { data | description = description }
+
+
+setHitBox : Rect -> Actor -> Actor
+setHitBox rect (Actor data) =
+    Actor { data | hitBox = rect }
+
+
 make : ActorID -> String -> Actor
 make id name =
     Actor
@@ -67,37 +83,41 @@ make id name =
         , direction = West
         , description = ""
         , hitBox = Rect ( 0, 0 ) 0 0
+        , usePosition = ( 0, 0 )
         , tags = Set.empty
         , stats = Dict.empty
         , links = Dict.empty
-        , onWalkTo = \_ _ -> []
+        , onWalkTo = defaultWalkTo
         , onLookAt = defaultLookAt
-        , onUse = \_ _ -> []
+        , onUse = defaultUse
         , onUseWith = \_ _ _ -> []
         , onTalkTo = \_ _ -> []
-        , onPickUp = \_ _ -> []
+        , onPickUp = defaultPickUp
         }
 
 
 defaultLookAt : Actor -> VerbContext -> List Change
 defaultLookAt (Actor target) _ =
-    [ sayLine target target.description
+    [ say target.description
     ]
 
 
-sayLine : { a | id : ActorID } -> String -> Change
-sayLine target text =
-    ActorSay target.id text
+defaultWalkTo : Actor -> VerbContext -> List Change
+defaultWalkTo (Actor target) _ =
+    [ walkTo target.usePosition
+    ]
 
 
-setPosition : Point -> Actor -> Actor
-setPosition position (Actor data) =
-    Actor { data | position = position }
+defaultPickUp : Actor -> VerbContext -> List Change
+defaultPickUp (Actor _) _ =
+    [ say "I cannot pick that up"
+    ]
 
 
-setHitBox : Rect -> Actor -> Actor
-setHitBox rect (Actor data) =
-    Actor { data | hitBox = rect }
+defaultUse : Actor -> VerbContext -> List Change
+defaultUse (Actor _) _ =
+    [ say "It doesn’t seem to work"
+    ]
 
 
 type Direction
@@ -279,17 +299,46 @@ runVerb verb room (Actor data) model =
             data.onPickUp (Actor data) context
 
 
+say : String -> Change
+say text =
+    sayWithActor heroID text
+
+
+walkTo : Point -> Change
+walkTo position =
+    ActorWalkTo heroID position
+
+
+sayWithActor : ActorID -> String -> Change
+sayWithActor actorID text =
+    ActorSay actorID text
+
+
 render : Actor -> Maybe Texture -> Renderable
 render (Actor data) maybeTexture =
-    -- let
-    --     (x, y ) = data.position
-    -- in
     case maybeTexture of
         Just texture ->
-            Canvas.texture [] data.position <| Texture.sprite { x = 0, y = 0, width = 80, height = 80 } texture
+            Canvas.group []
+                [ Canvas.texture [] data.position <| Texture.sprite { x = 0, y = 0, width = 80, height = 80 } texture
+                , renderLabel data.id data.position
+                ]
 
         Nothing ->
-            Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect data.position 80 80 ]
+            Canvas.group []
+                [ Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect data.position 80 80 ]
+                , renderLabel data.id data.position
+                ]
+                        
+
+
+renderLabel : String -> Point -> Renderable
+renderLabel text ( x, y ) =
+    Canvas.text
+        [ Text.font { size = 12, family = "sans-serif" }
+        , Settings.fill Color.white
+        ]
+        ( x, y - 8 )
+        text
 
 
 findAt : Point -> List Actor -> List Actor

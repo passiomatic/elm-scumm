@@ -88,15 +88,17 @@ playingUpdate msg model =
 
                 -- Geometry.toRoomPoint point { width = canvasWidth, height = canvasHeight }
                 changes =
-                    case Actor.findAt roomPoint roomActors of
-                        target :: _ ->
-                            Actor.runVerb model.verb room (Debug.log "target" target) model
+                    Debug.log "changes"
+                        (case Actor.findAt roomPoint roomActors of
+                            target :: _ ->
+                                Actor.runVerb model.verb room (Debug.log "target" target) model
 
-                        [] ->
-                            []
+                            [] ->
+                                []
+                        )
 
-                _ =
-                    Debug.log "p" point
+                -- _ =
+                --     Debug.log "click position" point
             in
             ( model
             , Cmd.none

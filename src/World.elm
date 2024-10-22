@@ -43,12 +43,14 @@ actors =
           , Actor.make "torch" "Torch"
                 |> Actor.setPosition ( 200, 190 )
                 |> Actor.setHitBox (Rect ( 200, 190 ) 80 80)
+                |> Actor.setDescription "A fancy torch"
                 |> Actor.addTag "item"
           )
         , ( "lighter"
           , Actor.make "lighter" "Lighter"
                 |> Actor.setPosition ( 50, 200 )
                 |> Actor.setHitBox (Rect ( 50, 200 ) 80 80)
+                |> Actor.setDescription "A fancy lighter"
                 |> Actor.addTag "item"
           )
         ]

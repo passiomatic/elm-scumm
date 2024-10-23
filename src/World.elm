@@ -36,7 +36,7 @@ actors =
     Dict.fromList
         [ ( Actor.heroID
           , Actor.make Actor.heroID "The hero"
-                |> Actor.setPosition ( 100, 150 )
+                |> Actor.setPosition ( 300, 300 )
             -- |> Actor.setLink "room" "cave-entrance"
           )
         , ( "torch"

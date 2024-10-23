@@ -1,6 +1,6 @@
 module Main exposing (main)
 
-import Actor exposing (Actor(..), ActorID, Verb(..))
+import Actor exposing (Actor(..), ActorID, Change, Verb(..))
 import Browser
 import Canvas exposing (..)
 import Canvas.Settings exposing (..)
@@ -13,6 +13,7 @@ import Html.Attributes as A exposing (..)
 import Html.Events.Extra.Mouse as Mouse
 import Room exposing (Room, RoomID)
 import World
+import Actor exposing (Change(..))
 
 
 type alias PlayingModel =
@@ -21,7 +22,7 @@ type alias PlayingModel =
     , rooms : Dict RoomID Room
     , actors : Dict ActorID Actor
     , textures : Dict String Texture
-
+    , pendingChanges: List Change
     -- TODO actorAtlas : Texture
     , currentRoomID : RoomID
     , debug : Bool
@@ -42,6 +43,7 @@ init flags =
         , actors = World.actors
         , textures = Dict.empty
         , currentRoomID = World.startRoomID
+        , pendingChanges = []
         , debug = True
         }
     , Cmd.none
@@ -100,7 +102,7 @@ playingUpdate msg model =
                 -- _ =
                 --     Debug.log "click position" point
             in
-            ( model
+            ( applyChanges changes model
             , Cmd.none
             )
 
@@ -122,6 +124,20 @@ playingUpdate msg model =
                             Debug.log ("Cannot find texture " ++ name) model.textures
             in
             ( { model | textures = newTextures }, Cmd.none )
+
+
+applyChanges : List Change -> PlayingModel -> PlayingModel
+applyChanges changes model =
+    List.foldl (\change newModel-> 
+        case change of 
+            ActorSay id text ->
+                newModel
+
+            _ ->
+                newModel
+    )
+    model
+    changes
 
 
 view model =

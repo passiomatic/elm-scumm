@@ -47,6 +47,7 @@ type alias ActorData =
     , stats : Stats
     , hitBox : Rect
     , usePosition : Point
+    , visible : Bool
 
     -- animation ???
     -- room: RoomID
@@ -87,6 +88,7 @@ make id name =
         , tags = Set.empty
         , stats = Dict.empty
         , links = Dict.empty
+        , visible = True
         , onWalkTo = defaultWalkTo
         , onLookAt = defaultLookAt
         , onUse = defaultUse
@@ -263,6 +265,8 @@ verbLabel verb =
     OpenCurtains
     CloseCurtains
 
+    TODO rename to WorldChange
+
 -}
 type Change
     = ActorSay ActorID String
@@ -328,7 +332,6 @@ render (Actor data) maybeTexture =
                 [ Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect data.position 80 80 ]
                 , renderLabel data.id data.position
                 ]
-                        
 
 
 renderLabel : String -> Point -> Renderable
@@ -377,3 +380,50 @@ getMany ids actors =
         )
         []
         actors
+
+
+
+-- MOVEMENT
+
+
+epsilon =
+    0.5
+
+
+{-| Pixels/sec.
+-}
+walkSpeed =
+    80
+
+-- move : Float -> Actor -> Actor
+-- move dt (Actor data)  =
+--     let
+--         (x, y) = (position.x  + (dt * walkSpeed), position.y  + (dt * walkSpeed))
+--     in
+--     Actor { data
+--         | position = position
+--     }
+-- map : (ActorData -> ActorData) -> Actor -> Actor
+-- map fn (Actor data) =
+--     Actor (fn data)
+
+-- nextPoint : List Point -> Point -> (List Point, Point)
+-- nextPoint points position =
+--     case points of
+--         firstPoint :: secondPoint :: rest ->
+--             if Vector2.distance firstPoint position < epsilon then
+--                 let
+--                     newPoints =
+--                         secondPoint :: (rest ++ [ firstPoint ])
+--                 in
+--                     (newPoints, secondPoint)
+--             else
+--                 -- Not there yet, keep using the list head
+--                 (points, firstPoint)
+--         -- Handle "degenerate" cases
+--         firstPoint :: [] ->
+--             -- Just reach the point
+--             (points, firstPoint)
+--         [] ->
+--             -- Nowhere to go, stand still
+--             (points, position)

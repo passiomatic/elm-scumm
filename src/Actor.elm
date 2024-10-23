@@ -129,6 +129,22 @@ type Direction
     | West
 
 
+directionVector : Direction -> Point
+directionVector direction =
+    case direction of
+        North ->
+            ( 0, -1 )
+
+        East ->
+            ( 1, 0 )
+
+        South ->
+            ( 0, 1 )
+
+        West ->
+            ( -1, 0 )
+
+
 type Status
     = Walking
     | Talking -- String
@@ -395,6 +411,8 @@ epsilon =
 walkSpeed =
     80
 
+
+
 -- move : Float -> Actor -> Actor
 -- move dt (Actor data)  =
 --     let
@@ -406,7 +424,6 @@ walkSpeed =
 -- map : (ActorData -> ActorData) -> Actor -> Actor
 -- map fn (Actor data) =
 --     Actor (fn data)
-
 -- nextPoint : List Point -> Point -> (List Point, Point)
 -- nextPoint points position =
 --     case points of

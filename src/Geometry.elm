@@ -25,3 +25,7 @@ isPointInside ( x, y ) { position, width, height } =
             position
     in
     x < x2 + width && x > x2 && y < y2 + height && y > y2
+
+
+
+-- vectorAdd: Point -> Point -> Point 

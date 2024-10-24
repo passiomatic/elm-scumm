@@ -1,6 +1,7 @@
 module Main exposing (main)
 
 import Actor exposing (Actor(..), ActorID, Change, Verb(..))
+import Browser.Events exposing (onAnimationFrameDelta)
 import Browser
 import Canvas exposing (..)
 import Canvas.Settings exposing (..)
@@ -25,6 +26,8 @@ type alias PlayingModel =
     , pendingChanges: List Change
     -- TODO actorAtlas : Texture
     , currentRoomID : RoomID
+    , lastDeltaTime: Float
+    , lastFrameTime: Float
     , debug : Bool
     }
 
@@ -44,6 +47,8 @@ init flags =
         , textures = Dict.empty
         , currentRoomID = World.startRoomID
         , pendingChanges = []
+        , lastDeltaTime = 0
+        , lastFrameTime = 0
         , debug = True
         }
     , Cmd.none
@@ -55,6 +60,7 @@ other messages as well if desired.
 -}
 type Msg
     = VerbClicked Verb
+    | AnimationFrame Float    
     | TextureLoaded String (Maybe Texture)
     | Click ( Float, Float )
 
@@ -76,6 +82,11 @@ update msg model =
 playingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
 playingUpdate msg model =
     case msg of
+        AnimationFrame delta ->
+            ( { model | lastDeltaTime = delta / 1000, lastFrameTime = model.lastFrameTime + delta }
+            , Cmd.none
+            )
+
         Click point ->
             let
                 room =
@@ -256,8 +267,7 @@ renderActors actors atlas =
 
 subscriptions : Model -> Sub Msg
 subscriptions _ =
-    Sub.none
-
+    onAnimationFrameDelta AnimationFrame
 
 main : Program () Model Msg
 main =

@@ -1,124 +1,100 @@
 module Sprites exposing (..)
 
-{-| Sprites for game scene and entities.
+{-| Game sprites.
 -}
 
 import Actor exposing (Direction(..))
--- import Env
--- import Playground exposing (Shape, Time)
--- import Playground.Extra exposing (sprite)
+import Canvas exposing (Point, Renderable)
+import Canvas.Settings as Settings exposing (Setting)
+import Canvas.Settings.Advanced as Advanced
+import Canvas.Texture as Texture exposing (Texture)
 
--- entitiesSheet =
---     Env.baseUrl ++ "/assets/atlas/entities.png"
+
+type alias Sprite =
+    { x : Float
+    , width : Float
+    , y : Float
+    , height : Float
+    }
 
 
 type alias SpriteAnimation =
-    { frameDuration : Int
+    { frames : ( Sprite, List Sprite )
+    , frameDuration : Int
     , frameCount : Int
-    , offset : ( Float, Float )
+    , offset : Point
     , side : Direction -- Side the sprite is drawn
     }
 
 
+
 -- HERO
 
-heroRun : Direction -> Time -> Shape
-heroRun dir time =
-    spriteFrame dir
-        time
-        { frameDuration = 110
-        , frameCount = 6
-        , offset = ( 0, 3 )
-        , side = East
-        }
-        heroRunFrames
+
+-- heroWalk : Direction -> Int -> Point -> Texture -> Renderable
+-- heroWalk dir time position atlas =
+--     renderFrame dir
+--         time
+--         position        
+--         { frameDuration = 110
+--         , frameCount = 6
+--         , offset = ( 0, 3 )
+--         , side = East
+--         , frames = heroWalkFrames
+--         }
+--         atlas
+
+heroWalk : SpriteAnimation
+heroWalk =
+    { frameDuration = 110
+    , frameCount = 6
+    , offset = ( 0, 3 )
+    , side = East
+    , frames = heroWalkFrames
+    }
 
 
-
-heroJump : Direction -> Shape
-heroJump =
-    heroJump_ 0
-
-
-heroFall : Direction -> Shape
-heroFall =
-    heroJump_ 1
-
-
-heroJump_ : Int -> Direction -> Shape
-heroJump_ index dir =
-    frame index heroJumpFrames
-        |> Playground.move 0 3
-        |> (case dir of
-                West ->
-                    Playground.flipX
-
-                _ ->
-                    identity
-           )
-
-
-heroHitFrames =
-    ( sprite entities { xmin = 70, xmax = 102, ymin = 87, ymax = 118 }
-    , [ sprite entities { xmin = 105, xmax = 137, ymin = 87, ymax = 118 }
-      ]
-    )
-
-
-heroIdleFrames =
-    ( sprite entities { xmin = 140, xmax = 172, ymin = 87, ymax = 118 }
-    , [ sprite entities { xmin = 175, xmax = 207, ymin = 87, ymax = 118 }
-      , sprite entities { xmin = 210, xmax = 242, ymin = 87, ymax = 118 }
-      , sprite entities { xmin = 0, xmax = 32, ymin = 121, ymax = 152 }
-      ]
-    )
-
-
-heroJumpFrames =
-    ( sprite entities { xmin = 35, xmax = 67, ymin = 121, ymax = 152 }
-    , [ sprite entities { xmin = 70, xmax = 102, ymin = 121, ymax = 152 }
-      ]
-    )
-
-
-heroRunFrames =
-    ( sprite entities { xmin = 105, xmax = 137, ymin = 121, ymax = 152 }
-    , [ sprite entities { xmin = 140, xmax = 172, ymin = 121, ymax = 152 }
-      , sprite entities { xmin = 175, xmax = 207, ymin = 121, ymax = 152 }
-      , sprite entities { xmin = 210, xmax = 242, ymin = 121, ymax = 152 }
-      , sprite entities { xmin = 0, xmax = 32, ymin = 155, ymax = 186 }
-      , sprite entities { xmin = 35, xmax = 67, ymin = 155, ymax = 186 }
+heroWalkFrames : ( Sprite, List Sprite )
+heroWalkFrames =
+    ( { x = 0, width = 142, y = 0, height = 259 }
+    , [ { x = 0, width = 142, y = 260, height = 519 }
+      , { x = 0, width = 142, y = 520, height = 779 }
+      , { x = 0, width = 142, y = 780, height = 1039 }
+      , { x = 0, width = 142, y = 1040, height = 1299 }
+      , { x = 0, width = 142, y = 1300, height = 1559 }
       ]
     )
 
 
 -- HELPERS
 
-
-spriteFrame : Direction -> Time -> SpriteAnimation -> ( Shape, List Shape ) -> Shape
-spriteFrame dir time anim frames =
+renderFrame : Direction -> Int -> Point -> SpriteAnimation -> Texture -> Renderable
+renderFrame dir time position anim atlas =
     let
-        ( x, y ) =
-            anim.offset
+        -- ( x, y ) =
+        --     anim.offset
 
         index =
-            modBy anim.frameCount (time.now // anim.frameDuration)
-    in
-    frameAt index frames
-        |> Playground.move x y
-        |> (case ( dir, anim.side ) of
+            modBy anim.frameCount (time // anim.frameDuration)
+
+        frame =
+            Texture.sprite (frameAt index anim.frames) atlas
+
+        transformation =
+            case ( dir, anim.side ) of
                 ( West, East ) ->
-                    Playground.flipX
+                    Advanced.transform [ Advanced.scale -1 1 ]
 
                 ( East, West ) ->
-                    Playground.flipX
+                    Advanced.transform [ Advanced.scale -1 1 ]
 
                 _ ->
-                    identity
-           )
+                    Advanced.transform [ Advanced.scale 1 1 ]
+    in
+    Canvas.texture [ transformation ] position frame
 
 
-frameAt : Int -> ( a, List a ) -> a
+frameAt : Int -> ( Sprite, List Sprite ) -> Sprite
 frameAt index ( head, rest ) =
     case index of
         0 ->

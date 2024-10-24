@@ -1,8 +1,8 @@
 module Main exposing (main)
 
-import Actor exposing (Actor(..), ActorID, Change, Verb(..))
-import Browser.Events exposing (onAnimationFrameDelta)
+import Actor exposing (Actor(..), ActorID, Change(..), Verb(..))
 import Browser
+import Browser.Events exposing (onAnimationFrameDelta)
 import Canvas exposing (..)
 import Canvas.Settings exposing (..)
 import Canvas.Texture as Texture exposing (Texture)
@@ -12,9 +12,9 @@ import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
 import Html.Events.Extra.Mouse as Mouse
+import List.Extra as List
 import Room exposing (Room, RoomID)
 import World
-import Actor exposing (Change(..))
 
 
 type alias PlayingModel =
@@ -23,11 +23,13 @@ type alias PlayingModel =
     , rooms : Dict RoomID Room
     , actors : Dict ActorID Actor
     , textures : Dict String Texture
-    , pendingChanges: List Change
+    , pendingChanges : List Change
+
     -- TODO actorAtlas : Texture
     , currentRoomID : RoomID
-    , lastDeltaTime: Float
-    , lastFrameTime: Float
+    , inventory : List ActorID
+    , lastDeltaTime : Float
+    , lastFrameTime : Float
     , debug : Bool
     }
 
@@ -46,6 +48,7 @@ init flags =
         , actors = World.actors
         , textures = Dict.empty
         , currentRoomID = World.startRoomID
+        , inventory = []
         , pendingChanges = []
         , lastDeltaTime = 0
         , lastFrameTime = 0
@@ -60,7 +63,7 @@ other messages as well if desired.
 -}
 type Msg
     = VerbClicked Verb
-    | AnimationFrame Float    
+    | AnimationFrame Float
     | TextureLoaded String (Maybe Texture)
     | Click ( Float, Float )
 
@@ -139,16 +142,48 @@ playingUpdate msg model =
 
 applyChanges : List Change -> PlayingModel -> PlayingModel
 applyChanges changes model =
-    List.foldl (\change newModel-> 
-        case change of 
-            ActorSay id text ->
-                newModel
+    List.foldl
+        (\change newModel ->
+            case change of
+                ActorSay id text ->
+                    doSay id text newModel 
 
-            _ ->
-                newModel
-    )
-    model
-    changes
+                ActorPickUp targetId ->
+                    doPickUp targetId newModel
+
+                ActorWalkTo id position ->
+                    doWalkTo id position newModel
+                    
+                _ ->
+                    newModel
+        )
+        model
+        changes
+
+doWalkTo actorId targetPosition newModel = 
+    -- Actor.position 
+    -- targetPosition
+    -- Vector Actor.position  - targetPosition
+    -- Check if we are there already 
+    -- Actor.move 
+    newModel
+
+doSay: ActorID -> String -> PlayingModel -> PlayingModel
+doSay _ text model = 
+    { model | dialogue = text }
+
+doPickUp: ActorID -> PlayingModel -> PlayingModel
+doPickUp targetId model =
+    let
+        newRooms =
+            Dict.update model.currentRoomID
+                (\maybeRoom -> Maybe.map (\room -> { room | actors = List.remove targetId room.actors }) maybeRoom)
+                model.rooms
+    in
+    { model
+        | inventory = targetId :: model.inventory
+        , rooms = newRooms
+    }
 
 
 view model =
@@ -268,6 +303,7 @@ renderActors actors atlas =
 subscriptions : Model -> Sub Msg
 subscriptions _ =
     onAnimationFrameDelta AnimationFrame
+
 
 main : Program () Model Msg
 main =

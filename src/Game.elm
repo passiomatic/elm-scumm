@@ -10,3 +10,4 @@ type alias RoomID =
 
 type alias ActorID =
     String
+

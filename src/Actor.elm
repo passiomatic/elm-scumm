@@ -91,10 +91,10 @@ make id name =
         , visible = True
         , onWalkTo = defaultWalkTo
         , onLookAt = defaultLookAt
-        , onUse = defaultUse
+        , onUse = cannotUse
         , onUseWith = \_ _ _ -> []
         , onTalkTo = \_ _ -> []
-        , onPickUp = defaultPickUp
+        , onPickUp = cannotPickUp
         }
 
 
@@ -110,14 +110,19 @@ defaultWalkTo (Actor target) _ =
     ]
 
 
-defaultPickUp : Actor -> VerbContext -> List Change
-defaultPickUp (Actor _) _ =
+pickUp : Actor -> VerbContext -> List Change
+pickUp (Actor target) _ =
+    [ say "Uhm, this might be useful later"
+    , ActorPickUp target.id    
+    ]
+
+cannotPickUp : Actor -> VerbContext -> List Change
+cannotPickUp (Actor _) _ =
     [ say "I cannot pick that up"
     ]
 
-
-defaultUse : Actor -> VerbContext -> List Change
-defaultUse (Actor _) _ =
+cannotUse : Actor -> VerbContext -> List Change
+cannotUse (Actor _) _ =
     [ say "It doesn’t seem to work"
     ]
 

@@ -4,8 +4,59 @@ body {
 }
 
 body {
-    font: normal 120%/1.7rem sans-serif;
+    font: normal 100%/1.5rem system-ui, sans-serif;
     /* display: flex; */
+}
+
+main{
+    display: flex;
+}
+
+.inspector {
+    flex-basis: 20rem;
+    background: #eee;
+    display: flex;
+    flex-direction: column;
+    /* gap: .5rem; */
+}
+
+.inspector section {
+    border-bottom: 1px solid #ccc;
+    padding: .5rem;
+    margin: 0 0 0 0;
+}
+
+.inspector h2 {
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    margin: 0 0 .25rem 0;
+    color: #777;
+}
+
+.inspector table {
+    border-collapse: collapse;
+    width: 100%;
+    text-align: left;
+}
+
+.inspector table td,
+.inspector table th {
+    padding: .25rem;
+    border-radius: .25rem;
+    width: 50%;
+    font-variant-numeric: tabular-nums;
+}
+
+.inspector table tr:nth-child(even) {
+    background: #fff;
+}
+
+.text-info {
+    color: dodgerblue;
+}
+
+.text-accent {
+    color: firebrick;
 }
 
 /* Location */
@@ -65,17 +116,4 @@ body {
     border: 2px solid #666;
     background: #444;
     color: #ddd;
-}
-
-/* Debug */
-
-.narrative-debug-bar>div {
-    margin: 0 1rem 1rem 1rem;
-    border-radius: .5rem;
-    padding: .75rem;
-    /* background: #555; */
-}
-
-.narrative-debug-bar ul {
-    margin: .5rem 0 0 0;
 }

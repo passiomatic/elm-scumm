@@ -149,6 +149,20 @@ directionVector direction =
         West ->
             ( -1, 0 )
 
+directionName: Direction -> String 
+directionName direction = 
+    case direction of
+        North ->
+            "North"
+
+        East ->
+            "East"
+
+        South ->
+            "South"
+
+        West ->
+            "West" 
 
 type Status
     = Walking
@@ -386,7 +400,7 @@ get id actors =
             actor
 
         Nothing ->
-            make "**error**" "Actor not found"
+            make "$actor-not-found" "Actor not found"
 
 
 getMany : List ActorID -> Dict ActorID Actor -> List Actor

@@ -11,7 +11,8 @@ import Dict exposing (Dict)
 import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
-import Html.Events.Extra.Mouse as Mouse
+import Html.Events.Extra.Mouse as Mouse exposing (Event)
+import Inspector exposing (InspectorModel)
 import List.Extra as List
 import Room exposing (Room, RoomID)
 import World
@@ -31,6 +32,7 @@ type alias PlayingModel =
     , lastDeltaTime : Float
     , lastFrameTime : Float
     , debug : Bool
+    , inspector : InspectorModel
     }
 
 
@@ -53,6 +55,7 @@ init flags =
         , lastDeltaTime = 0
         , lastFrameTime = 0
         , debug = True
+        , inspector = Inspector.initModel
         }
     , Cmd.none
     )
@@ -65,7 +68,7 @@ type Msg
     = VerbClicked Verb
     | AnimationFrame Float
     | TextureLoaded String (Maybe Texture)
-    | Click ( Float, Float )
+    | MouseClicked Event
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
@@ -90,35 +93,34 @@ playingUpdate msg model =
             , Cmd.none
             )
 
-        Click point ->
+        MouseClicked event ->
             let
                 room =
-                    Room.currentRoom model
-                        |> Maybe.withDefault (Room.make "**error**")
+                    Room.get model.currentRoomID model.rooms
 
                 roomActors =
                     Actor.getMany room.actors model.actors
 
                 roomPoint =
-                    point
-
-                -- Geometry.toRoomPoint point { width = canvasWidth, height = canvasHeight }
-                changes =
-                    Debug.log "changes"
-                        (case Actor.findAt roomPoint roomActors of
-                            target :: _ ->
-                                Actor.runVerb model.verb room (Debug.log "target" target) model
-
-                            [] ->
-                                []
+                    event.offsetPos
+            in
+            -- Select actor on inspector
+            if event.keys.meta then
+                case Actor.findAt roomPoint roomActors of
+                    target :: _ ->
+                        ( { model | inspector = Inspector.setActor target model.inspector }
+                        , Cmd.none
                         )
 
-                -- _ =
-                --     Debug.log "click position" point
-            in
-            ( applyChanges changes model
-            , Cmd.none
-            )
+                    [] ->
+                        ( model
+                        , Cmd.none
+                        )
+
+            else
+                ( model
+                , Cmd.none
+                )
 
         VerbClicked newVerb ->
             ( { model
@@ -146,33 +148,36 @@ applyChanges changes model =
         (\change newModel ->
             case change of
                 ActorSay id text ->
-                    doSay id text newModel 
+                    doSay id text newModel
 
                 ActorPickUp targetId ->
                     doPickUp targetId newModel
 
                 ActorWalkTo id position ->
                     doWalkTo id position newModel
-                    
+
                 _ ->
                     newModel
         )
         model
         changes
 
-doWalkTo actorId targetPosition newModel = 
-    -- Actor.position 
+
+doWalkTo actorId targetPosition newModel =
+    -- Actor.position
     -- targetPosition
     -- Vector Actor.position  - targetPosition
-    -- Check if we are there already 
-    -- Actor.move 
+    -- Check if we are there already
+    -- Actor.move
     newModel
 
-doSay: ActorID -> String -> PlayingModel -> PlayingModel
-doSay _ text model = 
+
+doSay : ActorID -> String -> PlayingModel -> PlayingModel
+doSay _ text model =
     { model | dialogue = text }
 
-doPickUp: ActorID -> PlayingModel -> PlayingModel
+
+doPickUp : ActorID -> PlayingModel -> PlayingModel
 doPickUp targetId model =
     let
         newRooms =
@@ -200,14 +205,13 @@ Here we just build a very simple example.
 -}
 playingView : PlayingModel -> Html Msg
 playingView model =
-    div [ A.class "" ]
+    H.main_ [ A.class "" ]
         [ H.div [ A.class "location" ]
-            [ H.div [ A.class "location__notice" ]
-                [ H.text model.dialogue ]
-            , sceneView model
+            [ sceneView model
 
             -- , stripView model.verb inventory
             ]
+        , Inspector.view model
         ]
 
 
@@ -241,7 +245,7 @@ sceneView model =
                 , height = canvasHeight
                 , textures = World.textures TextureLoaded
                 }
-                [ A.class "location__artwork", Mouse.onClick (.offsetPos >> Click) ]
+                [ A.class "location__artwork", Mouse.onClick MouseClicked ]
                 (Room.render room model.textures :: renderActors roomActors maybeActorAtlas)
 
         Nothing ->

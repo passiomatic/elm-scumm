@@ -1,4 +1,4 @@
-module Room exposing (Room, RoomID, addActor, currentRoom, make, render)
+module Room exposing (Room, RoomID, addActor, currentRoom, get, make, render)
 
 -- import Actor exposing (Actor)
 
@@ -97,3 +97,13 @@ renderLabel text =
 currentRoom : { a | rooms : Dict RoomID Room } -> Maybe Room
 currentRoom { rooms } =
     Dict.get "cave-entrance" rooms
+
+
+get : RoomID -> Dict ActorID Room -> Room
+get id rooms =
+    case Dict.get id rooms of
+        Just room ->
+            room
+
+        Nothing ->
+            make "$room-not-found"

@@ -5,6 +5,7 @@ module Actor exposing (..)
 
 -- import Game exposing (Change(..))
 
+import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
 import Canvas.Settings.Text as Text
@@ -64,6 +65,7 @@ type alias ActorData =
 
 setPosition : Point -> Actor -> Actor
 setPosition position (Actor data) =
+    -- @@TODO Use real usePosition
     Actor { data | position = position, usePosition = position }
 
 
@@ -415,19 +417,49 @@ epsilon =
 
 {-| Pixels/sec.
 -}
+walkSpeed : Vec2
 walkSpeed =
-    80
+    vec2 80 80
 
 
-
--- move : Float -> Actor -> Actor
--- move dt (Actor data)  =
+-- moveAlong : Float -> Vec2 ->  Actor -> Actor
+-- moveAlong dt d (Actor data) =
 --     let
---         (x, y) = (position.x  + (dt * walkSpeed), position.y  + (dt * walkSpeed))
+--         dir =
+--             Vector2.mul walkSpeed d
+
+--         newPosition =
+--             Geometry.toVec2 data.position
+--                 |> Vector2.add (Vector2.scale dt dir)
 --     in
---     Actor { data
---         | position = position
---     }
+--     Actor
+--         { data
+--             | position = ( newPosition.x, newPosition.y )
+--         }
+
+{-| Move actor along the given destination at walkSpeed
+-}
+moveTo : Float -> Point -> Actor -> Actor
+moveTo dt target (Actor data) = 
+    let
+        t = Geometry.toVec2 target
+
+        p = Geometry.toVec2 data.position
+    in 
+    if Vector2.distance t p < epsilon then 
+        -- Already at destination 
+        Actor data
+    else
+        let
+            p2 = Geometry.toVec2 data.position
+                |> Vector2.add (Vector2.mul walkSpeed (Vector2.direction t p  ) )
+        in
+        Actor
+        { data
+            |position = ( p2.x, p2.y )
+        }
+        
+
 -- map : (ActorData -> ActorData) -> Actor -> Actor
 -- map fn (Actor data) =
 --     Actor (fn data)

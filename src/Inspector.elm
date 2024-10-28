@@ -9,6 +9,7 @@ import Html as H exposing (Html)
 import Html.Attributes as A exposing (..)
 import Room exposing (Room, RoomID)
 import Set exposing (Set)
+import Direction exposing (Direction)
 
 type alias InspectorModel =
     { currentActorID : Maybe ActorID
@@ -81,7 +82,7 @@ actorView (Actor data) =
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Direction" ]
-                    , H.td [] [ H.text (Actor.directionName data.direction) ]
+                    , H.td [] [ H.text (Direction.name data.direction) ]
                     ]
               ]
             , tagsView data.tags

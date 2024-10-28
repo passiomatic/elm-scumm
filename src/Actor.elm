@@ -11,8 +11,9 @@ import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
+import Direction exposing (Direction(..))
 import Geometry exposing (Rect)
-import Room exposing (Room)
+import Room exposing (Room, RoomID)
 import Set exposing (Set)
 
 
@@ -30,6 +31,7 @@ type Actor
 
 type alias VerbContext =
     { actors : Dict ActorID Actor
+
     -- , currentRoom : Room
     }
 
@@ -50,7 +52,7 @@ type alias ActorData =
     , visible : Bool
 
     -- animation ???
-    -- room: RoomID
+    , roomID : Maybe RoomID
     , onWalkTo : Actor -> VerbContext -> List Change
     , onLookAt : Actor -> VerbContext -> List Change
     , onUse : Actor -> VerbContext -> List Change
@@ -65,6 +67,11 @@ setPosition position (Actor data) =
     Actor { data | position = position, usePosition = position }
 
 
+setDirection : Direction -> Actor -> Actor
+setDirection direction (Actor data) =
+    Actor { data | direction = direction }
+
+
 setDescription : String -> Actor -> Actor
 setDescription description (Actor data) =
     Actor { data | description = description }
@@ -73,6 +80,20 @@ setDescription description (Actor data) =
 setHitBox : Rect -> Actor -> Actor
 setHitBox rect (Actor data) =
     Actor { data | hitBox = rect }
+
+
+setRoom : RoomID -> Actor -> Actor
+setRoom roomID (Actor data) =
+    Actor { data | roomID = Just roomID }
+
+
+
+-- placeIntoRoom : Point -> Direction -> RoomID -> Actor -> Actor
+-- placeIntoRoom position direction roomID actor =
+--     actor
+--         |> setPosition position
+--         |> setDirection direction
+--         |> setRoom roomID
 
 
 make : ActorID -> String -> Actor
@@ -89,6 +110,7 @@ make id name =
         , stats = Dict.empty
         , links = Dict.empty
         , visible = True
+        , roomID = Nothing
         , onWalkTo = defaultWalkTo
         , onLookAt = defaultLookAt
         , onUse = cannotUse
@@ -113,56 +135,21 @@ defaultWalkTo (Actor target) _ =
 pickUp : Actor -> VerbContext -> List Change
 pickUp (Actor target) _ =
     [ say "Uhm, this might be useful later"
-    , ActorPickUp target.id    
+    , ActorPickUp target.id
     ]
+
 
 cannotPickUp : Actor -> VerbContext -> List Change
 cannotPickUp (Actor _) _ =
     [ say "I cannot pick that up"
     ]
 
+
 cannotUse : Actor -> VerbContext -> List Change
 cannotUse (Actor _) _ =
     [ say "It doesn’t seem to work"
     ]
 
-
-type Direction
-    = North
-    | East
-    | South
-    | West
-
-
-directionVector : Direction -> Point
-directionVector direction =
-    case direction of
-        North ->
-            ( 0, -1 )
-
-        East ->
-            ( 1, 0 )
-
-        South ->
-            ( 0, 1 )
-
-        West ->
-            ( -1, 0 )
-
-directionName: Direction -> String 
-directionName direction = 
-    case direction of
-        North ->
-            "North"
-
-        East ->
-            "East"
-
-        South ->
-            "South"
-
-        West ->
-            "West" 
 
 type Status
     = Walking
@@ -315,6 +302,7 @@ runVerb verb room (Actor data) model =
     let
         context =
             { actors = model.actors
+
             -- , currentRoom = room
             }
     in

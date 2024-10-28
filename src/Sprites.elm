@@ -3,7 +3,7 @@ module Sprites exposing (..)
 {-| Game sprites.
 -}
 
-import Actor exposing (Direction(..))
+import Direction exposing (Direction(..))
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings exposing (Setting)
 import Canvas.Settings.Advanced as Advanced

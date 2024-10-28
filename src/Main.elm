@@ -206,7 +206,7 @@ Here we just build a very simple example.
 playingView : PlayingModel -> Html Msg
 playingView model =
     H.main_ [ A.class "" ]
-        [ H.div [ A.class "location" ]
+        [ H.div [ A.class "room" ]
             [ sceneView model
 
             -- , stripView model.verb inventory
@@ -245,7 +245,7 @@ sceneView model =
                 , height = canvasHeight
                 , textures = World.textures TextureLoaded
                 }
-                [ A.class "location__artwork", Mouse.onClick MouseClicked ]
+                [ A.class "room__canvas", Mouse.onClick MouseClicked ]
                 (Room.render room model.textures :: renderActors roomActors maybeActorAtlas)
 
         Nothing ->

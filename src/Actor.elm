@@ -30,7 +30,7 @@ type Actor
 
 type alias VerbContext =
     { actors : Dict ActorID Actor
-    , currentRoom : Room
+    -- , currentRoom : Room
     }
 
 
@@ -315,7 +315,7 @@ runVerb verb room (Actor data) model =
     let
         context =
             { actors = model.actors
-            , currentRoom = room
+            -- , currentRoom = room
             }
     in
     case verb of

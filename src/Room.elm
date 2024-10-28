@@ -8,6 +8,7 @@ import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
+-- import Actor exposing (Actor)
 
 
 type alias RoomID =
@@ -57,6 +58,13 @@ addActor : ActorID -> Room -> Room
 addActor id room =
     { room | actors = id :: room.actors }
 
+-- addActorAt: Point -> Actor -> Room 
+-- addActorAt position id room = 
+--     let
+--         newActor = Actor.map (\data ->  {data | position = position })
+--        
+--     in 
+--     { room | actors = id :: room.actors }
 
 canvasHeight : Float
 canvasHeight =

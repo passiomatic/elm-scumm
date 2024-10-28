@@ -6,6 +6,7 @@ module Actor exposing (..)
 -- import Game exposing (Change(..))
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
+import Vector2.Extra as Vector2 
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
 import Canvas.Settings.Text as Text
@@ -40,7 +41,7 @@ type alias VerbContext =
 type alias ActorData =
     { id : ActorID
     , name : String
-    , position : Point
+    , position : Vec2
 
     -- , status : Status
     , direction : Direction
@@ -49,7 +50,7 @@ type alias ActorData =
     , links : Links -- For doors this links to other Rooms
     , stats : Stats
     , hitBox : Rect
-    , usePosition : Point
+    , usePosition : Vec2
     , visible : Bool
 
     -- animation ???
@@ -63,7 +64,11 @@ type alias ActorData =
     }
 
 
-setPosition : Point -> Actor -> Actor
+map : (ActorData -> ActorData) -> Actor -> Actor
+map fn (Actor data) =
+    Actor (fn data)
+    
+setPosition : Vec2 -> Actor -> Actor
 setPosition position (Actor data) =
     -- @@TODO Use real usePosition
     Actor { data | position = position, usePosition = position }
@@ -103,11 +108,11 @@ make id name =
     Actor
         { id = id
         , name = name
-        , position = ( 0, 0 )
+        , position = Vector2.zero
         , direction = West
         , description = ""
         , hitBox = Rect ( 0, 0 ) 0 0
-        , usePosition = ( 0, 0 )
+        , usePosition = Vector2.zero
         , tags = Set.empty
         , stats = Dict.empty
         , links = Dict.empty
@@ -118,7 +123,7 @@ make id name =
         , onUse = cannotUse
         , onUseWith = \_ _ _ -> []
         , onTalkTo = \_ _ -> []
-        , onPickUp = cannotPickUp
+        , onPickUp = defaultPickUp
         }
 
 
@@ -134,17 +139,24 @@ defaultWalkTo (Actor target) _ =
     ]
 
 
-pickUp : Actor -> VerbContext -> List Change
-pickUp (Actor target) _ =
-    [ say "Uhm, this might be useful later"
-    , ActorPickUp target.id
-    ]
+defaultPickUp : Actor -> VerbContext -> List Change
+defaultPickUp target _ =
+    let
+        (Actor data) = target
+    in
+    if hasTag "item" target then 
+        [ say "Uhm, this might be useful later"
+        , ActorPickUp data.id
+        ]
+    else 
+        [ say "I cannot pick that up"
+        ]    
 
 
-cannotPickUp : Actor -> VerbContext -> List Change
-cannotPickUp (Actor _) _ =
-    [ say "I cannot pick that up"
-    ]
+-- cannotPickUp : Actor -> VerbContext -> List Change
+-- cannotPickUp (Actor _) _ =
+--     [ say "I cannot pick that up"
+--     ]
 
 
 cannotUse : Actor -> VerbContext -> List Change
@@ -153,10 +165,10 @@ cannotUse (Actor _) _ =
     ]
 
 
-type Status
-    = Walking
-    | Talking -- String
-    | Idle
+-- type Status
+--     = Walking
+--     | Talking -- String
+--     | Idle
 
 
 {-| "Tags" on an entity.
@@ -181,6 +193,10 @@ removeTag : String -> Actor -> Actor
 removeTag value (Actor data) =
     Actor { data | tags = Set.remove value data.tags }
 
+
+hasTag: String -> Actor -> Bool 
+hasTag value (Actor data) = 
+    Set.member value data.tags 
 
 {-| "Links" on an entity.
 
@@ -224,8 +240,8 @@ setStat key value (Actor data) =
 
 {-| If the specified stat has not been set, this will assume it was 0, and adjust from there.
 -}
-incStat : String -> Int -> Actor -> Actor
-incStat key delta (Actor data) =
+increaseStat : String -> Int -> Actor -> Actor
+increaseStat key delta (Actor data) =
     let
         current =
             Dict.get key data.stats
@@ -236,8 +252,8 @@ incStat key delta (Actor data) =
 
 {-| If the specified stat has not been set, this will assume it was 0, and adjust from there.
 -}
-decStat : String -> Int -> Actor -> Actor
-decStat key delta (Actor data) =
+decreaseStat : String -> Int -> Actor -> Actor
+decreaseStat key delta (Actor data) =
     let
         current =
             Dict.get key data.stats
@@ -294,7 +310,7 @@ verbLabel verb =
 -}
 type Change
     = ActorSay ActorID String
-    | ActorWalkTo ActorID Point
+    | ActorWalkTo ActorID Vec2
     | ActorPickUp ActorID
     | ActorSetDirection ActorID Direction
 
@@ -333,7 +349,7 @@ say text =
     sayWithActor heroID text
 
 
-walkTo : Point -> Change
+walkTo : Vec2 -> Change
 walkTo position =
     ActorWalkTo heroID position
 
@@ -345,17 +361,20 @@ sayWithActor actorID text =
 
 render : Actor -> Maybe Texture -> Renderable
 render (Actor data) maybeTexture =
+    let 
+        position = (Vector2.toPoint data.position)
+    in 
     case maybeTexture of
         Just texture ->
             Canvas.group []
-                [ Canvas.texture [] data.position <| Texture.sprite { x = 0, y = 0, width = 80, height = 80 } texture
-                , renderLabel data.id data.position
+                [ Canvas.texture [] position <| Texture.sprite { x = 0, y = 0, width = 80, height = 80 } texture
+                , renderLabel data.id position
                 ]
 
         Nothing ->
             Canvas.group []
-                [ Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect data.position 80 80 ]
-                , renderLabel data.id data.position
+                [ Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect position 80 80 ]
+                , renderLabel data.id position
                 ]
 
 
@@ -439,30 +458,25 @@ walkSpeed =
 
 {-| Move actor along the given destination at walkSpeed
 -}
-moveTo : Float -> Point -> Actor -> Actor
+moveTo : Float -> Vec2 -> Actor -> Actor
 moveTo dt target (Actor data) = 
     let
-        t = Geometry.toVec2 target
-
-        p = Geometry.toVec2 data.position
+        p = data.position
     in 
-    if Vector2.distance t p < epsilon then 
+    if Vector2.distance target p < epsilon then 
         -- Already at destination 
         Actor data
     else
         let
-            p2 = Geometry.toVec2 data.position
-                |> Vector2.add (Vector2.mul walkSpeed (Vector2.direction t p  ) )
+            p2 = data.position
+                |> Vector2.add (Vector2.mul walkSpeed (Vector2.direction target p  ) )
         in
         Actor
         { data
-            |position = ( p2.x, p2.y )
+            | position = p2
         }
         
 
--- map : (ActorData -> ActorData) -> Actor -> Actor
--- map fn (Actor data) =
---     Actor (fn data)
 -- nextPoint : List Point -> Point -> (List Point, Point)
 -- nextPoint points position =
 --     case points of

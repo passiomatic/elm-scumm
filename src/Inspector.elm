@@ -1,15 +1,16 @@
 module Inspector exposing (InspectorModel, initModel, setActor, view)
 
 import Actor exposing (Actor(..), ActorID, Tags)
-import Canvas exposing (Point)
+import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Debug exposing (toString)
 import Dict exposing (Dict)
+import Direction exposing (Direction)
 import Geometry exposing (Rect)
 import Html as H exposing (Html)
 import Html.Attributes as A exposing (..)
 import Room exposing (Room, RoomID)
 import Set exposing (Set)
-import Direction exposing (Direction)
+
 
 type alias InspectorModel =
     { currentActorID : Maybe ActorID
@@ -70,7 +71,7 @@ actorView (Actor data) =
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Position" ]
-                    , H.td [] [ pointView data.position ]
+                    , H.td [] [ vec2View data.position ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Hit Box" ]
@@ -78,7 +79,7 @@ actorView (Actor data) =
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Use Position" ]
-                    , H.td [] [ pointView data.usePosition ]
+                    , H.td [] [ vec2View data.usePosition ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Direction" ]
@@ -128,9 +129,9 @@ tagsView tags =
             )
 
 
-pointView : Point -> Html msg
-pointView ( x, y ) =
-    H.text <| toString x ++ ";" ++ toString y
+vec2View : Vec2 -> Html msg
+vec2View v =
+    H.text <| toString v.x ++ ";" ++ toString v.y
 
 
 rectView : Rect -> Html msg

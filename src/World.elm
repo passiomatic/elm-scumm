@@ -1,6 +1,7 @@
 module World exposing (..)
 
 import Actor exposing (Actor, ActorID)
+import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Canvas.Texture as Texture exposing (Texture)
 import Dict exposing (Dict)
 import Geometry exposing (Rect)
@@ -36,19 +37,19 @@ actors =
     Dict.fromList
         [ ( Actor.heroID
           , Actor.make Actor.heroID "The hero"
-                |> Actor.setPosition ( 300, 300 )
+                |> Actor.setPosition (vec2 300 300 )
             -- |> Actor.setLink "room" "cave-entrance"
           )
         , ( "torch"
           , Actor.make "torch" "Torch"
-                |> Actor.setPosition ( 200, 190 )
+                |> Actor.setPosition (vec2 200 190 )
                 |> Actor.setHitBox (Rect ( 200, 190 ) 80 80)
                 |> Actor.setDescription "A fancy torch"
                 |> Actor.addTag "item"
           )
         , ( "lighter"
           , Actor.make "lighter" "Lighter"
-                |> Actor.setPosition ( 50, 200 )
+                |> Actor.setPosition (vec2 50 200 )
                 |> Actor.setHitBox (Rect ( 50, 200 ) 80 80)
                 |> Actor.setDescription "A fancy lighter"
                 |> Actor.addTag "item"

@@ -45,7 +45,7 @@ init : () -> ( Model, Cmd Msg )
 init flags =
     ( Playing
         { dialogue = "You are a (mostly) brave adventurer"
-        , verb = PickUp
+        , verb = LookAt
         , rooms = World.rooms
         , actors = World.actors
         , textures = Dict.empty

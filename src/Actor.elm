@@ -6,7 +6,6 @@ module Actor exposing (..)
 -- import Game exposing (Change(..))
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
-import Vector2.Extra as Vector2 
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
 import Canvas.Settings.Text as Text
@@ -17,6 +16,7 @@ import Direction exposing (Direction(..))
 import Geometry exposing (Rect)
 import Room exposing (Room, RoomID)
 import Set exposing (Set)
+import Vector2.Extra as Vector2
 
 
 type alias ActorID =
@@ -67,7 +67,8 @@ type alias ActorData =
 map : (ActorData -> ActorData) -> Actor -> Actor
 map fn (Actor data) =
     Actor (fn data)
-    
+
+
 setPosition : Vec2 -> Actor -> Actor
 setPosition position (Actor data) =
     -- @@TODO Use real usePosition
@@ -92,6 +93,10 @@ setHitBox rect (Actor data) =
 setRoom : RoomID -> Actor -> Actor
 setRoom roomID (Actor data) =
     Actor { data | roomID = Just roomID }
+
+
+removeFromRoom (Actor data) =
+    Actor { data | roomID = Nothing }
 
 
 
@@ -142,15 +147,18 @@ defaultWalkTo (Actor target) _ =
 defaultPickUp : Actor -> VerbContext -> List Change
 defaultPickUp target _ =
     let
-        (Actor data) = target
+        (Actor data) =
+            target
     in
-    if hasTag "item" target then 
+    if hasTag "item" target then
         [ say "Uhm, this might be useful later"
         , ActorPickUp data.id
         ]
-    else 
+
+    else
         [ say "I cannot pick that up"
-        ]    
+        ]
+
 
 
 -- cannotPickUp : Actor -> VerbContext -> List Change
@@ -163,6 +171,7 @@ cannotUse : Actor -> VerbContext -> List Change
 cannotUse (Actor _) _ =
     [ say "It doesn’t seem to work"
     ]
+
 
 
 -- type Status
@@ -194,9 +203,10 @@ removeTag value (Actor data) =
     Actor { data | tags = Set.remove value data.tags }
 
 
-hasTag: String -> Actor -> Bool 
-hasTag value (Actor data) = 
-    Set.member value data.tags 
+hasTag : String -> Actor -> Bool
+hasTag value (Actor data) =
+    Set.member value data.tags
+
 
 {-| "Links" on an entity.
 
@@ -361,9 +371,10 @@ sayWithActor actorID text =
 
 render : Actor -> Maybe Texture -> Renderable
 render (Actor data) maybeTexture =
-    let 
-        position = (Vector2.toPoint data.position)
-    in 
+    let
+        position =
+            Vector2.toPoint data.position
+    in
     case maybeTexture of
         Just texture ->
             Canvas.group []
@@ -441,12 +452,12 @@ walkSpeed =
     vec2 80 80
 
 
+
 -- moveAlong : Float -> Vec2 ->  Actor -> Actor
 -- moveAlong dt d (Actor data) =
 --     let
 --         dir =
 --             Vector2.mul walkSpeed d
-
 --         newPosition =
 --             Geometry.toVec2 data.position
 --                 |> Vector2.add (Vector2.scale dt dir)
@@ -456,26 +467,31 @@ walkSpeed =
 --             | position = ( newPosition.x, newPosition.y )
 --         }
 
+
 {-| Move actor along the given destination at walkSpeed
 -}
 moveTo : Float -> Vec2 -> Actor -> Actor
-moveTo dt target (Actor data) = 
+moveTo dt target (Actor data) =
     let
-        p = data.position
-    in 
-    if Vector2.distance target p < epsilon then 
-        -- Already at destination 
+        p =
+            data.position
+    in
+    if Vector2.distance target p < epsilon then
+        -- Already at destination
         Actor data
+
     else
         let
-            p2 = data.position
-                |> Vector2.add (Vector2.mul walkSpeed (Vector2.direction target p  ) )
+            p2 =
+                data.position
+                    |> Vector2.add (Vector2.mul walkSpeed (Vector2.direction target p))
         in
         Actor
-        { data
-            | position = p2
-        }
-        
+            { data
+                | position = p2
+            }
+
+
 
 -- nextPoint : List Point -> Point -> (List Point, Point)
 -- nextPoint points position =

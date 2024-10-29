@@ -46,6 +46,7 @@ actors =
                 |> Actor.setHitBox (Rect ( 200, 190 ) 80 80)
                 |> Actor.setDescription "A fancy torch"
                 |> Actor.addTag "item"
+                |> Actor.setRoom startRoomID
           )
         , ( "lighter"
           , Actor.make "lighter" "Lighter"
@@ -53,6 +54,7 @@ actors =
                 |> Actor.setHitBox (Rect ( 50, 200 ) 80 80)
                 |> Actor.setDescription "A fancy lighter"
                 |> Actor.addTag "item"
+                |> Actor.setRoom startRoomID
           )
         ]
 
@@ -70,7 +72,7 @@ rooms =
         [ ( "cave-entrance"
           , Room.make startRoomID
                 -- |> Room.addActor Actor.heroID
-                |> Room.addActor "torch"
-                |> Room.addActor "lighter"
+                -- |> Room.addActor "torch"
+                -- |> Room.addActor "lighter"
           )
         ]

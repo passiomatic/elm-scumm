@@ -98,15 +98,15 @@ playingUpdate msg model =
                 room =
                     Room.get model.currentRoomID model.rooms
 
-                roomActors =
-                    Actor.getMany room.actors model.actors
+                roomActors_ =
+                    roomActors room.id model.actors
 
                 roomPoint =
                     event.offsetPos
             in
             -- Select actor on inspector
             if event.keys.meta then
-                case Actor.findAt roomPoint roomActors of
+                case Actor.findAt roomPoint roomActors_ of
                     target :: _ ->
                         ( { model | inspector = Inspector.setActor target model.inspector }
                         , Cmd.none
@@ -180,14 +180,13 @@ doSay _ text model =
 doPickUp : ActorID -> PlayingModel -> PlayingModel
 doPickUp targetId model =
     let
-        newRooms =
-            Dict.update model.currentRoomID
-                (\maybeRoom -> Maybe.map (\room -> { room | actors = List.remove targetId room.actors }) maybeRoom)
-                model.rooms
+        newActors =
+            Dict.update targetId 
+                (\maybeActor -> Maybe.map (\actor -> Actor.removeFromRoom actor) maybeActor)
+                model.actors
     in
     { model
-        | inventory = targetId :: model.inventory
-        , rooms = newRooms
+        | actors = newActors
     }
 
 
@@ -234,8 +233,8 @@ sceneView model =
     case maybeRoom of
         Just room ->
             let
-                roomActors =
-                    Actor.getMany room.actors model.actors
+                roomActors_ =
+                    roomActors room.id model.actors
 
                 maybeActorAtlas =
                     Dict.get World.itemsAtlas model.textures
@@ -246,11 +245,25 @@ sceneView model =
                 , textures = World.textures TextureLoaded
                 }
                 [ A.class "room__canvas", Mouse.onClick MouseClicked ]
-                (Room.render room model.textures :: renderActors roomActors maybeActorAtlas)
+                (Room.render room model.textures :: renderActors roomActors_ maybeActorAtlas)
 
         Nothing ->
             H.div [] [ H.text ("Room ID not found " ++ World.startRoomID) ]
 
+
+roomActors : RoomID -> Dict ActorID Actor -> List Actor
+roomActors roomID actors =
+    Dict.filter
+        (\_ (Actor data) ->
+            case data.roomID of
+                Just id ->
+                    id == roomID
+
+                Nothing ->
+                    False
+        )
+        actors
+        |> Dict.values
 
 renderActors : List Actor -> Maybe Texture -> List Renderable
 renderActors actors atlas =

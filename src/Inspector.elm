@@ -1,6 +1,6 @@
-module Inspector exposing (InspectorModel, initModel, setActor, view)
+module Inspector exposing (InspectorModel, initModel, setActor, setLastVerb, view)
 
-import Actor exposing (Actor(..), ActorID, Tags)
+import Actor exposing (Actor(..), ActorID, Change(..), Tags, Verb)
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Debug exposing (toString)
 import Dict exposing (Dict)
@@ -14,11 +14,14 @@ import Set exposing (Set)
 
 type alias InspectorModel =
     { currentActorID : Maybe ActorID
+    , lastRunVerb : Maybe ( Verb, List Change )
     }
 
 
 initModel =
-    { currentActorID = Nothing }
+    { currentActorID = Nothing
+    , lastRunVerb = Nothing
+    }
 
 
 setActor : Actor -> InspectorModel -> InspectorModel
@@ -26,32 +29,49 @@ setActor (Actor data) model =
     { model | currentActorID = Just data.id }
 
 
+setLastVerb : Verb -> List Change -> InspectorModel -> InspectorModel
+setLastVerb verb changes model =
+    { model | lastRunVerb = Just ( verb, changes ) }
+
+
 view : { a | actors : Dict ActorID Actor, rooms : Dict RoomID Room, currentRoomID : RoomID, inspector : InspectorModel } -> Html msg
 view { actors, rooms, inspector, currentRoomID } =
-    case inspector.currentActorID of
-        Just actorID ->
-            let
-                actor =
-                    Actor.get actorID actors
-            in
-            H.div [ A.class "inspector" ]
-                [ H.section []
+    H.div [ A.class "inspector" ]
+        [ case inspector.currentActorID of
+            Just actorID ->
+                let
+                    actor =
+                        Actor.get actorID actors
+                in
+                H.section []
                     [ H.h2 [] [ H.text "Actor" ]
                     , actorView actor
                     ]
-                ]
 
-        Nothing ->
-            let
-                room =
-                    Room.get currentRoomID rooms
-            in
-            H.div [ A.class "inspector" ]
-                [ H.section []
+            Nothing ->
+                let
+                    room =
+                        Room.get currentRoomID rooms
+                in
+                H.section []
                     [ H.h2 [] [ H.text "Room" ]
                     , roomView room
                     ]
-                ]
+        , case inspector.lastRunVerb of
+            Just ( verb, changes ) ->
+                verbView verb changes
+
+            Nothing ->
+                H.text "None yet"
+        ]
+
+
+verbView : Verb -> List Change -> Html msg
+verbView verb changes =
+    H.section [ A.class "section__verb" ]
+        [ H.h2 [] [ H.text "Last Verb" ]
+        , H.text (Actor.verbLabel verb)
+        ]
 
 
 actorView : Actor -> Html msg

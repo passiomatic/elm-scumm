@@ -325,9 +325,12 @@ type Change
     | ActorSetDirection ActorID Direction
 
 
-runVerb : Verb -> Room -> Actor -> { a | actors : Dict ActorID Actor } -> List Change
-runVerb verb room (Actor data) model =
+runVerb : Verb  -> Actor -> { a | actors : Dict ActorID Actor } -> List Change
+runVerb verb target model =
     let
+        (Actor data) =
+            target
+
         context =
             { actors = model.actors
 
@@ -336,22 +339,22 @@ runVerb verb room (Actor data) model =
     in
     case verb of
         LookAt ->
-            data.onLookAt (Actor data) context
+            data.onLookAt target context
 
         Use ->
-            data.onUse (Actor data) context
+            data.onUse target context
 
         UseWith other ->
-            data.onUseWith (Actor data) other context
+            data.onUseWith target other context
 
         TalkTo ->
-            data.onTalkTo (Actor data) context
+            data.onTalkTo target context
 
         WalkTo ->
-            data.onWalkTo (Actor data) context
+            data.onWalkTo target context
 
         PickUp ->
-            data.onPickUp (Actor data) context
+            data.onPickUp target context
 
 
 say : String -> Change

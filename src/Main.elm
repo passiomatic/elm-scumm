@@ -1,6 +1,6 @@
 module Main exposing (main)
 
-import Actor exposing (Actor(..), ActorID, Change(..), Verb(..))
+import Actor exposing (Actor, ActorID, Change(..), Verb(..))
 import Browser
 import Browser.Events exposing (onAnimationFrameDelta)
 import Canvas exposing (..)
@@ -254,8 +254,8 @@ sceneView model =
 roomActors : RoomID -> Dict ActorID Actor -> List Actor
 roomActors roomID actors =
     Dict.filter
-        (\_ (Actor data) ->
-            case data.roomID of
+        (\_ actor  ->
+            case actor.roomID of
                 Just id ->
                     id == roomID
 

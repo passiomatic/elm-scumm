@@ -1,4 +1,4 @@
-module Room exposing (Room, RoomID, addActor, currentRoom, get, make, render)
+module Room exposing (Room, RoomID, currentRoom, get, make, render)
 
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
@@ -29,7 +29,7 @@ type alias Room =
     , height : Float
 
     -- , tags : Tags
-    , actors : List ActorID
+    -- , actors : List ActorID
     , walkZone : List Point
 
     --, onEnter : ActorID -> WorldModel -> WorldModel
@@ -44,7 +44,7 @@ make id =
     , left = 0
     , width = 0
     , height = 0
-    , actors = []
+    -- , actors = []
     , walkZone = []
 
     --, onEnter : ID -> WorldModel -> WorldModel
@@ -52,9 +52,9 @@ make id =
     }
 
 
-addActor : ActorID -> Room -> Room
-addActor id room =
-    { room | actors = id :: room.actors }
+-- addActor : ActorID -> Room -> Room
+-- addActor id room =
+--     { room | actors = id :: room.actors }
 
 
 canvasHeight : Float

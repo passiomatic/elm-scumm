@@ -27,23 +27,28 @@ heroID =
     "HERO"
 
 
-type Actor
-    = Actor ActorData
-
-
 type alias VerbContext =
-    { actors : Dict ActorID Actor
+    {}
 
-    -- , currentRoom : Room
+
+type alias ActorData a =
+    { a
+        | id : ActorID
+        , position : Vec2
+        , direction : Direction
+        , description : String
+        , tags : Tags
+        , links : Links
+        , stats : Stats
+        , usePosition : Vec2
+        , roomID : Maybe RoomID
     }
 
 
-type alias ActorData =
+type alias Actor =
     { id : ActorID
     , name : String
     , position : Vec2
-
-    -- , status : Status
     , direction : Direction
     , description : String
     , tags : Tags
@@ -55,48 +60,43 @@ type alias ActorData =
 
     -- animation ???
     , roomID : Maybe RoomID
-    , onWalkTo : Actor -> VerbContext -> List Change
-    , onLookAt : Actor -> VerbContext -> List Change
-    , onUse : Actor -> VerbContext -> List Change
-    , onUseWith : Actor -> Actor -> VerbContext -> List Change
-    , onTalkTo : Actor -> VerbContext -> List Change
-    , onPickUp : Actor -> VerbContext -> List Change
+    , onWalkTo : ActorData {} -> VerbContext -> List Change
+    , onLookAt : ActorData {} -> VerbContext -> List Change
+    , onUse : ActorData {} -> VerbContext -> List Change
+    , onUseWith : ActorData {} -> ActorData {} -> VerbContext -> List Change
+    , onTalkTo : ActorData {} -> VerbContext -> List Change
+    , onPickUp : ActorData {} -> VerbContext -> List Change
     }
 
 
-map : (ActorData -> ActorData) -> Actor -> Actor
-map fn (Actor data) =
-    Actor (fn data)
-
-
 setPosition : Vec2 -> Actor -> Actor
-setPosition position (Actor data) =
+setPosition position actor =
     -- @@TODO Use real usePosition
-    Actor { data | position = position, usePosition = position }
+    { actor | position = position, usePosition = position }
 
 
 setDirection : Direction -> Actor -> Actor
-setDirection direction (Actor data) =
-    Actor { data | direction = direction }
+setDirection direction actor =
+    { actor | direction = direction }
 
 
 setDescription : String -> Actor -> Actor
-setDescription description (Actor data) =
-    Actor { data | description = description }
+setDescription description actor =
+    { actor | description = description }
 
 
 setHitBox : Rect -> Actor -> Actor
-setHitBox rect (Actor data) =
-    Actor { data | hitBox = rect }
+setHitBox rect actor =
+    { actor | hitBox = rect }
 
 
 setRoom : RoomID -> Actor -> Actor
-setRoom roomID (Actor data) =
-    Actor { data | roomID = Just roomID }
+setRoom roomID actor =
+    { actor | roomID = Just roomID }
 
 
-removeFromRoom (Actor data) =
-    Actor { data | roomID = Nothing }
+removeFromRoom actor =
+    { actor | roomID = Nothing }
 
 
 
@@ -110,49 +110,44 @@ removeFromRoom (Actor data) =
 
 make : ActorID -> String -> Actor
 make id name =
-    Actor
-        { id = id
-        , name = name
-        , position = Vector2.zero
-        , direction = West
-        , description = ""
-        , hitBox = Rect ( 0, 0 ) 0 0
-        , usePosition = Vector2.zero
-        , tags = Set.empty
-        , stats = Dict.empty
-        , links = Dict.empty
-        , visible = True
-        , roomID = Nothing
-        , onWalkTo = defaultWalkTo
-        , onLookAt = defaultLookAt
-        , onUse = cannotUse
-        , onUseWith = \_ _ _ -> []
-        , onTalkTo = \_ _ -> []
-        , onPickUp = defaultPickUp
-        }
+    { id = id
+    , name = name
+    , position = Vector2.zero
+    , direction = West
+    , description = ""
+    , hitBox = Rect ( 0, 0 ) 0 0
+    , usePosition = Vector2.zero
+    , tags = Set.empty
+    , stats = Dict.empty
+    , links = Dict.empty
+    , visible = True
+    , roomID = Nothing
+    , onWalkTo = defaultWalkTo
+    , onLookAt = defaultLookAt
+    , onUse = cannotUse
+    , onUseWith = \_ _ _ -> []
+    , onTalkTo = \_ _ -> []
+    , onPickUp = defaultPickUp
+    }
 
 
-defaultLookAt : Actor -> VerbContext -> List Change
-defaultLookAt (Actor target) _ =
+defaultLookAt : ActorData a -> VerbContext -> List Change
+defaultLookAt target _ =
     [ say target.description
     ]
 
 
-defaultWalkTo : Actor -> VerbContext -> List Change
-defaultWalkTo (Actor target) _ =
+defaultWalkTo : ActorData a -> VerbContext -> List Change
+defaultWalkTo target _ =
     [ walkTo target.usePosition
     ]
 
 
-defaultPickUp : Actor -> VerbContext -> List Change
+defaultPickUp : ActorData a -> VerbContext -> List Change
 defaultPickUp target _ =
-    let
-        (Actor data) =
-            target
-    in
     if hasTag "item" target then
         [ say "Uhm, this might be useful later"
-        , ActorPickUp data.id
+        , ActorPickUp target.id
         ]
 
     else
@@ -160,15 +155,8 @@ defaultPickUp target _ =
         ]
 
 
-
--- cannotPickUp : Actor -> VerbContext -> List Change
--- cannotPickUp (Actor _) _ =
---     [ say "I cannot pick that up"
---     ]
-
-
-cannotUse : Actor -> VerbContext -> List Change
-cannotUse (Actor _) _ =
+cannotUse : ActorData a -> VerbContext -> List Change
+cannotUse _ _ =
     [ say "It doesn’t seem to work"
     ]
 
@@ -192,20 +180,20 @@ type alias Tags =
 {-| Add a tag to an actor.
 -}
 addTag : String -> Actor -> Actor
-addTag value (Actor data) =
-    Actor { data | tags = Set.insert value data.tags }
+addTag value actor =
+    { actor | tags = Set.insert value actor.tags }
 
 
 {-| Remove an tag from an actor. If the tag is not found, no changes are made.
 -}
 removeTag : String -> Actor -> Actor
-removeTag value (Actor data) =
-    Actor { data | tags = Set.remove value data.tags }
+removeTag value actor =
+    { actor | tags = Set.remove value actor.tags }
 
 
 hasTag : String -> Actor -> Bool
-hasTag value (Actor data) =
-    Set.member value data.tags
+hasTag value actor =
+    Set.member value actor.tags
 
 
 {-| "Links" on an entity.
@@ -220,8 +208,8 @@ type alias Links =
 {-| Add a link to an actor. The key is the type of relationship, and the value is intended to be the id of another actor.
 -}
 setLink : String -> ActorID -> Actor -> Actor
-setLink key value (Actor data) =
-    Actor { data | links = Dict.insert key value data.links }
+setLink key value actor =
+    { actor | links = Dict.insert key value actor.links }
 
 
 {-| "Stats" on an entity.
@@ -244,32 +232,32 @@ type alias Stats =
 {-| Add a stat to a narrative component. A stat is a key and a numeric value on any scale you like.
 -}
 setStat : String -> Int -> Actor -> Actor
-setStat key value (Actor data) =
-    Actor { data | stats = Dict.insert key value data.stats }
+setStat key value actor =
+    { actor | stats = Dict.insert key value actor.stats }
 
 
 {-| If the specified stat has not been set, this will assume it was 0, and adjust from there.
 -}
 increaseStat : String -> Int -> Actor -> Actor
-increaseStat key delta (Actor data) =
+increaseStat key delta actor =
     let
         current =
-            Dict.get key data.stats
+            Dict.get key actor.stats
                 |> Maybe.withDefault 0
     in
-    Actor { data | stats = Dict.insert key (current + delta) data.stats }
+    { actor | stats = Dict.insert key (current + delta) actor.stats }
 
 
 {-| If the specified stat has not been set, this will assume it was 0, and adjust from there.
 -}
 decreaseStat : String -> Int -> Actor -> Actor
-decreaseStat key delta (Actor data) =
+decreaseStat key delta actor =
     let
         current =
-            Dict.get key data.stats
+            Dict.get key actor.stats
                 |> Maybe.withDefault 0
     in
-    Actor { data | stats = Dict.insert key (current - delta) data.stats }
+    { actor | stats = Dict.insert key (current - delta) actor.stats }
 
 
 
@@ -280,7 +268,7 @@ type Verb
     = WalkTo
     | LookAt
     | Use
-    | UseWith Actor
+    | UseWith ActorID
     | TalkTo
     | PickUp
 
@@ -326,7 +314,7 @@ type Change
 
 
 runVerb : Verb -> Room -> Actor -> { a | actors : Dict ActorID Actor } -> List Change
-runVerb verb room (Actor data) model =
+runVerb verb room actor model =
     let
         context =
             { actors = model.actors
@@ -336,22 +324,22 @@ runVerb verb room (Actor data) model =
     in
     case verb of
         LookAt ->
-            data.onLookAt (Actor data) context
+            actor.onLookAt actor context
 
         Use ->
-            data.onUse (Actor data) context
+            actor.onUse actor context
 
         UseWith other ->
-            data.onUseWith (Actor data) other context
+            actor.onUseWith actor other context
 
         TalkTo ->
-            data.onTalkTo (Actor data) context
+            actor.onTalkTo actor context
 
         WalkTo ->
-            data.onWalkTo (Actor data) context
+            actor.onWalkTo actor context
 
         PickUp ->
-            data.onPickUp (Actor data) context
+            actor.onPickUp actor context
 
 
 say : String -> Change
@@ -370,22 +358,22 @@ sayWithActor actorID text =
 
 
 render : Actor -> Maybe Texture -> Renderable
-render (Actor data) maybeTexture =
+render actor maybeTexture =
     let
         position =
-            Vector2.toPoint data.position
+            Vector2.toPoint actor.position
     in
     case maybeTexture of
         Just texture ->
             Canvas.group []
                 [ Canvas.texture [] position <| Texture.sprite { x = 0, y = 0, width = 80, height = 80 } texture
-                , renderLabel data.id position
+                , renderLabel actor.id position
                 ]
 
         Nothing ->
             Canvas.group []
                 [ Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect position 80 80 ]
-                , renderLabel data.id position
+                , renderLabel actor.id position
                 ]
 
 
@@ -402,9 +390,9 @@ renderLabel text ( x, y ) =
 findAt : Point -> List Actor -> List Actor
 findAt point actors =
     List.foldl
-        (\(Actor data) found ->
-            if Geometry.isPointInside point data.hitBox then
-                Actor data :: found
+        (\actor found ->
+            if Geometry.isPointInside point actor.hitBox then
+                Actor actor :: found
 
             else
                 found
@@ -454,7 +442,7 @@ walkSpeed =
 
 
 -- moveAlong : Float -> Vec2 ->  Actor -> Actor
--- moveAlong dt d (Actor data) =
+-- moveAlong dt d actor =
 --     let
 --         dir =
 --             Vector2.mul walkSpeed d
@@ -471,25 +459,24 @@ walkSpeed =
 {-| Move actor along the given destination at walkSpeed
 -}
 moveTo : Float -> Vec2 -> Actor -> Actor
-moveTo dt target (Actor data) =
+moveTo dt target actor =
     let
         p =
-            data.position
+            actor.position
     in
     if Vector2.distance target p < epsilon then
         -- Already at destination
-        Actor data
+        actor
 
     else
         let
             p2 =
-                data.position
+                actor.position
                     |> Vector2.add (Vector2.mul walkSpeed (Vector2.direction target p))
         in
-        Actor
-            { data
-                | position = p2
-            }
+        { actor
+            | position = p2
+        }
 
 
 

@@ -1,6 +1,6 @@
 module Inspector exposing (InspectorModel, initModel, setActor, view)
 
-import Actor exposing (Actor(..), ActorID, Tags)
+import Actor exposing (Actor, ActorID, Tags)
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Debug exposing (toString)
 import Dict exposing (Dict)
@@ -22,8 +22,8 @@ initModel =
 
 
 setActor : Actor -> InspectorModel -> InspectorModel
-setActor (Actor data) model =
-    { model | currentActorID = Just data.id }
+setActor actor model =
+    { model | currentActorID = Just actor.id }
 
 
 view : { a | actors : Dict ActorID Actor, rooms : Dict RoomID Room, currentRoomID : RoomID, inspector : InspectorModel } -> Html msg
@@ -55,38 +55,38 @@ view { actors, rooms, inspector, currentRoomID } =
 
 
 actorView : Actor -> Html msg
-actorView (Actor data) =
+actorView actor =
     H.table [ A.class "" ]
         (List.concat
             [ [ H.tr []
-                    [ H.th [ A.colspan 2 ] [ H.text ("$" ++ data.id) ]
+                    [ H.th [ A.colspan 2 ] [ H.text ("$" ++ actor.id) ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Name" ]
-                    , H.td [] [ H.text data.name ]
+                    , H.td [] [ H.text actor.name ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Description" ]
-                    , H.td [] [ H.text data.description ]
+                    , H.td [] [ H.text actor.description ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Position" ]
-                    , H.td [] [ vec2View data.position ]
+                    , H.td [] [ vec2View actor.position ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Hit Box" ]
-                    , H.td [] [ rectView data.hitBox ]
+                    , H.td [] [ rectView actor.hitBox ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Use Position" ]
-                    , H.td [] [ vec2View data.usePosition ]
+                    , H.td [] [ vec2View actor.usePosition ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Direction" ]
-                    , H.td [] [ H.text (Direction.name data.direction) ]
+                    , H.td [] [ H.text (Direction.name actor.direction) ]
                     ]
               ]
-            , tagsView data.tags
+            , tagsView actor.tags
             ]
         )
 

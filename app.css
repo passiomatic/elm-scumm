@@ -59,17 +59,16 @@ main{
     color: firebrick;
 }
 
-/* Location */
+/* Room */
 
-.location {
+.room {
     position: relative;
-
     display: flex;
     flex-direction: column;
     justify-content: center;
 }
 
-.location__artwork {
+.room__canvas {
     margin: 0 auto;
     aspect-ratio: 16/9;
     max-width: 100%;

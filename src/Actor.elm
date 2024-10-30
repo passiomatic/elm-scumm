@@ -28,6 +28,8 @@ module Actor exposing
     , verbLabel
     , heroID
     , runVerb
+    , increaseStat
+    , decreaseStat
     )
 
 {-| Actor type and helpers.

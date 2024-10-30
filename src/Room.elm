@@ -1,4 +1,4 @@
-module Room exposing (Room, RoomID, currentRoom, get, make, render)
+module Room exposing (Room, currentRoom, get, make, render)
 
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
@@ -6,15 +6,7 @@ import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
-
-
-
-type alias RoomID =
-    String
-
-
-
--- FIXME: Should be Actor.ActorID
+import Game exposing (RoomId)
 
 
 type alias ActorID =
@@ -22,7 +14,7 @@ type alias ActorID =
 
 
 type alias Room =
-    { id : RoomID
+    { id : RoomId
     , top : Float
     , left : Float
     , width : Float
@@ -37,7 +29,7 @@ type alias Room =
     }
 
 
-make : RoomID -> Room
+make : RoomId -> Room
 make id =
     { id = id
     , top = 0
@@ -93,12 +85,12 @@ renderLabel text =
         text
 
 
-currentRoom : { a | rooms : Dict RoomID Room } -> Maybe Room
+currentRoom : { a | rooms : Dict RoomId Room } -> Maybe Room
 currentRoom { rooms } =
     Dict.get "cave-entrance" rooms
 
 
-get : RoomID -> Dict ActorID Room -> Room
+get : RoomId -> Dict ActorID Room -> Room
 get id rooms =
     case Dict.get id rooms of
         Just room ->

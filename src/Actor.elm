@@ -1,6 +1,5 @@
 module Actor exposing
     ( Actor
-    , ActorID
     , ActorScript(..)
     , Change(..)
     , Links
@@ -26,7 +25,7 @@ module Actor exposing
     , setStat
     , stat
     , verbLabel
-    , heroID
+    , heroId
     , runVerb
     , increaseStat
     , decreaseStat
@@ -46,16 +45,13 @@ import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Geometry exposing (Rect)
-import Room exposing (Room, RoomID)
+import Room exposing (Room)
 import Set exposing (Set)
 import Vector2.Extra as Vector2
+import Game exposing (RoomId, ActorId)
 
 
-type alias ActorID =
-    String
-
-
-heroID =
+heroId =
     "HERO"
 
 
@@ -65,7 +61,7 @@ type alias VerbContext =
 
 
 type alias Actor =
-    { id : ActorID
+    { id : ActorId
     , name : String
     , position : Vec2
     , direction : Direction
@@ -77,7 +73,7 @@ type alias Actor =
     , usePosition : Vec2
     , visible : Bool
     , defaultVerb : Verb
-    , roomID : Maybe RoomID
+    , roomID : Maybe RoomId
 
     -- animation ???
     , scripts : ActorScript
@@ -116,7 +112,7 @@ setHitBox rect actor =
     { actor | hitBox = rect }
 
 
-setRoom : RoomID -> Actor -> Actor
+setRoom : RoomId -> Actor -> Actor
 setRoom roomID actor =
     { actor | roomID = Just roomID }
 
@@ -126,7 +122,7 @@ removeFromRoom actor =
 
 
 
--- placeIntoRoom : Point -> Direction -> RoomID -> Actor -> Actor
+-- placeIntoRoom : Point -> Direction -> RoomId -> Actor -> Actor
 -- placeIntoRoom position direction roomID actor =
 --     actor
 --         |> setPosition position
@@ -134,7 +130,7 @@ removeFromRoom actor =
 --         |> setRoom roomID
 
 
-make : ActorID -> String -> Actor
+make : ActorId -> String -> Actor
 make id name =
     { id = id
     , name = name
@@ -215,12 +211,12 @@ E.g.: "locatedIn", "knows", "suspects", etc.
 
 -}
 type alias Links =
-    Dict String ActorID
+    Dict String ActorId
 
 
 {-| Add a link to an actor. The key is the type of relationship, and the value is intended to be the id of another actor.
 -}
-setLink : String -> ActorID -> Actor -> Actor
+setLink : String -> ActorId -> Actor -> Actor
 setLink key value actor =
     { actor | links = Dict.insert key value actor.links }
 
@@ -281,7 +277,7 @@ type Verb
     = WalkTo
     | LookAt
     | Use
-    | UseWith ActorID
+    | UseWith ActorId
     | TalkTo
     | PickUp
 
@@ -320,13 +316,13 @@ verbLabel verb =
 
 -}
 type Change
-    = ActorSay ActorID String
-    | ActorWalkTo ActorID Vec2
-    | ActorPickUp ActorID
-    | ActorSetDirection ActorID Direction
+    = ActorSay ActorId String
+    | ActorWalkTo ActorId Vec2
+    | ActorPickUp ActorId
+    | ActorSetDirection ActorId Direction
 
 
-runVerb : Verb -> Room -> Actor -> { a | actors : Dict ActorID Actor } -> List Change
+runVerb : Verb -> Room -> Actor -> { a | actors : Dict ActorId Actor } -> List Change
 runVerb verb room actor model =
     let
         context =
@@ -365,15 +361,15 @@ runVerb verb room actor model =
 
 say : String -> Change
 say text =
-    sayWithActor heroID text
+    sayWithActor heroId text
 
 
 walkTo : Vec2 -> Change
 walkTo position =
-    ActorWalkTo heroID position
+    ActorWalkTo heroId position
 
 
-sayWithActor : ActorID -> String -> Change
+sayWithActor : ActorId -> String -> Change
 sayWithActor actorID text =
     ActorSay actorID text
 
@@ -422,7 +418,7 @@ findAt point actors =
         actors
 
 
-get : ActorID -> Dict ActorID Actor -> Actor
+get : ActorId -> Dict ActorId Actor -> Actor
 get id actors =
     case Dict.get id actors of
         Just actor ->
@@ -432,7 +428,7 @@ get id actors =
             make "$actor-not-found" "Actor not found"
 
 
-getMany : List ActorID -> Dict ActorID Actor -> List Actor
+getMany : List ActorId -> Dict ActorId Actor -> List Actor
 getMany ids actors =
     Dict.foldl
         (\id actor found ->

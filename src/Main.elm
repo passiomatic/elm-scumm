@@ -1,6 +1,6 @@
 module Main exposing (main)
 
-import Actor exposing (Actor, ActorID, Change(..), Verb(..))
+import Actor exposing (Actor, Change(..), Verb(..))
 import Browser
 import Browser.Events exposing (onAnimationFrame)
 import Canvas exposing (..)
@@ -14,21 +14,22 @@ import Html.Attributes as A exposing (..)
 import Html.Events.Extra.Mouse as Mouse exposing (Event)
 import Inspector exposing (InspectorModel)
 import List.Extra as List
-import Room exposing (Room, RoomID)
+import Room exposing (Room)
 import Time exposing (Posix)
 import World
+import Game exposing (RoomId, ActorId)
 
 
 type alias PlayingModel =
     { dialogue : String
     , verb : Verb
-    , rooms : Dict RoomID Room
-    , actors : Dict ActorID Actor
+    , rooms : Dict RoomId Room
+    , actors : Dict ActorId Actor
     , textures : Dict String Texture
     , pendingChanges : List Change
 
     -- TODO actorAtlas : Texture
-    , currentRoomID : RoomID
+    , currentRoomID : RoomId
     , lastFrameTime : Posix
     , debug : Bool
     , inspector : InspectorModel
@@ -48,7 +49,7 @@ init flags =
         , rooms = World.rooms
         , actors = World.actors
         , textures = Dict.empty
-        , currentRoomID = World.startRoomID
+        , currentRoomID = World.startRoomId
         , pendingChanges = []
         , lastFrameTime = Time.millisToPosix 0
         , debug = True
@@ -190,12 +191,12 @@ doWalkTo actorId targetPosition newModel =
     newModel
 
 
-doSay : ActorID -> String -> PlayingModel -> PlayingModel
+doSay : ActorId -> String -> PlayingModel -> PlayingModel
 doSay _ text model =
     { model | dialogue = text }
 
 
-doPickUp : ActorID -> PlayingModel -> PlayingModel
+doPickUp : ActorId -> PlayingModel -> PlayingModel
 doPickUp targetId model =
     let
         newActors =
@@ -267,10 +268,10 @@ sceneView model =
                 (Room.render room model.textures :: renderActors roomActors_ maybeActorAtlas)
 
         Nothing ->
-            H.div [] [ H.text ("Room ID not found " ++ World.startRoomID) ]
+            H.div [] [ H.text ("Room ID not found " ++ World.startRoomId) ]
 
 
-roomActors : RoomID -> Dict ActorID Actor -> List Actor
+roomActors : RoomId -> Dict ActorId Actor -> List Actor
 roomActors roomID actors =
     Dict.filter
         (\_ actor  ->

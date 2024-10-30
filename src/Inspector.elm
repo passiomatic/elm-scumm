@@ -1,6 +1,7 @@
 module Inspector exposing (InspectorModel, initModel, setActor, setLastVerb, view)
 
-import Actor exposing (Actor, ActorID, Change(..), Tags, Verb)
+import Actor exposing (Actor, Change(..), Tags, Verb)
+import Game exposing (RoomId, ActorId)
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Debug exposing (toString)
 import Dict exposing (Dict)
@@ -8,12 +9,12 @@ import Direction exposing (Direction)
 import Geometry exposing (Rect)
 import Html as H exposing (Html)
 import Html.Attributes as A exposing (..)
-import Room exposing (Room, RoomID)
+import Room exposing (Room)
 import Set exposing (Set)
 
 
 type alias InspectorModel =
-    { currentActorID : Maybe ActorID
+    { currentActorID : Maybe ActorId
     , lastRunVerb : Maybe ( Verb, List Change )
     }
 
@@ -34,7 +35,7 @@ setLastVerb verb changes model =
     { model | lastRunVerb = Just ( verb, changes ) }
 
 
-view : { a | actors : Dict ActorID Actor, rooms : Dict RoomID Room, currentRoomID : RoomID, inspector : InspectorModel } -> Html msg
+view : { a | actors : Dict ActorId Actor, rooms : Dict RoomId Room, currentRoomID : RoomId, inspector : InspectorModel } -> Html msg
 view { actors, rooms, inspector, currentRoomID } =
     H.div [ A.class "inspector" ]
         [ case inspector.currentActorID of

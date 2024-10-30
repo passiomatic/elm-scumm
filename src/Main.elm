@@ -272,12 +272,12 @@ sceneView model =
 
 
 roomActors : RoomId -> Dict ActorId Actor -> List Actor
-roomActors roomID actors =
+roomActors roomId actors =
     Dict.filter
         (\_ actor  ->
-            case actor.roomID of
+            case actor.roomId of
                 Just id ->
-                    id == roomID
+                    id == roomId
 
                 Nothing ->
                     False

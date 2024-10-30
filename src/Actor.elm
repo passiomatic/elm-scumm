@@ -71,7 +71,7 @@ type alias Actor =
     , usePosition : Vec2
     , visible : Bool
     , defaultVerb : Verb
-    , roomID : Maybe RoomId
+    , roomId : Maybe RoomId
 
     -- animation ???
     , scripts : ActorScript
@@ -111,21 +111,21 @@ setHitBox rect actor =
 
 
 setRoom : RoomId -> Actor -> Actor
-setRoom roomID actor =
-    { actor | roomID = Just roomID }
+setRoom roomId actor =
+    { actor | roomId = Just roomId }
 
 
 removeFromRoom actor =
-    { actor | roomID = Nothing }
+    { actor | roomId = Nothing }
 
 
 
 -- placeIntoRoom : Point -> Direction -> RoomId -> Actor -> Actor
--- placeIntoRoom position direction roomID actor =
+-- placeIntoRoom position direction roomId actor =
 --     actor
 --         |> setPosition position
 --         |> setDirection direction
---         |> setRoom roomID
+--         |> setRoom roomId
 
 
 make : ActorId -> String -> Actor
@@ -142,7 +142,7 @@ make id name =
     , links = Dict.empty
     , visible = True
     , defaultVerb = LookAt
-    , roomID = Nothing
+    , roomId = Nothing
     , scripts = defaultScripts
     }
 

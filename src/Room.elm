@@ -17,7 +17,6 @@ type alias Room =
     , height : Float
 
     -- , tags : Tags
-    -- , actors : List ActorId
     , walkZone : List Point
 
     --, onEnter : ActorId -> WorldModel -> WorldModel

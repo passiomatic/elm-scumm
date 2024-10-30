@@ -1,6 +1,6 @@
 module Inspector exposing (InspectorModel, initModel, setActor, setLastVerb, view)
 
-import Actor exposing (Actor, Change(..), Tags, Verb)
+import Actor exposing (Actor, WorldChange(..), Tags, Verb)
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Debug exposing (toString)
 import Dict exposing (Dict)
@@ -15,7 +15,7 @@ import Set exposing (Set)
 
 type alias InspectorModel =
     { currentActorID : Maybe ActorId
-    , lastRunVerb : Maybe ( Verb, List Change )
+    , lastRunVerb : Maybe ( Verb, List WorldChange )
     }
 
 
@@ -30,7 +30,7 @@ setActor actor model =
     { model | currentActorID = Just actor.id }
 
 
-setLastVerb : Verb -> List Change -> InspectorModel -> InspectorModel
+setLastVerb : Verb -> List WorldChange -> InspectorModel -> InspectorModel
 setLastVerb verb changes model =
     { model | lastRunVerb = Just ( verb, changes ) }
 
@@ -67,7 +67,7 @@ view { actors, rooms, inspector, currentRoomID } =
         ]
 
 
-verbView : Verb -> List Change -> Html msg
+verbView : Verb -> List WorldChange -> Html msg
 verbView verb changes =
     H.section [ A.class "section__verb" ]
         (List.concat
@@ -79,7 +79,7 @@ verbView verb changes =
         )
 
 
-changeView : Change -> Html msg
+changeView : WorldChange -> Html msg
 changeView change =
     H.div []
         (case change of

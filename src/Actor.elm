@@ -1,7 +1,7 @@
 module Actor exposing
     ( Actor
     , ActorScript(..)
-    , Change(..)
+    , WorldChange(..)
     , Links
     , Stats
     , Tags
@@ -84,12 +84,12 @@ type alias Actor =
 
 type ActorScript
     = ActorScript
-        { walkTo : Actor -> VerbContext -> List Change
-        , lookAt : Actor -> VerbContext -> List Change
-        , use : Actor -> VerbContext -> List Change
-        , useWith : Actor -> Actor -> VerbContext -> List Change
-        , talkTo : Actor -> VerbContext -> List Change
-        , pickUp : Actor -> VerbContext -> List Change
+        { walkTo : Actor -> VerbContext -> List WorldChange
+        , lookAt : Actor -> VerbContext -> List WorldChange
+        , use : Actor -> VerbContext -> List WorldChange
+        , useWith : Actor -> Actor -> VerbContext -> List WorldChange
+        , talkTo : Actor -> VerbContext -> List WorldChange
+        , pickUp : Actor -> VerbContext -> List WorldChange
         }
 
 
@@ -172,12 +172,12 @@ defaultScripts =
         }
 
 
-setLookAtScript : (Actor -> VerbContext -> List Change) -> ActorScript -> ActorScript
+setLookAtScript : (Actor -> VerbContext -> List WorldChange) -> ActorScript -> ActorScript
 setLookAtScript fn (ActorScript script) =
     ActorScript { script | lookAt = fn }
 
 
-setUseScript : (Actor -> VerbContext -> List Change) -> ActorScript -> ActorScript
+setUseScript : (Actor -> VerbContext -> List WorldChange) -> ActorScript -> ActorScript
 setUseScript fn (ActorScript script) =
     ActorScript { script | use = fn }
 
@@ -324,17 +324,15 @@ verbLabel verb =
     OpenCurtains
     CloseCurtains
 
-    TODO rename to WorldChange
-
 -}
-type Change
+type WorldChange
     = ActorSay ActorId String Float
     | ActorWalkTo ActorId Vec2
     | ActorPickUp ActorId
     | ActorSetDirection ActorId Direction
 
 
-runVerb : Verb -> Room -> Actor -> { a | actors : Dict ActorId Actor } -> List Change
+runVerb : Verb -> Room -> Actor -> { a | actors : Dict ActorId Actor } -> List WorldChange
 runVerb verb room actor model =
     let
         context =
@@ -371,17 +369,17 @@ runVerb verb room actor model =
             scripts.pickUp actor context
 
 
-say : String -> Change
+say : String -> WorldChange
 say text =
     sayWithActor heroId text
 
 
-walkTo : Vec2 -> Change
+walkTo : Vec2 -> WorldChange
 walkTo position =
     ActorWalkTo heroId position
 
 
-sayWithActor : ActorId -> String -> Change
+sayWithActor : ActorId -> String -> WorldChange
 sayWithActor actorID text =
     let
         timeout =

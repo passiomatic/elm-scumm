@@ -1,6 +1,6 @@
 module Main exposing (main)
 
-import Actor exposing (Actor, Change(..), Verb(..))
+import Actor exposing (Actor, WorldChange(..), Verb(..))
 import Browser
 import Browser.Events exposing (onAnimationFrame)
 import Canvas exposing (..)
@@ -26,7 +26,7 @@ type alias PlayingModel =
     , rooms : Dict RoomId Room
     , actors : Dict ActorId Actor
     , textures : Dict String Texture
-    , pendingChanges : List Change
+    , pendingChanges : List WorldChange
 
     -- TODO actorAtlas : Texture
     , currentRoomID : RoomId
@@ -166,7 +166,7 @@ applyChanges dt model =
     applyChangesHelp dt model.pendingChanges model
 
 
-applyChangesHelp : Float -> List Change -> PlayingModel -> PlayingModel
+applyChangesHelp : Float -> List WorldChange -> PlayingModel -> PlayingModel
 applyChangesHelp dt changes model =
     case changes of
         change :: rest ->
@@ -180,7 +180,7 @@ applyChangesHelp dt changes model =
                         doSay id text { model | pendingChanges = newChanges }
 
                     else
-                        -- Change exhausted, pop it from list and continue
+                        -- WorldChange exhausted, pop it from list and continue
                         applyChangesHelp dt rest { model | dialogue = "..." }
 
                 ActorPickUp id ->

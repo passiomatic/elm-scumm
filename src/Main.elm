@@ -29,7 +29,6 @@ type alias PlayingModel =
 
     -- TODO actorAtlas : Texture
     , currentRoomID : RoomID
-    , inventory : List ActorID
     , lastFrameTime : Posix
     , debug : Bool
     , inspector : InspectorModel
@@ -50,7 +49,6 @@ init flags =
         , actors = World.actors
         , textures = Dict.empty
         , currentRoomID = World.startRoomID
-        , inventory = []
         , pendingChanges = []
         , lastFrameTime = Time.millisToPosix 0
         , debug = True
@@ -91,6 +89,9 @@ playingUpdate msg model =
             let
                 newModel =
                     applyChanges model.pendingChanges model
+
+                dt =
+                    Time.posixToMillis time - Time.posixToMillis model.lastFrameTime
             in
             ( { newModel | lastFrameTime = time }
             , Cmd.none
@@ -167,8 +168,8 @@ applyChanges changes model =
                 ActorSay id text ->
                     doSay id text newModel
 
-                ActorPickUp targetId ->
-                    doPickUp targetId newModel
+                ActorPickUp id ->
+                    doPickUp id newModel
 
                 ActorWalkTo id position ->
                     doWalkTo id position newModel
@@ -223,8 +224,8 @@ playingView : PlayingModel -> Html Msg
 playingView model =
     H.main_ [ A.class "" ]
         [ H.div [ A.class "room" ]
-            [   H.text model.dialogue
-                , sceneView model
+            [ H.text model.dialogue
+            , sceneView model
 
             -- , stripView model.verb inventory
             ]

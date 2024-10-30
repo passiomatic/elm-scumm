@@ -1,11 +1,11 @@
 module Inspector exposing (InspectorModel, initModel, setActor, setLastVerb, view)
 
 import Actor exposing (Actor, Change(..), Tags, Verb)
-import Game exposing (RoomId, ActorId)
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Debug exposing (toString)
 import Dict exposing (Dict)
 import Direction exposing (Direction)
+import Game exposing (ActorId, RoomId)
 import Geometry exposing (Rect)
 import Html as H exposing (Html)
 import Html.Attributes as A exposing (..)
@@ -70,9 +70,32 @@ view { actors, rooms, inspector, currentRoomID } =
 verbView : Verb -> List Change -> Html msg
 verbView verb changes =
     H.section [ A.class "section__verb" ]
-        [ H.h2 [] [ H.text "Last Verb" ]
-        , H.text (Actor.verbLabel verb)
-        ]
+        (List.concat
+            [ [ H.h2 [] [ H.text "Last Verb" ]
+              , H.text (Actor.verbLabel verb)
+              ]
+            , List.map changeView changes
+            ]
+        )
+
+
+changeView : Change -> Html msg
+changeView change =
+    H.div []
+        (case change of
+            ActorSay id text _ ->
+                [ H.text "Say:"
+                , H.text text
+                ]
+
+            ActorPickUp id ->
+                [ H.text "Pick up:"
+                , H.text id
+                ]
+
+            _ ->
+                [ H.text "---" ]
+        )
 
 
 actorView : Actor -> Html msg

@@ -8,6 +8,7 @@ module Actor exposing
     , Verb(..)
     , addTag
     , decreaseStat
+    , defaultScripts
     , findAt
     , get
     , getMany
@@ -20,6 +21,7 @@ module Actor exposing
     , removeTag
     , render
     , runVerb
+    , say
     , setDescription
     , setDirection
     , setHitBox
@@ -31,8 +33,6 @@ module Actor exposing
     , setUseScript
     , stat
     , verbLabel
-    , defaultScripts
-    , say
     )
 
 {-| Actor type and helpers.
@@ -124,8 +124,6 @@ removeFromRoom actor =
 
 
 
-
-
 -- placeIntoRoom : Point -> Direction -> RoomId -> Actor -> Actor
 -- placeIntoRoom position direction roomId actor =
 --     actor
@@ -172,6 +170,7 @@ defaultScripts =
                     [ say "I cannot pick that up."
                     ]
         }
+
 
 setLookAtScript : (Actor -> VerbContext -> List Change) -> ActorScript -> ActorScript
 setLookAtScript fn (ActorScript script) =
@@ -329,7 +328,7 @@ verbLabel verb =
 
 -}
 type Change
-    = ActorSay ActorId String
+    = ActorSay ActorId String Float
     | ActorWalkTo ActorId Vec2
     | ActorPickUp ActorId
     | ActorSetDirection ActorId Direction
@@ -384,7 +383,11 @@ walkTo position =
 
 sayWithActor : ActorId -> String -> Change
 sayWithActor actorID text =
-    ActorSay actorID text
+    let
+        timeout =
+            max 0.7 (toFloat (String.length text) * 0.055)
+    in
+    ActorSay actorID text timeout
 
 
 render : Actor -> Maybe Texture -> Renderable

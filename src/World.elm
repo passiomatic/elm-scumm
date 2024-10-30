@@ -6,6 +6,7 @@ import Canvas.Texture as Texture exposing (Texture)
 import Dict exposing (Dict)
 import Geometry exposing (Rect)
 import Game exposing (RoomId, ActorId)
+import Scripts.CaveEntrance as CaveEntrance
 import Room
 
 
@@ -39,7 +40,6 @@ actors =
         [ ( Actor.heroId
           , Actor.make Actor.heroId "The hero"
                 |> Actor.setPosition (vec2 300 300 )
-            -- |> Actor.setLink "room" "cave-entrance"
           )
         , ( "torch"
           , Actor.make "torch" "Torch"
@@ -48,6 +48,7 @@ actors =
                 |> Actor.setDescription "A fancy torch"
                 |> Actor.addTag "item"
                 |> Actor.setRoom startRoomId
+                -- |> Actor.setScripts CaveEntrance.torchScript
           )
         , ( "lighter"
           , Actor.make "lighter" "Lighter"

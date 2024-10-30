@@ -8,6 +8,7 @@ import Canvas.Settings exposing (..)
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
+import Game exposing (ActorId, RoomId)
 import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
@@ -17,7 +18,6 @@ import List.Extra as List
 import Room exposing (Room)
 import Time exposing (Posix)
 import World
-import Game exposing (RoomId, ActorId)
 
 
 type alias PlayingModel =
@@ -88,11 +88,11 @@ playingUpdate msg model =
     case msg of
         AnimationFrame time ->
             let
-                newModel =
-                    applyChanges model.pendingChanges model
-
                 dt =
-                    Time.posixToMillis time - Time.posixToMillis model.lastFrameTime
+                    toFloat (Time.posixToMillis time - Time.posixToMillis model.lastFrameTime) / 1000
+
+                newModel =
+                    applyChanges dt model
             in
             ( { newModel | lastFrameTime = time }
             , Cmd.none
@@ -161,25 +161,38 @@ playingUpdate msg model =
             ( { model | textures = newTextures }, Cmd.none )
 
 
-applyChanges : List Change -> PlayingModel -> PlayingModel
-applyChanges changes model =
-    List.foldl
-        (\change newModel ->
+applyChanges : Float -> PlayingModel -> PlayingModel
+applyChanges dt model =
+    applyChangesHelp dt model.pendingChanges model
+
+
+applyChangesHelp : Float -> List Change -> PlayingModel -> PlayingModel
+applyChangesHelp dt changes model =
+    case changes of
+        change :: rest ->
             case change of
-                ActorSay id text ->
-                    doSay id text newModel
+                ActorSay id text timeout ->
+                    if timeout - dt > 0 then
+                        let
+                            newChanges =
+                                ActorSay id text (timeout - dt) :: rest
+                        in
+                        doSay id text { model | pendingChanges = newChanges }
+
+                    else
+                        -- Change exhausted, pop it from list and continue
+                        applyChangesHelp dt rest { model | dialogue = "..." }
 
                 ActorPickUp id ->
-                    doPickUp id newModel
+                    applyChangesHelp dt rest (doPickUp id model)
 
-                ActorWalkTo id position ->
-                    doWalkTo id position newModel
-
+                -- ActorWalkTo id position ->
+                --     doWalkTo id position newModel
                 _ ->
-                    newModel
-        )
-        model
-        changes
+                    model
+
+        [] ->
+            { model | pendingChanges = [] }
 
 
 doWalkTo actorId targetPosition newModel =
@@ -274,7 +287,7 @@ sceneView model =
 roomActors : RoomId -> Dict ActorId Actor -> List Actor
 roomActors roomId actors =
     Dict.filter
-        (\_ actor  ->
+        (\_ actor ->
             case actor.roomId of
                 Just id ->
                     id == roomId

@@ -1,4 +1,4 @@
-module Vector2.Extra exposing
+module AltMath.Vector2.Extra exposing
     ( rotateCounterclockwise
     , toPoint
     , zero

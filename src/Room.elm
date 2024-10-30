@@ -6,11 +6,7 @@ import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Game exposing (RoomId)
-
-
-type alias ActorID =
-    String
+import Game exposing (RoomId, ActorId)
 
 
 type alias Room =
@@ -21,11 +17,11 @@ type alias Room =
     , height : Float
 
     -- , tags : Tags
-    -- , actors : List ActorID
+    -- , actors : List ActorId
     , walkZone : List Point
 
-    --, onEnter : ActorID -> WorldModel -> WorldModel
-    --, onExit : ActorID -> WorldModel -> WorldModel
+    --, onEnter : ActorId -> WorldModel -> WorldModel
+    --, onExit : ActorId -> WorldModel -> WorldModel
     }
 
 
@@ -44,7 +40,7 @@ make id =
     }
 
 
--- addActor : ActorID -> Room -> Room
+-- addActor : ActorId -> Room -> Room
 -- addActor id room =
 --     { room | actors = id :: room.actors }
 
@@ -90,7 +86,7 @@ currentRoom { rooms } =
     Dict.get "cave-entrance" rooms
 
 
-get : RoomId -> Dict ActorID Room -> Room
+get : RoomId -> Dict ActorId Room -> Room
 get id rooms =
     case Dict.get id rooms of
         Just room ->

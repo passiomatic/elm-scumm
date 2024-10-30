@@ -7,15 +7,19 @@ module Actor exposing
     , Tags
     , Verb(..)
     , addTag
+    , decreaseStat
     , findAt
     , get
     , getMany
     , hasTag
+    , heroId
+    , increaseStat
     , make
     , moveTo
     , removeFromRoom
     , removeTag
     , render
+    , runVerb
     , setDescription
     , setDirection
     , setHitBox
@@ -25,18 +29,13 @@ module Actor exposing
     , setStat
     , stat
     , verbLabel
-    , heroId
-    , runVerb
-    , increaseStat
-    , decreaseStat
     )
 
 {-| Actor type and helpers.
 -}
 
--- import Game exposing (Change(..))
-
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
+import AltMath.Vector2.Extra as Vector2
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
 import Canvas.Settings.Text as Text
@@ -44,11 +43,10 @@ import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
+import Game exposing (ActorId, RoomId)
 import Geometry exposing (Rect)
 import Room exposing (Room)
 import Set exposing (Set)
-import Vector2.Extra as Vector2
-import Game exposing (RoomId, ActorId)
 
 
 heroId =

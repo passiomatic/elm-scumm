@@ -1,8 +1,8 @@
 module Main exposing (main)
 
-import Actor exposing (Actor, WorldChange(..), Verb(..))
+import Actor exposing (Actor, Verb(..), WorldChange(..))
 import Browser
-import Browser.Events exposing (onAnimationFrame)
+import Browser.Events as E
 import Canvas exposing (..)
 import Canvas.Settings exposing (..)
 import Canvas.Texture as Texture exposing (Texture)
@@ -240,8 +240,7 @@ playingView model =
         [ H.div [ A.class "room" ]
             [ H.text model.dialogue
             , sceneView model
-
-            -- , stripView model.verb inventory
+            , stripView model.verb
             ]
         , Inspector.view model
         ]
@@ -308,36 +307,43 @@ renderActors actors atlas =
         actors
 
 
+verbs =
+    [ ( WalkTo, "walk.png", "Walk To" )
+    , ( LookAt, "look.png", "Look At" )
+    , ( Use, "use.png", "Use/Pick Up" )
+    , ( TalkTo, "talk.png", "Talk To" )
+    ]
 
--- verbs =
---     [ ( Walk, "walk.png", "Walk To" )
---     , ( Look, "look.png", "Look At" )
---     , ( Use, "use.png", "Use/Grab" )
---     , ( Talk, "talk.png", "Talk To" )
---     ]
--- stripView verb inventory =
---     H.div
---         [ A.class "strip"
---         ]
---         (List.concat
---             [ verbsView verb
---             , inventoryView inventory
---             ]
---         )
--- verbsView current =
---     List.map
---         (\( tagger, icon, label ) ->
---             H.button
---                 [ A.type_ "button"
---                 , A.classList
---                     [ ( "strip__verb", True )
---                     , ( "current", tagger == current )
---                     ]
---                 , onClick <| VerbClicked tagger
---                 ]
---                 [ H.img [ A.src ("art/ui/" ++ icon), A.width 80, A.height 80, A.alt "" ] [], H.text label ]
---         )
---         verbs
+
+stripView verb =
+    H.div
+        [ A.class "strip"
+        ]
+        (List.concat
+            [ verbsView verb
+
+            -- , inventoryView inventory
+            ]
+        )
+
+
+verbsView current =
+    List.map
+        (\( tagger, icon, label ) ->
+            H.button
+                [ A.type_ "button"
+                , A.classList
+                    [ ( "strip__verb", True )
+                    , ( "current", tagger == current )
+                    ]
+                , Mouse.onClick (\_ -> VerbClicked tagger)
+                ]
+                [ H.img [ A.src ("art/ui/" ++ icon), A.width 80, A.height 80, A.alt "" ] [], H.text label ]
+        )
+        verbs
+
+
+
 -- inventoryView inventory =
 --     List.map
 --         (\( id, item ) ->
@@ -353,7 +359,7 @@ renderActors actors atlas =
 
 subscriptions : Model -> Sub Msg
 subscriptions _ =
-    onAnimationFrame AnimationFrame
+    E.onAnimationFrame AnimationFrame
 
 
 main : Program () Model Msg

@@ -1,4 +1,34 @@
-module Actor exposing (..)
+module Actor exposing
+    ( Actor
+    , ActorID
+    , ActorScript(..)
+    , Change(..)
+    , Links
+    , Stats
+    , Tags
+    , Verb(..)
+    , addTag
+    , findAt
+    , get
+    , getMany
+    , hasTag
+    , make
+    , moveTo
+    , removeFromRoom
+    , removeTag
+    , render
+    , setDescription
+    , setDirection
+    , setHitBox
+    , setLink
+    , setPosition
+    , setRoom
+    , setStat
+    , stat
+    , verbLabel
+    , heroID
+    , runVerb
+    )
 
 {-| Actor type and helpers.
 -}
@@ -28,20 +58,7 @@ heroID =
 
 
 type alias VerbContext =
-    {}
-
-
-type alias ActorData a =
-    { a
-        | id : ActorID
-        , position : Vec2
-        , direction : Direction
-        , description : String
-        , tags : Tags
-        , links : Links
-        , stats : Stats
-        , usePosition : Vec2
-        , roomID : Maybe RoomID
+    { -- @@TODO add relevent fields
     }
 
 
@@ -57,16 +74,23 @@ type alias Actor =
     , hitBox : Rect
     , usePosition : Vec2
     , visible : Bool
+    , defaultVerb : Verb
+    , roomID : Maybe RoomID
 
     -- animation ???
-    , roomID : Maybe RoomID
-    , onWalkTo : ActorData {} -> VerbContext -> List Change
-    , onLookAt : ActorData {} -> VerbContext -> List Change
-    , onUse : ActorData {} -> VerbContext -> List Change
-    , onUseWith : ActorData {} -> ActorData {} -> VerbContext -> List Change
-    , onTalkTo : ActorData {} -> VerbContext -> List Change
-    , onPickUp : ActorData {} -> VerbContext -> List Change
+    , scripts : ActorScript
     }
+
+
+type ActorScript
+    = ActorScript
+        { walkTo : Actor -> VerbContext -> List Change
+        , lookAt : Actor -> VerbContext -> List Change
+        , use : Actor -> VerbContext -> List Change
+        , useWith : Actor -> Actor -> VerbContext -> List Change
+        , talkTo : Actor -> VerbContext -> List Change
+        , pickUp : Actor -> VerbContext -> List Change
+        }
 
 
 setPosition : Vec2 -> Actor -> Actor
@@ -121,44 +145,31 @@ make id name =
     , stats = Dict.empty
     , links = Dict.empty
     , visible = True
+    , defaultVerb = LookAt
     , roomID = Nothing
-    , onWalkTo = defaultWalkTo
-    , onLookAt = defaultLookAt
-    , onUse = cannotUse
-    , onUseWith = \_ _ _ -> []
-    , onTalkTo = \_ _ -> []
-    , onPickUp = defaultPickUp
+    , scripts = defaultScripts
     }
 
 
-defaultLookAt : ActorData a -> VerbContext -> List Change
-defaultLookAt target _ =
-    [ say target.description
-    ]
+defaultScripts : ActorScript
+defaultScripts =
+    ActorScript
+        { walkTo = \target _ -> [ walkTo target.usePosition ]
+        , lookAt = \target _ -> [ say target.description ]
+        , use = \_ _ -> [ say "It doesn’t seem to work." ]
+        , useWith = \_ _ _ -> [ say "Nice try." ]
+        , talkTo = \_ _ -> []
+        , pickUp =
+            \target _ ->
+                if hasTag "item" target then
+                    [ say "Uhm, this might be useful later."
+                    , ActorPickUp target.id
+                    ]
 
-
-defaultWalkTo : ActorData a -> VerbContext -> List Change
-defaultWalkTo target _ =
-    [ walkTo target.usePosition
-    ]
-
-
-defaultPickUp : ActorData a -> VerbContext -> List Change
-defaultPickUp target _ =
-    if hasTag "item" target then
-        [ say "Uhm, this might be useful later"
-        , ActorPickUp target.id
-        ]
-
-    else
-        [ say "I cannot pick that up"
-        ]
-
-
-cannotUse : ActorData a -> VerbContext -> List Change
-cannotUse _ _ =
-    [ say "It doesn’t seem to work"
-    ]
+                else
+                    [ say "I cannot pick that up."
+                    ]
+        }
 
 
 
@@ -212,7 +223,7 @@ setLink key value actor =
     { actor | links = Dict.insert key value actor.links }
 
 
-{-| "Stats" on an entity.
+{-| "Stats" on an actor.
 
 Examples: "health", "honor", "plotProgression", "bars of gold", etc.
 
@@ -221,19 +232,19 @@ type alias Stats =
     Dict String Int
 
 
-
--- {-| A helper function to add a stat to an entity when setting up your world model. A stat is a key and a numeric value on any scale you like.
--- -}
--- stat : String -> Int -> ( ID, NarrativeComponent a ) -> ( ID, NarrativeComponent a )
--- stat key value ( id, entity ) =
---     ( id, setStat key value entity )
-
-
-{-| Add a stat to a narrative component. A stat is a key and a numeric value on any scale you like.
+{-| Add a stat to an actor. A stat is a key and a integer value on any scale you like.
 -}
 setStat : String -> Int -> Actor -> Actor
 setStat key value actor =
     { actor | stats = Dict.insert key value actor.stats }
+
+
+{-| Get a given stat. If stat isn't set 0 will be returned.
+-}
+stat : String -> Actor -> Int
+stat key actor =
+    Dict.get key actor.stats
+        |> Maybe.withDefault 0
 
 
 {-| If the specified stat has not been set, this will assume it was 0, and adjust from there.
@@ -317,29 +328,37 @@ runVerb : Verb -> Room -> Actor -> { a | actors : Dict ActorID Actor } -> List C
 runVerb verb room actor model =
     let
         context =
-            { actors = model.actors
-
-            -- , currentRoom = room
+            { -- actors = model.actors
+              -- , currentRoom = room
             }
+
+        scripts =
+            case actor.scripts of
+                ActorScript scripts_ ->
+                    scripts_
     in
     case verb of
         LookAt ->
-            actor.onLookAt actor context
+            scripts.lookAt actor context
 
         Use ->
-            actor.onUse actor context
+            scripts.use actor context
 
-        UseWith other ->
-            actor.onUseWith actor other context
+        UseWith otherId ->
+            let
+                other =
+                    get otherId model.actors
+            in
+            scripts.useWith actor other context
 
         TalkTo ->
-            actor.onTalkTo actor context
+            scripts.talkTo actor context
 
         WalkTo ->
-            actor.onWalkTo actor context
+            scripts.walkTo actor context
 
         PickUp ->
-            actor.onPickUp actor context
+            scripts.pickUp actor context
 
 
 say : String -> Change
@@ -392,7 +411,7 @@ findAt point actors =
     List.foldl
         (\actor found ->
             if Geometry.isPointInside point actor.hitBox then
-                Actor actor :: found
+                actor :: found
 
             else
                 found

@@ -2,7 +2,7 @@ module Main exposing (main)
 
 import Actor exposing (Actor, ActorID, Change(..), Verb(..))
 import Browser
-import Browser.Events exposing (onAnimationFrameDelta)
+import Browser.Events exposing (onAnimationFrame)
 import Canvas exposing (..)
 import Canvas.Settings exposing (..)
 import Canvas.Texture as Texture exposing (Texture)
@@ -15,6 +15,7 @@ import Html.Events.Extra.Mouse as Mouse exposing (Event)
 import Inspector exposing (InspectorModel)
 import List.Extra as List
 import Room exposing (Room, RoomID)
+import Time exposing (Posix)
 import World
 
 
@@ -28,9 +29,7 @@ type alias PlayingModel =
 
     -- TODO actorAtlas : Texture
     , currentRoomID : RoomID
-    , inventory : List ActorID
-    , lastDeltaTime : Float
-    , lastFrameTime : Float
+    , lastFrameTime : Posix
     , debug : Bool
     , inspector : InspectorModel
     }
@@ -45,15 +44,13 @@ init : () -> ( Model, Cmd Msg )
 init flags =
     ( Playing
         { dialogue = "You are a (mostly) brave adventurer"
-        , verb = WalkTo
+        , verb = LookAt
         , rooms = World.rooms
         , actors = World.actors
         , textures = Dict.empty
         , currentRoomID = World.startRoomID
-        , inventory = []
         , pendingChanges = []
-        , lastDeltaTime = 0
-        , lastFrameTime = 0
+        , lastFrameTime = Time.millisToPosix 0
         , debug = True
         , inspector = Inspector.initModel
         }
@@ -66,7 +63,7 @@ other messages as well if desired.
 -}
 type Msg
     = VerbClicked Verb
-    | AnimationFrame Float
+    | AnimationFrame Posix
     | TextureLoaded String (Maybe Texture)
     | MouseClicked Event
 
@@ -88,8 +85,15 @@ update msg model =
 playingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
 playingUpdate msg model =
     case msg of
-        AnimationFrame delta ->
-            ( { model | lastDeltaTime = delta / 1000, lastFrameTime = model.lastFrameTime + delta }
+        AnimationFrame time ->
+            let
+                newModel =
+                    applyChanges model.pendingChanges model
+
+                dt =
+                    Time.posixToMillis time - Time.posixToMillis model.lastFrameTime
+            in
+            ( { newModel | lastFrameTime = time }
             , Cmd.none
             )
 
@@ -118,9 +122,23 @@ playingUpdate msg model =
                         )
 
             else
-                ( model
-                , Cmd.none
-                )
+                case Actor.findAt roomPoint roomActors_ of
+                    target :: _ ->
+                        let
+                            changes =
+                                Actor.runVerb model.verb target model
+                        in
+                        ( { model
+                            | pendingChanges = changes
+                            , inspector = Inspector.setLastVerb model.verb changes model.inspector
+                          }
+                        , Cmd.none
+                        )
+
+                    [] ->
+                        ( model
+                        , Cmd.none
+                        )
 
         VerbClicked newVerb ->
             ( { model
@@ -150,8 +168,8 @@ applyChanges changes model =
                 ActorSay id text ->
                     doSay id text newModel
 
-                ActorPickUp targetId ->
-                    doPickUp targetId newModel
+                ActorPickUp id ->
+                    doPickUp id newModel
 
                 ActorWalkTo id position ->
                     doWalkTo id position newModel
@@ -181,7 +199,7 @@ doPickUp : ActorID -> PlayingModel -> PlayingModel
 doPickUp targetId model =
     let
         newActors =
-            Dict.update targetId 
+            Dict.update targetId
                 (\maybeActor -> Maybe.map (\actor -> Actor.removeFromRoom actor) maybeActor)
                 model.actors
     in
@@ -206,7 +224,8 @@ playingView : PlayingModel -> Html Msg
 playingView model =
     H.main_ [ A.class "" ]
         [ H.div [ A.class "room" ]
-            [ sceneView model
+            [ H.text model.dialogue
+            , sceneView model
 
             -- , stripView model.verb inventory
             ]
@@ -265,6 +284,7 @@ roomActors roomID actors =
         actors
         |> Dict.values
 
+
 renderActors : List Actor -> Maybe Texture -> List Renderable
 renderActors actors atlas =
     List.map
@@ -319,7 +339,7 @@ renderActors actors atlas =
 
 subscriptions : Model -> Sub Msg
 subscriptions _ =
-    onAnimationFrameDelta AnimationFrame
+    onAnimationFrame AnimationFrame
 
 
 main : Program () Model Msg

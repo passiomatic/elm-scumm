@@ -1,13 +1,12 @@
-module Game exposing (..)
+module Game exposing (ActorId, RoomId)
 
 {-| Shared types.
 -}
 
 
-type alias RoomID =
+type alias RoomId =
     String
 
 
-type alias ActorID =
+type alias ActorId =
     String
-

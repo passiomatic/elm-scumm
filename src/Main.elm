@@ -44,7 +44,7 @@ type Model
 init : () -> ( Model, Cmd Msg )
 init flags =
     ( Playing
-        { dialogue = "You are a (mostly) brave adventurer"
+        { dialogue = "..."
         , verb = LookAt
         , rooms = World.rooms
         , actors = World.actors
@@ -127,7 +127,7 @@ playingUpdate msg model =
                     target :: _ ->
                         let
                             changes =
-                                Actor.runVerb model.verb target model
+                                Actor.runVerb model.verb room target model
                         in
                         ( { model
                             | pendingChanges = changes

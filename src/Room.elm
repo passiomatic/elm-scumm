@@ -31,7 +31,6 @@ make id =
     , left = 0
     , width = 0
     , height = 0
-    -- , actors = []
     , walkZone = []
 
     --, onEnter : ID -> WorldModel -> WorldModel

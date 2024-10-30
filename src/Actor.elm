@@ -24,11 +24,15 @@ module Actor exposing
     , setDirection
     , setHitBox
     , setLink
+    , setLookAtScript
     , setPosition
     , setRoom
     , setStat
+    , setUseScript
     , stat
     , verbLabel
+    , defaultScripts
+    , say
     )
 
 {-| Actor type and helpers.
@@ -120,6 +124,8 @@ removeFromRoom actor =
 
 
 
+
+
 -- placeIntoRoom : Point -> Direction -> RoomId -> Actor -> Actor
 -- placeIntoRoom position direction roomId actor =
 --     actor
@@ -167,6 +173,15 @@ defaultScripts =
                     ]
         }
 
+setLookAtScript : (Actor -> VerbContext -> List Change) -> ActorScript -> ActorScript
+setLookAtScript fn (ActorScript script) =
+    ActorScript { script | lookAt = fn }
+
+
+setUseScript : (Actor -> VerbContext -> List Change) -> ActorScript -> ActorScript
+setUseScript fn (ActorScript script) =
+    ActorScript { script | use = fn }
+
 
 
 -- type Status
@@ -203,7 +218,7 @@ hasTag value actor =
     Set.member value actor.tags
 
 
-{-| "Links" on an entity.
+{-| "Links" on an actor.
 
 E.g.: "locatedIn", "knows", "suspects", etc.
 

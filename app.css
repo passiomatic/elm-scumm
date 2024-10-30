@@ -51,6 +51,10 @@ main{
     background: #fff;
 }
 
+.inspector section.section__verb {
+    margin-top: auto;
+}
+
 .text-info {
     color: dodgerblue;
 }

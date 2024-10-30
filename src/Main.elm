@@ -1,6 +1,7 @@
 module Main exposing (main)
 
 import Actor exposing (Actor, Verb(..), WorldChange(..))
+import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Browser
 import Browser.Events as E
 import Canvas exposing (..)
@@ -172,6 +173,7 @@ applyChangesHelp dt changes model =
         change :: rest ->
             case change of
                 ActorSay id text timeout ->
+                    -- Timeout expired? 
                     if timeout - dt > 0 then
                         let
                             newChanges =
@@ -186,8 +188,25 @@ applyChangesHelp dt changes model =
                 ActorPickUp id ->
                     applyChangesHelp dt rest (doPickUp id model)
 
-                -- ActorWalkTo id position ->
-                --     doWalkTo id position newModel
+                ActorWalkTo id target ->
+                    let
+                        actor =
+                            Actor.get id model.actors
+                    in
+                    -- At target already?
+                    if Vector2.distance target actor.position > epsilon then
+                        let
+                            newActors =
+                                Dict.update id
+                                    (\maybeActor -> Maybe.map (\a -> Actor.moveTo dt target a) maybeActor)
+                                    model.actors
+                        in
+                        { model
+                            | actors = newActors
+                        }                        
+                    else
+                        -- WorldChange exhausted, pop it from list and continue
+                        applyChangesHelp dt rest model
                 _ ->
                     model
 
@@ -195,13 +214,26 @@ applyChangesHelp dt changes model =
             { model | pendingChanges = [] }
 
 
-doWalkTo actorId targetPosition newModel =
-    -- Actor.position
-    -- targetPosition
-    -- Vector Actor.position  - targetPosition
-    -- Check if we are there already
-    -- Actor.move
-    newModel
+epsilon =
+    0.5
+
+
+-- doWalkTo : Float -> ActorId -> Vec2 -> PlayingModel -> PlayingModel
+-- doWalkTo dt actorId target model =
+--     let
+--         actor =
+--             Actor.get actorId model.actors
+--     in
+--     -- Check if we are there already
+--     if Vector2.distance target actor.position < epsilon then
+--         model
+
+--     else
+--         let
+--             newActor =
+--                 Actor.moveTo dt target actor
+--         in
+--         model
 
 
 doSay : ActorId -> String -> PlayingModel -> PlayingModel

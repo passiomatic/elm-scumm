@@ -1,11 +1,11 @@
 module Actor exposing
     ( Actor
     , ActorScript(..)
-    , WorldChange(..)
     , Links
     , Stats
     , Tags
     , Verb(..)
+    , WorldChange(..)
     , addTag
     , decreaseStat
     , defaultScripts
@@ -487,26 +487,21 @@ walkSpeed =
 --         }
 
 
-{-| Move actor along the given destination at walkSpeed
+{-| Move actor to the given target at walkSpeed
 -}
 moveTo : Float -> Vec2 -> Actor -> Actor
 moveTo dt target actor =
-    let
-        p =
-            actor.position
-    in
-    if Vector2.distance target p < epsilon then
+    if Vector2.distance target actor.position < epsilon then
         -- Already at destination
         actor
 
     else
         let
-            p2 =
-                actor.position
-                    |> Vector2.add (Vector2.mul walkSpeed (Vector2.direction target p))
+            v =
+                Vector2.mul walkSpeed (Vector2.direction target actor.position)
         in
         { actor
-            | position = p2
+            | position = Vector2.add actor.position (Vector2.scale dt v)
         }
 
 

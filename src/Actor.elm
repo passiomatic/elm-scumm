@@ -21,6 +21,7 @@ module Actor exposing
     , removeFromRoom
     , removeTag
     , render
+    --, resolveHitBox
     , runVerb
     , say
     , setDescription
@@ -70,7 +71,7 @@ type alias Actor =
     , direction : Direction
     , description : String
     , tags : Tags
-    , links : Links -- For doors this links to other Rooms
+    , links : Links -- @@TODO For doors this links to other Rooms
     , stats : Stats
     , hitBox : Rect
     , usePosition : Vec2
@@ -124,6 +125,15 @@ removeFromRoom actor =
     { actor | roomId = Nothing }
 
 
+resolveHitBox : Actor -> Rect
+resolveHitBox actor =
+    let
+        rect =
+            actor.hitBox
+    in
+    { rect | position = vec2 (actor.position.x + rect.position.x) (actor.position.y + rect.position.y) }
+
+
 placeIntoRoom : Vec2 -> Direction -> RoomId -> Actor -> Actor
 placeIntoRoom position direction roomId actor =
     actor
@@ -139,7 +149,7 @@ make id name =
     , position = Vector2.zero
     , direction = West
     , description = ""
-    , hitBox = Rect ( 0, 0 ) 0 0
+    , hitBox = Rect Vector2.zero 0 0
     , usePosition = Vector2.zero
     , tags = Set.empty
     , stats = Dict.empty
@@ -399,6 +409,7 @@ render actor maybeTexture =
         Just texture ->
             Canvas.group []
                 [ Canvas.texture [] position <| Texture.sprite { x = 0, y = 0, width = 20, height = 20 } texture
+
                 -- , renderLabel actor.id position
                 ]
 
@@ -423,7 +434,7 @@ findAt : Point -> List Actor -> List Actor
 findAt point actors =
     List.foldl
         (\actor found ->
-            if Geometry.isPointInside point actor.hitBox then
+            if Geometry.isPointInside point (resolveHitBox actor) then
                 actor :: found
 
             else
@@ -461,15 +472,11 @@ getMany ids actors =
 -- MOVEMENT
 
 
-epsilon =
-    0.5
-
-
 {-| Pixels/sec.
 -}
 walkSpeed : Vec2
 walkSpeed =
-    vec2 130 130
+    vec2 110 110
 
 
 {-| Move actor to the given target at walkSpeed
@@ -483,26 +490,3 @@ moveTo dt target actor =
     { actor
         | position = Vector2.add actor.position (Vector2.scale dt v)
     }
-
-
-
--- nextPoint : List Point -> Point -> (List Point, Point)
--- nextPoint points position =
---     case points of
---         firstPoint :: secondPoint :: rest ->
---             if Vector2.distance firstPoint position < epsilon then
---                 let
---                     newPoints =
---                         secondPoint :: (rest ++ [ firstPoint ])
---                 in
---                     (newPoints, secondPoint)
---             else
---                 -- Not there yet, keep using the list head
---                 (points, firstPoint)
---         -- Handle "degenerate" cases
---         firstPoint :: [] ->
---             -- Just reach the point
---             (points, firstPoint)
---         [] ->
---             -- Nowhere to go, stand still
---             (points, position)

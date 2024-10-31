@@ -177,8 +177,4 @@ vec2View v =
 
 rectView : Rect -> Html msg
 rectView { position, width, height } =
-    let
-        ( x, y ) =
-            position
-    in
-    H.text <| toString x ++ ";" ++ toString y ++ " " ++ "W" ++ toString width ++ " " ++ "H" ++ toString height
+    H.text <| toString position.x ++ ";" ++ toString position.y ++ " " ++ "W" ++ toString width ++ " " ++ "H" ++ toString height

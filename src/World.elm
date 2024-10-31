@@ -40,12 +40,11 @@ actors =
     Dict.fromList
         [ ( Actor.heroId
           , Actor.make Actor.heroId "The hero"
-                -- |> Actor.setPosition (vec2 300 300)
           )
         , ( "torch"
           , Actor.make "torch" "Torch"
                 |> Actor.setPosition (vec2 50 100)
-                |> Actor.setHitBox (Rect ( 50, 100 ) 20 20)
+                |> Actor.setHitBox (Rect (vec2 0 0 ) 20 20)
                 |> Actor.setDescription "A fancy torch"
                 |> Actor.addTag "item"
                 |> Actor.setRoom startRoomId
@@ -54,7 +53,7 @@ actors =
         , ( "lighter"
           , Actor.make "lighter" "Lighter"
                 |> Actor.setPosition (vec2 90 100)
-                |> Actor.setHitBox (Rect ( 90, 100 ) 20 20)
+                |> Actor.setHitBox (Rect (vec2 0 0 ) 20 20)
                 |> Actor.setDescription "A fancy lighter"
                 |> Actor.addTag "item"
                 |> Actor.setRoom startRoomId

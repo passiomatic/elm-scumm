@@ -17,6 +17,7 @@ module Actor exposing
     , increaseStat
     , make
     , moveTo
+    , placeIntoRoom
     , removeFromRoom
     , removeTag
     , render
@@ -123,13 +124,12 @@ removeFromRoom actor =
     { actor | roomId = Nothing }
 
 
-
--- placeIntoRoom : Point -> Direction -> RoomId -> Actor -> Actor
--- placeIntoRoom position direction roomId actor =
---     actor
---         |> setPosition position
---         |> setDirection direction
---         |> setRoom roomId
+placeIntoRoom : Vec2 -> Direction -> RoomId -> Actor -> Actor
+placeIntoRoom position direction roomId actor =
+    actor
+        |> setRoom roomId
+        |> setPosition position
+        |> setDirection direction
 
 
 make : ActorId -> String -> Actor
@@ -330,6 +330,7 @@ type WorldChange
     | ActorWalkTo ActorId Vec2
     | ActorPickUp ActorId
     | ActorSetDirection ActorId Direction
+    | ChangeRoom ActorId RoomId
 
 
 runVerb : Verb -> Room -> Actor -> { a | actors : Dict ActorId Actor } -> List WorldChange

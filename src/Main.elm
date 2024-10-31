@@ -9,6 +9,7 @@ import Canvas.Settings exposing (..)
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
+import Direction exposing (Direction(..))
 import Game exposing (ActorId, RoomId)
 import Geometry exposing (Rect)
 import Html as H exposing (..)
@@ -19,7 +20,7 @@ import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
 import Room exposing (Room)
 import Time exposing (Posix)
-import World
+import World exposing (rooms)
 
 
 type alias PlayingModel =
@@ -50,7 +51,7 @@ init flags =
         , rooms = World.rooms
         , actors = World.actors
         , textures = Dict.empty
-        , pendingChanges = []
+        , pendingChanges = [ ChangeRoom Actor.heroId World.startRoomId ]
         , lastFrameTime = Time.millisToPosix 0
         , debug = True
         , inspector = Inspector.initModel
@@ -193,9 +194,7 @@ applyChangesHelp dt changes model =
                     if Vector2.distance target actor.position > epsilon then
                         let
                             newActors =
-                                Dict.update id
-                                    (\maybeActor -> Maybe.map (\a -> Actor.moveTo dt target a) maybeActor)
-                                    model.actors
+                                updateActor id (\a -> Actor.moveTo dt target a) model.actors
                         in
                         { model
                             | actors = newActors
@@ -205,11 +204,32 @@ applyChangesHelp dt changes model =
                         -- WorldChange exhausted, pop it from list and continue
                         applyChangesHelp dt rest model
 
+                ChangeRoom actorId newRoomId ->
+                    let
+                        newActors =
+                            -- TODO use door data
+                            updateActor actorId (\a -> Actor.placeIntoRoom (vec2 300 300) East newRoomId a) model.actors
+                    in
+                    case Room.find newRoomId model.rooms of
+                        Just newRooms ->
+                            applyChangesHelp dt rest { model | rooms = newRooms, actors = newActors }
+
+                        Nothing ->
+                            -- @@TODO Stop consuming changes?
+                            model
+
                 _ ->
                     model
 
         [] ->
             { model | pendingChanges = [] }
+
+
+updateActor : ActorId -> (Actor -> Actor) -> Dict ActorId Actor -> Dict ActorId Actor
+updateActor actorId fn actors =
+    Dict.update actorId
+        (\maybeActor -> Maybe.map fn maybeActor)
+        actors
 
 
 epsilon =

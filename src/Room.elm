@@ -1,4 +1,4 @@
-module Room exposing (Room, find, make, render)
+module Room exposing (Room, find, inventoryId, make, render)
 
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
@@ -8,10 +8,6 @@ import Color exposing (Color)
 import Dict exposing (Dict)
 import Game exposing (ActorId, RoomId)
 import List.Zipper as Zipper exposing (Zipper)
-
-
-
--- SPECIAL ROOM ID'S
 
 
 inventoryId =
@@ -83,7 +79,12 @@ renderLabel text =
         text
 
 
-find : RoomId -> Zipper Room -> Maybe Room
+-- find : RoomId -> Zipper Room -> Maybe Room
+-- find id rooms =
+--     Zipper.findFirst (\room -> room.id == id) rooms
+--         |> Maybe.map (\zipper -> Zipper.current zipper)
+
+find : RoomId -> Zipper Room -> Maybe (Zipper Room)
 find id rooms =
     Zipper.findFirst (\room -> room.id == id) rooms
-        |> Maybe.map (\zipper -> Zipper.current zipper)
+        -- |> Maybe.map (\zipper -> Zipper.current zipper)

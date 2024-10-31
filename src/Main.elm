@@ -105,8 +105,11 @@ playingUpdate msg model =
                 roomActors_ =
                     roomActors room.id model.actors
 
+                -- _ = 
+                --     Debug.log "p" event.offsetPos
+
                 roomPoint =
-                    event.offsetPos
+                    Tuple.mapBoth (\x -> x / sceneScaling) (\y -> y / sceneScaling) event.offsetPos
             in
             -- Select actor on inspector
             if event.keys.meta then

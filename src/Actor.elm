@@ -469,7 +469,7 @@ epsilon =
 -}
 walkSpeed : Vec2
 walkSpeed =
-    vec2 210 210
+    vec2 130 130
 
 
 {-| Move actor to the given target at walkSpeed

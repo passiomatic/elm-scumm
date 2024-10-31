@@ -40,7 +40,7 @@ actors =
     Dict.fromList
         [ ( Actor.heroId
           , Actor.make Actor.heroId "The hero"
-                |> Actor.setPosition (vec2 300 300)
+                -- |> Actor.setPosition (vec2 300 300)
           )
         , ( "torch"
           , Actor.make "torch" "Torch"

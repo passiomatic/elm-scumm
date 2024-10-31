@@ -59,7 +59,7 @@ render room textures =
         Just texture ->
             Canvas.group []
                 [ Canvas.texture [] ( 0, 0 ) texture
-                , renderLabel room.id
+                -- , renderLabel room.id
                 ]
 
         Nothing ->

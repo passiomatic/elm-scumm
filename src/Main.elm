@@ -6,6 +6,7 @@ import Browser
 import Browser.Events as E
 import Canvas exposing (..)
 import Canvas.Settings exposing (..)
+import Canvas.Settings.Advanced as Advanced
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
@@ -208,7 +209,7 @@ applyChangesHelp dt changes model =
                     let
                         newActors =
                             -- TODO use door data
-                            updateActor actorId (\a -> Actor.placeIntoRoom (vec2 300 300) East newRoomId a) model.actors
+                            updateActor actorId (\a -> Actor.placeIntoRoom (vec2 20 100) East newRoomId a) model.actors
                     in
                     case Room.find newRoomId model.rooms of
                         Just newRooms ->
@@ -296,14 +297,22 @@ playingView model =
         ]
 
 
-canvasHeight : number
-canvasHeight =
-    756
-
-
 canvasWidth : number
 canvasWidth =
-    1344
+    -- 16:9 ratio
+    228
+
+
+canvasHeight : number
+canvasHeight =
+    128
+
+
+sceneScaling =
+    4
+
+renderSettings = 
+    [ Advanced.transform [ Advanced.scale sceneScaling sceneScaling ], Advanced.imageSmoothing False ]
 
 
 sceneView : PlayingModel -> Html Msg
@@ -319,12 +328,14 @@ sceneView model =
             Dict.get World.itemsAtlas model.textures
     in
     Canvas.toHtmlWith
-        { width = canvasWidth
-        , height = canvasHeight
+        { width = canvasWidth * sceneScaling
+        , height = canvasHeight * sceneScaling
         , textures = World.textures TextureLoaded
         }
         [ A.class "room__canvas", Mouse.onClick MouseClicked ]
-        (Room.render room model.textures :: renderActors roomActors_ maybeActorAtlas)
+        [ Canvas.group renderSettings
+            (Room.render room model.textures :: renderActors roomActors_ maybeActorAtlas)
+        ]
 
 
 roomActors : RoomId -> Dict ActorId Actor -> List Actor

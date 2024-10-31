@@ -398,13 +398,13 @@ render actor maybeTexture =
     case maybeTexture of
         Just texture ->
             Canvas.group []
-                [ Canvas.texture [] position <| Texture.sprite { x = 0, y = 0, width = 80, height = 80 } texture
-                , renderLabel actor.id position
+                [ Canvas.texture [] position <| Texture.sprite { x = 0, y = 0, width = 20, height = 20 } texture
+                -- , renderLabel actor.id position
                 ]
 
         Nothing ->
             Canvas.group []
-                [ Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect position 80 80 ]
+                [ Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect position 20 20 ]
                 , renderLabel actor.id position
                 ]
 
@@ -469,7 +469,7 @@ epsilon =
 -}
 walkSpeed : Vec2
 walkSpeed =
-    vec2 80 80
+    vec2 210 210
 
 
 {-| Move actor to the given target at walkSpeed

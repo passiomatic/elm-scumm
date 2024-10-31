@@ -167,11 +167,11 @@ main{
     position: relative;
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    flex-grow: 1;
 }
 
 .room__canvas {
-    margin: 0 auto;
+    display: block;
     aspect-ratio: 16/9;
     max-width: 100%;
     height: auto;

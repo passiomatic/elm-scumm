@@ -1,4 +1,4 @@
-module Room exposing (Room, get, make, render)
+module Room exposing (Room, find, make, render)
 
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
@@ -6,7 +6,16 @@ import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Game exposing (RoomId, ActorId)
+import Game exposing (ActorId, RoomId)
+import List.Zipper as Zipper exposing (Zipper)
+
+
+
+-- SPECIAL ROOM ID'S
+
+
+inventoryId =
+    "$inventory"
 
 
 type alias Room =
@@ -36,11 +45,6 @@ make id =
     --, onEnter : ID -> WorldModel -> WorldModel
     --, onExit : ID -> WorldModel -> WorldModel
     }
-
-
--- addActor : ActorId -> Room -> Room
--- addActor id room =
---     { room | actors = id :: room.actors }
 
 
 canvasHeight : Float
@@ -79,16 +83,7 @@ renderLabel text =
         text
 
 
--- currentRoom : { a | rooms : Dict RoomId Room } -> Maybe Room
--- currentRoom { rooms } =
---     Dict.get "cave-entrance" rooms
-
-
-get : RoomId -> Dict ActorId Room -> Room
-get id rooms =
-    case Dict.get id rooms of
-        Just room ->
-            room
-
-        Nothing ->
-            make "$room-not-found"
+find : RoomId -> Zipper Room -> Maybe Room
+find id rooms =
+    Zipper.findFirst (\room -> room.id == id) rooms
+        |> Maybe.map (\zipper -> Zipper.current zipper)

@@ -4,10 +4,11 @@ import Actor exposing (Actor)
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Canvas.Texture as Texture exposing (Texture)
 import Dict exposing (Dict)
+import Game exposing (ActorId, RoomId)
 import Geometry exposing (Rect)
-import Game exposing (RoomId, ActorId)
-import Scripts.CaveEntrance as CaveEntrance
+import List.Zipper as Zipper exposing (Zipper)
 import Room
+import Scripts.CaveEntrance as CaveEntrance
 
 
 
@@ -39,20 +40,20 @@ actors =
     Dict.fromList
         [ ( Actor.heroId
           , Actor.make Actor.heroId "The hero"
-                |> Actor.setPosition (vec2 300 300 )
+                |> Actor.setPosition (vec2 300 300)
           )
         , ( "torch"
           , Actor.make "torch" "Torch"
-                |> Actor.setPosition (vec2 200 190 )
+                |> Actor.setPosition (vec2 200 190)
                 |> Actor.setHitBox (Rect ( 200, 190 ) 80 80)
                 |> Actor.setDescription "A fancy torch"
                 |> Actor.addTag "item"
                 |> Actor.setRoom startRoomId
-                -- |> Actor.setScripts CaveEntrance.torchScript
+            -- |> Actor.setScripts CaveEntrance.torchScript
           )
         , ( "lighter"
           , Actor.make "lighter" "Lighter"
-                |> Actor.setPosition (vec2 50 200 )
+                |> Actor.setPosition (vec2 50 200)
                 |> Actor.setHitBox (Rect ( 50, 200 ) 80 80)
                 |> Actor.setDescription "A fancy lighter"
                 |> Actor.addTag "item"
@@ -65,16 +66,17 @@ actors =
 -- ROOMS
 
 
-startRoomId=
+startRoomId =
     "cave-entrance"
 
 
 rooms =
-    Dict.fromList
-        [ ( "cave-entrance"
-          , Room.make startRoomId
-                -- |> Room.addActor Actor.heroID
-                -- |> Room.addActor "torch"
-                -- |> Room.addActor "lighter"
-          )
-        ]
+    Zipper.singleton (Room.make startRoomId)
+
+
+
+-- Dict.fromList
+--     [ ( "cave-entrance"
+--       , Room.make startRoomId
+--       )
+--     ]

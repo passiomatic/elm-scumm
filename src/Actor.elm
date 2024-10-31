@@ -471,38 +471,17 @@ walkSpeed =
     vec2 80 80
 
 
-
--- moveAlong : Float -> Vec2 ->  Actor -> Actor
--- moveAlong dt d actor =
---     let
---         dir =
---             Vector2.mul walkSpeed d
---         newPosition =
---             Geometry.toVec2 data.position
---                 |> Vector2.add (Vector2.scale dt dir)
---     in
---     Actor
---         { data
---             | position = ( newPosition.x, newPosition.y )
---         }
-
-
 {-| Move actor to the given target at walkSpeed
 -}
 moveTo : Float -> Vec2 -> Actor -> Actor
 moveTo dt target actor =
-    if Vector2.distance target actor.position < epsilon then
-        -- Already at destination
-        actor
-
-    else
-        let
-            v =
-                Vector2.mul walkSpeed (Vector2.direction target actor.position)
-        in
-        { actor
-            | position = Vector2.add actor.position (Vector2.scale dt v)
-        }
+    let
+        v =
+            Vector2.mul walkSpeed (Vector2.direction target actor.position)
+    in
+    { actor
+        | position = Vector2.add actor.position (Vector2.scale dt v)
+    }
 
 
 

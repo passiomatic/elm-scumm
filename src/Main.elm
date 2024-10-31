@@ -16,6 +16,7 @@ import Html.Attributes as A exposing (..)
 import Html.Events.Extra.Mouse as Mouse exposing (Event)
 import Inspector exposing (InspectorModel)
 import List.Extra as List
+import List.Zipper as Zipper exposing (Zipper)
 import Room exposing (Room)
 import Time exposing (Posix)
 import World
@@ -24,13 +25,12 @@ import World
 type alias PlayingModel =
     { dialogue : String
     , verb : Verb
-    , rooms : Dict RoomId Room
+    , rooms : Zipper Room
     , actors : Dict ActorId Actor
     , textures : Dict String Texture
     , pendingChanges : List WorldChange
 
     -- TODO actorAtlas : Texture
-    , currentRoomID : RoomId
     , lastFrameTime : Posix
     , debug : Bool
     , inspector : InspectorModel
@@ -50,7 +50,6 @@ init flags =
         , rooms = World.rooms
         , actors = World.actors
         , textures = Dict.empty
-        , currentRoomID = World.startRoomId
         , pendingChanges = []
         , lastFrameTime = Time.millisToPosix 0
         , debug = True
@@ -60,9 +59,6 @@ init flags =
     )
 
 
-{-| We only track a single message - interacting with an entity. But you could have
-other messages as well if desired.
--}
 type Msg
     = VerbClicked Verb
     | AnimationFrame Posix
@@ -102,7 +98,7 @@ playingUpdate msg model =
         MouseClicked event ->
             let
                 room =
-                    Room.get model.currentRoomID model.rooms
+                    Zipper.current model.rooms
 
                 roomActors_ =
                     roomActors room.id model.actors
@@ -173,7 +169,7 @@ applyChangesHelp dt changes model =
         change :: rest ->
             case change of
                 ActorSay id text timeout ->
-                    -- Timeout expired? 
+                    -- Timeout expired?
                     if timeout - dt > 0 then
                         let
                             newChanges =
@@ -203,10 +199,12 @@ applyChangesHelp dt changes model =
                         in
                         { model
                             | actors = newActors
-                        }                        
+                        }
+
                     else
                         -- WorldChange exhausted, pop it from list and continue
                         applyChangesHelp dt rest model
+
                 _ ->
                     model
 
@@ -218,6 +216,7 @@ epsilon =
     0.5
 
 
+
 -- doWalkTo : Float -> ActorId -> Vec2 -> PlayingModel -> PlayingModel
 -- doWalkTo dt actorId target model =
 --     let
@@ -227,7 +226,6 @@ epsilon =
 --     -- Check if we are there already
 --     if Vector2.distance target actor.position < epsilon then
 --         model
-
 --     else
 --         let
 --             newActor =
@@ -291,28 +289,22 @@ canvasWidth =
 sceneView : PlayingModel -> Html Msg
 sceneView model =
     let
-        maybeRoom =
-            Room.currentRoom model
+        room =
+            Zipper.current model.rooms
+
+        roomActors_ =
+            roomActors room.id model.actors
+
+        maybeActorAtlas =
+            Dict.get World.itemsAtlas model.textures
     in
-    case maybeRoom of
-        Just room ->
-            let
-                roomActors_ =
-                    roomActors room.id model.actors
-
-                maybeActorAtlas =
-                    Dict.get World.itemsAtlas model.textures
-            in
-            Canvas.toHtmlWith
-                { width = canvasWidth
-                , height = canvasHeight
-                , textures = World.textures TextureLoaded
-                }
-                [ A.class "room__canvas", Mouse.onClick MouseClicked ]
-                (Room.render room model.textures :: renderActors roomActors_ maybeActorAtlas)
-
-        Nothing ->
-            H.div [] [ H.text ("Room ID not found " ++ World.startRoomId) ]
+    Canvas.toHtmlWith
+        { width = canvasWidth
+        , height = canvasHeight
+        , textures = World.textures TextureLoaded
+        }
+        [ A.class "room__canvas", Mouse.onClick MouseClicked ]
+        (Room.render room model.textures :: renderActors roomActors_ maybeActorAtlas)
 
 
 roomActors : RoomId -> Dict ActorId Actor -> List Actor

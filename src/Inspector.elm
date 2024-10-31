@@ -1,6 +1,6 @@
 module Inspector exposing (InspectorModel, initModel, setActor, setLastVerb, view)
 
-import Actor exposing (Actor, WorldChange(..), Tags, Verb)
+import Actor exposing (Actor, Tags, Verb, WorldChange(..))
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Debug exposing (toString)
 import Dict exposing (Dict)
@@ -9,6 +9,7 @@ import Game exposing (ActorId, RoomId)
 import Geometry exposing (Rect)
 import Html as H exposing (Html)
 import Html.Attributes as A exposing (..)
+import List.Zipper as Zipper exposing (Zipper)
 import Room exposing (Room)
 import Set exposing (Set)
 
@@ -35,8 +36,8 @@ setLastVerb verb changes model =
     { model | lastRunVerb = Just ( verb, changes ) }
 
 
-view : { a | actors : Dict ActorId Actor, rooms : Dict RoomId Room, currentRoomID : RoomId, inspector : InspectorModel } -> Html msg
-view { actors, rooms, inspector, currentRoomID } =
+view : { a | actors : Dict ActorId Actor, rooms : Zipper Room, inspector : InspectorModel } -> Html msg
+view { actors, rooms, inspector } =
     H.div [ A.class "inspector" ]
         [ case inspector.currentActorID of
             Just actorID ->
@@ -50,13 +51,9 @@ view { actors, rooms, inspector, currentRoomID } =
                     ]
 
             Nothing ->
-                let
-                    room =
-                        Room.get currentRoomID rooms
-                in
                 H.section []
                     [ H.h2 [] [ H.text "Room" ]
-                    , roomView room
+                    , roomView (Zipper.current rooms)
                     ]
         , case inspector.lastRunVerb of
             Just ( verb, changes ) ->

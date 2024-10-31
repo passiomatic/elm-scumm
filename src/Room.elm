@@ -1,4 +1,4 @@
-module Room exposing (Room, currentRoom, get, make, render)
+module Room exposing (Room, get, make, render)
 
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
@@ -79,9 +79,9 @@ renderLabel text =
         text
 
 
-currentRoom : { a | rooms : Dict RoomId Room } -> Maybe Room
-currentRoom { rooms } =
-    Dict.get "cave-entrance" rooms
+-- currentRoom : { a | rooms : Dict RoomId Room } -> Maybe Room
+-- currentRoom { rooms } =
+--     Dict.get "cave-entrance" rooms
 
 
 get : RoomId -> Dict ActorId Room -> Room

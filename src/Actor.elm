@@ -21,7 +21,7 @@ module Actor exposing
     , removeFromRoom
     , removeTag
     , render
-    --, resolveHitBox
+      --, resolveHitBox
     , runVerb
     , say
     , setDescription
@@ -165,14 +165,15 @@ defaultScripts : ActorScript
 defaultScripts =
     ActorScript
         { walkTo = \target _ -> [ walkTo target.usePosition ]
-        , lookAt = \target _ -> [ say target.description ]
+        , lookAt = \target _ -> [ walkTo target.usePosition, say target.description ]
         , use = \_ _ -> [ say "It doesn’t seem to work." ]
         , useWith = \_ _ _ -> [ say "Nice try." ]
         , talkTo = \_ _ -> []
         , pickUp =
             \target _ ->
                 if hasTag "item" target then
-                    [ say "Uhm, this might be useful later."
+                    [ walkTo target.usePosition
+                    , say "Uhm, this might be useful later."
                     , ActorPickUp target.id
                     ]
 

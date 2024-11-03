@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 import json
 from optparse import OptionParser
 
@@ -10,7 +9,7 @@ USAGE = """Convert TexturePacker 'Generic JSON Array' atlas into Elm code.
 """
 
 BOILERPLATE = """
-{-| Sprites for game entities.
+{-| Sprites for '%s' actor.
 -}
 
 """
@@ -25,7 +24,7 @@ def generate(data):
             group, status, _ = pieces[0].lower(), pieces[1], pieces[2]
         else:
             # group/frame
-            group, status, _ = pieces[0], "", pieces[1]
+            group, status, _ = pieces[0].lower(), "", pieces[1]
 
         try:
             groups[group + status].append(frame)
@@ -33,7 +32,7 @@ def generate(data):
             # First entry
             groups[group + status] = [frame]
 
-    print(BOILERPLATE)
+    print(BOILERPLATE % group.title())
     print(f"entitiesSpriteSheetUrl =\n\t'{data['meta']['image']}'\n")
     for key, group in groups.items():
         print(generate_anim(key, group))
@@ -41,7 +40,8 @@ def generate(data):
 
 def generate_anim(group, frames):
 
-    out = "%s = {\n" % group
+    out = f"{group}: ( Sprite, List Sprite )\n"
+    out += "%s = {\n" % group
     first, rest = frames[0], frames[1:]
     out += "  ("
     out += generate_frame(first['frame'])

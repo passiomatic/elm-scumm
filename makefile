@@ -16,8 +16,8 @@ build-opt: clean codegen copy
 # 	./codegen.py
 
 sprites: 
-	./texture-packer.py game/hero.json
-	./texture-packer.py game/items.json
+	./texture-packer.py game/hero.json > ./src/Frames/Hero.elm
+#	./texture-packer.py game/items.json
 
 copy: 
 	cp ./game/*.png ./art

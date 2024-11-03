@@ -22,7 +22,7 @@ def generate(data):
         pieces = frame["filename"].split("/", 3)
         if len(pieces) == 3:
             # group/status/frame
-            group, status, _ = pieces[0], pieces[1].title(), pieces[2]
+            group, status, _ = pieces[0].lower(), pieces[1], pieces[2]
         else:
             # group/frame
             group, status, _ = pieces[0], "", pieces[1]
@@ -58,7 +58,7 @@ def generate_anim(group, frames):
 
 def generate_frame(frame):
     x, y, w, h = frame["x"], frame["y"], frame["w"], frame["h"]
-    return "sprite entities { xmin = %d, xmax = %d, ymin = %d, ymax = %d }\n" % (x, x + w - 1, y, y + h - 1)
+    return "{ x = %d, width = %d, y = %d, height = %d }\n" % (x, w - 1, y, h - 1)
 
 
 def main():

@@ -337,7 +337,7 @@ sceneView model =
         }
         [ A.class "room__canvas", Mouse.onClick MouseClicked ]
         [ Canvas.group renderSettings
-            (Room.render room model.textures :: renderActors roomActors_ maybeActorAtlas)
+            (Room.render room model.textures :: renderActors model.lastFrameTime roomActors_ maybeActorAtlas)
         ]
 
 
@@ -356,11 +356,11 @@ roomActors roomId actors =
         |> Dict.values
 
 
-renderActors : List Actor -> Maybe Texture -> List Renderable
-renderActors actors atlas =
+renderActors : Posix -> List Actor -> Maybe Texture -> List Renderable
+renderActors time actors atlas =
     List.map
         (\actor ->
-            Actor.render actor atlas
+            Actor.render time actor atlas
         )
         actors
 

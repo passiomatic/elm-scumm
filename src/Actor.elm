@@ -51,10 +51,12 @@ import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Game exposing (ActorId, RoomId)
 import Geometry exposing (Rect)
+import List.Zipper as Zipper exposing (Zipper)
 import Room exposing (Room)
 import Set exposing (Set)
 import Sprite exposing (Sprite(..))
-import List.Zipper as Zipper exposing (Zipper)
+import Time exposing (Posix)
+
 
 heroId =
     "HERO"
@@ -64,7 +66,6 @@ type alias VerbContext =
     { -- @@TODO add relevent fields
     }
 
-type alias State = Int 
 
 type alias Actor =
     { id : ActorId
@@ -73,15 +74,14 @@ type alias Actor =
     , direction : Direction
     , description : String
     , tags : Tags
-    , links : Links -- @@TODO For doors this links to other Rooms
+    , links : Links -- @@TODO For doors this links to other doors
     , stats : Stats
     , hitBox : Rect
     , usePosition : Vec2
     , visible : Bool
     , defaultVerb : Verb
     , roomId : Maybe RoomId
-
-    -- animations: Zipper (State, Sprite) 
+    , animations : Zipper ( Int, Sprite )
     , scripts : ActorScript
     }
 
@@ -144,8 +144,8 @@ placeIntoRoom position direction roomId actor =
         |> setDirection direction
 
 
-make : ActorId -> String -> Actor
-make id name =
+make : ActorId -> String -> Zipper ( Int, Sprite ) -> Actor
+make id name sprites =
     { id = id
     , name = name
     , position = Vector2.zero
@@ -159,6 +159,7 @@ make id name =
     , visible = True
     , defaultVerb = LookAt
     , roomId = Nothing
+    , animations = sprites
     , scripts = defaultScripts
     }
 
@@ -390,26 +391,31 @@ sayWithActor : ActorId -> String -> WorldChange
 sayWithActor actorID text =
     let
         timeout =
+            -- TODO count words not chars
             max 0.7 (toFloat (String.length text) * 0.055)
     in
     ActorSay actorID text timeout
 
 
-render : Actor -> Maybe Texture -> Renderable
-render actor maybeTexture =
+render : Posix -> Actor -> Maybe Texture -> Renderable
+render time actor maybeTexture =
     let
-        position =
-            Vector2.toPoint actor.position
+        (_, sprite) = 
+            Zipper.current actor.animations 
     in
     case maybeTexture of
         Just texture ->
             Canvas.group []
-                [ Canvas.texture [] position <| Texture.sprite { x = 0, y = 0, width = 20, height = 20 } texture
-
+                [ Sprite.render actor.direction time actor.position sprite texture
                 -- , renderLabel actor.id position
                 ]
 
         Nothing ->
+            let
+                position =
+                    Vector2.toPoint actor.position
+            in 
+            -- Display a fallback purple block when missing texture
             Canvas.group []
                 [ Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect position 20 20 ]
                 , renderLabel actor.id position
@@ -440,6 +446,8 @@ findAt point actors =
         actors
 
 
+{-| TODO Remove me.
+-}
 get : ActorId -> Dict ActorId Actor -> Actor
 get id actors =
     case Dict.get id actors of
@@ -447,7 +455,11 @@ get id actors =
             actor
 
         Nothing ->
-            make "$actor-not-found" "Actor not found"
+            let
+                bogusSprites =
+                    Zipper.singleton ( 0, Still { x = 0, width = 31, y = 0, height = 77 } )
+            in
+            make "$actor-not-found" "Actor not found" bogusSprites
 
 
 getMany : List ActorId -> Dict ActorId Actor -> List Actor

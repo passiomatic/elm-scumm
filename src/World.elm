@@ -9,7 +9,8 @@ import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Room
 import Scripts.CaveEntrance as CaveEntrance
-
+import Sprite exposing (Sprite(..))
+import Frames.Hero as Hero
 
 
 -- TEXTURES
@@ -32,6 +33,8 @@ textures tagger =
 
 
 
+bogusSprites = Zipper.singleton (0, Still Hero.heroIdleEastFrame ) 
+
 -- ACTORS
 
 
@@ -39,10 +42,10 @@ actors : Dict ActorId Actor
 actors =
     Dict.fromList
         [ ( Actor.heroId
-          , Actor.make Actor.heroId "The hero"
+          , Actor.make Actor.heroId "The hero" bogusSprites
           )
         , ( "torch"
-          , Actor.make "torch" "Torch"
+          , Actor.make "torch" "Torch"  bogusSprites
                 |> Actor.setPosition (vec2 50 100)
                 |> Actor.setHitBox (Rect (vec2 0 0 ) 20 20)
                 |> Actor.setDescription "A fancy torch"
@@ -51,7 +54,7 @@ actors =
             -- |> Actor.setScripts CaveEntrance.torchScript
           )
         , ( "lighter"
-          , Actor.make "lighter" "Lighter"
+          , Actor.make "lighter" "Lighter" bogusSprites
                 |> Actor.setPosition (vec2 90 100)
                 |> Actor.setHitBox (Rect (vec2 0 0 ) 20 20)
                 |> Actor.setDescription "A fancy lighter"

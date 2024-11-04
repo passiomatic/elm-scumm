@@ -4,16 +4,12 @@ module Sprite exposing (Animation, Frame, Sprite(..), render)
 -}
 
 import AltMath.Vector2 exposing (Vec2)
-import Canvas exposing (Point, Renderable)
+import Canvas exposing (Renderable)
 import Canvas.Settings as Settings exposing (Setting)
 import Canvas.Settings.Advanced as Settings
 import Canvas.Texture as Texture exposing (Texture)
 import Direction exposing (Direction(..))
-
-
-
--- import Frames.Hero as Hero
-
+import Time exposing (Posix)
 
 type Sprite
     = Animated Animation
@@ -24,7 +20,6 @@ type alias Animation =
     { frames : ( Frame, List Frame )
     , frameDuration : Int
     , frameCount : Int
-
     -- , offset : Point
     , side : Direction -- Side the sprite is drawn
     }
@@ -50,7 +45,7 @@ type alias Frame =
 --         }
 
 
-render : Direction -> Int -> Vec2 -> Sprite -> Texture -> Renderable
+render : Direction -> Posix -> Vec2 -> Sprite -> Texture -> Renderable
 render dir time position sprite atlas =
     let
         p =
@@ -62,7 +57,7 @@ render dir time position sprite atlas =
                 -- ( x, y ) =
                 --     anim.offset
                 index =
-                    modBy anim.frameCount (time // anim.frameDuration)
+                    modBy anim.frameCount ((Time.posixToMillis time) // anim.frameDuration)
 
                 frame =
                     Texture.sprite (frameAt index anim.frames) atlas

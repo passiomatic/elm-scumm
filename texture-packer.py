@@ -42,20 +42,28 @@ def generate(data):
 
 
 def generate_anim(group, frames):
+    out = ""
+    if len(frames) == 1:
+        out += f"{group}Frame: Frame\n"
+        out += "%sFrame = \n" % group
+        first = frames[0] 
+        out += "  "
+        out += generate_frame(first['frame'])
+        out += "\n"
+    else:
+        out += f"{group}Frames: ( Frame, List Frame )\n"
+        out += "%sFrames = \n" % group
+        first, rest = frames[0], frames[1:]
+        out += "  ("
+        out += generate_frame(first['frame'])
 
-    out = f"{group}Frames: ( Frame, List Frame )\n"
-    out += "%sFrames = \n" % group
-    first, rest = frames[0], frames[1:]
-    out += "  ("
-    out += generate_frame(first['frame'])
+        out += "   , ["
+        for index, frame in enumerate(rest):
+            if index > 0:
+                out += "    , "
+            out += generate_frame(frame['frame'])
 
-    out += "   , ["
-    for index, frame in enumerate(rest):
-        if index > 0:
-            out += "    , "
-        out += generate_frame(frame['frame'])
-
-    out += "    ] )\n"
+        out += "    ] )\n\n"
     return out
 
 

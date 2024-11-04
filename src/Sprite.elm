@@ -1,13 +1,17 @@
-module Sprite exposing (render, Sprite(..), Animation, Frame)
+module Sprite exposing (Animation, Frame, Sprite(..), render)
 
 {-| Game sprites.
 -}
 
+import AltMath.Vector2 exposing (Vec2)
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings exposing (Setting)
-import Canvas.Settings.Advanced as Advanced
+import Canvas.Settings.Advanced as Settings
 import Canvas.Texture as Texture exposing (Texture)
 import Direction exposing (Direction(..))
+
+
+
 -- import Frames.Hero as Hero
 
 
@@ -34,32 +38,24 @@ type alias Frame =
     }
 
 
+
 -- heroWalkEast : Sprite
 -- heroWalkEast =
 --     Animated
 --         { frameDuration = 142
 --         , frameCount = 8
-
 --         -- , offset = ( 0, 3 )
 --         , side = East
 --         , frames = Hero.heroWalkEastFrames
 --         }
 
 
--- heroWalkWest : Sprite
--- heroWalkWest =
---     Animated
---         { frameDuration = 142
---         , frameCount = 8
-
---         -- , offset = ( 0, 3 )
---         , side = East
---         , frames = Hero.heroWalkEastFrames
---         }
-
-
-render : Direction -> Int -> Point -> Sprite -> Texture -> Renderable
+render : Direction -> Int -> Vec2 -> Sprite -> Texture -> Renderable
 render dir time position sprite atlas =
+    let
+        p =
+            ( position.x, position.y )
+    in
     case sprite of
         Animated anim ->
             let
@@ -74,18 +70,18 @@ render dir time position sprite atlas =
                 transformation =
                     case ( dir, anim.side ) of
                         ( West, East ) ->
-                            Advanced.transform [ Advanced.scale -1 1 ]
+                            Settings.transform [ Settings.scale -1 1 ]
 
                         ( East, West ) ->
-                            Advanced.transform [ Advanced.scale -1 1 ]
+                            Settings.transform [ Settings.scale -1 1 ]
 
                         _ ->
-                            Advanced.transform [ Advanced.scale 1 1 ]
+                            Settings.transform [ Settings.scale 1 1 ]
             in
-            Canvas.texture [ transformation ] position frame
+            Canvas.texture [ transformation ] p frame
 
         Still frame ->
-            Canvas.texture [] position (Texture.sprite frame atlas )
+            Canvas.texture [] p (Texture.sprite frame atlas)
 
 
 frameAt : Int -> ( Frame, List Frame ) -> Frame

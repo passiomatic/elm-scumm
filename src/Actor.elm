@@ -54,6 +54,7 @@ import Geometry exposing (Rect)
 import Room exposing (Room)
 import Set exposing (Set)
 import Sprite exposing (Sprite(..))
+import List.Zipper as Zipper exposing (Zipper)
 
 heroId =
     "HERO"
@@ -63,6 +64,7 @@ type alias VerbContext =
     { -- @@TODO add relevent fields
     }
 
+type alias State = Int 
 
 type alias Actor =
     { id : ActorId
@@ -79,7 +81,7 @@ type alias Actor =
     , defaultVerb : Verb
     , roomId : Maybe RoomId
 
-    -- animationState: Int 
+    -- animations: Zipper (State, Sprite) 
     , scripts : ActorScript
     }
 

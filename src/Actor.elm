@@ -53,7 +53,7 @@ import Game exposing (ActorId, RoomId)
 import Geometry exposing (Rect)
 import Room exposing (Room)
 import Set exposing (Set)
-
+import Sprite exposing (Sprite(..))
 
 heroId =
     "HERO"
@@ -79,7 +79,7 @@ type alias Actor =
     , defaultVerb : Verb
     , roomId : Maybe RoomId
 
-    -- animation ???
+    -- animationState: Int 
     , scripts : ActorScript
     }
 
@@ -191,13 +191,6 @@ setLookAtScript fn (ActorScript script) =
 setUseScript : (Actor -> VerbContext -> List WorldChange) -> ActorScript -> ActorScript
 setUseScript fn (ActorScript script) =
     ActorScript { script | use = fn }
-
-
-
--- type Status
---     = Walking
---     | Talking -- String
---     | Idle
 
 
 {-| "Tags" on an entity.

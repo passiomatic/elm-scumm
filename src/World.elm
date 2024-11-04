@@ -26,7 +26,7 @@ itemsAtlas =
 textures : (String -> Maybe Texture -> msg) -> List (Texture.Source msg)
 textures tagger =
     [ Texture.loadFromImageUrl "./art/items.png" (tagger itemsAtlas)
-    , --, Texture.loadFromImageUrl "./art/characters.png" (tagger charactersAtlas),
+    , Texture.loadFromImageUrl "./art/hero.png" (tagger charactersAtlas),
       Texture.loadFromImageUrl "./art/TestRoom.png" (tagger "cave-entrance")
     ]
 

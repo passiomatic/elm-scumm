@@ -8,13 +8,12 @@ USAGE = """Convert TexturePacker 'Generic JSON Array' atlas into Elm code.
 
 """
 
-BOILERPLATE = """
-module Frames.Hero exposing (..)
+BOILERPLATE = """module Frames.Hero exposing (..)
 
-{-| Sprites for '%s' actor.
+{-| Animation frames for '%s' actor.
 -}
 
-import Sprites exposing (Sprite)
+import Sprite exposing (Frame)
 
 """
 
@@ -37,14 +36,14 @@ def generate(data):
             groups[group + status] = [frame]
 
     print(BOILERPLATE % group.title())
-    print(f"atlasUrl =\n\t\"{data['meta']['image']}\"\n")
+    print(f"atlasUrl =\n  \"{data['meta']['image']}\"\n")
     for key, group in groups.items():
         print(generate_anim(key, group))
 
 
 def generate_anim(group, frames):
 
-    out = f"{group}Frames: ( Sprite, List Sprite )\n"
+    out = f"{group}Frames: ( Frame, List Frame )\n"
     out += "%sFrames = \n" % group
     first, rest = frames[0], frames[1:]
     out += "  ("

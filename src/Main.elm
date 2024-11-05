@@ -21,7 +21,7 @@ import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
 import Room exposing (Room)
 import Time exposing (Posix)
-import World exposing (rooms)
+import World
 
 
 type alias PlayingModel =
@@ -105,9 +105,8 @@ playingUpdate msg model =
                 roomActors_ =
                     roomActors room.id model.actors
 
-                -- _ = 
+                -- _ =
                 --     Debug.log "p" event.offsetPos
-
                 roomPoint =
                     Tuple.mapBoth (\x -> x / sceneScaling) (\y -> y / sceneScaling) event.offsetPos
             in
@@ -127,6 +126,7 @@ playingUpdate msg model =
             else
                 case Actor.findAt roomPoint roomActors_ of
                     target :: _ ->
+                        -- Found a clicked actor
                         let
                             changes =
                                 Actor.runVerb model.verb room target model
@@ -139,7 +139,19 @@ playingUpdate msg model =
                         )
 
                     [] ->
-                        ( model
+                        -- Clicked on room instead
+                        let
+                            p =
+                                vec2 (Tuple.first roomPoint) (Tuple.second roomPoint)
+
+                            changes =
+                                [ ActorWalkTo Actor.heroId p
+                                ]
+                        in
+                        --
+                        ( { model
+                            | pendingChanges = changes
+                          }
                         , Cmd.none
                         )
 
@@ -314,7 +326,8 @@ canvasHeight =
 sceneScaling =
     4
 
-renderSettings = 
+
+renderSettings =
     [ Advanced.transform [ Advanced.scale sceneScaling sceneScaling ], Advanced.imageSmoothing False ]
 
 

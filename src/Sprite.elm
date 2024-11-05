@@ -11,6 +11,7 @@ import Canvas.Texture as Texture exposing (Texture)
 import Direction exposing (Direction(..))
 import Time exposing (Posix)
 
+
 type Sprite
     = Animated Animation
     | Still Frame
@@ -20,6 +21,7 @@ type alias Animation =
     { frames : ( Frame, List Frame )
     , frameDuration : Int
     , frameCount : Int
+
     -- , offset : Point
     , side : Direction -- Side the sprite is drawn
     }
@@ -31,18 +33,6 @@ type alias Frame =
     , width : Float
     , height : Float
     }
-
-
-
--- heroWalkEast : Sprite
--- heroWalkEast =
---     Animated
---         { frameDuration = 142
---         , frameCount = 8
---         -- , offset = ( 0, 3 )
---         , side = East
---         , frames = Hero.heroWalkEastFrames
---         }
 
 
 render : Direction -> Posix -> Vec2 -> Sprite -> Texture -> Renderable
@@ -57,7 +47,7 @@ render dir time position sprite atlas =
                 -- ( x, y ) =
                 --     anim.offset
                 index =
-                    modBy anim.frameCount ((Time.posixToMillis time) // anim.frameDuration)
+                    modBy anim.frameCount (Time.posixToMillis time // anim.frameDuration)
 
                 frame =
                     Texture.sprite (frameAt index anim.frames) atlas

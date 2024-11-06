@@ -1,36 +1,28 @@
 {"frames": [
 
 {
-	"filename": "torch/torch-0.png",
-	"frame": {"x":0,"y":0,"w":80,"h":80},
+	"filename": "Items/Lighter/lighter.png",
+	"frame": {"x":0,"y":0,"w":20,"h":20},
 	"rotated": false,
 	"trimmed": false,
-	"spriteSourceSize": {"x":0,"y":0,"w":80,"h":80},
-	"sourceSize": {"w":80,"h":80}
+	"spriteSourceSize": {"x":0,"y":0,"w":20,"h":20},
+	"sourceSize": {"w":20,"h":20}
 },
 {
-	"filename": "torch/torch-1.png",
-	"frame": {"x":80,"y":0,"w":80,"h":80},
+	"filename": "Items/Torch/torch.png",
+	"frame": {"x":20,"y":0,"w":20,"h":20},
 	"rotated": false,
 	"trimmed": false,
-	"spriteSourceSize": {"x":0,"y":0,"w":80,"h":80},
-	"sourceSize": {"w":80,"h":80}
-},
-{
-	"filename": "torch/torch-2.png",
-	"frame": {"x":160,"y":0,"w":80,"h":80},
-	"rotated": false,
-	"trimmed": false,
-	"spriteSourceSize": {"x":0,"y":0,"w":80,"h":80},
-	"sourceSize": {"w":80,"h":80}
+	"spriteSourceSize": {"x":0,"y":0,"w":20,"h":20},
+	"sourceSize": {"w":20,"h":20}
 }],
 "meta": {
 	"app": "https://www.codeandweb.com/texturepacker",
 	"version": "1.0",
 	"image": "items.png",
 	"format": "RGBA8888",
-	"size": {"w":240,"h":80},
+	"size": {"w":40,"h":20},
 	"scale": "1",
-	"smartupdate": "$TexturePacker:SmartUpdate:5a3ef5e61f2a727f4937be1e1e12d6c5:725e12d65ec4c04edf99118fbe687e7b:110e074689c9edd2c54833ce2e4d9270$"
+	"smartupdate": "$TexturePacker:SmartUpdate:1b3d780202b32da46a4ca1c9d5963812:870290b6e163fef2ea2917cbd2ae0a2f:110e074689c9edd2c54833ce2e4d9270$"
 }
 }

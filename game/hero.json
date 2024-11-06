@@ -1,7 +1,7 @@
 {"frames": [
 
 {
-	"filename": "Hero/Idle/idle-e.png",
+	"filename": "Hero/IdleEast/idle-e.png",
 	"frame": {"x":0,"y":0,"w":32,"h":78},
 	"rotated": false,
 	"trimmed": false,
@@ -9,7 +9,7 @@
 	"sourceSize": {"w":32,"h":78}
 },
 {
-	"filename": "Hero/Idle/idle-n.png",
+	"filename": "Hero/IdleNorth/idle-n.png",
 	"frame": {"x":32,"y":0,"w":32,"h":78},
 	"rotated": false,
 	"trimmed": false,
@@ -17,7 +17,7 @@
 	"sourceSize": {"w":32,"h":78}
 },
 {
-	"filename": "Hero/Idle/idle-s.png",
+	"filename": "Hero/IdleSouth/idle-s.png",
 	"frame": {"x":64,"y":0,"w":32,"h":78},
 	"rotated": false,
 	"trimmed": false,
@@ -223,6 +223,6 @@
 	"format": "RGBA8888",
 	"size": {"w":895,"h":78},
 	"scale": "1",
-	"smartupdate": "$TexturePacker:SmartUpdate:e10e87f607eb5b62eddaebb512da9d55:5f25d562a4836b880eef62f6e8306991:eec64b416d3f54b5cb5181ef71d8f236$"
+	"smartupdate": "$TexturePacker:SmartUpdate:92b12b851b797d57434737e30d2bbaea:5f25d562a4836b880eef62f6e8306991:eec64b416d3f54b5cb5181ef71d8f236$"
 }
 }

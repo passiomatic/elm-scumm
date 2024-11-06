@@ -31,10 +31,13 @@ module Actor exposing
     , setLookAtScript
     , setPosition
     , setRoom
+    , setSprites
+      -- , setSprite
     , setStat
     , setUseScript
     , stat
     , verbLabel
+    , setAtlas
     )
 
 {-| Actor type and helpers.
@@ -81,7 +84,8 @@ type alias Actor =
     , visible : Bool
     , defaultVerb : Verb
     , roomId : Maybe RoomId
-    , animations : Zipper ( Int, Sprite )
+    , atlas : String
+    , sprites : Zipper ( Int, Sprite )
     , scripts : ActorScript
     }
 
@@ -123,6 +127,22 @@ setRoom roomId actor =
     { actor | roomId = Just roomId }
 
 
+setSprites : Zipper ( Int, Sprite ) -> Actor -> Actor
+setSprites sprites actor =
+    { actor | sprites = sprites }
+
+
+setAtlas : String -> Actor -> Actor
+setAtlas atlas actor =
+    { actor | atlas = atlas }
+
+
+
+-- setSprite : Sprite -> Actor -> Actor
+-- setSprite sprite actor =
+--     { actor | sprites = Zipper.singleton ( 0, sprite ) }
+
+
 removeFromRoom actor =
     { actor | roomId = Nothing }
 
@@ -144,8 +164,8 @@ placeIntoRoom position direction roomId actor =
         |> setDirection direction
 
 
-make : ActorId -> String -> Zipper ( Int, Sprite ) -> Actor
-make id name sprites =
+make : ActorId -> String -> Actor
+make id name =
     { id = id
     , name = name
     , position = Vector2.zero
@@ -159,7 +179,9 @@ make id name sprites =
     , visible = True
     , defaultVerb = LookAt
     , roomId = Nothing
-    , animations = sprites
+    -- TODO Move default to Sprite.xxx
+    , atlas = "default"
+    , sprites = Sprite.default
     , scripts = defaultScripts
     }
 
@@ -397,24 +419,24 @@ sayWithActor actorID text =
     ActorSay actorID text timeout
 
 
-render : Posix -> Actor -> Maybe Texture -> Renderable
-render time actor maybeTexture =
+render : Posix -> Actor -> Dict String Texture -> Renderable
+render time actor textures =
     let
-        (_, sprite) = 
-            Zipper.current actor.animations 
+        ( _, sprite ) =
+            Zipper.current actor.sprites
+
+        maybeTexture =
+            Dict.get actor.atlas textures
     in
     case maybeTexture of
         Just texture ->
-            Canvas.group []
-                [ Sprite.render actor.direction time actor.position sprite texture
-                -- , renderLabel actor.id position
-                ]
+            Sprite.render actor.direction time actor.position sprite texture
 
         Nothing ->
             let
                 position =
                     Vector2.toPoint actor.position
-            in 
+            in
             -- Display a fallback purple block when missing texture
             Canvas.group []
                 [ Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect position 20 20 ]
@@ -455,11 +477,7 @@ get id actors =
             actor
 
         Nothing ->
-            let
-                bogusSprites =
-                    Zipper.singleton ( 0, Still { x = 0, width = 31, y = 0, height = 77 } )
-            in
-            make "$actor-not-found" "Actor not found" bogusSprites
+            make "$actor-not-found" "Actor not found"
 
 
 getMany : List ActorId -> Dict ActorId Actor -> List Actor

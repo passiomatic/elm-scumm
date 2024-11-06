@@ -1,10 +1,13 @@
 module Artwork.ItemsFrames exposing (..)
 
+{-| Animation frames for 'Items' actor.
+-}
+
 import Sprite exposing (Frame)
 
 
 atlasUrl =
-  "./art/items.png.png"
+  "./art/items.png"
 
 itemsLighterFrame: Frame
 itemsLighterFrame = 

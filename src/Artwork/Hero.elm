@@ -6,13 +6,36 @@ import List.Zipper as Zipper exposing (Zipper)
 import Sprite exposing (Sprite(..))
 
 
+atlas =
+    "hero"
 
--- HERO
+
+
+-- IDLE
+
+
+heroIdleNorth : Sprite
+heroIdleNorth =
+    Still Frames.heroIdleNorthFrame
 
 
 heroIdleEast : Sprite
 heroIdleEast =
     Still Frames.heroIdleEastFrame
+
+
+heroIdleSouth : Sprite
+heroIdleSouth =
+    Still Frames.heroIdleSouthFrame
+
+
+heroIdleWest : Sprite
+heroIdleWest =
+    Still Frames.heroIdleEastFrame
+
+
+
+-- WALK
 
 
 heroWalkNorth : Sprite

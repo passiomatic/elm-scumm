@@ -340,8 +340,8 @@ sceneView model =
         roomActors_ =
             roomActors room.id model.actors
 
-        maybeActorAtlas =
-            Dict.get World.itemsAtlas model.textures
+        -- maybeActorAtlas =
+        --     Dict.get World.itemsAtlas model.textures
     in
     Canvas.toHtmlWith
         { width = canvasWidth * sceneScaling
@@ -350,7 +350,7 @@ sceneView model =
         }
         [ A.class "room__canvas", Mouse.onClick MouseClicked ]
         [ Canvas.group renderSettings
-            (Room.render room model.textures :: renderActors model.lastFrameTime roomActors_ maybeActorAtlas)
+            (Room.render room model.textures :: renderActors model.lastFrameTime roomActors_ model.textures)
         ]
 
 
@@ -369,11 +369,11 @@ roomActors roomId actors =
         |> Dict.values
 
 
-renderActors : Posix -> List Actor -> Maybe Texture -> List Renderable
-renderActors time actors atlas =
+renderActors : Posix -> List Actor -> Dict String Texture -> List Renderable
+renderActors time actors textures =
     List.map
         (\actor ->
-            Actor.render time actor atlas
+            Actor.render time actor textures
         )
         actors
 

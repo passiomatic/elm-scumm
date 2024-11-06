@@ -173,9 +173,8 @@
         </struct>
         <key>individualSpriteSettings</key>
         <map type="IndividualSpriteSettingsMap">
-            <key type="filename">../../../Desktop/torch/torch-0.png</key>
-            <key type="filename">../../../Desktop/torch/torch-1.png</key>
-            <key type="filename">../../../Desktop/torch/torch-2.png</key>
+            <key type="filename">Items/Lighter/lighter.png</key>
+            <key type="filename">Items/Torch/torch.png</key>
             <struct type="IndividualSpriteSettings">
                 <key>pivotPoint</key>
                 <point_f>0.5,0.5</point_f>
@@ -184,9 +183,9 @@
                 <key>scale9Enabled</key>
                 <false/>
                 <key>scale9Borders</key>
-                <rect>20,20,40,40</rect>
+                <rect>5,5,10,10</rect>
                 <key>scale9Paddings</key>
-                <rect>20,20,40,40</rect>
+                <rect>5,5,10,10</rect>
                 <key>scale9FromFile</key>
                 <false/>
             </struct>
@@ -197,7 +196,7 @@
             <struct type="SpriteSheet">
                 <key>files</key>
                 <array>
-                    <filename>../../../Desktop/torch</filename>
+                    <filename>Items</filename>
                 </array>
             </struct>
         </map>

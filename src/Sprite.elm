@@ -1,4 +1,4 @@
-module Sprite exposing (Animation, Frame, Sprite(..), render)
+module Sprite exposing (Animation, Frame, Sprite(..), default, defaultAtlas, render)
 
 {-| Game sprites.
 -}
@@ -9,7 +9,16 @@ import Canvas.Settings as Settings exposing (Setting)
 import Canvas.Settings.Advanced as Settings
 import Canvas.Texture as Texture exposing (Texture)
 import Direction exposing (Direction(..))
+import List.Zipper as Zipper exposing (Zipper)
 import Time exposing (Posix)
+
+
+defaultTexture =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABUAAAAVCAYAAACpF6WWAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAhElEQVQ4jdXVMQ7AIAgFUOgdnTyfCx7yd2piGoFvagf/rC+iEBWA9N4hm1JKUTEz7IyZ4dp1wjGHo02V2uytm6IVSOGmKhXzpnHLj+AIDFEPzsAUfcMMSKEjzIA0+oBsV6ToeEIWDtFZyQzsotEdZrA7UdmjRLA7UUyWJ+pLzkH1jz/qBilRns9n2FZRAAAAAElFTkSuQmCC"
+
+
+defaultAtlas =
+    "default"
 
 
 type Sprite
@@ -33,6 +42,11 @@ type alias Frame =
     , width : Float
     , height : Float
     }
+
+
+default : Zipper ( Int, Sprite )
+default =
+    Zipper.singleton ( 0, Still { x = 0, width = 21, y = 0, height = 21 } )
 
 
 render : Direction -> Posix -> Vec2 -> Sprite -> Texture -> Renderable

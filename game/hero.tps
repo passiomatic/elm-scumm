@@ -173,9 +173,9 @@
         </struct>
         <key>individualSpriteSettings</key>
         <map type="IndividualSpriteSettingsMap">
-            <key type="filename">Hero/Idle/idle-e.png</key>
-            <key type="filename">Hero/Idle/idle-n.png</key>
-            <key type="filename">Hero/Idle/idle-s.png</key>
+            <key type="filename">Hero/IdleEast/idle-e.png</key>
+            <key type="filename">Hero/IdleNorth/idle-n.png</key>
+            <key type="filename">Hero/IdleSouth/idle-s.png</key>
             <struct type="IndividualSpriteSettings">
                 <key>pivotPoint</key>
                 <point_f>0.5,0.5</point_f>

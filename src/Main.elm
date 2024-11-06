@@ -224,7 +224,7 @@ applyChangesHelp dt changes model =
                     let
                         newActors =
                             -- TODO use door data
-                            updateActor actorId (\a -> Actor.placeIntoRoom (vec2 20 100) East newRoomId a) model.actors
+                            updateActor actorId (\a -> Actor.placeIntoRoom (vec2 30 20) East newRoomId a) model.actors
                     in
                     case Room.find newRoomId model.rooms of
                         Just newRooms ->

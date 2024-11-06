@@ -1,6 +1,6 @@
-module Direction exposing (Direction(..), name, opposite, toVec2, toInt)
+module Direction exposing (Direction(..), name, opposite, toInt)
 
-import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
+-- import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 
 
 type Direction
@@ -10,20 +10,20 @@ type Direction
     | West
 
 
-toVec2 : Direction -> Vec2
-toVec2 direction =
-    case direction of
-        North ->
-            vec2 0 -1
+-- toVec2 : Direction -> Vec2
+-- toVec2 direction =
+--     case direction of
+--         North ->
+--             vec2 0 -1
 
-        East ->
-            vec2 1 0
+--         East ->
+--             vec2 1 0
 
-        South ->
-            vec2 0 1
+--         South ->
+--             vec2 0 1
 
-        West ->
-            vec2 -1 0
+--         West ->
+--             vec2 -1 0
 
 toInt : Direction -> Int
 toInt direction =

@@ -6,7 +6,7 @@ module Sprite exposing (Animation, Frame, Sprite(..), default, defaultAtlas, ren
 import AltMath.Vector2 exposing (Vec2)
 import Canvas exposing (Renderable)
 import Canvas.Settings as Settings exposing (Setting)
-import Canvas.Settings.Advanced as Settings
+import Canvas.Settings.Advanced as Settings exposing (Transform)
 import Canvas.Texture as Texture exposing (Texture)
 import Direction exposing (Direction(..))
 import List.Zipper as Zipper exposing (Zipper)
@@ -23,7 +23,7 @@ defaultAtlas =
 
 type Sprite
     = Animated Animation
-    | Still Frame
+    | Still Frame Direction
 
 
 type alias Animation =
@@ -46,41 +46,45 @@ type alias Frame =
 
 default : Zipper ( Int, Sprite )
 default =
-    Zipper.singleton ( 0, Still { x = 0, width = 21, y = 0, height = 21 } )
+    Zipper.singleton ( 0, Still { x = 0, width = 21, y = 0, height = 21 } East )
 
 
 render : Direction -> Posix -> Vec2 -> Sprite -> Texture -> Renderable
 render dir time position sprite atlas =
     let
-        p =
-            ( position.x, position.y )
+        tr =
+            Settings.translate position.x position.y
+
+        p = 
+            (position.x, position.y)
     in
     case sprite of
         Animated anim ->
             let
-                -- ( x, y ) =
-                --     anim.offset
                 index =
                     modBy anim.frameCount (Time.posixToMillis time // anim.frameDuration)
 
                 frame =
                     Texture.sprite (frameAt index anim.frames) atlas
-
-                transformation =
-                    case ( dir, anim.side ) of
-                        ( West, East ) ->
-                            Settings.transform [ Settings.scale -1 1 ]
-
-                        ( East, West ) ->
-                            Settings.transform [ Settings.scale -1 1 ]
-
-                        _ ->
-                            Settings.transform [ Settings.scale 1 1 ]
             in
-            Canvas.texture [ transformation ] p frame
+            -- transformation dir anim.side tr
+            Canvas.texture [  ] p frame
 
-        Still frame ->
-            Canvas.texture [] p (Texture.sprite frame atlas)
+        Still frame side ->
+            Canvas.texture [  ] p (Texture.sprite frame atlas)
+
+
+transformation : Direction -> Direction -> Transform -> Setting
+transformation dir side tr =
+    case ( dir, side ) of
+        ( West, East ) ->
+            Settings.transform [ tr, Settings.scale -1 1 ]
+
+        ( East, West ) ->
+            Settings.transform [ tr, Settings.scale -1 1 ]
+
+        _ ->
+            Settings.transform [ tr, Settings.scale 1 1 ]
 
 
 frameAt : Int -> ( Frame, List Frame ) -> Frame

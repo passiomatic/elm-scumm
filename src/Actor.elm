@@ -505,13 +505,13 @@ walkSpeed =
     vec2 110 110
 
 
-{-| Move actor to the given target at walkSpeed
+{-| Move actor along direction at walkSpeed
 -}
 moveTo : Float -> Vec2 -> Actor -> Actor
-moveTo dt target actor =
+moveTo dt direction actor =
     let
         v =
-            Vector2.mul walkSpeed (Vector2.direction target actor.position)
+            Vector2.mul walkSpeed direction
     in
     { actor
         | position = Vector2.add actor.position (Vector2.scale dt v)

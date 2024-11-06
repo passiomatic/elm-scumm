@@ -30,17 +30,17 @@ heroSprites =
 
 heroIdleNorth : Sprite
 heroIdleNorth =
-    Still Frames.heroIdleNorthFrame
+    Still Frames.heroIdleNorthFrame North
 
 
 heroIdleEast : Sprite
 heroIdleEast =
-    Still Frames.heroIdleEastFrame
+    Still Frames.heroIdleEastFrame East
 
 
 heroIdleSouth : Sprite
 heroIdleSouth =
-    Still Frames.heroIdleSouthFrame
+    Still Frames.heroIdleSouthFrame East
 
 
 

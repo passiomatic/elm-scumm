@@ -2,6 +2,7 @@ module Main exposing (main)
 
 import Actor exposing (Actor, Verb(..), WorldChange(..))
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
+import AltMath.Vector2.Extra as Vector2
 import Browser
 import Browser.Events as E
 import Canvas exposing (..)
@@ -209,8 +210,16 @@ applyChangesHelp dt changes model =
                     -- At target already?
                     if Vector2.distance target actor.position > epsilon then
                         let
+                            dir = 
+                                Debug.log "dir" (Vector2.direction target actor.position)
+
                             newActors =
-                                updateActor id (\a -> Actor.moveTo dt target a) model.actors
+                                updateActor id (\a -> 
+                                    a
+                                    |> Actor.moveTo dt dir
+                                    -- |> Actor.setDirection dir
+                                    -- |> Actor.setSprites
+                                ) model.actors
                         in
                         { model
                             | actors = newActors
@@ -251,23 +260,6 @@ updateActor actorId fn actors =
 epsilon =
     0.5
 
-
-
--- doWalkTo : Float -> ActorId -> Vec2 -> PlayingModel -> PlayingModel
--- doWalkTo dt actorId target model =
---     let
---         actor =
---             Actor.get actorId model.actors
---     in
---     -- Check if we are there already
---     if Vector2.distance target actor.position < epsilon then
---         model
---     else
---         let
---             newActor =
---                 Actor.moveTo dt target actor
---         in
---         model
 
 
 doSay : ActorId -> String -> PlayingModel -> PlayingModel

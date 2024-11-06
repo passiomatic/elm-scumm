@@ -10,6 +10,20 @@ atlas =
     "hero"
 
 
+heroSprites : Zipper ( Int, Sprite )
+heroSprites =
+    -- Reuse east frames for west
+    Zipper.fromCons ( 1, heroIdleNorth )
+        [ ( 2, heroIdleEast )
+        , ( 3, heroIdleSouth )
+        , ( 4, heroIdleEast )
+        , ( 11, heroWalkNorth )
+        , ( 12, heroWalkEast )
+        , ( 13, heroWalkSouth )
+        , ( 14, heroIdleEast )
+        ]
+
+
 
 -- IDLE
 
@@ -27,11 +41,6 @@ heroIdleEast =
 heroIdleSouth : Sprite
 heroIdleSouth =
     Still Frames.heroIdleSouthFrame
-
-
-heroIdleWest : Sprite
-heroIdleWest =
-    Still Frames.heroIdleEastFrame
 
 
 
@@ -66,9 +75,3 @@ heroWalkSouth =
         , side = South
         , frames = Frames.heroWalkSouthFrames
         }
-
-
-heroSprites : Zipper ( Int, Sprite )
-heroSprites =
-    -- Reuse east frames for west
-    Zipper.fromCons ( 0, heroIdleEast ) [ ( 1, heroWalkNorth ), ( 2, heroWalkEast ), ( 3, heroWalkSouth ), ( 4, heroIdleEast ) ]

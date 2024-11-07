@@ -24,11 +24,13 @@ module Actor exposing
       --, resolveHitBox
     , runVerb
     , say
+    , setAtlas
     , setDescription
     , setDirection
     , setHitBox
     , setLink
     , setLookAtScript
+    , setPivot
     , setPosition
     , setRoom
     , setSprites
@@ -37,7 +39,6 @@ module Actor exposing
     , setUseScript
     , stat
     , verbLabel
-    , setAtlas
     )
 
 {-| Actor type and helpers.
@@ -74,6 +75,7 @@ type alias Actor =
     { id : ActorId
     , name : String
     , position : Vec2
+    , pivot : Vec2
     , direction : Direction
     , description : String
     , tags : Tags
@@ -105,6 +107,11 @@ setPosition : Vec2 -> Actor -> Actor
 setPosition position actor =
     -- @@TODO Use real usePosition
     { actor | position = position, usePosition = position }
+
+
+setPivot : Vec2 -> Actor -> Actor
+setPivot pivot actor =
+    { actor | pivot = pivot }
 
 
 setDirection : Direction -> Actor -> Actor
@@ -169,6 +176,7 @@ make id name =
     { id = id
     , name = name
     , position = Vector2.zero
+    , pivot = Vector2.zero
     , direction = West
     , description = ""
     , hitBox = Rect Vector2.zero 0 0
@@ -179,6 +187,7 @@ make id name =
     , visible = True
     , defaultVerb = LookAt
     , roomId = Nothing
+
     -- TODO Move default to Sprite.xxx
     , atlas = "default"
     , sprites = Sprite.default

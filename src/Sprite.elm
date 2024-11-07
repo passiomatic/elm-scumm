@@ -51,40 +51,48 @@ default =
 
 render : Direction -> Posix -> Vec2 -> Sprite -> Texture -> Renderable
 render dir time position sprite atlas =
-    let
-        tr =
-            Settings.translate position.x position.y
-
-        p = 
-            (position.x, position.y)
-    in
     case sprite of
         Animated anim ->
             let
                 index =
                     modBy anim.frameCount (Time.posixToMillis time // anim.frameDuration)
 
-                frame =
+                sprite_ =
                     Texture.sprite (frameAt index anim.frames) atlas
             in
-            -- transformation dir anim.side tr
-            Canvas.texture [  ] p frame
+            renderHelp dir anim.side position sprite_
 
         Still frame side ->
-            Canvas.texture [  ] p (Texture.sprite frame atlas)
+            let
+                f =
+                    Texture.sprite frame atlas
+            in
+            renderHelp dir side position f
 
 
-transformation : Direction -> Direction -> Transform -> Setting
-transformation dir side tr =
-    case ( dir, side ) of
-        ( West, East ) ->
-            Settings.transform [ tr, Settings.scale -1 1 ]
+renderHelp dir side position frame =
+    let
+        { width, height } =
+            Texture.dimensions frame
 
-        ( East, West ) ->
-            Settings.transform [ tr, Settings.scale -1 1 ]
+        t =
+            Settings.translate (position.x + width / 2) (position.y + height / 2)
 
-        _ ->
-            Settings.transform [ tr, Settings.scale 1 1 ]
+        s =
+            case ( dir, side ) of
+                ( West, East ) ->
+                    Settings.scale -1 1
+
+                ( East, West ) ->
+                    Settings.scale -1 1
+
+                _ ->
+                    Settings.scale 1 1
+    in
+    -- Transformation is always applied to the origin, so:
+    --   translate to the frame mid-point, scale and draw it back
+    --   at its top left corner
+    Canvas.texture [ Settings.transform [ t, s ] ] ( -width / 2, -height / 2 ) frame
 
 
 frameAt : Int -> ( Frame, List Frame ) -> Frame

@@ -12,6 +12,7 @@ import Html.Attributes as A exposing (..)
 import List.Zipper as Zipper exposing (Zipper)
 import Room exposing (Room)
 import Set exposing (Set)
+import AltMath.Vector2.Extra as Vector2
 
 
 type alias InspectorModel =
@@ -172,8 +173,7 @@ tagsView tags =
 
 vec2View : Vec2 -> Html msg
 vec2View v =
-    H.text <| toString v.x ++ ";" ++ toString v.y
-
+    H.text <| Vector2.toString v
 
 rectView : Rect -> Html msg
 rectView { position, width, height } =

@@ -417,15 +417,17 @@ walkTo : Vec2 -> WorldChange
 walkTo position =
     ActorWalkTo heroId position
 
+textSpeed = 
+    0.055
 
 sayWithActor : ActorId -> String -> WorldChange
-sayWithActor actorID text =
+sayWithActor actorId text =
     let
         timeout =
             -- TODO count words not chars
-            max 0.7 (toFloat (String.length text) * 0.055)
+            max 0.7 (toFloat (String.length text) * textSpeed)
     in
-    ActorSay actorID text timeout
+    ActorSay actorId text timeout
 
 
 render : Posix -> Actor -> Dict String Texture -> Renderable

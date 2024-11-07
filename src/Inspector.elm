@@ -41,10 +41,10 @@ view : { a | actors : Dict ActorId Actor, rooms : Zipper Room, inspector : Inspe
 view { actors, rooms, inspector } =
     H.div [ A.class "inspector" ]
         [ case inspector.currentActorID of
-            Just actorID ->
+            Just actorId ->
                 let
                     actor =
-                        Actor.get actorID actors
+                        Actor.get actorId actors
                 in
                 H.section []
                     [ H.h2 [] [ H.text "Actor" ]

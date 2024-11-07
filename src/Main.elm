@@ -143,7 +143,7 @@ playingUpdate msg model =
                         -- Clicked on room instead
                         let
                             p =
-                                vec2 (Tuple.first roomPoint) (Tuple.second roomPoint)
+                                Geometry.toVec2 roomPoint
 
                             changes =
                                 [ ActorWalkTo Actor.heroId p
@@ -188,7 +188,7 @@ applyChangesHelp dt changes model =
             case change of
                 ActorSay id text timeout ->
                     -- Timeout expired?
-                    if timeout - dt > 0 then
+                    if timeout > 0 then
                         let
                             newChanges =
                                 ActorSay id text (timeout - dt) :: rest
@@ -206,12 +206,16 @@ applyChangesHelp dt changes model =
                     let
                         actor =
                             Actor.get id model.actors
+                        
+                        -- Point to top left corner
+                        target_ = 
+                            Vector2.sub target actor.pivot 
                     in
                     -- At target already?
-                    if Vector2.distance target actor.position > epsilon then
+                    if Vector2.distance target_ actor.position > epsilon then
                         let
                             dir = 
-                                Debug.log "dir" (Vector2.direction target actor.position)
+                                Debug.log "dir" (Vector2.direction target_ actor.position)
 
                             newActors =
                                 updateActor id (\a -> 

@@ -1,6 +1,7 @@
 module Actor exposing
     ( Actor
     , ActorScript(..)
+    , ActorWalkingData
     , Links
     , Stats
     , Tags
@@ -365,10 +366,19 @@ verbLabel verb =
 -}
 type WorldChange
     = ActorSay ActorId String Float
-    | ActorWalkTo ActorId Vec2
+    | StartActorWalkTo ActorId Vec2
+    | ActorWalkingTo ActorWalkingData
     | ActorPickUp ActorId
     | ActorSetDirection ActorId Direction
     | ChangeRoom ActorId RoomId
+
+
+type alias ActorWalkingData =
+    { movingActorId : ActorId
+    , dir : Vec2
+    , startingDir : Vec2
+    , target : Vec2
+    }
 
 
 runVerb : Verb -> Room -> Actor -> { a | actors : Dict ActorId Actor } -> List WorldChange
@@ -415,10 +425,36 @@ say text =
 
 walkTo : Vec2 -> WorldChange
 walkTo position =
-    ActorWalkTo heroId position
+    StartActorWalkTo heroId position
 
-textSpeed = 
+
+-- walkToWithActor : ActorId -> Vec2 -> WorldChange
+-- walkToWithActor actorId position =
+--     ActorWalkTo actorId position
+
+
+
+-- startWalkingTo -> ActorWalkingTo
+-- startWalkingTo position id actors =
+--     let
+--         actor =
+--             Actor.get id model.actors
+--         -- Honor actor's pivot
+--         target_ =
+--             Vector2.sub target actor.pivot
+--         dir =
+--             Debug.log "dir" (Vector2.direction target_ actor.position)
+--     in
+--     { movingActorId = id
+--     , dir = dir
+--     , startingDir =  dir
+--     , target= target
+--     }
+
+
+textSpeed =
     0.055
+
 
 sayWithActor : ActorId -> String -> WorldChange
 sayWithActor actorId text =

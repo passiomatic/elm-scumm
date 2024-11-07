@@ -142,11 +142,8 @@ playingUpdate msg model =
                     [] ->
                         -- Clicked on room instead
                         let
-                            p =
-                                Geometry.toVec2 roomPoint
-
                             changes =
-                                [ ActorWalkTo Actor.heroId p
+                                [ StartActorWalkTo Actor.heroId (Geometry.toVec2 roomPoint)
                                 ]
                         in
                         --
@@ -202,25 +199,40 @@ applyChangesHelp dt changes model =
                 ActorPickUp id ->
                     applyChangesHelp dt rest (doPickUp id model)
 
-                ActorWalkTo id target ->
+                StartActorWalkTo id target ->
                     let
                         actor =
                             Actor.get id model.actors
                         
-                        -- Point to top left corner
+                        -- Honor actor's pivot 
                         target_ = 
                             Vector2.sub target actor.pivot 
+                        
+                        dir = 
+                            Debug.log "dir" (Vector2.direction target_ actor.position)
+
+                        data = 
+                            { movingActorId = id
+                            , dir = dir
+                            , startingDir =  dir
+                            , target= target_
+                            }
+                    in
+                    -- Replace current change and start walking
+                    applyChangesHelp dt ((ActorWalkingTo data) :: rest) model
+
+                ActorWalkingTo data ->
+                    let
+                        actor =
+                            Actor.get data.movingActorId model.actors
                     in
                     -- At target already?
-                    if Vector2.distance target_ actor.position > epsilon then
+                    if Vector2.distance data.target actor.position > epsilon then
                         let
-                            dir = 
-                                Debug.log "dir" (Vector2.direction target_ actor.position)
-
                             newActors =
-                                updateActor id (\a -> 
+                                updateActor data.movingActorId (\a -> 
                                     a
-                                    |> Actor.moveTo dt dir
+                                    |> Actor.moveTo dt data.dir
                                     -- |> Actor.setDirection dir
                                     -- |> Actor.setSprites
                                 ) model.actors

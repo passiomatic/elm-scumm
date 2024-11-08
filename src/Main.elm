@@ -107,8 +107,6 @@ playingUpdate msg model =
                 roomActors_ =
                     roomActors room.id model.actors
 
-                -- _ =
-                --     Debug.log "p" event.offsetPos
                 roomPoint =
                     Tuple.mapBoth (\x -> x / sceneScaling) (\y -> y / sceneScaling) event.offsetPos
             in
@@ -242,11 +240,6 @@ applyChangesHelp dt changes model =
                     -- Replace current change and start walking
                     applyChangesHelp dt (ActorWalkingTo data :: rest) { model | actors = newActors }
 
-                -- if Debug.log "d" (Vector2.distance p actor.position) > epsilon then
-                --     -- Replace current change and start walking
-                --     applyChangesHelp dt (ActorWalkingTo data :: rest) { model | actors = newActors }
-                -- else
-                --     { model | pendingChanges = rest }
                 ActorWalkingTo data ->
                     let
                         actor =
@@ -343,8 +336,6 @@ updateActor actorId fn actors =
         (\maybeActor -> Maybe.map fn maybeActor)
         actors
 
-epsilon =
-    0.5
 
 
 doSay : ActorId -> String -> PlayingModel -> PlayingModel

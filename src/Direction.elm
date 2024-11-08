@@ -10,21 +10,6 @@ type Direction
     | West
 
 
--- toVec2 : Direction -> Vec2
--- toVec2 direction =
---     case direction of
---         North ->
---             vec2 0 -1
-
---         East ->
---             vec2 1 0
-
---         South ->
---             vec2 0 1
-
---         West ->
---             vec2 -1 0
-
 toInt : Direction -> Int
 toInt direction =
     case direction of

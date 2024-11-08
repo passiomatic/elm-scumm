@@ -45,7 +45,8 @@ actors =
           , Actor.make "Bear" "Matt the bear"
                 |> Actor.setPosition (vec2 50 100)
                 |> Actor.setHitBox (Rect (vec2 0 0) 27 20)
-                |> Actor.setDescription "How cute"
+                |> Actor.setPivot (vec2 13.5 20)                 
+                |> Actor.setDescription "How cute."
                 |> Actor.addTag "item"
                 |> Actor.setRoom startRoomId
                 |> Actor.setAtlas Items.atlas
@@ -56,6 +57,7 @@ actors =
           , Actor.make "Note" "Note"
                 |> Actor.setPosition (vec2 90 100)
                 |> Actor.setHitBox (Rect (vec2 0 0) 32 20)
+                |> Actor.setPivot (vec2 16 10)     
                 |> Actor.setDescription "Dear diary..."
                 |> Actor.addTag "item"
                 |> Actor.setRoom startRoomId

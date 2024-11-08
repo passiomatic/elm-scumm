@@ -95,7 +95,15 @@
 .bg-sliver-dark { background-color: var(--color-sliver-dark); }
 .bg-gray-dark { background-color: var(--color-gray-dark); }
 
-
+/* From http://pizzadude.dk */
+@font-face {
+    font-family: "Invasion";
+    src:
+        local("Invasion"),
+        url("./art/invasion2000.woff2") format("woff2"),
+        url("./art/invasion2000.woff") format("woff");
+}
+  
 html,
 body {
     height: 100%;
@@ -175,6 +183,12 @@ main{
     aspect-ratio: 16/9;
     max-width: 100%;
     height: auto;
+}
+
+.say-line {
+    font-family: Invasion, system-ui, sans-serif;
+    font-size: 1.25rem;
+    color: var(--color-blue-dark);
 }
 
 /* HUD STRIP */

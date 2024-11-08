@@ -309,9 +309,9 @@ applyChangesHelp dt changes model =
                                 (\actor ->
                                     let
                                         newSprites =
-                                            case Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites of 
+                                            case Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites of
                                                 Just zipper ->
-                                                    zipper 
+                                                    zipper
 
                                                 Nothing ->
                                                     Zipper.first actor.sprites
@@ -335,7 +335,6 @@ updateActor actorId fn actors =
     Dict.update actorId
         (\maybeActor -> Maybe.map fn maybeActor)
         actors
-
 
 
 doSay : ActorId -> String -> PlayingModel -> PlayingModel
@@ -372,7 +371,9 @@ playingView : PlayingModel -> Html Msg
 playingView model =
     H.main_ [ A.class "" ]
         [ H.div [ A.class "room" ]
-            [ H.text model.dialogue
+            [ H.div [ A.class "say-line" ]
+                [ H.text model.dialogue
+                ]
             , sceneView model
             , stripView model.verb
             ]
@@ -445,12 +446,13 @@ renderActors time actors textures =
         |> List.map
             (\actor ->
                 let
-                    p = Actor.resolvePivot actor
+                    p =
+                        Actor.resolvePivot actor
                 in
-                (p.y, Actor.render time actor textures)
+                ( p.y, Actor.render time actor textures )
             )
-        |> List.sortBy (\(y, _) -> y )
-        |> List.map Tuple.second 
+        |> List.sortBy (\( y, _ ) -> y)
+        |> List.map Tuple.second
 
 
 verbs =

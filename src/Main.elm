@@ -203,23 +203,23 @@ applyChangesHelp dt changes model =
                     let
                         actor =
                             Actor.get id model.actors
-                        
-                        -- Honor actor's pivot 
-                        target_ = 
-                            Vector2.sub target actor.pivot 
-                        
-                        dir = 
-                            Debug.log "dir" (Vector2.direction target_ actor.position)
 
-                        data = 
+                        -- Honor actor's pivot
+                        target_ =
+                            Vector2.sub target actor.pivot
+
+                        dir =
+                            Vector2.direction target_ actor.position
+
+                        data =
                             { movingActorId = id
                             , dir = dir
-                            , startingDir =  dir
-                            , target= target_
+                            , startingDir = dir
+                            , target = target_
                             }
                     in
                     -- Replace current change and start walking
-                    applyChangesHelp dt ((ActorWalkingTo data) :: rest) model
+                    applyChangesHelp dt (ActorWalkingTo data :: rest) model
 
                 ActorWalkingTo data ->
                     let
@@ -229,13 +229,25 @@ applyChangesHelp dt changes model =
                     -- At target already?
                     if Vector2.distance data.target actor.position > epsilon then
                         let
+                            direction =
+                                Vector2.toDirection data.dir
+
+                            newIndex =
+                                Direction.toInt direction + 10
+
+                            newSprites =
+                                Zipper.findFirst (\( index, _ ) -> index == newIndex) actor.sprites
+                                    |> Maybe.withDefault actor.sprites 
+
                             newActors =
-                                updateActor data.movingActorId (\a -> 
-                                    a
-                                    |> Actor.moveTo dt data.dir
-                                    -- |> Actor.setDirection dir
-                                    -- |> Actor.setSprites
-                                ) model.actors
+                                updateActor data.movingActorId
+                                    (\a ->
+                                        a
+                                            |> Actor.moveTo dt data.dir
+                                            |> Actor.setDirection direction
+                                            |> Actor.setSprites newSprites
+                                    )
+                                    model.actors
                         in
                         { model
                             | actors = newActors
@@ -275,7 +287,6 @@ updateActor actorId fn actors =
 
 epsilon =
     0.5
-
 
 
 doSay : ActorId -> String -> PlayingModel -> PlayingModel

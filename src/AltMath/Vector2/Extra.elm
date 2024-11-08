@@ -37,7 +37,7 @@ toDirection : Vec2 -> Direction
 toDirection value =
     let
         vn = value
-            |> Vector2.normalize
+            -- |> Vector2.normalize
 
     in  
         if vn.x >= 0.4 then 

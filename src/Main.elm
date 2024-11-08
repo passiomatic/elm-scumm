@@ -267,8 +267,28 @@ applyChangesHelp dt changes model =
                         }
 
                     else
-                        -- world change exhausted, pop it from list and continue
-                        applyChangesHelp dt rest model
+                        let
+                            direction =
+                                Vector2.toDirection data.startingDir
+
+                            spriteIndex =
+                                Direction.toInt direction
+
+                            newSprites =
+                                Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites
+                                    |> Maybe.withDefault actor.sprites
+
+                            newActors =
+                                updateActor data.movingActorId
+                                    (\a ->
+                                        a
+                                            |> Actor.setSprites newSprites
+                                    )
+                                    model.actors
+
+                        in
+                        -- World change exhausted, pop it from list and continue
+                        applyChangesHelp dt rest { model | actors = newActors }
 
                 ChangeRoom actorId newRoomId ->
                     let

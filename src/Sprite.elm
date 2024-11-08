@@ -3,7 +3,8 @@ module Sprite exposing (Animation, Frame, Sprite(..), default, defaultAtlas, ren
 {-| Game sprites.
 -}
 
-import AltMath.Vector2 exposing (Vec2)
+import AltMath.Vector2 as Vector2 exposing (Vec2)
+import AltMath.Vector2.Extra as Vector2
 import Canvas exposing (Renderable)
 import Canvas.Settings as Settings exposing (Setting)
 import Canvas.Settings.Advanced as Settings exposing (Transform)
@@ -52,6 +53,8 @@ default : Zipper ( Int, Sprite )
 default =
     Zipper.singleton ( 0, Still { x = 0, width = 21, y = 0, height = 21 } East )
 
+-- index = 
+--     Vector2.toDirection >> Direction.toInt
 
 render : Direction -> Posix -> Vec2 -> Sprite -> Texture -> Renderable
 render dir time position sprite atlas =

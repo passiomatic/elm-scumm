@@ -77,6 +77,7 @@ render dir time position sprite atlas =
             renderHelp dir side position f
 
 
+renderHelp : Direction -> Direction -> Vec2 -> Texture -> Renderable
 renderHelp dir side position frame =
     let
         { width, height } =

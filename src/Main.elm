@@ -446,13 +446,20 @@ roomActors roomId actors =
         |> Dict.values
 
 
+{-| Render and sort actors using pivot position - the greater the Y the closest to camera they will appear.
+-}
 renderActors : Posix -> List Actor -> Dict String Texture -> List Renderable
 renderActors time actors textures =
-    List.map
-        (\actor ->
-            Actor.render time actor textures
-        )
-        actors
+    actors
+        |> List.map
+            (\actor ->
+                let
+                    p = Actor.resolvePivot actor
+                in
+                (p.y, Actor.render time actor textures)
+            )
+        |> List.sortBy (\(y, _) -> y )
+        |> List.map Tuple.second 
 
 
 verbs =

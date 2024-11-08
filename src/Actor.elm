@@ -23,6 +23,8 @@ module Actor exposing
     , removeTag
     , render
       --, resolveHitBox
+    , resolvePivot
+      -- , setSprite
     , runVerb
     , say
     , setAtlas
@@ -34,12 +36,12 @@ module Actor exposing
     , setPivot
     , setPosition
     , setRoom
+    , setScripts
     , setSprites
-      -- , setSprite
     , setStat
     , setUseScript
     , stat
-    , verbLabel, setScripts
+    , verbLabel
     )
 
 {-| Actor type and helpers.
@@ -76,6 +78,7 @@ type alias Actor =
     { id : ActorId
     , name : String
     , position : Vec2
+    , zOrder : Int
     , pivot : Vec2
     , direction : Direction
     , description : String
@@ -162,8 +165,9 @@ setAtlas : String -> Actor -> Actor
 setAtlas atlas actor =
     { actor | atlas = atlas }
 
+
 setScripts : ActorScript -> Actor -> Actor
-setScripts scripts actor = 
+setScripts scripts actor =
     { actor | scripts = scripts }
 
 
@@ -184,6 +188,15 @@ resolveHitBox actor =
             actor.hitBox
     in
     { rect | position = vec2 (actor.position.x + rect.position.x) (actor.position.y + rect.position.y) }
+
+
+resolvePivot : Actor -> Vec2
+resolvePivot actor =
+    let
+        p =
+            actor.pivot
+    in
+    vec2 (actor.position.x + p.x) (actor.position.y + p.y)
 
 
 placeIntoRoom : Vec2 -> Direction -> RoomId -> Actor -> Actor
@@ -209,6 +222,7 @@ make id name =
     { id = id
     , name = name
     , position = Vector2.zero
+    , zOrder = 1
     , pivot = Vector2.zero
     , direction = East
     , description = ""
@@ -458,6 +472,7 @@ say text =
 walkTo : Vec2 -> WorldChange
 walkTo position =
     StartActorWalkTo heroId position
+
 
 
 -- walkToWithActor : ActorId -> Vec2 -> WorldChange

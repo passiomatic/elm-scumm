@@ -16,3 +16,7 @@ bearSprites =
 
 noteSprites =
     Zipper.singleton ( 0, Still Frames.itemsNoteFrame East )
+
+
+clockSprite =
+    Zipper.singleton ( 0, Still Frames.itemsClockFrame East )

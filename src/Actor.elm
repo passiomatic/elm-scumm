@@ -251,7 +251,7 @@ defaultScripts =
     ActorScript
         { walkTo = \target _ -> [ walkTo target.usePosition ]
         , lookAt = \target _ -> [ walkTo target.usePosition, say target.description ]
-        , use = \_ _ -> [ say "It doesn’t seem to work." ]
+        , use = \_ _ -> [ say "It doesn't seem to work." ]
         , useWith = \_ _ _ -> [ say "Nice try." ]
         , talkTo = \_ _ -> []
         , pickUp =

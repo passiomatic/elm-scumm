@@ -72,7 +72,6 @@ actors =
                 |> Actor.setDirection North
                 |> Actor.setHitBox (Rect (vec2 0 0) 17 18)
                 |> Actor.setDescription "It's the 1.56 pm"
-                |> Actor.addTag "item"
                 |> Actor.setRoom startRoomId
                 |> Actor.setAtlas Items.atlas
                 |> Actor.setSprites Items.clockSprite

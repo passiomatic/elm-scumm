@@ -36,7 +36,7 @@ actors =
     Dict.fromList
         [ ( Actor.heroId
           , Actor.make Actor.heroId "The hero"
-                |> Actor.setHitBox (Rect (vec2 2 0) 30 78)
+                -- |> Actor.setHitBox (Rect (vec2 2 0) 30 78)
                 |> Actor.setPivot (vec2 15 78) 
                 |> Actor.setAtlas Hero.atlas
                 |> Actor.setSprites Hero.heroSprites

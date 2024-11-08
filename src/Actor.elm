@@ -92,6 +92,7 @@ type alias Actor =
     , scripts : ActorScript
     }
 
+
 type alias ActorSaveGame =
     { id : ActorId
     , name : String
@@ -100,7 +101,7 @@ type alias ActorSaveGame =
     , direction : Direction
     , description : String
     , tags : Tags
-    , links : Links 
+    , links : Links
     , stats : Stats
     , hitBox : Rect
     , usePosition : Vec2
@@ -205,9 +206,7 @@ make id name =
     , visible = True
     , defaultVerb = LookAt
     , roomId = Nothing
-
-    -- TODO Move default to Sprite.xxx
-    , atlas = "default"
+    , atlas = "default" -- TODO Move default to Sprite.xxx
     , sprites = Sprite.default
     , scripts = defaultScripts
     }
@@ -392,6 +391,7 @@ type WorldChange
 
 type alias ActorWalkingData =
     { movingActorId : ActorId
+
     -- , dir : Vec2
     , startingDir : Vec2
     , target : Vec2

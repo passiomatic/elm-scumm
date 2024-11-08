@@ -183,7 +183,7 @@ applyChangesHelp : Float -> List WorldChange -> PlayingModel -> PlayingModel
 applyChangesHelp dt changes model =
     case changes of
         change :: rest ->
-            case Debug.log "change" change of
+            case change of
                 ActorSay id text timeout ->
                     -- Timeout expired?
                     if timeout > 0 then
@@ -240,6 +240,11 @@ applyChangesHelp dt changes model =
                     in
                     -- Replace current change and start walking
                     applyChangesHelp dt (ActorWalkingTo data :: rest) { model | actors = newActors }
+                    -- if Debug.log "d" (Vector2.distance p actor.position) > epsilon then
+                    --     -- Replace current change and start walking
+                    --     applyChangesHelp dt (ActorWalkingTo data :: rest) { model | actors = newActors }
+                    -- else
+                    --     { model | pendingChanges = rest }
 
                 ActorWalkingTo data ->
                     let

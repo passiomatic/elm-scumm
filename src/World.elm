@@ -50,7 +50,7 @@ actors =
                 |> Actor.setRoom startRoomId
                 |> Actor.setAtlas Items.atlas
                 |> Actor.setSprites Items.bearSprites
-            -- |> Actor.setScripts CaveEntrance.torchScript
+                |> Actor.setScripts CaveEntrance.bearScript
           )
         , ( "Note"
           , Actor.make "Note" "Note"

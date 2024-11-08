@@ -39,7 +39,7 @@ module Actor exposing
     , setStat
     , setUseScript
     , stat
-    , verbLabel
+    , verbLabel, setScripts
     )
 
 {-| Actor type and helpers.
@@ -162,6 +162,10 @@ setAtlas : String -> Actor -> Actor
 setAtlas atlas actor =
     { actor | atlas = atlas }
 
+setScripts : ActorScript -> Actor -> Actor
+setScripts scripts actor = 
+    { actor | scripts = scripts }
+
 
 
 -- setSprite : Sprite -> Actor -> Actor
@@ -184,16 +188,16 @@ resolveHitBox actor =
 
 placeIntoRoom : Vec2 -> Direction -> RoomId -> Actor -> Actor
 placeIntoRoom position direction roomId actor =
-    let        
+    let
         spriteIndex =
-            Direction.toInt direction    
-            
+            Direction.toInt direction
+
         newSprites =
             Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites
-                |> Maybe.withDefault actor.sprites        
+                |> Maybe.withDefault actor.sprites
     in
-    { actor |
-        roomId  = Just roomId
+    { actor
+        | roomId = Just roomId
         , sprites = newSprites
         , direction = direction
     }
@@ -396,6 +400,7 @@ type WorldChange
     | ActorWalkingTo ActorWalkingData
     | ActorPickUp ActorId
     | ActorSetDirection ActorId Direction
+    | ActorSetSprite ActorId Int
     | ChangeRoom ActorId RoomId
 
 
@@ -455,26 +460,9 @@ walkTo position =
     StartActorWalkTo heroId position
 
 
-
 -- walkToWithActor : ActorId -> Vec2 -> WorldChange
 -- walkToWithActor actorId position =
 --     ActorWalkTo actorId position
--- startWalkingTo -> ActorWalkingTo
--- startWalkingTo position id actors =
---     let
---         actor =
---             Actor.get id model.actors
---         -- Honor actor's pivot
---         target_ =
---             Vector2.sub target actor.pivot
---         dir =
---             Debug.log "dir" (Vector2.direction target_ actor.position)
---     in
---     { movingActorId = id
---     , dir = dir
---     , startingDir =  dir
---     , target= target
---     }
 
 
 textSpeed =

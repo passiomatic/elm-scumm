@@ -233,6 +233,7 @@ applyChangesHelp dt changes model =
 
                         data =
                             { movingActorId = id
+
                             -- , dir = d
                             , startingDir = d
                             , target = p
@@ -240,12 +241,12 @@ applyChangesHelp dt changes model =
                     in
                     -- Replace current change and start walking
                     applyChangesHelp dt (ActorWalkingTo data :: rest) { model | actors = newActors }
-                    -- if Debug.log "d" (Vector2.distance p actor.position) > epsilon then
-                    --     -- Replace current change and start walking
-                    --     applyChangesHelp dt (ActorWalkingTo data :: rest) { model | actors = newActors }
-                    -- else
-                    --     { model | pendingChanges = rest }
 
+                -- if Debug.log "d" (Vector2.distance p actor.position) > epsilon then
+                --     -- Replace current change and start walking
+                --     applyChangesHelp dt (ActorWalkingTo data :: rest) { model | actors = newActors }
+                -- else
+                --     { model | pendingChanges = rest }
                 ActorWalkingTo data ->
                     let
                         actor =
@@ -290,7 +291,6 @@ applyChangesHelp dt changes model =
                                             |> Actor.setSprites newSprites
                                     )
                                     model.actors
-
                         in
                         -- World change exhausted, pop it from list and continue
                         applyChangesHelp dt rest { model | actors = newActors }
@@ -309,6 +309,27 @@ applyChangesHelp dt changes model =
                             -- @@TODO Stop consuming changes?
                             model
 
+                ActorSetSprite actorId spriteIndex ->
+                    let
+                        newActors =
+                            updateActor actorId
+                                (\actor ->
+                                    let
+                                        newSprites =
+                                            case Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites of 
+                                                Just zipper ->
+                                                    zipper 
+
+                                                Nothing ->
+                                                    Zipper.first actor.sprites
+                                    in
+                                    { actor | sprites = newSprites }
+                                )
+                                model.actors
+                    in
+                    -- WorldChange exhausted, pop it from list and continue
+                    applyChangesHelp dt rest { model | actors = newActors }
+
                 _ ->
                     Debug.log "**Unhandled world change**" model
 
@@ -321,7 +342,6 @@ updateActor actorId fn actors =
     Dict.update actorId
         (\maybeActor -> Maybe.map fn maybeActor)
         actors
-
 
 epsilon =
     0.5

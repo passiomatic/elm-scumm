@@ -3,7 +3,7 @@ module Artwork.Hero exposing (..)
 import Artwork.HeroFrames as Frames
 import Direction exposing (Direction(..))
 import List.Zipper as Zipper exposing (Zipper)
-import Sprite exposing (Sprite(..))
+import Sprite exposing (Sprite(..), walkIndex)
 
 
 atlas =
@@ -17,10 +17,10 @@ heroSprites =
         [ ( 2, Still Frames.heroIdleEastFrame East )
         , ( 3, Still Frames.heroIdleSouthFrame South )
         , ( 4, Still Frames.heroIdleEastFrame West )
-        , ( 11, heroWalkNorth )
-        , ( 12, heroWalkEast )
-        , ( 13, heroWalkSouth )
-        , ( 14, heroWalkEast )
+        , ( walkIndex + 1, heroWalkNorth )
+        , ( walkIndex + 2, heroWalkEast )
+        , ( walkIndex + 3, heroWalkSouth )
+        , ( walkIndex + 4, heroWalkEast )
         ]
 
 

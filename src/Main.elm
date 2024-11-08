@@ -21,8 +21,8 @@ import Inspector exposing (InspectorModel)
 import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
 import Room exposing (Room)
-import Time exposing (Posix)
 import Sprite
+import Time exposing (Posix)
 import World
 
 
@@ -183,7 +183,7 @@ applyChangesHelp : Float -> List WorldChange -> PlayingModel -> PlayingModel
 applyChangesHelp dt changes model =
     case changes of
         change :: rest ->
-            case change of
+            case Debug.log "change" change of
                 ActorSay id text timeout ->
                     -- Timeout expired?
                     if timeout > 0 then
@@ -231,6 +231,7 @@ applyChangesHelp dt changes model =
                     if Vector2.distance data.target actor.position > epsilon then
                         let
                             direction =
+                                --Debug.log "dir" ( Vector2.toDirection data.dir)
                                 Vector2.toDirection data.dir
 
                             newIndex =
@@ -238,7 +239,7 @@ applyChangesHelp dt changes model =
 
                             newSprites =
                                 Zipper.findFirst (\( index, _ ) -> index == newIndex) actor.sprites
-                                    |> Maybe.withDefault actor.sprites 
+                                    |> Maybe.withDefault actor.sprites
 
                             newActors =
                                 updateActor data.movingActorId
@@ -250,12 +251,14 @@ applyChangesHelp dt changes model =
                                     )
                                     model.actors
                         in
+                        -- Keep current world change for fnew frame
                         { model
                             | actors = newActors
+                            , pendingChanges = change :: rest
                         }
 
                     else
-                        -- WorldChange exhausted, pop it from list and continue
+                        -- world change exhausted, pop it from list and continue
                         applyChangesHelp dt rest model
 
                 ChangeRoom actorId newRoomId ->
@@ -273,7 +276,7 @@ applyChangesHelp dt changes model =
                             model
 
                 _ ->
-                    model
+                    Debug.log "**Unhandled world change**" model
 
         [] ->
             { model | pendingChanges = [] }

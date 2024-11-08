@@ -34,19 +34,12 @@ toString value =
 
 
 toDirection : Vec2 -> Direction
-toDirection value =
-    let
-        vn = value
-            -- |> Vector2.normalize
-
-    in  
-        if vn.x >= 0.4 then 
-            East
-        else if vn.x < -0.4 then 
-            West 
-        else if vn.y >= -0.6 then        
-            North 
-        else if vn.y < 0.6 then
-            South
-        else
-            East
+toDirection v =
+    if v.x >= 0.5 then 
+        East
+    else if v.x <= -0.5 then 
+        West 
+    else if v.x < 0.5 && v.x > -0.5 && v.y < 0 then        
+        North 
+    else 
+        South

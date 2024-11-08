@@ -184,10 +184,20 @@ resolveHitBox actor =
 
 placeIntoRoom : Vec2 -> Direction -> RoomId -> Actor -> Actor
 placeIntoRoom position direction roomId actor =
-    actor
-        |> setRoom roomId
+    let        
+        spriteIndex =
+            Direction.toInt direction    
+            
+        newSprites =
+            Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites
+                |> Maybe.withDefault actor.sprites        
+    in
+    { actor |
+        roomId  = Just roomId
+        , sprites = newSprites
+        , direction = direction
+    }
         |> setPosition position
-        |> setDirection direction
 
 
 make : ActorId -> String -> Actor

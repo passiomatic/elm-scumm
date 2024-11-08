@@ -2,9 +2,10 @@ module Scripts.CaveEntrance exposing (..)
 
 import Actor exposing (ActorScript)
 -- import Game exposing (ActorId, RoomId)
+import Scripts.Shared exposing (..)
 
 
-torchScript : ActorScript
-torchScript =
+bearScript : ActorScript
+bearScript =
     Actor.defaultScripts
-        |> Actor.setUseScript (\_ _ -> [ Actor.say "This shit ain't gonna work." ])
+        |> Actor.setUseScript (\_ _ -> [ say "This shit ain't gonna work." ])

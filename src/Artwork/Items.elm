@@ -10,9 +10,9 @@ atlas =
     "items"
 
 
-lighterSprites =
-    Zipper.singleton ( 0, Still Frames.itemsLighterFrame East )
+bearSprites =
+    Zipper.singleton ( 0, Still Frames.itemsBearFrame East )
 
 
-torchSprites =
-    Zipper.singleton ( 0, Still Frames.itemsTorchFrame East )
+noteSprites =
+    Zipper.singleton ( 0, Still Frames.itemsNoteFrame East )

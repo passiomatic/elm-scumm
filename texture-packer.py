@@ -69,7 +69,7 @@ def generate_anim(group, frames):
 
 def generate_frame(frame):
     x, y, w, h = frame["x"], frame["y"], frame["w"], frame["h"]
-    return "{ x = %d, width = %d, y = %d, height = %d }\n" % (x, w - 1, y, h - 1)
+    return "{ x = %d, width = %d, y = %d, height = %d }\n" % (x, w, y, h)
 
 
 def main():

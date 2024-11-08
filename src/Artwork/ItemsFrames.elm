@@ -1,6 +1,6 @@
 module Artwork.ItemsFrames exposing (..)
 
-{-| Animation frames for 'Items' actor.
+{-| Animation frames for 'Items' actor(s).
 -}
 
 import Sprite exposing (Frame)
@@ -9,13 +9,13 @@ import Sprite exposing (Frame)
 atlasUrl =
   "./art/items.png"
 
-itemsLighterFrame: Frame
-itemsLighterFrame = 
-  { x = 0, width = 19, y = 0, height = 19 }
+itemsBearFrame: Frame
+itemsBearFrame = 
+  { x = 0, width = 27, y = 0, height = 20 }
 
 
-itemsTorchFrame: Frame
-itemsTorchFrame = 
-  { x = 20, width = 19, y = 0, height = 19 }
+itemsNoteFrame: Frame
+itemsNoteFrame = 
+  { x = 27, width = 32, y = 0, height = 20 }
 
 

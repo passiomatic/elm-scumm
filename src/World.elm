@@ -41,26 +41,26 @@ actors =
                 |> Actor.setAtlas Hero.atlas
                 |> Actor.setSprites Hero.heroSprites
           )
-        , ( "torch"
-          , Actor.make "torch" "Torch"
+        , ( "Bear"
+          , Actor.make "Bear" "Matt the bear"
                 |> Actor.setPosition (vec2 50 100)
-                |> Actor.setHitBox (Rect (vec2 0 0) 20 20)
-                |> Actor.setDescription "A fancy torch"
+                |> Actor.setHitBox (Rect (vec2 0 0) 27 20)
+                |> Actor.setDescription "How cute"
                 |> Actor.addTag "item"
                 |> Actor.setRoom startRoomId
                 |> Actor.setAtlas Items.atlas
-                |> Actor.setSprites Items.torchSprites
+                |> Actor.setSprites Items.bearSprites
             -- |> Actor.setScripts CaveEntrance.torchScript
           )
-        , ( "lighter"
-          , Actor.make "lighter" "Lighter"
+        , ( "Note"
+          , Actor.make "Note" "Note"
                 |> Actor.setPosition (vec2 90 100)
-                |> Actor.setHitBox (Rect (vec2 0 0) 20 20)
-                |> Actor.setDescription "A fancy lighter"
+                |> Actor.setHitBox (Rect (vec2 0 0) 32 20)
+                |> Actor.setDescription "Dear diary..."
                 |> Actor.addTag "item"
                 |> Actor.setRoom startRoomId
                 |> Actor.setAtlas Items.atlas
-                |> Actor.setSprites Items.lighterSprites
+                |> Actor.setSprites Items.noteSprites
           )
         ]
 

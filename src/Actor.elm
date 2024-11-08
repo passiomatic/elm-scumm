@@ -392,7 +392,7 @@ type WorldChange
 
 type alias ActorWalkingData =
     { movingActorId : ActorId
-    , dir : Vec2
+    -- , dir : Vec2
     , startingDir : Vec2
     , target : Vec2
     }

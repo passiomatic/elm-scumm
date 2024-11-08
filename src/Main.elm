@@ -206,52 +206,61 @@ applyChangesHelp dt changes model =
                             Actor.get id model.actors
 
                         -- Honor actor's pivot
-                        target_ =
+                        p =
                             Vector2.sub target actor.pivot
 
-                        dir =
-                            Vector2.direction target_ actor.position
+                        d =
+                            Vector2.direction p actor.position
+
+                        direction =
+                            Vector2.toDirection d
+
+                        spriteIndex =
+                            Direction.toInt direction + Sprite.walkIndex
+
+                        newSprites =
+                            Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites
+                                |> Maybe.withDefault actor.sprites
+
+                        newActors =
+                            updateActor data.movingActorId
+                                (\a ->
+                                    a
+                                        |> Actor.setDirection direction
+                                        |> Actor.setSprites newSprites
+                                )
+                                model.actors
 
                         data =
                             { movingActorId = id
-                            , dir = dir
-                            , startingDir = dir
-                            , target = target_
+                            -- , dir = d
+                            , startingDir = d
+                            , target = p
                             }
                     in
                     -- Replace current change and start walking
-                    applyChangesHelp dt (ActorWalkingTo data :: rest) model
+                    applyChangesHelp dt (ActorWalkingTo data :: rest) { model | actors = newActors }
 
                 ActorWalkingTo data ->
                     let
                         actor =
                             Actor.get data.movingActorId model.actors
+
+                        d =
+                            Vector2.direction data.target actor.position
                     in
-                    -- At target already?
-                    if Vector2.distance data.target actor.position > epsilon then
+                    -- Crossed target already?
+                    if Vector2.dot data.startingDir d > 0 then
                         let
-                            direction =
-                                --Debug.log "dir" ( Vector2.toDirection data.dir)
-                                Vector2.toDirection data.dir
-
-                            newIndex =
-                                Direction.toInt direction + Sprite.walkIndex
-
-                            newSprites =
-                                Zipper.findFirst (\( index, _ ) -> index == newIndex) actor.sprites
-                                    |> Maybe.withDefault actor.sprites
-
                             newActors =
                                 updateActor data.movingActorId
                                     (\a ->
                                         a
-                                            |> Actor.moveTo dt data.dir
-                                            |> Actor.setDirection direction
-                                            |> Actor.setSprites newSprites
+                                            |> Actor.moveTo dt data.startingDir
                                     )
                                     model.actors
                         in
-                        -- Keep current world change for fnew frame
+                        -- Keep current world changes for next frame
                         { model
                             | actors = newActors
                             , pendingChanges = change :: rest

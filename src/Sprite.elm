@@ -1,4 +1,4 @@
-module Sprite exposing (Animation, Frame, Sprite(..), default, defaultAtlas, render)
+module Sprite exposing (Animation, Frame, Sprite(..), default, defaultAtlas, render, walkIndex)
 
 {-| Game sprites.
 -}
@@ -11,6 +11,10 @@ import Canvas.Texture as Texture exposing (Texture)
 import Direction exposing (Direction(..))
 import List.Zipper as Zipper exposing (Zipper)
 import Time exposing (Posix)
+
+
+walkIndex =
+    10
 
 
 defaultTexture =

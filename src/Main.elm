@@ -22,6 +22,7 @@ import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
 import Room exposing (Room)
 import Time exposing (Posix)
+import Sprite
 import World
 
 
@@ -233,7 +234,7 @@ applyChangesHelp dt changes model =
                                 Vector2.toDirection data.dir
 
                             newIndex =
-                                Direction.toInt direction + 10
+                                Direction.toInt direction + Sprite.walkIndex
 
                             newSprites =
                                 Zipper.findFirst (\( index, _ ) -> index == newIndex) actor.sprites

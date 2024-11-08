@@ -92,6 +92,23 @@ type alias Actor =
     , scripts : ActorScript
     }
 
+type alias ActorSaveGame =
+    { id : ActorId
+    , name : String
+    , position : Vec2
+    , pivot : Vec2
+    , direction : Direction
+    , description : String
+    , tags : Tags
+    , links : Links 
+    , stats : Stats
+    , hitBox : Rect
+    , usePosition : Vec2
+    , visible : Bool
+    , defaultVerb : Verb
+    , roomId : Maybe RoomId
+    }
+
 
 type ActorScript
     = ActorScript
@@ -428,12 +445,10 @@ walkTo position =
     StartActorWalkTo heroId position
 
 
+
 -- walkToWithActor : ActorId -> Vec2 -> WorldChange
 -- walkToWithActor actorId position =
 --     ActorWalkTo actorId position
-
-
-
 -- startWalkingTo -> ActorWalkingTo
 -- startWalkingTo position id actors =
 --     let

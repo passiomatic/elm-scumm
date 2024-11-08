@@ -12,6 +12,7 @@ import List.Zipper as Zipper exposing (Zipper)
 import Room
 import Scripts.CaveEntrance as CaveEntrance
 import Sprite exposing (Sprite(..))
+import Direction exposing (Direction(..))
 
 
 
@@ -64,6 +65,18 @@ actors =
                 |> Actor.setAtlas Items.atlas
                 |> Actor.setSprites Items.noteSprites
           )
+        , ( "WallClock"
+          , Actor.make "WallClock" "Wall clock"
+                |> Actor.setPosition (vec2 140 8)
+                |> Actor.setUsePosition (vec2 140 93)
+                |> Actor.setDirection North
+                |> Actor.setHitBox (Rect (vec2 0 0) 17 18)
+                |> Actor.setDescription "It's the 1.56 pm"
+                |> Actor.addTag "item"
+                |> Actor.setRoom startRoomId
+                |> Actor.setAtlas Items.atlas
+                |> Actor.setSprites Items.clockSprite
+          )          
         ]
 
 

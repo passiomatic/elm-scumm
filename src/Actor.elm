@@ -39,6 +39,7 @@ module Actor exposing
     , setScripts
     , setSprites
     , setStat
+    , setUsePosition
     , setUseScript
     , stat
     , verbLabel
@@ -129,6 +130,11 @@ setPosition : Vec2 -> Actor -> Actor
 setPosition position actor =
     -- @@TODO Use real usePosition
     { actor | position = position, usePosition = position }
+
+
+setUsePosition : Vec2 -> Actor -> Actor
+setUsePosition position actor =
+    { actor | usePosition = position }
 
 
 setPivot : Vec2 -> Actor -> Actor

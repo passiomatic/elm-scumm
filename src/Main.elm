@@ -50,7 +50,7 @@ init : () -> ( Model, Cmd Msg )
 init flags =
     ( Playing
         { dialogue = "..."
-        , verb = LookAt
+        , verb = WalkTo
         , rooms = World.rooms
         , actors = World.actors
         , textures = Dict.empty

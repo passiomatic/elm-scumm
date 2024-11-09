@@ -67,15 +67,28 @@ actors =
           )
         , ( "WallClock"
           , Actor.make "WallClock" "Wall clock"
-                |> Actor.setPosition (vec2 140 8)
-                |> Actor.setUsePosition (vec2 148 93)
+                |> Actor.setPosition (vec2 90 8)
+                |> Actor.setUsePosition (vec2 98 93)
                 |> Actor.setDirection North
                 |> Actor.setHitBox (Rect (vec2 0 0) 17 18)
                 |> Actor.setDescription "It's the 1.56 pm"
                 |> Actor.setRoom startRoomId
                 |> Actor.setAtlas Items.atlas
                 |> Actor.setSprites Items.clockSprite
-          )          
+          )        
+        , ( "Door"
+          , Actor.make "Door" "Door"
+                |> Actor.setPosition (vec2 132 5)
+                |> Actor.setUsePosition (vec2 152 84)
+                |> Actor.setDirection North
+                |> Actor.setHitBox (Rect (vec2 0 0) 38 72)
+                |> Actor.setDescription "It's a door"
+                |> Actor.setRoom startRoomId
+                |> Actor.setAtlas Items.atlas
+                |> Actor.setSprites Items.doorSprites
+                |> Actor.setScripts CaveEntrance.doorScript
+
+          )               
         ]
 
 

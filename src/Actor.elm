@@ -28,11 +28,13 @@ module Actor exposing
     , runVerb
     , say
     , setAtlas
+    , setCloseScript
     , setDescription
     , setDirection
     , setHitBox
     , setLink
     , setLookAtScript
+    , setOpenScript
     , setPivot
     , setPosition
     , setRoom
@@ -124,6 +126,8 @@ type ActorScript
         , useWith : Actor -> Actor -> VerbContext -> List WorldChange
         , talkTo : Actor -> VerbContext -> List WorldChange
         , pickUp : Actor -> VerbContext -> List WorldChange
+        , open : Actor -> VerbContext -> List WorldChange
+        , close : Actor -> VerbContext -> List WorldChange
         }
 
 
@@ -253,7 +257,7 @@ defaultScripts =
     ActorScript
         { walkTo = \target _ -> [ walkTo target.usePosition ]
         , lookAt = \target _ -> [ walkTo target.usePosition, say target.description ]
-        , use = \_ _ -> [ say "It doesn't seem to work." ]
+        , use = \target _ -> [ walkTo target.usePosition, say "It doesn't seem to work." ]
         , useWith = \_ _ _ -> [ say "Nice try." ]
         , talkTo = \_ _ -> []
         , pickUp =
@@ -267,6 +271,8 @@ defaultScripts =
                 else
                     [ say "I cannot pick that up."
                     ]
+        , open = \target _ -> [ walkTo target.usePosition, say "It doesn't seem to open." ]
+        , close = \target _ -> [ walkTo target.usePosition, say "I cannot close that." ]
         }
 
 
@@ -278,6 +284,16 @@ setLookAtScript fn (ActorScript script) =
 setUseScript : (Actor -> VerbContext -> List WorldChange) -> ActorScript -> ActorScript
 setUseScript fn (ActorScript script) =
     ActorScript { script | use = fn }
+
+
+setOpenScript : (Actor -> VerbContext -> List WorldChange) -> ActorScript -> ActorScript
+setOpenScript fn (ActorScript script) =
+    ActorScript { script | open = fn }
+
+
+setCloseScript : (Actor -> VerbContext -> List WorldChange) -> ActorScript -> ActorScript
+setCloseScript fn (ActorScript script) =
+    ActorScript { script | close = fn }
 
 
 {-| "Tags" on an entity.
@@ -383,6 +399,8 @@ type Verb
     | UseWith ActorId
     | TalkTo
     | PickUp
+    | Open
+    | Close
 
 
 verbLabel : Verb -> String
@@ -406,11 +424,15 @@ verbLabel verb =
         PickUp ->
             "Pick up"
 
+        Open ->
+            "Open"
+
+        Close ->
+            "Close"
+
 
 {-| A render or world change triggered by actor game logic.
 
-    ActorEnter ID Room
-    ActorExit ID Room
     | ActorStatUpdate ID a -> b
     OpenCurtains
     CloseCurtains
@@ -423,6 +445,7 @@ type WorldChange
     | ActorPickUp ActorId
     | ActorSetDirection ActorId Direction
     | ActorSetSprite ActorId Int
+    | ActorTagUpdate ActorId (Actor -> Actor)
     | ChangeRoom ActorId RoomId
 
 
@@ -470,6 +493,12 @@ runVerb verb room actor model =
 
         PickUp ->
             scripts.pickUp actor context
+
+        Open ->
+            scripts.open actor context
+
+        Close ->
+            scripts.close actor context
 
 
 say : String -> WorldChange

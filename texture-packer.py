@@ -22,18 +22,17 @@ def generate(data):
     groups = {}
     for frame in data["frames"]:
         pieces = frame["filename"].split("/", 3)
-        if len(pieces) == 3:
-            # group/status/frame
-            group, status, _ = pieces[0].lower(), pieces[1], pieces[2]
+        if len(pieces) == 4:
+            # group/item/status/frame
+            group, item, status, _ = pieces[0].lower(), pieces[1], pieces[2], pieces[3] 
         else:
-            # group/frame
-            group, status, _ = pieces[0].lower(), "", pieces[1]
+            # group/item/frame
+            group, item, status, _ = pieces[0].lower(), pieces[1], "", pieces[2]
 
         try:
-            groups[group + status].append(frame)
+            groups[group + item + status].append(frame)
         except KeyError:
-            # First entry
-            groups[group + status] = [frame]
+            groups[group + item + status] = [frame]
 
     print(BOILERPLATE % (group.title(), group.title()))
     print(f"atlasUrl =\n  \"./art/{data['meta']['image']}\"\n")

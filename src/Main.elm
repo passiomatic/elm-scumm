@@ -323,6 +323,18 @@ applyChangesHelp dt changes model =
                     -- WorldChange exhausted, pop it from list and continue
                     applyChangesHelp dt rest { model | actors = newActors }
 
+                ActorTagUpdate actorId fn -> 
+                    let
+                        newActors =
+                            updateActor actorId
+                                (\actor ->
+                                            fn actor
+                                )
+                                model.actors
+                    in
+                    -- WorldChange exhausted, pop it from list and continue
+                    applyChangesHelp dt rest { model | actors = newActors }                    
+
                 _ ->
                     Debug.log "**Unhandled world change**" model
 
@@ -462,6 +474,8 @@ verbs =
     [ ( WalkTo, "walk.png", "Walk To" )
     , ( LookAt, "look.png", "Look At" )
     , ( Use, "use.png", "Use/Pick Up" )
+    , ( Open, "use.png", "Open" )
+    , ( Close, "use.png", "Close" )
     , ( TalkTo, "talk.png", "Talk To" )
     ]
 

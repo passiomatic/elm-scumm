@@ -20,3 +20,7 @@ noteSprites =
 
 clockSprite =
     Zipper.singleton ( 0, Still Frames.itemsClockFrame East )
+
+
+doorSprites =
+    Zipper.fromCons ( 0, Still Frames.itemsDoorClosedFrame East ) [ ( 1, Still Frames.itemsDoorOpenFrame East ) ]

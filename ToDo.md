@@ -1,5 +1,7 @@
 ## Programming tasks TO-DO 
 
 * Avoid to click on hero or set an emptyHitBox? 
-* Figure out if we really need "Links" since thay are pointing to actors, not rooms. How to model doors again?!
-* Honor Actor.visible
+* Honor Actor.visible / rename into touchable? 
+* Do not use Separate Actor.direction with usePosition - create another direction for that purpose: 
+    
+    usePosition:  (Direction, Position)

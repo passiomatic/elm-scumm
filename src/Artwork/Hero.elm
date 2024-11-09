@@ -16,32 +16,12 @@ heroSprites =
     Zipper.fromCons ( 1, Still Frames.heroIdleNorthFrame North )
         [ ( 2, Still Frames.heroIdleEastFrame East )
         , ( 3, Still Frames.heroIdleSouthFrame South )
-        , ( 4, Still Frames.heroIdleEastFrame West )
+        , ( 4, Still Frames.heroIdleEastFrame East )
         , ( walkIndex + 1, heroWalkNorth )
         , ( walkIndex + 2, heroWalkEast )
         , ( walkIndex + 3, heroWalkSouth )
         , ( walkIndex + 4, heroWalkEast )
         ]
-
-
-
--- IDLE
-
-
--- heroIdleNorth : Sprite
--- heroIdleNorth =
---     Still Frames.heroIdleNorthFrame North
-
-
--- heroIdleEast : Sprite
--- heroIdleEast =
---     Still Frames.heroIdleEastFrame East
-
-
--- heroIdleSouth : Sprite
--- heroIdleSouth =
---     Still Frames.heroIdleSouthFrame East
-
 
 
 -- WALK

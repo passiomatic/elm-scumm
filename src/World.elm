@@ -68,7 +68,7 @@ actors =
         , ( "WallClock"
           , Actor.make "WallClock" "Wall clock"
                 |> Actor.setPosition (vec2 140 8)
-                |> Actor.setUsePosition (vec2 140 93)
+                |> Actor.setUsePosition (vec2 148 93)
                 |> Actor.setDirection North
                 |> Actor.setHitBox (Rect (vec2 0 0) 17 18)
                 |> Actor.setDescription "It's the 1.56 pm"

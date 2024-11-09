@@ -88,6 +88,7 @@ type alias Actor =
     , stats : Stats
     , hitBox : Rect
     , usePosition : Vec2
+    , useDirection : Direction
     , visible : Bool
     , defaultVerb : Verb
     , roomId : Maybe RoomId
@@ -234,13 +235,14 @@ make id name =
     , description = ""
     , hitBox = Rect Vector2.zero 0 0
     , usePosition = Vector2.zero
+    , useDirection = East
     , tags = Set.empty
     , stats = Dict.empty
     , links = Dict.empty
     , visible = True
     , defaultVerb = LookAt
     , roomId = Nothing
-    , atlas = "default" -- TODO Move default to Sprite.xxx
+    , atlas = Sprite.defaultAtlas
     , sprites = Sprite.default
     , scripts = defaultScripts
     }

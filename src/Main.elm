@@ -443,13 +443,16 @@ roomActors roomId actors =
 renderActors : Posix -> List Actor -> Dict String Texture -> List Renderable
 renderActors time actors textures =
     actors
-        |> List.map
+        |> List.filterMap
             (\actor ->
-                let
-                    p =
-                        Actor.resolvePivot actor
-                in
-                ( p.y, Actor.render time actor textures )
+                if actor.visible then                
+                    let
+                        p =
+                            Actor.resolvePivot actor
+                    in
+                    Just ( p.y, Actor.render time actor textures )
+                else
+                    Nothing
             )
         |> List.sortBy (\( y, _ ) -> y)
         |> List.map Tuple.second

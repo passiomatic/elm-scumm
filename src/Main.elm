@@ -323,17 +323,17 @@ applyChangesHelp dt changes model =
                     -- WorldChange exhausted, pop it from list and continue
                     applyChangesHelp dt rest { model | actors = newActors }
 
-                ActorTagUpdate actorId fn -> 
+                ActorTagUpdate actorId fn ->
                     let
                         newActors =
                             updateActor actorId
                                 (\actor ->
-                                            fn actor
+                                    fn actor
                                 )
                                 model.actors
                     in
                     -- WorldChange exhausted, pop it from list and continue
-                    applyChangesHelp dt rest { model | actors = newActors }                    
+                    applyChangesHelp dt rest { model | actors = newActors }
 
                 _ ->
                     Debug.log "**Unhandled world change**" model
@@ -457,12 +457,13 @@ renderActors time actors textures =
     actors
         |> List.filterMap
             (\actor ->
-                if actor.visible then                
+                if actor.visible then
                     let
                         p =
                             Actor.resolvePivot actor
                     in
                     Just ( p.y, Actor.render time actor textures )
+
                 else
                     Nothing
             )

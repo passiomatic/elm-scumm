@@ -17,6 +17,7 @@ import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
 import Html.Events.Extra.Mouse as Mouse exposing (Event)
+import Http exposing (Part)
 import Inspector exposing (InspectorModel)
 import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
@@ -24,7 +25,6 @@ import Room exposing (Room)
 import Sprite
 import Time exposing (Posix)
 import World
-import Http exposing (Part)
 
 
 type alias PlayingModel =
@@ -79,7 +79,7 @@ update msg model =
         Playing model_ ->
             let
                 ( newModel, newMsg ) =
-                    if model_.editing then
+                    if model_.debug && model_.editing then
                         editingUpdate msg model_
 
                     else
@@ -157,47 +157,33 @@ playingUpdate msg model =
                 roomPoint =
                     Tuple.mapBoth (\x -> x / sceneScaling) (\y -> y / sceneScaling) event.offsetPos
             in
-            -- Select actor on inspector
-            if event.keys.meta then
-                case Actor.findAt roomPoint roomActors_ of
-                    target :: _ ->
-                        ( { model | inspector = Inspector.setActor target model.inspector }
-                        , Cmd.none
-                        )
+            case Actor.findAt roomPoint roomActors_ of
+                target :: _ ->
+                    -- Found a clicked actor
+                    let
+                        changes =
+                            Actor.runVerb model.verb room target model
+                    in
+                    ( { model
+                        | pendingChanges = changes
+                        , inspector = Inspector.setLastVerb model.verb changes model.inspector
+                      }
+                    , Cmd.none
+                    )
 
-                    [] ->
-                        ( model
-                        , Cmd.none
-                        )
-
-            else
-                case Actor.findAt roomPoint roomActors_ of
-                    target :: _ ->
-                        -- Found a clicked actor
-                        let
-                            changes =
-                                Actor.runVerb model.verb room target model
-                        in
-                        ( { model
-                            | pendingChanges = changes
-                            , inspector = Inspector.setLastVerb model.verb changes model.inspector
-                          }
-                        , Cmd.none
-                        )
-
-                    [] ->
-                        -- Clicked on room instead
-                        let
-                            changes =
-                                [ StartActorWalkTo Actor.heroId (Geometry.toVec2 roomPoint)
-                                ]
-                        in
-                        --
-                        ( { model
-                            | pendingChanges = changes
-                          }
-                        , Cmd.none
-                        )
+                [] ->
+                    -- Clicked on room instead
+                    let
+                        changes =
+                            [ StartActorWalkTo Actor.heroId (Geometry.toVec2 roomPoint)
+                            ]
+                    in
+                    --
+                    ( { model
+                        | pendingChanges = changes
+                      }
+                    , Cmd.none
+                    )
 
         VerbClicked newVerb ->
             ( { model
@@ -217,7 +203,6 @@ playingUpdate msg model =
                             Debug.log ("Cannot find texture " ++ name) model.textures
             in
             ( { model | textures = newTextures }, Cmd.none )
-
 
 
 applyChanges : Float -> PlayingModel -> PlayingModel
@@ -418,8 +403,9 @@ doPickUp targetId model =
 view model =
     case model of
         Playing model_ ->
-            if model_.editing then
+            if model_.debug && model_.editing then
                 editingView model_
+
             else
                 playingView model_
 
@@ -429,22 +415,26 @@ view model =
 
 playingView : PlayingModel -> Html Msg
 playingView model =
-    H.main_ [ A.class "" ]
-        [ H.div [ A.class "room" ]
-            [ H.div [ A.class "say-line" ]
-                [ H.text model.dialogue
+    H.main_ []
+        (consIf
+            model.debug
+            (Inspector.view model (InspectorTogglerClicked True))
+            [ H.div [ A.class "room" ]
+                [ H.div [ A.class "say-line" ]
+                    [ H.text model.dialogue
+                    ]
+                , sceneView model
+                , stripView model.verb
                 ]
-            , sceneView model
-            , stripView model.verb
             ]
-        , Inspector.view model (InspectorTogglerClicked True )
-        ]
+        )
 
 
 editingView : PlayingModel -> Html Msg
 editingView model =
-    H.main_ [ A.class "" ]
-        [ H.div [ A.class "room" ]
+    H.main_ []
+        [ Inspector.view model (InspectorTogglerClicked False)
+        , H.div [ A.class "room" ]
             [ H.div [ A.class "say-line" ]
                 [ H.text "..."
                 ]
@@ -452,8 +442,15 @@ editingView model =
 
             -- , stripView model.verb
             ]
-        , Inspector.view model (InspectorTogglerClicked False )
         ]
+
+
+consIf pred x xs =
+    if pred then
+        x :: xs
+
+    else
+        xs
 
 
 canvasWidth : number

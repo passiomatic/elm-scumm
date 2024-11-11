@@ -10,6 +10,7 @@ import Game exposing (ActorId, RoomId)
 import Geometry exposing (Rect)
 import Html as H exposing (Html)
 import Html.Attributes as A exposing (..)
+import Html.Events as E
 import List.Zipper as Zipper exposing (Zipper)
 import Phosphor
 import Room exposing (Room)
@@ -48,33 +49,40 @@ pauseIcon =
         |> Phosphor.toHtml []
 
 
-view : { a | actors : Dict ActorId Actor, rooms : Zipper Room, inspector : InspectorModel } -> Html msg
-view { actors, rooms, inspector } =
-    H.div [ A.class "inspector" ]
-        [ H.section [ A.class "section__mode" ]
-            [ H.button [ A.type_ "button", A.class "btn" ] [ playIcon ] ]
-        , case inspector.currentActorID of
-            Just actorId ->
-                let
-                    actor =
-                        Actor.get actorId actors
-                in
-                H.section []
-                    [ H.h2 [] [ H.text "Actor" ]
-                    , actorView actor
-                    ]
+view : { a | actors : Dict ActorId Actor, rooms : Zipper Room, inspector : InspectorModel, editing : Bool } -> msg -> Html msg
+view { actors, rooms, inspector, editing } tagger =
+    H.div [ A.classList [ ( "inspector", True ), ( "inspector--editing", editing ) ] ]
+        [ H.div [ A.class "inspector__header" ]
+            [ if editing then
+                H.button [ A.type_ "button", A.class "btn", E.onClick tagger ] [ playIcon ]
 
-            Nothing ->
-                H.section []
-                    [ H.h2 [] [ H.text "Room" ]
-                    , roomView (Zipper.current rooms)
-                    ]
-        , case inspector.lastRunVerb of
-            Just ( verb, changes ) ->
-                verbView verb changes
+              else
+                H.button [ A.type_ "button", A.class "btn", E.onClick tagger ] [ pauseIcon ]
+            ]
+        , H.div [ A.class "inspector__body" ]
+            [ case inspector.currentActorID of
+                Just actorId ->
+                    let
+                        actor =
+                            Actor.get actorId actors
+                    in
+                    H.section [ A.class "" ]
+                        [ H.h2 [] [ H.text "Actor" ]
+                        , actorView actor
+                        ]
 
-            Nothing ->
-                H.text "None yet"
+                Nothing ->
+                    H.section [ A.class "" ]
+                        [ H.h2 [] [ H.text "Room" ]
+                        , roomView (Zipper.current rooms)
+                        ]
+            , case inspector.lastRunVerb of
+                Just ( verb, changes ) ->
+                    verbView verb changes
+
+                Nothing ->
+                    H.text "None yet"
+            ]
         ]
 
 

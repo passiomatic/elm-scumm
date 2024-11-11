@@ -24,6 +24,7 @@ import Room exposing (Room)
 import Sprite
 import Time exposing (Posix)
 import World
+import Http exposing (Part)
 
 
 type alias PlayingModel =
@@ -33,33 +34,21 @@ type alias PlayingModel =
     , actors : Dict ActorId Actor
     , textures : Dict String Texture
     , pendingChanges : List WorldChange
-
-    -- TODO actorAtlas : Texture
     , lastFrameTime : Posix
     , debug : Bool
-    , inspector : InspectorModel
-    }
-
-
-type alias EditingModel =
-    { verb : Verb
-    , rooms : Zipper Room
-    , actors : Dict ActorId Actor
-    , textures : Dict String Texture
-    , lastFrameTime : Posix
-    , debug : Bool
+    , editing : Bool
     , inspector : InspectorModel
     }
 
 
 type Model
     = Loading
-    | Editing EditingModel
+      -- | Editing PlayingModel
     | Playing PlayingModel
 
 
-init : () -> ( Model, Cmd Msg )
-init flags =
+init : Bool -> ( Model, Cmd Msg )
+init debug =
     ( Playing
         { dialogue = "..."
         , verb = WalkTo
@@ -68,7 +57,8 @@ init flags =
         , textures = Dict.empty
         , pendingChanges = [ ChangeRoom Actor.heroId World.startRoomId ]
         , lastFrameTime = Time.millisToPosix 0
-        , debug = True
+        , debug = debug
+        , editing = False
         , inspector = Inspector.initModel
         }
     , Cmd.none
@@ -77,6 +67,7 @@ init flags =
 
 type Msg
     = VerbClicked Verb
+    | InspectorTogglerClicked Bool
     | AnimationFrame Posix
     | TextureLoaded String (Maybe Texture)
     | MouseClicked Event
@@ -88,34 +79,26 @@ update msg model =
         Playing model_ ->
             let
                 ( newModel, newMsg ) =
-                    playingUpdate msg model_
+                    if model_.editing then
+                        editingUpdate msg model_
+
+                    else
+                        playingUpdate msg model_
             in
             ( Playing newModel, newMsg )
-
-        Editing model_ ->
-            let
-                ( newModel, newMsg ) =
-                    editingUpdate msg model_
-            in
-            ( Editing newModel, newMsg )
 
         Loading ->
             ( model, Cmd.none )
 
 
-editingUpdate : Msg -> EditingModel -> ( EditingModel, Cmd Msg )
+editingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
 editingUpdate msg model =
     case msg of
-        -- AnimationFrame time ->
-        --     let
-        --         dt =
-        --             toFloat (Time.posixToMillis time - Time.posixToMillis model.lastFrameTime) / 1000
-        --         newModel =
-        --             applyChanges dt model
-        --     in
-        --     ( { newModel | lastFrameTime = time }
-        --     , Cmd.none
-        --     )
+        InspectorTogglerClicked editing ->
+            ( { model | editing = editing }
+            , Cmd.none
+            )
+
         MouseClicked event ->
             let
                 room =
@@ -146,6 +129,11 @@ editingUpdate msg model =
 playingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
 playingUpdate msg model =
     case msg of
+        InspectorTogglerClicked editing ->
+            ( { model | editing = editing }
+            , Cmd.none
+            )
+
         AnimationFrame time ->
             let
                 dt =
@@ -229,6 +217,7 @@ playingUpdate msg model =
                             Debug.log ("Cannot find texture " ++ name) model.textures
             in
             ( { model | textures = newTextures }, Cmd.none )
+
 
 
 applyChanges : Float -> PlayingModel -> PlayingModel
@@ -429,10 +418,10 @@ doPickUp targetId model =
 view model =
     case model of
         Playing model_ ->
-            playingView model_
-
-        Editing model_ ->
-            editingView model_
+            if model_.editing then
+                editingView model_
+            else
+                playingView model_
 
         Loading ->
             H.div [] [ H.text "Loading..." ]
@@ -448,21 +437,22 @@ playingView model =
             , sceneView model
             , stripView model.verb
             ]
-        , Inspector.view model
+        , Inspector.view model (InspectorTogglerClicked True )
         ]
 
 
-editingView : EditingModel -> Html Msg
+editingView : PlayingModel -> Html Msg
 editingView model =
     H.main_ [ A.class "" ]
         [ H.div [ A.class "room" ]
             [ H.div [ A.class "say-line" ]
-                [ H.text ""
+                [ H.text "..."
                 ]
             , sceneView model
+
             -- , stripView model.verb
             ]
-        , Inspector.view model
+        , Inspector.view model (InspectorTogglerClicked False )
         ]
 
 
@@ -520,7 +510,7 @@ roomActors roomId actors =
         |> Dict.values
 
 
-{-| Render and sort actors using pivot position - the greater the Y the closest to camera they will appear.
+{-| Sort actors using pivot Y position - the greater the Y the closest to camera they will appear.
 -}
 renderActors : Posix -> List Actor -> Dict String Texture -> List Renderable
 renderActors time actors textures =
@@ -598,7 +588,7 @@ subscriptions _ =
     E.onAnimationFrame AnimationFrame
 
 
-main : Program () Model Msg
+main : Program Bool Model Msg
 main =
     Browser.element
         { init = init

@@ -39,8 +39,8 @@ actors =
           , Actor.make Actor.heroId "The hero"
                 -- |> Actor.setHitBox (Rect (vec2 2 0) 30 78)
                 |> Actor.setPivot (vec2 15 78) 
-                |> Actor.setAtlas Hero.atlas
-                |> Actor.setSprites Hero.heroSprites
+                -- |> Actor.setAtlas Hero.atlas
+                -- |> Actor.setSprites Hero.heroSprites
           )
         , ( "Bear"
           , Actor.make "Bear" "Matt the bear"

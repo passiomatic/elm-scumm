@@ -53,12 +53,16 @@ view : { a | actors : Dict ActorId Actor, rooms : Zipper Room, inspector : Inspe
 view { actors, rooms, inspector, editing } tagger =
     H.div [ A.classList [ ( "inspector", True ), ( "inspector--editing", editing ) ] ]
         [ H.div [ A.class "inspector__header" ]
-            [ if editing then
-                H.button [ A.type_ "button", A.class "btn", E.onClick tagger ] [ playIcon ]
+            (if editing then
+                [ H.h2 [] [ H.text "Editing" ]
+                , H.button [ A.type_ "button", A.class "btn", E.onClick tagger ] [ playIcon ]
+                ]
 
-              else
-                H.button [ A.type_ "button", A.class "btn", E.onClick tagger ] [ pauseIcon ]
-            ]
+             else
+                [ H.h2 [] [ H.text "Playing" ]
+                , H.button [ A.type_ "button", A.class "btn", E.onClick tagger ] [ pauseIcon ]
+                ]
+            )
         , H.div [ A.class "inspector__body" ]
             [ case inspector.currentActorID of
                 Just actorId ->

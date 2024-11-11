@@ -546,9 +546,23 @@ renderGeometry actors =
                     rect =
                         Actor.resolveHitBox actor
                 in
-                Canvas.rect (Vector2.toPoint rect.position) rect.width rect.height
+                Canvas.group []
+                    [ Canvas.shapes [ Setting.stroke Color.red ] [ Canvas.rect (Vector2.toPoint rect.position) rect.width rect.height ]
+                    , Canvas.shapes [ Setting.stroke Color.darkBlue ] [ crossHair actor.usePosition 10 10 ]
+                    ]
             )
-        |> Canvas.shapes [ Setting.stroke Color.red ]
+        |> Canvas.group []
+
+
+{-| Draw a vertical then an horizonatal line centered on c
+-}
+crossHair : Vec2 -> Float -> Float -> Shape
+crossHair c w h =
+    Canvas.path ( c.x, c.y - h / 2 )
+        [ Canvas.lineTo ( c.x, c.y + h / 2 )
+        , Canvas.moveTo ( c.x - w / 2, c.y )
+        , Canvas.lineTo ( c.x + w / 2, c.y )
+        ]
 
 
 verbs =

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 import json
 from optparse import OptionParser
 
@@ -9,9 +8,12 @@ USAGE = """Convert TexturePacker 'Generic JSON Array' atlas into Elm code.
 
 """
 
-BOILERPLATE = """
-{-| Sprites for game entities.
+BOILERPLATE = """module Artwork.%sFrames exposing (..)
+
+{-| Animation frames for '%s' actor(s).
 -}
+
+import Sprite exposing (Frame)
 
 """
 
@@ -20,45 +22,53 @@ def generate(data):
     groups = {}
     for frame in data["frames"]:
         pieces = frame["filename"].split("/", 3)
-        if len(pieces) == 3:
-            # group/status/frame
-            group, status, _ = pieces[0], pieces[1].title(), pieces[2]
+        if len(pieces) == 4:
+            # group/item/status/frame
+            group, item, status, _ = pieces[0].lower(), pieces[1], pieces[2], pieces[3] 
         else:
-            # group/frame
-            group, status, _ = pieces[0], "", pieces[1]
+            # group/item/frame
+            group, item, status, _ = pieces[0].lower(), pieces[1], "", pieces[2]
 
         try:
-            groups[group + status].append(frame)
+            groups[group + item + status].append(frame)
         except KeyError:
-            # First entry
-            groups[group + status] = [frame]
+            groups[group + item + status] = [frame]
 
-    print(BOILERPLATE)
-    print(f"entitiesSpriteSheetUrl =\n\t'{data['meta']['image']}'\n")
+    print(BOILERPLATE % (group.title(), group.title()))
+    print(f"atlasUrl =\n  \"./art/{data['meta']['image']}\"\n")
     for key, group in groups.items():
         print(generate_anim(key, group))
 
 
 def generate_anim(group, frames):
+    out = ""
+    if len(frames) == 1:
+        out += f"{group}Frame: Frame\n"
+        out += "%sFrame = \n" % group
+        first = frames[0] 
+        out += "  "
+        out += generate_frame(first['frame'])
+        out += "\n"
+    else:
+        out += f"{group}Frames: ( Frame, List Frame )\n"
+        out += "%sFrames = \n" % group
+        first, rest = frames[0], frames[1:]
+        out += "  ("
+        out += generate_frame(first['frame'])
 
-    out = "%s = {\n" % group
-    first, rest = frames[0], frames[1:]
-    out += "  ("
-    out += generate_frame(first['frame'])
+        out += "   , ["
+        for index, frame in enumerate(rest):
+            if index > 0:
+                out += "    , "
+            out += generate_frame(frame['frame'])
 
-    out += "   , ["
-    for index, frame in enumerate(rest):
-        if index > 0:
-            out += "    , "
-        out += generate_frame(frame['frame'])
-
-    out += "    ] )\n  }\n"
+        out += "    ] )\n\n"
     return out
 
 
 def generate_frame(frame):
     x, y, w, h = frame["x"], frame["y"], frame["w"], frame["h"]
-    return "sprite entities { xmin = %d, xmax = %d, ymin = %d, ymax = %d }\n" % (x, x + w - 1, y, y + h - 1)
+    return "{ x = %d, width = %d, y = %d, height = %d }\n" % (x, w, y, h)
 
 
 def main():

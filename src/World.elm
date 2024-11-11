@@ -1,98 +1,112 @@
 module World exposing (..)
 
+import Actor exposing (Actor)
+import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
+import Artwork.Hero as Hero
+import Artwork.Items as Items
 import Canvas.Texture as Texture exposing (Texture)
 import Dict exposing (Dict)
-import Game exposing (Direction(..), EntityComponent(..), LocationData, SpriteData, Status(..))
-import NarrativeEngine.Syntax.EntityParser as EntityParser
-import NarrativeEngine.Syntax.RuleParser as RuleParser
+import Game exposing (ActorId, RoomId)
+import Geometry exposing (Rect)
+import List.Zipper as Zipper exposing (Zipper)
+import Room
+import Scripts.CaveEntrance as CaveEntrance
+import Sprite exposing (Sprite(..))
+import Direction exposing (Direction(..))
 
 
 
--- GAME TEXTURES
-
-
-charactersAtlas =
-    "characters"
-
-
-itemsAtlas =
-    "items"
+-- TEXTURES
 
 
 textures : (String -> Maybe Texture -> msg) -> List (Texture.Source msg)
 textures tagger =
-    [ Texture.loadFromImageUrl "./art/items.png" (tagger itemsAtlas)
-    , --, Texture.loadFromImageUrl "./art/characters.png" (tagger charactersAtlas),
-      Texture.loadFromImageUrl "./art/cave_entrance.jpg" (tagger "CAVE_ENTRANCE")
+    [ Texture.loadFromImageUrl "./art/items.png" (tagger Items.atlas)
+    , Texture.loadFromImageUrl "./art/hero.png" (tagger Hero.atlas)
+    , Texture.loadFromImageUrl "./art/default.png" (tagger Sprite.defaultAtlas)
+    , Texture.loadFromImageUrl "./art/TestRoom.png" (tagger "cave-entrance")
     ]
 
 
 
--- GAME ENTIIES
+-- ACTORS
 
 
-entities : EntityParser.ParsedWorldModel {entity: EntityComponent}
-entities =
-    EntityParser.parseMany Game.makeEntity
-        (List.concat
-            [ [ ( "PLAYER.fear=1.gold=0.location=CAVE_ENTRANCE.verb=VERB_WALK"
-                , {entity= SpriteComponent { name = "Yourself", top = 0, left = 0, width = 0, height = 0, direction = East, status = Idle }}
-                )
-              , ( "TORCH.item.can_pickup.illumination=0.location=CAVE_ENTRANCE"
-                ,  {entity=SpriteComponent { name = "Torch", top = 50, left = 50, width = 0, height = 0, direction = East, status = Idle }}
-                )
-              , ( "LIGHTER.item.can_pickup.illumination=2.fuel=10.location=PLAYER"
-                ,  {entity=SpriteComponent { name = "Ligther", top = 0, left = 0, width = 0, height = 0, direction = East, status = Idle }}
-                )
-              , ( "CAVE_ENTRANCE.location"
-                ,  {entity=LocationComponent { name = "Entrance to a cave", top = 0, left = 0, width = 0, height = 0, spawns = Dict.empty }}
-                )
-              ]
-            ]
-        )
+actors : Dict ActorId Actor
+actors =
+    Dict.fromList
+        [ ( Actor.heroId
+          , Actor.make Actor.heroId "The hero"
+                -- |> Actor.setHitBox (Rect (vec2 2 0) 30 78)
+                |> Actor.setPivot (vec2 15 78) 
+                |> Actor.setAtlas Hero.atlas
+                |> Actor.setSprites Hero.heroSprites
+          )
+        , ( "Bear"
+          , Actor.make "Bear" "Matt the bear"
+                |> Actor.setPosition (vec2 50 100)
+                |> Actor.setHitBox (Rect (vec2 0 0) 27 20)
+                |> Actor.setPivot (vec2 13.5 20)                 
+                |> Actor.setDescription "How cute."
+                |> Actor.addTag "item"
+                |> Actor.setRoom startRoomId
+                |> Actor.setAtlas Items.atlas
+                |> Actor.setSprites Items.bearSprites
+                |> Actor.setScripts CaveEntrance.bearScript
+          )
+        , ( "Note"
+          , Actor.make "Note" "Note"
+                |> Actor.setPosition (vec2 90 100)
+                |> Actor.setHitBox (Rect (vec2 0 0) 32 20)
+                |> Actor.setPivot (vec2 16 10)     
+                |> Actor.setDescription "Dear diary..."
+                |> Actor.addTag "item"
+                |> Actor.setRoom startRoomId
+                |> Actor.setAtlas Items.atlas
+                |> Actor.setSprites Items.noteSprites
+          )
+        , ( "WallClock"
+          , Actor.make "WallClock" "Wall clock"
+                |> Actor.setPosition (vec2 90 8)
+                |> Actor.setUsePosition (vec2 98 93)
+                |> Actor.setDirection North
+                |> Actor.setHitBox (Rect (vec2 0 0) 17 18)
+                |> Actor.setDescription "It's the 1.56 pm"
+                |> Actor.setRoom startRoomId
+                |> Actor.setAtlas Items.atlas
+                |> Actor.setSprites Items.clockSprite
+          )        
+        , ( "Door"
+          , Actor.make "Door" "Door"
+                |> Actor.setPosition (vec2 132 5)
+                |> Actor.setUsePosition (vec2 152 84)
+                |> Actor.setDirection North
+                |> Actor.setHitBox (Rect (vec2 0 0) 38 72)
+                |> Actor.setDescription "It's a door"
+                |> Actor.setRoom startRoomId
+                |> Actor.setAtlas Items.atlas
+                |> Actor.setSprites Items.doorSprites
+                |> Actor.setScripts CaveEntrance.doorScript
+
+          )               
+        ]
 
 
 
--- GAME RULES
+-- ROOMS
 
 
-rules : RuleParser.ParsedRules { narrative : String }
-rules =
-    RuleParser.parseRules
-        Game.makeRule
-        (Dict.fromList
-            [ ( "Entering dark places", ( """
-ON: *.location.dark
-IF:
-DO: 
-""", { narrative = """PLAYER: I can't see anything at all in there. Better find some kind of light before going in.""" } ) )
-            , ( "Entering dark places with a light source", ( """
-ON: *.location.dark
-IF: *.item.illumination>5.location=PLAYER
-DO: PLAYER.location=CAVE.fear+2
-""", { narrative = """""" } ) )
-            , ( "Picking up items", ( """
-ON: *.item
-IF:
-DO: $.location=PLAYER
-""", { narrative = """PLAYER.pickup_anim PLAYER: That might be useful. I'll take it with me.""" } ) )
-            , ( "Items that cannot picked up", ( """
-ON: *.item.!can_pickup
-IF:
-DO:
-""", { narrative = """PLAYER: I cannot pick that up.""" } ) )
-            , ( "Observe unlit torch", ( """
-ON: TORCH.location=PLAYER.illumination=0
-""", { narrative = """PLAYER: A perfectly useful torch, except for the fact that is unlit.""" } ) )
-            , ( "Light the torch", ( """
-ON: LIGHTER.location=PLAYER.fuel>0
-IF: TORCH.location=PLAYER.illumination=0
-DO: TORCH.illumination=7.LIGHTER.fuel-1.PLAYER.fear-1
-""", { narrative = """PLAYER: I have a bright torch now, fear no more!""" } ) )
-            , ( "Moving around", ( """
-ON: *.location
-IF:
-DO: PLAYER.location=$
-""", { narrative = """""" } ) )
-            ]
-        )
+startRoomId =
+    "cave-entrance"
+
+
+rooms =
+    Zipper.singleton (Room.make startRoomId)
+
+
+
+-- Dict.fromList
+--     [ ( "cave-entrance"
+--       , Room.make startRoomId
+--       )
+--     ]

@@ -34,7 +34,7 @@
         <key>dataFormat</key>
         <string>json-array</string>
         <key>textureFileName</key>
-        <filename>walk.png</filename>
+        <filename></filename>
         <key>flipPVR</key>
         <false/>
         <key>pvrQualityLevel</key>
@@ -124,7 +124,7 @@
             <key>data</key>
             <struct type="DataFile">
                 <key>name</key>
-                <filename>walk.json</filename>
+                <filename>hero.json</filename>
             </struct>
         </map>
         <key>multiPackMode</key>
@@ -173,12 +173,9 @@
         </struct>
         <key>individualSpriteSettings</key>
         <map type="IndividualSpriteSettingsMap">
-            <key type="filename">guybrush/walk-0.png</key>
-            <key type="filename">guybrush/walk-1.png</key>
-            <key type="filename">guybrush/walk-2.png</key>
-            <key type="filename">guybrush/walk-3.png</key>
-            <key type="filename">guybrush/walk-4.png</key>
-            <key type="filename">guybrush/walk-5.png</key>
+            <key type="filename">Hero/IdleEast/idle-e.png</key>
+            <key type="filename">Hero/IdleNorth/idle-n.png</key>
+            <key type="filename">Hero/IdleSouth/idle-s.png</key>
             <struct type="IndividualSpriteSettings">
                 <key>pivotPoint</key>
                 <point_f>0.5,0.5</point_f>
@@ -187,9 +184,75 @@
                 <key>scale9Enabled</key>
                 <false/>
                 <key>scale9Borders</key>
-                <rect>36,65,71,130</rect>
+                <rect>8,20,16,39</rect>
                 <key>scale9Paddings</key>
-                <rect>36,65,71,130</rect>
+                <rect>8,20,16,39</rect>
+                <key>scale9FromFile</key>
+                <false/>
+            </struct>
+            <key type="filename">Hero/WalkEast/walk-e_03.png</key>
+            <key type="filename">Hero/WalkEast/walk-e_04.png</key>
+            <key type="filename">Hero/WalkEast/walk-e_07.png</key>
+            <key type="filename">Hero/WalkEast/walk-e_09.png</key>
+            <key type="filename">Hero/WalkEast/walk-e_11.png</key>
+            <key type="filename">Hero/WalkNorth/walk-n_03.png</key>
+            <key type="filename">Hero/WalkNorth/walk-n_05.png</key>
+            <key type="filename">Hero/WalkNorth/walk-n_07.png</key>
+            <key type="filename">Hero/WalkNorth/walk-n_09.png</key>
+            <key type="filename">Hero/WalkNorth/walk-n_11.png</key>
+            <key type="filename">Hero/WalkNorth/walk-n_13.png</key>
+            <key type="filename">Hero/WalkNorth/walk-n_15.png</key>
+            <key type="filename">Hero/WalkNorth/walk-n_17.png</key>
+            <key type="filename">Hero/WalkSouth/walk-s_03.png</key>
+            <key type="filename">Hero/WalkSouth/walk-s_05.png</key>
+            <key type="filename">Hero/WalkSouth/walk-s_07.png</key>
+            <key type="filename">Hero/WalkSouth/walk-s_09.png</key>
+            <key type="filename">Hero/WalkSouth/walk-s_11.png</key>
+            <key type="filename">Hero/WalkSouth/walk-s_13.png</key>
+            <key type="filename">Hero/WalkSouth/walk-s_15.png</key>
+            <key type="filename">Hero/WalkSouth/walk-s_17.png</key>
+            <struct type="IndividualSpriteSettings">
+                <key>pivotPoint</key>
+                <point_f>0.5,0.5</point_f>
+                <key>spriteScale</key>
+                <double>1</double>
+                <key>scale9Enabled</key>
+                <false/>
+                <key>scale9Borders</key>
+                <rect>8,20,17,39</rect>
+                <key>scale9Paddings</key>
+                <rect>8,20,17,39</rect>
+                <key>scale9FromFile</key>
+                <false/>
+            </struct>
+            <key type="filename">Hero/WalkEast/walk-e_06.png</key>
+            <key type="filename">Hero/WalkEast/walk-e_08.png</key>
+            <struct type="IndividualSpriteSettings">
+                <key>pivotPoint</key>
+                <point_f>0.5,0.5</point_f>
+                <key>spriteScale</key>
+                <double>1</double>
+                <key>scale9Enabled</key>
+                <false/>
+                <key>scale9Borders</key>
+                <rect>9,20,17,39</rect>
+                <key>scale9Paddings</key>
+                <rect>9,20,17,39</rect>
+                <key>scale9FromFile</key>
+                <false/>
+            </struct>
+            <key type="filename">Hero/WalkEast/walk-e_10.png</key>
+            <struct type="IndividualSpriteSettings">
+                <key>pivotPoint</key>
+                <point_f>0.5,0.5</point_f>
+                <key>spriteScale</key>
+                <double>1</double>
+                <key>scale9Enabled</key>
+                <false/>
+                <key>scale9Borders</key>
+                <rect>9,20,19,39</rect>
+                <key>scale9Paddings</key>
+                <rect>9,20,19,39</rect>
                 <key>scale9FromFile</key>
                 <false/>
             </struct>
@@ -200,7 +263,7 @@
             <struct type="SpriteSheet">
                 <key>files</key>
                 <array>
-                    <filename>guybrush</filename>
+                    <filename>Hero</filename>
                 </array>
             </struct>
         </map>

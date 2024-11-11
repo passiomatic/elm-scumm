@@ -1,149 +1,163 @@
 module Main exposing (main)
 
--- import NarrativeEngine.Syntax.EntityParser as EntityParser
-
+import Actor exposing (Actor, Verb(..), WorldChange(..))
+import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
+import AltMath.Vector2.Extra as Vector2
 import Browser
+import Browser.Events as E
 import Canvas exposing (..)
 import Canvas.Settings exposing (..)
-import Canvas.Settings.Text as Text
+import Canvas.Settings.Advanced as Advanced
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Game exposing (EntityComponent, GameRule)
+import Direction exposing (Direction(..))
+import Game exposing (ActorId, RoomId)
+import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
-import Html.Events as E exposing (onClick)
-import NarrativeEngine.Core.Rules as Rules exposing (Rules)
-import NarrativeEngine.Core.WorldModel as WorldModel exposing (ChangeEntity(..), ChangeWorld(..), LinkTarget(..), WorldModel)
-import NarrativeEngine.Debug as Debug
-import NarrativeEngine.Syntax.Helpers as Helpers
+import Html.Events.Extra.Mouse as Mouse exposing (Event)
+import Inspector exposing (InspectorModel)
+import List.Extra as List
+import List.Zipper as Zipper exposing (Zipper)
+import Room exposing (Room)
+import Sprite
+import Time exposing (Posix)
 import World
 
 
 type alias PlayingModel =
-    { world : WorldModel EntityComponent
-    , rules : Rules { narrative : String }
-    , story : String
+    { dialogue : String
     , verb : Verb
+    , rooms : Zipper Room
+    , actors : Dict ActorId Actor
     , textures : Dict String Texture
-    , debugState : Debug.State
+    , pendingChanges : List WorldChange
+
+    -- TODO actorAtlas : Texture
+    , lastFrameTime : Posix
+    , debug : Bool
+    , inspector : InspectorModel
     }
 
 
-playerID =
-    "PLAYER"
-
-
 type Model
-    = Error Helpers.ParseErrors
+    = Loading
     | Playing PlayingModel
 
 
 init : () -> ( Model, Cmd Msg )
 init flags =
-    case ( World.entities, World.rules ) of
-        ( Ok entities, Ok rules ) ->
-            ( Playing
-                { world = entities
-                , rules = rules
-                , story = "You are a (mostly) brave adventurer"
-                , verb = Walk
-                , textures = Dict.empty
-                , debugState = Debug.init
-                }
-            , Cmd.none
-            )
-
-        ( Err entityErrors, Ok _ ) ->
-            ( Error entityErrors, Cmd.none )
-
-        ( Ok _, Err rulesErrors ) ->
-            ( Error rulesErrors, Cmd.none )
-
-        ( Err entityErrors, Err rulesErrors ) ->
-            ( Error <| List.concat [ entityErrors, rulesErrors ], Cmd.none )
+    ( Playing
+        { dialogue = "..."
+        , verb = WalkTo
+        , rooms = World.rooms
+        , actors = World.actors
+        , textures = Dict.empty
+        , pendingChanges = [ ChangeRoom Actor.heroId World.startRoomId ]
+        , lastFrameTime = Time.millisToPosix 0
+        , debug = True
+        , inspector = Inspector.initModel
+        }
+    , Cmd.none
+    )
 
 
-{-| We only track a single message - interacting with an entity. But you could have
-other messages as well if desired.
--}
 type Msg
-    = InteractWith WorldModel.ID
-    | VerbClicked Verb
-    | DebugSeachWorldModel String
+    = VerbClicked Verb
+    | AnimationFrame Posix
     | TextureLoaded String (Maybe Texture)
-
-
-type Verb
-    = Walk
-    | Look
-    | Use
-    | Talk
+    | MouseClicked Event
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case model of
         Playing model_ ->
-            playingUpdate msg model_
+            let
+                ( newModel, newMsg ) =
+                    playingUpdate msg model_
+            in
+            ( Playing newModel, newMsg )
 
-        Error _ ->
+        Loading ->
             ( model, Cmd.none )
 
 
-{-| We update our game whenever the player clicks on an entity. We need to check if
-any of our rules triggered, and if so, we need to apply the changes, and set the new
-story text.
--}
-playingUpdate : Msg -> PlayingModel -> ( Model, Cmd Msg )
+playingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
 playingUpdate msg model =
     case msg of
-        InteractWith entityID ->
-            case Rules.findMatchingRule entityID model.rules model.world of
-                Just ( ruleID, { changes, narrative } ) ->
-                    -- we could change something else in the model based on the
-                    -- matched RuleID, but in this case we just log it to help with
-                    -- debuggin
-                    ( Playing
-                        { model
-                            | world = WorldModel.applyChanges changes entityID model.world
-                            , debugState = updateDebugState ruleID entityID model.debugState
-                            , story = narrative
-                        }
-                    , Cmd.none
-                    )
-
-                Nothing ->
-                    ( Playing
-                        { model
-                          -- | story = Game.getDescription entityID model.world
-                            | debugState = updateDebugState  "**No matching rule**" entityID model.debugState 
-                        }
-                    , Cmd.none
-                    )
-
-        VerbClicked newVerb ->
+        AnimationFrame time ->
             let
-                changes =
-                    [ Update playerID
-                        [ SetLink "verb" (SpecificLinkTarget (verbTag newVerb))
-                        ]
-                    ]
+                dt =
+                    toFloat (Time.posixToMillis time - Time.posixToMillis model.lastFrameTime) / 1000
+
+                newModel =
+                    applyChanges dt model
             in
-            ( Playing
-                { model
-                    | world = WorldModel.applyChanges changes playerID model.world
-                    , verb = newVerb
-                }
+            ( { newModel | lastFrameTime = time }
             , Cmd.none
             )
 
-        DebugSeachWorldModel text ->
+        MouseClicked event ->
             let
-                newDebugState =
-                    Debug.updateSearch text model.debugState
+                room =
+                    Zipper.current model.rooms
+
+                roomActors_ =
+                    roomActors room.id model.actors
+
+                roomPoint =
+                    Tuple.mapBoth (\x -> x / sceneScaling) (\y -> y / sceneScaling) event.offsetPos
             in
-            ( Playing { model | debugState = newDebugState }, Cmd.none )
+            -- Select actor on inspector
+            if event.keys.meta then
+                case Actor.findAt roomPoint roomActors_ of
+                    target :: _ ->
+                        ( { model | inspector = Inspector.setActor target model.inspector }
+                        , Cmd.none
+                        )
+
+                    [] ->
+                        ( model
+                        , Cmd.none
+                        )
+
+            else
+                case Actor.findAt roomPoint roomActors_ of
+                    target :: _ ->
+                        -- Found a clicked actor
+                        let
+                            changes =
+                                Actor.runVerb model.verb room target model
+                        in
+                        ( { model
+                            | pendingChanges = changes
+                            , inspector = Inspector.setLastVerb model.verb changes model.inspector
+                          }
+                        , Cmd.none
+                        )
+
+                    [] ->
+                        -- Clicked on room instead
+                        let
+                            changes =
+                                [ StartActorWalkTo Actor.heroId (Geometry.toVec2 roomPoint)
+                                ]
+                        in
+                        --
+                        ( { model
+                            | pendingChanges = changes
+                          }
+                        , Cmd.none
+                        )
+
+        VerbClicked newVerb ->
+            ( { model
+                | verb = newVerb
+              }
+            , Cmd.none
+            )
 
         TextureLoaded name maybeTexture ->
             let
@@ -155,28 +169,202 @@ playingUpdate msg model =
                         Nothing ->
                             Debug.log ("Cannot find texture " ++ name) model.textures
             in
-            ( Playing { model | textures = newTextures }, Cmd.none )
+            ( { model | textures = newTextures }, Cmd.none )
 
 
+applyChanges : Float -> PlayingModel -> PlayingModel
+applyChanges dt model =
+    applyChangesHelp dt model.pendingChanges model
 
-updateDebugState ruleID entityID debugState = 
-    debugState
-        |> Debug.setLastMatchedRuleId ruleID
-        |> Debug.setLastInteractionId entityID
 
-verbTag verb =
-    case verb of
-        Look ->
-            "VERB_LOOK"
+applyChangesHelp : Float -> List WorldChange -> PlayingModel -> PlayingModel
+applyChangesHelp dt changes model =
+    case changes of
+        change :: rest ->
+            case change of
+                ActorSay id text timeout ->
+                    -- Timeout expired?
+                    if timeout > 0 then
+                        let
+                            newChanges =
+                                ActorSay id text (timeout - dt) :: rest
+                        in
+                        doSay id text { model | pendingChanges = newChanges }
 
-        Walk ->
-            "VERB_WALK"
+                    else
+                        -- WorldChange exhausted, pop it from list and continue
+                        applyChangesHelp dt rest { model | dialogue = "..." }
 
-        Use ->
-            "VERB_USE"
+                ActorPickUp id ->
+                    applyChangesHelp dt rest (doPickUp id model)
 
-        Talk ->
-            "VERB_LOOK"
+                StartActorWalkTo id target ->
+                    let
+                        actor =
+                            Actor.get id model.actors
+
+                        -- Honor actor's pivot
+                        p =
+                            Vector2.sub target actor.pivot
+
+                        d =
+                            Vector2.direction p actor.position
+
+                        direction =
+                            Vector2.toDirection d
+
+                        spriteIndex =
+                            Direction.toInt direction + Sprite.walkIndex
+
+                        newSprites =
+                            Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites
+                                |> Maybe.withDefault actor.sprites
+
+                        newActors =
+                            updateActor data.movingActorId
+                                (\a ->
+                                    a
+                                        |> Actor.setDirection direction
+                                        |> Actor.setSprites newSprites
+                                )
+                                model.actors
+
+                        data =
+                            { movingActorId = id
+
+                            -- , dir = d
+                            , startingDir = d
+                            , target = p
+                            }
+                    in
+                    -- Replace current change and start walking
+                    applyChangesHelp dt (ActorWalkingTo data :: rest) { model | actors = newActors }
+
+                ActorWalkingTo data ->
+                    let
+                        actor =
+                            Actor.get data.movingActorId model.actors
+
+                        d =
+                            Vector2.direction data.target actor.position
+                    in
+                    -- Crossed target already?
+                    if Vector2.dot data.startingDir d > 0 then
+                        let
+                            newActors =
+                                updateActor data.movingActorId
+                                    (\a ->
+                                        a
+                                            |> Actor.moveTo dt data.startingDir
+                                    )
+                                    model.actors
+                        in
+                        -- Keep current world changes for next frame
+                        { model
+                            | actors = newActors
+                            , pendingChanges = change :: rest
+                        }
+
+                    else
+                        let
+                            direction =
+                                Vector2.toDirection data.startingDir
+
+                            spriteIndex =
+                                Direction.toInt direction
+
+                            newSprites =
+                                Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites
+                                    |> Maybe.withDefault actor.sprites
+
+                            newActors =
+                                updateActor data.movingActorId
+                                    (\a ->
+                                        a
+                                            |> Actor.setSprites newSprites
+                                    )
+                                    model.actors
+                        in
+                        -- World change exhausted, pop it from list and continue
+                        applyChangesHelp dt rest { model | actors = newActors }
+
+                ChangeRoom actorId newRoomId ->
+                    let
+                        newActors =
+                            -- TODO use door data
+                            updateActor actorId (\a -> Actor.placeIntoRoom (vec2 30 20) East newRoomId a) model.actors
+                    in
+                    case Room.find newRoomId model.rooms of
+                        Just newRooms ->
+                            applyChangesHelp dt rest { model | rooms = newRooms, actors = newActors }
+
+                        Nothing ->
+                            -- @@TODO Stop consuming changes?
+                            model
+
+                ActorSetSprite actorId spriteIndex ->
+                    let
+                        newActors =
+                            updateActor actorId
+                                (\actor ->
+                                    let
+                                        newSprites =
+                                            case Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites of
+                                                Just zipper ->
+                                                    zipper
+
+                                                Nothing ->
+                                                    Zipper.first actor.sprites
+                                    in
+                                    { actor | sprites = newSprites }
+                                )
+                                model.actors
+                    in
+                    -- WorldChange exhausted, pop it from list and continue
+                    applyChangesHelp dt rest { model | actors = newActors }
+
+                ActorTagUpdate actorId fn ->
+                    let
+                        newActors =
+                            updateActor actorId
+                                (\actor ->
+                                    fn actor
+                                )
+                                model.actors
+                    in
+                    -- WorldChange exhausted, pop it from list and continue
+                    applyChangesHelp dt rest { model | actors = newActors }
+
+                _ ->
+                    Debug.log "**Unhandled world change**" model
+
+        [] ->
+            { model | pendingChanges = [] }
+
+
+updateActor : ActorId -> (Actor -> Actor) -> Dict ActorId Actor -> Dict ActorId Actor
+updateActor actorId fn actors =
+    Dict.update actorId
+        (\maybeActor -> Maybe.map fn maybeActor)
+        actors
+
+
+doSay : ActorId -> String -> PlayingModel -> PlayingModel
+doSay _ text model =
+    { model | dialogue = text }
+
+
+doPickUp : ActorId -> PlayingModel -> PlayingModel
+doPickUp targetId model =
+    let
+        newActors =
+            Dict.update targetId
+                (\maybeActor -> Maybe.map (\actor -> Actor.removeFromRoom actor) maybeActor)
+                model.actors
+    in
+    { model
+        | actors = newActors
+    }
 
 
 view model =
@@ -184,8 +372,8 @@ view model =
         Playing model_ ->
             playingView model_
 
-        Error parseErrors ->
-            Helpers.parseErrorsView parseErrors
+        Loading ->
+            H.div [] [ H.text "Loading..." ]
 
 
 {-| You can build your view how ever you want, querying the world model as needed.
@@ -193,133 +381,114 @@ Here we just build a very simple example.
 -}
 playingView : PlayingModel -> Html Msg
 playingView model =
-    let
-        -- we can get links and stats directly
-        currentLocation =            
-            WorldModel.getLink playerID "location" model.world
-                |> Maybe.withDefault "**ERROR**: could now find player current location"
-
-        -- fearLevel =
-        --     WorldModel.getStat playerID "fear" world
-        --         |> Maybe.map String.fromInt
-        --         |> Maybe.withDefault "ERROR can't find PLAYER's fear stat"
-        -- we can query the world model as needed
-        inventory =
-            WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "item", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match "PLAYER" [])) ]) model.world
-
-        -- locations =
-        --     WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "location" ]) world
-        --         |> List.filter (\( locationID, _ ) -> locationID /= currentLocation)
-        items =
-            WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "item", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match currentLocation [])) ]) model.world
-
-        -- verbs =
-        --     WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "verb" ]) world
-        -- characters =
-        --     WorldModel.query (WorldModel.MatchAny [ WorldModel.HasTag "character", WorldModel.HasLink "location" (WorldModel.SpecificLink (WorldModel.Match currentLocation [])) ]) world
-        -- WorldModel.HasStat "bagsOfGoldCollected" GT 0
-    in
-    div [ A.class "" ]
-        [ H.div [ A.class "location" ]
-            [ H.div [ A.class "location__notice" ]
-                [ H.text model.story ]
-
+    H.main_ [ A.class "" ]
+        [ H.div [ A.class "room" ]
+            [ H.div [ A.class "say-line" ]
+                [ H.text model.dialogue
+                ]
             , sceneView model
-            -- , stripView model.verb inventory
+            , stripView model.verb
             ]
-        , H.div [ A.class "narrative-debug-bar" ] [ Debug.debugBar DebugSeachWorldModel model.world model.debugState ]
+        , Inspector.view model
         ]
-
-
-renderLocation : Maybe String -> Dict String Texture -> Renderable
-renderLocation maybeName textures =
-    case maybeName of
-        Just name ->
-            case Dict.get name textures of
-                Just texture ->
-                    Canvas.group []
-                        [ Canvas.texture [] ( 0, 0 ) texture
-                        , renderLabel name
-                        ]
-
-                Nothing ->
-                    Canvas.shapes [ fill Color.purple ] [ rect ( 0, 0 ) canvasWidth canvasHeight ]
-
-        Nothing ->
-            Canvas.shapes [ fill Color.purple ] [ rect ( 0, 0 ) canvasWidth canvasHeight ]
-
--- renderItems: List ( WorldModel.ID, GameEntity ) ->  Dict String -> Texture -> List Renderable 
--- renderItems items textures = 
---     List.map (\(id, item) -> 
-            -- case Dict.get name textures of
-            --     Just texture ->
-            --         Canvas.sprite {x=item.x, y=item.y, width=80, height=80} texture
-            --     Nothing ->
-            --         Canvas.shapes [ fill Color.purple ] [ rect ( item.x, item.y ) 80 80 ]
---     ) items
-
--- Texture.sprite
---     { x = 0
---     , y = 0
---     , width = canvasWidth
---     , height = canvasHeight
---     }
---     texture
-
--- renderScene entities textures = 
-
-
-
-canvasHeight : number
-canvasHeight =
-    756
 
 
 canvasWidth : number
 canvasWidth =
-    1344
+    -- 16:9 ratio
+    228
+
+
+canvasHeight : number
+canvasHeight =
+    128
+
+
+sceneScaling =
+    4
+
+
+renderSettings =
+    [ Advanced.transform [ Advanced.scale sceneScaling sceneScaling ], Advanced.imageSmoothing False ]
 
 
 sceneView : PlayingModel -> Html Msg
 sceneView model =
     let
-        maybeLocationID =
-            WorldModel.getLink playerID "location" model.world
+        room =
+            Zipper.current model.rooms
+
+        roomActors_ =
+            roomActors room.id model.actors
+
+        -- maybeActorAtlas =
+        --     Dict.get World.itemsAtlas model.textures
     in
     Canvas.toHtmlWith
-        { width = canvasWidth
-        , height = canvasHeight
+        { width = canvasWidth * sceneScaling
+        , height = canvasHeight * sceneScaling
         , textures = World.textures TextureLoaded
         }
-        [ A.class "location__artwork" ]
-        [ renderLocation maybeLocationID model.textures ]
-
-
-renderLabel : String -> Renderable
-renderLabel text =
-    Canvas.text
-        [ Text.font { size = 12, family = "sans-serif" }
-        , Canvas.Settings.fill Color.white
+        [ A.class "room__canvas", Mouse.onClick MouseClicked ]
+        [ Canvas.group renderSettings
+            (Room.render room model.textures :: renderActors model.lastFrameTime roomActors_ model.textures)
         ]
-        ( 8, canvasHeight - 12 )
-        text
+
+
+roomActors : RoomId -> Dict ActorId Actor -> List Actor
+roomActors roomId actors =
+    Dict.filter
+        (\_ actor ->
+            case actor.roomId of
+                Just id ->
+                    id == roomId
+
+                Nothing ->
+                    False
+        )
+        actors
+        |> Dict.values
+
+
+{-| Render and sort actors using pivot position - the greater the Y the closest to camera they will appear.
+-}
+renderActors : Posix -> List Actor -> Dict String Texture -> List Renderable
+renderActors time actors textures =
+    actors
+        |> List.filterMap
+            (\actor ->
+                if actor.visible then
+                    let
+                        p =
+                            Actor.resolvePivot actor
+                    in
+                    Just ( p.y, Actor.render time actor textures )
+
+                else
+                    Nothing
+            )
+        |> List.sortBy (\( y, _ ) -> y)
+        |> List.map Tuple.second
 
 
 verbs =
-    [ ( Walk, "walk.png", "Walk To" )
-    , ( Look, "look.png", "Look At" )
-    , ( Use, "use.png", "Use/Grab" )
-    , ( Talk, "talk.png", "Talk To" )
+    [ ( WalkTo, "walk.png", "Walk To" )
+    , ( LookAt, "look.png", "Look At" )
+    , ( Use, "use.png", "Use/Pick Up" )
+    , ( Open, "use.png", "Open" )
+    , ( Close, "use.png", "Close" )
+    , ( TalkTo, "talk.png", "Talk To" )
     ]
 
 
-stripView verb inventory =
+stripView verb =
     H.div
         [ A.class "strip"
         ]
         (List.concat
             [ verbsView verb
-            , inventoryView inventory
+
+            -- , inventoryView inventory
             ]
         )
 
@@ -333,36 +502,30 @@ verbsView current =
                     [ ( "strip__verb", True )
                     , ( "current", tagger == current )
                     ]
-                , onClick <| VerbClicked tagger
+                , Mouse.onClick (\_ -> VerbClicked tagger)
                 ]
                 [ H.img [ A.src ("art/ui/" ++ icon), A.width 80, A.height 80, A.alt "" ] [], H.text label ]
         )
         verbs
 
 
-inventoryView inventory =
-    List.map
-        (\( id, item ) ->
-            H.button
-                [ A.type_ "button"
-                , A.class "strip__item"
-                , E.onClick <| InteractWith id
-                ]
-                [ H.text item.name ]
-        )
-        inventory
 
-
-{-| This simply uses our name/descriptions component to show the name of the entity.
--}
-entityView : ( WorldModel.ID, GameEntity ) -> Html Msg
-entityView ( id, _ ) =
-    li [ onClick <| InteractWith id, style "cursor" "pointer" ] [ H.text id ]
+-- inventoryView inventory =
+--     List.map
+--         (\( id, item ) ->
+--             H.button
+--                 [ A.type_ "button"
+--                 , A.class "strip__item"
+--                 , E.onClick <| InteractWith id
+--                 ]
+--                 [ H.text item.name ]
+--         )
+--         inventory
 
 
 subscriptions : Model -> Sub Msg
 subscriptions _ =
-    Sub.none
+    E.onAnimationFrame AnimationFrame
 
 
 main : Program () Model Msg

@@ -1,36 +1,52 @@
 {"frames": [
 
 {
-	"filename": "torch/torch-0.png",
-	"frame": {"x":0,"y":0,"w":80,"h":80},
+	"filename": "Items/Bear/default.png",
+	"frame": {"x":0,"y":0,"w":27,"h":20},
 	"rotated": false,
 	"trimmed": false,
-	"spriteSourceSize": {"x":0,"y":0,"w":80,"h":80},
-	"sourceSize": {"w":80,"h":80}
+	"spriteSourceSize": {"x":0,"y":0,"w":27,"h":20},
+	"sourceSize": {"w":27,"h":20}
 },
 {
-	"filename": "torch/torch-1.png",
-	"frame": {"x":80,"y":0,"w":80,"h":80},
+	"filename": "Items/Clock/default.png",
+	"frame": {"x":27,"y":0,"w":17,"h":18},
 	"rotated": false,
 	"trimmed": false,
-	"spriteSourceSize": {"x":0,"y":0,"w":80,"h":80},
-	"sourceSize": {"w":80,"h":80}
+	"spriteSourceSize": {"x":0,"y":0,"w":17,"h":18},
+	"sourceSize": {"w":17,"h":18}
 },
 {
-	"filename": "torch/torch-2.png",
-	"frame": {"x":160,"y":0,"w":80,"h":80},
+	"filename": "Items/Door/Closed/0.png",
+	"frame": {"x":0,"y":20,"w":38,"h":72},
 	"rotated": false,
 	"trimmed": false,
-	"spriteSourceSize": {"x":0,"y":0,"w":80,"h":80},
-	"sourceSize": {"w":80,"h":80}
+	"spriteSourceSize": {"x":0,"y":0,"w":38,"h":72},
+	"sourceSize": {"w":38,"h":72}
+},
+{
+	"filename": "Items/Door/Open/0.png",
+	"frame": {"x":0,"y":92,"w":38,"h":72},
+	"rotated": false,
+	"trimmed": false,
+	"spriteSourceSize": {"x":0,"y":0,"w":38,"h":72},
+	"sourceSize": {"w":38,"h":72}
+},
+{
+	"filename": "Items/Note/default.png",
+	"frame": {"x":0,"y":164,"w":32,"h":20},
+	"rotated": false,
+	"trimmed": false,
+	"spriteSourceSize": {"x":0,"y":0,"w":32,"h":20},
+	"sourceSize": {"w":32,"h":20}
 }],
 "meta": {
 	"app": "https://www.codeandweb.com/texturepacker",
 	"version": "1.0",
 	"image": "items.png",
 	"format": "RGBA8888",
-	"size": {"w":240,"h":80},
+	"size": {"w":44,"h":184},
 	"scale": "1",
-	"smartupdate": "$TexturePacker:SmartUpdate:5a3ef5e61f2a727f4937be1e1e12d6c5:725e12d65ec4c04edf99118fbe687e7b:110e074689c9edd2c54833ce2e4d9270$"
+	"smartupdate": "$TexturePacker:SmartUpdate:3589ed41209254376a60b53cf762d61c:f99c4832eb8c756649c6dbca6b641685:110e074689c9edd2c54833ce2e4d9270$"
 }
 }

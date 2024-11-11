@@ -6,7 +6,7 @@ import AltMath.Vector2.Extra as Vector2
 import Browser
 import Browser.Events as E
 import Canvas exposing (..)
-import Canvas.Settings exposing (..)
+import Canvas.Settings as Setting exposing (..)
 import Canvas.Settings.Advanced as Advanced
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
@@ -472,13 +472,13 @@ renderSettings =
     [ Advanced.transform [ Advanced.scale sceneScaling sceneScaling ], Advanced.imageSmoothing False ]
 
 
-sceneView : { a | rooms : Zipper Room, actors : Dict ActorId Actor, textures : Dict String Texture, lastFrameTime : Posix } -> Html Msg
+sceneView : PlayingModel -> Html Msg
 sceneView model =
     let
         room =
             Zipper.current model.rooms
 
-        roomActors_ =
+        actors =
             roomActors room.id model.actors
     in
     Canvas.toHtmlWith
@@ -488,7 +488,15 @@ sceneView model =
         }
         [ A.class "room__canvas", Mouse.onClick MouseClicked ]
         [ Canvas.group renderSettings
-            (Room.render room model.textures :: renderActors model.lastFrameTime roomActors_ model.textures)
+            (Room.render room model.textures
+                :: renderActors model.lastFrameTime actors model.textures
+                :: (if model.editing then
+                        [ renderGeometry actors ]
+
+                    else
+                        []
+                   )
+            )
         ]
 
 
@@ -509,7 +517,7 @@ roomActors roomId actors =
 
 {-| Sort actors using pivot Y position - the greater the Y the closest to camera they will appear.
 -}
-renderActors : Posix -> List Actor -> Dict String Texture -> List Renderable
+renderActors : Posix -> List Actor -> Dict String Texture -> Renderable
 renderActors time actors textures =
     actors
         |> List.filterMap
@@ -526,6 +534,21 @@ renderActors time actors textures =
             )
         |> List.sortBy (\( y, _ ) -> y)
         |> List.map Tuple.second
+        |> Canvas.group []
+
+
+renderGeometry : List Actor -> Renderable
+renderGeometry actors =
+    actors
+        |> List.map
+            (\actor ->
+                let
+                    rect =
+                        Actor.resolveHitBox actor
+                in
+                Canvas.rect (Vector2.toPoint rect.position) rect.width rect.height
+            )
+        |> Canvas.shapes [ Setting.stroke Color.red ]
 
 
 verbs =

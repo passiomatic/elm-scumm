@@ -22,7 +22,7 @@ module Actor exposing
     , removeFromRoom
     , removeTag
     , render
-      --, resolveHitBox
+    , resolveHitBox
     , resolvePivot
       -- , setSprite
     , runVerb

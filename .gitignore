@@ -78,3 +78,8 @@ repl-temp-*
 node_modules/
 dist/
 .parcel-cache/
+
+# Game dirs
+Assets/
+twp-data/
+Notes/

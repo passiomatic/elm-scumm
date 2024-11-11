@@ -18,20 +18,20 @@ import Set exposing (Set)
 
 
 type alias InspectorModel =
-    { currentActorID : Maybe ActorId
+    { currentActorId : Maybe ActorId
     , lastRunVerb : Maybe ( Verb, List WorldChange )
     }
 
 
 initModel =
-    { currentActorID = Nothing
+    { currentActorId = Nothing
     , lastRunVerb = Nothing
     }
 
 
 setActor : Actor -> InspectorModel -> InspectorModel
 setActor actor model =
-    { model | currentActorID = Just actor.id }
+    { model | currentActorId = Just actor.id }
 
 
 setLastVerb : Verb -> List WorldChange -> InspectorModel -> InspectorModel
@@ -64,7 +64,7 @@ view { actors, rooms, inspector, editing } tagger =
                 ]
             )
         , H.div [ A.class "inspector__body" ]
-            [ case inspector.currentActorID of
+            [ case inspector.currentActorId of
                 Just actorId ->
                     let
                         actor =

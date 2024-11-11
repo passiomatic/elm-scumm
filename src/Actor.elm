@@ -24,7 +24,7 @@ module Actor exposing
     , render
     , resolveHitBox
     , resolvePivot
-      -- , setSprite
+    , resolveUsePosition
     , runVerb
     , say
     , setAtlas
@@ -133,7 +133,6 @@ type ActorScript
 
 setPosition : Vec2 -> Actor -> Actor
 setPosition position actor =
-    -- @@TODO Use real usePosition
     { actor | position = position, usePosition = position }
 
 
@@ -208,6 +207,10 @@ resolvePivot actor =
             actor.pivot
     in
     vec2 (actor.position.x + p.x) (actor.position.y + p.y)
+
+
+resolveUsePosition =
+    resolvePivot
 
 
 placeIntoRoom : Vec2 -> Direction -> RoomId -> Actor -> Actor

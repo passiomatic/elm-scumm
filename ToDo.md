@@ -5,3 +5,4 @@
 √ Honor Actor.visible 
 * Do not use Separate Actor.direction with usePosition - create another direction for that purpose
 * Is Actor.zOrder really needed? 
+* Add a type Side = Left | Right ? 

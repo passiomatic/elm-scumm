@@ -2,6 +2,7 @@ module Inspector exposing (InspectorModel, initModel, setActor, setLastVerb, vie
 
 import Actor exposing (Actor, Tags, Verb, WorldChange(..))
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
+import AltMath.Vector2.Extra as Vector2
 import Debug exposing (toString)
 import Dict exposing (Dict)
 import Direction exposing (Direction)
@@ -10,9 +11,9 @@ import Geometry exposing (Rect)
 import Html as H exposing (Html)
 import Html.Attributes as A exposing (..)
 import List.Zipper as Zipper exposing (Zipper)
+import Phosphor
 import Room exposing (Room)
 import Set exposing (Set)
-import AltMath.Vector2.Extra as Vector2
 
 
 type alias InspectorModel =
@@ -37,10 +38,22 @@ setLastVerb verb changes model =
     { model | lastRunVerb = Just ( verb, changes ) }
 
 
+playIcon =
+    Phosphor.play Phosphor.Regular
+        |> Phosphor.toHtml []
+
+
+pauseIcon =
+    Phosphor.pause Phosphor.Regular
+        |> Phosphor.toHtml []
+
+
 view : { a | actors : Dict ActorId Actor, rooms : Zipper Room, inspector : InspectorModel } -> Html msg
 view { actors, rooms, inspector } =
     H.div [ A.class "inspector" ]
-        [ case inspector.currentActorID of
+        [ H.section [ A.class "section__mode" ]
+            [ H.button [ A.type_ "button", A.class "btn" ] [ playIcon ] ]
+        , case inspector.currentActorID of
             Just actorId ->
                 let
                     actor =
@@ -174,6 +187,7 @@ tagsView tags =
 vec2View : Vec2 -> Html msg
 vec2View v =
     H.text <| Vector2.toString v
+
 
 rectView : Rect -> Html msg
 rectView { position, width, height } =

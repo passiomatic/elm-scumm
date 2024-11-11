@@ -41,8 +41,20 @@ type alias PlayingModel =
     }
 
 
+type alias EditingModel =
+    { verb : Verb
+    , rooms : Zipper Room
+    , actors : Dict ActorId Actor
+    , textures : Dict String Texture
+    , lastFrameTime : Posix
+    , debug : Bool
+    , inspector : InspectorModel
+    }
+
+
 type Model
     = Loading
+    | Editing EditingModel
     | Playing PlayingModel
 
 
@@ -80,7 +92,54 @@ update msg model =
             in
             ( Playing newModel, newMsg )
 
+        Editing model_ ->
+            let
+                ( newModel, newMsg ) =
+                    editingUpdate msg model_
+            in
+            ( Editing newModel, newMsg )
+
         Loading ->
+            ( model, Cmd.none )
+
+
+editingUpdate : Msg -> EditingModel -> ( EditingModel, Cmd Msg )
+editingUpdate msg model =
+    case msg of
+        -- AnimationFrame time ->
+        --     let
+        --         dt =
+        --             toFloat (Time.posixToMillis time - Time.posixToMillis model.lastFrameTime) / 1000
+        --         newModel =
+        --             applyChanges dt model
+        --     in
+        --     ( { newModel | lastFrameTime = time }
+        --     , Cmd.none
+        --     )
+        MouseClicked event ->
+            let
+                room =
+                    Zipper.current model.rooms
+
+                roomActors_ =
+                    roomActors room.id model.actors
+
+                roomPoint =
+                    Tuple.mapBoth (\x -> x / sceneScaling) (\y -> y / sceneScaling) event.offsetPos
+            in
+            -- Select actor on inspector
+            case Actor.findAt roomPoint roomActors_ of
+                target :: _ ->
+                    ( { model | inspector = Inspector.setActor target model.inspector }
+                    , Cmd.none
+                    )
+
+                [] ->
+                    ( model
+                    , Cmd.none
+                    )
+
+        _ ->
             ( model, Cmd.none )
 
 
@@ -372,13 +431,13 @@ view model =
         Playing model_ ->
             playingView model_
 
+        Editing model_ ->
+            editingView model_
+
         Loading ->
             H.div [] [ H.text "Loading..." ]
 
 
-{-| You can build your view how ever you want, querying the world model as needed.
-Here we just build a very simple example.
--}
 playingView : PlayingModel -> Html Msg
 playingView model =
     H.main_ [ A.class "" ]
@@ -388,6 +447,20 @@ playingView model =
                 ]
             , sceneView model
             , stripView model.verb
+            ]
+        , Inspector.view model
+        ]
+
+
+editingView : EditingModel -> Html Msg
+editingView model =
+    H.main_ [ A.class "" ]
+        [ H.div [ A.class "room" ]
+            [ H.div [ A.class "say-line" ]
+                [ H.text ""
+                ]
+            , sceneView model
+            -- , stripView model.verb
             ]
         , Inspector.view model
         ]
@@ -412,7 +485,7 @@ renderSettings =
     [ Advanced.transform [ Advanced.scale sceneScaling sceneScaling ], Advanced.imageSmoothing False ]
 
 
-sceneView : PlayingModel -> Html Msg
+sceneView : { a | rooms : Zipper Room, actors : Dict ActorId Actor, textures : Dict String Texture, lastFrameTime : Posix } -> Html Msg
 sceneView model =
     let
         room =
@@ -420,9 +493,6 @@ sceneView model =
 
         roomActors_ =
             roomActors room.id model.actors
-
-        -- maybeActorAtlas =
-        --     Dict.get World.itemsAtlas model.textures
     in
     Canvas.toHtmlWith
         { width = canvasWidth * sceneScaling

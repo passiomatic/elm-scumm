@@ -56,6 +56,7 @@ import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
 import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
+import Codec exposing (Codec, Error, Value)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
@@ -399,7 +400,7 @@ type Verb
     = WalkTo
     | LookAt
     | Use
-    | UseWith ActorId
+      -- | UseWith ActorId
     | TalkTo
     | PickUp
     | Open
@@ -418,9 +419,8 @@ verbLabel verb =
         Use ->
             "Use"
 
-        UseWith _ ->
-            "Use with"
-
+        -- UseWith _ ->
+        --     "Use with"
         TalkTo ->
             "Talk to"
 
@@ -481,13 +481,12 @@ runVerb verb room actor model =
         Use ->
             scripts.use actor context
 
-        UseWith otherId ->
-            let
-                other =
-                    get otherId model.actors
-            in
-            scripts.useWith actor other context
-
+        -- UseWith otherId ->
+        --     let
+        --         other =
+        --             get otherId model.actors
+        --     in
+        --     scripts.useWith actor other context
         TalkTo ->
             scripts.talkTo actor context
 
@@ -631,3 +630,50 @@ moveTo dt direction actor =
     { actor
         | position = Vector2.add actor.position (Vector2.scale dt v)
     }
+
+
+
+-- CODEC
+
+
+codec : Codec ActorSaveGame
+codec =
+    Codec.object ActorSaveGame
+        |> Codec.field "id" .id Codec.string
+        |> Codec.field "name" .name Codec.string
+        |> Codec.field "position" .position Vector2.codec
+        |> Codec.field "pivot" .pivot Vector2.codec
+        |> Codec.field "direction" .direction Direction.codec
+        |> Codec.field "description" .description Codec.string
+        |> Codec.field "tags" .tags (Codec.set Codec.string)
+        |> Codec.field "links" .links (Codec.dict Codec.string)
+        |> Codec.field "stats" .stats (Codec.dict Codec.int)
+        |> Codec.field "hitBox" .hitBox rectCodec
+        |> Codec.field "usePosition" .usePosition Vector2.codec
+        --|> Codec.field "useDirection" .useDirection Direction.codec
+        |> Codec.field "visible" .visible Codec.bool
+        |> Codec.field "defaultVerb" .defaultVerb verbCodec
+        |> Codec.field "roomId" .roomId (Codec.maybe Codec.string)
+        |> Codec.buildObject
+
+
+verbCodec : Codec Verb
+verbCodec =
+    Codec.enum Codec.string
+        [ ( "WalkTo", WalkTo )
+        , ( "LookAt", LookAt )
+        , ( "Use", Use )
+        , ( "TalkTo", TalkTo )
+        , ( "PickUp", PickUp )
+        , ( "Open", Open )
+        , ( "Close", Close )
+        ]
+
+
+rectCodec : Codec Rect
+rectCodec =
+    Codec.object Rect
+        |> Codec.field "position" .position Vector2.codec
+        |> Codec.field "width" .width Codec.float
+        |> Codec.field "height" .height Codec.float
+        |> Codec.buildObject

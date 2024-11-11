@@ -1,7 +1,7 @@
-module Direction exposing (Direction(..), name, opposite, toInt)
+module Direction exposing (Direction(..), name, opposite, toInt, codec)
 
 -- import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
-
+import Codec exposing (Codec, Error, Value)
 
 type Direction
     = North
@@ -56,3 +56,13 @@ opposite direction =
 
         West ->
             East
+
+codec : Codec Direction
+codec =
+    Codec.enum Codec.string
+        [ ( "North", North )
+        , ( "East", East )
+        , ( "South", South )
+        , ( "West", West )
+        ]
+

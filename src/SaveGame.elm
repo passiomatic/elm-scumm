@@ -60,17 +60,39 @@ fromActor id actor =
     , roomId = actor.roomId
     }
 
--- toActor : ActorSaveGame-> Actor -> Actor 
--- toActor s a = 
+
+toActor : ActorId -> ActorSaveGame -> Actor -> Actor
+toActor id s a =
+    { id = id
+    , name = s.name
+    , position = s.position
+    , zOrder = 1
+    , pivot = s.pivot
+    , direction = s.direction
+    , description = s.description
+    , hitBox = s.hitBox
+    , usePosition = s.usePosition
+    , useDirection = East
+    , tags = s.tags
+    , stats = s.stats
+    , links = s.links
+    , visible = s.visible
+    , defaultVerb = s.defaultVerb
+    , roomId = s.roomId
+    , atlasUrl = a.atlasUrl
+    , sprites = a.sprites
+    , scripts = a.scripts
+    }
 
 
 restore : { a | actors : Dict ActorId Actor } -> SaveGame -> { a | actors : Dict ActorId Actor }
 restore model saveGame =
     let
+        -- TODO restore roomId 
         newActors =
             Dict.merge
                 (\id _ accum -> accum)
-                (\id s a accum -> accum)
+                (\id s a accum -> Dict.insert id (toActor id s a) accum)
                 (\id _ accum -> accum)
                 saveGame.actors
                 model.actors

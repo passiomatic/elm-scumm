@@ -44,7 +44,7 @@ module Actor exposing
     , setUsePosition
     , setUseScript
     , stat
-    , verbLabel
+    , verbLabel, ActorDef
     )
 
 {-| Actor type and helpers.
@@ -112,6 +112,14 @@ type ActorScript
         , open : Actor -> VerbContext -> List WorldChange
         , close : Actor -> VerbContext -> List WorldChange
         }
+
+
+type alias ActorDef =
+    { id : ActorId
+    , atlasUrl : String
+    , sprites : Zipper ( Int, Sprite )
+    , scripts : ActorScript
+    }
 
 
 setPosition : Vec2 -> Actor -> Actor

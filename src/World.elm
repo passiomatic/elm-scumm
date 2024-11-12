@@ -13,6 +13,7 @@ import List.Zipper as Zipper exposing (Zipper)
 import Room exposing (Room)
 import Scripts.CaveEntrance as CaveEntrance
 import Sprite exposing (Sprite(..))
+import Actor exposing (heroId)
 
 
 
@@ -101,6 +102,13 @@ actors =
           )
         ]
 
+
+heroDef = 
+    { id = heroId
+    , atlasUrl = Hero.url
+    , sprites = Hero.heroSprites
+    , scripts = Actor.defaultScripts
+    }
 
 
 -- ROOMS

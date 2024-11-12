@@ -64,8 +64,7 @@ render room textures =
         Just texture ->
             Canvas.group []
                 [ Canvas.texture [] ( 0, 0 ) texture
-
-                -- , renderLabel room.id
+                , renderLabel room.id
                 ]
 
         Nothing ->
@@ -78,10 +77,10 @@ render room textures =
 renderLabel : String -> Renderable
 renderLabel text =
     Canvas.text
-        [ Text.font { size = 12, family = "sans-serif" }
+        [ Text.font { size = 8, family = "system-ui" }
         , Settings.fill Color.white
         ]
-        ( 8, canvasHeight - 12 )
+        ( 8, canvasHeight - 4 )
         text
 
 

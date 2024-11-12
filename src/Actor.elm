@@ -535,7 +535,7 @@ render time actor textures =
             in
             -- Display a fallback purple block when missing texture
             Canvas.group []
-                [ Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect position 20 20 ]
+                [ Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect position actor.hitBox.width actor.hitBox.height ]
                 , renderLabel actor.id position
                 ]
 
@@ -543,10 +543,10 @@ render time actor textures =
 renderLabel : String -> Point -> Renderable
 renderLabel text ( x, y ) =
     Canvas.text
-        [ Text.font { size = 12, family = "sans-serif" }
+        [ Text.font { size = 8, family = "system-ui" }
         , Settings.fill Color.white
         ]
-        ( x, y - 8 )
+        ( x, y - 4 )
         text
 
 

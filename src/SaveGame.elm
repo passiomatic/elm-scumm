@@ -1,4 +1,4 @@
-module SaveGame exposing (SaveGame, toString, codec)
+module SaveGame exposing (SaveGame, codec, toString)
 
 import Actor exposing (Actor, Links, Stats, Tags, Verb(..))
 import AltMath.Vector2 as Vector2 exposing (Vec2)
@@ -42,8 +42,8 @@ type alias ActorSaveGame =
     }
 
 
-makeActorSaveGame : ActorId -> Actor -> ActorSaveGame
-makeActorSaveGame id actor =
+fromActor : ActorId -> Actor -> ActorSaveGame
+fromActor id actor =
     { id = id
     , name = actor.name
     , position = actor.position
@@ -60,12 +60,30 @@ makeActorSaveGame id actor =
     , roomId = actor.roomId
     }
 
+-- toActor : ActorSaveGame-> Actor -> Actor 
+-- toActor s a = 
+
+
+restore : { a | actors : Dict ActorId Actor } -> SaveGame -> { a | actors : Dict ActorId Actor }
+restore model saveGame =
+    let
+        newActors =
+            Dict.merge
+                (\id _ accum -> accum)
+                (\id s a accum -> accum)
+                (\id _ accum -> accum)
+                saveGame.actors
+                model.actors
+                Dict.empty
+    in
+    { model | actors = newActors }
+
 
 toString : { a | rooms : Zipper Room, actors : Dict ActorId Actor } -> String
 toString model =
     let
         actors =
-            Dict.map makeActorSaveGame model.actors
+            Dict.map fromActor model.actors
 
         room =
             Zipper.current model.rooms

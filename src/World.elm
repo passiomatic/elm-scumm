@@ -6,13 +6,13 @@ import Artwork.Hero as Hero
 import Artwork.Items as Items
 import Canvas.Texture as Texture exposing (Texture)
 import Dict exposing (Dict)
+import Direction exposing (Direction(..))
 import Game exposing (ActorId, RoomId)
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
-import Room
+import Room exposing (Room)
 import Scripts.CaveEntrance as CaveEntrance
 import Sprite exposing (Sprite(..))
-import Direction exposing (Direction(..))
 
 
 
@@ -21,11 +21,22 @@ import Direction exposing (Direction(..))
 
 textures : (String -> Maybe Texture -> msg) -> List (Texture.Source msg)
 textures tagger =
-    [ Texture.loadFromImageUrl "./art/items.png" (tagger Items.atlas)
-    , Texture.loadFromImageUrl "./art/hero.png" (tagger Hero.atlas)
-    , Texture.loadFromImageUrl "./art/default.png" (tagger Sprite.defaultAtlas)
-    , Texture.loadFromImageUrl "./art/TestRoom.png" (tagger "cave-entrance")
-    ]
+    let
+        roomTextures =
+            Zipper.map (\r -> Texture.loadFromImageUrl r.artworkUrl (tagger r.artworkUrl)) rooms
+                |> Zipper.toList
+
+        actorTextures =
+            Dict.map (\_ a -> Texture.loadFromImageUrl a.atlasUrl (tagger a.atlasUrl)) actors
+                |> Dict.values
+    in
+    List.concat
+        -- Built-in
+        [ [ Texture.loadFromImageUrl Sprite.defaultTexture (tagger Sprite.defaultTexture)
+          ]
+        , actorTextures
+        , roomTextures
+        ]
 
 
 
@@ -38,19 +49,19 @@ actors =
         [ ( Actor.heroId
           , Actor.make Actor.heroId "The hero"
                 -- |> Actor.setHitBox (Rect (vec2 2 0) 30 78)
-                |> Actor.setPivot (vec2 15 78) 
-                |> Actor.setAtlas Hero.atlas
+                |> Actor.setPivot (vec2 15 78)
+                |> Actor.setAtlasUrl Hero.url
                 |> Actor.setSprites Hero.heroSprites
           )
         , ( "Bear"
           , Actor.make "Bear" "Matt the bear"
                 |> Actor.setPosition (vec2 50 100)
                 |> Actor.setHitBox (Rect (vec2 0 0) 27 20)
-                |> Actor.setPivot (vec2 13.5 20)                 
+                |> Actor.setPivot (vec2 13.5 20)
                 |> Actor.setDescription "How cute."
                 |> Actor.addTag "item"
                 |> Actor.setRoom startRoomId
-                |> Actor.setAtlas Items.atlas
+                |> Actor.setAtlasUrl Items.url
                 |> Actor.setSprites Items.bearSprites
                 |> Actor.setScripts CaveEntrance.bearScript
           )
@@ -58,11 +69,11 @@ actors =
           , Actor.make "Note" "Note"
                 |> Actor.setPosition (vec2 90 100)
                 |> Actor.setHitBox (Rect (vec2 0 0) 32 20)
-                |> Actor.setPivot (vec2 16 10)     
+                |> Actor.setPivot (vec2 16 10)
                 |> Actor.setDescription "Dear diary..."
                 |> Actor.addTag "item"
                 |> Actor.setRoom startRoomId
-                |> Actor.setAtlas Items.atlas
+                |> Actor.setAtlasUrl Items.url
                 |> Actor.setSprites Items.noteSprites
           )
         , ( "WallClock"
@@ -73,9 +84,9 @@ actors =
                 |> Actor.setHitBox (Rect (vec2 0 0) 17 18)
                 |> Actor.setDescription "It's the 1.56 pm"
                 |> Actor.setRoom startRoomId
-                |> Actor.setAtlas Items.atlas
+                |> Actor.setAtlasUrl Items.url
                 |> Actor.setSprites Items.clockSprite
-          )        
+          )
         , ( "Door"
           , Actor.make "Door" "Door"
                 |> Actor.setPosition (vec2 132 5)
@@ -84,11 +95,10 @@ actors =
                 |> Actor.setHitBox (Rect (vec2 0 0) 38 72)
                 |> Actor.setDescription "It's a door"
                 |> Actor.setRoom startRoomId
-                |> Actor.setAtlas Items.atlas
+                |> Actor.setAtlasUrl Items.url
                 |> Actor.setSprites Items.doorSprites
                 |> Actor.setScripts CaveEntrance.doorScript
-
-          )               
+          )
         ]
 
 
@@ -97,16 +107,13 @@ actors =
 
 
 startRoomId =
-    "cave-entrance"
+    "TestRoom"
+
+
+testRoom =
+    Room.make startRoomId
+        |> Room.setArtworkUrl "./art/TestRoom.png"
 
 
 rooms =
-    Zipper.singleton (Room.make startRoomId)
-
-
-
--- Dict.fromList
---     [ ( "cave-entrance"
---       , Room.make startRoomId
---       )
---     ]
+    Zipper.singleton testRoom

@@ -6,8 +6,8 @@ import List.Zipper as Zipper exposing (Zipper)
 import Sprite exposing (Sprite(..))
 
 
-atlas =
-    "items"
+url =
+    "./art/items.png"
 
 
 bearSprites =

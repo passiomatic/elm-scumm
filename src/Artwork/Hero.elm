@@ -6,8 +6,8 @@ import List.Zipper as Zipper exposing (Zipper)
 import Sprite exposing (Sprite(..), walkIndex)
 
 
-atlas =
-    "hero"
+url =
+    "./art/hero.png"
 
 
 heroSprites : Zipper ( Int, Sprite )
@@ -22,6 +22,7 @@ heroSprites =
         , ( walkIndex + 3, heroWalkSouth )
         , ( walkIndex + 4, heroWalkEast )
         ]
+
 
 
 -- WALK

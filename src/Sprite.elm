@@ -1,4 +1,4 @@
-module Sprite exposing (Animation, Frame, Sprite(..), default, defaultAtlas, render, walkIndex)
+module Sprite exposing (Animation, Frame, Sprite(..), default, defaultAtlas, render, walkIndex, defaultTexture)
 
 {-| Game sprites.
 -}

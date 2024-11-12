@@ -499,6 +499,13 @@ renderSettings =
     [ Advanced.transform [ Advanced.scale sceneScaling sceneScaling ], Advanced.imageSmoothing False ]
 
 
+canvasOptions =
+    { width = canvasWidth * sceneScaling
+    , height = canvasHeight * sceneScaling
+    , textures = World.textures TextureLoaded
+    }
+
+
 sceneView : PlayingModel -> Html Msg
 sceneView model =
     let
@@ -509,10 +516,7 @@ sceneView model =
             roomActors room.id model.actors
     in
     Canvas.toHtmlWith
-        { width = canvasWidth * sceneScaling
-        , height = canvasHeight * sceneScaling
-        , textures = World.textures TextureLoaded
-        }
+        canvasOptions
         [ A.class "room__canvas", Mouse.onClick MouseClicked ]
         [ Canvas.group renderSettings
             (Room.render room model.textures

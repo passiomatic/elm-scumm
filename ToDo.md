@@ -5,4 +5,4 @@
 * Make usePosition relative to Actor.position
 * Do not use Separate Actor.direction with usePosition - create another direction for that purpose
 * Is Actor.zOrder really needed? 
-* Add a type Side = Left | Right ? 
+√ Actor.atlas shoudl really be  Actor.atlasUrl and use the URL as id 

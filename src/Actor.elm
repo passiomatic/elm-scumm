@@ -27,7 +27,7 @@ module Actor exposing
     , resolveUsePosition
     , runVerb
     , say
-    , setAtlas
+    , setAtlasUrl
     , setCloseScript
     , setDescription
     , setDirection
@@ -95,7 +95,7 @@ type alias Actor =
     , visible : Bool
     , defaultVerb : Verb
     , roomId : Maybe RoomId
-    , atlas : String
+    , atlasUrl : String
     , sprites : Zipper ( Int, Sprite )
     , scripts : ActorScript
     }
@@ -154,9 +154,9 @@ setSprites sprites actor =
     { actor | sprites = sprites }
 
 
-setAtlas : String -> Actor -> Actor
-setAtlas atlas actor =
-    { actor | atlas = atlas }
+setAtlasUrl : String -> Actor -> Actor
+setAtlasUrl url actor =
+    { actor | atlasUrl = url }
 
 
 setScripts : ActorScript -> Actor -> Actor
@@ -232,7 +232,7 @@ make id name =
     , visible = True
     , defaultVerb = LookAt
     , roomId = Nothing
-    , atlas = Sprite.defaultAtlas
+    , atlasUrl = Sprite.defaultAtlas
     , sprites = Sprite.default
     , scripts = defaultScripts
     }
@@ -522,7 +522,7 @@ render time actor textures =
             Zipper.current actor.sprites
 
         maybeTexture =
-            Dict.get actor.atlas textures
+            Dict.get actor.atlasUrl textures
     in
     case maybeTexture of
         Just texture ->

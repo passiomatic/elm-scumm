@@ -1,4 +1,4 @@
-module Room exposing (Room, find, inventoryId, make, render)
+module Room exposing (Room, find, inventoryId, make, render, setArtworkUrl)
 
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
@@ -20,9 +20,8 @@ type alias Room =
     , left : Float
     , width : Float
     , height : Float
-
-    -- , tags : Tags
     , walkZone : List Point
+    , artworkUrl : String
 
     --, onEnter : ActorId -> WorldModel -> WorldModel
     --, onExit : ActorId -> WorldModel -> WorldModel
@@ -37,10 +36,16 @@ make id =
     , width = 0
     , height = 0
     , walkZone = []
+    , artworkUrl = ""
 
     --, onEnter : ID -> WorldModel -> WorldModel
     --, onExit : ID -> WorldModel -> WorldModel
     }
+
+
+setArtworkUrl : String -> Room -> Room
+setArtworkUrl value room =
+    { room | artworkUrl = value }
 
 
 canvasHeight : Float
@@ -55,10 +60,11 @@ canvasWidth =
 
 render : Room -> Dict String Texture -> Renderable
 render room textures =
-    case Dict.get room.id textures of
+    case Dict.get room.artworkUrl textures of
         Just texture ->
             Canvas.group []
                 [ Canvas.texture [] ( 0, 0 ) texture
+
                 -- , renderLabel room.id
                 ]
 
@@ -79,12 +85,17 @@ renderLabel text =
         text
 
 
+
 -- find : RoomId -> Zipper Room -> Maybe Room
 -- find id rooms =
 --     Zipper.findFirst (\room -> room.id == id) rooms
 --         |> Maybe.map (\zipper -> Zipper.current zipper)
 
+
 find : RoomId -> Zipper Room -> Maybe (Zipper Room)
 find id rooms =
     Zipper.findFirst (\room -> room.id == id) rooms
-        -- |> Maybe.map (\zipper -> Zipper.current zipper)
+
+
+
+-- |> Maybe.map (\zipper -> Zipper.current zipper)

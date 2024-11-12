@@ -1,15 +1,23 @@
-module SaveGame exposing (ActorSaveGame, codec)
+module SaveGame exposing (SaveGame, toString)
 
 import Actor exposing (Actor, Links, Stats, Tags, Verb(..))
-import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
+import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec, Error, Value)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Game exposing (ActorId, RoomId)
 import Geometry exposing (Rect)
+import List.Zipper as Zipper exposing (Zipper)
+import Room exposing (Room)
 
 
+indent =
+    2
+
+
+{-| The entire game state on disk will be stored here
+-}
 type alias SaveGame =
     { actors : Dict ActorId ActorSaveGame
     , currentRoomId : String
@@ -34,8 +42,51 @@ type alias ActorSaveGame =
     }
 
 
-codec : Codec ActorSaveGame
+makeActorSaveGame id actor =
+    { id = id
+    , name = actor.name
+    , position = actor.position
+    , pivot = actor.pivot
+    , direction = actor.direction
+    , description = actor.description
+    , tags = actor.tags
+    , links = actor.links
+    , stats = actor.stats
+    , hitBox = actor.hitBox
+    , usePosition = actor.usePosition
+    , visible = actor.visible
+    , defaultVerb = actor.defaultVerb
+    , roomId = actor.roomId
+    }
+
+
+toString : { a | rooms : Zipper Room, actors : Dict ActorId Actor } -> String
+toString model =
+    let
+        actors =
+            Dict.map makeActorSaveGame model.actors
+
+        room =
+            Zipper.current model.rooms
+
+        data =
+            { actors = actors
+            , currentRoomId = room.id
+            }
+    in
+    Codec.encodeToString indent codec data
+
+
+codec : Codec SaveGame
 codec =
+    Codec.object SaveGame
+        |> Codec.field "actors" .actors (Codec.dict actorCodec)
+        |> Codec.field "currentRoomId" .currentRoomId Codec.string
+        |> Codec.buildObject
+
+
+actorCodec : Codec ActorSaveGame
+actorCodec =
     Codec.object ActorSaveGame
         |> Codec.field "id" .id Codec.string
         |> Codec.field "name" .name Codec.string

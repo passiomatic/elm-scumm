@@ -25,6 +25,7 @@ import Room exposing (Room)
 import Sprite
 import Time exposing (Posix)
 import World
+import SaveGame exposing (SaveGame)
 
 
 type alias PlayingModel =
@@ -615,7 +616,6 @@ verbsView current =
 --                 [ H.text item.name ]
 --         )
 --         inventory
-
 
 subscriptions : Model -> Sub Msg
 subscriptions _ =

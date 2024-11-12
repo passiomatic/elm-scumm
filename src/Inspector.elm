@@ -1,4 +1,4 @@
-module Inspector exposing (InspectorModel, initModel, setActor, setLastVerb, view)
+module Inspector exposing (Config, InspectorModel, initModel, setActor, setLastVerb, view)
 
 import Actor exposing (Actor, Tags, Verb, WorldChange(..))
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
@@ -15,6 +15,12 @@ import List.Zipper as Zipper exposing (Zipper)
 import Phosphor
 import Room exposing (Room)
 import Set exposing (Set)
+
+
+type alias Config msg =
+    { toggle : msg
+    , download : msg
+    }
 
 
 type alias InspectorModel =
@@ -49,18 +55,23 @@ pauseIcon =
         |> Phosphor.toHtml []
 
 
-view : { a | actors : Dict ActorId Actor, rooms : Zipper Room, inspector : InspectorModel, editing : Bool } -> msg -> Html msg
-view { actors, rooms, inspector, editing } tagger =
+downloadIcon =
+    Phosphor.fileArrowDown Phosphor.Regular
+        |> Phosphor.toHtml []
+
+
+view : { a | actors : Dict ActorId Actor, rooms : Zipper Room, inspector : InspectorModel, editing : Bool } -> Config msg -> Html msg
+view { actors, rooms, inspector, editing } config =
     H.div [ A.classList [ ( "inspector", True ), ( "inspector--editing", editing ) ] ]
         [ H.div [ A.class "inspector__header" ]
             (if editing then
                 [ H.h2 [] [ H.text "Editing" ]
-                , H.button [ A.type_ "button", A.class "btn", E.onClick tagger ] [ playIcon ]
+                , H.button [ A.type_ "button", A.class "btn", E.onClick config.toggle ] [ playIcon ]
                 ]
 
              else
                 [ H.h2 [] [ H.text "Playing" ]
-                , H.button [ A.type_ "button", A.class "btn", E.onClick tagger ] [ pauseIcon ]
+                , H.button [ A.type_ "button", A.class "btn", E.onClick config.toggle ] [ pauseIcon ]
                 ]
             )
         , H.div [ A.class "inspector__body" ]
@@ -80,12 +91,15 @@ view { actors, rooms, inspector, editing } tagger =
                         [ H.h2 [] [ H.text "Room" ]
                         , roomView (Zipper.current rooms)
                         ]
-            , case inspector.lastRunVerb of
-                Just ( verb, changes ) ->
-                    verbView verb changes
 
-                Nothing ->
-                    H.text "None yet"
+            -- , case inspector.lastRunVerb of
+            --     Just ( verb, changes ) ->
+            --         verbView verb changes
+            --     Nothing ->
+            --         H.text "None yet"
+            , H.section [ A.class "" ]
+                [ H.button [ A.type_ "button", A.class "btn", E.onClick config.download ] [ downloadIcon ]
+                ]
             ]
         ]
 

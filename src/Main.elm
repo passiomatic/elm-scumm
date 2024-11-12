@@ -12,6 +12,7 @@ import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
+import File.Download as Download
 import Game exposing (ActorId, RoomId)
 import Geometry exposing (Rect)
 import Html as H exposing (..)
@@ -22,10 +23,10 @@ import Inspector exposing (InspectorModel)
 import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
 import Room exposing (Room)
+import SaveGame exposing (SaveGame)
 import Sprite
 import Time exposing (Posix)
 import World
-import SaveGame exposing (SaveGame)
 
 
 type alias PlayingModel =
@@ -44,7 +45,6 @@ type alias PlayingModel =
 
 type Model
     = Loading
-      -- | Editing PlayingModel
     | Playing PlayingModel
 
 
@@ -69,6 +69,7 @@ init debug =
 type Msg
     = VerbClicked Verb
     | InspectorTogglerClicked Bool
+    | InspectorDownloadClicked
     | AnimationFrame Posix
     | TextureLoaded String (Maybe Texture)
     | MouseClicked Event
@@ -100,6 +101,11 @@ editingUpdate msg model =
             , Cmd.none
             )
 
+        InspectorDownloadClicked ->
+            ( model
+            , save (SaveGame.toString model)
+            )
+
         MouseClicked event ->
             let
                 room =
@@ -125,6 +131,11 @@ editingUpdate msg model =
 
         _ ->
             ( model, Cmd.none )
+
+
+save : String -> Cmd msg
+save json =
+    Download.string "game.json" "application/json" json
 
 
 playingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
@@ -204,6 +215,9 @@ playingUpdate msg model =
                             Debug.log ("Cannot find texture " ++ name) model.textures
             in
             ( { model | textures = newTextures }, Cmd.none )
+
+        _ ->
+            ( model, Cmd.none )
 
 
 applyChanges : Float -> PlayingModel -> PlayingModel
@@ -416,10 +430,16 @@ view model =
 
 playingView : PlayingModel -> Html Msg
 playingView model =
+    let
+        config =
+            { toggle = InspectorTogglerClicked True
+            , download = InspectorDownloadClicked
+            }
+    in
     H.main_ []
         (consIf
             model.debug
-            (Inspector.view model (InspectorTogglerClicked True))
+            (Inspector.view model config)
             [ H.div [ A.class "room" ]
                 [ H.div [ A.class "say-line" ]
                     [ H.text model.dialogue
@@ -433,8 +453,14 @@ playingView model =
 
 editingView : PlayingModel -> Html Msg
 editingView model =
+    let
+        config =
+            { toggle = InspectorTogglerClicked False
+            , download = InspectorDownloadClicked
+            }
+    in
     H.main_ []
-        [ Inspector.view model (InspectorTogglerClicked False)
+        [ Inspector.view model config
         , H.div [ A.class "room" ]
             [ H.div [ A.class "say-line" ]
                 [ H.text "..."
@@ -616,6 +642,7 @@ verbsView current =
 --                 [ H.text item.name ]
 --         )
 --         inventory
+
 
 subscriptions : Model -> Sub Msg
 subscriptions _ =

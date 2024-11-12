@@ -42,6 +42,7 @@ type alias ActorSaveGame =
     }
 
 
+makeActorSaveGame : ActorId -> Actor -> ActorSaveGame
 makeActorSaveGame id actor =
     { id = id
     , name = actor.name

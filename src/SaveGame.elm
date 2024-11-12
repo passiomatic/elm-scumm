@@ -1,4 +1,4 @@
-module SaveGame exposing (SaveGame, toString)
+module SaveGame exposing (SaveGame, toString, codec)
 
 import Actor exposing (Actor, Links, Stats, Tags, Verb(..))
 import AltMath.Vector2 as Vector2 exposing (Vec2)

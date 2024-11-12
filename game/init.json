@@ -1,0 +1,169 @@
+{
+  "actors": {
+    "Bear": {
+      "id": "Bear",
+      "name": "Matt the bear",
+      "position": {
+        "x": 50,
+        "y": 100
+      },
+      "pivot": {
+        "x": 13.5,
+        "y": 20
+      },
+      "direction": "East",
+      "description": "How cute.",
+      "tags": [
+        "item"
+      ],
+      "links": {},
+      "stats": {},
+      "hitBox": {
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "width": 27,
+        "height": 20
+      },
+      "usePosition": {
+        "x": 50,
+        "y": 100
+      },
+      "visible": true,
+      "defaultVerb": "LookAt",
+      "roomId": "cave-entrance"
+    },
+    "Door": {
+      "id": "Door",
+      "name": "Door",
+      "position": {
+        "x": 132,
+        "y": 5
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "direction": "North",
+      "description": "It's a door",
+      "tags": [],
+      "links": {},
+      "stats": {},
+      "hitBox": {
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "width": 38,
+        "height": 72
+      },
+      "usePosition": {
+        "x": 152,
+        "y": 84
+      },
+      "visible": true,
+      "defaultVerb": "LookAt",
+      "roomId": "cave-entrance"
+    },
+    "HERO": {
+      "id": "HERO",
+      "name": "The hero",
+      "position": {
+        "x": 30,
+        "y": 20
+      },
+      "pivot": {
+        "x": 15,
+        "y": 78
+      },
+      "direction": "East",
+      "description": "",
+      "tags": [],
+      "links": {},
+      "stats": {},
+      "hitBox": {
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "width": 0,
+        "height": 0
+      },
+      "usePosition": {
+        "x": 30,
+        "y": 20
+      },
+      "visible": true,
+      "defaultVerb": "LookAt",
+      "roomId": "cave-entrance"
+    },
+    "Note": {
+      "id": "Note",
+      "name": "Note",
+      "position": {
+        "x": 90,
+        "y": 100
+      },
+      "pivot": {
+        "x": 16,
+        "y": 10
+      },
+      "direction": "East",
+      "description": "Dear diary...",
+      "tags": [
+        "item"
+      ],
+      "links": {},
+      "stats": {},
+      "hitBox": {
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "width": 32,
+        "height": 20
+      },
+      "usePosition": {
+        "x": 90,
+        "y": 100
+      },
+      "visible": true,
+      "defaultVerb": "LookAt",
+      "roomId": "cave-entrance"
+    },
+    "WallClock": {
+      "id": "WallClock",
+      "name": "Wall clock",
+      "position": {
+        "x": 90,
+        "y": 8
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "direction": "North",
+      "description": "It's the 1.56 pm",
+      "tags": [],
+      "links": {},
+      "stats": {},
+      "hitBox": {
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "width": 17,
+        "height": 18
+      },
+      "usePosition": {
+        "x": 98,
+        "y": 93
+      },
+      "visible": true,
+      "defaultVerb": "LookAt",
+      "roomId": "cave-entrance"
+    }
+  },
+  "currentRoomId": "cave-entrance"
+}

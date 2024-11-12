@@ -27,7 +27,7 @@ import SaveGame exposing (SaveGame)
 import Sprite
 import Time exposing (Posix)
 import World
-
+import Codec
 
 type alias PlayingModel =
     { dialogue : String
@@ -47,6 +47,17 @@ type Model
     = Loading
     | Playing PlayingModel
 
+url : String
+url =
+    "./game/init.json"
+
+
+getInitData : Cmd Msg
+getInitData =
+    Http.get
+        { url = url
+        , expect = Http.expectJson InitDataReceived (Codec.decoder SaveGame.codec )
+        }
 
 init : Bool -> ( Model, Cmd Msg )
 init debug =
@@ -73,6 +84,7 @@ type Msg
     | AnimationFrame Posix
     | TextureLoaded String (Maybe Texture)
     | MouseClicked Event
+    | InitDataReceived (Result Http.Error SaveGame)
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
@@ -141,6 +153,10 @@ save json =
 playingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
 playingUpdate msg model =
     case msg of
+
+        -- InitDataReceived (Ok data) ->
+        --     ( { model | actors = data.actors }, Cmd.none )
+
         InspectorTogglerClicked editing ->
             ( { model | editing = editing }
             , Cmd.none

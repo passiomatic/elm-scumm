@@ -101,24 +101,6 @@ type alias Actor =
     }
 
 
-type alias ActorSaveGame =
-    { id : ActorId
-    , name : String
-    , position : Vec2
-    , pivot : Vec2
-    , direction : Direction
-    , description : String
-    , tags : Tags
-    , links : Links
-    , stats : Stats
-    , hitBox : Rect
-    , usePosition : Vec2
-    , visible : Bool
-    , defaultVerb : Verb
-    , roomId : Maybe RoomId
-    }
-
-
 type ActorScript
     = ActorScript
         { walkTo : Actor -> VerbContext -> List WorldChange
@@ -630,50 +612,3 @@ moveTo dt direction actor =
     { actor
         | position = Vector2.add actor.position (Vector2.scale dt v)
     }
-
-
-
--- CODEC
-
-
-codec : Codec ActorSaveGame
-codec =
-    Codec.object ActorSaveGame
-        |> Codec.field "id" .id Codec.string
-        |> Codec.field "name" .name Codec.string
-        |> Codec.field "position" .position Vector2.codec
-        |> Codec.field "pivot" .pivot Vector2.codec
-        |> Codec.field "direction" .direction Direction.codec
-        |> Codec.field "description" .description Codec.string
-        |> Codec.field "tags" .tags (Codec.set Codec.string)
-        |> Codec.field "links" .links (Codec.dict Codec.string)
-        |> Codec.field "stats" .stats (Codec.dict Codec.int)
-        |> Codec.field "hitBox" .hitBox rectCodec
-        |> Codec.field "usePosition" .usePosition Vector2.codec
-        --|> Codec.field "useDirection" .useDirection Direction.codec
-        |> Codec.field "visible" .visible Codec.bool
-        |> Codec.field "defaultVerb" .defaultVerb verbCodec
-        |> Codec.field "roomId" .roomId (Codec.maybe Codec.string)
-        |> Codec.buildObject
-
-
-verbCodec : Codec Verb
-verbCodec =
-    Codec.enum Codec.string
-        [ ( "WalkTo", WalkTo )
-        , ( "LookAt", LookAt )
-        , ( "Use", Use )
-        , ( "TalkTo", TalkTo )
-        , ( "PickUp", PickUp )
-        , ( "Open", Open )
-        , ( "Close", Close )
-        ]
-
-
-rectCodec : Codec Rect
-rectCodec =
-    Codec.object Rect
-        |> Codec.field "position" .position Vector2.codec
-        |> Codec.field "width" .width Codec.float
-        |> Codec.field "height" .height Codec.float
-        |> Codec.buildObject

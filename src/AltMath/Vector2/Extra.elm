@@ -32,7 +32,7 @@ toPoint v =
 
 toString : Vec2 -> String
 toString value =
-    Round.round 2 value.x ++ ";" ++ Round.round 2 value.y
+    Round.round 1 value.x ++ ";" ++ Round.round 2 value.y
 
 
 toDirection : Vec2 -> Direction

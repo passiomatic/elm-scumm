@@ -31,6 +31,11 @@
     --color-red-dark: #a40000;
     --color-sliver-dark: #babdb6;
     --color-gray-dark: #2e3436;
+
+    --size-small: .875rem;
+    --size-xsmall: .75rem;
+
+    --invasion: Invasion, system-ui, sans-serif;
 }
 
 /* Usage in Classes */
@@ -65,7 +70,7 @@
 .text-gray-dark { color: var(--color-gray-dark); }
 
 /* Background Colors */
-.bg-yellow { background-color: var(--color-yellow); }
+/* .bg-yellow { background-color: var(--color-yellow); }
 .bg-orange { background-color: var(--color-orange); }
 .bg-brown { background-color: var(--color-brown); }
 .bg-green { background-color: var(--color-green); }
@@ -93,7 +98,25 @@
 .bg-violet-dark { background-color: var(--color-violet-dark); }
 .bg-red-dark { background-color: var(--color-red-dark); }
 .bg-sliver-dark { background-color: var(--color-sliver-dark); }
-.bg-gray-dark { background-color: var(--color-gray-dark); }
+.bg-gray-dark { background-color: var(--color-gray-dark); } */
+
+/* Helpers */
+
+.text-bold {
+    font-weight: bold;
+}
+
+.text-italic {
+    font-style: italic;
+}
+
+.text-info {
+    color: var(--color-blue);
+}
+
+.text-accent {
+    color: var(--color-red-light);
+}
 
 /* From http://pizzadude.dk */
 @font-face {
@@ -123,7 +146,7 @@ main{
     top: 1rem;
     right: 1rem;
     z-index: 10;
-    min-width: 16rem;
+    min-width: 20rem;
     background: #eee;
     border: 1px solid var(--color-gray-light);
     border-radius: .25rem;
@@ -173,22 +196,25 @@ main{
     border-radius: .25rem;
     width: 50%;
     font-variant-numeric: tabular-nums;
+    font-size: var(--size-small);
 }
 
 .inspector table tr:nth-child(even) {
     background: #fff;
 }
 
-.inspector section.section__verb {
+.inspector section.section__script {
     margin-top: auto;
 }
 
-.text-info {
-    color: var(--color-blue);
+.transcript {
+    margin: 0;
+    padding: 0;
+    font-size: var(--size-small);
 }
 
-.text-accent {
-    color: var(--color-red-light);
+.transcript li {
+
 }
 
 /* Room */
@@ -201,12 +227,12 @@ main{
     flex-grow: 1;
 }
 
-.room__canvas {
-    /* display: block;
+/* .room__canvas {
+    display: block;
     aspect-ratio: 16/9;
     max-width: 100%;
-    height: auto; */
-}
+    height: auto;
+} */
 
 .room__canvas canvas {
     display: block;
@@ -214,12 +240,12 @@ main{
 
 
 .say-line {
-    font-family: Invasion, system-ui, sans-serif;
+    font-family: var(--invasion);
     font-size: 1.25rem;
     color: white;
 }
 
-/* HUD STRIP */
+/* HUD */
 
 .hud {
     display: grid;
@@ -237,7 +263,7 @@ main{
 }
 
 .hud__verbs button {
-    font-family: Invasion, system-ui, sans-serif;
+    font-family: var(--invasion);
     font-size: 1.25rem;
     padding: .5rem;
     display: flex;

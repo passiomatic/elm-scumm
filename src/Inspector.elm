@@ -91,12 +91,12 @@ view { actors, rooms, inspector, editing } config =
                         [ H.h2 [] [ H.text "Room" ]
                         , roomView (Zipper.current rooms)
                         ]
+            , case inspector.lastRunVerb of
+                Just ( verb, changes ) ->
+                    scriptView verb changes
 
-            -- , case inspector.lastRunVerb of
-            --     Just ( verb, changes ) ->
-            --         verbView verb changes
-            --     Nothing ->
-            --         H.text "None yet"
+                Nothing ->
+                    H.span [ A.class "text-italic" ] [ H.text "None yet" ]
             , H.section [ A.class "" ]
                 [ H.button [ A.type_ "button", A.class "btn", E.onClick config.download ] [ downloadIcon ]
                 ]
@@ -104,34 +104,59 @@ view { actors, rooms, inspector, editing } config =
         ]
 
 
-verbView : Verb -> List WorldChange -> Html msg
-verbView verb changes =
-    H.section [ A.class "section__verb" ]
-        (List.concat
-            [ [ H.h2 [] [ H.text "Last Verb" ]
-              , H.text (Actor.verbLabel verb)
-              ]
-            , List.map changeView changes
-            ]
-        )
+scriptView : Verb -> List WorldChange -> Html msg
+scriptView verb changes =
+    H.section [ A.class "section__script" ]
+        [ H.h2 [] [ H.text "Last run script" ]
+        , H.span [ A.class "text-bold" ] [ H.text (Actor.verbLabel verb) ]
+        , H.ol [ A.class "transcript" ] (List.map changeView changes)
+        ]
 
 
 changeView : WorldChange -> Html msg
 changeView change =
-    H.div []
+    H.li []
         (case change of
             ActorSay id text _ ->
-                [ H.text "Say:"
+                [ H.text (id ++ " say: ")
                 , H.text text
                 ]
 
+            StartActorWalkTo id position ->
+                [ H.text (id ++ " walk to ")
+                , vec2View position
+                ]
+
             ActorPickUp id ->
-                [ H.text "Pick up:"
-                , H.text id
+                [ H.text "Pick up "
+                , H.span [ A.class "text-violet-dark text-bold" ] [ H.text id ]
+                ]
+
+            ActorSetSprite id index ->
+                [ H.text (id ++ " set sprite ")
+                , H.text (toString index)
+                ]
+
+            ActorTagUpdate id _ ->
+                [ H.text (id ++ " update tag")
+                ]
+
+            ChangeRoom actorId roomId ->
+                [ H.text (actorId ++ " moved into room ")
+                , H.span [ A.class "text-violet-dark text-bold" ] [ H.text (toString roomId) ]
+                ]
+
+            Wait timeout ->
+                [ H.text ("Wait " ++ toString timeout ++ "s")
+                ]
+
+            ActorSetDirection id direction ->
+                [ H.text (id ++ " set direction ")
+                , H.span [ A.class "text-blue-dark text-bold" ] [ H.text (Direction.name direction) ]
                 ]
 
             _ ->
-                [ H.text "---" ]
+                [ H.text "*" ]
         )
 
 
@@ -142,7 +167,7 @@ actorView actor =
             [ [ H.tr []
                     [ H.th [] [ H.text "Id" ]
                     , H.td [] [ H.text actor.id ]
-                    ]                    
+                    ]
               , H.tr []
                     [ H.th [] [ H.text "Name" ]
                     , H.td [] [ H.text actor.name ]

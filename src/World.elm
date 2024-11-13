@@ -86,7 +86,6 @@ actors =
                 |> Actor.setPosition (vec2 90 8)
                 |> Actor.setUsePosition (vec2 98 93)
                 |> Actor.setUseDirection North
-                -- |> Actor.setDirection North
                 |> Actor.setHitBox (Rect (vec2 0 0) 17 18)
                 |> Actor.setDescription "It's the 1.56 pm"
                 |> Actor.setRoom startRoomId
@@ -98,7 +97,6 @@ actors =
                 |> Actor.setPosition (vec2 132 5)
                 |> Actor.setUsePosition (vec2 152 84)
                 |> Actor.setUseDirection North
-                -- |> Actor.setDirection North
                 |> Actor.setHitBox (Rect (vec2 0 0) 38 72)
                 |> Actor.setDescription "It's a door"
                 |> Actor.setRoom startRoomId

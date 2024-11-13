@@ -43,6 +43,7 @@ module Actor exposing
     , setScripts
     , setSprites
     , setStat
+    , setUseDirection
     , setUsePosition
     , setUseScript
     , stat
@@ -127,12 +128,17 @@ type alias ActorDef =
 
 setPosition : Vec2 -> Actor -> Actor
 setPosition position actor =
-    { actor | position = position, usePosition = position }
+    { actor | position = position }
 
 
 setUsePosition : Vec2 -> Actor -> Actor
-setUsePosition position actor =
-    { actor | usePosition = position }
+setUsePosition value actor =
+    { actor | usePosition = value }
+
+
+setUseDirection : Direction -> Actor -> Actor
+setUseDirection value actor =
+    { actor | useDirection = value }
 
 
 setPivot : Vec2 -> Actor -> Actor
@@ -262,6 +268,8 @@ defaultScripts =
             \target _ ->
                 if hasTag "item" target then
                     [ say "Uhm, this might be useful later."
+
+                    -- , wait 0.6
                     , ActorPickUp target.id
                     ]
 
@@ -506,7 +514,7 @@ runVerb verb room target model =
                     scripts.close target context
     in
     -- Try to reach target and then consume verb changes
-    StartActorWalkTo heroId target.usePosition :: changes
+    StartActorWalkTo heroId target.usePosition :: ActorSetDirection heroId target.useDirection :: changes
 
 
 say : String -> WorldChange
@@ -517,12 +525,6 @@ say text =
 walkTo : Vec2 -> WorldChange
 walkTo position =
     StartActorWalkTo heroId position
-
-
-
--- walkToWithActor : ActorId -> Vec2 -> WorldChange
--- walkToWithActor actorId position =
---     ActorWalkTo actorId position
 
 
 textSpeed =

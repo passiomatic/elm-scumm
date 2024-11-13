@@ -58,6 +58,8 @@ actors =
           , Actor.make "Bear" "Matt the bear"
                 |> Actor.setPosition (vec2 50 100)
                 |> Actor.setHitBox (Rect (vec2 0 0) 27 20)
+                |> Actor.setUsePosition (vec2 50 100)
+                |> Actor.setUseDirection South
                 |> Actor.setPivot (vec2 13.5 20)
                 |> Actor.setDescription "How cute."
                 |> Actor.addTag "item"
@@ -70,6 +72,8 @@ actors =
           , Actor.make "Note" "Note"
                 |> Actor.setPosition (vec2 90 100)
                 |> Actor.setHitBox (Rect (vec2 0 0) 32 20)
+                |> Actor.setUsePosition (vec2 90 100)
+                |> Actor.setUseDirection South
                 |> Actor.setPivot (vec2 16 10)
                 |> Actor.setDescription "Dear diary..."
                 |> Actor.addTag "item"
@@ -81,7 +85,8 @@ actors =
           , Actor.make "WallClock" "Wall clock"
                 |> Actor.setPosition (vec2 90 8)
                 |> Actor.setUsePosition (vec2 98 93)
-                |> Actor.setDirection North
+                |> Actor.setUseDirection North
+                -- |> Actor.setDirection North
                 |> Actor.setHitBox (Rect (vec2 0 0) 17 18)
                 |> Actor.setDescription "It's the 1.56 pm"
                 |> Actor.setRoom startRoomId
@@ -92,7 +97,8 @@ actors =
           , Actor.make "Door" "Door"
                 |> Actor.setPosition (vec2 132 5)
                 |> Actor.setUsePosition (vec2 152 84)
-                |> Actor.setDirection North
+                |> Actor.setUseDirection North
+                -- |> Actor.setDirection North
                 |> Actor.setHitBox (Rect (vec2 0 0) 38 72)
                 |> Actor.setDescription "It's a door"
                 |> Actor.setRoom startRoomId

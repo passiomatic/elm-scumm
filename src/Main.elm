@@ -287,11 +287,7 @@ applyChangesHelp dt changes model =
 
                         newActors =
                             updateActor data.movingActorId
-                                (\a ->
-                                    a
-                                        |> Actor.setDirection direction
-                                        |> Actor.setSprites newSprites
-                                )
+                                (Actor.setDirection direction >> Actor.setSprites newSprites)
                                 model.actors
 
                         data =
@@ -318,10 +314,7 @@ applyChangesHelp dt changes model =
                         let
                             newActors =
                                 updateActor data.movingActorId
-                                    (\a ->
-                                        a
-                                            |> Actor.moveTo dt data.startingDir
-                                    )
+                                    (Actor.moveTo dt data.startingDir)
                                     model.actors
                         in
                         -- Keep current world changes for next frame
@@ -344,10 +337,7 @@ applyChangesHelp dt changes model =
 
                             newActors =
                                 updateActor data.movingActorId
-                                    (\a ->
-                                        a
-                                            |> Actor.setSprites newSprites
-                                    )
+                                    (Actor.setSprites newSprites)
                                     model.actors
                         in
                         -- World change exhausted, pop it from list and continue
@@ -391,15 +381,10 @@ applyChangesHelp dt changes model =
                 ActorTagUpdate actorId fn ->
                     let
                         newActors =
-                            updateActor actorId
-                                (\actor ->
-                                    fn actor
-                                )
-                                model.actors
+                            updateActor actorId fn model.actors
                     in
                     -- WorldChange exhausted, pop it from list and continue
                     applyChangesHelp dt rest { model | actors = newActors }
-
 
                 Wait timeout ->
                     -- Timeout expired?
@@ -412,11 +397,37 @@ applyChangesHelp dt changes model =
 
                     else
                         -- WorldChange exhausted, pop it from list and continue
-                        applyChangesHelp dt rest model                    
+                        applyChangesHelp dt rest model
 
-                _ ->
-                    Debug.log "**Unhandled world change**" model
+                ActorSetDirection actorId direction ->
+                    let
+                        newActors =
+                            updateActor actorId
+                                (\actor ->
+                                    let
+                                        spriteIndex =
+                                            Direction.toInt direction
 
+                                        newSprites =
+                                            case Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites of
+                                                Just zipper ->
+                                                    zipper
+
+                                                Nothing ->
+                                                    Zipper.first actor.sprites
+                                    in
+                                    actor 
+                                        |> Actor.setDirection direction
+                                        |> Actor.setSprites newSprites
+                                )
+                                model.actors
+
+                    in
+                    -- World change exhausted, pop it from list and continue
+                    applyChangesHelp dt rest { model | actors = newActors }
+
+        -- _ ->
+        --     Debug.log "**Unhandled world change**" model
         [] ->
             { model | pendingChanges = [] }
 
@@ -436,6 +447,7 @@ doSay _ text model =
 doPickUp : ActorId -> PlayingModel -> PlayingModel
 doPickUp targetId model =
     let
+        -- TODO Use updateActor
         newActors =
             Dict.update targetId
                 (\maybeActor -> Maybe.map (\actor -> Actor.removeFromRoom actor) maybeActor)
@@ -663,7 +675,7 @@ verbsView current =
 
 
 inventoryView model =
-    [H.div [] []]
+    [ H.div [] [] ]
 
 
 

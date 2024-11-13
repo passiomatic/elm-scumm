@@ -1,4 +1,13 @@
-module Sprite exposing (Animation, Frame, Sprite(..), default, defaultAtlas, render, walkIndex, defaultTexture)
+module Sprite exposing
+    ( Animation
+    , Frame
+    , Sprite(..)
+    , default
+    , defaultAtlas
+    , defaultTexture
+    , render
+    , walkIndex
+    )
 
 {-| Game sprites.
 -}
@@ -35,8 +44,6 @@ type alias Animation =
     { frames : ( Frame, List Frame )
     , frameDuration : Int
     , frameCount : Int
-
-    -- , offset : Point
     , side : Direction -- Side the sprite is drawn
     }
 
@@ -53,8 +60,11 @@ default : Zipper ( Int, Sprite )
 default =
     Zipper.singleton ( 0, Still { x = 0, width = 21, y = 0, height = 21 } East )
 
--- index = 
+
+
+-- index =
 --     Vector2.toDirection >> Direction.toInt
+
 
 render : Direction -> Posix -> Vec2 -> Sprite -> Texture -> Renderable
 render dir time position sprite atlas =
@@ -98,7 +108,7 @@ renderHelp dir side position frame =
                     Settings.scale 1 1
     in
     -- Transformation is always applied to the origin, so:
-    --   translate to the frame mid-point, scale and draw it back
+    --   translate to the frame mid-point, apply scaling and draw it back
     --   at its top left corner
     Canvas.texture [ Settings.transform [ t, s ] ] ( -width / 2, -height / 2 ) frame
 

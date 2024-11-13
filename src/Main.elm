@@ -9,6 +9,7 @@ import Canvas exposing (..)
 import Canvas.Settings as Setting exposing (..)
 import Canvas.Settings.Advanced as Advanced
 import Canvas.Texture as Texture exposing (Texture)
+import Codec
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
@@ -27,7 +28,7 @@ import SaveGame exposing (SaveGame)
 import Sprite
 import Time exposing (Posix)
 import World
-import Codec
+
 
 type alias PlayingModel =
     { dialogue : String
@@ -47,6 +48,7 @@ type Model
     = Loading
     | Playing PlayingModel
 
+
 url : String
 url =
     "./game/init.json"
@@ -56,8 +58,9 @@ getInitData : Cmd Msg
 getInitData =
     Http.get
         { url = url
-        , expect = Http.expectJson InitDataReceived (Codec.decoder SaveGame.codec )
+        , expect = Http.expectJson InitDataReceived (Codec.decoder SaveGame.codec)
         }
+
 
 init : Bool -> ( Model, Cmd Msg )
 init debug =
@@ -153,10 +156,8 @@ save json =
 playingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
 playingUpdate msg model =
     case msg of
-
         -- InitDataReceived (Ok data) ->
         --     ( { model | actors = data.actors }, Cmd.none )
-
         InspectorTogglerClicked editing ->
             ( { model | editing = editing }
             , Cmd.none
@@ -234,7 +235,6 @@ playingUpdate msg model =
 
         _ ->
             ( model, Cmd.none )
-
 
 
 applyChanges : Float -> PlayingModel -> PlayingModel
@@ -462,7 +462,7 @@ playingView model =
                     [ H.text model.dialogue
                     ]
                 , sceneView model
-                , stripView model.verb
+                , hudView model
                 ]
             ]
         )
@@ -616,23 +616,21 @@ crossHair c w h =
 verbs =
     [ ( WalkTo, "walk.png", "Walk To" )
     , ( LookAt, "look.png", "Look At" )
-    , ( Use, "use.png", "Use/Pick Up" )
+    , ( Use, "use.png", "Use" )
+    , ( PickUp, "use.png", "Pick Up" )
     , ( Open, "use.png", "Open" )
     , ( Close, "use.png", "Close" )
     , ( TalkTo, "talk.png", "Talk To" )
     ]
 
 
-stripView verb =
+hudView model =
     H.div
-        [ A.class "strip"
+        [ A.class "hud"
         ]
-        (List.concat
-            [ verbsView verb
-
-            -- , inventoryView inventory
-            ]
-        )
+        [ H.div [ A.class "hud__verbs" ] (verbsView model.verb)
+        , H.div [ A.class "hud__inventory" ] (inventoryView model)
+        ]
 
 
 verbsView current =
@@ -641,28 +639,30 @@ verbsView current =
             H.button
                 [ A.type_ "button"
                 , A.classList
-                    [ ( "strip__verb", True )
-                    , ( "current", tagger == current )
+                    [ ( "current", tagger == current )
                     ]
                 , Mouse.onClick (\_ -> VerbClicked tagger)
                 ]
-                [ H.img [ A.src ("art/ui/" ++ icon), A.width 80, A.height 80, A.alt "" ] [], H.text label ]
+                [ H.text label ]
         )
         verbs
 
 
+inventoryView model =
+    [H.div [] []]
 
--- inventoryView inventory =
---     List.map
---         (\( id, item ) ->
---             H.button
---                 [ A.type_ "button"
---                 , A.class "strip__item"
---                 , E.onClick <| InteractWith id
---                 ]
---                 [ H.text item.name ]
---         )
---         inventory
+
+
+-- List.map
+--     (\( id, item ) ->
+--         H.button
+--             [ A.type_ "button"
+--             , A.class "strip__item"
+--             -- , E.onClick <| InteractWith id
+--             ]
+--             [ H.text item.name ]
+--     )
+--     inventory
 
 
 subscriptions : Model -> Sub Msg

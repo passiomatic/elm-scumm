@@ -196,16 +196,21 @@ main{
     position: relative;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    /* align-items: center; */
     flex-grow: 1;
 }
 
 .room__canvas {
-    display: block;
+    /* display: block;
     aspect-ratio: 16/9;
     max-width: 100%;
-    height: auto;
+    height: auto; */
 }
+
+.room__canvas canvas {
+    display: block;
+}
+
 
 .say-line {
     font-family: Invasion, system-ui, sans-serif;
@@ -215,20 +220,58 @@ main{
 
 /* HUD STRIP */
 
-.strip {
-    /* position: absolute; */
-    left: 0;
-    bottom: 0;
-    right: 0;
-    z-index: 1;
+.hud {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+}
 
-    display: flex;
-    /* justify-content: center; */
+.hud__verbs {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+
     font-size: .875rem;
-    background: #444;
+    background:  var(--color-blue-dark);
+
+    padding: .25rem;
 }
 
-.strip__verb {
+.hud__verbs button {
+    font-family: "Invasion";
+    font-size: 1.25rem;
+    padding: .5rem;
+    display: flex;
+    /* flex-direction: column; */
+    /* align-items: center; */
+    /* justify-content: center; */
+    gap: .25rem;
+    border: 2px solid color-mix(in srgb, var(--color-blue-dark) 85%, white);
+    background: var(--color-blue-dark);
+    color: color-mix(in srgb, var(--color-green-light) 75%, white);
+    transition: color .1s ease-out;
+    text-align: left;
+}
+
+.hud__verbs button:hover {
+    color: white;
+}
+
+.hud__verbs button.current {
+    border-color: white;
+}
+
+.hud__inventory {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    grid-template-rows: auto;
+
+    font-size: .875rem;
+    background:  var(--color-blue-dark);
+
+    padding: .25rem;
+}
+
+
+/* .hud__item {
     padding: .5rem;
     display: flex;
     flex-direction: column;
@@ -238,23 +281,7 @@ main{
     border: 2px solid #666;
     background: #444;
     color: #ddd;
-}
-
-.strip__verb.current {
-    border-color: var(--color-red-dark);
-}
-
-.strip__item {
-    padding: .5rem;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: .25rem;
-    border: 2px solid #666;
-    background: #444;
-    color: #ddd;
-}
+} */
 
 .btn {
     background: var(--color-sliver);   

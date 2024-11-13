@@ -11,7 +11,7 @@ import List.Zipper as Zipper exposing (Zipper)
 
 
 inventoryId =
-    "$inventory"
+    "$Inventory"
 
 
 type alias Room =

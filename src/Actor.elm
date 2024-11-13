@@ -445,7 +445,6 @@ verbLabel verb =
 
 {-| A render or world change triggered by actor game logic.
 
-    | ActorStatUpdate ID a -> b
     OpenCurtains
     CloseCurtains
 

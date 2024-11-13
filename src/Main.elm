@@ -135,7 +135,7 @@ editingUpdate msg model =
             -- Select actor on inspector
             case Actor.findAt roomPoint roomActors_ of
                 target :: _ ->
-                    ( { model | inspector = Inspector.setActor (Just target.id)  model.inspector }
+                    ( { model | inspector = Inspector.setActor (Just target.id) model.inspector }
                     , Cmd.none
                     )
 
@@ -416,12 +416,11 @@ applyChangesHelp dt changes model =
                                                 Nothing ->
                                                     Zipper.first actor.sprites
                                     in
-                                    actor 
+                                    actor
                                         |> Actor.setDirection direction
                                         |> Actor.setSprites newSprites
                                 )
                                 model.actors
-
                     in
                     -- World change exhausted, pop it from list and continue
                     applyChangesHelp dt rest { model | actors = newActors }
@@ -450,7 +449,7 @@ doPickUp targetId model =
         -- TODO Use updateActor
         newActors =
             Dict.update targetId
-                (\maybeActor -> Maybe.map (\actor -> Actor.removeFromRoom actor) maybeActor)
+                (\maybeActor -> Maybe.map (\actor -> Actor.setRoom Room.inventoryId actor) maybeActor)
                 model.actors
     in
     { model
@@ -651,11 +650,15 @@ verbs =
 
 
 hudView model =
+    let
+        items =
+            roomActors Room.inventoryId model.actors
+    in
     H.div
         [ A.class "hud"
         ]
         [ H.div [ A.class "hud__verbs" ] (verbsView model.verb)
-        , H.div [ A.class "hud__inventory" ] (inventoryView model)
+        , H.div [ A.class "hud__inventory" ] (inventoryView items)
         ]
 
 
@@ -674,21 +677,16 @@ verbsView current =
         verbs
 
 
-inventoryView model =
-    [ H.div [] [] ]
-
-
-
--- List.map
---     (\( id, item ) ->
---         H.button
---             [ A.type_ "button"
---             , A.class "strip__item"
---             -- , E.onClick <| InteractWith id
---             ]
---             [ H.text item.name ]
---     )
---     inventory
+inventoryView actors =
+    List.map
+        (\a  ->
+            H.button
+                [ A.type_ "button"
+                , A.class "btn"
+                ]
+                [ H.text a.name ]
+        )
+        actors
 
 
 subscriptions : Model -> Sub Msg

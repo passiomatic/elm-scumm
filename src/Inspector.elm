@@ -46,17 +46,17 @@ setLastVerb verb changes model =
 
 
 playIcon =
-    Phosphor.play Phosphor.Regular
+    Phosphor.play Phosphor.Bold
         |> Phosphor.toHtml []
 
 
 pauseIcon =
-    Phosphor.pause Phosphor.Regular
+    Phosphor.pause Phosphor.Bold
         |> Phosphor.toHtml []
 
 
 downloadIcon =
-    Phosphor.fileArrowDown Phosphor.Regular
+    Phosphor.fileArrowDown Phosphor.Bold
         |> Phosphor.toHtml []
 
 
@@ -71,6 +71,7 @@ view { actors, rooms, inspector, editing } config =
 
              else
                 [ H.h2 [] [ H.text "Play" ]
+                , H.button [ A.type_ "button", A.title "Download game state as JSON file", A.class "btn", A.style "margin-left" "auto", E.onClick config.download ] [ downloadIcon ]
                 , H.button [ A.type_ "button", A.class "btn", E.onClick config.toggle ] [ pauseIcon ]
                 ]
             )
@@ -96,10 +97,7 @@ view { actors, rooms, inspector, editing } config =
                     scriptView verb changes
 
                 Nothing ->
-                    H.span [ A.class "text-italic" ] [ H.text "None yet" ]
-            , H.section [ A.class "" ]
-                [ H.button [ A.type_ "button", A.class "btn", E.onClick config.download ] [ downloadIcon ]
-                ]
+                    H.text ""
             ]
         ]
 
@@ -107,8 +105,8 @@ view { actors, rooms, inspector, editing } config =
 scriptView : Verb -> List WorldChange -> Html msg
 scriptView verb changes =
     H.section [ A.class "section__script" ]
-        [ H.h2 [] [ H.text "Last run script" ]
-        , H.span [ A.class "text-bold" ] [ H.text (Actor.verbLabel verb) ]
+        [ H.h2 [] [ H.text (Actor.verbLabel verb) ]
+        -- , H.span [ A.class "text-bold" ] [ H.text (Actor.verbLabel verb) ]
         , H.ol [ A.class "transcript" ] (List.map changeView changes)
         ]
 

@@ -36,7 +36,9 @@ type alias ActorSaveGame =
     , stats : Stats
     , hitBox : Rect
     , usePosition : Vec2
+    , useDirection : Direction
     , visible : Bool
+    , interactive : Bool
     , defaultVerb : Verb
     , roomId : Maybe RoomId
     }
@@ -55,7 +57,9 @@ fromActor id actor =
     , stats = actor.stats
     , hitBox = actor.hitBox
     , usePosition = actor.usePosition
+    , useDirection = actor.useDirection
     , visible = actor.visible
+    , interactive = actor.interactive
     , defaultVerb = actor.defaultVerb
     , roomId = actor.roomId
     }
@@ -77,6 +81,7 @@ toActor id s a =
     , stats = s.stats
     , links = s.links
     , visible = s.visible
+    , interactive = s.interactive
     , defaultVerb = s.defaultVerb
     , roomId = s.roomId
     , atlasUrl = a.atlasUrl
@@ -88,7 +93,7 @@ toActor id s a =
 restore : { a | actors : Dict ActorId Actor } -> SaveGame -> { a | actors : Dict ActorId Actor }
 restore model saveGame =
     let
-        -- TODO restore roomId 
+        -- TODO restore roomId
         newActors =
             Dict.merge
                 (\id _ accum -> accum)
@@ -140,8 +145,9 @@ actorCodec =
         |> Codec.field "stats" .stats (Codec.dict Codec.int)
         |> Codec.field "hitBox" .hitBox Geometry.rectCodec
         |> Codec.field "usePosition" .usePosition Vector2.codec
-        --|> Codec.field "useDirection" .useDirection Direction.codec
+        |> Codec.field "useDirection" .useDirection Direction.codec
         |> Codec.field "visible" .visible Codec.bool
+        |> Codec.field "interactive" .interactive Codec.bool
         |> Codec.field "defaultVerb" .defaultVerb verbCodec
         |> Codec.field "roomId" .roomId (Codec.maybe Codec.string)
         |> Codec.buildObject

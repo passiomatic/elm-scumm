@@ -30,9 +30,11 @@
         "x": 50,
         "y": 100
       },
+      "useDirection": "East",
       "visible": true,
+      "interactive": true,
       "defaultVerb": "LookAt",
-      "roomId": "cave-entrance"
+      "roomId": "TestRoom"
     },
     "Door": {
       "id": "Door",
@@ -62,9 +64,11 @@
         "x": 152,
         "y": 84
       },
+      "useDirection": "East",
       "visible": true,
+      "interactive": true,
       "defaultVerb": "LookAt",
-      "roomId": "cave-entrance"
+      "roomId": "TestRoom"
     },
     "HERO": {
       "id": "HERO",
@@ -94,9 +98,11 @@
         "x": 30,
         "y": 20
       },
+      "useDirection": "East",
       "visible": true,
+      "interactive": true,
       "defaultVerb": "LookAt",
-      "roomId": "cave-entrance"
+      "roomId": "TestRoom"
     },
     "Note": {
       "id": "Note",
@@ -128,9 +134,11 @@
         "x": 90,
         "y": 100
       },
+      "useDirection": "East",
       "visible": true,
+      "interactive": true,
       "defaultVerb": "LookAt",
-      "roomId": "cave-entrance"
+      "roomId": "TestRoom"
     },
     "WallClock": {
       "id": "WallClock",
@@ -160,10 +168,12 @@
         "x": 98,
         "y": 93
       },
+      "useDirection": "East",
       "visible": true,
+      "interactive": true,
       "defaultVerb": "LookAt",
-      "roomId": "cave-entrance"
+      "roomId": "TestRoom"
     }
   },
-  "currentRoomId": "cave-entrance"
+  "currentRoomId": "TestRoom"
 }

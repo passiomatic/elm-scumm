@@ -93,6 +93,7 @@ type alias Actor =
     , usePosition : Vec2
     , useDirection : Direction
     , visible : Bool
+    , interactive : Bool
     , defaultVerb : Verb
     , roomId : Maybe RoomId
     , atlasUrl : String
@@ -238,6 +239,7 @@ make id name =
     , stats = Dict.empty
     , links = Dict.empty
     , visible = True
+    , interactive = True
     , defaultVerb = LookAt
     , roomId = Nothing
     , atlasUrl = Sprite.defaultAtlas

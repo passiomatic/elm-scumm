@@ -149,7 +149,7 @@ main{
     min-width: 20rem;
     background: #eee;
     border: 1px solid var(--color-gray-light);
-    border-radius: .25rem;
+    border-radius: .5rem;
     display: flex;
     flex-direction: column;
     /* gap: .5rem; */
@@ -161,6 +161,7 @@ main{
     justify-content: space-between;
     align-items: center;
     padding: .25rem .5rem;
+    border-bottom: 1px solid #ccc;
 }
 
 .inspector__body {
@@ -193,10 +194,19 @@ main{
 .inspector table td,
 .inspector table th {
     padding: .25rem;
-    border-radius: .25rem;
     width: 50%;
     font-variant-numeric: tabular-nums;
     font-size: var(--size-small);
+}
+
+.inspector table th {
+    border-top-left-radius: .25rem;
+    border-bottom-left-radius: .25rem;
+}
+
+.inspector table td {
+    border-top-right-radius: .25rem;
+    border-bottom-right-radius: .25rem;
 }
 
 .inspector table tr:nth-child(even) {

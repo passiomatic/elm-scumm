@@ -25,24 +25,24 @@ type alias Config msg =
 
 type alias InspectorModel =
     { currentActorId : Maybe ActorId
-    , lastRunVerb : Maybe ( Verb, List WorldChange )
+    , lastRunScript : Maybe ( Verb, List WorldChange )
     }
 
 
 initModel =
     { currentActorId = Nothing
-    , lastRunVerb = Nothing
+    , lastRunScript = Nothing
     }
 
 
-setActor : Actor -> InspectorModel -> InspectorModel
-setActor actor model =
-    { model | currentActorId = Just actor.id }
+setActor : Maybe ActorId -> InspectorModel -> InspectorModel
+setActor maybeId model =
+    { model | currentActorId = maybeId }
 
 
 setLastVerb : Verb -> List WorldChange -> InspectorModel -> InspectorModel
 setLastVerb verb changes model =
-    { model | lastRunVerb = Just ( verb, changes ) }
+    { model | lastRunScript = Just ( verb, changes ) }
 
 
 playIcon =
@@ -65,12 +65,12 @@ view { actors, rooms, inspector, editing } config =
     H.div [ A.classList [ ( "inspector", True ), ( "inspector--editing", editing ) ] ]
         [ H.div [ A.class "inspector__header" ]
             (if editing then
-                [ H.h2 [] [ H.text "Editing" ]
+                [ H.h2 [] [ H.text "Edit" ]
                 , H.button [ A.type_ "button", A.class "btn", E.onClick config.toggle ] [ playIcon ]
                 ]
 
              else
-                [ H.h2 [] [ H.text "Playing" ]
+                [ H.h2 [] [ H.text "Play" ]
                 , H.button [ A.type_ "button", A.class "btn", E.onClick config.toggle ] [ pauseIcon ]
                 ]
             )
@@ -91,7 +91,7 @@ view { actors, rooms, inspector, editing } config =
                         [ H.h2 [] [ H.text "Room" ]
                         , roomView (Zipper.current rooms)
                         ]
-            , case inspector.lastRunVerb of
+            , case inspector.lastRunScript of
                 Just ( verb, changes ) ->
                     scriptView verb changes
 
@@ -151,7 +151,7 @@ changeView change =
                 ]
 
             ActorSetDirection id direction ->
-                [ H.text (id ++ " set direction ")
+                [ H.text (id ++ " set direction to ")
                 , H.span [ A.class "text-blue-dark text-bold" ] [ H.text (Direction.name direction) ]
                 ]
 
@@ -185,7 +185,7 @@ actorView actor =
                     , H.td [] [ rectView actor.hitBox ]
                     ]
               , H.tr []
-                    [ H.th [] [ H.text "Direction" ]
+                    [ H.th [] [ H.text "Sprite Direction" ]
                     , H.td [] [ H.text (Direction.name actor.direction) ]
                     ]
               , H.tr []
@@ -206,19 +206,20 @@ roomView : Room -> Html msg
 roomView room =
     H.table []
         [ H.tr []
-            [ H.td [ A.colspan 2 ] [ H.text ("$" ++ room.id) ]
+            [ H.th [] [ H.text "Id" ]
+            , H.td [] [ H.text room.id ]
             ]
         , H.tr []
-            [ H.td [] [ H.text "Width" ]
+            [ H.th [] [ H.text "Width" ]
             , H.td [] [ H.text (toString room.width) ]
             ]
         , H.tr []
-            [ H.td [] [ H.text "Height" ]
+            [ H.th [] [ H.text "Height" ]
             , H.td [] [ H.text (toString room.height) ]
             ]
 
         -- , H.tr []
-        --     [ H.td [] [ H.text "Tags" ]
+        --     [ H.th [] [ H.text "Tags" ]
         --     , H.td [] [ H.text (Actor.directionName data.direction) ]
         --     ]
         ]

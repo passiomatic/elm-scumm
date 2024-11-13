@@ -135,12 +135,12 @@ editingUpdate msg model =
             -- Select actor on inspector
             case Actor.findAt roomPoint roomActors_ of
                 target :: _ ->
-                    ( { model | inspector = Inspector.setActor target model.inspector }
+                    ( { model | inspector = Inspector.setActor (Just target.id)  model.inspector }
                     , Cmd.none
                     )
 
                 [] ->
-                    ( model
+                    ( { model | inspector = Inspector.setActor Nothing model.inspector }
                     , Cmd.none
                     )
 

@@ -111,6 +111,7 @@ body {
 
 body {
     font: normal 100%/1.5rem system-ui, sans-serif;
+    background: #1a273b;
 }
 
 main{
@@ -215,7 +216,7 @@ main{
 .say-line {
     font-family: Invasion, system-ui, sans-serif;
     font-size: 1.25rem;
-    color: var(--color-blue-dark);
+    color: white;
 }
 
 /* HUD STRIP */
@@ -236,7 +237,7 @@ main{
 }
 
 .hud__verbs button {
-    font-family: "Invasion";
+    font-family: Invasion, system-ui, sans-serif;
     font-size: 1.25rem;
     padding: .5rem;
     display: flex;

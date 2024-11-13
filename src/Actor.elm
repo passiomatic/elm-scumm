@@ -1,5 +1,6 @@
 module Actor exposing
     ( Actor
+    , ActorDef
     , ActorScript(..)
     , ActorWalkingData
     , Links
@@ -16,6 +17,7 @@ module Actor exposing
     , hasTag
     , heroId
     , increaseStat
+    , link
     , make
     , moveTo
     , placeIntoRoom
@@ -44,7 +46,7 @@ module Actor exposing
     , setUsePosition
     , setUseScript
     , stat
-    , verbLabel, ActorDef
+    , verbLabel
     )
 
 {-| Actor type and helpers.
@@ -251,24 +253,23 @@ make id name =
 defaultScripts : ActorScript
 defaultScripts =
     ActorScript
-        { walkTo = \target _ -> [ walkTo target.usePosition ]
-        , lookAt = \target _ -> [ walkTo target.usePosition, say target.description ]
-        , use = \target _ -> [ walkTo target.usePosition, say "It doesn't seem to work." ]
+        { walkTo = \_ _ -> []
+        , lookAt = \target _ -> [ say target.description ]
+        , use = \_ _ -> [ say "It doesn't seem to work." ]
         , useWith = \_ _ _ -> [ say "Nice try." ]
         , talkTo = \_ _ -> []
         , pickUp =
             \target _ ->
                 if hasTag "item" target then
-                    [ walkTo target.usePosition
-                    , say "Uhm, this might be useful later."
+                    [ say "Uhm, this might be useful later."
                     , ActorPickUp target.id
                     ]
 
                 else
                     [ say "I cannot pick that up."
                     ]
-        , open = \target _ -> [ walkTo target.usePosition, say "It doesn't seem to open." ]
-        , close = \target _ -> [ walkTo target.usePosition, say "I cannot close that." ]
+        , open = \_ _ -> [ say "It doesn't seem to open." ]
+        , close = \_ _ -> [ say "I cannot close that." ]
         }
 
 
@@ -336,9 +337,17 @@ setLink key value actor =
     { actor | links = Dict.insert key value actor.links }
 
 
+{-| Get a given link. If link isn't set an empty string will be returned.
+-}
+link : String -> Actor -> ActorId
+link key actor =
+    Dict.get key actor.links
+        |> Maybe.withDefault ""
+
+
 {-| "Stats" on an actor.
 
-Examples: "health", "honor", "plotProgression", "bars of gold", etc.
+Examples: "health", "honor", "plotProgression", etc.
 
 -}
 type alias Stats =
@@ -454,7 +463,7 @@ type alias ActorWalkingData =
 
 
 runVerb : Verb -> Room -> Actor -> { a | actors : Dict ActorId Actor } -> List WorldChange
-runVerb verb room actor model =
+runVerb verb room target model =
     let
         context =
             { -- actors = model.actors
@@ -462,37 +471,41 @@ runVerb verb room actor model =
             }
 
         scripts =
-            case actor.scripts of
+            case target.scripts of
                 ActorScript scripts_ ->
                     scripts_
+
+        changes =
+            case verb of
+                LookAt ->
+                    scripts.lookAt target context
+
+                Use ->
+                    scripts.use target context
+
+                -- UseWith otherId ->
+                --     let
+                --         other =
+                --             get otherId model.actors
+                --     in
+                --     scripts.useWith actor other context
+                TalkTo ->
+                    scripts.talkTo target context
+
+                WalkTo ->
+                    scripts.walkTo target context
+
+                PickUp ->
+                    scripts.pickUp target context
+
+                Open ->
+                    scripts.open target context
+
+                Close ->
+                    scripts.close target context
     in
-    case verb of
-        LookAt ->
-            scripts.lookAt actor context
-
-        Use ->
-            scripts.use actor context
-
-        -- UseWith otherId ->
-        --     let
-        --         other =
-        --             get otherId model.actors
-        --     in
-        --     scripts.useWith actor other context
-        TalkTo ->
-            scripts.talkTo actor context
-
-        WalkTo ->
-            scripts.walkTo actor context
-
-        PickUp ->
-            scripts.pickUp actor context
-
-        Open ->
-            scripts.open actor context
-
-        Close ->
-            scripts.close actor context
+    -- Try to reach target and then run verb script
+    StartActorWalkTo heroId target.usePosition :: changes
 
 
 say : String -> WorldChange

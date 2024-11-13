@@ -180,13 +180,13 @@ playingUpdate msg model =
                 room =
                     Zipper.current model.rooms
 
-                roomActors_ =
+                actors =
                     roomActors room.id model.actors
 
                 roomPoint =
                     Tuple.mapBoth (\x -> x / sceneScaling) (\y -> y / sceneScaling) event.offsetPos
             in
-            case Actor.findAt roomPoint roomActors_ of
+            case Actor.findAt roomPoint actors of
                 target :: _ ->
                     -- Found a clicked actor
                     let

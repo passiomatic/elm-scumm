@@ -1,4 +1,4 @@
-module Scripts.Shared exposing (actorSay, setSpriteIndex, addTag, removeTag, say, walkTo)
+module Scripts.Shared exposing (actorSay, addTag, removeTag, say, setSpriteIndex, wait, walkTo)
 
 import Actor exposing (WorldChange(..))
 import AltMath.Vector2 as Vector2 exposing (Vec2)
@@ -50,3 +50,8 @@ addTag actorId tag =
 removeTag : ActorId -> String -> WorldChange
 removeTag actorId tag =
     ActorTagUpdate actorId (Actor.removeTag tag)
+
+
+wait : Float -> WorldChange
+wait timeout =
+    Wait timeout

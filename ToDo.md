@@ -6,3 +6,4 @@
 * Do not use Separate Actor.direction with usePosition - create another direction for that purpose
 * Is Actor.zOrder really needed? 
 √ Actor.atlas shoudl really be  Actor.atlasUrl and use the URL as id 
+* Do not "walk to" if actor is already close to use position  

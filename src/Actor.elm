@@ -451,6 +451,7 @@ type WorldChange
     | ActorSetSprite ActorId Int
     | ActorTagUpdate ActorId (Actor -> Actor)
     | ChangeRoom ActorId RoomId
+    | Wait Float
 
 
 type alias ActorWalkingData =
@@ -504,7 +505,7 @@ runVerb verb room target model =
                 Close ->
                     scripts.close target context
     in
-    -- Try to reach target and then run verb script
+    -- Try to reach target and then consume verb changes
     StartActorWalkTo heroId target.usePosition :: changes
 
 

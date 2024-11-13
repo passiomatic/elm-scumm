@@ -400,6 +400,20 @@ applyChangesHelp dt changes model =
                     -- WorldChange exhausted, pop it from list and continue
                     applyChangesHelp dt rest { model | actors = newActors }
 
+
+                Wait timeout ->
+                    -- Timeout expired?
+                    if timeout > 0 then
+                        let
+                            newChanges =
+                                Wait (timeout - dt) :: rest
+                        in
+                        { model | pendingChanges = newChanges }
+
+                    else
+                        -- WorldChange exhausted, pop it from list and continue
+                        applyChangesHelp dt rest model                    
+
                 _ ->
                     Debug.log "**Unhandled world change**" model
 

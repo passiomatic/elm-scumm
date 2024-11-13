@@ -12,6 +12,14 @@ bearScript =
         |> Actor.setUseScript (\_ _ -> [ say "I'd better not to touch it." ])
 
 
+doorOpen =
+    1
+
+
+doorClosed =
+    0
+
+
 doorScript : ActorScript
 doorScript =
     Actor.defaultScripts
@@ -23,7 +31,8 @@ doorScript =
 
                 else
                     [ addTag target.id "open"
-                    , setSpriteIndex target.id 1
+                    , wait 0.6
+                    , setSpriteIndex target.id doorOpen
                     ]
             )
         |> Actor.setCloseScript
@@ -33,7 +42,8 @@ doorScript =
                     ]
 
                 else
-                    [ removeTag target.id "open"                    
-                    , setSpriteIndex target.id 0
+                    [ removeTag target.id "open"
+                    , wait 0.6
+                    , setSpriteIndex target.id doorClosed
                     ]
             )

@@ -11,7 +11,7 @@ import Game exposing (ActorId, RoomId)
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Room exposing (Room)
-import Scripts.CaveEntrance as CaveEntrance
+import Scripts.TestRoom as TestRoom
 import Sprite exposing (Sprite(..))
 import Actor exposing (heroId)
 
@@ -64,7 +64,7 @@ actors =
                 |> Actor.setRoom startRoomId
                 |> Actor.setAtlasUrl Items.url
                 |> Actor.setSprites Items.bearSprites
-                |> Actor.setScripts CaveEntrance.bearScript
+                |> Actor.setScripts TestRoom.bearScript
           )
         , ( "Note"
           , Actor.make "Note" "Note"
@@ -98,7 +98,7 @@ actors =
                 |> Actor.setRoom startRoomId
                 |> Actor.setAtlasUrl Items.url
                 |> Actor.setSprites Items.doorSprites
-                |> Actor.setScripts CaveEntrance.doorScript
+                |> Actor.setScripts TestRoom.doorScript
           )
         ]
 

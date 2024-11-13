@@ -578,7 +578,7 @@ findAt : Point -> List Actor -> List Actor
 findAt point actors =
     List.foldl
         (\actor found ->
-            if Geometry.isPointInside point (resolveHitBox actor) then
+            if actor.interactive && Geometry.isPointInside point (resolveHitBox actor) then
                 actor :: found
 
             else

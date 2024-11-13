@@ -680,13 +680,20 @@ verbsView current =
 inventoryView actors =
     List.map
         (\a  ->
+            let
+                (x, y) = Sprite.inventoryIconOffset a.sprites 
+            in
             H.button
                 [ A.type_ "button"
-                , A.class "btn"
+                , A.style "background-position" (Debug.toString x ++ "px " ++ Debug.toString (-1*y) ++ "px")
                 ]
-                [ H.text a.name ]
+                []
         )
         actors
+
+
+
+
 
 
 subscriptions : Model -> Sub Msg

@@ -5,6 +5,7 @@ module Sprite exposing
     , default
     , defaultAtlas
     , defaultTexture
+    , inventoryIconOffset
     , render
     , walkIndex
     )
@@ -26,6 +27,8 @@ import Time exposing (Posix)
 walkIndex =
     10
 
+iconIndex = 
+    100
 
 defaultTexture =
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABUAAAAVCAYAAACpF6WWAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAhElEQVQ4jdXVMQ7AIAgFUOgdnTyfCx7yd2piGoFvagf/rC+iEBWA9N4hm1JKUTEz7IyZ4dp1wjGHo02V2uytm6IVSOGmKhXzpnHLj+AIDFEPzsAUfcMMSKEjzIA0+oBsV6ToeEIWDtFZyQzsotEdZrA7UdmjRLA7UUyWJ+pLzkH1jz/qBilRns9n2FZRAAAAAElFTkSuQmCC"
@@ -85,6 +88,20 @@ render dir time position sprite atlas =
                     Texture.sprite frame atlas
             in
             renderHelp dir side position f
+
+
+inventoryIconOffset : Zipper ( Int, Sprite ) -> ( Float, Float )
+inventoryIconOffset sprites =
+    let
+        ( index, sprite ) =
+            Zipper.current sprites
+    in
+    case sprite of
+        Still frame _ ->
+            ( frame.x, frame.y )
+
+        Animated _ ->
+            ( 0, 0 )
 
 
 renderHelp : Direction -> Direction -> Vec2 -> Texture -> Renderable

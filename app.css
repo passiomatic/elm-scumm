@@ -309,6 +309,14 @@ main{
     padding: .25rem;
 }
 
+.hud__inventory button {
+    border: none;
+    padding: 0;
+    background-color: transparent;
+    background-image: url(./art/items.png);
+    background-repeat: no-repeat;
+    /* background-size: 400% 400%; */
+}
 
 /* .hud__item {
     padding: .5rem;

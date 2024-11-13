@@ -74,10 +74,10 @@ actors =
                 |> Actor.setHitBox (Rect (vec2 0 0) 32 20)
                 |> Actor.setUsePosition (vec2 90 100)
                 |> Actor.setUseDirection South
+                |> Actor.setRoom Room.inventoryId
                 |> Actor.setPivot (vec2 16 10)
                 |> Actor.setDescription "Dear diary..."
                 |> Actor.addTag "item"
-                |> Actor.setRoom startRoomId
                 |> Actor.setAtlasUrl Items.url
                 |> Actor.setSprites Items.noteSprites
           )

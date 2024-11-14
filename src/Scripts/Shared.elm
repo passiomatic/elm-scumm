@@ -1,6 +1,6 @@
-module Scripts.Shared exposing (actorSay, addTag, exitRoomViaDoor, hasTag, removeTag, say, setSpriteIndex, wait, walkToPosition)
+module Scripts.Shared exposing (actorSay, addTag, doorScript, exitRoomViaDoor, hasTag, removeTag, say, setSpriteIndex, wait, walkToPosition)
 
-import Actor exposing (Actor, WorldChange(..), heroId)
+import Actor exposing (Actor, ActorScript, WorldChange(..))
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Game exposing (ActorId, RoomId)
 
@@ -35,7 +35,7 @@ exitRoomViaDoor door =
 
 
 -- GENERIC ACTOR
--- get actorId actors
+-- getActor actorId actors
 --     Dict.get  actorId  actors
 
 
@@ -84,3 +84,48 @@ wait timeout =
 
 
 -- DOORS
+
+
+doorOpenIndex =
+    1
+
+
+doorClosedIndex =
+    0
+
+
+doorScript : ActorScript
+doorScript =
+    Actor.defaultScripts
+        |> Actor.setWalkScript
+            (\door _ ->
+                if door |> hasTag "open" then
+                    [ exitRoomViaDoor door ]
+
+                else
+                    []
+            )
+        |> Actor.setOpenScript
+            (\door _ ->
+                if hasTag "open" door then
+                    [ say "It is already open."
+                    ]
+
+                else
+                    [ addTag door.id "open"
+                    , wait 0.6
+                    , setSpriteIndex door.id doorOpenIndex
+                    ]
+            )
+        |> Actor.setCloseScript
+            (\door _ ->
+                if not (hasTag "open" door) then
+                    [ say "It is already closed."
+                    ]
+
+                else
+                    [ removeTag door.id "open"
+                    , wait 0.6
+                    , setSpriteIndex door.id doorClosedIndex
+                    ]
+            )

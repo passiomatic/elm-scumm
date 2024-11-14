@@ -12,6 +12,8 @@ import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Room exposing (Room)
 import Scripts.TestRoom as TestRoom
+import Scripts.Shared as Shared
+
 import Sprite exposing (Sprite(..))
 
 
@@ -102,7 +104,7 @@ actors =
                 |> Actor.setRoom startRoomId
                 |> Actor.setAtlasUrl Items.url
                 |> Actor.setSprites Items.doorSprites
-                |> Actor.setScripts TestRoom.doorScript
+                |> Actor.setScripts Shared.doorScript
           )
         , ( "Door2"
           , Actor.make "Door2" "Second door"
@@ -115,7 +117,7 @@ actors =
                 |> Actor.setRoom otherRoomId
                 |> Actor.setAtlasUrl Items.url
                 |> Actor.setSprites Items.doorSprites
-                |> Actor.setScripts TestRoom.doorScript
+                |> Actor.setScripts Shared.doorScript
           )
         ]
 

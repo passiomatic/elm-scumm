@@ -1,6 +1,6 @@
 module World exposing (..)
 
-import Actor exposing (Actor)
+import Actor exposing (Actor, heroId)
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Artwork.Hero as Hero
 import Artwork.Items as Items
@@ -13,7 +13,6 @@ import List.Zipper as Zipper exposing (Zipper)
 import Room exposing (Room)
 import Scripts.TestRoom as TestRoom
 import Sprite exposing (Sprite(..))
-import Actor exposing (heroId)
 
 
 
@@ -93,10 +92,11 @@ actors =
                 |> Actor.setSprites Items.clockSprite
           )
         , ( "Door"
-          , Actor.make "Door" "Door"
+          , Actor.make "Door" "First door"
                 |> Actor.setPosition (vec2 132 5)
                 |> Actor.setUsePosition (vec2 152 84)
                 |> Actor.setUseDirection North
+                |> Actor.setLink "exitTo" "Door2"
                 |> Actor.setHitBox (Rect (vec2 0 0) 38 72)
                 |> Actor.setDescription "It's a door"
                 |> Actor.setRoom startRoomId
@@ -104,15 +104,29 @@ actors =
                 |> Actor.setSprites Items.doorSprites
                 |> Actor.setScripts TestRoom.doorScript
           )
+        , ( "Door2"
+          , Actor.make "Door2" "Second door"
+                |> Actor.setPosition (vec2 132 5)
+                |> Actor.setUsePosition (vec2 152 84)
+                |> Actor.setUseDirection North
+                |> Actor.setLink "exitTo" "Door"
+                |> Actor.setHitBox (Rect (vec2 0 0) 38 72)
+                |> Actor.setDescription "It's a door"
+                |> Actor.setRoom otherRoomId
+                |> Actor.setAtlasUrl Items.url
+                |> Actor.setSprites Items.doorSprites
+                |> Actor.setScripts TestRoom.doorScript
+          )
         ]
 
 
-heroDef = 
+heroDef =
     { id = heroId
     , atlasUrl = Hero.url
     , sprites = Hero.heroSprites
     , scripts = Actor.defaultScripts
     }
+
 
 
 -- ROOMS
@@ -122,10 +136,19 @@ startRoomId =
     "TestRoom"
 
 
+otherRoomId =
+    "TestRoom2"
+
+
 testRoom =
     Room.make startRoomId
         |> Room.setArtworkUrl "./art/TestRoom.png"
 
 
+testRoom2 =
+    Room.make otherRoomId
+        |> Room.setArtworkUrl "./art/TestRoom2.png"
+
+
 rooms =
-    Zipper.singleton testRoom
+    Zipper.fromCons testRoom [ testRoom2 ]

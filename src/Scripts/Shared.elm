@@ -1,8 +1,8 @@
-module Scripts.Shared exposing (actorSay, addTag, removeTag, say, setSpriteIndex, wait, walkTo)
+module Scripts.Shared exposing (actorSay, addTag, exitRoomViaDoor, hasTag, removeTag, say, setSpriteIndex, wait, walkToPosition)
 
-import Actor exposing (WorldChange(..))
+import Actor exposing (Actor, WorldChange(..), heroId)
 import AltMath.Vector2 as Vector2 exposing (Vec2)
-import Game exposing (ActorId)
+import Game exposing (ActorId, RoomId)
 
 
 textSpeed =
@@ -18,13 +18,25 @@ say text =
     actorSay Actor.heroId text
 
 
-walkTo : Vec2 -> WorldChange
-walkTo position =
+walkToPosition : Vec2 -> WorldChange
+walkToPosition position =
     StartActorWalkTo Actor.heroId position
+
+
+exitRoomViaDoor : Actor -> WorldChange
+exitRoomViaDoor door =
+    case Actor.link "exitTo" door of
+        Just otherDoorId ->
+            ChangeRoom Actor.heroId otherDoorId
+
+        Nothing ->
+            say "Weird, this door leads nowhere."
 
 
 
 -- GENERIC ACTOR
+-- get actorId actors
+--     Dict.get  actorId  actors
 
 
 setSpriteIndex : ActorId -> Int -> WorldChange
@@ -42,6 +54,15 @@ actorSay actorId text =
     ActorSay actorId text timeout
 
 
+
+-- TAGS
+
+
+hasTag : String -> Actor -> Bool
+hasTag value actor =
+    Actor.hasTag value actor
+
+
 addTag : ActorId -> String -> WorldChange
 addTag actorId tag =
     ActorTagUpdate actorId (Actor.addTag tag)
@@ -52,6 +73,14 @@ removeTag actorId tag =
     ActorTagUpdate actorId (Actor.removeTag tag)
 
 
+
+-- MISC.
+
+
 wait : Float -> WorldChange
 wait timeout =
     Wait timeout
+
+
+
+-- DOORS

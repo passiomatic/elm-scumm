@@ -14,6 +14,7 @@ module Actor exposing
     , findAt
     , get
     , getMany
+    , getSafe
     , hasTag
     , heroId
     , increaseStat
@@ -46,6 +47,7 @@ module Actor exposing
     , setUseDirection
     , setUsePosition
     , setUseScript
+    , setWalkScript
     , stat
     , verbLabel
     )
@@ -228,7 +230,7 @@ placeIntoRoom position direction roomId actor =
         , sprites = newSprites
         , direction = direction
     }
-        |> setPosition position
+        |> setPosition (Vector2.sub position actor.pivot)
 
 
 make : ActorId -> String -> Actor
@@ -291,6 +293,11 @@ setUseScript fn (ActorScript script) =
     ActorScript { script | use = fn }
 
 
+setWalkScript : (Actor -> VerbContext -> List WorldChange) -> ActorScript -> ActorScript
+setWalkScript fn (ActorScript script) =
+    ActorScript { script | walkTo = fn }
+
+
 setOpenScript : (Actor -> VerbContext -> List WorldChange) -> ActorScript -> ActorScript
 setOpenScript fn (ActorScript script) =
     ActorScript { script | open = fn }
@@ -347,10 +354,9 @@ setLink key value actor =
 
 {-| Get a given link. If link isn't set an empty string will be returned.
 -}
-link : String -> Actor -> ActorId
+link : String -> Actor -> Maybe ActorId
 link key actor =
     Dict.get key actor.links
-        |> Maybe.withDefault ""
 
 
 {-| "Stats" on an actor.
@@ -446,6 +452,7 @@ verbLabel verb =
 {-| A render or world change triggered by actor game logic.
 
     OpenCurtains
+
     CloseCurtains
 
 -}
@@ -457,7 +464,7 @@ type WorldChange
     | ActorSetDirection ActorId Direction
     | ActorSetSprite ActorId Int
     | ActorTagUpdate ActorId (Actor -> Actor)
-    | ChangeRoom ActorId RoomId
+    | ChangeRoom ActorId ActorId
     | Wait Float
 
 
@@ -589,10 +596,15 @@ findAt point actors =
         actors
 
 
+get : ActorId -> Dict ActorId Actor -> Maybe Actor
+get id actors =
+    Dict.get id actors
+
+
 {-| TODO Remove me.
 -}
-get : ActorId -> Dict ActorId Actor -> Actor
-get id actors =
+getSafe : ActorId -> Dict ActorId Actor -> Actor
+getSafe id actors =
     case Dict.get id actors of
         Just actor ->
             actor

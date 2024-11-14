@@ -66,13 +66,13 @@ view { actors, rooms, inspector, editing } config =
         [ H.div [ A.class "inspector__header" ]
             (if editing then
                 [ H.h2 [] [ H.text "Edit" ]
-                , H.button [ A.type_ "button", A.class "btn", E.onClick config.toggle ] [ playIcon ]
+                , H.button [ A.type_ "button", A.title "Resume game", A.class "btn", E.onClick config.toggle ] [ playIcon ]
                 ]
 
              else
                 [ H.h2 [] [ H.text "Play" ]
                 , H.button [ A.type_ "button", A.title "Download game state as JSON file", A.class "btn", A.style "margin-left" "auto", E.onClick config.download ] [ downloadIcon ]
-                , H.button [ A.type_ "button", A.class "btn", E.onClick config.toggle ] [ pauseIcon ]
+                , H.button [ A.type_ "button", A.title "Start editing", A.class "btn", E.onClick config.toggle ] [ pauseIcon ]
                 ]
             )
         , H.div [ A.class "inspector__body" ]
@@ -80,7 +80,7 @@ view { actors, rooms, inspector, editing } config =
                 Just actorId ->
                     let
                         actor =
-                            Actor.get actorId actors
+                            Actor.getSafe actorId actors
                     in
                     H.section [ A.class "" ]
                         [ H.h2 [] [ H.text "Actor" ]
@@ -139,9 +139,9 @@ changeView change =
                 [ H.text (id ++ " update tag")
                 ]
 
-            ChangeRoom actorId roomId ->
+            ChangeRoom actorId doorId ->
                 [ H.text (actorId ++ " moved into room ")
-                , H.span [ A.class "text-violet-dark text-bold" ] [ H.text (toString roomId) ]
+                , H.span [ A.class "text-violet-dark text-bold" ] [ H.text (toString doorId) ]
                 ]
 
             Wait timeout ->

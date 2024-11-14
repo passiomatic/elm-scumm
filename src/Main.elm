@@ -70,7 +70,7 @@ init debug =
         , rooms = World.rooms
         , actors = World.actors
         , textures = Dict.empty
-        , pendingChanges = [ ChangeRoom Actor.heroId World.startRoomId ]
+        , pendingChanges = [ ChangeRoom Actor.heroId "Door" ]
         , lastFrameTime = Time.millisToPosix 0
         , debug = debug
         , editing = False
@@ -266,7 +266,7 @@ applyChangesHelp dt changes model =
                 StartActorWalkTo id target ->
                     let
                         actor =
-                            Actor.get id model.actors
+                            Actor.getSafe id model.actors
 
                         -- Honor actor's pivot
                         p =
@@ -304,7 +304,7 @@ applyChangesHelp dt changes model =
                 ActorWalkingTo data ->
                     let
                         actor =
-                            Actor.get data.movingActorId model.actors
+                            Actor.getSafe data.movingActorId model.actors
 
                         d =
                             Vector2.direction data.target actor.position
@@ -343,19 +343,27 @@ applyChangesHelp dt changes model =
                         -- World change exhausted, pop it from list and continue
                         applyChangesHelp dt rest { model | actors = newActors }
 
-                ChangeRoom actorId newRoomId ->
+                ChangeRoom actorId doorId ->
                     let
-                        newActors =
-                            -- TODO use door data
-                            updateActor actorId (\a -> Actor.placeIntoRoom (vec2 30 20) East newRoomId a) model.actors
+                        door =
+                            Actor.getSafe doorId model.actors
                     in
-                    case Room.find newRoomId model.rooms of
-                        Just newRooms ->
-                            applyChangesHelp dt rest { model | rooms = newRooms, actors = newActors }
+                    case door.roomId of
+                        Just roomId ->
+                            case Room.find roomId model.rooms of
+                                Just newRooms ->
+                                    let
+                                        newActors =
+                                            updateActor actorId (Actor.placeIntoRoom door.usePosition (Direction.opposite door.useDirection) roomId) model.actors
+                                    in
+                                    applyChangesHelp dt rest { model | rooms = newRooms, actors = newActors }
+
+                                Nothing ->
+                                    Debug.log ("cannot find room " ++ roomId) { model | pendingChanges = [] }
 
                         Nothing ->
-                            -- @@TODO Stop consuming changes?
-                            model
+                            -- Stop consuming changes
+                            Debug.log "door with now room" { model | pendingChanges = [] }
 
                 ActorSetSprite actorId spriteIndex ->
                     let
@@ -679,21 +687,18 @@ verbsView current =
 
 inventoryView actors =
     List.map
-        (\a  ->
+        (\a ->
             let
-                (x, y) = Sprite.inventoryIconOffset a.sprites 
+                ( x, y ) =
+                    Sprite.inventoryIconOffset a.sprites
             in
             H.button
                 [ A.type_ "button"
-                , A.style "background-position" (Debug.toString x ++ "px " ++ Debug.toString (-1*y) ++ "px")
+                , A.style "background-position" (Debug.toString x ++ "px " ++ Debug.toString (-1 * y) ++ "px")
                 ]
                 []
         )
         actors
-
-
-
-
 
 
 subscriptions : Model -> Sub Msg

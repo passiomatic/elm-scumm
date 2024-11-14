@@ -23,27 +23,34 @@ doorClosed =
 doorScript : ActorScript
 doorScript =
     Actor.defaultScripts
+        |> Actor.setWalkScript 
+            (\door _ ->
+                if door |> hasTag "open" then
+                    [ exitRoomViaDoor door ]
+                else
+                    []
+            )
         |> Actor.setOpenScript
-            (\target _ ->
-                if Actor.hasTag "open" target then
+            (\door _ ->
+                if hasTag "open" door then
                     [ say "It is already open."
                     ]
 
                 else
-                    [ addTag target.id "open"
+                    [ addTag door.id "open"
                     , wait 0.6
-                    , setSpriteIndex target.id doorOpen
+                    , setSpriteIndex door.id doorOpen
                     ]
             )
         |> Actor.setCloseScript
-            (\target _ ->
-                if not (Actor.hasTag "open" target) then
+            (\door _ ->
+                if not (hasTag "open" door) then
                     [ say "It is already closed."
                     ]
 
                 else
-                    [ removeTag target.id "open"
+                    [ removeTag door.id "open"
                     , wait 0.6
-                    , setSpriteIndex target.id doorClosed
+                    , setSpriteIndex door.id doorClosed
                     ]
             )

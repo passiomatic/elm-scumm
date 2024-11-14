@@ -165,7 +165,7 @@ main{
 
 .inspector__body {
     border-top: 1px solid #ccc;
-    display: none;
+    /* display: none; */
 }
 
 .inspector--editing .inspector__body {

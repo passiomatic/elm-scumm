@@ -133,11 +133,11 @@ type alias Room =
 
 
 type Verb
-    = WalkTo
-    | LookAt
+    = Walk
+    | Look
     | Use
       -- | UseWith ActorId
-    | TalkTo
+    | Talk
     | PickUp
     | Open
     | Close

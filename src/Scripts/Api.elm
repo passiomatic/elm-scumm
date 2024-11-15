@@ -1,9 +1,8 @@
 module Scripts.Api exposing (..)
 
-
-import Game exposing (ActorId, RoomId, Actor, WorldChange(..))
 import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2)
+import Game exposing (Actor, ActorId, RoomId, WorldChange(..))
 
 
 textSpeed =
@@ -16,7 +15,8 @@ textSpeed =
 
 heroSay : String -> WorldChange
 heroSay text =
-    say text Actor.heroId 
+    say text Actor.heroId
+
 
 
 -- heroWalkToPosition : Vec2 -> WorldChange
@@ -34,6 +34,11 @@ heroExitRoomViaDoor door =
             heroSay "Weird, this door leads nowhere."
 
 
+pickUp : Actor -> WorldChange
+pickUp target =
+    ActorPickUp target.id
+
+
 
 -- GENERIC ACTOR
 -- getActor actorId actors
@@ -46,7 +51,7 @@ setSpriteIndex index actor =
 
 
 say : String -> ActorId -> WorldChange
-say text actorId  =
+say text actorId =
     let
         timeout =
             -- TODO count words not chars
@@ -69,7 +74,7 @@ addTag tag actor =
     ActorTagUpdate actor.id (Actor.addTag tag)
 
 
-removeTag :  String -> Actor -> WorldChange
+removeTag : String -> Actor -> WorldChange
 removeTag tag actor =
     ActorTagUpdate actor.id (Actor.removeTag tag)
 

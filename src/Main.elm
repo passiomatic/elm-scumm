@@ -70,7 +70,7 @@ init : Bool -> ( Model, Cmd Msg )
 init debug =
     ( Playing
         { dialogue = "..."
-        , verb = WalkTo
+        , verb = Walk
         , verbLine = ""
         , rooms = World.rooms
         , actors = World.actors
@@ -749,13 +749,13 @@ cross c l =
 
 
 verbs =
-    [ ( WalkTo, "walk.png", "Walk To" )
-    , ( LookAt, "look.png", "Look At" )
+    [ ( Walk, "walk.png", "Walk To" )
+    , ( Look, "look.png", "Look At" )
     , ( Use, "use.png", "Use" )
     , ( PickUp, "use.png", "Pick Up" )
     , ( Open, "use.png", "Open" )
     , ( Close, "use.png", "Close" )
-    , ( TalkTo, "talk.png", "Talk To" )
+    , ( Talk, "talk.png", "Talk To" )
     ]
 
 

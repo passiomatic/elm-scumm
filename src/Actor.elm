@@ -195,13 +195,14 @@ make id name =
     , links = Dict.empty
     , visible = True
     , interactive = True
-    , defaultVerb = LookAt
+    , defaultVerb = Look
     , roomId = Nothing
     , atlasUrl = Sprite.defaultAtlas
     , sprites = Sprite.default
     , scripts = defaultScripts
     }
 
+-- SCRIPT
 
 defaultScripts : Script
 defaultScripts =
@@ -344,10 +345,10 @@ decreaseStat key delta actor =
 verbLabel : Verb -> String
 verbLabel verb =
     case verb of
-        LookAt ->
+        Look ->
             "Look at"
 
-        WalkTo ->
+        Walk ->
             "Walk to"
 
         Use ->
@@ -355,7 +356,7 @@ verbLabel verb =
 
         -- UseWith _ ->
         --     "Use with"
-        TalkTo ->
+        Talk ->
             "Talk to"
 
         PickUp ->
@@ -383,7 +384,7 @@ runVerb verb room target model =
 
         changes =
             case verb of
-                LookAt ->
+                Look ->
                     scripts.lookAt target context
 
                 Use ->
@@ -395,10 +396,10 @@ runVerb verb room target model =
                 --             get otherId model.actors
                 --     in
                 --     scripts.useWith actor other context
-                TalkTo ->
+                Talk ->
                     scripts.talkTo target context
 
-                WalkTo ->
+                Walk ->
                     scripts.walkTo target context
 
                 PickUp ->

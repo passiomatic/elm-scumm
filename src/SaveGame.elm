@@ -155,10 +155,10 @@ actorCodec =
 verbCodec : Codec Verb
 verbCodec =
     Codec.enum Codec.string
-        [ ( "WalkTo", WalkTo )
-        , ( "LookAt", LookAt )
+        [ ( "Walk", Walk )
+        , ( "Look", Look )
         , ( "Use", Use )
-        , ( "TalkTo", TalkTo )
+        , ( "Talk", Talk )
         , ( "PickUp", PickUp )
         , ( "Open", Open )
         , ( "Close", Close )

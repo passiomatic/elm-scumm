@@ -140,8 +140,8 @@ changeView change =
                 ]
 
             ChangeRoom actorId doorId ->
-                [ H.text (actorId ++ " moved into room ")
-                , H.span [ A.class "text-violet-dark text-bold" ] [ H.text (toString doorId) ]
+                [ H.text (actorId ++ " entered room via ")
+                , H.span [ A.class "text-violet-dark text-bold" ] [ H.text doorId ]
                 ]
 
             Wait timeout ->
@@ -229,7 +229,7 @@ roomView room =
             ]
         , H.tr []
             [ H.th [] [ H.text "Artwork" ]
-            , H.td [] [ H.text (toString room.artworkUrl) ]
+            , H.td [] [ H.text room.artworkUrl ]
             ]
         ]
 

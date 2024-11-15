@@ -72,24 +72,13 @@ render room textures =
 renderLabel : String -> Renderable
 renderLabel text =
     Canvas.text
-        [ Text.font { size = 8, family = "system-ui" }
-        , Settings.fill Color.white
+        [ Text.font { size = 6, family = "system-ui, sans-serif" }
+        , Settings.fill Color.darkBlue
         ]
-        ( 8, roomHeight - 4 )
+        ( 4, roomHeight - 4 )
         text
-
-
-
--- find : RoomId -> Zipper Room -> Maybe Room
--- find id rooms =
---     Zipper.findFirst (\room -> room.id == id) rooms
---         |> Maybe.map (\zipper -> Zipper.current zipper)
 
 
 find : RoomId -> Zipper Room -> Maybe (Zipper Room)
 find id rooms =
     Zipper.findFirst (\room -> room.id == id) rooms
-
-
-
--- |> Maybe.map (\zipper -> Zipper.current zipper)

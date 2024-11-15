@@ -606,7 +606,7 @@ renderActors time actors textures =
                 if actor.visible then
                     let
                         p =
-                            Actor.resolvePivot actor
+                            Actor.absPivot actor
                     in
                     Just ( p.y, Actor.render time actor textures )
 
@@ -625,11 +625,12 @@ renderGeometry actors =
             (\actor ->
                 let
                     rect =
-                        Actor.resolveHitBox actor
+                        Actor.absHitBox actor
                 in
                 Canvas.group []
                     [ Canvas.shapes [ Setting.stroke Color.red ] [ Canvas.rect (Vector2.toPoint rect.position) rect.width rect.height ]
-                    , Canvas.shapes [ Setting.stroke Color.darkBlue ] [ crossHair actor.usePosition 10 10 ]
+                    , Canvas.shapes [ Setting.stroke Color.darkBlue ] [ crossHair actor.usePosition 8 8 ]
+                    , Canvas.shapes [ Setting.stroke Color.darkGreen ] [ cross (Actor.absPivot actor) 6 ]
                     ]
             )
         |> Canvas.group []
@@ -644,6 +645,14 @@ crossHair c w h =
         , Canvas.moveTo ( c.x - w / 2, c.y )
         , Canvas.lineTo ( c.x + w / 2, c.y )
         ]
+
+cross : Vec2 -> Float -> Shape
+cross c l = 
+    Canvas.path ( c.x - l / 2, c.y - l / 2 )
+        [ Canvas.lineTo ( c.x + l / 2, c.y + l / 2 )
+        , Canvas.moveTo ( c.x + l / 2, c.y - l / 2 )
+        , Canvas.lineTo ( c.x - l / 2, c.y + l / 2 )
+        ]    
 
 
 verbs =

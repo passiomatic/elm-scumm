@@ -1,0 +1,83 @@
+module Scripts.Api exposing (..)
+
+
+import Actor exposing (Actor, ActorScript, WorldChange(..))
+import AltMath.Vector2 as Vector2 exposing (Vec2)
+import Game exposing (ActorId, RoomId)
+
+
+textSpeed =
+    0.055
+
+
+
+-- HERO SHORTCUTS
+
+
+heroSay : String -> WorldChange
+heroSay text =
+    say text Actor.heroId 
+
+
+-- heroWalkToPosition : Vec2 -> WorldChange
+-- heroWalkToPosition position =
+--     StartActorWalkTo Actor.heroId position
+
+
+heroExitRoomViaDoor : Actor -> WorldChange
+heroExitRoomViaDoor door =
+    case Actor.link "exitTo" door of
+        Just otherDoorId ->
+            ChangeRoom Actor.heroId otherDoorId
+
+        Nothing ->
+            heroSay "Weird, this door leads nowhere."
+
+
+
+-- GENERIC ACTOR
+-- getActor actorId actors
+--     Dict.get  actorId  actors
+
+
+setSpriteIndex : Int -> Actor -> WorldChange
+setSpriteIndex index actor =
+    ActorSetSprite actor.id index
+
+
+say : String -> ActorId -> WorldChange
+say text actorId  =
+    let
+        timeout =
+            -- TODO count words not chars
+            max 0.7 (toFloat (String.length text) * textSpeed)
+    in
+    ActorSay actorId text timeout
+
+
+
+-- TAGS
+
+
+hasTag : String -> Actor -> Bool
+hasTag value actor =
+    Actor.hasTag value actor
+
+
+addTag : String -> Actor -> WorldChange
+addTag tag actor =
+    ActorTagUpdate actor.id (Actor.addTag tag)
+
+
+removeTag :  String -> Actor -> WorldChange
+removeTag tag actor =
+    ActorTagUpdate actor.id (Actor.removeTag tag)
+
+
+
+-- MISC.
+
+
+wait : Float -> WorldChange
+wait timeout =
+    Wait timeout

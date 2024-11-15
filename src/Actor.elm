@@ -8,6 +8,9 @@ module Actor exposing
     , Tags
     , Verb(..)
     , WorldChange(..)
+    , absHitBox
+    , absPivot
+    , absUsePosition
     , addTag
     , decreaseStat
     , defaultScripts
@@ -25,9 +28,6 @@ module Actor exposing
     , removeFromRoom
     , removeTag
     , render
-    , resolveHitBox
-    , resolvePivot
-    , resolveUsePosition
     , runVerb
     , say
     , setAtlasUrl
@@ -78,7 +78,7 @@ heroId =
     "HERO"
 
 
-type alias VerbContext =
+type alias ScriptContext =
     { -- @@TODO add relevent fields
     }
 
@@ -109,14 +109,14 @@ type alias Actor =
 
 type ActorScript
     = ActorScript
-        { walkTo : Actor -> VerbContext -> List WorldChange
-        , lookAt : Actor -> VerbContext -> List WorldChange
-        , use : Actor -> VerbContext -> List WorldChange
-        , useWith : Actor -> Actor -> VerbContext -> List WorldChange
-        , talkTo : Actor -> VerbContext -> List WorldChange
-        , pickUp : Actor -> VerbContext -> List WorldChange
-        , open : Actor -> VerbContext -> List WorldChange
-        , close : Actor -> VerbContext -> List WorldChange
+        { walkTo : Actor -> ScriptContext -> List WorldChange
+        , lookAt : Actor -> ScriptContext -> List WorldChange
+        , use : Actor -> ScriptContext -> List WorldChange
+        , useWith : Actor -> Actor -> ScriptContext -> List WorldChange
+        , talkTo : Actor -> ScriptContext -> List WorldChange
+        , pickUp : Actor -> ScriptContext -> List WorldChange
+        , open : Actor -> ScriptContext -> List WorldChange
+        , close : Actor -> ScriptContext -> List WorldChange
         }
 
 
@@ -193,8 +193,8 @@ removeFromRoom actor =
     { actor | roomId = Nothing }
 
 
-resolveHitBox : Actor -> Rect
-resolveHitBox actor =
+absHitBox : Actor -> Rect
+absHitBox actor =
     let
         rect =
             actor.hitBox
@@ -202,8 +202,8 @@ resolveHitBox actor =
     { rect | position = vec2 (actor.position.x + rect.position.x) (actor.position.y + rect.position.y) }
 
 
-resolvePivot : Actor -> Vec2
-resolvePivot actor =
+absPivot : Actor -> Vec2
+absPivot actor =
     let
         p =
             actor.pivot
@@ -211,8 +211,13 @@ resolvePivot actor =
     vec2 (actor.position.x + p.x) (actor.position.y + p.y)
 
 
-resolveUsePosition =
-    resolvePivot
+absUsePosition : Actor -> Vec2
+absUsePosition actor =
+    let
+        p =
+            actor.usePosition
+    in
+    vec2 (actor.position.x + p.x) (actor.position.y + p.y)
 
 
 placeIntoRoom : Vec2 -> Direction -> RoomId -> Actor -> Actor
@@ -283,27 +288,27 @@ defaultScripts =
         }
 
 
-setLookAtScript : (Actor -> VerbContext -> List WorldChange) -> ActorScript -> ActorScript
+setLookAtScript : (Actor -> ScriptContext -> List WorldChange) -> ActorScript -> ActorScript
 setLookAtScript fn (ActorScript script) =
     ActorScript { script | lookAt = fn }
 
 
-setUseScript : (Actor -> VerbContext -> List WorldChange) -> ActorScript -> ActorScript
+setUseScript : (Actor -> ScriptContext -> List WorldChange) -> ActorScript -> ActorScript
 setUseScript fn (ActorScript script) =
     ActorScript { script | use = fn }
 
 
-setWalkScript : (Actor -> VerbContext -> List WorldChange) -> ActorScript -> ActorScript
+setWalkScript : (Actor -> ScriptContext -> List WorldChange) -> ActorScript -> ActorScript
 setWalkScript fn (ActorScript script) =
     ActorScript { script | walkTo = fn }
 
 
-setOpenScript : (Actor -> VerbContext -> List WorldChange) -> ActorScript -> ActorScript
+setOpenScript : (Actor -> ScriptContext -> List WorldChange) -> ActorScript -> ActorScript
 setOpenScript fn (ActorScript script) =
     ActorScript { script | open = fn }
 
 
-setCloseScript : (Actor -> VerbContext -> List WorldChange) -> ActorScript -> ActorScript
+setCloseScript : (Actor -> ScriptContext -> List WorldChange) -> ActorScript -> ActorScript
 setCloseScript fn (ActorScript script) =
     ActorScript { script | close = fn }
 
@@ -586,7 +591,7 @@ findAt : Point -> List Actor -> List Actor
 findAt point actors =
     List.foldl
         (\actor found ->
-            if actor.interactive && Geometry.isPointInside point (resolveHitBox actor) then
+            if actor.interactive && Geometry.isPointInside point (absHitBox actor) then
                 actor :: found
 
             else

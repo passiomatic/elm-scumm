@@ -1,6 +1,5 @@
 module Actor exposing
     ( Actor
-    , ActorDef
     , ActorScript(..)
     , ActorWalkingData
     , Links
@@ -121,12 +120,19 @@ type ActorScript
         }
 
 
-type alias ActorDef =
-    { id : ActorId
-    , atlasUrl : String
-    , sprites : Zipper ( Int, Sprite )
-    , scripts : ActorScript
-    }
+-- type alias ActorDef =
+--     { id : ActorId
+--     , atlasUrl : String
+--     , sprites : Zipper ( Int, Sprite )
+--     , walkTo : Actor -> ScriptContext -> List WorldChange
+--     , lookAt : Actor -> ScriptContext -> List WorldChange
+--     , use : Actor -> ScriptContext -> List WorldChange
+--     , useWith : Actor -> Actor -> ScriptContext -> List WorldChange
+--     , talkTo : Actor -> ScriptContext -> List WorldChange
+--     , pickUp : Actor -> ScriptContext -> List WorldChange
+--     , open : Actor -> ScriptContext -> List WorldChange
+--     , close : Actor -> ScriptContext -> List WorldChange
+--     }
 
 
 setPosition : Vec2 -> Actor -> Actor

@@ -22,9 +22,8 @@ type alias Room =
     , height : Float
     , walkZone : List Point
     , artworkUrl : String
-
-    --, onEnter : ActorId -> WorldModel -> WorldModel
-    --, onExit : ActorId -> WorldModel -> WorldModel
+    -- , enter : ActorId -> List WorldChange
+    -- , exit : ActorId -> List WorldChange
     }
 
 
@@ -37,9 +36,8 @@ make id =
     , height = roomHeight
     , walkZone = []
     , artworkUrl = ""
-
-    --, onEnter : ID -> WorldModel -> WorldModel
-    --, onExit : ID -> WorldModel -> WorldModel
+    -- , enter = \_ -> []
+    -- , exit = \_ -> []
     }
 
 
@@ -64,7 +62,9 @@ render room textures =
 
         Nothing ->
             Canvas.group []
-                [ Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect ( 0, 0 ) room.width room.height ]
+                [ Canvas.shapes [ Settings.fill Color.purple ]
+                    [ Canvas.rect ( 0, 0 ) room.width room.height
+                    ]
                 , renderLabel room.id
                 ]
 

@@ -19,12 +19,12 @@ indent =
 {-| The entire game state on disk will be stored here
 -}
 type alias SaveGame =
-    { actors : Dict ActorId ActorSaveGame
+    { actors : Dict ActorId ActorState
     , currentRoomId : String
     }
 
 
-type alias ActorSaveGame =
+type alias ActorState =
     { id : ActorId
     , name : String
     , position : Vec2
@@ -44,7 +44,7 @@ type alias ActorSaveGame =
     }
 
 
-fromActor : ActorId -> Actor -> ActorSaveGame
+fromActor : ActorId -> Actor -> ActorState
 fromActor id actor =
     { id = id
     , name = actor.name
@@ -65,7 +65,7 @@ fromActor id actor =
     }
 
 
-toActor : ActorId -> ActorSaveGame -> Actor -> Actor
+toActor : ActorId -> ActorState -> Actor -> Actor
 toActor id s a =
     { id = id
     , name = s.name
@@ -131,9 +131,9 @@ codec =
         |> Codec.buildObject
 
 
-actorCodec : Codec ActorSaveGame
+actorCodec : Codec ActorState
 actorCodec =
-    Codec.object ActorSaveGame
+    Codec.object ActorState
         |> Codec.field "id" .id Codec.string
         |> Codec.field "name" .name Codec.string
         |> Codec.field "position" .position Vector2.codec

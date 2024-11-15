@@ -1,8 +1,7 @@
 module Scripts.Shared exposing (doorScript)
 
-import Actor
-import AltMath.Vector2 as Vector2 exposing (Vec2)
-import Game exposing (Actor, ActorId, RoomId, Script(..))
+-- import AltMath.Vector2 as Vector2 exposing (Vec2)
+import Game exposing (Script(..))
 import Scripts.Api exposing (..)
 
 

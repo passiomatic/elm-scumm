@@ -256,6 +256,12 @@ main{
     color: white;
 }
 
+.verb-line {
+    font-family: var(--invasion);
+    font-size: 1.25rem;
+    color: white;
+}
+
 /* HUD */
 
 .hud {

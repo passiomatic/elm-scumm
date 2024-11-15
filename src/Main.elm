@@ -29,11 +29,13 @@ import SaveGame exposing (SaveGame)
 import Sprite
 import Time exposing (Posix)
 import World
+import Actor exposing (verbLabel)
 
 
 type alias PlayingModel =
     { dialogue : String
     , verb : Verb
+    , verbLine : String 
     , rooms : Zipper Room
     , actors : Dict ActorId Actor
     , textures : Dict String Texture
@@ -69,6 +71,7 @@ init debug =
     ( Playing
         { dialogue = "..."
         , verb = WalkTo
+        , verbLine = ""
         , rooms = World.rooms
         , actors = World.actors
         , textures = Dict.empty
@@ -90,6 +93,7 @@ type Msg
     | AnimationFrame Posix
     | TextureLoaded String (Maybe Texture)
     | MouseClicked Event
+    | MouseMoved Event
     | InitDataReceived (Result Http.Error SaveGame)
 
 
@@ -201,6 +205,30 @@ playingUpdate msg model =
             ( { newModel | lastFrameTime = time }
             , Cmd.none
             )
+
+        MouseMoved event ->
+           let
+                room =
+                    Zipper.current model.rooms
+
+                actors =
+                    roomActors room.id model.actors
+
+                roomPoint =
+                    Tuple.mapBoth (\x -> x / sceneScaling) (\y -> y / sceneScaling) event.offsetPos
+            in
+            case Actor.findAt roomPoint actors of
+                target :: _ ->
+                    -- Found an actor under the cursor
+                    ( { model
+                        | verbLine = verbLabel model.verb ++ " " ++ target.name
+                      }
+                    , Cmd.none
+                    )
+
+                [] ->
+                    ( { model | verbLine = verbLabel model.verb }, Cmd.none
+                    )            
 
         MouseClicked event ->
             let
@@ -594,7 +622,7 @@ sceneView model =
     in
     Canvas.toHtmlWith
         canvasOptions
-        [ A.class "room__canvas", Mouse.onClick MouseClicked ]
+        [ A.class "room__canvas", Mouse.onClick MouseClicked, Mouse.onMove MouseMoved ]
         [ Canvas.group
             -- renderSettings
             [ Advanced.transform
@@ -737,11 +765,18 @@ hudView model =
             roomActors Room.inventoryId model.actors
     in
     H.div
-        [ A.class "hud"
+        [ A.class ""
         ]
-        [ H.div [ A.class "hud__verbs" ] (verbsView model.verb)
-        , H.div [ A.class "hud__inventory" ] (inventoryView items)
+        [ H.div [ A.class "verb-line" ] [ H.text model.verbLine ]
+        , H.div
+            [ A.class "hud"
+            ]
+            [ H.div [ A.class "hud__verbs" ] (verbsView model.verb)
+            , H.div [ A.class "hud__inventory" ] (inventoryView items)
+            ]
         ]
+
+
 
 
 verbsView current =

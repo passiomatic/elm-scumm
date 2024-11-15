@@ -33,8 +33,8 @@ make id =
     { id = id
     , top = 0
     , left = 0
-    , width = 0
-    , height = 0
+    , width = 320
+    , height = roomHeight
     , walkZone = []
     , artworkUrl = ""
 
@@ -48,14 +48,9 @@ setArtworkUrl value room =
     { room | artworkUrl = value }
 
 
-canvasHeight : Float
-canvasHeight =
-    756
-
-
-canvasWidth : Float
-canvasWidth =
-    1344
+roomHeight : Float
+roomHeight =
+    128
 
 
 render : Room -> Dict String Texture -> Renderable
@@ -80,7 +75,7 @@ renderLabel text =
         [ Text.font { size = 8, family = "system-ui" }
         , Settings.fill Color.white
         ]
-        ( 8, canvasHeight - 4 )
+        ( 8, roomHeight - 4 )
         text
 
 

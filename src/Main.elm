@@ -5,6 +5,7 @@ import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Browser
 import Browser.Events as E
+import Camera exposing (Camera)
 import Canvas exposing (..)
 import Canvas.Settings as Setting exposing (..)
 import Canvas.Settings.Advanced as Advanced
@@ -38,6 +39,7 @@ type alias PlayingModel =
     , textures : Dict String Texture
     , pendingChanges : List WorldChange
     , lastFrameTime : Posix
+    , camera : Camera
     , debug : Bool
     , editing : Bool
     , inspector : InspectorModel
@@ -72,6 +74,7 @@ init debug =
         , textures = Dict.empty
         , pendingChanges = [ ChangeRoom Actor.heroId "Door" ]
         , lastFrameTime = Time.millisToPosix 0
+        , camera = Camera.init Vector2.zero
         , debug = debug
         , editing = False
         , inspector = Inspector.initModel
@@ -106,6 +109,29 @@ update msg model =
 
         Loading ->
             ( model, Cmd.none )
+
+
+updateCamera : Float -> PlayingModel -> PlayingModel
+updateCamera dt model =
+    case Actor.get Actor.heroId model.actors of
+        Just actor ->
+            let
+                room = Zipper.current model.rooms
+
+                cameraConfig =
+                    { viewportWidth = canvasWidth
+                    , viewportHeight = canvasHeight
+                    , maxWidth = room.width
+                    , maxHeight = room.height
+                    }
+            in
+            { model
+                | camera = Camera.follow cameraConfig dt (Actor.absPivot actor) model.camera
+            }
+
+        Nothing ->
+            -- Do not move camera at all
+            model
 
 
 editingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
@@ -170,6 +196,7 @@ playingUpdate msg model =
 
                 newModel =
                     applyChanges dt model
+                        |> updateCamera dt
             in
             ( { newModel | lastFrameTime = time }
             , Cmd.none
@@ -363,7 +390,7 @@ applyChangesHelp dt changes model =
 
                         Nothing ->
                             -- Stop consuming changes
-                            Debug.log "door with now room" { model | pendingChanges = [] }
+                            Debug.log "door with no room" { model | pendingChanges = [] }
 
                 ActorSetSprite actorId spriteIndex ->
                     let
@@ -545,8 +572,8 @@ sceneScaling =
     4
 
 
-renderSettings =
-    [ Advanced.transform [ Advanced.scale sceneScaling sceneScaling ], Advanced.imageSmoothing False ]
+-- renderSettings =
+--     [ Advanced.transform [ Advanced.scale sceneScaling sceneScaling ], Advanced.imageSmoothing False ]
 
 
 canvasOptions =
@@ -568,11 +595,21 @@ sceneView model =
     Canvas.toHtmlWith
         canvasOptions
         [ A.class "room__canvas", Mouse.onClick MouseClicked ]
-        [ Canvas.group renderSettings
+        [ Canvas.group
+            -- renderSettings
+            [ Advanced.transform
+                [ 
+                --Advanced.translate -model.camera.x 0
+                Advanced.scale sceneScaling sceneScaling
+                ]
+            , Advanced.imageSmoothing False
+            ]
             (Room.render room model.textures
                 :: renderActors model.lastFrameTime actors model.textures
                 :: (if model.editing then
-                        [ renderGeometry actors ]
+                        [ renderGeometry actors
+                        , renderCamera model.camera
+                        ]
 
                     else
                         []
@@ -636,6 +673,22 @@ renderGeometry actors =
         |> Canvas.group []
 
 
+renderCamera : Camera -> Renderable
+renderCamera c =
+    let
+        r =
+            6
+    in
+    Canvas.shapes [ Setting.stroke Color.darkOrange ]
+        [ Canvas.path ( c.x, c.y - r / 2 )
+            [ Canvas.lineTo ( c.x, c.y + r / 2 )
+            , Canvas.moveTo ( c.x - r / 2, c.y )
+            , Canvas.lineTo ( c.x + r / 2, c.y )
+            ]
+        , Canvas.circle ( c.x, c.y ) r
+        ]
+
+
 {-| Draw a vertical then an horizonatal line centered on c
 -}
 crossHair : Vec2 -> Float -> Float -> Shape
@@ -646,13 +699,14 @@ crossHair c w h =
         , Canvas.lineTo ( c.x + w / 2, c.y )
         ]
 
+
 cross : Vec2 -> Float -> Shape
-cross c l = 
+cross c l =
     Canvas.path ( c.x - l / 2, c.y - l / 2 )
         [ Canvas.lineTo ( c.x + l / 2, c.y + l / 2 )
         , Canvas.moveTo ( c.x + l / 2, c.y - l / 2 )
         , Canvas.lineTo ( c.x - l / 2, c.y + l / 2 )
-        ]    
+        ]
 
 
 verbs =

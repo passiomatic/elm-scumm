@@ -1,5 +1,6 @@
 module Camera exposing
     ( Camera
+    , CameraConfig
     , follow
     , init
     )
@@ -12,15 +13,17 @@ type alias Camera =
 
 
 minDistanceFromEdgeX =
-    50
+    25
+
 
 minDistanceFromEdgeY =
     0
 
+
 {-| Pixels/sec.
 -}
 cameraSpeed =
-    100
+    20
 
 
 init : Vec2 -> Camera
@@ -28,17 +31,25 @@ init position =
     position
 
 
-{-| Start following a given target if it goes beyond a "safe area" centered on screen.
+type alias CameraConfig =
+    { viewportWidth : Float
+    , viewportHeight : Float
+    , maxWidth : Float
+    , maxHeight : Float
+    }
+
+
+{-| Start following a given target if it goes beyond a "safe area" screen.
 -}
-follow : { a | viewWidth : Float, viewHeight : Float, viewScale : Float } -> Float -> Vec2 -> Camera -> Camera
-follow { viewWidth, viewHeight, viewScale } dt target camera =
+follow : CameraConfig -> Float -> Vec2 -> Camera -> Camera
+follow { viewportWidth, viewportHeight, maxWidth, maxHeight } dt target camera =
     let
         newX =
             -- Check if target is moving torwards left/right edges
-            if target.x < (camera.x - viewWidth * 0.5 / viewScale + minDistanceFromEdgeX) then
+            if target.x < (camera.x - minDistanceFromEdgeX) then
                 target.x
 
-            else if target.x > (camera.x + viewWidth * 0.5 / viewScale - minDistanceFromEdgeX) then
+            else if target.x > (camera.x + viewportWidth - minDistanceFromEdgeX) then
                 target.x
 
             else
@@ -46,10 +57,10 @@ follow { viewWidth, viewHeight, viewScale } dt target camera =
 
         newY =
             -- Check if target is moving torwards top/bottom edges
-            if target.y > (camera.y + viewHeight * 0.5 / viewScale - minDistanceFromEdgeY) then
+            if target.y > (camera.y + viewportHeight - minDistanceFromEdgeY) then
                 target.y
 
-            else if target.y < (camera.y - viewHeight * 0.5 / viewScale + minDistanceFromEdgeY) then
+            else if target.y < (camera.y - viewportHeight + minDistanceFromEdgeY) then
                 target.y
 
             else

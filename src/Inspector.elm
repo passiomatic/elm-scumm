@@ -1,6 +1,7 @@
 module Inspector exposing (Config, InspectorModel, initModel, setActor, setLastVerb, view)
 
-import Actor exposing (Actor, Tags, Verb, WorldChange(..))
+import Game exposing (Actor, Tags, Verb, WorldChange(..), Room)
+import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Debug exposing (toString)
@@ -13,7 +14,6 @@ import Html.Attributes as A exposing (..)
 import Html.Events as E
 import List.Zipper as Zipper exposing (Zipper)
 import Phosphor
-import Room exposing (Room)
 import Set exposing (Set)
 
 

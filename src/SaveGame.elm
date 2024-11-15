@@ -1,6 +1,6 @@
 module SaveGame exposing (SaveGame, codec, toString)
 
-import Actor exposing (Actor, Links, Stats, Tags, Verb(..))
+import Game exposing (Actor, Links, Stats, Tags, Verb(..), Room)
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec, Error, Value)
@@ -9,7 +9,6 @@ import Direction exposing (Direction(..))
 import Game exposing (ActorId, RoomId)
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
-import Room exposing (Room)
 
 
 indent =

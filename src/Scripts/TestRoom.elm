@@ -2,10 +2,10 @@ module Scripts.TestRoom exposing (..)
 
 -- import Game exposing (ActorId, RoomId)
 
-import Actor exposing (ActorScript)
+import Game exposing (ActorScript(..))
 import Scripts.Api exposing (..)
 -- import Scripts.Shared as Shared
-
+import Actor
 
 bearScript : ActorScript
 bearScript =

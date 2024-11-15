@@ -1,6 +1,6 @@
 module Main exposing (main)
 
-import Actor exposing (Actor, Verb(..), WorldChange(..))
+import Game exposing (Actor, Verb(..), WorldChange(..), Room)
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Browser
@@ -24,7 +24,7 @@ import Http exposing (Part)
 import Inspector exposing (InspectorModel)
 import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
-import Room exposing (Room)
+import Room
 import SaveGame exposing (SaveGame)
 import Sprite
 import Time exposing (Posix)

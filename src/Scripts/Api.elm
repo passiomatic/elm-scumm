@@ -1,9 +1,9 @@
 module Scripts.Api exposing (..)
 
 
-import Actor exposing (Actor, ActorScript, WorldChange(..))
+import Game exposing (ActorId, RoomId, Actor, WorldChange(..))
+import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2)
-import Game exposing (ActorId, RoomId)
 
 
 textSpeed =

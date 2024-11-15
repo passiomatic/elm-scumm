@@ -1,13 +1,5 @@
 module Actor exposing
-    ( Actor
-    , ActorScript(..)
-    , ActorWalkingData
-    , Links
-    , Stats
-    , Tags
-    , Verb(..)
-    , WorldChange(..)
-    , absHitBox
+    ( absHitBox
     , absPivot
     , absUsePosition
     , addTag
@@ -65,10 +57,9 @@ import Codec exposing (Codec, Error, Value)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Game exposing (ActorId, RoomId)
+import Game exposing (Actor, ActorId, ActorScript(..), Room, RoomId, ScriptContext, Verb(..), WorldChange(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
-import Room exposing (Room)
 import Set exposing (Set)
 import Sprite exposing (Sprite(..))
 import Time exposing (Posix)
@@ -76,63 +67,6 @@ import Time exposing (Posix)
 
 heroId =
     "HERO"
-
-
-type alias ScriptContext =
-    { -- @@TODO add relevent fields
-    }
-
-
-type alias Actor =
-    { id : ActorId
-    , name : String
-    , position : Vec2
-    , zOrder : Int
-    , pivot : Vec2
-    , direction : Direction
-    , description : String
-    , tags : Tags
-    , links : Links -- @@TODO For doors this links to other doors
-    , stats : Stats
-    , hitBox : Rect
-    , usePosition : Vec2
-    , useDirection : Direction
-    , visible : Bool
-    , interactive : Bool
-    , defaultVerb : Verb
-    , roomId : Maybe RoomId
-    , atlasUrl : String
-    , sprites : Zipper ( Int, Sprite )
-    , scripts : ActorScript
-    }
-
-
-type ActorScript
-    = ActorScript
-        { walkTo : Actor -> ScriptContext -> List WorldChange
-        , lookAt : Actor -> ScriptContext -> List WorldChange
-        , use : Actor -> ScriptContext -> List WorldChange
-        , useWith : Actor -> Actor -> ScriptContext -> List WorldChange
-        , talkTo : Actor -> ScriptContext -> List WorldChange
-        , pickUp : Actor -> ScriptContext -> List WorldChange
-        , open : Actor -> ScriptContext -> List WorldChange
-        , close : Actor -> ScriptContext -> List WorldChange
-        }
-
-
--- type alias ActorDef =
---     { id : ActorId
---     , atlasUrl : String
---     , sprites : Zipper ( Int, Sprite )
---     , walkTo : Actor -> ScriptContext -> List WorldChange
---     , lookAt : Actor -> ScriptContext -> List WorldChange
---     , use : Actor -> ScriptContext -> List WorldChange
---     , useWith : Actor -> Actor -> ScriptContext -> List WorldChange
---     , talkTo : Actor -> ScriptContext -> List WorldChange
---     , pickUp : Actor -> ScriptContext -> List WorldChange
---     , open : Actor -> ScriptContext -> List WorldChange
---     , close : Actor -> ScriptContext -> List WorldChange
---     }
 
 
 setPosition : Vec2 -> Actor -> Actor
@@ -319,13 +253,8 @@ setCloseScript fn (ActorScript script) =
     ActorScript { script | close = fn }
 
 
-{-| "Tags" on an entity.
 
-E.g.: "item", "edible", "poisonous", "SmithFamily", etc.
-
--}
-type alias Tags =
-    Set String
+-- TAGS
 
 
 {-| Add a tag to an actor.
@@ -347,13 +276,8 @@ hasTag value actor =
     Set.member value actor.tags
 
 
-{-| "Links" on an actor.
 
-E.g.: "locatedIn", "knows", "suspects", etc.
-
--}
-type alias Links =
-    Dict String ActorId
+-- LINKS
 
 
 {-| Add a link to an actor. The key is the type of relationship, and the value is intended to be the id of another actor.
@@ -370,13 +294,8 @@ link key actor =
     Dict.get key actor.links
 
 
-{-| "Stats" on an actor.
 
-Examples: "health", "honor", "plotProgression", etc.
-
--}
-type alias Stats =
-    Dict String Int
+-- STAT
 
 
 {-| Add a stat to an actor. A stat is a key and a integer value on any scale you like.
@@ -422,17 +341,6 @@ decreaseStat key delta actor =
 -- VERBS
 
 
-type Verb
-    = WalkTo
-    | LookAt
-    | Use
-      -- | UseWith ActorId
-    | TalkTo
-    | PickUp
-    | Open
-    | Close
-
-
 verbLabel : Verb -> String
 verbLabel verb =
     case verb of
@@ -458,34 +366,6 @@ verbLabel verb =
 
         Close ->
             "Close"
-
-
-{-| A render or world change triggered by actor game logic.
-
-    OpenCurtains
-
-    CloseCurtains
-
--}
-type WorldChange
-    = ActorSay ActorId String Float
-    | StartActorWalkTo ActorId Vec2
-    | ActorWalkingTo ActorWalkingData
-    | ActorPickUp ActorId
-    | ActorSetDirection ActorId Direction
-    | ActorSetSprite ActorId Int
-    | ActorTagUpdate ActorId (Actor -> Actor)
-    | ChangeRoom ActorId ActorId
-    | Wait Float
-
-
-type alias ActorWalkingData =
-    { movingActorId : ActorId
-
-    -- , dir : Vec2
-    , startingDir : Vec2
-    , target : Vec2
-    }
 
 
 runVerb : Verb -> Room -> Actor -> { a | actors : Dict ActorId Actor } -> List WorldChange

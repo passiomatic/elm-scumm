@@ -1,21 +1,19 @@
 module World exposing (..)
 
-import Actor exposing (Actor, heroId)
+import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Artwork.Hero as Hero
 import Artwork.Items as Items
 import Canvas.Texture as Texture exposing (Texture)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Game exposing (ActorId, RoomId)
+import Game exposing (Actor, ActorId, Room, RoomId)
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
-import Room exposing (Room)
-import Scripts.TestRoom as TestRoom
 import Scripts.Shared as Shared
-
+import Scripts.TestRoom as TestRoom
 import Sprite exposing (Sprite(..))
-
+import Room
 
 
 -- TEXTURES
@@ -125,11 +123,12 @@ actors =
 
 
 heroDef =
-    { id = heroId
+    { id = Actor.heroId
     , atlasUrl = Hero.url
     , sprites = Hero.heroSprites
     , scripts = Actor.defaultScripts
     }
+
 
 
 -- ROOMS

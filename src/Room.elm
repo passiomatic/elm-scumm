@@ -1,4 +1,4 @@
-module Room exposing (Room, find, inventoryId, make, render, setArtworkUrl)
+module Room exposing (find, inventoryId, make, render, setArtworkUrl)
 
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
@@ -6,25 +6,12 @@ import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Game exposing (ActorId, RoomId)
+import Game exposing (ActorId, Room, RoomId)
 import List.Zipper as Zipper exposing (Zipper)
 
 
 inventoryId =
     "$Inventory"
-
-
-type alias Room =
-    { id : RoomId
-    , top : Float
-    , left : Float
-    , width : Float
-    , height : Float
-    , walkZone : List Point
-    , artworkUrl : String
-    -- , enter : ActorId -> List WorldChange
-    -- , exit : ActorId -> List WorldChange
-    }
 
 
 make : RoomId -> Room
@@ -36,6 +23,7 @@ make id =
     , height = roomHeight
     , walkZone = []
     , artworkUrl = ""
+
     -- , enter = \_ -> []
     -- , exit = \_ -> []
     }

@@ -30,6 +30,7 @@ module Actor exposing
     , setLink
     , setLookAtScript
     , setOpenScript
+    , setPickUpScript
     , setPivot
     , setPosition
     , setRoom
@@ -57,7 +58,7 @@ import Codec exposing (Codec, Error, Value)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Game exposing (Actor, ActorId, Script(..), Room, RoomId, ScriptContext, Verb(..), WorldChange(..))
+import Game exposing (Actor, ActorId, Room, RoomId, Script(..), ScriptContext, Verb(..), WorldChange(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Set exposing (Set)
@@ -202,7 +203,10 @@ make id name =
     , scripts = defaultScripts
     }
 
+
+
 -- SCRIPT
+
 
 defaultScripts : Script
 defaultScripts =
@@ -252,6 +256,11 @@ setOpenScript fn (Script script) =
 setCloseScript : (Actor -> ScriptContext -> List WorldChange) -> Script -> Script
 setCloseScript fn (Script script) =
     Script { script | close = fn }
+
+
+setPickUpScript : (Actor -> ScriptContext -> List WorldChange) -> Script -> Script
+setPickUpScript fn (Script script) =
+    Script { script | pickUp = fn }
 
 
 

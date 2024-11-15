@@ -21,7 +21,7 @@ doorClosedIndex =
 doorScript : Script
 doorScript =
     makeScript
-        |> Actor.setWalkScript
+        |> onWalk
             (\door _ ->
                 if hasTag "open" door then
                     [ heroExitRoomViaDoor door ]
@@ -29,7 +29,7 @@ doorScript =
                 else
                     []
             )
-        |> Actor.setOpenScript
+        |> onOpen
             (\door _ ->
                 if hasTag "open" door then
                     [ heroSay "It is already open."
@@ -41,7 +41,7 @@ doorScript =
                     , setSpriteIndex doorOpenIndex door
                     ]
             )
-        |> Actor.setCloseScript
+        |> onClose
             (\door _ ->
                 if not (hasTag "open" door) then
                     [ heroSay "It is already closed."

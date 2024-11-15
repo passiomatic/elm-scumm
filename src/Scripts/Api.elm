@@ -2,9 +2,12 @@ module Scripts.Api exposing (..)
 
 import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2)
-import Game exposing (Actor, ActorId, RoomId, WorldChange(..), Script(..))
+import Game exposing (Actor, ActorId, RoomId, Script(..), WorldChange(..))
 
--- SCRIPT 
+
+
+-- SCRIPT
+
 
 makeScript : Script
 makeScript =
@@ -31,8 +34,28 @@ makeScript =
         }
 
 
-textSpeed =
-    0.055
+onWalk =
+    Actor.setWalkScript
+
+
+onLook =
+    Actor.setLookAtScript
+
+
+onClose =
+    Actor.setCloseScript
+
+
+onOpen =
+    Actor.setOpenScript
+
+
+onUse =
+    Actor.setUseScript
+
+
+onPickUp =
+    Actor.setPickUpScript
 
 
 
@@ -74,6 +97,10 @@ pickUp target =
 setSpriteIndex : Int -> Actor -> WorldChange
 setSpriteIndex index actor =
     ActorSetSprite actor.id index
+
+
+textSpeed =
+    0.055
 
 
 say : String -> ActorId -> WorldChange

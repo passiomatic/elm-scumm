@@ -607,7 +607,7 @@ sceneView model =
             (Room.render room model.textures
                 :: renderActors model.lastFrameTime actors model.textures
                 :: (if model.editing then
-                        [ renderGeometry actors
+                        [ renderGeometry actors model.inspector.currentActorId
                         , renderCamera model.camera
                         ]
 
@@ -655,17 +655,28 @@ renderActors time actors textures =
         |> Canvas.group []
 
 
-renderGeometry : List Actor -> Renderable
-renderGeometry actors =
+renderGeometry : List Actor -> Maybe ActorId -> Renderable
+renderGeometry actors maybeId =
     actors
         |> List.map
             (\actor ->
                 let
                     rect =
                         Actor.absHitBox actor
+                    
+                    hitBoxColor = 
+                        case maybeId of 
+                            Just id -> 
+                                if actor.id == id then 
+                                    Color.red
+                                else 
+                                    Color.darkOrange
+                            
+                            Nothing ->
+                                 Color.darkOrange
                 in
                 Canvas.group []
-                    [ Canvas.shapes [ Setting.stroke Color.red ] [ Canvas.rect (Vector2.toPoint rect.position) rect.width rect.height ]
+                    [ Canvas.shapes [ Setting.stroke hitBoxColor] [ Canvas.rect (Vector2.toPoint rect.position) rect.width rect.height ]
                     , Canvas.shapes [ Setting.stroke Color.darkBlue ] [ crossHair actor.usePosition 8 8 ]
                     , Canvas.shapes [ Setting.stroke Color.darkGreen ] [ cross (Actor.absPivot actor) 6 ]
                     ]

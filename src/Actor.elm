@@ -35,6 +35,7 @@ module Actor exposing
     , setDescription
     , setDirection
     , setHitBox
+    , setInteractive
     , setLink
     , setLookAtScript
     , setOpenScript
@@ -183,10 +184,9 @@ setScripts scripts actor =
     { actor | scripts = scripts }
 
 
-
--- setSprite : Sprite -> Actor -> Actor
--- setSprite sprite actor =
---     { actor | sprites = Zipper.singleton ( 0, sprite ) }
+setInteractive : Bool -> Actor -> Actor
+setInteractive value actor =
+    { actor | interactive = value }
 
 
 removeFromRoom actor =

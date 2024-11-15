@@ -53,6 +53,7 @@ actors =
                 -- @@BUG **must** be set to make camera working
                 |> Actor.setHitBox (Rect (vec2 2 0) 30 78)
                 |> Actor.setPivot (vec2 15 78)
+                |> Actor.setInteractive False
                 |> Actor.setAtlasUrl Hero.url
                 |> Actor.setSprites Hero.heroSprites
           )

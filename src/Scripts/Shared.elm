@@ -1,7 +1,7 @@
 module Scripts.Shared exposing (doorScript)
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
-import Game exposing (Actor, ActorId, ActorScript(..), RoomId, WorldChange(..))
+import Game exposing (Actor, ActorId, Script(..), RoomId, WorldChange(..))
 import Scripts.Api exposing (..)
 import Actor
 
@@ -18,7 +18,7 @@ doorClosedIndex =
     0
 
 
-doorScript : ActorScript
+doorScript : Script
 doorScript =
     Actor.defaultScripts
         |> Actor.setWalkScript

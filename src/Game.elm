@@ -1,11 +1,11 @@
 module Game exposing
     ( Actor
     , ActorId
-    , ActorScript(..)
     , ActorWalkingData
     , Links
     , Room
     , RoomId
+    , Script(..)
     , ScriptContext
     , Stats
     , Tags
@@ -17,12 +17,7 @@ module Game exposing
 See Actor.elm and Room.elm files for helper functions that work with these types.
 -}
 
--- import Canvas.Texture as Texture exposing (Texture)
--- import Codec exposing (Codec, Error, Value)
--- import Color exposing (Color)
-
 import AltMath.Vector2 as Vector2 exposing (Vec2)
-import AltMath.Vector2.Extra as Vector2
 import Canvas exposing (Point, Renderable)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
@@ -30,10 +25,6 @@ import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Set exposing (Set)
 import Sprite exposing (Sprite(..))
-
-
-
--- import Time exposing (Posix)
 
 
 type alias RoomId =
@@ -57,7 +48,7 @@ type alias Actor =
     , direction : Direction
     , description : String
     , tags : Tags
-    , links : Links -- @@TODO For doors this links to other doors
+    , links : Links
     , stats : Stats
     , hitBox : Rect
     , usePosition : Vec2
@@ -68,7 +59,7 @@ type alias Actor =
     , roomId : Maybe RoomId
     , atlasUrl : String
     , sprites : Zipper ( Int, Sprite )
-    , scripts : ActorScript
+    , scripts : Script
     }
 
 
@@ -77,8 +68,10 @@ type alias ScriptContext =
     }
 
 
-type ActorScript
-    = ActorScript
+{-| Connect an actor to custom verb logic.
+-}
+type Script
+    = Script
         { walkTo : Actor -> ScriptContext -> List WorldChange
         , lookAt : Actor -> ScriptContext -> List WorldChange
         , use : Actor -> ScriptContext -> List WorldChange
@@ -162,6 +155,7 @@ type alias ActorWalkingData =
     , target : Vec2
     }
 
+
 {-| A render or world change triggered by actor game logic.
 
     OpenCurtains
@@ -169,7 +163,6 @@ type alias ActorWalkingData =
     CloseCurtains
 
 -}
-
 type WorldChange
     = ActorSay ActorId String Float
     | StartActorWalkTo ActorId Vec2
@@ -180,6 +173,7 @@ type WorldChange
     | ActorTagUpdate ActorId (Actor -> Actor)
     | ChangeRoom ActorId ActorId
     | Wait Float
+
 
 
 -- type alias ActorDef =

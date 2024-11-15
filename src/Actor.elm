@@ -57,7 +57,7 @@ import Codec exposing (Codec, Error, Value)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Game exposing (Actor, ActorId, ActorScript(..), Room, RoomId, ScriptContext, Verb(..), WorldChange(..))
+import Game exposing (Actor, ActorId, Script(..), Room, RoomId, ScriptContext, Verb(..), WorldChange(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Set exposing (Set)
@@ -119,7 +119,7 @@ setAtlasUrl url actor =
     { actor | atlasUrl = url }
 
 
-setScripts : ActorScript -> Actor -> Actor
+setScripts : Script -> Actor -> Actor
 setScripts scripts actor =
     { actor | scripts = scripts }
 
@@ -203,9 +203,9 @@ make id name =
     }
 
 
-defaultScripts : ActorScript
+defaultScripts : Script
 defaultScripts =
-    ActorScript
+    Script
         { walkTo = \_ _ -> []
         , lookAt = \target _ -> [ say target.description ]
         , use = \_ _ -> [ say "It doesn't seem to work." ]
@@ -228,29 +228,29 @@ defaultScripts =
         }
 
 
-setLookAtScript : (Actor -> ScriptContext -> List WorldChange) -> ActorScript -> ActorScript
-setLookAtScript fn (ActorScript script) =
-    ActorScript { script | lookAt = fn }
+setLookAtScript : (Actor -> ScriptContext -> List WorldChange) -> Script -> Script
+setLookAtScript fn (Script script) =
+    Script { script | lookAt = fn }
 
 
-setUseScript : (Actor -> ScriptContext -> List WorldChange) -> ActorScript -> ActorScript
-setUseScript fn (ActorScript script) =
-    ActorScript { script | use = fn }
+setUseScript : (Actor -> ScriptContext -> List WorldChange) -> Script -> Script
+setUseScript fn (Script script) =
+    Script { script | use = fn }
 
 
-setWalkScript : (Actor -> ScriptContext -> List WorldChange) -> ActorScript -> ActorScript
-setWalkScript fn (ActorScript script) =
-    ActorScript { script | walkTo = fn }
+setWalkScript : (Actor -> ScriptContext -> List WorldChange) -> Script -> Script
+setWalkScript fn (Script script) =
+    Script { script | walkTo = fn }
 
 
-setOpenScript : (Actor -> ScriptContext -> List WorldChange) -> ActorScript -> ActorScript
-setOpenScript fn (ActorScript script) =
-    ActorScript { script | open = fn }
+setOpenScript : (Actor -> ScriptContext -> List WorldChange) -> Script -> Script
+setOpenScript fn (Script script) =
+    Script { script | open = fn }
 
 
-setCloseScript : (Actor -> ScriptContext -> List WorldChange) -> ActorScript -> ActorScript
-setCloseScript fn (ActorScript script) =
-    ActorScript { script | close = fn }
+setCloseScript : (Actor -> ScriptContext -> List WorldChange) -> Script -> Script
+setCloseScript fn (Script script) =
+    Script { script | close = fn }
 
 
 
@@ -378,7 +378,7 @@ runVerb verb room target model =
 
         scripts =
             case target.scripts of
-                ActorScript scripts_ ->
+                Script scripts_ ->
                     scripts_
 
         changes =

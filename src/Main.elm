@@ -193,7 +193,7 @@ loadingUpdate msg model =
             let
                 newModel =
                     initPlaying
-                        |> SaveGame.restore World.actors2 saveGame
+                        |> SaveGame.restore World.actors saveGame
             in
             -- Switch to playing model
             ( Playing newModel, Cmd.none )

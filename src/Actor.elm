@@ -18,7 +18,6 @@ module Actor exposing
     , removeTag
     , render
     , runScript
-    , say
     , setAtlasUrl
     , setCloseScript
     , setDescription
@@ -32,7 +31,6 @@ module Actor exposing
     , setPivot
     , setPosition
     , setRoom
-    , setScripts
     , setSprites
     , setStat
     , setUseDirection
@@ -214,7 +212,7 @@ fromDef id def =
     , zOrder = 1
     , pivot = Vector2.zero
     , direction = East
-    , description = "No desc."
+    , description = "No description."
     , hitBox = Rect Vector2.zero 0 0
     , usePosition = Vector2.zero
     , useDirection = East

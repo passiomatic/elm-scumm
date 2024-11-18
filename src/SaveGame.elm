@@ -15,11 +15,15 @@ import List.Zipper as Zipper exposing (Zipper)
 import Verb
 
 
+schemaVersion =
+    0
+
+
 indent =
     2
 
 
-{-| The entire game state on disk will be stored here.
+{-| The entire game state on disk.
 -}
 type alias SaveGame =
     { actors : Dict ActorId ActorState
@@ -28,7 +32,7 @@ type alias SaveGame =
     }
 
 
-{-| Actor fields serialized on disk.
+{-| Actual actor fields serialized on disk.
 -}
 type alias ActorState =
     { id : ActorId
@@ -72,27 +76,27 @@ fromActor id actor =
 
 
 toActor : ActorId -> ActorState -> ActorDef -> Actor
-toActor id s a =
+toActor id state def =
     { id = id
-    , name = s.name
-    , position = s.position
+    , name = state.name
+    , position = state.position
     , zOrder = 1
-    , pivot = s.pivot
-    , direction = s.direction
-    , description = s.description
-    , hitBox = s.hitBox
-    , usePosition = s.usePosition
+    , pivot = state.pivot
+    , direction = state.direction
+    , description = state.description
+    , hitBox = state.hitBox
+    , usePosition = state.usePosition
     , useDirection = East
-    , tags = s.tags
-    , stats = s.stats
-    , links = s.links
-    , visible = s.visible
-    , interactive = s.interactive
-    , defaultVerb = s.defaultVerb
-    , roomId = s.roomId
-    , atlasUrl = a.atlasUrl
-    , sprites = a.sprites
-    , scripts = a.script
+    , tags = state.tags
+    , stats = state.stats
+    , links = state.links
+    , visible = state.visible
+    , interactive = state.interactive
+    , defaultVerb = state.defaultVerb
+    , roomId = state.roomId
+    , atlasUrl = def.atlasUrl
+    , sprites = def.sprites
+    , scripts = def.script
     }
 
 

@@ -9,7 +9,7 @@ import Direction exposing (Direction(..))
 import Game exposing (ActorId, RoomId)
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
-
+import Verb
 
 indent =
     2
@@ -147,19 +147,6 @@ actorCodec =
         |> Codec.field "useDirection" .useDirection Direction.codec
         |> Codec.field "visible" .visible Codec.bool
         |> Codec.field "interactive" .interactive Codec.bool
-        |> Codec.field "defaultVerb" .defaultVerb verbCodec
+        |> Codec.field "defaultVerb" .defaultVerb Verb.codec
         |> Codec.field "roomId" .roomId (Codec.maybe Codec.string)
         |> Codec.buildObject
-
-
-verbCodec : Codec Verb
-verbCodec =
-    Codec.enum Codec.string
-        [ ( "Walk", Walk )
-        , ( "Look", Look )
-        , ( "Use", Use )
-        , ( "Talk", Talk )
-        , ( "PickUp", PickUp )
-        , ( "Open", Open )
-        , ( "Close", Close )
-        ]

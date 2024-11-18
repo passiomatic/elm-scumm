@@ -7,7 +7,6 @@ module Actor exposing
     , defaultScripts
     , findAt
     , get
-    , getMany
     , getSafe
     , hasTag
     , heroId
@@ -42,10 +41,9 @@ module Actor exposing
     , setUseScript
     , setWalkScript
     , stat
-    , verbLabel
     )
 
-{-| Actor type and helpers.
+{-| Actor type helpers.
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
@@ -68,7 +66,7 @@ import Time exposing (Posix)
 
 
 heroId =
-    "HERO"
+    "$Hero"
 
 
 setPosition : Vec2 -> Actor -> Actor
@@ -348,38 +346,7 @@ decreaseStat key delta actor =
     { actor | stats = Dict.insert key (current - delta) actor.stats }
 
 
-
--- VERBS
-
-
-verbLabel : Verb -> String
-verbLabel verb =
-    case verb of
-        Look ->
-            "Look at"
-
-        Walk ->
-            "Walk to"
-
-        Use ->
-            "Use"
-
-        -- UseWith _ ->
-        --     "Use with"
-        Talk ->
-            "Talk to"
-
-        PickUp ->
-            "Pick up"
-
-        Open ->
-            "Open"
-
-        Close ->
-            "Close"
-
-
-runScript : Verb  -> Actor -> { a | actors : Dict ActorId Actor } -> List WorldChange
+runScript : Verb -> Actor -> { a | actors : Dict ActorId Actor } -> List WorldChange
 runScript verb target model =
     let
         context =

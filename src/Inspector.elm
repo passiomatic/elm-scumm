@@ -15,7 +15,7 @@ import Html.Events as E
 import List.Zipper as Zipper exposing (Zipper)
 import Phosphor
 import Set exposing (Set)
-
+import Verb
 
 type alias Config msg =
     { toggle : msg
@@ -105,8 +105,8 @@ view { actors, rooms, inspector, editing } config =
 scriptView : Verb -> List WorldChange -> Html msg
 scriptView verb changes =
     H.section [ A.class "section__script" ]
-        [ H.h2 [] [ H.text (Actor.verbLabel verb) ]
-        -- , H.span [ A.class "text-bold" ] [ H.text (Actor.verbLabel verb) ]
+        [ H.h2 [] [ H.text (Verb.label verb) ]
+        -- , H.span [ A.class "text-bold" ] [ H.text (Verb.label verb) ]
         , H.ol [ A.class "transcript" ] (List.map changeView changes)
         ]
 

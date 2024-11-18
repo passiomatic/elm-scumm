@@ -1,6 +1,6 @@
 module Main exposing (main)
 
-import Game exposing (Actor, Verb(..), WorldChange(..), Room)
+import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Browser
@@ -15,7 +15,7 @@ import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import File.Download as Download
-import Game exposing (ActorId, RoomId)
+import Game exposing (Actor, ActorId, Room, RoomId, Verb(..), WorldChange(..))
 import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
@@ -28,14 +28,14 @@ import Room
 import SaveGame exposing (SaveGame)
 import Sprite
 import Time exposing (Posix)
+import Verb
 import World
-import Actor exposing (verbLabel)
 
 
 type alias PlayingModel =
     { dialogue : String
     , verb : Verb
-    , verbLine : String 
+    , verbLine : String
     , rooms : Zipper Room
     , actors : Dict ActorId Actor
     , textures : Dict String Texture
@@ -121,7 +121,8 @@ updateCamera dt model =
     case Actor.get Actor.heroId model.actors of
         Just actor ->
             let
-                room = Zipper.current model.rooms
+                room =
+                    Zipper.current model.rooms
 
                 cameraConfig =
                     { viewportWidth = canvasWidth
@@ -208,7 +209,7 @@ playingUpdate msg model =
             )
 
         MouseMoved event ->
-           let
+            let
                 room =
                     Zipper.current model.rooms
 
@@ -222,14 +223,15 @@ playingUpdate msg model =
                 target :: _ ->
                     -- Found an actor under the cursor
                     ( { model
-                        | verbLine = verbLabel model.verb ++ " " ++ target.name
+                        | verbLine = Verb.label model.verb ++ " " ++ target.name
                       }
                     , Cmd.none
                     )
 
                 [] ->
-                    ( { model | verbLine = verbLabel model.verb }, Cmd.none
-                    )            
+                    ( { model | verbLine = Verb.label model.verb }
+                    , Cmd.none
+                    )
 
         MouseClicked event ->
             let
@@ -279,15 +281,16 @@ playingUpdate msg model =
                     in
                     ( { model
                         | pendingChanges = changes
+
                         --, inspector = Inspector.setLastVerb model.verb changes model.inspector
                       }
                     , Cmd.none
                     )
 
                 Nothing ->
-                    (  model                
+                    ( model
                     , Cmd.none
-                    )            
+                    )
 
         VerbClicked newVerb ->
             ( { model
@@ -620,6 +623,7 @@ sceneScaling =
     4
 
 
+
 -- renderSettings =
 --     [ Advanced.transform [ Advanced.scale sceneScaling sceneScaling ], Advanced.imageSmoothing False ]
 
@@ -646,9 +650,8 @@ sceneView model =
         [ Canvas.group
             -- renderSettings
             [ Advanced.transform
-                [ 
-                --Advanced.translate -model.camera.x 0
-                Advanced.scale sceneScaling sceneScaling
+                [ --Advanced.translate -model.camera.x 0
+                  Advanced.scale sceneScaling sceneScaling
                 ]
             , Advanced.imageSmoothing False
             ]
@@ -711,20 +714,21 @@ renderGeometry actors maybeId =
                 let
                     rect =
                         Actor.absHitBox actor
-                    
-                    hitBoxColor = 
-                        case maybeId of 
-                            Just id -> 
-                                if actor.id == id then 
+
+                    hitBoxColor =
+                        case maybeId of
+                            Just id ->
+                                if actor.id == id then
                                     Color.red
-                                else 
+
+                                else
                                     Color.darkOrange
-                            
+
                             Nothing ->
-                                 Color.darkOrange
+                                Color.darkOrange
                 in
                 Canvas.group []
-                    [ Canvas.shapes [ Setting.stroke hitBoxColor] [ Canvas.rect (Vector2.toPoint rect.position) rect.width rect.height ]
+                    [ Canvas.shapes [ Setting.stroke hitBoxColor ] [ Canvas.rect (Vector2.toPoint rect.position) rect.width rect.height ]
                     , Canvas.shapes [ Setting.stroke Color.darkBlue ] [ crossHair actor.usePosition 8 8 ]
                     , Canvas.shapes [ Setting.stroke Color.darkGreen ] [ cross (Actor.absPivot actor) 6 ]
                     ]
@@ -768,17 +772,6 @@ cross c l =
         ]
 
 
-verbs =
-    [ ( Walk, "walk.png", "Walk To" )
-    , ( Look, "look.png", "Look At" )
-    , ( Use, "use.png", "Use" )
-    , ( PickUp, "use.png", "Pick Up" )
-    , ( Open, "use.png", "Open" )
-    , ( Close, "use.png", "Close" )
-    , ( Talk, "talk.png", "Talk To" )
-    ]
-
-
 hudView model =
     let
         items =
@@ -797,11 +790,20 @@ hudView model =
         ]
 
 
+verbs =
+    [ Walk
+    , Look
+    , Use
+    , PickUp
+    , Open
+    , Close
+    , Talk
+    ]
 
 
 verbsView current =
     List.map
-        (\( tagger, icon, label ) ->
+        (\tagger ->
             H.button
                 [ A.type_ "button"
                 , A.classList
@@ -809,7 +811,7 @@ verbsView current =
                     ]
                 , Mouse.onClick (\_ -> VerbClicked tagger)
                 ]
-                [ H.text label ]
+                [ H.text (Verb.label tagger) ]
         )
         verbs
 
@@ -823,7 +825,7 @@ inventoryView actors =
             in
             H.button
                 [ A.type_ "button"
-                , Mouse.onClick (\_ -> InventoryClicked a.id )
+                , Mouse.onClick (\_ -> InventoryClicked a.id)
                 , A.style "background-position" (Debug.toString x ++ "px " ++ Debug.toString (-1 * y) ++ "px")
                 ]
                 []

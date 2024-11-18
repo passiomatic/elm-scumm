@@ -1,5 +1,9 @@
-module SaveGame exposing (SaveGame, codec, toString, restore)
+module SaveGame exposing (SaveGame, codec, restore, toString)
 
+{-| Save and restore game state types and helpers.
+-}
+
+import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec, Error, Value)
@@ -9,7 +13,6 @@ import Game exposing (Actor, ActorDef, ActorId, Links, Room, RoomId, Stats, Tags
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Verb
-import Actor
 
 
 indent =
@@ -21,10 +24,12 @@ indent =
 type alias SaveGame =
     { actors : Dict ActorId ActorState
     , currentRoomId : String
-    , thumbnailUrl: String 
+    , thumbnailUrl : String
     }
 
 
+{-| Actor fields serialized on disk.
+-}
 type alias ActorState =
     { id : ActorId
     , name : String

@@ -86,7 +86,7 @@ type Script
         }
 
 
-{-| Actor definition in Elm code.
+{-| Actor definition found in Elm code.
 -}
 type alias ActorDef =
     { id : ActorId

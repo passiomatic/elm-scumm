@@ -1,6 +1,6 @@
 module Direction exposing (Direction(..), codec, name, opposite, toInt)
 
-import Codec exposing (Codec, Error, Value)
+import Codec exposing (Codec)
 
 
 type Direction

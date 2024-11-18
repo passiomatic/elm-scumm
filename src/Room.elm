@@ -1,5 +1,8 @@
 module Room exposing (find, inventoryId, make, render, setArtworkUrl)
 
+{-| Room type helpers.
+-}
+
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
 import Canvas.Settings.Text as Text

@@ -280,6 +280,8 @@ removeTag value actor =
     { actor | tags = Set.remove value actor.tags }
 
 
+{-| Check if the actor has the given tag.
+-}
 hasTag : String -> Actor -> Bool
 hasTag value actor =
     Set.member value actor.tags
@@ -346,12 +348,15 @@ decreaseStat key delta actor =
     { actor | stats = Dict.insert key (current - delta) actor.stats }
 
 
+
+-- SCRIPT
+
+
 runScript : Verb -> Actor -> { a | actors : Dict ActorId Actor } -> List WorldChange
 runScript verb target model =
     let
         context =
-            { -- actors = model.actors
-              -- , currentRoom = room
+            { actors = model.actors
             }
 
         scripts =
@@ -391,7 +396,7 @@ runScript verb target model =
     case target.roomId of
         Just roomId ->
             if roomId == Room.inventoryId then
-                -- Do not approach to an inventory item
+                -- Do not approach an inventory item
                 changes
 
             else
@@ -407,11 +412,6 @@ say text =
     sayWithActor heroId text
 
 
-walkTo : Vec2 -> WorldChange
-walkTo position =
-    StartActorWalkTo heroId position
-
-
 textSpeed =
     0.055
 
@@ -424,6 +424,10 @@ sayWithActor actorId text =
             max 0.7 (toFloat (String.length text) * textSpeed)
     in
     ActorSay actorId text timeout
+
+
+
+-- RENDERING
 
 
 render : Posix -> Actor -> Dict String Texture -> Renderable
@@ -454,11 +458,15 @@ render time actor textures =
 renderLabel : String -> Point -> Renderable
 renderLabel text ( x, y ) =
     Canvas.text
-        [ Text.font { size = 8, family = "system-ui" }
-        , Settings.fill Color.white
+        [ Text.font { size = 8, family = "system-ui, sans-serif" }
+        , Settings.fill Color.darkBlue
         ]
         ( x, y - 4 )
         text
+
+
+
+-- QUERY/GET
 
 
 findAt : Point -> List Actor -> List Actor
@@ -480,7 +488,7 @@ get id actors =
     Dict.get id actors
 
 
-{-| TODO Remove me.
+{-| TODO Remove me. use Api.get instead
 -}
 getSafe : ActorId -> Dict ActorId Actor -> Actor
 getSafe id actors =
@@ -492,21 +500,18 @@ getSafe id actors =
             make "$actor-not-found" "Actor not found"
 
 
-getMany : List ActorId -> Dict ActorId Actor -> List Actor
-getMany ids actors =
-    Dict.foldl
-        (\id actor found ->
-            if List.member id ids then
-                actor :: found
 
-            else
-                found
-        )
-        []
-        actors
-
-
-
+-- getMany : List ActorId -> Dict ActorId Actor -> List Actor
+-- getMany ids actors =
+--     Dict.foldl
+--         (\id actor found ->
+--             if List.member id ids then
+--                 actor :: found
+--             else
+--                 found
+--         )
+--         []
+--         actors
 -- MOVEMENT
 
 

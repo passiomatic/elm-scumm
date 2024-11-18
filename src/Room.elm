@@ -10,6 +10,8 @@ import Game exposing (ActorId, Room, RoomId)
 import List.Zipper as Zipper exposing (Zipper)
 
 
+{-| Special room id for inventory.
+-}
 inventoryId =
     "$Inventory"
 

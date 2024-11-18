@@ -64,7 +64,7 @@ type alias Actor =
 
 
 type alias ScriptContext =
-    { -- @@TODO add relevent fields
+    { actors : Dict ActorId Actor
     }
 
 

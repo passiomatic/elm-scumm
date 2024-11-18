@@ -1,6 +1,5 @@
 module Scripts.Shared exposing (doorScript)
 
--- import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Game exposing (Script(..))
 import Scripts.Api exposing (..)
 
@@ -9,11 +8,11 @@ import Scripts.Api exposing (..)
 -- DOORS
 
 
-doorOpenIndex =
+doorOpen =
     1
 
 
-doorClosedIndex =
+doorClosed =
     0
 
 
@@ -37,7 +36,7 @@ doorScript =
                 else
                     [ addTag "open" door
                     , wait 0.6
-                    , setSpriteIndex doorOpenIndex door
+                    , setSpriteIndex doorOpen door
                     ]
             )
         |> onClose
@@ -49,6 +48,6 @@ doorScript =
                 else
                     [ removeTag "open" door
                     , wait 0.6
-                    , setSpriteIndex doorClosedIndex door
+                    , setSpriteIndex doorOpen door
                     ]
             )

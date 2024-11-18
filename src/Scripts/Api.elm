@@ -21,8 +21,7 @@ makeScript =
             \target _ ->
                 if hasTag "item" target then
                     [ heroSay "Uhm, this might be useful later."
-
-                    -- , wait 0.6
+                    , wait 0.4
                     , pickUp target
                     ]
 
@@ -90,10 +89,12 @@ pickUp target =
 
 
 -- GENERIC ACTOR
--- getActor actorId actors
+
+-- getActor actorId actors = 
 --     Dict.get  actorId  actors
 
-
+{-| Set a new sprite to the given actor.
+-}
 setSpriteIndex : Int -> Actor -> WorldChange
 setSpriteIndex index actor =
     ActorSetSprite actor.id index
@@ -102,7 +103,8 @@ setSpriteIndex index actor =
 textSpeed =
     0.055
 
-
+{-| Make the actor id to say the given text.
+-}
 say : String -> ActorId -> WorldChange
 say text actorId =
     let
@@ -135,7 +137,8 @@ removeTag tag actor =
 
 -- MISC.
 
-
+{-| Tell the game to wait for the number of seconds.
+-}
 wait : Float -> WorldChange
 wait timeout =
     Wait timeout

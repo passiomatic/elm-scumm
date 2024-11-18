@@ -19,7 +19,7 @@ module Actor exposing
     , removeFromRoom
     , removeTag
     , render
-    , runVerb
+    , runScript
     , say
     , setAtlasUrl
     , setCloseScript
@@ -61,6 +61,7 @@ import Direction exposing (Direction(..))
 import Game exposing (Actor, ActorId, Room, RoomId, Script(..), ScriptContext, Verb(..), WorldChange(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
+import Room
 import Set exposing (Set)
 import Sprite exposing (Sprite(..))
 import Time exposing (Posix)
@@ -378,8 +379,8 @@ verbLabel verb =
             "Close"
 
 
-runVerb : Verb -> Room -> Actor -> { a | actors : Dict ActorId Actor } -> List WorldChange
-runVerb verb room target model =
+runScript : Verb  -> Actor -> { a | actors : Dict ActorId Actor } -> List WorldChange
+runScript verb target model =
     let
         context =
             { -- actors = model.actors
@@ -420,8 +421,18 @@ runVerb verb room target model =
                 Close ->
                     scripts.close target context
     in
-    -- Try to reach target and then consume verb changes
-    StartActorWalkTo heroId target.usePosition :: ActorSetDirection heroId target.useDirection :: changes
+    case target.roomId of
+        Just roomId ->
+            if roomId == Room.inventoryId then
+                -- Do not approach to an inventory item
+                changes
+
+            else
+                -- Try to reach target and then consume verb changes
+                StartActorWalkTo heroId target.usePosition :: ActorSetDirection heroId target.useDirection :: changes
+
+        Nothing ->
+            changes
 
 
 say : String -> WorldChange

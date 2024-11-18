@@ -94,6 +94,7 @@ type Msg
     | TextureLoaded String (Maybe Texture)
     | MouseClicked Event
     | MouseMoved Event
+    | InventoryClicked ActorId
     | InitDataReceived (Result Http.Error SaveGame)
 
 
@@ -246,7 +247,7 @@ playingUpdate msg model =
                     -- Found a clicked actor
                     let
                         changes =
-                            Actor.runVerb model.verb room target model
+                            Actor.runScript model.verb target model
                     in
                     ( { model
                         | pendingChanges = changes
@@ -268,6 +269,25 @@ playingUpdate msg model =
                       }
                     , Cmd.none
                     )
+
+        InventoryClicked actorId ->
+            case Actor.get actorId model.actors of
+                Just actor ->
+                    let
+                        changes =
+                            Actor.runScript model.verb actor model
+                    in
+                    ( { model
+                        | pendingChanges = changes
+                        --, inspector = Inspector.setLastVerb model.verb changes model.inspector
+                      }
+                    , Cmd.none
+                    )
+
+                Nothing ->
+                    (  model                
+                    , Cmd.none
+                    )            
 
         VerbClicked newVerb ->
             ( { model
@@ -803,6 +823,7 @@ inventoryView actors =
             in
             H.button
                 [ A.type_ "button"
+                , Mouse.onClick (\_ -> InventoryClicked a.id )
                 , A.style "background-position" (Debug.toString x ++ "px " ++ Debug.toString (-1 * y) ++ "px")
                 ]
                 []

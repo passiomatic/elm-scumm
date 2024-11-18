@@ -134,7 +134,15 @@ body {
 
 body {
     font: normal 100%/1.5rem system-ui, sans-serif;
+    color: white;
     background: #1a273b;
+}
+
+.loading {
+    align-self: center;
+    justify-self: center;
+    color: var(--color-red-light);
+    padding: 2rem;
 }
 
 main{
@@ -152,6 +160,7 @@ main{
     border-radius: .5rem;
     display: flex;
     flex-direction: column;
+    color: var(--color-gray-dark);
     /* gap: .5rem; */
 }
 

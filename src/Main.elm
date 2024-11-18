@@ -49,7 +49,7 @@ type alias PlayingModel =
 
 
 type Model
-    = Loading
+    = Loading String
     | Playing PlayingModel
 
 
@@ -68,7 +68,7 @@ getSaveGameData url =
 
 init : Bool -> ( Model, Cmd Msg )
 init debug =
-    ( Loading, getSaveGameData initUrl )
+    ( Loading "Loading game...", getSaveGameData initUrl )
 
 
 initPlaying =
@@ -102,7 +102,7 @@ type Msg
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case model of
-        Loading ->
+        Loading _ ->
             loadingUpdate msg model
 
         Playing model_ ->
@@ -195,7 +195,7 @@ loadingUpdate msg model =
                     initPlaying
                         |> SaveGame.restore World.actors saveGame
             in
-            -- Switch to playing model
+            -- Ready to play
             ( Playing newModel, Cmd.none )
 
         SaveDataReceived (Err e) ->
@@ -203,10 +203,9 @@ loadingUpdate msg model =
                 _ =
                     Debug.log "Error loading game data" e
             in
-            ( Playing initPlaying, Cmd.none )
+            ( Loading ("Oops! Error loading game data in " ++ initUrl), Cmd.none )
 
         _ ->
-            -- Discard everything else
             ( model, Cmd.none )
 
 
@@ -575,8 +574,10 @@ view model =
             else
                 playingView model_
 
-        Loading ->
-            H.div [] [ H.text "Loading..." ]
+        Loading message ->
+            H.main_ []
+                [ H.div [ A.class "loading" ] [ H.text message ]
+                ]
 
 
 playingView : PlayingModel -> Html Msg

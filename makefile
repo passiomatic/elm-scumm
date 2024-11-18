@@ -6,10 +6,10 @@ run:
 clean: 
 	rm -r build/
 
-build: clean codegen copy
+build: clean copy
 	elm make src/Main.elm --output build/app.js
 
-build-opt: clean codegen copy
+build-opt: clean copy
 	elm make src/Main.elm --optimize --output build/app.js
 
 sprites: 

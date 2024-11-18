@@ -35,7 +35,7 @@ def generate(data):
             groups[group + item + status] = [frame]
 
     print(BOILERPLATE % (group.title(), group.title()))
-    print(f"atlasUrl =\n  \"./art/{data['meta']['image']}\"\n")
+    # print(f"atlasUrl =\n  \"./art/{data['meta']['image']}\"\n")
     for key, group in groups.items():
         print(generate_anim(key, group))
 

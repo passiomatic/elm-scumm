@@ -4,6 +4,10 @@ import Game exposing (Script(..))
 import Scripts.Api exposing (..)
 
 
+{-| Shared scripts across game.
+-}
+
+
 
 -- DOORS
 
@@ -18,7 +22,7 @@ doorClosed =
 
 doorScript : Script
 doorScript =
-    makeScript
+    itemScript
         |> onWalk
             (\door _ ->
                 if hasTag "open" door then
@@ -48,6 +52,6 @@ doorScript =
                 else
                     [ removeTag "open" door
                     , wait 0.6
-                    , setSpriteIndex doorOpen door
+                    , setSpriteIndex doorClosed door
                     ]
             )

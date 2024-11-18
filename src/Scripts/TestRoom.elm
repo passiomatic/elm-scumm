@@ -7,19 +7,12 @@ import Scripts.Api exposing (..)
 import Scripts.Shared exposing (..)
 
 
--- bearScript : Script
--- bearScript =
---     -- @@TODO Remove me
---     makeScript
---         |> onUse (\_ _ -> [ heroSay "I'd better not to touch it." ])
-
-
 bearDef =
     { id = "Bear"
     , atlasUrl = Items.url
     , sprites = Items.bearSprites
     , script =
-        makeScript
+        itemScript
             |> onUse (\_ _ -> [ heroSay "I'd better not to touch it." ])
     }
 
@@ -28,7 +21,7 @@ noteDef =
     { id = "Note"
     , atlasUrl = Items.url
     , sprites = Items.noteSprites
-    , script = makeScript
+    , script = itemScript
     }
 
 
@@ -44,7 +37,7 @@ wallClockDef =
     { id = "WallClock"
     , atlasUrl = Items.url
     , sprites = Items.clockSprite
-    , script = makeScript
+    , script = itemScript
     }
 
 

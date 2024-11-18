@@ -129,7 +129,7 @@ heroDef =
     { id = Actor.heroId
     , atlasUrl = Hero.url
     , sprites = Hero.heroSprites
-    , script = Api.makeScript
+    , script = Api.emptyScript
     }
 
 

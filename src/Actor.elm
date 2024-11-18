@@ -13,7 +13,6 @@ module Actor exposing
     , heroId
     , increaseStat
     , link
-    , make
     , moveTo
     , placeIntoRoom
     , removeFromRoom

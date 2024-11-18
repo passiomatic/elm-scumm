@@ -8,10 +8,27 @@ import Game exposing (Actor, ActorId, RoomId, Script(..), WorldChange(..))
 
 -- SCRIPT
 
-{-| Make a default actor script with sensible defaults.
+
+{-| A script that doesn't return any world change.
 -}
-makeScript : Script
-makeScript =
+emptyScript : Script
+emptyScript =
+    Script
+        { walkTo = \_ _ -> []
+        , lookAt = \_ _ -> []
+        , use = \_ _ -> []
+        , useWith = \_ _ _ -> []
+        , talkTo = \_ _ -> []
+        , pickUp = \_ _ -> []
+        , open = \_ _ -> []
+        , close = \_ _ -> []
+        }
+
+
+{-| An actor which is tagged as "item" can be picked up.
+-}
+itemScript : Script
+itemScript =
     Script
         { walkTo = \_ _ -> []
         , lookAt = \target _ -> [ heroSay target.description ]
@@ -90,9 +107,9 @@ pickUp target =
 
 
 -- GENERIC ACTOR
-
--- getActor actorId actors = 
+-- getActor actorId actors =
 --     Dict.get  actorId  actors
+
 
 {-| Set a new sprite to the given actor.
 -}
@@ -103,6 +120,7 @@ setSpriteIndex index actor =
 
 textSpeed =
     0.055
+
 
 {-| Make the actor id to say the given text.
 -}
@@ -137,6 +155,7 @@ removeTag tag actor =
 
 
 -- MISC.
+
 
 {-| Tell the game to wait for the number of seconds.
 -}

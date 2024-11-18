@@ -4,7 +4,6 @@ module Actor exposing
     , absUsePosition
     , addTag
     , decreaseStat
-    , defaultScripts
     , findAt
     , fromDef
     , get

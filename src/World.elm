@@ -53,28 +53,15 @@ heroDef =
 
 actors : Dict ActorId ActorDef
 actors =
-    Dict.fromList
-        [ ( heroDef.id
-          , heroDef
-          )
-        , ( TestRoom.bearDef.id
-          , TestRoom.bearDef
-          )
-        , ( TestRoom.noteDef.id
-          , TestRoom.noteDef
-          )
-        , ( TestRoom.doorDef.id
-          , TestRoom.doorDef
-          )
-        , ( TestRoom.wallClockDef.id
-          , TestRoom.wallClockDef
-          )
-        , ( TestRoom.door2Def.id
-          , TestRoom.door2Def
-          )
-        ]
-
-
+    [ heroDef
+    , TestRoom.bearDef
+    , TestRoom.noteDef
+    , TestRoom.doorDef
+    , TestRoom.wallClockDef
+    , TestRoom.door2Def
+    ]
+        |> List.map (\def -> ( def.id, def ))
+        |> Dict.fromList
 
 -- ROOMS
 

@@ -12,9 +12,6 @@ build: clean codegen copy
 build-opt: clean codegen copy
 	elm make src/Main.elm --optimize --output build/app.js
 
-# codegen:
-# 	./codegen.py
-
 sprites: 
 	./texture-packer.py game/hero.json > ./src/Artwork/HeroFrames.elm
 	./texture-packer.py game/items.json > ./src/Artwork/ItemsFrames.elm
@@ -24,3 +21,6 @@ copy:
 
 dev: copy
 	npx elm-watch hot
+
+web:
+	python -m http.server 8000

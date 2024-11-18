@@ -62,7 +62,7 @@ getSaveGameData : String -> Cmd Msg
 getSaveGameData url =
     Http.get
         { url = url
-        , expect = Http.expectJson InitDataReceived (Codec.decoder SaveGame.codec)
+        , expect = Http.expectJson SaveDataReceived (Codec.decoder SaveGame.codec)
         }
 
 
@@ -76,7 +76,7 @@ initPlaying =
     , verb = Walk
     , verbLine = ""
     , rooms = World.rooms
-    , actors = World.actors
+    , actors = World.actors -- Dict.empty
     , textures = Dict.empty
     , pendingChanges = [ ChangeRoom Actor.heroId "Door" ]
     , lastFrameTime = Time.millisToPosix 0
@@ -96,7 +96,7 @@ type Msg
     | MouseClicked Event
     | MouseMoved Event
     | InventoryClicked ActorId
-    | InitDataReceived (Result Http.Error SaveGame)
+    | SaveDataReceived (Result Http.Error SaveGame)
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
@@ -189,7 +189,7 @@ saveCmd json =
 loadingUpdate : Msg -> Model -> ( Model, Cmd Msg )
 loadingUpdate msg model =
     case msg of
-        InitDataReceived (Ok saveGame) ->
+        SaveDataReceived (Ok saveGame) ->
             let
                 newModel =
                     initPlaying
@@ -198,12 +198,12 @@ loadingUpdate msg model =
             -- Switch to playing model
             ( Playing newModel, Cmd.none )
 
-        InitDataReceived (Err e) ->
+        SaveDataReceived (Err e) ->
             let
                 _ =
                     Debug.log "Error loading game data" e
             in
-            ( model, Cmd.none )
+            ( Playing initPlaying, Cmd.none )
 
         _ ->
             -- Discard everything else

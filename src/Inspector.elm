@@ -65,13 +65,13 @@ view { actors, rooms, inspector, editing } config =
     H.div [ A.classList [ ( "inspector", True ), ( "inspector--editing", editing ) ] ]
         [ H.div [ A.class "inspector__header" ]
             (if editing then
-                [ H.h2 [] [ H.text "Edit" ]
+                [ H.h2 [] [ H.text "Inspector" ]
+                , H.button [ A.type_ "button", A.title "Download game state as JSON file", A.class "btn", A.style "margin-left" "auto", E.onClick config.download ] [ downloadIcon ]
                 , H.button [ A.type_ "button", A.title "Resume game", A.class "btn", E.onClick config.toggle ] [ playIcon ]
                 ]
 
              else
                 [ H.h2 [] [ H.text "Play" ]
-                , H.button [ A.type_ "button", A.title "Download game state as JSON file", A.class "btn", A.style "margin-left" "auto", E.onClick config.download ] [ downloadIcon ]
                 , H.button [ A.type_ "button", A.title "Start editing", A.class "btn", E.onClick config.toggle ] [ pauseIcon ]
                 ]
             )

@@ -53,13 +53,13 @@ type Model
     | Playing PlayingModel
 
 
-url : String
-url =
+initUrl : String
+initUrl =
     "./game/init.json"
 
 
-getInitData : Cmd Msg
-getInitData =
+getSaveGameData : String -> Cmd Msg
+getSaveGameData url =
     Http.get
         { url = url
         , expect = Http.expectJson InitDataReceived (Codec.decoder SaveGame.codec)
@@ -68,22 +68,23 @@ getInitData =
 
 init : Bool -> ( Model, Cmd Msg )
 init debug =
-    ( Playing
-        { dialogue = "..."
-        , verb = Walk
-        , verbLine = ""
-        , rooms = World.rooms
-        , actors = World.actors
-        , textures = Dict.empty
-        , pendingChanges = [ ChangeRoom Actor.heroId "Door" ]
-        , lastFrameTime = Time.millisToPosix 0
-        , camera = Camera.init Vector2.zero
-        , debug = debug
-        , editing = False
-        , inspector = Inspector.initModel
-        }
-    , Cmd.none
-    )
+    ( Loading, getSaveGameData initUrl )
+
+
+initPlaying =
+    { dialogue = "..."
+    , verb = Walk
+    , verbLine = ""
+    , rooms = World.rooms
+    , actors = World.actors
+    , textures = Dict.empty
+    , pendingChanges = [ ChangeRoom Actor.heroId "Door" ]
+    , lastFrameTime = Time.millisToPosix 0
+    , camera = Camera.init Vector2.zero
+    , debug = True
+    , editing = False
+    , inspector = Inspector.initModel
+    }
 
 
 type Msg
@@ -101,6 +102,9 @@ type Msg
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case model of
+        Loading ->
+            loadingUpdate msg model
+
         Playing model_ ->
             let
                 ( newModel, newMsg ) =
@@ -111,9 +115,6 @@ update msg model =
                         playingUpdate msg model_
             in
             ( Playing newModel, newMsg )
-
-        Loading ->
-            ( model, Cmd.none )
 
 
 updateCamera : Float -> PlayingModel -> PlayingModel
@@ -150,7 +151,7 @@ editingUpdate msg model =
 
         InspectorDownloadClicked ->
             ( model
-            , save (SaveGame.toString model)
+            , saveCmd (SaveGame.toString model)
             )
 
         MouseClicked event ->
@@ -180,16 +181,38 @@ editingUpdate msg model =
             ( model, Cmd.none )
 
 
-save : String -> Cmd msg
-save json =
-    Download.string "game.json" "application/json" json
+saveCmd : String -> Cmd msg
+saveCmd json =
+    Download.string "init.json" "application/json" json
+
+
+loadingUpdate : Msg -> Model -> ( Model, Cmd Msg )
+loadingUpdate msg model =
+    case msg of
+        InitDataReceived (Ok saveGame) ->
+            let
+                newModel =
+                    initPlaying
+                        |> SaveGame.restore World.actors2 saveGame
+            in
+            -- Switch to playing model
+            ( Playing newModel, Cmd.none )
+
+        InitDataReceived (Err e) ->
+            let
+                _ =
+                    Debug.log "Error loading game data" e
+            in
+            ( model, Cmd.none )
+
+        _ ->
+            -- Discard everything else
+            ( model, Cmd.none )
 
 
 playingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
 playingUpdate msg model =
     case msg of
-        -- InitDataReceived (Ok data) ->
-        --     ( { model | actors = data.actors }, Cmd.none )
         InspectorTogglerClicked editing ->
             ( { model | editing = editing }
             , Cmd.none

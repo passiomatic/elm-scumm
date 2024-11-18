@@ -8,7 +8,8 @@ import Game exposing (Actor, ActorId, RoomId, Script(..), WorldChange(..))
 
 -- SCRIPT
 
-
+{-| Make a default actor script with sensible defaults.
+-}
 makeScript : Script
 makeScript =
     Script

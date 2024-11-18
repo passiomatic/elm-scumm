@@ -6,6 +6,7 @@ module Actor exposing
     , decreaseStat
     , defaultScripts
     , findAt
+    , fromDef
     , get
     , getSafe
     , hasTag
@@ -56,7 +57,7 @@ import Codec exposing (Codec, Error, Value)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Game exposing (Actor, ActorId, Room, RoomId, Script(..), ScriptContext, Verb(..), WorldChange(..))
+import Game exposing (Actor, ActorDef, ActorId, RoomId, Script(..), ScriptContext, Verb(..), WorldChange(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Room
@@ -200,6 +201,35 @@ make id name =
     , atlasUrl = Sprite.defaultAtlas
     , sprites = Sprite.default
     , scripts = defaultScripts
+    }
+
+
+
+-- @@TODO Reame to make
+
+
+fromDef : ActorId -> ActorDef -> Actor
+fromDef id def =
+    { id = id
+    , name = id
+    , position = Vector2.zero
+    , zOrder = 1
+    , pivot = Vector2.zero
+    , direction = East
+    , description = "No desc."
+    , hitBox = Rect Vector2.zero 0 0
+    , usePosition = Vector2.zero
+    , useDirection = East
+    , tags = Set.empty
+    , stats = Dict.empty
+    , links = Dict.empty
+    , visible = True
+    , interactive = True
+    , defaultVerb = Look
+    , roomId = Nothing
+    , atlasUrl = def.atlasUrl
+    , sprites = def.sprites
+    , scripts = def.script
     }
 
 

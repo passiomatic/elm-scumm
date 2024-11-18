@@ -6,3 +6,4 @@
 * Is Actor.zOrder really needed? 
 * Do not "walk to" if actor is already close to use position - Check if we really need this test
 * Rename ActorSetDirection into something more specific: ActorSetIdleDirection ? 
+* Trigger Actor.defaultVerb with mouse Right Click

@@ -1,5 +1,6 @@
 module Game exposing
     ( Actor
+    , ActorDef
     , ActorId
     , ActorWalkingData
     , Links
@@ -39,6 +40,8 @@ type alias ActorId =
     String
 
 
+{-| Actor state and definition at runtime.
+-}
 type alias Actor =
     { id : ActorId
     , name : String
@@ -81,6 +84,16 @@ type Script
         , open : Actor -> ScriptContext -> List WorldChange
         , close : Actor -> ScriptContext -> List WorldChange
         }
+
+
+{-| Actor definition in Elm code.
+-}
+type alias ActorDef =
+    { id : ActorId
+    , atlasUrl : String
+    , sprites : Zipper ( Int, Sprite )
+    , script : Script
+    }
 
 
 {-| "Tags" on an actor.
@@ -173,19 +186,3 @@ type WorldChange
     | ActorTagUpdate ActorId (Actor -> Actor)
     | ChangeRoom ActorId ActorId
     | Wait Float
-
-
-
--- type alias ActorDef =
---     { id : ActorId
---     , atlasUrl : String
---     , sprites : Zipper ( Int, Sprite )
---     , walkTo : Actor -> ScriptContext -> List WorldChange
---     , lookAt : Actor -> ScriptContext -> List WorldChange
---     , use : Actor -> ScriptContext -> List WorldChange
---     , useWith : Actor -> Actor -> ScriptContext -> List WorldChange
---     , talkTo : Actor -> ScriptContext -> List WorldChange
---     , pickUp : Actor -> ScriptContext -> List WorldChange
---     , open : Actor -> ScriptContext -> List WorldChange
---     , close : Actor -> ScriptContext -> List WorldChange
---     }

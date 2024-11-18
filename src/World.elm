@@ -7,13 +7,15 @@ import Artwork.Items as Items
 import Canvas.Texture as Texture exposing (Texture)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Game exposing (Actor, ActorId, Room, RoomId)
+import Game exposing (Actor, ActorDef, ActorId, Room, RoomId)
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
+import Room
+import Scripts.Api as Api
 import Scripts.Shared as Shared
 import Scripts.TestRoom as TestRoom
 import Sprite exposing (Sprite(..))
-import Room
+
 
 
 -- TEXTURES
@@ -48,7 +50,7 @@ actors =
     Dict.fromList
         [ ( Actor.heroId
           , Actor.make Actor.heroId "The hero"
-                -- @@BUG **must** be set to make camera working
+                -- @@BUG **must** be set to make camera working???
                 |> Actor.setHitBox (Rect (vec2 2 0) 30 78)
                 |> Actor.setPivot (vec2 15 78)
                 |> Actor.setInteractive False
@@ -75,10 +77,11 @@ actors =
                 |> Actor.setHitBox (Rect (vec2 0 0) 32 20)
                 |> Actor.setUsePosition (vec2 90 100)
                 |> Actor.setUseDirection South
-                |> Actor.setRoom Room.inventoryId
+                --|> Actor.setRoom Room.inventoryId
                 |> Actor.setPivot (vec2 16 10)
                 |> Actor.setDescription "Dear diary..."
                 |> Actor.addTag "item"
+                |> Actor.setRoom startRoomId                
                 |> Actor.setAtlasUrl Items.url
                 |> Actor.setSprites Items.noteSprites
           )
@@ -126,8 +129,17 @@ heroDef =
     { id = Actor.heroId
     , atlasUrl = Hero.url
     , sprites = Hero.heroSprites
-    , scripts = Actor.defaultScripts
+    , script = Api.makeScript
     }
+
+
+actors2 : Dict ActorId ActorDef
+actors2 =
+    Dict.fromList
+        [ ( heroDef.id
+          , heroDef
+          )
+        ]
 
 
 
@@ -142,9 +154,9 @@ otherRoomId =
     "TestRoom2"
 
 
-testRoom =
-    Room.make startRoomId
-        |> Room.setArtworkUrl "./art/TestRoom.png"
+-- testRoom =
+--     Room.make startRoomId
+--         |> Room.setArtworkUrl "./art/TestRoom.png"
 
 
 testRoom2 =
@@ -153,4 +165,4 @@ testRoom2 =
 
 
 rooms =
-    Zipper.fromCons testRoom [ testRoom2 ]
+    Zipper.fromCons TestRoom.room [ testRoom2 ]

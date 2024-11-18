@@ -1,25 +1,27 @@
-module SaveGame exposing (SaveGame, codec, toString)
+module SaveGame exposing (SaveGame, codec, toString, restore)
 
-import Game exposing (Actor, Links, Stats, Tags, Verb(..), Room)
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec, Error, Value)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Game exposing (ActorId, RoomId)
+import Game exposing (Actor, ActorDef, ActorId, Links, Room, RoomId, Stats, Tags, Verb(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Verb
+import Actor
+
 
 indent =
     2
 
 
-{-| The entire game state on disk will be stored here
+{-| The entire game state on disk will be stored here.
 -}
 type alias SaveGame =
     { actors : Dict ActorId ActorState
     , currentRoomId : String
+    , thumbnailUrl: String 
     }
 
 
@@ -64,7 +66,7 @@ fromActor id actor =
     }
 
 
-toActor : ActorId -> ActorState -> Actor -> Actor
+toActor : ActorId -> ActorState -> ActorDef -> Actor
 toActor id s a =
     { id = id
     , name = s.name
@@ -85,21 +87,21 @@ toActor id s a =
     , roomId = s.roomId
     , atlasUrl = a.atlasUrl
     , sprites = a.sprites
-    , scripts = a.scripts
+    , scripts = a.script
     }
 
 
-restore : { a | actors : Dict ActorId Actor } -> SaveGame -> { a | actors : Dict ActorId Actor }
-restore model saveGame =
+restore : Dict ActorId ActorDef -> SaveGame -> { a | actors : Dict ActorId Actor } -> { a | actors : Dict ActorId Actor }
+restore defs saveGame model =
     let
-        -- TODO restore roomId
+        -- @@TODO restore roomId
         newActors =
             Dict.merge
                 (\id _ accum -> accum)
-                (\id s a accum -> Dict.insert id (toActor id s a) accum)
-                (\id _ accum -> accum)
+                (\id state def accum -> Dict.insert id (toActor id state def) accum)
+                (\id def accum -> Dict.insert id (Actor.fromDef id def) accum)
                 saveGame.actors
-                model.actors
+                defs
                 Dict.empty
     in
     { model | actors = newActors }
@@ -117,6 +119,7 @@ toString model =
         data =
             { actors = actors
             , currentRoomId = room.id
+            , thumbnailUrl = ""
             }
     in
     Codec.encodeToString indent codec data
@@ -127,6 +130,7 @@ codec =
     Codec.object SaveGame
         |> Codec.field "actors" .actors (Codec.dict actorCodec)
         |> Codec.field "currentRoomId" .currentRoomId Codec.string
+        |> Codec.field "thumbnailUrl" .thumbnailUrl Codec.string
         |> Codec.buildObject
 
 

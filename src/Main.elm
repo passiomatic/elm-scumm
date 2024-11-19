@@ -9,6 +9,7 @@ import Camera exposing (Camera)
 import Canvas exposing (..)
 import Canvas.Settings as Setting exposing (..)
 import Canvas.Settings.Advanced as Advanced
+import Canvas.Settings.Line as Line
 import Canvas.Texture as Texture exposing (Texture)
 import Codec
 import Color exposing (Color)
@@ -822,6 +823,14 @@ renderGeometry actors maybeId =
                     rect =
                         Actor.absHitBox actor
 
+                    hitBoxStyle = 
+                        if actor.visible then
+                            -- Solid
+                            Line.lineDash []
+                        else
+                            -- . . . .
+                            Line.lineDash [1]
+
                     hitBoxColor =
                         case maybeId of
                             Just id ->
@@ -835,7 +844,7 @@ renderGeometry actors maybeId =
                                 Color.darkOrange
                 in
                 Canvas.group []
-                    [ Canvas.shapes [ Setting.stroke hitBoxColor ] [ Canvas.rect (Vector2.toPoint rect.position) rect.width rect.height ]
+                    [ Canvas.shapes [ Setting.stroke hitBoxColor, hitBoxStyle ] [ Canvas.rect (Vector2.toPoint rect.position) rect.width rect.height ]
                     , Canvas.shapes [ Setting.stroke Color.darkBlue ] [ crossHair actor.usePosition 8 8 ]
                     , Canvas.shapes [ Setting.stroke Color.darkGreen ] [ cross (Actor.absPivot actor) 6 ]
                     ]

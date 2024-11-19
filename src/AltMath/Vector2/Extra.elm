@@ -1,9 +1,9 @@
 module AltMath.Vector2.Extra exposing
-    ( toDirection
+    ( codec
+    , toDirection
     , toPoint
     , toString
     , zero
-    , codec
     )
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
@@ -20,14 +20,6 @@ zero =
 toPoint : Vec2 -> Point
 toPoint v =
     ( v.x, v.y )
-
-
-
--- {-| Rotate vector 90 degrees counterclockwise.
--- -}
--- rotateCounterclockwise : Vec2 -> Vec2
--- rotateCounterclockwise value =
---     vec2 -value.y value.x
 
 
 toString : Vec2 -> String

@@ -10,3 +10,4 @@
 * Get rid of Actor.make
 √ Print an error durig Loading step if JSON fails to load/decode
 * Make Actor.findAt to accept a Vec2 value
+* When you open a door script should open "the other door" too

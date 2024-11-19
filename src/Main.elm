@@ -22,6 +22,7 @@ import Html.Attributes as A exposing (..)
 import Html.Events.Extra.Mouse as Mouse exposing (Event)
 import Http exposing (Part)
 import Inspector exposing (Drag(..), InspectorModel)
+import Keyboard exposing (Key(..))
 import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
 import Room
@@ -45,6 +46,7 @@ type alias PlayingModel =
     , debug : Bool
     , editing : Bool
     , inspector : InspectorModel
+    , pressedKeys : List Key
     }
 
 
@@ -84,6 +86,7 @@ initPlaying =
     , debug = True
     , editing = False
     , inspector = Inspector.initModel
+    , pressedKeys = []
     }
 
 
@@ -97,6 +100,7 @@ type Msg
     | MouseMoved Event
     | MouseDown Event
     | MouseUp Event
+    | KeyMsg Keyboard.Msg
     | InventoryClicked ActorId
     | SaveDataReceived (Result Http.Error SaveGame)
 
@@ -146,6 +150,11 @@ updateCamera dt model =
 editingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
 editingUpdate msg model =
     case msg of
+        KeyMsg keyMsg ->
+            ( { model | pressedKeys = Keyboard.update keyMsg model.pressedKeys }
+            , Cmd.none
+            )
+
         InspectorTogglerClicked editing ->
             ( { model | editing = editing }
             , Cmd.none
@@ -931,12 +940,15 @@ subscriptions : Model -> Sub Msg
 subscriptions model =
     case model of
         Playing model_ ->
-            if model_.editing then
-                -- No need to update scene on every frame when editing
-                Sub.none
+            Sub.batch
+                [ if model_.editing then
+                    -- No need to update scene on every frame when editing
+                    Sub.none
 
-            else
-                E.onAnimationFrame AnimationFrame
+                  else
+                    E.onAnimationFrame AnimationFrame
+                , Sub.map KeyMsg Keyboard.subscriptions
+                ]
 
         Loading _ ->
             Sub.none

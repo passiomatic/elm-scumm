@@ -8,4 +8,5 @@
 * Rename ActorSetDirection into something more specific: ActorSetIdleDirection ? 
 * Trigger Actor.defaultVerb with mouse Right Click
 * Get rid of Actor.make
-* Print an error durig Loading step if JSON fails to load/decode
+√ Print an error durig Loading step if JSON fails to load/decode
+* Make Actor.findAt to accept a Vec2 value

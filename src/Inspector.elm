@@ -1,4 +1,4 @@
-module Inspector exposing (Config, InspectorModel, initModel, setActor, setLastVerb, view, setDrag, Drag(..))
+module Inspector exposing (Config, Drag(..), InspectorModel, initModel, setActor, setDrag, setLastVerb, view)
 
 import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
@@ -15,6 +15,7 @@ import List.Zipper as Zipper exposing (Zipper)
 import Phosphor
 import Set exposing (Set)
 import Verb
+import Html.Keyed as Keyed
 
 
 type alias Config msg =
@@ -245,6 +246,40 @@ actorView actor =
             , linksView actor.links
             ]
         )
+
+
+roomSelectView : Actor -> { b | rooms : Zipper Room } -> Html msg
+roomSelectView actor { rooms } =
+    let
+        setSelected other attrs =
+            case actor.roomId of 
+                Just id ->
+                    A.selected (id == other) :: attrs
+                Nothing ->
+                    A.selected False :: attrs
+    in
+    H.tr [ A.class "form-group" ]
+        [ H.td []
+            [ H.label [ A.for "room" ]
+                [ H.text "Room" ]
+            ]
+        , H.td [ A.class "" ]
+            [ Keyed.node "select"
+                [ A.class "", A.id "room" ]
+                (rooms
+                    |> Zipper.toList
+                    |> List.map
+                        (\r ->
+                            ( r.id
+                            , H.option (setSelected r.id [] )
+                                [ H.text r.id ]
+                            )
+                        )
+                        -- option (setSelected Nothing [] ) [ H.text "None" ]
+                    
+                )
+            ]
+        ]
 
 
 roomView : Room -> Html msg

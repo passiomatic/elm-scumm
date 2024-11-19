@@ -11,11 +11,11 @@ import Html as H exposing (Html)
 import Html.Attributes as A exposing (..)
 import Html.Entity as Entity
 import Html.Events as E
+import Html.Keyed as Keyed
 import List.Zipper as Zipper exposing (Zipper)
 import Phosphor
 import Set exposing (Set)
 import Verb
-import Html.Keyed as Keyed
 
 
 type alias Config msg =
@@ -97,7 +97,7 @@ view { actors, rooms, inspector, editing } config =
                     in
                     H.section []
                         [ H.h2 [] [ H.text "Actor" ]
-                        , actorView actor
+                        , actorView actor rooms
                         ]
 
                 Nothing ->
@@ -170,8 +170,8 @@ changeView change =
         )
 
 
-actorView : Actor -> Html msg
-actorView actor =
+actorView : Actor -> Zipper Room -> Html msg
+actorView actor rooms =
     H.table [ A.class "" ]
         (List.concat
             [ [ H.tr []
@@ -248,35 +248,35 @@ actorView actor =
         )
 
 
-roomSelectView : Actor -> { b | rooms : Zipper Room } -> Html msg
-roomSelectView actor { rooms } =
+roomSelectView : Actor -> Zipper Room -> Html msg
+roomSelectView actor rooms =
     let
         setSelected other attrs =
-            case actor.roomId of 
+            case actor.roomId of
                 Just id ->
                     A.selected (id == other) :: attrs
+
                 Nothing ->
                     A.selected False :: attrs
     in
     H.tr [ A.class "form-group" ]
-        [ H.td []
+        [ H.th []
             [ H.label [ A.for "room" ]
                 [ H.text "Room" ]
             ]
-        , H.td [ A.class "" ]
+        , H.td []
             [ Keyed.node "select"
-                [ A.class "", A.id "room" ]
+                [ A.id "room" ]
                 (rooms
                     |> Zipper.toList
                     |> List.map
                         (\r ->
                             ( r.id
-                            , H.option (setSelected r.id [] )
+                            , H.option (setSelected r.id [])
                                 [ H.text r.id ]
                             )
                         )
-                        -- option (setSelected Nothing [] ) [ H.text "None" ]
-                    
+                 -- option (setSelected Nothing [] ) [ H.text "None" ]
                 )
             ]
         ]

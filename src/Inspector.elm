@@ -1,4 +1,4 @@
-module Inspector exposing (Config, InspectorModel, initModel, setActor, setLastVerb, view)
+module Inspector exposing (Config, InspectorModel, initModel, setActor, setLastVerb, view, setDrag, Drag(..))
 
 import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
@@ -23,15 +23,22 @@ type alias Config msg =
     }
 
 
+type Drag
+    = Dragging ActorId Vec2
+    | None
+
+
 type alias InspectorModel =
     { currentActorId : Maybe ActorId
     , lastRunScript : Maybe ( Verb, List WorldChange )
+    , drag : Drag
     }
 
 
 initModel =
     { currentActorId = Nothing
     , lastRunScript = Nothing
+    , drag = None
     }
 
 
@@ -43,6 +50,11 @@ setActor maybeId model =
 setLastVerb : Verb -> List WorldChange -> InspectorModel -> InspectorModel
 setLastVerb verb changes model =
     { model | lastRunScript = Just ( verb, changes ) }
+
+
+setDrag : Drag -> InspectorModel -> InspectorModel
+setDrag value model =
+    { model | drag = value }
 
 
 playIcon =
@@ -144,7 +156,7 @@ changeView change =
                 ]
 
             Wait timeout ->
-                [ H.text ("Wait " ++ (String.fromFloat timeout) ++ "s")
+                [ H.text ("Wait " ++ String.fromFloat timeout ++ "s")
                 ]
 
             ActorSetDirection id direction ->

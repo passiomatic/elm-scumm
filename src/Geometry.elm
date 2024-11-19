@@ -1,4 +1,4 @@
-module Geometry exposing (Rect, isPointInside, toCanvasPoint, toRoomPoint, toVec2, rectCodec)
+module Geometry exposing (Rect, isPointInside, toCanvasPoint, toVec2, rectCodec)
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
@@ -15,9 +15,9 @@ toCanvasPoint ( x, y ) { height } =
     ( x, height - y )
 
 
-toRoomPoint : Point -> { a | height : Float } -> Point
-toRoomPoint ( x, y ) { height } =
-    ( x, height - y )
+-- toRoomPoint : Point -> { a | height : Float } -> Point
+-- toRoomPoint ( x, y ) { height } =
+--     ( x, height - y )
 
 
 isPointInside : Point -> Rect -> Bool

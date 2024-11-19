@@ -21,7 +21,7 @@ import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
 import Html.Events.Extra.Mouse as Mouse exposing (Event)
 import Http exposing (Part)
-import Inspector exposing (InspectorModel)
+import Inspector exposing (Drag(..), InspectorModel)
 import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
 import Room
@@ -95,6 +95,8 @@ type Msg
     | TextureLoaded String (Maybe Texture)
     | MouseClicked Event
     | MouseMoved Event
+    | MouseDown Event
+    | MouseUp Event
     | InventoryClicked ActorId
     | SaveDataReceived (Result Http.Error SaveGame)
 
@@ -154,6 +156,61 @@ editingUpdate msg model =
             , saveCmd (SaveGame.toString model)
             )
 
+        MouseDown event ->
+            let
+                room =
+                    Zipper.current model.rooms
+
+                roomActors_ =
+                    roomActors room.id model.actors
+
+                roomPoint =
+                    Tuple.mapBoth (\x -> x / sceneScaling) (\y -> y / sceneScaling) event.offsetPos
+            in
+            -- Select actor under the cursor
+            case Actor.findAt roomPoint roomActors_ of
+                target :: _ ->
+                    let
+                        offset =
+                            Vector2.sub (Geometry.toVec2 roomPoint) target.position
+                    in
+                    ( { model | inspector = Inspector.setDrag (Dragging target.id offset) model.inspector }
+                    , Cmd.none
+                    )
+
+                [] ->
+                    ( model
+                    , Cmd.none
+                    )
+
+        MouseUp _ ->
+            -- Stop dragging actor
+            ( { model | inspector = Inspector.setDrag None model.inspector }
+            , Cmd.none
+            )
+
+        MouseMoved event ->
+            let
+                roomPoint =
+                    toRoomVec2 event.offsetPos
+            in
+            case model.inspector.drag of
+                Dragging actorId offset ->
+                    let
+                        newActors =
+                            updateActor actorId
+                                (Actor.setPosition (Vector2.sub roomPoint offset))
+                                model.actors
+                    in
+                    ( { model | actors = newActors }
+                    , Cmd.none
+                    )
+
+                None ->
+                    ( model
+                    , Cmd.none
+                    )
+
         MouseClicked event ->
             let
                 room =
@@ -179,6 +236,12 @@ editingUpdate msg model =
 
         _ ->
             ( model, Cmd.none )
+
+
+toRoomVec2 : Point -> Vec2
+toRoomVec2 point =
+    Tuple.mapBoth (\x -> x / sceneScaling) (\y -> y / sceneScaling) point
+        |> Geometry.toVec2
 
 
 saveCmd : String -> Cmd msg
@@ -670,7 +733,14 @@ sceneView model =
     in
     Canvas.toHtmlWith
         canvasOptions
-        [ A.class "room__canvas", Mouse.onClick MouseClicked, Mouse.onMove MouseMoved ]
+        [ A.class "room__canvas"
+
+        -- @@TODO Activate down and up events only when editing
+        , Mouse.onClick MouseClicked
+        , Mouse.onMove MouseMoved
+        , Mouse.onDown MouseDown
+        , Mouse.onUp MouseUp
+        ]
         [ Canvas.group
             -- renderSettings
             [ Advanced.transform
@@ -858,8 +928,18 @@ inventoryView actors =
 
 
 subscriptions : Model -> Sub Msg
-subscriptions _ =
-    E.onAnimationFrame AnimationFrame
+subscriptions model =
+    case model of
+        Playing model_ ->
+            if model_.editing then
+                -- No need to update scene on every frame when editing
+                Sub.none
+
+            else
+                E.onAnimationFrame AnimationFrame
+
+        Loading _ ->
+            Sub.none
 
 
 main : Program Bool Model Msg

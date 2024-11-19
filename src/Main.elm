@@ -175,13 +175,14 @@ editingUpdate msg model =
 
                 roomPoint =
                     Tuple.mapBoth (\x -> x / sceneScaling) (\y -> y / sceneScaling) event.offsetPos
+                        |> Geometry.toVec2
             in
             -- Select actor under the cursor
             case Actor.findAt roomPoint roomActors_ of
                 target :: _ ->
                     let
                         offset =
-                            Vector2.sub (Geometry.toVec2 roomPoint) target.position
+                            Vector2.sub roomPoint target.position
                     in
                     ( { model | inspector = Inspector.setDrag (Dragging target.id offset) model.inspector }
                     , Cmd.none
@@ -230,6 +231,7 @@ editingUpdate msg model =
 
                 roomPoint =
                     Tuple.mapBoth (\x -> x / sceneScaling) (\y -> y / sceneScaling) event.offsetPos
+                        |> Geometry.toVec2
             in
             -- Select actor on inspector
             case Actor.findAt roomPoint roomActors_ of
@@ -312,6 +314,7 @@ playingUpdate msg model =
 
                 roomPoint =
                     Tuple.mapBoth (\x -> x / sceneScaling) (\y -> y / sceneScaling) event.offsetPos
+                        |> Geometry.toVec2
             in
             case Actor.findAt roomPoint actors of
                 target :: _ ->
@@ -337,6 +340,7 @@ playingUpdate msg model =
 
                 roomPoint =
                     Tuple.mapBoth (\x -> x / sceneScaling) (\y -> y / sceneScaling) event.offsetPos
+                        |> Geometry.toVec2
             in
             case Actor.findAt roomPoint actors of
                 target :: _ ->
@@ -356,7 +360,7 @@ playingUpdate msg model =
                     -- Clicked on room instead
                     let
                         changes =
-                            [ StartActorWalkTo Actor.heroId (Geometry.toVec2 roomPoint)
+                            [ StartActorWalkTo Actor.heroId roomPoint
                             ]
                     in
                     --

@@ -495,7 +495,7 @@ renderLabel text ( x, y ) =
 -- QUERY/GET
 
 
-findAt : Point -> List Actor -> List Actor
+findAt : Vec2 -> List Actor -> List Actor
 findAt point actors =
     List.foldl
         (\actor found ->

@@ -20,8 +20,8 @@ toCanvasPoint ( x, y ) { height } =
 --     ( x, height - y )
 
 
-isPointInside : Point -> Rect -> Bool
-isPointInside ( x, y ) { position, width, height } =
+isPointInside : Vec2 -> Rect -> Bool
+isPointInside { x, y } { position, width, height } =
     let
         ( x2, y2 ) =
             ( position.x, position.y )

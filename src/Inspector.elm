@@ -1,21 +1,22 @@
 module Inspector exposing (Config, InspectorModel, initModel, setActor, setLastVerb, view)
 
-import Game exposing (Actor, Tags, Verb, WorldChange(..), Room)
 import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Debug exposing (toString)
 import Dict exposing (Dict)
 import Direction exposing (Direction)
-import Game exposing (ActorId, RoomId)
+import Game exposing (Actor, ActorId, Links, Room, RoomId, Tags, Verb, WorldChange(..))
 import Geometry exposing (Rect)
 import Html as H exposing (Html)
 import Html.Attributes as A exposing (..)
+import Html.Entity as Entity
 import Html.Events as E
 import List.Zipper as Zipper exposing (Zipper)
 import Phosphor
 import Set exposing (Set)
 import Verb
+
 
 type alias Config msg =
     { toggle : msg
@@ -82,13 +83,13 @@ view { actors, rooms, inspector, editing } config =
                         actor =
                             Actor.getSafe actorId actors
                     in
-                    H.section [ A.class "" ]
+                    H.section []
                         [ H.h2 [] [ H.text "Actor" ]
                         , actorView actor
                         ]
 
                 Nothing ->
-                    H.section [ A.class "" ]
+                    H.section []
                         [ H.h2 [] [ H.text "Room" ]
                         , roomView (Zipper.current rooms)
                         ]
@@ -105,8 +106,7 @@ view { actors, rooms, inspector, editing } config =
 scriptView : Verb -> List WorldChange -> Html msg
 scriptView verb changes =
     H.section [ A.class "section__script" ]
-        [ H.h2 [] [ H.text (Verb.label verb) ]
-        -- , H.span [ A.class "text-bold" ] [ H.text (Verb.label verb) ]
+        [ H.h2 [] [ H.text ("Last script: " ++ Verb.label verb) ]
         , H.ol [ A.class "transcript" ] (List.map changeView changes)
         ]
 
@@ -175,6 +175,10 @@ actorView actor =
                     , H.td [] [ H.text actor.description ]
                     ]
               , H.tr []
+                    [ H.th [] [ H.text "Default Verb" ]
+                    , H.td [] [ H.text (Verb.label actor.defaultVerb) ]
+                    ]
+              , H.tr []
                     [ H.th [] [ H.text "Position" ]
                     , H.td [] [ vec2View actor.position ]
                     ]
@@ -198,8 +202,36 @@ actorView actor =
                     [ H.th [] [ H.text "Use Direction" ]
                     , H.td [] [ H.text (Direction.name actor.useDirection) ]
                     ]
+              , H.tr []
+                    [ H.th [] [ H.text "Sprite Atlas" ]
+                    , H.td [] [ H.text actor.atlasUrl ]
+                    ]
+
+              --   , H.tr []
+              --         [ H.th [ A.colspan 2 ] [ H.text "Game Logic" ]
+              --         ]
+              , H.tr []
+                    [ H.th [] [ H.text "Visible?" ]
+                    , H.td [] [ boolView actor.visible ]
+                    ]
+              , H.tr []
+                    [ H.th [] [ H.text "Interactive?" ]
+                    , H.td [] [ boolView actor.interactive ]
+                    ]
+              , H.tr []
+                    [ H.th [] [ H.text "Room" ]
+                    , H.td []
+                        [ case actor.roomId of
+                            Just id ->
+                                H.text id
+
+                            Nothing ->
+                                H.span [ A.class "text-italic" ] [ H.text "None" ]
+                        ]
+                    ]
               ]
             , tagsView actor.tags
+            , linksView actor.links
             ]
         )
 
@@ -211,14 +243,15 @@ roomView room =
             [ H.th [] [ H.text "Id" ]
             , H.td [] [ H.text room.id ]
             ]
+
         -- , H.tr []
         --     [ H.th [] [ H.text "Top Offset" ]
         --     , H.td [] [ H.text (toString room.top) ]
-        --     ]            
+        --     ]
         -- , H.tr []
         --     [ H.th [] [ H.text "Left Offset" ]
         --     , H.td [] [ H.text (toString room.left) ]
-        --     ]            
+        --     ]
         , H.tr []
             [ H.th [] [ H.text "Width" ]
             , H.td [] [ H.text (toString room.width) ]
@@ -234,10 +267,6 @@ roomView room =
         ]
 
 
-
--- HELPERS
-
-
 tagsView : Tags -> List (Html msg)
 tagsView tags =
     tags
@@ -250,6 +279,23 @@ tagsView tags =
             )
 
 
+linksView : Links -> List (Html msg)
+linksView links =
+    links
+        |> Dict.map
+            (\link id ->
+                H.tr []
+                    [ H.td [ A.colspan 2 ] [ H.text (link ++ Entity.doubleRightArrow ++ id) ]
+                    ]
+            )
+        |> Dict.toList
+        |> List.map Tuple.second
+
+
+
+-- HELPERS
+
+
 vec2View : Vec2 -> Html msg
 vec2View v =
     H.text <| Vector2.toString v
@@ -258,3 +304,14 @@ vec2View v =
 rectView : Rect -> Html msg
 rectView { position, width, height } =
     H.text <| toString position.x ++ ";" ++ toString position.y ++ " " ++ "W" ++ toString width ++ " " ++ "H" ++ toString height
+
+
+boolView : Bool -> Html msg
+boolView value =
+    H.text
+        (if value then
+            "Yes"
+
+         else
+            "No"
+        )

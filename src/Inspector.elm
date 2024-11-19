@@ -3,7 +3,6 @@ module Inspector exposing (Config, InspectorModel, initModel, setActor, setLastV
 import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
-import Debug exposing (toString)
 import Dict exposing (Dict)
 import Direction exposing (Direction)
 import Game exposing (Actor, ActorId, Links, Room, RoomId, Tags, Verb, WorldChange(..))
@@ -132,7 +131,7 @@ changeView change =
 
             ActorSetSprite id index ->
                 [ H.text (id ++ " set sprite ")
-                , H.text (toString index)
+                , H.text (String.fromInt index)
                 ]
 
             ActorTagUpdate id _ ->
@@ -145,7 +144,7 @@ changeView change =
                 ]
 
             Wait timeout ->
-                [ H.text ("Wait " ++ toString timeout ++ "s")
+                [ H.text ("Wait " ++ (String.fromFloat timeout) ++ "s")
                 ]
 
             ActorSetDirection id direction ->
@@ -254,11 +253,11 @@ roomView room =
         --     ]
         , H.tr []
             [ H.th [] [ H.text "Width" ]
-            , H.td [] [ H.text (toString room.width) ]
+            , H.td [] [ H.text (String.fromFloat room.width) ]
             ]
         , H.tr []
             [ H.th [] [ H.text "Height" ]
-            , H.td [] [ H.text (toString room.height) ]
+            , H.td [] [ H.text (String.fromFloat room.height) ]
             ]
         , H.tr []
             [ H.th [] [ H.text "Artwork" ]
@@ -303,7 +302,7 @@ vec2View v =
 
 rectView : Rect -> Html msg
 rectView { position, width, height } =
-    H.text <| toString position.x ++ ";" ++ toString position.y ++ " " ++ "W" ++ toString width ++ " " ++ "H" ++ toString height
+    H.text <| String.fromFloat position.x ++ ";" ++ String.fromFloat position.y ++ " " ++ "W" ++ String.fromFloat width ++ " " ++ "H" ++ String.fromFloat height
 
 
 boolView : Bool -> Html msg

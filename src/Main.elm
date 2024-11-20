@@ -530,10 +530,14 @@ applyChangesHelp dt changes model =
                             case Room.find roomId model.rooms of
                                 Just newRooms ->
                                     let
+                                        newCamera =
+                                            Actor.getSafe actorId model.actors
+                                                |> Actor.absPivot
+
                                         newActors =
                                             updateActor actorId (Actor.placeIntoRoom door.usePosition (Direction.opposite door.useDirection) roomId) model.actors
                                     in
-                                    applyChangesHelp dt rest { model | rooms = newRooms, actors = newActors }
+                                    applyChangesHelp dt rest { model | rooms = newRooms, actors = newActors, camera = newCamera }
 
                                 Nothing ->
                                     Debug.log ("cannot find room " ++ roomId) { model | pendingChanges = [] }
@@ -744,6 +748,16 @@ sceneView model =
 
         actors =
             roomActors room.id model.actors
+
+        cameraConfig =
+            { viewportWidth = canvasWidth
+            , viewportHeight = canvasHeight
+            , maxWidth = room.width
+            , maxHeight = room.height
+            }
+
+        cameraTranslation =
+            Camera.translation cameraConfig model.camera
     in
     Canvas.toHtmlWith
         canvasOptions
@@ -758,8 +772,8 @@ sceneView model =
         [ Canvas.group
             -- renderSettings
             [ Advanced.transform
-                [ --Advanced.translate -model.camera.x 0
-                  Advanced.scale sceneScaling sceneScaling
+                [ Advanced.translate cameraTranslation.x cameraTranslation.y
+                , Advanced.scale sceneScaling sceneScaling
                 ]
             , Advanced.imageSmoothing False
             ]
@@ -823,13 +837,14 @@ renderGeometry actors maybeId =
                     rect =
                         Actor.absHitBox actor
 
-                    hitBoxStyle = 
+                    hitBoxStyle =
                         if actor.visible then
                             -- Solid
                             Line.lineDash []
+
                         else
                             -- . . . .
-                            Line.lineDash [1]
+                            Line.lineDash [ 1 ]
 
                     hitBoxColor =
                         case maybeId of
@@ -868,8 +883,6 @@ renderCamera c =
         ]
 
 
-{-| Draw a vertical then an horizonatal line centered on c
--}
 crossHair : Vec2 -> Float -> Float -> Shape
 crossHair c w h =
     Canvas.path ( c.x, c.y - h / 2 )
@@ -942,7 +955,7 @@ inventoryView actors =
             H.button
                 [ A.type_ "button"
                 , Mouse.onClick (\_ -> InventoryClicked a.id)
-                , A.style "background-position" (Debug.toString x ++ "px " ++ Debug.toString (-1 * y) ++ "px")
+                , A.style "background-position" (String.fromFloat x ++ "px " ++ String.fromFloat (-1 * y) ++ "px")
                 ]
                 []
         )

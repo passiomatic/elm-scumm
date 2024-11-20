@@ -357,3 +357,9 @@ main{
 .btn:hover {
     background: white
 }
+
+.form-group label {
+}
+
+.form-group select {
+}

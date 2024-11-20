@@ -2,14 +2,24 @@ module Camera exposing
     ( Camera
     , CameraConfig
     , follow
-    , init
+    , init, translation
     )
 
 import AltMath.Vector2 as Vec2 exposing (Vec2, vec2)
 
 
+
+-- import Canvas.Settings.Advanced as Advanced
+
+
 type alias Camera =
     Vec2
+
+
+
+-- type Camera_ =
+--     Following ActorId Vec2
+--     | WithPosition Vec2
 
 
 minDistanceFromEdgeX =
@@ -17,13 +27,13 @@ minDistanceFromEdgeX =
 
 
 minDistanceFromEdgeY =
-    0
+    10
 
 
 {-| Pixels/sec.
 -}
 cameraSpeed =
-    20
+    15
 
 
 init : Vec2 -> Camera
@@ -44,9 +54,10 @@ type alias CameraConfig =
 follow : CameraConfig -> Float -> Vec2 -> Camera -> Camera
 follow { viewportWidth, viewportHeight, maxWidth, maxHeight } dt target camera =
     let
+        -- maxDeltaX = maxWidth - viewportWidth
         newX =
             -- Check if target is moving torwards left/right edges
-            if target.x < (camera.x - minDistanceFromEdgeX) then
+            if target.x < (camera.x + minDistanceFromEdgeX) then
                 target.x
 
             else if target.x > (camera.x + viewportWidth - minDistanceFromEdgeX) then
@@ -56,11 +67,11 @@ follow { viewportWidth, viewportHeight, maxWidth, maxHeight } dt target camera =
                 camera.x
 
         newY =
-            -- Check if target is moving torwards top/bottom edges
+            -- Check if target is moving torwards bottom/top edges
             if target.y > (camera.y + viewportHeight - minDistanceFromEdgeY) then
                 target.y
 
-            else if target.y < (camera.y - viewportHeight + minDistanceFromEdgeY) then
+            else if target.y < (camera.y + minDistanceFromEdgeY) then
                 target.y
 
             else
@@ -72,3 +83,15 @@ follow { viewportWidth, viewportHeight, maxWidth, maxHeight } dt target camera =
     in
     -- Move camera to new position along t vector
     Vec2.add camera t
+
+
+translation : CameraConfig -> Camera -> Vec2
+translation { viewportWidth, viewportHeight, maxWidth, maxHeight } camera =
+    let
+        tx =
+            min (maxWidth - viewportWidth) (max 0 (camera.x - viewportWidth))
+
+        ty =
+            0
+    in
+    vec2 -tx ty

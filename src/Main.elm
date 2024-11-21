@@ -5,7 +5,6 @@ import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Browser
 import Browser.Events as E
-import Camera exposing (Camera)
 import Canvas exposing (..)
 import Canvas.Settings as Setting exposing (..)
 import Canvas.Settings.Advanced as Advanced
@@ -31,6 +30,7 @@ import SaveGame exposing (SaveGame)
 import Sprite
 import Time exposing (Posix)
 import Verb
+import Viewport exposing (Viewport)
 import World
 
 
@@ -43,7 +43,7 @@ type alias PlayingModel =
     , textures : Dict String Texture
     , pendingChanges : List WorldChange
     , lastFrameTime : Posix
-    , camera : Camera
+    , viewport : Viewport
     , debug : Bool
     , editing : Bool
     , inspector : InspectorModel
@@ -83,7 +83,7 @@ initPlaying =
     , textures = Dict.empty
     , pendingChanges = [ ChangeRoom Actor.heroId "Door" ]
     , lastFrameTime = Time.millisToPosix 0
-    , camera = Camera.init Vector2.zero
+    , viewport = Viewport.init canvasWidth canvasHeight canvasWidth canvasHeight
     , debug = True
     , editing = False
     , inspector = Inspector.initModel
@@ -122,30 +122,6 @@ update msg model =
                         playingUpdate msg model_
             in
             ( Playing newModel, newMsg )
-
-
-updateCamera : Float -> PlayingModel -> PlayingModel
-updateCamera dt model =
-    case Actor.get Actor.heroId model.actors of
-        Just actor ->
-            let
-                room =
-                    Zipper.current model.rooms
-
-                cameraConfig =
-                    { viewportWidth = canvasWidth
-                    , viewportHeight = canvasHeight
-                    , maxWidth = room.width
-                    , maxHeight = room.height
-                    }
-            in
-            { model
-                | camera = Camera.follow cameraConfig dt (Actor.absPivot actor) model.camera
-            }
-
-        Nothing ->
-            -- Do not move camera at all
-            model
 
 
 editingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
@@ -299,7 +275,7 @@ playingUpdate msg model =
 
                 newModel =
                     applyChanges dt model
-                        |> updateCamera dt
+                        |> Viewport.update dt
             in
             ( { newModel | lastFrameTime = time }
             , Cmd.none
@@ -530,14 +506,18 @@ applyChangesHelp dt changes model =
                             case Room.find roomId model.rooms of
                                 Just newRooms ->
                                     let
-                                        newCamera =
-                                            Actor.getSafe actorId model.actors
-                                                |> Actor.absPivot
+                                        room =
+                                            Zipper.current newRooms
+
+                                        newViewport =
+                                            Viewport.init canvasWidth canvasHeight room.width room.height
+                                                |> Viewport.setFollowMode actorId
+                                                -- |> Viewport.centerAt
 
                                         newActors =
                                             updateActor actorId (Actor.placeIntoRoom door.usePosition (Direction.opposite door.useDirection) roomId) model.actors
                                     in
-                                    applyChangesHelp dt rest { model | rooms = newRooms, actors = newActors, camera = newCamera }
+                                    applyChangesHelp dt rest { model | viewport = newViewport, rooms = newRooms, actors = newActors }
 
                                 Nothing ->
                                     Debug.log ("cannot find room " ++ roomId) { model | pendingChanges = [] }
@@ -749,15 +729,6 @@ sceneView model =
         actors =
             roomActors room.id model.actors
 
-        cameraConfig =
-            { viewportWidth = canvasWidth
-            , viewportHeight = canvasHeight
-            , maxWidth = room.width
-            , maxHeight = room.height
-            }
-
-        cameraTranslation =
-            Camera.translation cameraConfig model.camera
     in
     Canvas.toHtmlWith
         canvasOptions
@@ -772,8 +743,11 @@ sceneView model =
         [ Canvas.group
             -- renderSettings
             [ Advanced.transform
-                [ Advanced.translate cameraTranslation.x cameraTranslation.y
-                , Advanced.scale sceneScaling sceneScaling
+                -- It is important to first scale *then* translate 
+                --   so we can keep logical (game) px values while 
+                --   doing viewport movement.
+                [ Advanced.scale sceneScaling sceneScaling
+                , Viewport.toTransform model.viewport
                 ]
             , Advanced.imageSmoothing False
             ]
@@ -781,7 +755,7 @@ sceneView model =
                 :: renderActors model.lastFrameTime actors model.textures
                 :: (if model.editing then
                         [ renderGeometry actors model.inspector.currentActorId
-                        , renderCamera model.camera
+                        -- , renderCamera model.camera
                         ]
 
                     else
@@ -867,20 +841,20 @@ renderGeometry actors maybeId =
         |> Canvas.group []
 
 
-renderCamera : Camera -> Renderable
-renderCamera c =
-    let
-        r =
-            6
-    in
-    Canvas.shapes [ Setting.stroke Color.darkOrange ]
-        [ Canvas.path ( c.x, c.y - r / 2 )
-            [ Canvas.lineTo ( c.x, c.y + r / 2 )
-            , Canvas.moveTo ( c.x - r / 2, c.y )
-            , Canvas.lineTo ( c.x + r / 2, c.y )
-            ]
-        , Canvas.circle ( c.x, c.y ) r
-        ]
+-- renderCamera : Camera -> Renderable
+-- renderCamera c =
+--     let
+--         r =
+--             6
+--     in
+--     Canvas.shapes [ Setting.stroke Color.darkOrange ]
+--         [ Canvas.path ( c.x, c.y - r / 2 )
+--             [ Canvas.lineTo ( c.x, c.y + r / 2 )
+--             , Canvas.moveTo ( c.x - r / 2, c.y )
+--             , Canvas.lineTo ( c.x + r / 2, c.y )
+--             ]
+--         , Canvas.circle ( c.x, c.y ) r
+--         ]
 
 
 crossHair : Vec2 -> Float -> Float -> Shape

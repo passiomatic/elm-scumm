@@ -299,7 +299,7 @@ playingUpdate msg model =
                     roomActors room.id model.actors
 
                 roomPoint =
-                    toRoomPoint (Debug.log "clicked p" event.offsetPos) model.viewport
+                    toRoomPoint event.offsetPos model.viewport
             in
             case Actor.findAt roomPoint actors of
                 target :: _ ->
@@ -324,7 +324,7 @@ playingUpdate msg model =
                     roomActors room.id model.actors
 
                 roomPoint =
-                    toRoomPoint (Debug.log "clicked p" event.offsetPos) model.viewport
+                    Debug.log "room point" <| toRoomPoint (Debug.log "mouse point" event.offsetPos) model.viewport
             in
             case Actor.findAt roomPoint actors of
                 target :: _ ->
@@ -632,11 +632,11 @@ doPickUp targetId model =
     }
 
 
-toRoomPoint p viewport =
-    -- |> Vector.add viewport.offset
-    p
+toRoomPoint point viewport =
+    point
         |> Geometry.toVec2
         |> Vector2.scale (1 / sceneScaling)
+        |> Vector2.add viewport.offset
 
 
 view model =

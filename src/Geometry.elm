@@ -1,4 +1,4 @@
-module Geometry exposing (Rect, isPointInside, toCanvasPoint, toVec2, rectCodec)
+module Geometry exposing (Rect, isPointInside, rectCodec, toVec2)
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
@@ -8,11 +8,6 @@ import Codec exposing (Codec, Error, Value)
 
 type alias Rect =
     { position : Vec2, width : Float, height : Float }
-
-
-toCanvasPoint : Point -> { a | height : Float } -> Point
-toCanvasPoint ( x, y ) { height } =
-    ( x, height - y )
 
 
 isPointInside : Vec2 -> Rect -> Bool

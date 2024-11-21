@@ -24,12 +24,6 @@ toVec2 ( x, y ) =
     vec2 x y
 
 
-
--- toPoint: Vec2 -> Point
--- toPoint v =
---     (v.x, v.y)
-
-
 rectCodec : Codec Rect
 rectCodec =
     Codec.object Rect

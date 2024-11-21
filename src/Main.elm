@@ -34,6 +34,21 @@ import Viewport exposing (Viewport)
 import World
 
 
+canvasWidth : number
+canvasWidth =
+    -- 16:9 ratio
+    228
+
+
+canvasHeight : number
+canvasHeight =
+    128
+
+
+sceneScaling =
+    4
+
+
 type alias PlayingModel =
     { dialogue : String
     , verb : Verb
@@ -48,6 +63,7 @@ type alias PlayingModel =
     , editing : Bool
     , inspector : InspectorModel
     , pressedKeys : List Key
+    , sceneScaling : Float
     }
 
 
@@ -88,6 +104,7 @@ initPlaying =
     , editing = False
     , inspector = Inspector.initModel
     , pressedKeys = []
+    , sceneScaling = 4
     }
 
 
@@ -151,8 +168,7 @@ editingUpdate msg model =
                     roomActors room.id model.actors
 
                 roomPoint =
-                    Tuple.mapBoth (\x -> x / sceneScaling) (\y -> y / sceneScaling) event.offsetPos
-                        |> Geometry.toVec2
+                    toRoomPoint event.offsetPos model.viewport
             in
             -- Select actor under the cursor
             case Actor.findAt roomPoint roomActors_ of
@@ -179,7 +195,7 @@ editingUpdate msg model =
         MouseMoved event ->
             let
                 roomPoint =
-                    toRoomVec2 event.offsetPos
+                    toRoomPoint event.offsetPos model.viewport
             in
             case model.inspector.drag of
                 Dragging actorId offset ->
@@ -207,8 +223,7 @@ editingUpdate msg model =
                     roomActors room.id model.actors
 
                 roomPoint =
-                    Tuple.mapBoth (\x -> x / sceneScaling) (\y -> y / sceneScaling) event.offsetPos
-                        |> Geometry.toVec2
+                    toRoomPoint event.offsetPos model.viewport
             in
             -- Select actor on inspector
             case Actor.findAt roomPoint roomActors_ of
@@ -224,12 +239,6 @@ editingUpdate msg model =
 
         _ ->
             ( model, Cmd.none )
-
-
-toRoomVec2 : Point -> Vec2
-toRoomVec2 point =
-    Tuple.mapBoth (\x -> x / sceneScaling) (\y -> y / sceneScaling) point
-        |> Geometry.toVec2
 
 
 saveCmd : String -> Cmd msg
@@ -250,10 +259,10 @@ loadingUpdate msg model =
             ( Playing newModel, Cmd.none )
 
         SaveDataReceived (Err e) ->
-            let
-                _ =
-                    Debug.log "Error loading game data" e
-            in
+            -- let
+            --     _ =
+            --         Debug.log "Error loading game data" e
+            -- in
             ( Loading ("Oops! Error loading game data in " ++ initUrl), Cmd.none )
 
         _ ->
@@ -290,8 +299,7 @@ playingUpdate msg model =
                     roomActors room.id model.actors
 
                 roomPoint =
-                    Tuple.mapBoth (\x -> x / sceneScaling) (\y -> y / sceneScaling) event.offsetPos
-                        |> Geometry.toVec2
+                    toRoomPoint (Debug.log "clicked p" event.offsetPos) model.viewport
             in
             case Actor.findAt roomPoint actors of
                 target :: _ ->
@@ -316,8 +324,7 @@ playingUpdate msg model =
                     roomActors room.id model.actors
 
                 roomPoint =
-                    Tuple.mapBoth (\x -> x / sceneScaling) (\y -> y / sceneScaling) event.offsetPos
-                        |> Geometry.toVec2
+                    toRoomPoint (Debug.log "clicked p" event.offsetPos) model.viewport
             in
             case Actor.findAt roomPoint actors of
                 target :: _ ->
@@ -356,8 +363,7 @@ playingUpdate msg model =
                     in
                     ( { model
                         | pendingChanges = changes
-
-                        --, inspector = Inspector.setLastVerb model.verb changes model.inspector
+                        , inspector = Inspector.setLastVerb model.verb changes model.inspector
                       }
                     , Cmd.none
                     )
@@ -382,7 +388,8 @@ playingUpdate msg model =
                             Dict.insert name texture model.textures
 
                         Nothing ->
-                            Debug.log ("Cannot find texture " ++ name) model.textures
+                            -- Debug.log ("Cannot find texture " ++ name) model.textures
+                            model.textures
             in
             ( { model | textures = newTextures }, Cmd.none )
 
@@ -512,7 +519,6 @@ applyChangesHelp dt changes model =
                                         newViewport =
                                             Viewport.init canvasWidth canvasHeight room.width room.height
                                                 |> Viewport.setFollowMode actorId
-                                                -- |> Viewport.centerAt
 
                                         newActors =
                                             updateActor actorId (Actor.placeIntoRoom door.usePosition (Direction.opposite door.useDirection) roomId) model.actors
@@ -626,6 +632,13 @@ doPickUp targetId model =
     }
 
 
+toRoomPoint p viewport =
+    -- |> Vector.add viewport.offset
+    p
+        |> Geometry.toVec2
+        |> Vector2.scale (1 / sceneScaling)
+
+
 view model =
     case model of
         Playing model_ ->
@@ -693,26 +706,6 @@ consIf pred x xs =
         xs
 
 
-canvasWidth : number
-canvasWidth =
-    -- 16:9 ratio
-    228
-
-
-canvasHeight : number
-canvasHeight =
-    128
-
-
-sceneScaling =
-    4
-
-
-
--- renderSettings =
---     [ Advanced.transform [ Advanced.scale sceneScaling sceneScaling ], Advanced.imageSmoothing False ]
-
-
 canvasOptions =
     { width = canvasWidth * sceneScaling
     , height = canvasHeight * sceneScaling
@@ -729,22 +722,21 @@ sceneView model =
         actors =
             roomActors room.id model.actors
 
+        attrs =
+            [ A.class "room__canvas"
+            , Mouse.onClick MouseClicked
+            , Mouse.onMove MouseMoved
+            ]
+                |> consIf model.editing (Mouse.onDown MouseDown)
+                |> consIf model.editing (Mouse.onUp MouseUp)
     in
     Canvas.toHtmlWith
         canvasOptions
-        [ A.class "room__canvas"
-
-        -- @@TODO Activate down and up events only when editing
-        , Mouse.onClick MouseClicked
-        , Mouse.onMove MouseMoved
-        , Mouse.onDown MouseDown
-        , Mouse.onUp MouseUp
-        ]
+        attrs
         [ Canvas.group
-            -- renderSettings
             [ Advanced.transform
-                -- It is important to first scale *then* translate 
-                --   so we can keep logical (game) px values while 
+                -- It is important to first scale *then* translate
+                --   so we can keep logical (game) px values while
                 --   doing viewport movement.
                 [ Advanced.scale sceneScaling sceneScaling
                 , Viewport.toTransform model.viewport
@@ -755,7 +747,6 @@ sceneView model =
                 :: renderActors model.lastFrameTime actors model.textures
                 :: (if model.editing then
                         [ renderGeometry actors model.inspector.currentActorId
-                        -- , renderCamera model.camera
                         ]
 
                     else
@@ -780,7 +771,7 @@ roomActors roomId actors =
         |> Dict.values
 
 
-{-| Sort actors using pivot Y position - the greater the Y the closest to camera they will appear.
+{-| Sort actors using pivot Y position - the greater the Y the more they overlap previous actors.
 -}
 renderActors : Posix -> List Actor -> Dict String Texture -> Renderable
 renderActors time actors textures =
@@ -839,6 +830,7 @@ renderGeometry actors maybeId =
                     ]
             )
         |> Canvas.group []
+
 
 
 -- renderCamera : Camera -> Renderable

@@ -71,7 +71,7 @@ type alias ScriptContext =
     }
 
 
-{-| Connect an actor to custom verb logic.
+{-| Connect an actor to verb logic.
 -}
 type Script
     = Script
@@ -169,7 +169,7 @@ type alias ActorWalkingData =
     }
 
 
-{-| A render or world change triggered by actor game logic.
+{-| A rendering or world change triggered by actor verb logic.
 
     OpenCurtains
 

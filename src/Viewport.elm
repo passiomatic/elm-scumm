@@ -6,7 +6,7 @@ module Viewport exposing
     , update
     )
 
-{-| The viewport shows a portion of room and allow to scroll it.
+{-| The viewport represents a "window" into a room and allows to scroll within it.
 -}
 
 import Actor
@@ -46,7 +46,7 @@ cameraSpeed =
     90
 
 
-{-| Setup viewport pointing it to 0;0, the canvas top left corner.
+{-| Setup a fixed viewport pointing it to 0;0, the canvas top left corner.
 -}
 init : Float -> Float -> Float -> Float -> Viewport
 init width height maxWidth maxHeight =
@@ -59,7 +59,7 @@ init width height maxWidth maxHeight =
     }
 
 
-{-| Switch viewport mode a start following the given actor id.
+{-| Start following the given actor id.
 -}
 setFollowMode : ActorId -> Viewport -> Viewport
 setFollowMode actorId viewport =
@@ -109,20 +109,26 @@ follow dt target ({ offset, width, height } as viewport) =
 
             else
                 0
-
-        newOffset =
-            vec2 deltaX deltaY
-                |> Vec2.scale (dt * cameraSpeed)
-                -- |> Debug.log "delta"
-                |> Vec2.add offset
     in
-    { viewport | offset = newOffset }
+    if deltaX == 0 && deltaY == 0 then
+        -- No movement since previous frame
+        viewport
+    else
+        let
+            newOffset =
+                vec2 deltaX deltaY
+                    |> Debug.log "delta"
+                    |> Vec2.scale (dt * cameraSpeed)
+                    |> Debug.log "scaled delta"
+                    |> Vec2.add offset
+        in
+        { viewport | offset = newOffset }
 
 
 toTransform : Viewport -> Transform
 toTransform { maxDeltaX, maxDeltaY, offset } =
     let
-        -- Do not overtraslate across viewport bounds
+        -- Do not traslate across viewport bounds
         tx =
             min maxDeltaX (max 0 offset.x)
 

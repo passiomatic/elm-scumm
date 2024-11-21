@@ -8,7 +8,7 @@
 * Rename ActorSetDirection into something more specific: ActorSetIdleDirection ? 
 * Trigger Actor.defaultVerb with mouse Right Click
 * Get rid of Actor.make
-√ Print an error durig Loading step if JSON fails to load/decode
-√ Make Actor.findAt to accept a Vec2 value
 * When you open a door script should open "the other door" too -> Perhaps makes sense to update the door actor in ChangeRoom
 * Move editor functions into Editor.elm
+* Move sceneScaling into Model.sceneScaling
+* Remove URL duplicates in World.actorTextures since the browser requires them!

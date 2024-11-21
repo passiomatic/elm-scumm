@@ -15,11 +15,6 @@ toCanvasPoint ( x, y ) { height } =
     ( x, height - y )
 
 
--- toRoomPoint : Point -> { a | height : Float } -> Point
--- toRoomPoint ( x, y ) { height } =
---     ( x, height - y )
-
-
 isPointInside : Vec2 -> Rect -> Bool
 isPointInside { x, y } { position, width, height } =
     let

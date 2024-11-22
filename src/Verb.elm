@@ -5,13 +5,13 @@ import Game exposing (Verb(..))
 
 
 verbs =
-    [ Walk
+    [ Close
     , Look
-    , Use
     , PickUp
     , Open
-    , Close
     , Talk
+    , Use
+    , Walk
     ]
 
 

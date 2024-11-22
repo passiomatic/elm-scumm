@@ -113,19 +113,14 @@ view { actors, rooms, inspector, editing } config =
                         ]
             , case inspector.lastRunScript of
                 Just ( verb, changes ) ->
-                    scriptView verb changes
+                    H.section [ A.class "section__script" ]
+                        [ H.h2 [] [ H.text ("Last script: " ++ Verb.label verb) ]
+                        , H.ol [ A.class "transcript" ] (List.map transcriptView changes)
+                        ]
 
                 Nothing ->
                     H.text ""
             ]
-        ]
-
-
-scriptView : Verb -> List WorldChange -> Html msg
-scriptView verb changes =
-    H.section [ A.class "section__script" ]
-        [ H.h2 [] [ H.text ("Last script: " ++ Verb.label verb) ]
-        , H.ol [ A.class "transcript" ] (List.map transcriptView changes)
         ]
 
 
@@ -270,7 +265,7 @@ editActorView actor rooms config =
                     ]
               , H.tr []
                     [ H.th [ A.colspan 2, A.class "text-gray" ] [ H.text "Graphics" ]
-                    ]                    
+                    ]
               , H.tr []
                     [ H.th [] [ H.text "Position" ]
                     , H.td [] [ vec2View actor.position ]
@@ -307,7 +302,7 @@ editActorView actor rooms config =
 
                     --, H.td [] [ H.input [ A.id "name", A.size 20, A.value actor.name, E.onInput (config.updateString actor.id (Actor.setDescription))  ] [] ]
                     , H.td [] [ H.input [ A.id "description", A.size 20, A.value actor.description ] [] ]
-                    ]                    
+                    ]
               , H.tr []
                     [ H.th [] [ H.label [ A.for "default-verb" ] [ H.text "Default Verb" ] ]
                     , H.td [] [ verbSelectView actor.defaultVerb "default-verb" Verb.verbs ]

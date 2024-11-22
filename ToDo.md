@@ -14,3 +14,4 @@
 * Remove URL duplicates in World.actorTextures since the browser requires them!
 * Use Room.overlay: Bool to manage temp. room management? 
 * Direction.name VS. Verb.label - Pick one
+* Consider to add Model.hoveredActor: Actor and to "cache" it 

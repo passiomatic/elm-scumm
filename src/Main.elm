@@ -19,7 +19,7 @@ import Game exposing (Actor, ActorId, Room, RoomId, Verb(..), WorldChange(..))
 import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
-import Html.Events.Extra.Mouse as Mouse exposing (Event, EventOptions)
+import Html.Events.Extra.Mouse as Mouse exposing (Button(..), Event, EventOptions)
 import Http exposing (Part)
 import Inspector exposing (Drag(..), InspectorModel)
 import Keyboard exposing (Key(..))
@@ -32,7 +32,6 @@ import Time exposing (Posix)
 import Verb
 import Viewport exposing (Viewport)
 import World
-import Html.Events.Extra.Mouse exposing (Button(..))
 
 
 canvasWidth : number
@@ -336,14 +335,19 @@ playingUpdate msg model =
 
                 roomPoint =
                     toRoomPoint event.offsetPos model.viewport
-                    -- Debug.log "room point" <| toRoomPoint (Debug.log "mouse point" event.offsetPos) model.viewport
+
+                -- Debug.log "room point" <| toRoomPoint (Debug.log "mouse point" event.offsetPos) model.viewport
             in
             case Actor.findAt roomPoint actors of
                 target :: _ ->
                     -- Found a clicked actor
                     let
-                        verb = 
-                            if event.button == SecondButton then target.defaultVerb else model.currentVerb
+                        verb =
+                            if event.button == SecondButton then
+                                target.defaultVerb
+
+                            else
+                                model.currentVerb
 
                         changes =
                             Actor.runScript verb target model
@@ -537,8 +541,12 @@ applyChangesHelp dt changes model =
 
                                         newActors =
                                             updateActor actorId (Actor.placeIntoRoom door.usePosition (Direction.opposite door.useDirection) roomId) model.actors
+
+                                        -- Queue changes in room "enter" script
+                                        nextChanges =
+                                            List.concat [ rest, (room.enter actorId) ]
                                     in
-                                    applyChangesHelp dt rest { model | viewport = newViewport, rooms = newRooms, actors = newActors }
+                                    applyChangesHelp dt nextChanges { model | viewport = newViewport, rooms = newRooms, actors = newActors }
 
                                 Nothing ->
                                     Debug.log ("cannot find room " ++ roomId) { model | pendingChanges = [] }
@@ -695,6 +703,7 @@ playingView model =
 editorConfig =
     { toggle = InspectorTogglerClicked False
     , download = InspectorDownloadClicked
+
     -- , updateString = InspectorUpdateActorString
     }
 
@@ -728,11 +737,13 @@ canvasOptions =
     , textures = World.textures TextureLoaded
     }
 
+
 mouseOptions : EventOptions
-mouseOptions = 
+mouseOptions =
     { stopPropagation = True
     , preventDefault = True
     }
+
 
 sceneView : PlayingModel -> Html Msg
 sceneView model =

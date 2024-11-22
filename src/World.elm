@@ -13,7 +13,7 @@ import Room
 import Scripts.Api as Api
 import Scripts.TestRoom as TestRoom
 import Sprite exposing (Sprite(..))
-
+import Scripts.Api exposing (..)
 
 
 -- TEXTURES
@@ -73,6 +73,8 @@ otherRoomId =
 testRoom2 =
     Room.make otherRoomId
         |> Room.setArtworkUrl "./art/TestRoom2.png"
+        |> Room.setEnterScript (\_ -> [ wait 0.5, heroSay "Is anybody here?" ])
+
 
 
 rooms =

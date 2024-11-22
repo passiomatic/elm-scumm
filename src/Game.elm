@@ -135,9 +135,8 @@ type alias Room =
     , height : Float
     , walkZone : List Point
     , artworkUrl : String
-
-    -- , enter : Actor -> List WorldChange
-    -- , exit : Actor -> List WorldChange
+    , enter : ActorId -> List WorldChange
+    -- , exit : ActorId -> List WorldChange
     }
 
 

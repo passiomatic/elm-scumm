@@ -1,4 +1,4 @@
-module Room exposing (find, inventoryId, make, render, setArtworkUrl)
+module Room exposing (find, inventoryId, make, render, setArtworkUrl, setEnterScript)
 
 {-| Room type helpers.
 -}
@@ -9,7 +9,7 @@ import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Game exposing (ActorId, Room, RoomId)
+import Game exposing (ActorId, Room, RoomId, WorldChange)
 import List.Zipper as Zipper exposing (Zipper)
 
 
@@ -28,10 +28,15 @@ make id =
     , height = roomHeight
     , walkZone = []
     , artworkUrl = ""
+    , enter = \_ -> []
 
-    -- , enter = \_ -> []
     -- , exit = \_ -> []
     }
+
+
+setEnterScript : (ActorId -> List WorldChange) -> Room -> Room
+setEnterScript fn room =
+    { room | enter = fn }
 
 
 setArtworkUrl : String -> Room -> Room

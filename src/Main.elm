@@ -666,16 +666,16 @@ view model =
 
 playingView : PlayingModel -> Html Msg
 playingView model =
-    -- let
-    --     config =
-    --         { toggle = InspectorTogglerClicked True
-    --         , download = InspectorDownloadClicked
-    --         }
-    -- in
+    let
+        config =
+            { toggle = InspectorTogglerClicked True
+            , download = InspectorDownloadClicked
+            }
+    in
     H.main_ []
         (consIf
             model.debug
-            (Inspector.view model editorConfig)
+            (Inspector.view model config)
             [ H.div [ A.class "room" ]
                 [ H.div [ A.class "say-line" ]
                     [ H.text model.dialogue

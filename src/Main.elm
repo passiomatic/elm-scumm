@@ -52,7 +52,7 @@ sceneScaling =
 
 type alias PlayingModel =
     { dialogue : String
-    , verb : Verb
+    , currentVerb : Verb
     , verbLine : String
     , rooms : Zipper Room
     , actors : Dict ActorId Actor
@@ -93,7 +93,7 @@ init debug =
 
 initPlaying =
     { dialogue = "..."
-    , verb = Walk
+    , currentVerb = Walk
     , verbLine = ""
     , rooms = World.rooms
     , actors = Dict.empty
@@ -316,13 +316,13 @@ playingUpdate msg model =
                 target :: _ ->
                     -- Found an actor under the cursor
                     ( { model
-                        | verbLine = Verb.label model.verb ++ " " ++ target.name
+                        | verbLine = Verb.label model.currentVerb ++ " " ++ target.name
                       }
                     , Cmd.none
                     )
 
                 [] ->
-                    ( { model | verbLine = Verb.label model.verb }
+                    ( { model | verbLine = Verb.label model.currentVerb }
                     , Cmd.none
                     )
 
@@ -343,14 +343,14 @@ playingUpdate msg model =
                     -- Found a clicked actor
                     let
                         verb = 
-                            if event.button == SecondButton then target.defaultVerb else model.verb
+                            if event.button == SecondButton then target.defaultVerb else model.currentVerb
 
                         changes =
                             Actor.runScript verb target model
                     in
                     ( { model
                         | pendingChanges = changes
-                        , inspector = Inspector.setLastVerb model.verb changes model.inspector
+                        , inspector = Inspector.setLastVerb verb changes model.inspector
                       }
                     , Cmd.none
                     )
@@ -374,11 +374,11 @@ playingUpdate msg model =
                 Just actor ->
                     let
                         changes =
-                            Actor.runScript model.verb actor model
+                            Actor.runScript model.currentVerb actor model
                     in
                     ( { model
                         | pendingChanges = changes
-                        , inspector = Inspector.setLastVerb model.verb changes model.inspector
+                        , inspector = Inspector.setLastVerb model.currentVerb changes model.inspector
                       }
                     , Cmd.none
                     )
@@ -390,7 +390,7 @@ playingUpdate msg model =
 
         VerbClicked newVerb ->
             ( { model
-                | verb = newVerb
+                | currentVerb = newVerb
               }
             , Cmd.none
             )
@@ -709,7 +709,7 @@ editingView model =
                 ]
             , sceneView model
 
-            -- , stripView model.verb
+            -- , stripView model.currentVerb
             ]
         ]
 
@@ -901,7 +901,7 @@ hudView model =
         , H.div
             [ A.class "hud"
             ]
-            [ H.div [ A.class "hud__verbs" ] (verbsView model.verb)
+            [ H.div [ A.class "hud__verbs" ] (verbsView model.currentVerb)
             , H.div [ A.class "hud__inventory" ] (inventoryView items)
             ]
         ]

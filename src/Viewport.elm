@@ -3,6 +3,7 @@ module Viewport exposing
     , init
     , setFollowMode
     , toTransform
+    , translation
     , update
     )
 
@@ -33,7 +34,7 @@ type Mode
 
 
 minDistanceFromEdgeX =
-    30
+    60
 
 
 minDistanceFromEdgeY =
@@ -101,38 +102,47 @@ follow dt target ({ offset, width, height } as viewport) =
 
         deltaY =
             -- Check if target is moving torwards top/bottom edges
-            if target.y < (offset.y + minDistanceFromEdgeY) then
-                target.y - (offset.y + minDistanceFromEdgeX)
-
-            else if target.y > (offset.y + height - minDistanceFromEdgeY) then
-                target.y - (offset.y + height - minDistanceFromEdgeX)
-
-            else
-                0
+            -- if target.y < (offset.y + minDistanceFromEdgeY) then
+            --     target.y - (offset.y + minDistanceFromEdgeX)
+            -- else if target.y > (offset.y + height - minDistanceFromEdgeY) then
+            --     target.y - (offset.y + height - minDistanceFromEdgeX)
+            -- else
+            0
     in
     if deltaX == 0 && deltaY == 0 then
         -- No movement since previous frame
         viewport
+
     else
         let
             newOffset =
                 vec2 deltaX deltaY
-                    |> Debug.log "delta"
+                    -- |> Debug.log "delta"
                     |> Vec2.scale (dt * cameraSpeed)
-                    |> Debug.log "scaled delta"
+                    -- |> Debug.log "scaled delta"
                     |> Vec2.add offset
         in
         { viewport | offset = newOffset }
 
 
-toTransform : Viewport -> Transform
-toTransform { maxDeltaX, maxDeltaY, offset } =
+translation : Viewport -> Vec2
+translation { maxDeltaX, maxDeltaY, offset } =
     let
-        -- Do not traslate across viewport bounds
+        -- Do not traslate beyond bounds
         tx =
             min maxDeltaX (max 0 offset.x)
 
         ty =
             min maxDeltaY (max 0 offset.y)
     in
-    Advanced.translate -tx -ty
+    --Debug.log "t" (vec2 tx ty)
+    vec2 tx ty
+
+
+toTransform : Viewport -> Transform
+toTransform viewport =
+    let
+        t =
+            translation viewport
+    in
+    Advanced.translate -t.x -t.y

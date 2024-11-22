@@ -646,7 +646,7 @@ toRoomPoint point viewport =
     point
         |> Geometry.toVec2
         |> Vector2.scale (1 / sceneScaling)
-        |> Vector2.add viewport.offset
+        |> Vector2.add (Viewport.translation viewport)
 
 
 view model =

@@ -204,10 +204,10 @@ make id name =
 -- @@TODO Reame to make
 
 
-fromDef : ActorId -> ActorDef -> Actor
-fromDef id def =
-    { id = id
-    , name = id
+fromDef : ActorDef -> Actor
+fromDef def =
+    { id = def.id
+    , name = def.id
     , position = Vector2.zero
     , zOrder = 1
     , pivot = Vector2.zero

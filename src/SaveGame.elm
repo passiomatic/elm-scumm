@@ -108,7 +108,7 @@ restore defs saveGame model =
             Dict.merge
                 (\id _ accum -> accum)
                 (\id state def accum -> Dict.insert id (toActor id state def) accum)
-                (\id def accum -> Dict.insert id (Actor.fromDef id def) accum)
+                (\id def accum -> Dict.insert id (Actor.fromDef def) accum)
                 saveGame.actors
                 defs
                 Dict.empty

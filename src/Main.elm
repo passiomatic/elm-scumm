@@ -145,11 +145,11 @@ update msg model =
 editingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
 editingUpdate msg model =
     case msg of
-        InspectorUpdateActorString actorId fn newValue ->
+        InspectorUpdateActorString actorId setter newValue ->
             let
                 newActors =
                     updateActor actorId
-                        (fn newValue)
+                        (setter newValue)
                         model.actors
             in
             ( { model | actors = newActors }, Cmd.none )

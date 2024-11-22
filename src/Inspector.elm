@@ -21,6 +21,7 @@ import Verb
 type alias Config msg =
     { toggle : msg
     , download : msg
+
     -- , updateString: msg
     }
 
@@ -102,7 +103,7 @@ view { actors, rooms, inspector, editing } config =
                             editActorView actor rooms config
 
                           else
-                            actorView actor rooms 
+                            actorView actor rooms
                         ]
 
                 Nothing ->
@@ -263,18 +264,13 @@ editActorView actor rooms config =
                     ]
               , H.tr []
                     [ H.th [] [ H.label [ A.for "name" ] [ H.text "Name" ] ]
+
                     --, H.td [] [ H.input [ A.id "name", A.size 20, A.value actor.name, E.onInput (config.updateString actor.id (Actor.setName))  ] [] ]
                     , H.td [] [ H.input [ A.id "name", A.size 20, A.value actor.name ] [] ]
                     ]
               , H.tr []
-                    [ H.th [] [ H.label [ A.for "description" ] [ H.text "Description" ] ]
-                    --, H.td [] [ H.input [ A.id "name", A.size 20, A.value actor.name, E.onInput (config.updateString actor.id (Actor.setDescription))  ] [] ]
-                    , H.td [] [ H.input [ A.id "description", A.size 20, A.value actor.description ] [] ]
-                    ]
-              , H.tr []
-                    [ H.th [] [ H.label [ A.for "default-verb" ] [ H.text "Default Verb" ] ]
-                    , H.td [] [ verbSelectView actor.defaultVerb "default-verb" Verb.verbs ]
-                    ]
+                    [ H.th [ A.colspan 2, A.class "text-gray" ] [ H.text "Graphics" ]
+                    ]                    
               , H.tr []
                     [ H.th [] [ H.text "Position" ]
                     , H.td [] [ vec2View actor.position ]
@@ -303,10 +299,19 @@ editActorView actor rooms config =
                     [ H.th [] [ H.text "Sprite Atlas" ]
                     , H.td [] [ H.text actor.atlasUrl ]
                     ]
+              , H.tr []
+                    [ H.th [ A.colspan 2, A.class "text-gray" ] [ H.text "Game Logic" ]
+                    ]
+              , H.tr []
+                    [ H.th [] [ H.label [ A.for "description" ] [ H.text "Description" ] ]
 
-              --   , H.tr []
-              --         [ H.th [ A.colspan 2 ] [ H.text "Game Logic" ]
-              --         ]
+                    --, H.td [] [ H.input [ A.id "name", A.size 20, A.value actor.name, E.onInput (config.updateString actor.id (Actor.setDescription))  ] [] ]
+                    , H.td [] [ H.input [ A.id "description", A.size 20, A.value actor.description ] [] ]
+                    ]                    
+              , H.tr []
+                    [ H.th [] [ H.label [ A.for "default-verb" ] [ H.text "Default Verb" ] ]
+                    , H.td [] [ verbSelectView actor.defaultVerb "default-verb" Verb.verbs ]
+                    ]
               , H.tr []
                     [ H.th [] [ H.label [ A.for "visible" ] [ H.text "Visible?" ] ]
                     , H.td [] [ checkBoxView actor.visible "visible" ]

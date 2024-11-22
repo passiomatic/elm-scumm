@@ -21,6 +21,7 @@ import Verb
 type alias Config msg =
     { toggle : msg
     , download : msg
+    -- , updateString: msg
     }
 
 
@@ -98,10 +99,10 @@ view { actors, rooms, inspector, editing } config =
                     H.section []
                         [ H.h2 [] [ H.text "Actor" ]
                         , if editing then
-                            editActorView actor rooms
+                            editActorView actor rooms config
 
                           else
-                            actorView actor rooms
+                            actorView actor rooms 
                         ]
 
                 Nothing ->
@@ -252,8 +253,8 @@ actorView actor rooms =
         )
 
 
-editActorView : Actor -> Zipper Room -> Html msg
-editActorView actor rooms =
+editActorView : Actor -> Zipper Room -> Config msg -> Html msg
+editActorView actor rooms config =
     H.table [ A.class "form" ]
         (List.concat
             [ [ H.tr []
@@ -262,11 +263,13 @@ editActorView actor rooms =
                     ]
               , H.tr []
                     [ H.th [] [ H.label [ A.for "name" ] [ H.text "Name" ] ]
-                    , H.td [] [ H.input [ A.class "", A.id "name", A.size 20, A.value actor.name ] [] ]
+                    --, H.td [] [ H.input [ A.id "name", A.size 20, A.value actor.name, E.onInput (config.updateString actor.id (Actor.setName))  ] [] ]
+                    , H.td [] [ H.input [ A.id "name", A.size 20, A.value actor.name ] [] ]
                     ]
               , H.tr []
                     [ H.th [] [ H.label [ A.for "description" ] [ H.text "Description" ] ]
-                    , H.td [] [ H.input [ A.class "", A.id "description", A.size 20, A.value actor.description ] [] ]
+                    --, H.td [] [ H.input [ A.id "name", A.size 20, A.value actor.name, E.onInput (config.updateString actor.id (Actor.setDescription))  ] [] ]
+                    , H.td [] [ H.input [ A.id "description", A.size 20, A.value actor.description ] [] ]
                     ]
               , H.tr []
                     [ H.th [] [ H.label [ A.for "default-verb" ] [ H.text "Default Verb" ] ]

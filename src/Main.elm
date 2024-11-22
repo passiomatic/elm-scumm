@@ -112,6 +112,7 @@ type Msg
     = VerbClicked Verb
     | InspectorTogglerClicked Bool
     | InspectorDownloadClicked
+    | InspectorUpdateActorString ActorId (String -> Actor -> Actor) String
     | AnimationFrame Posix
     | TextureLoaded String (Maybe Texture)
     | MouseClicked Event
@@ -144,6 +145,15 @@ update msg model =
 editingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
 editingUpdate msg model =
     case msg of
+        InspectorUpdateActorString actorId fn newValue ->
+            let
+                newActors =
+                    updateActor actorId
+                        (fn newValue)
+                        model.actors
+            in
+            ( { model | actors = newActors }, Cmd.none )
+
         KeyMsg keyMsg ->
             ( { model | pressedKeys = Keyboard.update keyMsg model.pressedKeys }
             , Cmd.none
@@ -656,16 +666,16 @@ view model =
 
 playingView : PlayingModel -> Html Msg
 playingView model =
-    let
-        config =
-            { toggle = InspectorTogglerClicked True
-            , download = InspectorDownloadClicked
-            }
-    in
+    -- let
+    --     config =
+    --         { toggle = InspectorTogglerClicked True
+    --         , download = InspectorDownloadClicked
+    --         }
+    -- in
     H.main_ []
         (consIf
             model.debug
-            (Inspector.view model config)
+            (Inspector.view model editorConfig)
             [ H.div [ A.class "room" ]
                 [ H.div [ A.class "say-line" ]
                     [ H.text model.dialogue
@@ -677,16 +687,17 @@ playingView model =
         )
 
 
+editorConfig =
+    { toggle = InspectorTogglerClicked False
+    , download = InspectorDownloadClicked
+    -- , updateString = InspectorUpdateActorString
+    }
+
+
 editingView : PlayingModel -> Html Msg
 editingView model =
-    let
-        config =
-            { toggle = InspectorTogglerClicked False
-            , download = InspectorDownloadClicked
-            }
-    in
     H.main_ []
-        [ Inspector.view model config
+        [ Inspector.view model editorConfig
         , H.div [ A.class "room" ]
             [ H.div [ A.class "say-line" ]
                 [ H.text "..."

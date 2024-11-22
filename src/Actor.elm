@@ -26,6 +26,7 @@ module Actor exposing
     , setInteractive
     , setLink
     , setLookAtScript
+    , setName
     , setOpenScript
     , setPickUpScript
     , setPivot
@@ -64,6 +65,11 @@ import Time exposing (Posix)
 
 heroId =
     "$Hero"
+
+
+setName : String -> Actor -> Actor
+setName value actor =
+    { actor | name = value }
 
 
 setPosition : Vec2 -> Actor -> Actor

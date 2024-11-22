@@ -12,3 +12,5 @@
 * Move editor functions into Editor.elm
 * Move sceneScaling into Model.sceneScaling
 * Remove URL duplicates in World.actorTextures since the browser requires them!
+* Use Room.overlay: Bool to manage temp. room management? 
+* Direction.name VS. Verb.label - Pick one

@@ -1,7 +1,18 @@
-module Verb exposing (codec, label)
+module Verb exposing (codec, label, verbs)
 
 import Codec exposing (Codec, Error, Value)
 import Game exposing (Verb(..))
+
+
+verbs =
+    [ Walk
+    , Look
+    , Use
+    , PickUp
+    , Open
+    , Close
+    , Talk
+    ]
 
 
 label : Verb -> String

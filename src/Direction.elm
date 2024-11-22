@@ -1,4 +1,4 @@
-module Direction exposing (Direction(..), codec, name, opposite, toInt)
+module Direction exposing (Direction(..), codec, directions, name, opposite, toInt)
 
 import Codec exposing (Codec)
 
@@ -56,6 +56,10 @@ opposite direction =
 
         West ->
             East
+
+
+directions =
+    [ North, East, South, West ]
 
 
 codec : Codec Direction

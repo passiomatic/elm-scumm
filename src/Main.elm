@@ -885,17 +885,6 @@ hudView model =
         ]
 
 
-verbs =
-    [ Walk
-    , Look
-    , Use
-    , PickUp
-    , Open
-    , Close
-    , Talk
-    ]
-
-
 verbsView current =
     List.map
         (\tagger ->
@@ -908,7 +897,7 @@ verbsView current =
                 ]
                 [ H.text (Verb.label tagger) ]
         )
-        verbs
+        Verb.verbs
 
 
 inventoryView actors =

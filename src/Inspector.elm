@@ -97,7 +97,11 @@ view { actors, rooms, inspector, editing } config =
                     in
                     H.section []
                         [ H.h2 [] [ H.text "Actor" ]
-                        , actorView actor rooms
+                        , if editing then
+                            editActorView actor rooms
+
+                          else
+                            actorView actor rooms
                         ]
 
                 Nothing ->
@@ -248,6 +252,79 @@ actorView actor rooms =
         )
 
 
+editActorView : Actor -> Zipper Room -> Html msg
+editActorView actor rooms =
+    H.table [ A.class "form" ]
+        (List.concat
+            [ [ H.tr []
+                    [ H.th [] [ H.text "Id" ]
+                    , H.td [] [ H.text actor.id ]
+                    ]
+              , H.tr []
+                    [ H.th [] [ H.label [ A.for "name" ] [ H.text "Name" ] ]
+                    , H.td [] [ H.input [ A.class "", A.id "name", A.size 20, A.value actor.name ] [] ]
+                    ]
+              , H.tr []
+                    [ H.th [] [ H.label [ A.for "description" ] [ H.text "Description" ] ]
+                    , H.td [] [ H.input [ A.class "", A.id "description", A.size 20, A.value actor.description ] [] ]
+                    ]
+              , H.tr []
+                    [ H.th [] [ H.label [ A.for "default-verb" ] [ H.text "Default Verb" ] ]
+                    , H.td [] [ verbSelectView actor.defaultVerb "default-verb" Verb.verbs ]
+                    ]
+              , H.tr []
+                    [ H.th [] [ H.text "Position" ]
+                    , H.td [] [ vec2View actor.position ]
+                    ]
+              , H.tr []
+                    [ H.th [] [ H.text "Hit Box" ]
+                    , H.td [] [ rectView actor.hitBox ]
+                    ]
+              , H.tr []
+                    [ H.th [] [ H.text "Pivot" ]
+                    , H.td [] [ vec2View actor.pivot ]
+                    ]
+              , H.tr []
+                    [ H.th [] [ H.label [ A.for "sprite-direction" ] [ H.text "Sprite Direction" ] ]
+                    , H.td [] [ directionSelectView actor.direction "sprite-direction" Direction.directions ]
+                    ]
+              , H.tr []
+                    [ H.th [] [ H.text "Use Position" ]
+                    , H.td [] [ vec2View actor.usePosition ]
+                    ]
+              , H.tr []
+                    [ H.th [] [ H.label [ A.for "use-direction" ] [ H.text "Use Direction" ] ]
+                    , H.td [] [ directionSelectView actor.useDirection "use-direction" Direction.directions ]
+                    ]
+              , H.tr []
+                    [ H.th [] [ H.text "Sprite Atlas" ]
+                    , H.td [] [ H.text actor.atlasUrl ]
+                    ]
+
+              --   , H.tr []
+              --         [ H.th [ A.colspan 2 ] [ H.text "Game Logic" ]
+              --         ]
+              , H.tr []
+                    [ H.th [] [ H.label [ A.for "visible" ] [ H.text "Visible?" ] ]
+                    , H.td [] [ checkBoxView actor.visible "visible" ]
+                    ]
+              , H.tr []
+                    [ H.th [] [ H.label [ A.for "interactive" ] [ H.text "Interactive?" ] ]
+                    , H.td [] [ checkBoxView actor.interactive "interactive" ]
+                    ]
+              , H.tr []
+                    [ H.th [] [ H.text "Room" ]
+                    , H.td []
+                        [ roomSelectView actor rooms
+                        ]
+                    ]
+              ]
+            , tagsView actor.tags
+            , linksView actor.links
+            ]
+        )
+
+
 roomSelectView : Actor -> Zipper Room -> Html msg
 roomSelectView actor rooms =
     let
@@ -259,27 +336,64 @@ roomSelectView actor rooms =
                 Nothing ->
                     A.selected False :: attrs
     in
-    H.tr [ A.class "form-group" ]
-        [ H.th []
-            [ H.label [ A.for "room" ]
-                [ H.text "Room" ]
-            ]
-        , H.td []
-            [ Keyed.node "select"
-                [ A.id "room" ]
-                (rooms
-                    |> Zipper.toList
-                    |> List.map
-                        (\r ->
-                            ( r.id
-                            , H.option (setSelected r.id [])
-                                [ H.text r.id ]
-                            )
-                        )
-                 -- option (setSelected Nothing [] ) [ H.text "None" ]
+    Keyed.node "select"
+        [ A.id "room" ]
+        (rooms
+            |> Zipper.toList
+            |> List.map
+                (\r ->
+                    ( r.id
+                    , H.option (setSelected r.id [])
+                        [ H.text r.id ]
+                    )
                 )
-            ]
-        ]
+         -- @@TODO
+         -- option (setSelected Nothing [] ) [ H.text "None" ]
+         -- option (setSelected (Just room.inventoryId)  [] ) [ H.text room.inventoryId ]
+        )
+
+
+verbSelectView : Verb -> String -> List Verb -> Html msg
+verbSelectView verb id options =
+    let
+        setSelected other attrs =
+            A.selected (verb == other) :: attrs
+    in
+    Keyed.node "select"
+        [ A.id id ]
+        (options
+            |> List.map
+                (\v ->
+                    ( Verb.label v
+                    , H.option (setSelected v [])
+                        [ H.text (Verb.label v) ]
+                    )
+                )
+        )
+
+
+directionSelectView : Direction -> String -> List Direction -> Html msg
+directionSelectView dir id options =
+    let
+        setSelected other attrs =
+            A.selected (dir == other) :: attrs
+    in
+    Keyed.node "select"
+        [ A.id id ]
+        (options
+            |> List.map
+                (\d ->
+                    ( Direction.name d
+                    , H.option (setSelected d [])
+                        [ H.text (Direction.name d) ]
+                    )
+                )
+        )
+
+
+checkBoxView : Bool -> String -> Html msg
+checkBoxView value id =
+    H.input [ A.type_ "checkbox", A.checked value, A.id id ] []
 
 
 roomView : Room -> Html msg

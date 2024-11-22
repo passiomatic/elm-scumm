@@ -118,8 +118,8 @@ type Msg
     | TextureLoaded String (Maybe Texture)
     | MouseClicked Event
     | MouseMoved Event
-    | MouseDown Event
-    | MouseUp Event
+    | MouseButtonDown Event
+    | MouseButtonUp Event
     | KeyMsg Keyboard.Msg
     | InventoryClicked ActorId
     | SaveDataReceived (Result Http.Error SaveGame)
@@ -170,7 +170,7 @@ editingUpdate msg model =
             , saveCmd (SaveGame.toString model)
             )
 
-        MouseDown event ->
+        MouseButtonDown event ->
             let
                 room =
                     Zipper.current model.rooms
@@ -197,7 +197,7 @@ editingUpdate msg model =
                     , Cmd.none
                     )
 
-        MouseUp _ ->
+        MouseButtonUp _ ->
             -- Stop dragging actor
             ( { model | inspector = Inspector.setDrag None model.inspector }
             , Cmd.none
@@ -749,8 +749,8 @@ sceneView model =
             , Mouse.onWithOptions "contextmenu" mouseOptions MouseClicked
             , Mouse.onMove MouseMoved
             ]
-                |> consIf model.editing (Mouse.onDown MouseDown)
-                |> consIf model.editing (Mouse.onUp MouseUp)
+                |> consIf model.editing (Mouse.onDown MouseButtonDown)
+                |> consIf model.editing (Mouse.onUp MouseButtonUp)
     in
     Canvas.toHtmlWith
         canvasOptions

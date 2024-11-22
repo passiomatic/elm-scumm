@@ -19,7 +19,7 @@ import Game exposing (Actor, ActorId, Room, RoomId, Verb(..), WorldChange(..))
 import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
-import Html.Events.Extra.Mouse as Mouse exposing (Event)
+import Html.Events.Extra.Mouse as Mouse exposing (Event, EventOptions)
 import Http exposing (Part)
 import Inspector exposing (Drag(..), InspectorModel)
 import Keyboard exposing (Key(..))
@@ -32,6 +32,7 @@ import Time exposing (Posix)
 import Verb
 import Viewport exposing (Viewport)
 import World
+import Html.Events.Extra.Mouse exposing (Button(..))
 
 
 canvasWidth : number
@@ -334,14 +335,18 @@ playingUpdate msg model =
                     roomActors room.id model.actors
 
                 roomPoint =
-                    Debug.log "room point" <| toRoomPoint (Debug.log "mouse point" event.offsetPos) model.viewport
+                    toRoomPoint event.offsetPos model.viewport
+                    -- Debug.log "room point" <| toRoomPoint (Debug.log "mouse point" event.offsetPos) model.viewport
             in
             case Actor.findAt roomPoint actors of
                 target :: _ ->
                     -- Found a clicked actor
                     let
+                        verb = 
+                            if event.button == SecondButton then target.defaultVerb else model.verb
+
                         changes =
-                            Actor.runScript model.verb target model
+                            Actor.runScript verb target model
                     in
                     ( { model
                         | pendingChanges = changes
@@ -723,6 +728,11 @@ canvasOptions =
     , textures = World.textures TextureLoaded
     }
 
+mouseOptions : EventOptions
+mouseOptions = 
+    { stopPropagation = True
+    , preventDefault = True
+    }
 
 sceneView : PlayingModel -> Html Msg
 sceneView model =
@@ -736,6 +746,7 @@ sceneView model =
         attrs =
             [ A.class "room__canvas"
             , Mouse.onClick MouseClicked
+            , Mouse.onWithOptions "contextmenu" mouseOptions MouseClicked
             , Mouse.onMove MouseMoved
             ]
                 |> consIf model.editing (Mouse.onDown MouseDown)

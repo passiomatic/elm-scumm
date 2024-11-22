@@ -123,12 +123,12 @@ scriptView : Verb -> List WorldChange -> Html msg
 scriptView verb changes =
     H.section [ A.class "section__script" ]
         [ H.h2 [] [ H.text ("Last script: " ++ Verb.label verb) ]
-        , H.ol [ A.class "transcript" ] (List.map changeView changes)
+        , H.ol [ A.class "transcript" ] (List.map transcriptView changes)
         ]
 
 
-changeView : WorldChange -> Html msg
-changeView change =
+transcriptView : WorldChange -> Html msg
+transcriptView change =
     H.li []
         (case change of
             ActorSay id text _ ->

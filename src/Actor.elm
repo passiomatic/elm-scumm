@@ -460,7 +460,7 @@ render : Posix -> Actor -> Dict String Texture -> Renderable
 render time actor textures =
     let
         ( _, sprite ) =
-            Zipper.current actor.sprites            
+            Zipper.current actor.sprites
     in
     case Dict.get actor.atlasUrl textures of
         Just texture ->

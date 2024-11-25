@@ -299,6 +299,7 @@ playingUpdate msg model =
 
         AnimationFrame time ->
             let
+                -- Turn into seconds
                 dt =
                     toFloat (Time.posixToMillis time - Time.posixToMillis model.lastFrameTime) / 1000
 
@@ -730,11 +731,7 @@ editingView model =
     H.main_ []
         [ Inspector.view model (makeConfig False)
         , H.div [ A.class "room" ]
-            [ H.div [ A.class "say-line" ]
-                [ H.text "..."
-                ]
-            , sceneView model
-
+            [ sceneView model
             -- , stripView model.currentVerb
             ]
         ]

@@ -7,6 +7,7 @@
 * Do not "walk to" if actor is already close to use position - Check if we really need this test
 * Rename ActorSetDirection into something more specific: ActorSetIdleDirection ? 
 √ Trigger Actor.defaultVerb with mouse Right Click
+* Trigger Actor.defaultVerb with inventory items too
 * Get rid of Actor.make
 * When you open a door script should open "the other door" too -> Perhaps makes sense to update the door actor in ChangeRoom
 * Move editor functions into Editor.elm

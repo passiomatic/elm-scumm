@@ -119,7 +119,7 @@ setSpriteIndex index actor =
 
 
 textSpeed =
-    0.055
+    0.075
 
 
 {-| Make the actor id to say the given text.

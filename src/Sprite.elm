@@ -14,7 +14,7 @@ module Sprite exposing
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
-import AltMath.Vector2.Extra as Vector2
+-- import AltMath.Vector2.Extra as Vector2
 import Canvas exposing (Renderable)
 import Canvas.Settings as Settings exposing (Setting)
 import Canvas.Settings.Advanced as Settings exposing (Transform)

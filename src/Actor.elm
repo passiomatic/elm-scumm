@@ -447,7 +447,6 @@ say text =
 textSpeed =
     0.055
 
-
 sayWithActor : ActorId -> String -> WorldChange
 sayWithActor actorId text =
     let

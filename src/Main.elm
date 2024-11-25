@@ -6,9 +6,10 @@ import AltMath.Vector2.Extra as Vector2
 import Browser
 import Browser.Events as E
 import Canvas exposing (..)
-import Canvas.Settings as Setting exposing (..)
+import Canvas.Settings as Settings exposing (..)
 import Canvas.Settings.Advanced as Advanced
 import Canvas.Settings.Line as Line
+import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Codec
 import Color exposing (Color)
@@ -34,6 +35,10 @@ import Viewport exposing (Viewport)
 import World
 
 
+invasionFontFamily =
+    "Invasion, system-ui, sans-serif"
+
+
 canvasWidth : number
 canvasWidth =
     -- 16:9 ratio
@@ -50,7 +55,7 @@ sceneScaling =
 
 
 type alias PlayingModel =
-    { dialogue : String
+    { balloon : Balloon
     , currentVerb : Verb
     , verbLine : String
     , rooms : Zipper Room
@@ -65,6 +70,11 @@ type alias PlayingModel =
     , pressedKeys : List Key
     , sceneScaling : Float
     }
+
+
+type Balloon
+    = Balloon Vec2 Color String
+    | Silent
 
 
 type Model
@@ -91,7 +101,7 @@ init debug =
 
 
 initPlaying =
-    { dialogue = "..."
+    { balloon = Silent
     , currentVerb = Walk
     , verbLine = ""
     , rooms = World.rooms
@@ -426,18 +436,32 @@ applyChangesHelp dt changes model =
     case changes of
         change :: rest ->
             case change of
-                ActorSay id text timeout ->
+                ActorSay actorId text timeout ->
                     -- Timeout expired?
                     if timeout > 0 then
                         let
                             newChanges =
-                                ActorSay id text (timeout - dt) :: rest
+                                ActorSay actorId text (timeout - dt) :: rest
+
+                            actor =
+                                Actor.getSafe actorId model.actors
+
+                            position =
+                                Vector2.sub actor.position (vec2 0 4)
+
+                            color =
+                                -- @@TODO use ActorDef.textColor
+                                if actorId == Actor.heroId then
+                                    Color.white
+
+                                else
+                                    Color.yellow
                         in
-                        doSay id text { model | pendingChanges = newChanges }
+                        { model | balloon = Balloon position color text, pendingChanges = newChanges }
 
                     else
                         -- WorldChange exhausted, pop it from list and continue
-                        applyChangesHelp dt rest { model | dialogue = "..." }
+                        applyChangesHelp dt rest { model | balloon = Silent }
 
                 ActorPickUp id ->
                     applyChangesHelp dt rest (doPickUp id model)
@@ -636,11 +660,6 @@ updateActor actorId fn actors =
         actors
 
 
-doSay : ActorId -> String -> PlayingModel -> PlayingModel
-doSay _ text model =
-    { model | dialogue = text }
-
-
 doPickUp : ActorId -> PlayingModel -> PlayingModel
 doPickUp targetId model =
     let
@@ -677,10 +696,14 @@ view model =
                 ]
 
 
+
 -- makeConfig : Bool -> Config Msg
+
+
 makeConfig toggle =
     { toggle = InspectorTogglerClicked toggle
     , download = InspectorDownloadClicked
+
     -- , updateName = InspectorUpdateActorString Actor.setName
     }
 
@@ -692,10 +715,10 @@ playingView model =
             model.debug
             (Inspector.view model (makeConfig True))
             [ H.div [ A.class "room" ]
-                [ H.div [ A.class "say-line" ]
-                    [ H.text model.dialogue
-                    ]
-                , sceneView model
+                [ -- H.div [ A.class "say-line" ]
+                  -- [ H.text model.balloon
+                  -- ]
+                  sceneView model
                 , hudView model
                 ]
             ]
@@ -772,7 +795,8 @@ sceneView model =
             ]
             (Room.render room model.textures
                 :: renderActors model.lastFrameTime actors model.textures
-                :: (if model.editing then
+                :: renderBalloon model.balloon
+                :: (if model.debug && model.editing then
                         [ renderGeometry actors model.inspector.currentActorId
                         ]
 
@@ -798,7 +822,7 @@ roomActors roomId actors =
         |> Dict.values
 
 
-{-| Sort actors using pivot Y position - the greater the Y the more they overlap previous actors.
+{-| Sort actors using pivot Y position laveraging the painter algo.
 -}
 renderActors : Posix -> List Actor -> Dict String Texture -> Renderable
 renderActors time actors textures =
@@ -818,6 +842,37 @@ renderActors time actors textures =
         |> List.sortBy (\( y, _ ) -> y)
         |> List.map Tuple.second
         |> Canvas.group []
+
+
+renderBalloon : Balloon -> Renderable
+renderBalloon balloon =
+    case balloon of
+        Balloon position color text ->
+            Canvas.group []
+                [ -- Fake shadow
+                  Canvas.text
+                    [ Text.font { size = 6, family = invasionFontFamily }
+                    -- , Text.align Text.Center
+                    , Settings.fill Color.black
+                    ]
+                    (Vector2.add position (vec2 0 1) |> Vector2.toPoint)
+                    text
+
+                -- Actual text
+                , Canvas.text
+                    [ Text.font { size = 6, family = invasionFontFamily }
+                    -- , Text.align Text.Center
+                    , Settings.fill color
+                    ]
+                    (Vector2.toPoint position)
+                    text
+                ]
+
+        Silent ->
+            Canvas.text
+                []
+                ( 0, 0 )
+                ""
 
 
 renderGeometry : List Actor -> Maybe ActorId -> Renderable
@@ -851,9 +906,9 @@ renderGeometry actors maybeId =
                                 Color.darkOrange
                 in
                 Canvas.group []
-                    [ Canvas.shapes [ Setting.stroke hitBoxColor, hitBoxStyle ] [ Canvas.rect (Vector2.toPoint rect.position) rect.width rect.height ]
-                    , Canvas.shapes [ Setting.stroke Color.darkBlue ] [ crossHair actor.usePosition 8 8 ]
-                    , Canvas.shapes [ Setting.stroke Color.darkGreen ] [ cross (Actor.absPivot actor) 6 ]
+                    [ Canvas.shapes [ Settings.stroke hitBoxColor, hitBoxStyle ] [ Canvas.rect (Vector2.toPoint rect.position) rect.width rect.height ]
+                    , Canvas.shapes [ Settings.stroke Color.darkBlue ] [ crossHair actor.usePosition 8 8 ]
+                    , Canvas.shapes [ Settings.stroke Color.darkGreen ] [ cross (Actor.absPivot actor) 6 ]
                     ]
             )
         |> Canvas.group []

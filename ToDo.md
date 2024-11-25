@@ -1,6 +1,7 @@
 ## Programming tasks TO-DO 
 
 * Make usePosition relative to Actor.position
+* At starup figure out a way to place hero into the initial room and run Room.enter
 √ Avoid to click on hero or set an emptyHitBox? (see below)
 * Turn hitBox into `Maybe Rect` to may it clear what the purpose is?
 * Is Actor.zOrder really needed? 

@@ -14,6 +14,7 @@ import Scripts.Api as Api
 import Scripts.TestRoom as TestRoom
 import Sprite exposing (Sprite(..))
 import Scripts.Api exposing (..)
+-- import Game exposing (WorldChange)
 
 
 -- TEXTURES
@@ -80,3 +81,9 @@ testRoom2 =
 
 rooms =
     Zipper.fromCons TestRoom.room [ testRoom2 ]
+
+-- START
+
+-- startScript: List WorldChange
+-- startScript = 
+--     [ ChangeRoom Actor.heroId "Door"]

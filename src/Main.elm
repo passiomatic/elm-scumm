@@ -35,7 +35,7 @@ import Viewport exposing (Viewport)
 import World
 
 
-invasionFontFamily =
+gameFontFamily =
     "Invasion, system-ui, sans-serif"
 
 
@@ -874,7 +874,7 @@ renderBalloon balloon =
             Canvas.group []
                 [ -- Fake shadow
                   Canvas.text
-                    [ Text.font { size = 6, family = invasionFontFamily }
+                    [ Text.font { size = 6, family = gameFontFamily }
 
                     -- , Text.align Text.Center
                     , Settings.fill Color.black
@@ -884,7 +884,7 @@ renderBalloon balloon =
 
                 -- Actual text
                 , Canvas.text
-                    [ Text.font { size = 6, family = invasionFontFamily }
+                    [ Text.font { size = 6, family = gameFontFamily }
 
                     -- , Text.align Text.Center
                     , Settings.fill color

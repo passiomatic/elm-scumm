@@ -21,7 +21,7 @@ import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
 import Html.Events.Extra.Mouse as Mouse exposing (Button(..), Event, EventOptions)
 import Http exposing (Part)
-import Inspector exposing (Drag(..), InspectorModel)
+import Inspector exposing (Config, Drag(..), InspectorModel)
 import Keyboard exposing (Key(..))
 import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
@@ -112,7 +112,7 @@ type Msg
     = VerbClicked Verb
     | InspectorTogglerClicked Bool
     | InspectorDownloadClicked
-    | InspectorUpdateActorString ActorId (String -> Actor -> Actor) String
+    | InspectorUpdateActorString (String -> Actor -> Actor) ActorId String
     | AnimationFrame Posix
     | TextureLoaded String (Maybe Texture)
     | MouseClicked Event
@@ -145,7 +145,7 @@ update msg model =
 editingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
 editingUpdate msg model =
     case msg of
-        InspectorUpdateActorString actorId setter newValue ->
+        InspectorUpdateActorString setter actorId newValue ->
             let
                 newActors =
                     updateActor actorId
@@ -544,7 +544,7 @@ applyChangesHelp dt changes model =
 
                                         -- Queue changes in room "enter" script
                                         nextChanges =
-                                            List.concat [ rest, (room.enter actorId) ]
+                                            List.concat [ rest, room.enter actorId ]
                                     in
                                     applyChangesHelp dt nextChanges { model | viewport = newViewport, rooms = newRooms, actors = newActors }
 
@@ -677,18 +677,20 @@ view model =
                 ]
 
 
+-- makeConfig : Bool -> Config Msg
+makeConfig toggle =
+    { toggle = InspectorTogglerClicked toggle
+    , download = InspectorDownloadClicked
+    -- , updateName = InspectorUpdateActorString Actor.setName
+    }
+
+
 playingView : PlayingModel -> Html Msg
 playingView model =
-    let
-        config =
-            { toggle = InspectorTogglerClicked True
-            , download = InspectorDownloadClicked
-            }
-    in
     H.main_ []
         (consIf
             model.debug
-            (Inspector.view model config)
+            (Inspector.view model (makeConfig True))
             [ H.div [ A.class "room" ]
                 [ H.div [ A.class "say-line" ]
                     [ H.text model.dialogue
@@ -700,18 +702,10 @@ playingView model =
         )
 
 
-editorConfig =
-    { toggle = InspectorTogglerClicked False
-    , download = InspectorDownloadClicked
-
-    -- , updateString = InspectorUpdateActorString
-    }
-
-
 editingView : PlayingModel -> Html Msg
 editingView model =
     H.main_ []
-        [ Inspector.view model editorConfig
+        [ Inspector.view model (makeConfig False)
         , H.div [ A.class "room" ]
             [ H.div [ A.class "say-line" ]
                 [ H.text "..."

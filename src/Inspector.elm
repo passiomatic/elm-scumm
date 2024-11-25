@@ -21,8 +21,7 @@ import Verb
 type alias Config msg =
     { toggle : msg
     , download : msg
-
-    -- , updateString: msg
+    -- , updateName :  (String -> Actor -> Actor) -> ActorId -> String -> msg
     }
 
 
@@ -260,7 +259,7 @@ editActorView actor rooms config =
               , H.tr []
                     [ H.th [] [ H.label [ A.for "name" ] [ H.text "Name" ] ]
 
-                    --, H.td [] [ H.input [ A.id "name", A.size 20, A.value actor.name, E.onInput (config.updateString actor.id (Actor.setName))  ] [] ]
+                    --, H.td [] [ H.input [ A.id "name", A.size 20, A.value actor.name, E.onInput (config.updateName actor.id)  ] [] ]
                     , H.td [] [ H.input [ A.id "name", A.size 20, A.value actor.name ] [] ]
                     ]
               , H.tr []

@@ -835,17 +835,12 @@ roomActors maybeId actors =
     Dict.filter
         (\_ actor ->
             actor.roomId == maybeId
-         -- case actor.roomId of
-         --     Just id ->
-         --         id == roomId
-         --     Nothing ->
-         --         False
         )
         actors
         |> Dict.values
 
 
-{-| Sort actors using pivot Y position laveraging the painter algo.
+{-| Sort actors using pivot Y position leveraging the painter algo.
 -}
 renderActors : Posix -> List Actor -> Dict String Texture -> Renderable
 renderActors time actors textures =
@@ -879,7 +874,7 @@ renderBalloon balloon =
                     -- , Text.align Text.Center
                     , Settings.fill Color.black
                     ]
-                    (Vector2.add position (vec2 0 1) |> Vector2.toPoint)
+                    (Vector2.add position (vec2 0.5 0.5) |> Vector2.toPoint)
                     text
 
                 -- Actual text
@@ -894,6 +889,7 @@ renderBalloon balloon =
                 ]
 
         Silent ->
+            -- @@TODO Avoid this call
             Canvas.text
                 []
                 ( 0, 0 )

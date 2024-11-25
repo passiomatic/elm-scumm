@@ -7,7 +7,7 @@
     --color-blue: #3465a4;
     --color-violet: #75507b;
     --color-red: #cc0000;
-    --color-sliver: #d3d7cf;
+    --color-silver: #d3d7cf;
     --color-gray: #555753;
 
     /* Light */
@@ -18,7 +18,7 @@
     --color-blue-light: #729fcf;
     --color-violet-light: #ad7fa8;
     --color-red-light: #ef2929;
-    --color-sliver-light: #eeeeec;
+    --color-silver-light: #eeeeec;
     --color-gray-light: #888a85;
 
     /* Dark */
@@ -29,7 +29,7 @@
     --color-blue-dark: #204a87;
     --color-violet-dark: #5c3566;
     --color-red-dark: #a40000;
-    --color-sliver-dark: #babdb6;
+    --color-silver-dark: #babdb6;
     --color-gray-dark: #2e3436;
 
     --size-small: .875rem;
@@ -45,7 +45,7 @@
 .text-blue { color: var(--color-blue); }
 .text-violet { color: var(--color-violet); }
 .text-red { color: var(--color-red); }
-.text-sliver { color: var(--color-sliver); }
+.text-sliver { color: var(--color-silver); }
 .text-gray { color: var(--color-gray); }
 
 .text-yellow-light { color: var(--color-yellow-light); }
@@ -55,7 +55,7 @@
 .text-blue-light { color: var(--color-blue-light); }
 .text-violet-light { color: var(--color-violet-light); }
 .text-red-light { color: var(--color-red-light); }
-.text-sliver-light { color: var(--color-sliver-light); }
+.text-sliver-light { color: var(--color-silver-light); }
 .text-gray-light { color: var(--color-gray-light); }
 
 .text-yellow-dark { color: var(--color-yellow-dark); }
@@ -65,7 +65,7 @@
 .text-blue-dark { color: var(--color-blue-dark); }
 .text-violet-dark { color: var(--color-violet-dark); }
 .text-red-dark { color: var(--color-red-dark); }
-.text-sliver-dark { color: var(--color-sliver-dark); }
+.text-sliver-dark { color: var(--color-silver-dark); }
 .text-gray-dark { color: var(--color-gray-dark); }
 
 /* Background Colors */
@@ -76,7 +76,7 @@
 .bg-blue { background-color: var(--color-blue); }
 .bg-violet { background-color: var(--color-violet); }
 .bg-red { background-color: var(--color-red); }
-.bg-sliver { background-color: var(--color-sliver); }
+.bg-sliver { background-color: var(--color-silver); }
 .bg-gray { background-color: var(--color-gray); }
 
 .bg-yellow-light { background-color: var(--color-yellow-light); }
@@ -86,7 +86,7 @@
 .bg-blue-light { background-color: var(--color-blue-light); }
 .bg-violet-light { background-color: var(--color-violet-light); }
 .bg-red-light { background-color: var(--color-red-light); }
-.bg-sliver-light { background-color: var(--color-sliver-light); }
+.bg-sliver-light { background-color: var(--color-silver-light); }
 .bg-gray-light { background-color: var(--color-gray-light); }
 
 .bg-yellow-dark { background-color: var(--color-yellow-dark); }
@@ -96,7 +96,7 @@
 .bg-blue-dark { background-color: var(--color-blue-dark); }
 .bg-violet-dark { background-color: var(--color-violet-dark); }
 .bg-red-dark { background-color: var(--color-red-dark); }
-.bg-sliver-dark { background-color: var(--color-sliver-dark); }
+.bg-sliver-dark { background-color: var(--color-silver-dark); }
 .bg-gray-dark { background-color: var(--color-gray-dark); } */
 
 /* Helpers */
@@ -188,7 +188,7 @@ body {
 }
 
 .inspector h2 {
-    font-size: 0.875rem;
+    font-size: var(--size-small);
     text-transform: uppercase;
     margin: 0;
     color: #777;
@@ -345,11 +345,12 @@ body {
 } */
 
 .btn {
-    background: var(--color-sliver);   
+    background: var(--color-silver);   
     border: 0;
     padding: .5rem;
     border-radius: .25rem;
     color: inherit;
+    line-height: 1;
     /* cursor: pointer; */
 }
 
@@ -366,12 +367,13 @@ body {
 .form select {
     margin: 0;
     padding: .25rem;
-    border: 1px solid var(--color-sliver-dark);
+    border: 1px solid var(--color-silver-dark);
     border-radius: .25rem;
     background: white;
     color: inherit;
     width: 100%;
     box-sizing: border-box;
+    background: white;
 }
 
 .form select {
@@ -380,13 +382,30 @@ body {
     background-size: 12px 12px;
 }
 
+/* Picker */
+
 .picker {
-    /* position: fixed; */
-    padding: 1rem;
-    border-radius: .25rem;
+    padding: .5rem;
+    border-radius: .5rem;
+    border: 1px solid var(--color-gray-light);
+    min-width: 15rem;
+}
+
+.picker__body {
     display: flex;
     flex-direction: column;
     gap: .5rem;
+}
+
+/* .picker::backdrop {
+    background-color: rgba(0,0,0,0.6);
+} */
+
+.picker h2 {
+    font-size: var(--size-small);
+    text-transform: uppercase;
+    margin: 0;
+    color: #777;
 }
 
 .picker button {

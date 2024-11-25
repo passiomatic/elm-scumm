@@ -61,8 +61,8 @@ setDrag value model =
     { model | drag = value }
 
 
-view : Config msg -> { a | actors : Dict ActorId Actor, rooms : Zipper Room, inspector : InspectorModel, editing : Bool }  -> Html msg
-view config { actors, rooms, inspector, editing }  =
+view : Config msg -> { a | actors : Dict ActorId Actor, rooms : Zipper Room, inspector : InspectorModel, editing : Bool } -> Html msg
+view config { actors, rooms, inspector, editing } =
     H.div [ A.classList [ ( "inspector", True ), ( "inspector--editing", editing ) ] ]
         [ H.div [ A.class "inspector__header" ]
             (if editing then
@@ -115,9 +115,12 @@ pickerView : Config msg -> List Actor -> Html msg
 pickerView config actors =
     --H.div [ A.class "picker", A.id "picker", A.attribute "anchor" "true", A.attribute "popover" "true" ]
     H.div [ A.class "picker", A.id "picker", A.attribute "popover" "true" ]
-        (H.text "Add Actor"
-            :: List.map (\a -> H.button [ A.class "btn", E.onClick (config.add a.id) ] [ H.text a.name ]) actors
-        )
+        [
+            H.div [ A.class "picker__body"] 
+                (H.h2 [] [ H.text "Add Actor" ]
+                    :: List.map (\a -> H.button [ A.class "btn", E.onClick (config.add a.id) ] [ H.text a.name ]) actors
+                )
+        ]
 
 
 transcriptView : WorldChange -> Html msg

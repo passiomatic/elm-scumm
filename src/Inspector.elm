@@ -1,4 +1,4 @@
-module Inspector exposing (Config, Drag(..), InspectorModel, initModel, setActor, setDrag, setLastVerb, view)
+module Inspector exposing (Config, Drag(..), InspectorModel, initModel, pickerView, setActor, setDrag, setLastVerb, view)
 
 import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
@@ -21,6 +21,8 @@ import Verb
 type alias Config msg =
     { toggle : msg
     , download : msg
+    , add : ActorId -> msg
+
     -- , updateName :  (String -> Actor -> Actor) -> ActorId -> String -> msg
     }
 
@@ -59,34 +61,20 @@ setDrag value model =
     { model | drag = value }
 
 
-playIcon =
-    Phosphor.play Phosphor.Bold
-        |> Phosphor.toHtml []
-
-
-pauseIcon =
-    Phosphor.pause Phosphor.Bold
-        |> Phosphor.toHtml []
-
-
-downloadIcon =
-    Phosphor.fileArrowDown Phosphor.Bold
-        |> Phosphor.toHtml []
-
-
-view : { a | actors : Dict ActorId Actor, rooms : Zipper Room, inspector : InspectorModel, editing : Bool } -> Config msg -> Html msg
-view { actors, rooms, inspector, editing } config =
+view : Config msg -> { a | actors : Dict ActorId Actor, rooms : Zipper Room, inspector : InspectorModel, editing : Bool }  -> Html msg
+view config { actors, rooms, inspector, editing }  =
     H.div [ A.classList [ ( "inspector", True ), ( "inspector--editing", editing ) ] ]
         [ H.div [ A.class "inspector__header" ]
             (if editing then
                 [ H.h2 [] [ H.text "Inspector" ]
-                , H.button [ A.type_ "button", A.title "Download game state as JSON file", A.class "btn", A.style "margin-left" "auto", E.onClick config.download ] [ downloadIcon ]
-                , H.button [ A.type_ "button", A.title "Resume game", A.class "btn", E.onClick config.toggle ] [ playIcon ]
+                , H.button [ A.id "btn-add-actor", A.type_ "button", A.attribute "popovertarget" "picker", A.title "Add actor", A.style "margin-left" "auto", A.class "btn" ] [ addIcon ]
+                , H.button [ A.id "btn-download", A.type_ "button", A.title "Download game state as JSON file", A.class "btn", E.onClick config.download ] [ downloadIcon ]
+                , H.button [ A.id "btn-resume", A.type_ "button", A.title "Resume game", A.class "btn", E.onClick config.toggle ] [ playIcon ]
                 ]
 
              else
                 [ H.h2 [] [ H.text "Play" ]
-                , H.button [ A.type_ "button", A.title "Start editing", A.class "btn", E.onClick config.toggle ] [ pauseIcon ]
+                , H.button [ A.id "btn-edit", A.type_ "button", A.title "Start editing", A.class "btn", E.onClick config.toggle ] [ pauseIcon ]
                 ]
             )
         , H.div [ A.class "inspector__body" ]
@@ -121,6 +109,15 @@ view { actors, rooms, inspector, editing } config =
                     H.text ""
             ]
         ]
+
+
+pickerView : Config msg -> List Actor -> Html msg
+pickerView config actors =
+    --H.div [ A.class "picker", A.id "picker", A.attribute "anchor" "true", A.attribute "popover" "true" ]
+    H.div [ A.class "picker", A.id "picker", A.attribute "popover" "true" ]
+        (H.text "Add Actor"
+            :: List.map (\a -> H.button [ A.class "btn", E.onClick (config.add a.id) ] [ H.text a.name ]) actors
+        )
 
 
 transcriptView : WorldChange -> Html msg
@@ -477,3 +474,27 @@ boolView value =
          else
             "No"
         )
+
+
+
+-- ICONS
+
+
+playIcon =
+    Phosphor.play Phosphor.Bold
+        |> Phosphor.toHtml []
+
+
+pauseIcon =
+    Phosphor.pause Phosphor.Bold
+        |> Phosphor.toHtml []
+
+
+downloadIcon =
+    Phosphor.fileArrowDown Phosphor.Bold
+        |> Phosphor.toHtml []
+
+
+addIcon =
+    Phosphor.plus Phosphor.Bold
+        |> Phosphor.toHtml []

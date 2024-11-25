@@ -59,6 +59,7 @@ actors =
     , TestRoom.doorDef
     , TestRoom.wallClockDef
     , TestRoom.door2Def
+    , TestRoom.door3Def
     ]
         |> List.map (\def -> ( def.id, def ))
         |> Dict.fromList
@@ -73,7 +74,7 @@ otherRoomId =
 testRoom2 =
     Room.make otherRoomId
         |> Room.setArtworkUrl "./art/TestRoom2.png"
-        |> Room.setEnterScript (\_ -> [ wait 0.5, heroSay "Is anybody here?" ])
+        |> Room.setEnterScript (\_ -> [ wait 0.9, heroSay "Is anybody here?" ])
 
 
 

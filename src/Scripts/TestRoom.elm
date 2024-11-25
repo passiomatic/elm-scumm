@@ -48,6 +48,12 @@ door2Def =
     , script = doorScript
     }
 
+door3Def =
+    { id = "Door3"
+    , atlasUrl = Items.url
+    , sprites = Items.doorSprites
+    , script = doorScript
+    }
 
 room =
     Room.make "TestRoom"

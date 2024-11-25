@@ -122,6 +122,7 @@ type Msg
     = VerbClicked Verb
     | InspectorTogglerClicked Bool
     | InspectorDownloadClicked
+    | InspectorAddClicked ActorId
     | InspectorUpdateActorString (String -> Actor -> Actor) ActorId String
     | AnimationFrame Posix
     | TextureLoaded String (Maybe Texture)
@@ -164,6 +165,24 @@ editingUpdate msg model =
             in
             ( { model | actors = newActors }, Cmd.none )
 
+        InspectorAddClicked newActorId ->
+            let
+                room =
+                    Zipper.current model.rooms
+
+                position =
+                    vec2 (room.width / 2) (room.height / 2)
+
+                hitBox =
+                    Rect Vector2.zero 20 20
+
+                newActors =
+                    updateActor newActorId
+                        (Actor.setRoom room.id >> Actor.setPosition position >> Actor.setHitBox hitBox)
+                        model.actors
+            in
+            ( { model | actors = newActors }, Cmd.none )
+
         KeyMsg keyMsg ->
             ( { model | pressedKeys = Keyboard.update keyMsg model.pressedKeys }
             , Cmd.none
@@ -185,7 +204,7 @@ editingUpdate msg model =
                     Zipper.current model.rooms
 
                 roomActors_ =
-                    roomActors room.id model.actors
+                    roomActors (Just room.id) model.actors
 
                 roomPoint =
                     toRoomPoint event.offsetPos model.viewport
@@ -240,7 +259,7 @@ editingUpdate msg model =
                     Zipper.current model.rooms
 
                 roomActors_ =
-                    roomActors room.id model.actors
+                    roomActors (Just room.id) model.actors
 
                 roomPoint =
                     toRoomPoint event.offsetPos model.viewport
@@ -317,7 +336,7 @@ playingUpdate msg model =
                     Zipper.current model.rooms
 
                 actors =
-                    roomActors room.id model.actors
+                    roomActors (Just room.id) model.actors
 
                 roomPoint =
                     toRoomPoint event.offsetPos model.viewport
@@ -342,7 +361,7 @@ playingUpdate msg model =
                     Zipper.current model.rooms
 
                 actors =
-                    roomActors room.id model.actors
+                    roomActors (Just room.id) model.actors
 
                 roomPoint =
                     toRoomPoint event.offsetPos model.viewport
@@ -704,6 +723,7 @@ view model =
 makeConfig toggle =
     { toggle = InspectorTogglerClicked toggle
     , download = InspectorDownloadClicked
+    , add = InspectorAddClicked
 
     -- , updateName = InspectorUpdateActorString Actor.setName
     }
@@ -714,12 +734,9 @@ playingView model =
     H.main_ []
         (consIf
             model.debug
-            (Inspector.view model (makeConfig True))
+            (Inspector.view (makeConfig True) model)
             [ H.div [ A.class "room" ]
-                [ -- H.div [ A.class "say-line" ]
-                  -- [ H.text model.balloon
-                  -- ]
-                  sceneView model
+                [ sceneView model
                 , hudView model
                 ]
             ]
@@ -728,12 +745,21 @@ playingView model =
 
 editingView : PlayingModel -> Html Msg
 editingView model =
+    let
+        newActors =
+            roomActors Nothing model.actors
+
+        config =
+            makeConfig False
+    in
     H.main_ []
-        [ Inspector.view model (makeConfig False)
+        [ Inspector.view config model
         , H.div [ A.class "room" ]
             [ sceneView model
+
             -- , stripView model.currentVerb
             ]
+        , Inspector.pickerView config newActors
         ]
 
 
@@ -766,7 +792,7 @@ sceneView model =
             Zipper.current model.rooms
 
         actors =
-            roomActors room.id model.actors
+            roomActors (Just room.id) model.actors
 
         attrs =
             [ A.class "room__canvas"
@@ -804,16 +830,16 @@ sceneView model =
         ]
 
 
-roomActors : RoomId -> Dict ActorId Actor -> List Actor
-roomActors roomId actors =
+roomActors : Maybe RoomId -> Dict ActorId Actor -> List Actor
+roomActors maybeId actors =
     Dict.filter
         (\_ actor ->
-            case actor.roomId of
-                Just id ->
-                    id == roomId
-
-                Nothing ->
-                    False
+            actor.roomId == maybeId
+         -- case actor.roomId of
+         --     Just id ->
+         --         id == roomId
+         --     Nothing ->
+         --         False
         )
         actors
         |> Dict.values
@@ -849,6 +875,7 @@ renderBalloon balloon =
                 [ -- Fake shadow
                   Canvas.text
                     [ Text.font { size = 6, family = invasionFontFamily }
+
                     -- , Text.align Text.Center
                     , Settings.fill Color.black
                     ]
@@ -858,6 +885,7 @@ renderBalloon balloon =
                 -- Actual text
                 , Canvas.text
                     [ Text.font { size = 6, family = invasionFontFamily }
+
                     -- , Text.align Text.Center
                     , Settings.fill color
                     ]
@@ -949,7 +977,7 @@ cross c l =
 hudView model =
     let
         items =
-            roomActors Room.inventoryId model.actors
+            roomActors (Just Room.inventoryId) model.actors
     in
     H.div
         [ A.class ""

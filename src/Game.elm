@@ -28,10 +28,6 @@ import Set exposing (Set)
 import Sprite exposing (Sprite(..))
 
 
-type alias RoomId =
-    String
-
-
 
 -- ACTOR
 
@@ -127,6 +123,10 @@ type alias Stats =
 -- ROOM
 
 
+type alias RoomId =
+    String
+
+
 type alias Room =
     { id : RoomId
     , top : Float
@@ -136,6 +136,7 @@ type alias Room =
     , walkZone : List Point
     , artworkUrl : String
     , enter : ActorId -> List WorldChange
+
     -- , exit : ActorId -> List WorldChange
     }
 

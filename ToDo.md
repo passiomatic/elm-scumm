@@ -1,5 +1,6 @@
 ## Programming tasks TO-DO 
 
+* 🐞 BUG: Moving while baloon is shown. This more generally wipes pending changes
 * Make usePosition relative to Actor.position
 * At starup figure out a way to place hero into the initial room and run Room.enter
 √ Avoid to click on hero or set an emptyHitBox? (see below)
@@ -18,3 +19,4 @@
 * Consider to add `Model.hoveredActor: Actor` and to "cache" it 
 * Finaly impl. "Use X with Y..." scenario
 * What if the inventory is a Room.overlay???
+* Put room enter/exit world changes on trascript too

@@ -17,3 +17,4 @@
 * Direction.name VS. Verb.label - Pick one
 * Consider to add `Model.hoveredActor: Actor` and to "cache" it 
 * Finaly impl. "Use X with Y..." scenario
+* What if the inventory is a Room.overlay???

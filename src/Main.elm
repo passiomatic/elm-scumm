@@ -345,13 +345,13 @@ playingUpdate msg model =
                 target :: _ ->
                     -- Found an actor under the cursor
                     ( { model
-                        | verbLine = Verb.label model.currentVerb ++ " " ++ target.name
+                        | verbLine = (Verb.line model.currentVerb model.actors) ++ " " ++ target.name
                       }
                     , Cmd.none
                     )
 
                 [] ->
-                    ( { model | verbLine = Verb.label model.currentVerb }
+                    ( { model | verbLine = Verb.line model.currentVerb model.actors }
                     , Cmd.none
                     )
 
@@ -406,16 +406,28 @@ playingUpdate msg model =
         InventoryClicked actorId ->
             case Actor.get actorId model.actors of
                 Just actor ->
-                    let
-                        changes =
-                            Actor.runScript model.currentVerb actor model
-                    in
-                    ( { model
-                        | pendingChanges = changes
-                        , inspector = Inspector.setLastVerb model.currentVerb changes model.inspector
-                      }
-                    , Cmd.none
-                    )
+                    if model.currentVerb == Use then                 
+                        -- Trigger Use X with...    
+                        let
+                            newVerb = UseWith actorId
+                        in  
+                        ( { model
+                            | currentVerb = newVerb
+                            , verbLine = Verb.line newVerb model.actors
+                        }
+                        , Cmd.none
+                        )                      
+                    else 
+                        let
+                            changes =
+                                Actor.runScript model.currentVerb actor model
+                        in
+                        ( { model
+                            | pendingChanges = changes
+                            , inspector = Inspector.setLastVerb model.currentVerb changes model.inspector
+                        }
+                        , Cmd.none
+                        )    
 
                 Nothing ->
                     ( model

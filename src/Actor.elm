@@ -404,12 +404,13 @@ runScript verb target model =
                 Use ->
                     scripts.use target context
 
-                -- UseWith otherId ->
-                --     let
-                --         other =
-                --             get otherId model.actors
-                --     in
-                --     scripts.useWith actor other context
+                UseWith otherId ->
+                    let
+                        other =
+                            getSafe otherId model.actors
+                    in
+                    scripts.useWith target other context
+
                 Talk ->
                     scripts.talkTo target context
 
@@ -446,6 +447,7 @@ say text =
 
 textSpeed =
     0.055
+
 
 sayWithActor : ActorId -> String -> WorldChange
 sayWithActor actorId text =

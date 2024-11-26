@@ -149,7 +149,7 @@ type Verb
     = Walk
     | Look
     | Use
-      -- | UseWith ActorId
+    | UseWith ActorId
     | Talk
     | PickUp
     | Open

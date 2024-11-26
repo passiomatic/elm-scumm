@@ -1010,7 +1010,7 @@ verbsView current =
                     ]
                 , Mouse.onClick (\_ -> VerbClicked tagger)
                 ]
-                [ H.text (Verb.label tagger) ]
+                [ H.text (Verb.name tagger) ]
         )
         Verb.verbs
 

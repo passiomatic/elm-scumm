@@ -101,7 +101,7 @@ view config { actors, rooms, inspector, editing } =
             , case inspector.lastRunScript of
                 Just ( verb, changes ) ->
                     H.section [ A.class "section__script" ]
-                        [ H.h2 [] [ H.text ("Last script: " ++ Verb.label verb) ]
+                        [ H.h2 [] [ H.text ("Last script: " ++ Verb.name verb) ]
                         , H.ol [ A.class "transcript" ] (List.map transcriptView changes)
                         ]
 
@@ -188,7 +188,7 @@ actorView actor rooms =
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Default Verb" ]
-                    , H.td [] [ H.text (Verb.label actor.defaultVerb) ]
+                    , H.td [] [ H.text (Verb.name actor.defaultVerb) ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Position" ]
@@ -366,9 +366,9 @@ verbSelectView verb id options =
         (options
             |> List.map
                 (\v ->
-                    ( Verb.label v
+                    ( Verb.name v
                     , H.option (setSelected v [])
-                        [ H.text (Verb.label v) ]
+                        [ H.text (Verb.name v) ]
                     )
                 )
         )

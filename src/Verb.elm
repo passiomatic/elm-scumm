@@ -1,4 +1,4 @@
-module Verb exposing (codec, label, line, verbs)
+module Verb exposing (codec, line, verbs, name)
 
 import Codec exposing (Codec, Error, Value)
 import Dict exposing (Dict)
@@ -47,8 +47,8 @@ line verb actors =
             "Close"
 
 
-label : Verb -> String
-label verb =
+name : Verb -> String
+name verb =
     case verb of
         Look ->
             "Look at"

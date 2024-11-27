@@ -19,4 +19,4 @@
 * Consider to add `Model.hoveredActor: Actor` and to "cache" it 
 * Finaly impl. "Use X with Y..." scenario
 * What if the inventory is a Room.overlay???
-* Put room enter/exit world changes on trascript too
+√ Put room enter/exit world changes on trascript too

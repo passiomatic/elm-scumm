@@ -345,7 +345,7 @@ playingUpdate msg model =
                 target :: _ ->
                     -- Found an actor under the cursor
                     ( { model
-                        | verbLine = (Verb.line model.currentVerb model.actors) ++ " " ++ target.name
+                        | verbLine = Verb.line model.currentVerb model.actors ++ " " ++ target.name
                       }
                     , Cmd.none
                     )
@@ -384,7 +384,7 @@ playingUpdate msg model =
                     in
                     ( { model
                         | pendingChanges = changes
-                        , inspector = Inspector.appendScript verb changes model.inspector
+                        , inspector = Inspector.logScript ("Actor." ++ Verb.name verb) changes model.inspector
                       }
                     , Cmd.none
                     )
@@ -406,28 +406,30 @@ playingUpdate msg model =
         InventoryClicked actorId ->
             case Actor.get actorId model.actors of
                 Just actor ->
-                    if model.currentVerb == Use then                 
-                        -- Trigger Use X with...    
+                    if model.currentVerb == Use then
+                        -- Trigger Use X with...
                         let
-                            newVerb = UseWith actorId
-                        in  
+                            newVerb =
+                                UseWith actorId
+                        in
                         ( { model
                             | currentVerb = newVerb
                             , verbLine = Verb.line newVerb model.actors
-                        }
+                          }
                         , Cmd.none
-                        )                      
-                    else 
+                        )
+
+                    else
                         let
                             changes =
                                 Actor.runScript model.currentVerb actor model
                         in
                         ( { model
                             | pendingChanges = changes
-                            , inspector = Inspector.appendScript model.currentVerb changes model.inspector
-                        }
+                            , inspector = Inspector.logScript ("Actor." ++ Verb.name model.currentVerb) changes model.inspector
+                          }
                         , Cmd.none
-                        )    
+                        )
 
                 Nothing ->
                     ( model
@@ -602,7 +604,14 @@ applyChangesHelp dt changes model =
                                         nextChanges =
                                             List.concat [ rest, room.enter actorId ]
                                     in
-                                    applyChangesHelp dt nextChanges { model | viewport = newViewport, rooms = newRooms, actors = newActors }
+                                    applyChangesHelp dt
+                                        nextChanges
+                                        { model
+                                            | viewport = newViewport
+                                            , rooms = newRooms
+                                            , actors = newActors
+                                            , inspector = Inspector.logScript "Room.enter" nextChanges model.inspector
+                                        }
 
                                 Nothing ->
                                     Debug.log ("cannot find room " ++ roomId) { model | pendingChanges = [] }

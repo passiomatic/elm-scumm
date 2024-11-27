@@ -1,4 +1,4 @@
-module Inspector exposing (Config, Drag(..), InspectorModel, appendScript, initModel, pickerView, setActor, setDrag, view)
+module Inspector exposing (Config, Drag(..), InspectorModel, logScript, initModel, pickerView, setActor, setDrag, view)
 
 import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
@@ -38,7 +38,7 @@ type Drag
 
 type alias InspectorModel =
     { currentActorId : Maybe ActorId
-    , transcript : List ( Verb, List WorldChange )
+    , transcript : List ( String, List WorldChange )
     , drag : Drag
     }
 
@@ -55,9 +55,9 @@ setActor maybeId model =
     { model | currentActorId = maybeId }
 
 
-appendScript : Verb -> List WorldChange -> InspectorModel -> InspectorModel
-appendScript verb changes model =
-    { model | transcript = ( verb, changes ) :: model.transcript }
+logScript : String -> List WorldChange -> InspectorModel -> InspectorModel
+logScript name changes model =
+    { model | transcript = ( name, changes ) :: model.transcript }
 
 
 setDrag : Drag -> InspectorModel -> InspectorModel
@@ -110,10 +110,10 @@ view config { actors, rooms, inspector, editing } =
         ]
 
 
-transcriptView : ( Verb, List WorldChange ) -> Html msg
-transcriptView ( verb, changes ) =
+transcriptView : ( String, List WorldChange ) -> Html msg
+transcriptView ( name, changes ) =
     H.div []
-        (H.dt [] [ H.text (Verb.name verb) ]
+        (H.dt [] [ H.text name ]
             :: List.map
                 transcriptViewHelp
                 changes

@@ -384,7 +384,7 @@ playingUpdate msg model =
                     in
                     ( { model
                         | pendingChanges = changes
-                        , inspector = Inspector.setLastVerb verb changes model.inspector
+                        , inspector = Inspector.appendScript verb changes model.inspector
                       }
                     , Cmd.none
                     )
@@ -424,7 +424,7 @@ playingUpdate msg model =
                         in
                         ( { model
                             | pendingChanges = changes
-                            , inspector = Inspector.setLastVerb model.currentVerb changes model.inspector
+                            , inspector = Inspector.appendScript model.currentVerb changes model.inspector
                         }
                         , Cmd.none
                         )    

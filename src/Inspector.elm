@@ -1,4 +1,4 @@
-module Inspector exposing (Config, Drag(..), InspectorModel, initModel, pickerView, setActor, setDrag, setLastVerb, view)
+module Inspector exposing (Config, Drag(..), InspectorModel, appendScript, initModel, pickerView, setActor, setDrag, view)
 
 import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
@@ -18,6 +18,10 @@ import Set exposing (Set)
 import Verb
 
 
+maxHistory =
+    20
+
+
 type alias Config msg =
     { toggle : msg
     , download : msg
@@ -34,14 +38,14 @@ type Drag
 
 type alias InspectorModel =
     { currentActorId : Maybe ActorId
-    , lastRunScript : Maybe ( Verb, List WorldChange )
+    , transcript : List ( Verb, List WorldChange )
     , drag : Drag
     }
 
 
 initModel =
     { currentActorId = Nothing
-    , lastRunScript = Nothing
+    , transcript = []
     , drag = None
     }
 
@@ -51,9 +55,9 @@ setActor maybeId model =
     { model | currentActorId = maybeId }
 
 
-setLastVerb : Verb -> List WorldChange -> InspectorModel -> InspectorModel
-setLastVerb verb changes model =
-    { model | lastRunScript = Just ( verb, changes ) }
+appendScript : Verb -> List WorldChange -> InspectorModel -> InspectorModel
+appendScript verb changes model =
+    { model | transcript = ( verb, changes ) :: model.transcript }
 
 
 setDrag : Drag -> InspectorModel -> InspectorModel
@@ -98,34 +102,27 @@ view config { actors, rooms, inspector, editing } =
                         [ H.h2 [] [ H.text "Room" ]
                         , roomView (Zipper.current rooms)
                         ]
-            , case inspector.lastRunScript of
-                Just ( verb, changes ) ->
-                    H.section [ A.class "section__script" ]
-                        [ H.h2 [] [ H.text ("Last script: " ++ Verb.name verb) ]
-                        , H.ol [ A.class "transcript" ] (List.map transcriptView changes)
-                        ]
-
-                Nothing ->
-                    H.text ""
+            , H.section [ A.class "section__script" ]
+                [ H.h2 [] [ H.text "Transcript" ]
+                , H.dl [ A.class "transcript" ] (List.map transcriptView (List.take maxHistory inspector.transcript))
+                ]
             ]
         ]
 
 
-pickerView : Config msg -> List Actor -> Html msg
-pickerView config actors =
-    --H.div [ A.class "picker", A.id "picker", A.attribute "anchor" "true", A.attribute "popover" "true" ]
-    H.div [ A.class "picker", A.id "picker", A.attribute "popover" "true" ]
-        [
-            H.div [ A.class "picker__body"] 
-                (H.h2 [] [ H.text "Add Actor" ]
-                    :: List.map (\a -> H.button [ A.class "btn", E.onClick (config.add a.id) ] [ H.text a.name ]) actors
-                )
-        ]
+transcriptView : ( Verb, List WorldChange ) -> Html msg
+transcriptView ( verb, changes ) =
+    H.div []
+        (H.dt [] [ H.text (Verb.name verb) ]
+            :: List.map
+                transcriptViewHelp
+                changes
+        )
 
 
-transcriptView : WorldChange -> Html msg
-transcriptView change =
-    H.li []
+transcriptViewHelp : WorldChange -> Html msg
+transcriptViewHelp change =
+    H.dd []
         (case change of
             ActorSay id text _ ->
                 [ H.text (id ++ " say: ")
@@ -168,6 +165,17 @@ transcriptView change =
             _ ->
                 [ H.text "*" ]
         )
+
+
+pickerView : Config msg -> List Actor -> Html msg
+pickerView config actors =
+    --H.div [ A.class "picker", A.id "picker", A.attribute "anchor" "true", A.attribute "popover" "true" ]
+    H.div [ A.class "picker", A.id "picker", A.attribute "popover" "true" ]
+        [ H.div [ A.class "picker__body" ]
+            (H.h2 [] [ H.text "Add Actor" ]
+                :: List.map (\a -> H.button [ A.class "btn", E.onClick (config.add a.id) ] [ H.text a.name ]) actors
+            )
+        ]
 
 
 actorView : Actor -> Zipper Room -> Html msg

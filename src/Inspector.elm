@@ -413,15 +413,6 @@ roomView room =
             [ H.th [] [ H.text "Id" ]
             , H.td [] [ H.text room.id ]
             ]
-
-        -- , H.tr []
-        --     [ H.th [] [ H.text "Top Offset" ]
-        --     , H.td [] [ H.text (toString room.top) ]
-        --     ]
-        -- , H.tr []
-        --     [ H.th [] [ H.text "Left Offset" ]
-        --     , H.td [] [ H.text (toString room.left) ]
-        --     ]
         , H.tr []
             [ H.th [] [ H.text "Width" ]
             , H.td [] [ H.text (String.fromFloat room.width) ]
@@ -473,7 +464,16 @@ vec2View v =
 
 rectView : Rect -> Html msg
 rectView { position, width, height } =
-    H.text <| String.fromFloat position.x ++ ";" ++ String.fromFloat position.y ++ " " ++ "W" ++ String.fromFloat width ++ " " ++ "H" ++ String.fromFloat height
+    H.text <|
+        String.fromFloat position.x
+            ++ ";"
+            ++ String.fromFloat position.y
+            ++ " "
+            ++ "W"
+            ++ String.fromFloat width
+            ++ " "
+            ++ "H"
+            ++ String.fromFloat height
 
 
 boolView : Bool -> Html msg

@@ -824,31 +824,35 @@ sceneView model =
                 |> consIf model.editing (Mouse.onDown MouseButtonDown)
                 |> consIf model.editing (Mouse.onUp MouseButtonUp)
     in
-    Canvas.toHtmlWith
-        canvasOptions
-        attrs
-        [ Canvas.group
-            [ Advanced.transform
-                -- It is important to first scale *then* translate
-                --   so we can keep logical (game) px values while
-                --   doing viewport movement.
-                [ Advanced.scale sceneScaling sceneScaling
-                , Viewport.toTransform model.viewport
+    H.div [ A.style "position" "relative"] [
+        Canvas.toHtmlWith
+            canvasOptions
+            attrs
+            [ Canvas.group
+                [ Advanced.transform
+                    -- It is important to first scale *then* translate
+                    --   so we can keep logical (game) px values while
+                    --   doing viewport movement.
+                    [ Advanced.scale sceneScaling sceneScaling
+                    , Viewport.toTransform model.viewport
+                    ]
+                , Advanced.imageSmoothing False
                 ]
-            , Advanced.imageSmoothing False
-            ]
-            (Room.render room model.textures
-                :: renderActors model.lastFrameTime actors model.textures
-                :: renderBalloon model.balloon
-                :: (if model.debug && model.editing then
-                        [ renderGeometry actors model.inspector.currentActorId
-                        ]
+                (Room.render room model.textures
+                    :: renderActors model.lastFrameTime actors model.textures
+                    -- :: renderBalloon model.balloon
+                    :: (if model.debug && model.editing then
+                            [ renderGeometry actors model.inspector.currentActorId
+                            ]
 
-                    else
-                        []
-                   )
-            )
-        ]
+                        else
+                            []
+                    )
+                )
+            ]
+        , renderBalloonHtml model.balloon
+    ]
+
 
 
 roomActors : Maybe RoomId -> Dict ActorId Actor -> List Actor
@@ -915,6 +919,27 @@ renderBalloon balloon =
                 []
                 ( 0, 0 )
                 ""
+
+
+renderBalloonHtml : Balloon -> Html Msg
+renderBalloonHtml balloon =
+    case balloon of
+        Balloon position color text ->
+            let
+                p = 
+                    Vector2.scale sceneScaling position
+            in
+            H.div
+                [ A.class "balloon"
+                , A.style "top" (String.fromFloat p.y ++ "px")
+                , A.style "left" (String.fromFloat p.x ++ "px")
+                , A.style "color" (Color.toCssString color)
+                ]
+                [ H.text text
+                ]
+
+        Silent ->
+            H.text ""
 
 
 renderGeometry : List Actor -> Maybe ActorId -> Renderable

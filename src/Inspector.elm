@@ -1,4 +1,4 @@
-module Inspector exposing (Config, Drag(..), InspectorModel, logScript, initModel, pickerView, setActor, setDrag, view)
+module Inspector exposing (Config, Drag(..), InspectorModel, initModel, logScript, pickerView, setActor, setDrag, view)
 
 import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
@@ -177,9 +177,19 @@ pickerView config actors =
             )
         ]
 
+maxValueLength = 
+    60
 
 actorView : Actor -> Zipper Room -> Html msg
 actorView actor rooms =
+    let
+        description =
+            if String.length actor.description > maxValueLength then
+                String.left maxValueLength actor.description ++ "..."
+
+            else
+                actor.description
+    in
     H.table [ A.class "" ]
         (List.concat
             [ [ H.tr []
@@ -192,7 +202,7 @@ actorView actor rooms =
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Description" ]
-                    , H.td [] [ H.text actor.description ]
+                    , H.td [] [ H.text description ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Default Verb" ]

@@ -481,7 +481,7 @@ applyChangesHelp dt changes model =
                                 Actor.getSafe actorId model.actors
 
                             position =
-                                Vector2.sub actor.position (vec2 0 4)
+                                Vector2.add actor.position (vec2 (actor.hitBox.width / 2) -8)
 
                             color =
                                 -- @@TODO use ActorDef.textColor
@@ -824,8 +824,8 @@ sceneView model =
                 |> consIf model.editing (Mouse.onDown MouseButtonDown)
                 |> consIf model.editing (Mouse.onUp MouseButtonUp)
     in
-    H.div [ A.style "position" "relative"] [
-        Canvas.toHtmlWith
+    H.div [ A.style "position" "relative" ]
+        [ Canvas.toHtmlWith
             canvasOptions
             attrs
             [ Canvas.group
@@ -847,12 +847,11 @@ sceneView model =
 
                         else
                             []
-                    )
+                       )
                 )
             ]
         , renderBalloonHtml model.balloon
-    ]
-
+        ]
 
 
 roomActors : Maybe RoomId -> Dict ActorId Actor -> List Actor
@@ -926,7 +925,7 @@ renderBalloonHtml balloon =
     case balloon of
         Balloon position color text ->
             let
-                p = 
+                p =
                     Vector2.scale sceneScaling position
             in
             H.div
@@ -935,7 +934,7 @@ renderBalloonHtml balloon =
                 , A.style "left" (String.fromFloat p.x ++ "px")
                 , A.style "color" (Color.toCssString color)
                 ]
-                [ H.text text
+                [ H.div [ A.class "balloon__content" ] [ H.text text ]
                 ]
 
         Silent ->

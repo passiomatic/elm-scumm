@@ -16,5 +16,5 @@
 * Remove URL duplicates in World.actorTextures since the browser requires them!
 * Use Room.overlay: Bool to manage temp. room management? 
 * Consider to add `Model.hoveredActor: Actor` and to "cache" it 
-* Finaly impl. "Use X with Y..." scenario
-* What if the inventory is a Room.overlay???
+~ Finaly impl. "Use X with Y..." scenario
+X What if the inventory is a Room.overlay???

@@ -70,7 +70,7 @@ setDrag value model =
 
 view : Config msg -> { a | actors : Dict ActorId Actor, rooms : Zipper Room, inspector : InspectorModel, editing : Bool } -> Html msg
 view config { actors, rooms, inspector, editing } =
-    H.div [ A.classList [ ( "inspector", True ), ( "inspector--editing", editing ) ] ]
+    H.aside [ A.classList [ ( "inspector", True ), ( "inspector--editing", editing ) ] ]
         [ H.div [ A.class "inspector__header" ]
             (if editing then
                 [ H.h2 [] [ H.text "Inspector" ]

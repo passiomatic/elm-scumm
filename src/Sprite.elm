@@ -5,16 +5,17 @@ module Sprite exposing
     , default
     , defaultAtlas
     , defaultTexture
-    , inventoryIconOffset
     , render
+    , renderIcon
     , walkIndex
     )
 
 {-| Game sprites.
 -}
 
-import AltMath.Vector2 as Vector2 exposing (Vec2)
 -- import AltMath.Vector2.Extra as Vector2
+
+import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Canvas exposing (Renderable)
 import Canvas.Settings as Settings exposing (Setting)
 import Canvas.Settings.Advanced as Settings exposing (Transform)
@@ -27,8 +28,10 @@ import Time exposing (Posix)
 walkIndex =
     10
 
-iconIndex = 
+
+iconIndex =
     100
+
 
 defaultTexture =
     "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABUAAAAVCAYAAACpF6WWAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAhElEQVQ4jdXVMQ7AIAgFUOgdnTyfCx7yd2piGoFvagf/rC+iEBWA9N4hm1JKUTEz7IyZ4dp1wjGHo02V2uytm6IVSOGmKhXzpnHLj+AIDFEPzsAUfcMMSKEjzIA0+oBsV6ToeEIWDtFZyQzsotEdZrA7UdmjRLA7UUyWJ+pLzkH1jz/qBilRns9n2FZRAAAAAElFTkSuQmCC"
@@ -90,18 +93,24 @@ render dir time position sprite atlas =
             renderHelp dir side position f
 
 
-inventoryIconOffset : Zipper ( Int, Sprite ) -> ( Float, Float )
-inventoryIconOffset sprites =
-    let
-        ( index, sprite ) =
-            Zipper.current sprites
-    in
+renderIcon : Vec2 -> Sprite -> Texture -> Renderable
+renderIcon position sprite atlas =
     case sprite of
-        Still frame _ ->
-            ( frame.x, frame.y )
+        Animated anim ->
+            -- Just in case we forget to pass a still image as icon
+            --   we pick up the first frame of an animated sprite
+            let
+                frame =
+                    Texture.sprite (frameAt 0 anim.frames) atlas
+            in
+            renderIconHelp position frame
 
-        Animated _ ->
-            ( 0, 0 )
+        Still frame _ ->
+            let
+                f =
+                    Texture.sprite frame atlas
+            in
+            renderIconHelp position f
 
 
 renderHelp : Direction -> Direction -> Vec2 -> Texture -> Renderable
@@ -127,6 +136,21 @@ renderHelp dir side position frame =
     -- Transformation is always applied to the origin, so:
     --   translate to the frame mid-point, apply scaling and draw it back
     --   at its top left corner
+    Canvas.texture [ Settings.transform [ t, s ] ] ( -width / 2, -height / 2 ) frame
+
+
+renderIconHelp : Vec2 -> Texture -> Renderable
+renderIconHelp position frame =
+    let
+        { width, height } =
+            Texture.dimensions frame
+
+        t =
+            Settings.translate (position.x + width / 2) (position.y + height / 2)
+
+        s =
+            Settings.scale 1 1
+    in
     Canvas.texture [ Settings.transform [ t, s ] ] ( -width / 2, -height / 2 ) frame
 
 

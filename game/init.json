@@ -68,7 +68,7 @@
       "visible": true,
       "interactive": true,
       "defaultVerb": "Look",
-      "roomId": "TestRoom"
+      "roomId": "$Inventory"
     },
     "Door": {
       "id": "Door",

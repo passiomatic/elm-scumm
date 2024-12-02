@@ -6,21 +6,18 @@ module Artwork.HeroFrames exposing (..)
 import Sprite exposing (Frame)
 
 
-atlasUrl =
-  "./art/hero.png"
-
-heroIdleEastFrame: Frame
-heroIdleEastFrame = 
+heroIdleEast: Frame
+heroIdleEast = 
   { x = 0, width = 32, y = 0, height = 78 }
 
 
-heroIdleNorthFrame: Frame
-heroIdleNorthFrame = 
+heroIdleNorth: Frame
+heroIdleNorth = 
   { x = 32, width = 32, y = 0, height = 78 }
 
 
-heroIdleSouthFrame: Frame
-heroIdleSouthFrame = 
+heroIdleSouth: Frame
+heroIdleSouth = 
   { x = 64, width = 32, y = 0, height = 78 }
 
 

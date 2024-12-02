@@ -17,6 +17,7 @@ import Sprite exposing (Frame)
 
 """
 
+ICON_FILE = "icon.png"
 
 def generate(data):
     groups = {}
@@ -24,15 +25,20 @@ def generate(data):
         pieces = frame["filename"].split("/", 3)
         if len(pieces) == 4:
             # group/item/status/frame
-            group, item, status, _ = pieces[0].lower(), pieces[1], pieces[2], pieces[3] 
+            group, item, status, filename = pieces[0].lower(), pieces[1], pieces[2], pieces[3] 
         else:
             # group/item/frame
-            group, item, status, _ = pieces[0].lower(), pieces[1], "", pieces[2]
+            group, item, status, filename = pieces[0].lower(), pieces[1], "", pieces[2]
+
+        if filename == ICON_FILE:
+            filename = "Icon"
+        else: 
+            filename = ""
 
         try:
-            groups[group + item + status].append(frame)
+            groups[group + item + status + filename].append(frame)
         except KeyError:
-            groups[group + item + status] = [frame]
+            groups[group + item + status + filename] = [frame]
 
     print(BOILERPLATE % (group.title(), group.title()))
     # print(f"atlasUrl =\n  \"./art/{data['meta']['image']}\"\n")
@@ -43,8 +49,8 @@ def generate(data):
 def generate_anim(group, frames):
     out = ""
     if len(frames) == 1:
-        out += f"{group}Frame: Frame\n"
-        out += "%sFrame = \n" % group
+        out += f"{group}: Frame\n"
+        out += "%s = \n" % group
         first = frames[0] 
         out += "  "
         out += generate_frame(first['frame'])

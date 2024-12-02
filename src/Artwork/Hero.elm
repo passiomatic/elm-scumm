@@ -13,10 +13,10 @@ url =
 heroSprites : Zipper ( Int, Sprite )
 heroSprites =
     -- Reuse east frames for west
-    Zipper.fromCons ( 1, Still Frames.heroIdleNorthFrame North )
-        [ ( 2, Still Frames.heroIdleEastFrame East )
-        , ( 3, Still Frames.heroIdleSouthFrame South )
-        , ( 4, Still Frames.heroIdleEastFrame East )
+    Zipper.fromCons ( 1, Still Frames.heroIdleNorth North )
+        [ ( 2, Still Frames.heroIdleEast East )
+        , ( 3, Still Frames.heroIdleSouth South )
+        , ( 4, Still Frames.heroIdleEast East )
         , ( walkIndex + 1, heroWalkNorth )
         , ( walkIndex + 2, heroWalkEast )
         , ( walkIndex + 3, heroWalkSouth )

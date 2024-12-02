@@ -2,15 +2,23 @@
 
 {
 	"filename": "Items/Bear/default.png",
-	"frame": {"x":0,"y":0,"w":27,"h":20},
+	"frame": {"x":17,"y":0,"w":27,"h":20},
 	"rotated": false,
 	"trimmed": false,
 	"spriteSourceSize": {"x":0,"y":0,"w":27,"h":20},
 	"sourceSize": {"w":27,"h":20}
 },
 {
+	"filename": "Items/Bear/icon.png",
+	"frame": {"x":44,"y":0,"w":20,"h":20},
+	"rotated": false,
+	"trimmed": false,
+	"spriteSourceSize": {"x":0,"y":0,"w":20,"h":20},
+	"sourceSize": {"w":20,"h":20}
+},
+{
 	"filename": "Items/Clock/default.png",
-	"frame": {"x":27,"y":0,"w":17,"h":18},
+	"frame": {"x":0,"y":0,"w":17,"h":18},
 	"rotated": false,
 	"trimmed": false,
 	"spriteSourceSize": {"x":0,"y":0,"w":17,"h":18},
@@ -18,7 +26,7 @@
 },
 {
 	"filename": "Items/Door/Closed/0.png",
-	"frame": {"x":0,"y":20,"w":38,"h":72},
+	"frame": {"x":20,"y":20,"w":38,"h":72},
 	"rotated": false,
 	"trimmed": false,
 	"spriteSourceSize": {"x":0,"y":0,"w":38,"h":72},
@@ -26,7 +34,7 @@
 },
 {
 	"filename": "Items/Door/Open/0.png",
-	"frame": {"x":0,"y":92,"w":38,"h":72},
+	"frame": {"x":58,"y":20,"w":38,"h":72},
 	"rotated": false,
 	"trimmed": false,
 	"spriteSourceSize": {"x":0,"y":0,"w":38,"h":72},
@@ -34,19 +42,27 @@
 },
 {
 	"filename": "Items/Note/default.png",
-	"frame": {"x":0,"y":164,"w":32,"h":20},
+	"frame": {"x":64,"y":0,"w":32,"h":20},
 	"rotated": false,
 	"trimmed": false,
 	"spriteSourceSize": {"x":0,"y":0,"w":32,"h":20},
 	"sourceSize": {"w":32,"h":20}
+},
+{
+	"filename": "Items/Note/icon.png",
+	"frame": {"x":0,"y":20,"w":20,"h":20},
+	"rotated": false,
+	"trimmed": false,
+	"spriteSourceSize": {"x":0,"y":0,"w":20,"h":20},
+	"sourceSize": {"w":20,"h":20}
 }],
 "meta": {
 	"app": "https://www.codeandweb.com/texturepacker",
 	"version": "1.0",
 	"image": "items.png",
 	"format": "RGBA8888",
-	"size": {"w":44,"h":184},
+	"size": {"w":96,"h":92},
 	"scale": "1",
-	"smartupdate": "$TexturePacker:SmartUpdate:3589ed41209254376a60b53cf762d61c:f99c4832eb8c756649c6dbca6b641685:110e074689c9edd2c54833ce2e4d9270$"
+	"smartupdate": "$TexturePacker:SmartUpdate:32ddc161aed1181da659f21c0a6a84f9:38645001e576b8ffb25173a323d67aaf:110e074689c9edd2c54833ce2e4d9270$"
 }
 }

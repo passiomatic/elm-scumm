@@ -19,6 +19,11 @@ inventoryId =
     "$Inventory"
 
 
+roomHeight : Float
+roomHeight =
+    128
+
+
 make : RoomId -> Room
 make id =
     { id = id
@@ -42,11 +47,6 @@ setEnterScript fn room =
 setArtworkUrl : String -> Room -> Room
 setArtworkUrl value room =
     { room | artworkUrl = value }
-
-
-roomHeight : Float
-roomHeight =
-    128
 
 
 render : Room -> Dict String Texture -> Renderable

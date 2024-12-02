@@ -6,31 +6,38 @@ module Artwork.ItemsFrames exposing (..)
 import Sprite exposing (Frame)
 
 
-atlasUrl =
-  "./art/items.png"
-
-itemsBearFrame: Frame
-itemsBearFrame = 
-  { x = 0, width = 27, y = 0, height = 20 }
+itemsBear: Frame
+itemsBear = 
+  { x = 17, width = 27, y = 0, height = 20 }
 
 
-itemsClockFrame: Frame
-itemsClockFrame = 
-  { x = 27, width = 17, y = 0, height = 18 }
+itemsBearIcon: Frame
+itemsBearIcon = 
+  { x = 44, width = 20, y = 0, height = 20 }
 
 
-itemsDoorClosedFrame: Frame
-itemsDoorClosedFrame = 
-  { x = 0, width = 38, y = 20, height = 72 }
+itemsClock: Frame
+itemsClock = 
+  { x = 0, width = 17, y = 0, height = 18 }
 
 
-itemsDoorOpenFrame: Frame
-itemsDoorOpenFrame = 
-  { x = 0, width = 38, y = 92, height = 72 }
+itemsDoorClosed: Frame
+itemsDoorClosed = 
+  { x = 20, width = 38, y = 20, height = 72 }
 
 
-itemsNoteFrame: Frame
-itemsNoteFrame = 
-  { x = 0, width = 32, y = 164, height = 20 }
+itemsDoorOpen: Frame
+itemsDoorOpen = 
+  { x = 58, width = 38, y = 20, height = 72 }
+
+
+itemsNote: Frame
+itemsNote = 
+  { x = 64, width = 32, y = 0, height = 20 }
+
+
+itemsNoteIcon: Frame
+itemsNoteIcon = 
+  { x = 0, width = 20, y = 20, height = 20 }
 
 

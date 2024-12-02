@@ -9,7 +9,6 @@ import Canvas exposing (..)
 import Canvas.Settings as Settings exposing (..)
 import Canvas.Settings.Advanced as Advanced
 import Canvas.Settings.Line as Line
-import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Codec
 import Color exposing (Color)
@@ -21,7 +20,8 @@ import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
 import Html.Events.Extra.Mouse as Mouse exposing (Button(..), Event, EventOptions)
-import Http exposing (Part)
+import Http
+import Hud
 import Inspector exposing (Config, Drag(..), InspectorModel)
 import Keyboard exposing (Key(..))
 import List.Extra as List
@@ -35,8 +35,8 @@ import Viewport exposing (Viewport)
 import World
 
 
-gameFontFamily =
-    "Invasion, system-ui, sans-serif"
+-- gameFontFamily =
+--     "Invasion, system-ui, sans-serif"
 
 
 canvasWidth : number
@@ -768,9 +768,8 @@ view model =
 
 
 
--- makeConfig : Bool -> Config Msg
 
-
+makeConfig : Bool -> Config Msg
 makeConfig toggle =
     { toggle = InspectorTogglerClicked toggle
     , download = InspectorDownloadClicked
@@ -847,6 +846,9 @@ sceneView model =
         actors =
             roomActors (Just room.id) model.actors
 
+        items =
+            roomActors (Just Room.inventoryId) model.actors
+
         attrs =
             [ A.class "room__canvas"
             , Mouse.onClick MouseClicked
@@ -872,7 +874,7 @@ sceneView model =
                 ]
                 (Room.render room model.textures
                     :: renderActors model.lastFrameTime actors model.textures
-                    -- :: renderBalloon model.balloon
+                    :: Hud.render canvasWidth canvasHeight items model.textures
                     :: (if model.debug && model.editing then
                             [ renderGeometry actors model.inspector.currentActorId
                             ]
@@ -882,7 +884,7 @@ sceneView model =
                        )
                 )
             ]
-        , renderBalloonHtml model.balloon
+        , renderBalloon model.balloon
         ]
 
 
@@ -918,42 +920,42 @@ renderActors time actors textures =
         |> Canvas.group []
 
 
-renderBalloon : Balloon -> Renderable
+-- renderBalloon : Balloon -> Renderable
+-- renderBalloon balloon =
+--     case balloon of
+--         Balloon position color text ->
+--             Canvas.group []
+--                 [ -- Fake shadow
+--                   Canvas.text
+--                     [ Text.font { size = 6, family = gameFontFamily }
+
+--                     -- , Text.align Text.Center
+--                     , Settings.fill Color.black
+--                     ]
+--                     (Vector2.add position (vec2 0.5 0.5) |> Vector2.toPoint)
+--                     text
+
+--                 -- Actual text
+--                 , Canvas.text
+--                     [ Text.font { size = 6, family = gameFontFamily }
+
+--                     -- , Text.align Text.Center
+--                     , Settings.fill color
+--                     ]
+--                     (Vector2.toPoint position)
+--                     text
+--                 ]
+
+--         Silent ->
+--             -- @@TODO Avoid this call
+--             Canvas.text
+--                 []
+--                 ( 0, 0 )
+--                 ""
+
+
+renderBalloon : Balloon -> Html Msg
 renderBalloon balloon =
-    case balloon of
-        Balloon position color text ->
-            Canvas.group []
-                [ -- Fake shadow
-                  Canvas.text
-                    [ Text.font { size = 6, family = gameFontFamily }
-
-                    -- , Text.align Text.Center
-                    , Settings.fill Color.black
-                    ]
-                    (Vector2.add position (vec2 0.5 0.5) |> Vector2.toPoint)
-                    text
-
-                -- Actual text
-                , Canvas.text
-                    [ Text.font { size = 6, family = gameFontFamily }
-
-                    -- , Text.align Text.Center
-                    , Settings.fill color
-                    ]
-                    (Vector2.toPoint position)
-                    text
-                ]
-
-        Silent ->
-            -- @@TODO Avoid this call
-            Canvas.text
-                []
-                ( 0, 0 )
-                ""
-
-
-renderBalloonHtml : Balloon -> Html Msg
-renderBalloonHtml balloon =
     case balloon of
         Balloon position color text ->
             let
@@ -988,7 +990,7 @@ renderGeometry actors maybeId =
                             Line.lineDash []
 
                         else
-                            -- . . . .
+                            -- Dotted
                             Line.lineDash [ 1 ]
 
                     hitBoxColor =
@@ -1048,10 +1050,10 @@ cross c l =
 
 
 hudView model =
-    let
-        items =
-            roomActors (Just Room.inventoryId) model.actors
-    in
+    -- let
+    --     items =
+    --         roomActors (Just Room.inventoryId) model.actors
+    -- in
     H.div
         [ A.class ""
         ]
@@ -1060,7 +1062,7 @@ hudView model =
             [ A.class "hud"
             ]
             [ H.div [ A.class "hud__verbs" ] (verbsView model.currentVerb)
-            , H.div [ A.class "hud__inventory" ] (inventoryView items)
+            -- , H.div [ A.class "hud__inventory" ] (inventoryView items)
             ]
         ]
 
@@ -1083,14 +1085,9 @@ verbsView current =
 inventoryView actors =
     List.map
         (\a ->
-            let
-                ( x, y ) =
-                    Sprite.inventoryIconOffset a.sprites
-            in
             H.button
                 [ A.type_ "button"
                 , Mouse.onClick (\_ -> InventoryClicked a.id)
-                , A.style "background-position" (String.fromFloat x ++ "px " ++ String.fromFloat (-1 * y) ++ "px")
                 ]
                 []
         )

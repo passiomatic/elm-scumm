@@ -37,6 +37,7 @@ module Actor exposing
     , setUseDirection
     , setUsePosition
     , setUseScript
+    , setVisible
     , setWalkScript
     , stat
     )
@@ -130,6 +131,11 @@ setScripts scripts actor =
 setInteractive : Bool -> Actor -> Actor
 setInteractive value actor =
     { actor | interactive = value }
+
+
+setVisible : Bool -> Actor -> Actor
+setVisible value actor =
+    { actor | visible = value }
 
 
 removeFromRoom actor =

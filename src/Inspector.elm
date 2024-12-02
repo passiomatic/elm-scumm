@@ -4,7 +4,7 @@ import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Dict exposing (Dict)
-import Direction exposing (Direction)
+import Direction exposing (Direction(..))
 import Game exposing (Actor, ActorId, Links, Room, RoomId, Tags, Verb, WorldChange(..))
 import Geometry exposing (Rect)
 import Html as H exposing (Html)
@@ -12,6 +12,7 @@ import Html.Attributes as A exposing (..)
 import Html.Entity as Entity
 import Html.Events as E
 import Html.Keyed as Keyed
+import Json.Decode as JD
 import List.Zipper as Zipper exposing (Zipper)
 import Phosphor
 import Set exposing (Set)
@@ -27,8 +28,9 @@ type alias Config msg =
     , download : msg
     , add : ActorId -> msg
     , updateString : (String -> Actor -> Actor) -> ActorId -> String -> msg
-    --, updateVec2 : (Vec2 -> Actor -> Actor) -> ActorId -> String -> msg
-    --, updateDirection : (Direction -> Actor -> Actor) -> ActorId -> String -> msg
+    , updateVec2 : (Vec2 -> Actor -> Actor) -> ActorId -> Vec2 -> msg
+    , updateDirection : (Direction -> Actor -> Actor) -> ActorId -> Direction -> msg
+    , updateBool : (Bool -> Actor -> Actor) -> ActorId -> Bool -> msg
     }
 
 
@@ -178,8 +180,10 @@ pickerView config actors =
             )
         ]
 
-maxValueLength = 
+
+maxValueLength =
     60
+
 
 actorView : Actor -> Zipper Room -> Html msg
 actorView actor rooms =
@@ -283,8 +287,11 @@ editActorView actor rooms config =
                     [ H.th [ A.colspan 2, A.class "text-gray" ] [ H.text "Graphics" ]
                     ]
               , H.tr []
-                    [ H.th [] [ H.text "Position" ]
-                    , H.td [] [ vec2View actor.position ]
+                    [ H.th [] [ H.label [ A.for "position-x" ] [ H.text "Position" ] ]
+                    , H.td [ A.class "group" ]
+                        [ H.input [ A.id "position-x", A.size 8, A.value (String.fromFloat actor.position.x) ] []
+                        , H.input [ A.id "position-y", A.size 8, A.value (String.fromFloat actor.position.y) ] []
+                        ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Hit Box" ]
@@ -296,7 +303,8 @@ editActorView actor rooms config =
                     ]
               , H.tr []
                     [ H.th [] [ H.label [ A.for "sprite-direction" ] [ H.text "Sprite Direction" ] ]
-                    , H.td [] [ directionSelectView actor.direction "sprite-direction" Direction.directions ]
+
+                    -- , H.td [] [ directionSelectView  (config.updateDirection Actor.setDirection actor.id) actor.direction "sprite-direction" Direction.directions ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Use Position" ]
@@ -304,7 +312,8 @@ editActorView actor rooms config =
                     ]
               , H.tr []
                     [ H.th [] [ H.label [ A.for "use-direction" ] [ H.text "Use Direction" ] ]
-                    , H.td [] [ directionSelectView actor.useDirection "use-direction" Direction.directions ]
+
+                    -- , H.td [] [ directionSelectView  (config.updateDirection Actor.setUseDirection actor.id) actor.useDirection "use-direction" Direction.directions ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Sprite Atlas" ]
@@ -323,11 +332,11 @@ editActorView actor rooms config =
                     ]
               , H.tr []
                     [ H.th [] [ H.label [ A.for "visible" ] [ H.text "Visible?" ] ]
-                    , H.td [] [ checkBoxView actor.visible "visible" ]
+                    , H.td [] [ H.input [ A.type_ "checkbox", A.checked actor.visible, A.id "visible", E.onCheck (config.updateBool Actor.setVisible actor.id) ] [] ]
                     ]
               , H.tr []
                     [ H.th [] [ H.label [ A.for "interactive" ] [ H.text "Interactive?" ] ]
-                    , H.td [] [ checkBoxView actor.interactive "interactive" ]
+                    , H.td [] [ H.input [ A.type_ "checkbox", A.checked actor.interactive, A.id "interactive", E.onCheck (config.updateBool Actor.setInteractive actor.id) ] [] ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Room" ]
@@ -392,6 +401,10 @@ verbSelectView verb id options =
 directionSelectView : Direction -> String -> List Direction -> Html msg
 directionSelectView dir id options =
     let
+        -- converter s =
+        --     -- JD.decodeString Direction.codec.decoder  s
+        --     -- Debug.log "new dir" s
+        --     msg East
         setSelected other attrs =
             A.selected (dir == other) :: attrs
     in
@@ -406,11 +419,6 @@ directionSelectView dir id options =
                     )
                 )
         )
-
-
-checkBoxView : Bool -> String -> Html msg
-checkBoxView value id =
-    H.input [ A.type_ "checkbox", A.checked value, A.id id ] []
 
 
 roomView : Room -> Html msg
@@ -467,6 +475,12 @@ linksView links =
 vec2View : Vec2 -> Html msg
 vec2View v =
     H.text <| Vector2.toString v
+
+
+vec2Converter : String -> Float -> Float
+vec2Converter s other =
+    String.toFloat s
+        |> Maybe.withDefault 0
 
 
 rectView : Rect -> Html msg

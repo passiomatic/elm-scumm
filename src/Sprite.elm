@@ -95,22 +95,18 @@ render dir time position sprite atlas =
 
 renderIcon : Vec2 -> Sprite -> Texture -> Renderable
 renderIcon position sprite atlas =
-    case sprite of
-        Animated anim ->
-            -- Just in case we forget to pass a still image as icon
-            --   we pick up the first frame of an animated sprite
-            let
-                frame =
+    let
+        icon =
+            case sprite of
+                Animated anim ->
+                    -- Just in case we forget to pass a still image as icon
+                    --   we pick up the first frame of an animated sprite
                     Texture.sprite (frameAt 0 anim.frames) atlas
-            in
-            renderIconHelp position frame
 
-        Still frame _ ->
-            let
-                f =
+                Still frame _ ->
                     Texture.sprite frame atlas
-            in
-            renderIconHelp position f
+    in
+    Canvas.texture [] ( position.x, position.y ) icon
 
 
 renderHelp : Direction -> Direction -> Vec2 -> Texture -> Renderable
@@ -139,19 +135,18 @@ renderHelp dir side position frame =
     Canvas.texture [ Settings.transform [ t, s ] ] ( -width / 2, -height / 2 ) frame
 
 
-renderIconHelp : Vec2 -> Texture -> Renderable
-renderIconHelp position frame =
-    let
-        { width, height } =
-            Texture.dimensions frame
 
-        t =
-            Settings.translate (position.x + width / 2) (position.y + height / 2)
-
-        s =
-            Settings.scale 1 1
-    in
-    Canvas.texture [ Settings.transform [ t, s ] ] ( -width / 2, -height / 2 ) frame
+-- renderIconHelp : Vec2 -> Texture -> Renderable
+-- renderIconHelp position frame =
+--     let
+--         { width, height } =
+--             Texture.dimensions frame
+--         t =
+--             Settings.translate (position.x + width / 2) (position.y + height / 2)
+--         s =
+--             Settings.scale 1 1
+--     in
+--     Canvas.texture [ Settings.transform [ t, s ] ] ( -width / 2, -height / 2 ) frame
 
 
 frameAt : Int -> ( Frame, List Frame ) -> Frame

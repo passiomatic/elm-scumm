@@ -1087,16 +1087,16 @@ verbsView current =
         Verb.verbs
 
 
-inventoryView actors =
-    List.map
-        (\a ->
-            H.button
-                [ A.type_ "button"
-                , Mouse.onClick (\_ -> InventoryClicked a.id)
-                ]
-                []
-        )
-        actors
+-- inventoryView actors =
+--     List.map
+--         (\a ->
+--             H.button
+--                 [ A.type_ "button"
+--                 , Mouse.onClick (\_ -> InventoryClicked a.id)
+--                 ]
+--                 []
+--         )
+--         actors
 
 
 subscriptions : Model -> Sub Msg

@@ -124,6 +124,7 @@ type Msg
     | InspectorDownloadClicked
     | InspectorAddClicked ActorId
     | InspectorUpdateActorString (String -> Actor -> Actor) ActorId String
+    | InspectorUpdateVect2 (Vec2 -> Actor -> Actor) ActorId Vec2
     | AnimationFrame Posix
     | TextureLoaded String (Maybe Texture)
     | MouseClicked Event
@@ -156,6 +157,15 @@ update msg model =
 editingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
 editingUpdate msg model =
     case msg of
+        InspectorUpdateVect2 setter actorId newValue ->
+            let
+                newActors =
+                    updateActor actorId
+                        (setter newValue)
+                        model.actors
+            in
+            ( { model | actors = newActors }, Cmd.none )
+
         InspectorUpdateActorString setter actorId newValue ->
             let
                 newActors =
@@ -745,8 +755,9 @@ makeConfig toggle =
     { toggle = InspectorTogglerClicked toggle
     , download = InspectorDownloadClicked
     , add = InspectorAddClicked
+    , updateString = InspectorUpdateActorString
 
-    -- , updateName = InspectorUpdateActorString Actor.setName
+    -- , updateVec2 = InspectorUpdateVect2
     }
 
 

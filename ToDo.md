@@ -8,7 +8,7 @@
 * Is Actor.zOrder really needed? 
 * Do not "walk to" if actor is already close to use position - Check if we really need this test
 * Rename ActorSetDirection into something more specific: ActorSetIdleDirection ? 
-* Trigger Actor.defaultVerb with inventory items too
+* Trigger Actor.defaultVerb with inventory items too - Perhaps post-pone this when we render inventory in canvas 
 * Get rid of Actor.make
 * When you open a door script should open "the other door" too -> Perhaps makes sense to update the door actor in ChangeRoom
 * Move editor functions into Editor.elm
@@ -18,3 +18,4 @@
 * Consider to add `Model.hoveredActor: Actor` and to "cache" it 
 ~ Finaly impl. "Use X with Y..." scenario
 X What if the inventory is a Room.overlay???
+* Prepend actor name before balloon text if actor != hero

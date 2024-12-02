@@ -26,8 +26,9 @@ type alias Config msg =
     { toggle : msg
     , download : msg
     , add : ActorId -> msg
-
-    -- , updateName :  (String -> Actor -> Actor) -> ActorId -> String -> msg
+    , updateString : (String -> Actor -> Actor) -> ActorId -> String -> msg
+    --, updateVec2 : (Vec2 -> Actor -> Actor) -> ActorId -> String -> msg
+    --, updateDirection : (Direction -> Actor -> Actor) -> ActorId -> String -> msg
     }
 
 
@@ -276,9 +277,7 @@ editActorView actor rooms config =
                     ]
               , H.tr []
                     [ H.th [] [ H.label [ A.for "name" ] [ H.text "Name" ] ]
-
-                    --, H.td [] [ H.input [ A.id "name", A.size 20, A.value actor.name, E.onInput (config.updateName actor.id)  ] [] ]
-                    , H.td [] [ H.input [ A.id "name", A.size 20, A.value actor.name ] [] ]
+                    , H.td [] [ H.input [ A.id "name", A.size 20, A.value actor.name, E.onInput (config.updateString Actor.setName actor.id) ] [] ]
                     ]
               , H.tr []
                     [ H.th [ A.colspan 2, A.class "text-gray" ] [ H.text "Graphics" ]
@@ -316,9 +315,7 @@ editActorView actor rooms config =
                     ]
               , H.tr []
                     [ H.th [] [ H.label [ A.for "description" ] [ H.text "Description" ] ]
-
-                    --, H.td [] [ H.input [ A.id "name", A.size 20, A.value actor.name, E.onInput (config.updateString actor.id (Actor.setDescription))  ] [] ]
-                    , H.td [] [ H.input [ A.id "description", A.size 20, A.value actor.description ] [] ]
+                    , H.td [] [ H.input [ A.id "description", A.size 20, A.value actor.description, E.onInput (config.updateString Actor.setDescription actor.id) ] [] ]
                     ]
               , H.tr []
                     [ H.th [] [ H.label [ A.for "default-verb" ] [ H.text "Default Verb" ] ]

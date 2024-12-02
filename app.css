@@ -395,6 +395,13 @@ body {
     background-size: 12px 12px;
 }
 
+.form .group {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: .5rem;
+}
+
 /* Picker */
 
 .picker {

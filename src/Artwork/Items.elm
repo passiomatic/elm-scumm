@@ -15,19 +15,11 @@ url =
 
 
 bearSprites =
-    Zipper.singleton ( 0, Still Frames.itemsBear East )
-
-
-bearIcon =
-    Zipper.singleton ( iconSpriteIndex, Still Frames.itemsBearIcon East )
+    Zipper.fromCons ( 0, Still Frames.itemsBear East ) [ ( iconSpriteIndex, Still Frames.itemsBearIcon East ) ]
 
 
 noteSprites =
-    Zipper.singleton ( 0, Still Frames.itemsNote East )
-
-
-noteIcon =
-    Zipper.singleton ( iconSpriteIndex, Still Frames.itemsNoteIcon East )
+    Zipper.fromCons ( 0, Still Frames.itemsNote East ) [ ( iconSpriteIndex, Still Frames.itemsNoteIcon East ) ]
 
 
 clockSprite =

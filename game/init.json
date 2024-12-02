@@ -146,8 +146,8 @@
       "id": "Note",
       "name": "Note",
       "position": {
-        "x": 90,
-        "y": 100
+        "x": 176,
+        "y": 74
       },
       "pivot": {
         "x": 16,
@@ -169,8 +169,8 @@
         "height": 20
       },
       "usePosition": {
-        "x": 90,
-        "y": 100
+        "x": 176,
+        "y": 80
       },
       "useDirection": "South",
       "visible": true,

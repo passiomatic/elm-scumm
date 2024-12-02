@@ -26,7 +26,7 @@ padding =
 
 
 margin =
-    6
+    4
 
 
 gap =

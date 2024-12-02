@@ -35,6 +35,7 @@ import Viewport exposing (Viewport)
 import World
 
 
+
 -- gameFontFamily =
 --     "Invasion, system-ui, sans-serif"
 
@@ -69,6 +70,7 @@ type alias PlayingModel =
     , inspector : InspectorModel
     , pressedKeys : List Key
     , sceneScaling : Float
+    , hud : Rect
     }
 
 
@@ -115,6 +117,7 @@ initPlaying =
     , inspector = Inspector.initModel
     , pressedKeys = []
     , sceneScaling = 4
+    , hud = Hud.init canvasWidth canvasHeight
     }
 
 
@@ -365,18 +368,22 @@ playingUpdate msg model =
                 room =
                     Zipper.current model.rooms
 
-                actors =
-                    roomActors (Just room.id) model.actors
-
                 roomPoint =
                     toRoomPoint event.offsetPos model.viewport
+
+                foundActors =
+                    -- Rough check with HUD geometry first
+                    if Geometry.isPointInside roomPoint model.hud then
+                        roomActors (Just Room.inventoryId) model.actors
+                    else    
+                        roomActors (Just room.id) model.actors                    
             in
-            case Actor.findAt roomPoint actors of
+            case Actor.findAt roomPoint foundActors of
                 target :: _ ->
                     -- Found an actor under the cursor
                     ( { model
                         | verbLine = Verb.line model.currentVerb model.actors ++ " " ++ target.name
-                      }
+                        }
                     , Cmd.none
                     )
 
@@ -390,15 +397,17 @@ playingUpdate msg model =
                 room =
                     Zipper.current model.rooms
 
-                actors =
-                    roomActors (Just room.id) model.actors
-
                 roomPoint =
                     toRoomPoint event.offsetPos model.viewport
 
-                -- Debug.log "room point" <| toRoomPoint (Debug.log "mouse point" event.offsetPos) model.viewport
-            in
-            case Actor.findAt roomPoint actors of
+                foundActors =
+                    -- Rough check with HUD geometry first
+                    if Geometry.isPointInside roomPoint model.hud then
+                        roomActors (Just Room.inventoryId) model.actors
+                    else    
+                        roomActors (Just room.id) model.actors
+            in                    
+            case Actor.findAt roomPoint foundActors of
                 target :: _ ->
                     -- Found a clicked actor
                     let
@@ -415,7 +424,7 @@ playingUpdate msg model =
                     ( { model
                         | pendingChanges = changes
                         , inspector = Inspector.logScript ("Actor." ++ Verb.name verb) changes model.inspector
-                      }
+                    }
                     , Cmd.none
                     )
 
@@ -429,7 +438,7 @@ playingUpdate msg model =
                     --
                     ( { model
                         | pendingChanges = changes
-                      }
+                    }
                     , Cmd.none
                     )
 
@@ -767,8 +776,6 @@ view model =
                 ]
 
 
-
-
 makeConfig : Bool -> Config Msg
 makeConfig toggle =
     { toggle = InspectorTogglerClicked toggle
@@ -920,6 +927,7 @@ renderActors time actors textures =
         |> Canvas.group []
 
 
+
 -- renderBalloon : Balloon -> Renderable
 -- renderBalloon balloon =
 --     case balloon of
@@ -928,24 +936,20 @@ renderActors time actors textures =
 --                 [ -- Fake shadow
 --                   Canvas.text
 --                     [ Text.font { size = 6, family = gameFontFamily }
-
 --                     -- , Text.align Text.Center
 --                     , Settings.fill Color.black
 --                     ]
 --                     (Vector2.add position (vec2 0.5 0.5) |> Vector2.toPoint)
 --                     text
-
 --                 -- Actual text
 --                 , Canvas.text
 --                     [ Text.font { size = 6, family = gameFontFamily }
-
 --                     -- , Text.align Text.Center
 --                     , Settings.fill color
 --                     ]
 --                     (Vector2.toPoint position)
 --                     text
 --                 ]
-
 --         Silent ->
 --             -- @@TODO Avoid this call
 --             Canvas.text
@@ -1062,6 +1066,7 @@ hudView model =
             [ A.class "hud"
             ]
             [ H.div [ A.class "hud__verbs" ] (verbsView model.currentVerb)
+
             -- , H.div [ A.class "hud__inventory" ] (inventoryView items)
             ]
         ]

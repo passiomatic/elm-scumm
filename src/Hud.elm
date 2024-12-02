@@ -1,7 +1,8 @@
-module Hud exposing (render)
+module Hud exposing (init, render)
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
+import Artwork.Items as Items
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
 import Canvas.Settings.Text as Text
@@ -10,11 +11,10 @@ import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Game exposing (Actor, ActorId, Room, RoomId, WorldChange)
+import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Sprite
 import Time exposing (Posix)
-import Artwork.Items as Items
-
 
 
 iconSize =
@@ -32,8 +32,13 @@ margin =
 gap =
     4
 
-backgroundColor = 
+
+backgroundColor =
     Color.rgba 0 0 0 0.6
+
+
+init w h =
+    Rect (vec2 margin (h - margin - padding * 2 - iconSize)) (w - margin * 2) (padding * 2 + iconSize)
 
 
 render : Float -> Float -> List Actor -> Dict String Texture -> Renderable
@@ -46,7 +51,7 @@ render w h items textures =
                 (\index a ->
                     let
                         x =
-                            margin + padding + toFloat index * iconSize
+                            margin + padding + toFloat index * (iconSize + gap)
 
                         y =
                             h - margin - padding - iconSize

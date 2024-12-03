@@ -191,6 +191,10 @@ main{
     margin: 0 0 0 0;
 }
 
+.inspector section:last-child {
+    border-bottom: 0;
+}
+
 .inspector h2 {
     font-size: var(--size-small);
     text-transform: uppercase;

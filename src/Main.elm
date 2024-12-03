@@ -536,8 +536,14 @@ applyChangesHelp dt changes model =
                         -- WorldChange exhausted, pop it from list and continue
                         applyChangesHelp dt rest { model | balloon = Silent }
 
-                ActorPickUp id ->
-                    applyChangesHelp dt rest (doPickUp id model)
+                ActorPickUp itemId ->                
+                    let
+                        newActors =
+                            updateActor itemId
+                                (Actor.setRoom Room.inventoryId)
+                                model.actors
+                    in
+                    applyChangesHelp dt rest { model | actors = newActors } 
 
                 StartActorWalkTo id target ->
                     let
@@ -740,18 +746,18 @@ updateActor actorId fn actors =
         actors
 
 
-doPickUp : ActorId -> PlayingModel -> PlayingModel
-doPickUp targetId model =
-    let
-        -- TODO Use updateActor
-        newActors =
-            Dict.update targetId
-                (\maybeActor -> Maybe.map (\actor -> Actor.setRoom Room.inventoryId actor) maybeActor)
-                model.actors
-    in
-    { model
-        | actors = newActors
-    }
+-- doPickUp : ActorId -> PlayingModel -> PlayingModel
+-- doPickUp targetId model =
+--     let
+--         -- TODO Use updateActor
+--         newActors =
+--             Dict.update targetId
+--                 (\maybeActor -> Maybe.map (\actor -> Actor.setRoom Room.inventoryId actor) maybeActor)
+--                 model.actors
+--     in
+--     { model
+--         | actors = newActors
+--     }
 
 
 toRoomPoint point viewport =

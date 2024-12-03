@@ -18,4 +18,5 @@
 * Prepend actor name before balloon text if actor != hero
 * Add Actor.icon: Maybe Frame and drop iconIndex
 * Rename Game.elm in Engine.elm
+* When editing move actors by Int values
 √ Set new position for inventory items on pick up

@@ -146,11 +146,12 @@ body {
     padding: 2rem;
 }
 
-/* main{
+main{
     display: flex;
     justify-content: center;
     align-items: center;
-} */
+    height: 100%;
+}
 
 .inspector {
     position: absolute;

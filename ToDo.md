@@ -19,3 +19,5 @@
 ~ Finaly impl. "Use X with Y..." scenario
 X What if the inventory is a Room.overlay???
 * Prepend actor name before balloon text if actor != hero
+* Set new position for inventory items on pick up
+* Add Actor.icon: Maybe Frame and drop iconIndex

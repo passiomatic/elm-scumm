@@ -137,7 +137,7 @@ type Msg
     | MouseButtonDown Event
     | MouseButtonUp Event
     | KeyMsg Keyboard.Msg
-    -- | InventoryClicked ActorId
+      -- | InventoryClicked ActorId
     | SaveDataReceived (Result Http.Error SaveGame)
 
 
@@ -374,7 +374,7 @@ playingUpdate msg model =
                 foundActors =
                     -- Rough check with HUD geometry first
                     if Geometry.isPointInside roomPoint model.hud then
-                        roomActors (Just Room.inventoryId) model.actors
+                        inventory model.actors
 
                     else
                         roomActors (Just room.id) model.actors
@@ -401,13 +401,13 @@ playingUpdate msg model =
                 roomPoint =
                     toRoomPoint event.offsetPos model.viewport
 
-                (inInventory, foundActors) =
+                ( inInventory, foundActors ) =
                     -- Rough check with HUD geometry first
                     if Geometry.isPointInside roomPoint model.hud then
-                        (True, roomActors (Just Room.inventoryId) model.actors)
+                        ( True, roomActors (Just Room.inventoryId) model.actors )
 
                     else
-                        (False, roomActors (Just room.id) model.actors)
+                        ( False, roomActors (Just room.id) model.actors )
             in
             case Actor.findAt roomPoint foundActors of
                 target :: _ ->
@@ -432,14 +432,15 @@ playingUpdate msg model =
                         ( { model
                             | currentVerb = newVerb
                             , verbLine = Verb.line newVerb model.actors
-                        }
+                          }
                         , Cmd.none
                         )
+
                     else
                         ( { model
                             | pendingChanges = changes
                             , inspector = Inspector.logScript ("Actor." ++ Verb.name verb) changes model.inspector
-                        }
+                          }
                         , Cmd.none
                         )
 
@@ -472,7 +473,6 @@ playingUpdate msg model =
         --                   }
         --                 , Cmd.none
         --                 )
-
         --             else
         --                 let
         --                     changes =
@@ -484,12 +484,10 @@ playingUpdate msg model =
         --                   }
         --                 , Cmd.none
         --                 )
-
         --         Nothing ->
         --             ( model
         --             , Cmd.none
         --             )
-
         VerbClicked newVerb ->
             ( { model
                 | currentVerb = newVerb
@@ -555,7 +553,21 @@ applyChangesHelp dt changes model =
                     let
                         newActors =
                             updateActor itemId
-                                (Actor.setRoom Room.inventoryId)
+                                (\a ->
+                                    let
+                                        itemsCount =
+                                            inventory model.actors
+                                                |> List.length
+
+                                        newPosition =
+                                            Hud.nextItemPosition model.hud itemsCount
+                                    in
+                                    -- Set actor position so we mantain insert order 
+                                    --   and we can keep clicking on it on inventory too
+                                    a
+                                        |> Actor.setRoom Room.inventoryId
+                                        |> Actor.setPosition newPosition
+                                )
                                 model.actors
                     in
                     applyChangesHelp dt rest { model | actors = newActors }
@@ -916,7 +928,7 @@ sceneView model =
                 [ Advanced.transform [ Advanced.scale sceneScaling sceneScaling ]
                 , Advanced.imageSmoothing False
                 ]
-                [ Hud.render canvasWidth canvasHeight items model.textures ]
+                [ Hud.render model.hud items model.textures ]
             ]
         , renderBalloon model.balloon
         ]
@@ -930,6 +942,11 @@ roomActors maybeId actors =
         )
         actors
         |> Dict.values
+
+
+inventory : Dict ActorId Actor -> List Actor
+inventory actors =
+    roomActors (Just Room.inventoryId) actors
 
 
 {-| Sort actors using pivot Y position leveraging the painter algo.

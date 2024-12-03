@@ -38,8 +38,8 @@
       "id": "Bear",
       "name": "Matt the bear",
       "position": {
-        "x": 9,
-        "y": 99
+        "x": 7,
+        "y": 102
       },
       "pivot": {
         "x": 13.5,
@@ -61,8 +61,8 @@
         "height": 20
       },
       "usePosition": {
-        "x": 50,
-        "y": 100
+        "x": 7,
+        "y": 102
       },
       "useDirection": "South",
       "visible": true,

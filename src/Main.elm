@@ -375,15 +375,16 @@ playingUpdate msg model =
                     -- Rough check with HUD geometry first
                     if Geometry.isPointInside roomPoint model.hud then
                         roomActors (Just Room.inventoryId) model.actors
-                    else    
-                        roomActors (Just room.id) model.actors                    
+
+                    else
+                        roomActors (Just room.id) model.actors
             in
             case Actor.findAt roomPoint foundActors of
                 target :: _ ->
                     -- Found an actor under the cursor
                     ( { model
                         | verbLine = Verb.line model.currentVerb model.actors ++ " " ++ target.name
-                        }
+                      }
                     , Cmd.none
                     )
 
@@ -404,9 +405,10 @@ playingUpdate msg model =
                     -- Rough check with HUD geometry first
                     if Geometry.isPointInside roomPoint model.hud then
                         roomActors (Just Room.inventoryId) model.actors
-                    else    
+
+                    else
                         roomActors (Just room.id) model.actors
-            in                    
+            in
             case Actor.findAt roomPoint foundActors of
                 target :: _ ->
                     -- Found a clicked actor
@@ -424,7 +426,7 @@ playingUpdate msg model =
                     ( { model
                         | pendingChanges = changes
                         , inspector = Inspector.logScript ("Actor." ++ Verb.name verb) changes model.inspector
-                    }
+                      }
                     , Cmd.none
                     )
 
@@ -438,7 +440,7 @@ playingUpdate msg model =
                     --
                     ( { model
                         | pendingChanges = changes
-                    }
+                      }
                     , Cmd.none
                     )
 
@@ -536,14 +538,14 @@ applyChangesHelp dt changes model =
                         -- WorldChange exhausted, pop it from list and continue
                         applyChangesHelp dt rest { model | balloon = Silent }
 
-                ActorPickUp itemId ->                
+                ActorPickUp itemId ->
                     let
                         newActors =
                             updateActor itemId
                                 (Actor.setRoom Room.inventoryId)
                                 model.actors
                     in
-                    applyChangesHelp dt rest { model | actors = newActors } 
+                    applyChangesHelp dt rest { model | actors = newActors }
 
                 StartActorWalkTo id target ->
                     let
@@ -746,6 +748,7 @@ updateActor actorId fn actors =
         actors
 
 
+
 -- doPickUp : ActorId -> PlayingModel -> PlayingModel
 -- doPickUp targetId model =
 --     let
@@ -887,7 +890,6 @@ sceneView model =
                 ]
                 (Room.render room model.textures
                     :: renderActors model.lastFrameTime actors model.textures
-                    :: Hud.render canvasWidth canvasHeight items model.textures
                     :: (if model.debug && model.editing then
                             [ renderGeometry actors model.inspector.currentActorId
                             ]
@@ -896,6 +898,12 @@ sceneView model =
                             []
                        )
                 )
+            , Canvas.group
+                -- Do not move HUD with viewport
+                [ Advanced.transform [ Advanced.scale sceneScaling sceneScaling ]
+                , Advanced.imageSmoothing False
+                ]
+                [ Hud.render canvasWidth canvasHeight items model.textures ]
             ]
         , renderBalloon model.balloon
         ]
@@ -1091,6 +1099,7 @@ verbsView current =
                 [ H.text (Verb.name tagger) ]
         )
         Verb.verbs
+
 
 
 -- inventoryView actors =

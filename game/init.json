@@ -39,7 +39,7 @@
       "name": "Matt the bear",
       "position": {
         "x": 7,
-        "y": 102
+        "y": 154
       },
       "pivot": {
         "x": 13.5,
@@ -75,7 +75,7 @@
       "name": "First door",
       "position": {
         "x": 132,
-        "y": 5
+        "y": 31
       },
       "pivot": {
         "x": 0,
@@ -98,7 +98,7 @@
       },
       "usePosition": {
         "x": 152,
-        "y": 84
+        "y": 112
       },
       "useDirection": "North",
       "visible": true,
@@ -111,7 +111,7 @@
       "name": "Second door",
       "position": {
         "x": 132,
-        "y": 5
+        "y": 31
       },
       "pivot": {
         "x": 0,
@@ -134,7 +134,7 @@
       },
       "usePosition": {
         "x": 152,
-        "y": 84
+        "y": 112
       },
       "useDirection": "North",
       "visible": true,
@@ -147,7 +147,7 @@
       "name": "Note",
       "position": {
         "x": 176,
-        "y": 74
+        "y": 108
       },
       "pivot": {
         "x": 16,
@@ -170,7 +170,7 @@
       },
       "usePosition": {
         "x": 176,
-        "y": 80
+        "y": 110
       },
       "useDirection": "South",
       "visible": true,
@@ -183,7 +183,7 @@
       "name": "Wall clock",
       "position": {
         "x": 90,
-        "y": 8
+        "y": 26
       },
       "pivot": {
         "x": 0,
@@ -204,7 +204,7 @@
       },
       "usePosition": {
         "x": 98,
-        "y": 93
+        "y": 113
       },
       "useDirection": "North",
       "visible": true,

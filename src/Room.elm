@@ -21,7 +21,7 @@ inventoryId =
 
 roomHeight : Float
 roomHeight =
-    128
+    180
 
 
 make : RoomId -> Room
@@ -55,7 +55,7 @@ render room textures =
         Just texture ->
             Canvas.group []
                 [ Canvas.texture [] ( 0, 0 ) texture
-                , renderLabel room.id
+                -- , renderLabel room.id
                 ]
 
         Nothing ->

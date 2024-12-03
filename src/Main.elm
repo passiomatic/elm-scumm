@@ -42,13 +42,12 @@ import World
 
 canvasWidth : number
 canvasWidth =
-    -- 16:9 ratio
-    228
+    260
 
 
 canvasHeight : number
 canvasHeight =
-    128
+    180
 
 
 sceneScaling =

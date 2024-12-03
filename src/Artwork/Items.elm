@@ -18,8 +18,16 @@ bearSprites =
     Zipper.fromCons ( 0, Still Frames.itemsBear East ) [ ( iconSpriteIndex, Still Frames.itemsBearIcon East ) ]
 
 
+bearIcon =
+    Frames.itemsBearIcon
+
+
 noteSprites =
     Zipper.fromCons ( 0, Still Frames.itemsNote East ) [ ( iconSpriteIndex, Still Frames.itemsNoteIcon East ) ]
+
+
+noteIcon =
+    Frames.itemsNoteIcon
 
 
 clockSprite =

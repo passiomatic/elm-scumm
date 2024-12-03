@@ -48,6 +48,7 @@ heroDef =
     { id = Actor.heroId
     , atlasUrl = Hero.url
     , sprites = Hero.heroSprites
+    , icon = Nothing
     , script = Api.emptyScript
     }
 

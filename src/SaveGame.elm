@@ -96,6 +96,7 @@ toActor id state def =
     , roomId = state.roomId
     , atlasUrl = def.atlasUrl
     , sprites = def.sprites
+    , icon = def.icon
     , scripts = def.script
     }
 

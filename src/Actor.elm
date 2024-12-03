@@ -208,6 +208,7 @@ make id name =
     , roomId = Nothing
     , atlasUrl = Sprite.defaultAtlas
     , sprites = Sprite.default
+    , icon = Nothing
     , scripts = defaultScripts
     }
 
@@ -237,6 +238,7 @@ fromDef def =
     , roomId = Nothing
     , atlasUrl = def.atlasUrl
     , sprites = def.sprites
+    , icon = def.icon
     , scripts = def.script
     }
 

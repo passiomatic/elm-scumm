@@ -11,6 +11,7 @@ bearDef =
     { id = "Bear"
     , atlasUrl = Items.url
     , sprites = Items.bearSprites
+    , icon = Nothing
     , script =
         itemScript
             |> onUse (\_ _ -> [ heroSay "I'd better not to touch it." ])
@@ -21,6 +22,7 @@ noteDef =
     { id = "Note"
     , atlasUrl = Items.url
     , sprites = Items.noteSprites
+    , icon = Nothing    
     , script = itemScript
     }
 
@@ -29,6 +31,7 @@ doorDef =
     { id = "Door"
     , atlasUrl = Items.url
     , sprites = Items.doorSprites
+    , icon = Nothing    
     , script = doorScript
     }
 
@@ -37,6 +40,7 @@ wallClockDef =
     { id = "WallClock"
     , atlasUrl = Items.url
     , sprites = Items.clockSprite
+    , icon = Nothing    
     , script = itemScript
     }
 
@@ -45,6 +49,7 @@ door2Def =
     { id = "Door2"
     , atlasUrl = Items.url
     , sprites = Items.doorSprites
+    , icon = Nothing    
     , script = doorScript
     }
 
@@ -52,6 +57,7 @@ door3Def =
     { id = "Door3"
     , atlasUrl = Items.url
     , sprites = Items.doorSprites
+    , icon = Nothing    
     , script = doorScript
     }
 

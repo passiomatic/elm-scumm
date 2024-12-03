@@ -25,7 +25,7 @@ import Direction exposing (Direction(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Set exposing (Set)
-import Sprite exposing (Sprite(..))
+import Sprite exposing (Sprite(..), Frame)
 
 
 
@@ -58,6 +58,7 @@ type alias Actor =
     , roomId : Maybe RoomId
     , atlasUrl : String
     , sprites : Zipper ( Int, Sprite )
+    , icon: Maybe Frame
     , scripts : Script
     }
 
@@ -88,6 +89,7 @@ type alias ActorDef =
     { id : ActorId
     , atlasUrl : String
     , sprites : Zipper ( Int, Sprite )
+    , icon: Maybe Frame
     , script : Script
     }
 

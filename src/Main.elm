@@ -137,7 +137,7 @@ type Msg
     | MouseButtonDown Event
     | MouseButtonUp Event
     | KeyMsg Keyboard.Msg
-    | InventoryClicked ActorId
+    -- | InventoryClicked ActorId
     | SaveDataReceived (Result Http.Error SaveGame)
 
 
@@ -401,13 +401,13 @@ playingUpdate msg model =
                 roomPoint =
                     toRoomPoint event.offsetPos model.viewport
 
-                foundActors =
+                (inInventory, foundActors) =
                     -- Rough check with HUD geometry first
                     if Geometry.isPointInside roomPoint model.hud then
-                        roomActors (Just Room.inventoryId) model.actors
+                        (True, roomActors (Just Room.inventoryId) model.actors)
 
                     else
-                        roomActors (Just room.id) model.actors
+                        (False, roomActors (Just room.id) model.actors)
             in
             case Actor.findAt roomPoint foundActors of
                 target :: _ ->
@@ -423,12 +423,25 @@ playingUpdate msg model =
                         changes =
                             Actor.runScript verb target model
                     in
-                    ( { model
-                        | pendingChanges = changes
-                        , inspector = Inspector.logScript ("Actor." ++ Verb.name verb) changes model.inspector
-                      }
-                    , Cmd.none
-                    )
+                    if inInventory && verb == Use then
+                        -- Trigger Use X with...
+                        let
+                            newVerb =
+                                UseWith target.id
+                        in
+                        ( { model
+                            | currentVerb = newVerb
+                            , verbLine = Verb.line newVerb model.actors
+                        }
+                        , Cmd.none
+                        )
+                    else
+                        ( { model
+                            | pendingChanges = changes
+                            , inspector = Inspector.logScript ("Actor." ++ Verb.name verb) changes model.inspector
+                        }
+                        , Cmd.none
+                        )
 
                 [] ->
                     -- Clicked on room instead
@@ -444,38 +457,38 @@ playingUpdate msg model =
                     , Cmd.none
                     )
 
-        InventoryClicked actorId ->
-            case Actor.get actorId model.actors of
-                Just actor ->
-                    if model.currentVerb == Use then
-                        -- Trigger Use X with...
-                        let
-                            newVerb =
-                                UseWith actorId
-                        in
-                        ( { model
-                            | currentVerb = newVerb
-                            , verbLine = Verb.line newVerb model.actors
-                          }
-                        , Cmd.none
-                        )
+        -- InventoryClicked actorId ->
+        --     case Actor.get actorId model.actors of
+        --         Just actor ->
+        --             if model.currentVerb == Use then
+        --                 -- Trigger Use X with...
+        --                 let
+        --                     newVerb =
+        --                         UseWith actorId
+        --                 in
+        --                 ( { model
+        --                     | currentVerb = newVerb
+        --                     , verbLine = Verb.line newVerb model.actors
+        --                   }
+        --                 , Cmd.none
+        --                 )
 
-                    else
-                        let
-                            changes =
-                                Actor.runScript model.currentVerb actor model
-                        in
-                        ( { model
-                            | pendingChanges = changes
-                            , inspector = Inspector.logScript ("Actor." ++ Verb.name model.currentVerb) changes model.inspector
-                          }
-                        , Cmd.none
-                        )
+        --             else
+        --                 let
+        --                     changes =
+        --                         Actor.runScript model.currentVerb actor model
+        --                 in
+        --                 ( { model
+        --                     | pendingChanges = changes
+        --                     , inspector = Inspector.logScript ("Actor." ++ Verb.name model.currentVerb) changes model.inspector
+        --                   }
+        --                 , Cmd.none
+        --                 )
 
-                Nothing ->
-                    ( model
-                    , Cmd.none
-                    )
+        --         Nothing ->
+        --             ( model
+        --             , Cmd.none
+        --             )
 
         VerbClicked newVerb ->
             ( { model

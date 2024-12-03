@@ -1,4 +1,6 @@
-## Programming tasks TO-DO 
+# Programming tasks TO-DO 
+
+## Engine
 
 * 🐞 BUG: Moving while baloon is shown. This more generally wipes pending changes
 * 🐞 BUG: Take current viewport offset into account when rendering Balloon
@@ -10,7 +12,6 @@
 * Rename ActorSetDirection into something more specific: ActorSetIdleDirection ? 
 * Get rid of Actor.make
 * When you open a door script should open "the other door" too -> Perhaps makes sense to update the door actor in ChangeRoom
-* Move editor functions into Editor.elm
 * Move sceneScaling into Model.sceneScaling
 * Remove URL duplicates in World.actorTextures since the browser requires them multiple times!
 * Use Room.overlay: Bool to manage temp. room management? 
@@ -18,5 +19,8 @@
 * Prepend actor name before balloon text if actor != hero
 * Add Actor.icon: Maybe Frame and drop iconIndex
 * Rename Game.elm in Engine.elm
+
+## Editor 
+
+* Move editor functions into Editor.elm
 * When editing move actors by Int values
-√ Set new position for inventory items on pick up

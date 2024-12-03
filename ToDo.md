@@ -16,9 +16,5 @@
 * Use Room.overlay: Bool to manage temp. room management? 
 * Consider to add `Model.hoveredActor: Actor` and to "cache" it 
 * Prepend actor name before balloon text if actor != hero
-* Set new position for inventory items on pick up
 * Add Actor.icon: Maybe Frame and drop iconIndex
-√ Finaly impl. "Use X with Y..." scenario
-X What if the inventory is a Room.overlay???
-√ Trigger Actor.defaultVerb with inventory items too - Perhaps post-pone this when we render inventory in canvas 
-√ Avoid to click on hero or set an emptyHitBox? (see below)
+√ Set new position for inventory items on pick up

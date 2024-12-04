@@ -13,22 +13,12 @@ OUTPUT_DIR = Path('./src')
 
 WALK_AREA_OBJECT = "walk"
 
-def parse_tiled_objects(filename):
-    objects = []
-    w = h = 0
-    with open(filename) as infile:
-        data = json.load(infile)
-        objects = tiled.get_object_layers(data)
-        w = data['tilewidth'] * data['width']
-        h = data['tileheight'] * data['height']
-    return objects, w, h
-
 ROOMS = [
     "TestRoom",
     "TestRoom2",
 ]
 
-if __name__ == "__main__":
+def main():
     walk_areas = {}
 
     for room in ROOMS:
@@ -54,3 +44,19 @@ if __name__ == "__main__":
     with open(output_path, 'w', encoding='utf-8') as f:
         f.write(source)
         print(f"Written {len(walk_areas)} room walk area(s) into {output_path} file.")
+
+
+def parse_tiled_objects(filename):
+    objects = []
+    w = h = 0
+    with open(filename) as infile:
+        data = json.load(infile)
+        objects = tiled.get_object_layers(data)
+        w = data['tilewidth'] * data['width']
+        h = data['tileheight'] * data['height']
+    return objects, w, h
+
+
+if __name__ == "__main__":
+    # TODO: Add glob patters here to load up rooms files from CLI
+    main()

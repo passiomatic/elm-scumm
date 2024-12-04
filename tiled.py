@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
-import os
-import json
 from functools import partial
-from optparse import OptionParser, make_option
-import math
-import re
+# from optparse import OptionParser, make_option
 
 # Tiled render order
 RIGHT_DOWN, RIGHT_UP, LEFT_DOWN, LEFT_UP = "right-down", "right-up", "left-down", "left-up"

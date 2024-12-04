@@ -6,15 +6,14 @@ import Artwork.Hero as Hero
 import Canvas.Texture as Texture exposing (Texture)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Game exposing (Actor, ActorDef, ActorId, Room, RoomId)
+import Game exposing (Actor, ActorDef, ActorId, Room, RoomId, WorldChange(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Room
-import Scripts.Api as Api
+import Scripts.Api as Api exposing (..)
 import Scripts.TestRoom as TestRoom
 import Sprite exposing (Sprite(..))
-import Scripts.Api exposing (..)
--- import Game exposing (WorldChange)
+
 
 
 -- TEXTURES
@@ -66,6 +65,8 @@ actors =
         |> List.map (\def -> ( def.id, def ))
         |> Dict.fromList
 
+
+
 -- ROOMS
 
 
@@ -79,12 +80,14 @@ testRoom2 =
         |> Room.setEnterScript (\_ -> [ wait 0.9, heroSay "Is anybody here?" ])
 
 
-
 rooms =
     Zipper.fromCons TestRoom.room [ testRoom2 ]
 
--- START
 
--- startScript: List WorldChange
--- startScript = 
---     [ ChangeRoom Actor.heroId "Door"]
+
+-- GAME START
+
+
+startupScript : List WorldChange
+startupScript =
+    [ ChangeRoom Actor.heroId "Door" ]

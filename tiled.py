@@ -6,19 +6,8 @@ from optparse import OptionParser, make_option
 import math
 import re
 
-BOILERPLATE = """
-module Levels exposing (..)
-
-import AltMath.Vector2 exposing (Vec2, vec2)
-import Entity exposing (EntityType(..), PlayerData)
-
-
-"""
-
 # Tiled render order
 RIGHT_DOWN, RIGHT_UP, LEFT_DOWN, LEFT_UP = "right-down", "right-up", "left-down", "left-up"
-
-RE_VECTOR = re.compile(r'(-?\d+);(-?\d+)')
 
 # Serializers for basic Elm types
 
@@ -79,12 +68,12 @@ class Vec2(object):
     def __init__(self, v):
         self.v = v
 
-    def serialize(self):
+    def serialize(self, _):
         x, y = self.v
         return 'vec2 %d %d' % (x, y)
 
     def __str__(self):
-        return self.serialize()
+        return self.serialize('')
 
 # The top serializer, this calls all the serializers above.
 #   Lists, records and tuple serializers can also call
@@ -111,7 +100,7 @@ def serialize_value(v):
     elif t in (Identity, Vec2):
         serializer = v.serialize
     else:
-        raise TypeError("Cannot find serializer for given type {t}")
+        raise TypeError(f"Cannot find serializer for given type {t}")
 
     return serializer(v)
 
@@ -128,7 +117,8 @@ def get_objects_layer(level, objects):
     order = level['renderorder']
 
     def get_object(object):
-        object_id = object['id']
+        # Try name or fallback to id
+        object_id = object['name'] or str(object['id'])
 
         # Check object type
         if "polyline" in object:
@@ -148,7 +138,7 @@ def get_objects_layer(level, objects):
                 start_point = point
 
             return points
-        
+
         elif "polygon" in object:    
             origin_x, origin_y = convert_point_position(
                 level_w, level_h, object['x'], object['y'])
@@ -166,7 +156,6 @@ def get_objects_layer(level, objects):
         elif "point" in object:            
             p = convert_point_position(
                 level_w, level_h, object['x'], object['y'])
-            # @@FIXME Always facing East for now
             return [{'x': p[0], 'y': p[1]}]
 
         # At last assume a rectangle object
@@ -183,94 +172,6 @@ def get_objects_layer(level, objects):
         all_objects.extend(get_object(object))
 
     return all_objects
-
-
-def serialize_objects_layer(level, objects):
-
-    # Convert size in pixels
-    level_w = level['width'] * level['tilewidth']
-    level_h = level['height'] * level['tileheight']
-    order = level['renderorder']
-
-    def convert_object(object):
-
-        # Check object type
-        if "polyline" in object:
-            origin_x, origin_y = convert_point_position(
-                level_w, level_h, object['x'], object['y'])
-            converter = partial(convert_polygon_position, origin_x, origin_y)
-
-            # Convert a polyline into a list of segments, e.g.:
-            #   A three point A-B-C polyline becomes two A-B and B-C segments
-
-            points = []
-            start_point = object['polyline'][0]
-            for point in object['polyline'][1:]:
-                p1 = Vec2(converter(start_point['x'], start_point['y']))
-                p2 = Vec2(converter(point['x'], point['y']))
-                vx = p2.v[0] - p1.v[0]
-                vy = p2.v[1] - p1.v[1]
-                # Rotate 90 ccw
-                rx = -vy
-                ry = vx
-                length = math.sqrt(rx * rx + ry * ry)
-                nx = rx / length
-                ny = ry / length
-                normal = Vec2((nx, ny))
-                points.append(serialize_record(
-                    {'p1': p1, 'p2': p2, 'normal': normal}))
-                start_point = point
-
-            return points
-
-        # A point is intended as spawn position for an entity
-
-        elif "point" in object:
-            name = object['name']
-            p = convert_point_position(
-                level_w, level_h, object['x'], object['y'])
-            # if name == "PLAYER":
-            #     type_ = Identity("Player (PlayerData 0)")
-            # else:
-            type_ = Identity(name)
-            # Always facing right
-            return [serialize_record({'x': Vec2(p), 'side':  Identity("1"), 'type_': type_})]
-
-        # At last assume a rectangle object
-
-        else:
-            origin_x, origin_y = convert_rect_position(
-                order, level_w, level_h, object['width'], object['height'], object['x'], object['y'])
-            w = object['width']
-            h = object['height']
-            # return [serialize_record({'startPosition': Vec2((origin_x, origin_y)), "width": int(w),  'height': int(h), 'offset': get_property(object, "offset", Vec2((0, 100))), 'period': get_property(object, "period", 5)})]
-            return [serialize_record({'top': origin_x, 'left': origin_y,  "width": int(w),  'height': int(h)})]
-
-    all_objects = []
-    for object in objects:
-        all_objects.extend(convert_object(object))
-
-    return serialize_list(all_objects)
-
-
-def serialize_level(name, level):
-
-    output = "%s = {\n" % name
-
-    object_layers = filter(is_visible, filter(
-        is_object_layer, level['layers']))
-    objects = [(layer['name'].lower(), serialize_objects_layer(
-        level, layer['objects'])) for layer in object_layers]
-
-    # List all object layers found
-    for index, (layer_name, layer_objects) in enumerate(objects):
-        output += "    %s%s = %s\n" % ("" if index ==
-                                       0 else ", ", layer_name, layer_objects)
-
-    output += "    }\n"
-
-    return output
-
 
 def get_object_layers(data):
     object_layers = filter(is_visible, filter(
@@ -294,11 +195,6 @@ def is_visible(layer):
     return layer['visible'] is True
 
 
-def serialize(name, level):
-    return (BOILERPLATE) +\
-        ("%s" % serialize_level(name, level))
-
-
 def convert_point_position(level_w, level_h, x, y):
     # Just flip Y axis
     return x, level_h - y
@@ -307,8 +203,6 @@ def convert_point_position(level_w, level_h, x, y):
 def convert_rect_position(order, _, level_h, w, h, x, y):
     """Convert from rect top left coordinates (used in right-down render order) to level "midpoint" coordinates"""
     if order == RIGHT_DOWN:
-        # Return midpoint x and midpoint Y with flipped axis
-        # return x + w / 2, level_h - y - h / 2
         return x, level_h - y
     else:
         raise ValueError("Unsupported rendering order " + order)
@@ -318,60 +212,3 @@ def convert_polygon_position(origin_x, origin_y, x, y):
     """Convert from relative polygon coordinates to level absolute coordinates"""
     # X and Y are relative to origin
     return origin_x + x, origin_y - y
-
-
-# def get_property(obj, name, default):
-#     """Look up for property name"""
-#     for index, prop in enumerate(obj["properties"]):
-#         if prop["name"] == name:
-#             try:
-#                 type_ = obj["properties"][index]["type"]
-#                 if type_ in ["int", "float"]:
-#                     # Return as-is
-#                     return obj["properties"][index]["value"]
-#                 else:
-#                     # Try to match a 2D vector first
-#                     s = obj["properties"][index]["value"]
-#                     match = RE_VECTOR.match(s)
-#                     if match:
-#                         v = (int(match.group(1)), int(match.group(2)))
-#                         return Vec2(v)
-#                     else:
-#                         return s
-#             except KeyError:
-#                 return default
-#     else:
-#         return default
-
-
-# Entry point
-
-USAGE = """%prog level.json output-dir
-
-Convert a Tiled JSON level into a Levels.elm module. Only object layers are included.
-"""
-
-
-def main():
-    parser = OptionParser(usage=USAGE)
-
-    _, args = parser.parse_args()
-    if len(args) != 2:
-        parser.error('not enough arguments given')
-
-    input_path, output_dir = args[0], args[1]
-    _, filename = os.path.split(input_path)
-
-    with open(input_path) as infile:
-        name, _ = os.path.splitext(filename)
-
-        data = json.load(infile)
-        level = serialize(name, data)
-
-        with open(os.path.join(output_dir, "Levels.elm"), "w") as outfile:
-            outfile.write(level)
-            print("Written " + name + " into " + output_dir)
-
-
-if __name__ == "__main__":
-    main()

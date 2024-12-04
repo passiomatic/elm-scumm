@@ -19,10 +19,9 @@ def parse_tiled_objects(filename):
     with open(filename) as infile:
         data = json.load(infile)
         objects = tiled.get_object_layers(data)
-        images = []
         w = data['tilewidth'] * data['width']
         h = data['tileheight'] * data['height']
-    return objects, images, w, h
+    return objects, w, h
 
 ROOMS = [
     "TestRoom",
@@ -34,7 +33,7 @@ if __name__ == "__main__":
 
     for room in ROOMS:
         try:
-            room_objects, _, w, h = parse_tiled_objects(
+            room_objects, w, h = parse_tiled_objects(
                 GAME_DIR.joinpath(f"{room}.tmj"))
         except IOError:
             print(f"WARNING: could not find Tiled file for {room} room, skipped")

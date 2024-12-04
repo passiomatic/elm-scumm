@@ -4,6 +4,7 @@ from functools import partial
 
 # Tiled render order
 RIGHT_DOWN, RIGHT_UP, LEFT_DOWN, LEFT_UP = "right-down", "right-up", "left-down", "left-up"
+FLIP_Y = False
 
 # Serializers for basic Elm types
 
@@ -191,15 +192,16 @@ def is_visible(layer):
     return layer['visible'] is True
 
 
-def convert_point_position(level_w, level_h, x, y):
+def convert_point_position(_, level_h, x, y):
     # Just flip Y axis
-    return x, level_h - y
+    return x, level_h - y if FLIP_Y else y 
+
 
 
 def convert_rect_position(order, _, level_h, w, h, x, y):
     """Convert from rect top left coordinates (used in right-down render order) to level "midpoint" coordinates"""
     if order == RIGHT_DOWN:
-        return x, level_h - y
+        return x, level_h - y if FLIP_Y else y 
     else:
         raise ValueError("Unsupported rendering order " + order)
 
@@ -207,4 +209,7 @@ def convert_rect_position(order, _, level_h, w, h, x, y):
 def convert_polygon_position(origin_x, origin_y, x, y):
     """Convert from relative polygon coordinates to level absolute coordinates"""
     # X and Y are relative to origin
-    return origin_x + x, origin_y - y
+    if FLIP_Y:
+        return origin_x + x, origin_y - y
+
+    return origin_x + x, origin_y + y

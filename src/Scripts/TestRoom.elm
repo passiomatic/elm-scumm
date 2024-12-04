@@ -5,6 +5,7 @@ import Game exposing (Script(..))
 import Room
 import Scripts.Api exposing (..)
 import Scripts.Shared exposing (..)
+import WalkAreas
 
 
 bearDef =
@@ -22,7 +23,7 @@ noteDef =
     { id = "Note"
     , atlasUrl = Items.url
     , sprites = Items.noteSprites
-    , icon = Nothing    
+    , icon = Nothing
     , script = itemScript
     }
 
@@ -31,7 +32,7 @@ doorDef =
     { id = "Door"
     , atlasUrl = Items.url
     , sprites = Items.doorSprites
-    , icon = Nothing    
+    , icon = Nothing
     , script = doorScript
     }
 
@@ -40,7 +41,7 @@ wallClockDef =
     { id = "WallClock"
     , atlasUrl = Items.url
     , sprites = Items.clockSprite
-    , icon = Nothing    
+    , icon = Nothing
     , script = itemScript
     }
 
@@ -49,18 +50,23 @@ door2Def =
     { id = "Door2"
     , atlasUrl = Items.url
     , sprites = Items.doorSprites
-    , icon = Nothing    
+    , icon = Nothing
     , script = doorScript
     }
+
 
 door3Def =
     { id = "Door3"
     , atlasUrl = Items.url
     , sprites = Items.doorSprites
-    , icon = Nothing    
+    , icon = Nothing
     , script = doorScript
     }
+
 
 room =
     Room.make "TestRoom"
         |> Room.setArtworkUrl "./art/TestRoom.png"
+        |> Room.setWalkZone WalkAreas.walkTestRoom
+
+-- !CODEGEN: walk

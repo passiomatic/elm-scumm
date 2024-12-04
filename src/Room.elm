@@ -1,10 +1,12 @@
-module Room exposing (find, inventoryId, make, render, setArtworkUrl, setEnterScript)
+module Room exposing (find, inventoryId, make, render, setArtworkUrl, setEnterScript, setWalkZone)
 
 {-| Room type helpers.
 -}
 
+import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
+import Canvas.Settings.Line as Line
 import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
@@ -49,13 +51,18 @@ setArtworkUrl value room =
     { room | artworkUrl = value }
 
 
+setWalkZone : List Vec2 -> Room -> Room
+setWalkZone value room =
+    { room | walkZone = value }
+
+
 render : Room -> Dict String Texture -> Renderable
 render room textures =
     case Dict.get room.artworkUrl textures of
         Just texture ->
             Canvas.group []
                 [ Canvas.texture [] ( 0, 0 ) texture
-                -- , renderLabel room.id
+                , renderWalkZones room
                 ]
 
         Nothing ->
@@ -65,6 +72,24 @@ render room textures =
                     ]
                 , renderLabel room.id
                 ]
+
+
+renderWalkZones : Room -> Renderable
+renderWalkZones room =
+    Canvas.shapes [ Settings.stroke Color.yellow, Line.lineDash [ 1 ] ]
+        [ case room.walkZone of
+            first :: rest ->
+                Canvas.path ( first.x, first.y )
+                    (List.append
+                        (List.map (\v -> Canvas.lineTo ( v.x, v.y )) rest)
+                        -- Close path
+                        [ Canvas.lineTo ( first.x, first.y ) ]
+                    )
+
+            [] ->
+                -- Mark the entire room as walkable
+                Canvas.rect ( 0, 0 ) room.width room.height
+        ]
 
 
 renderLabel : String -> Renderable

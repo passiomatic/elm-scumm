@@ -16,7 +16,7 @@ sprites:
 	./texture-packer.py game/hero.json > ./src/Artwork/HeroFrames.elm
 	./texture-packer.py game/items.json > ./src/Artwork/ItemsFrames.elm
 
-rooms:
+walks:
 	./walk.py
 
 copy: 

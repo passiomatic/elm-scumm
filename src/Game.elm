@@ -135,7 +135,7 @@ type alias Room =
     , left : Float
     , width : Float
     , height : Float
-    , walkZone : List Point
+    , walkZone : List Vec2
     , artworkUrl : String
     , enter : ActorId -> List WorldChange
 

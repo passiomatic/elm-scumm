@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+import os
+import json
+from pathlib import Path
+from jinja2 import Environment, FileSystemLoader
+import tiled
+
+env = Environment(loader=FileSystemLoader(searchpath=os.getcwd()))
+template = env.get_template('./templates/walk.txt')
+
+GAME_DIR = Path('./game')
+OUTPUT_DIR = Path('./src')
+
+WALK_AREA_OBJECT = "walk"
+
+def parse_tiled_objects(filename):
+    objects = []
+    w = h = 0
+    with open(filename) as infile:
+        data = json.load(infile)
+        objects = tiled.get_object_layers(data)
+        images = []
+        w = data['tilewidth'] * data['width']
+        h = data['tileheight'] * data['height']
+    return objects, images, w, h
+
+ROOMS = [
+    "TestRoom",
+    "TestRoom2",
+]
+
+if __name__ == "__main__":
+    walk_areas = {}
+
+    for room in ROOMS:
+        try:
+            room_objects, _, w, h = parse_tiled_objects(
+                GAME_DIR.joinpath(f"{room}.tmj"))
+        except IOError:
+            print(f"WARNING: could not find Tiled file for {room} room, skipped")
+            continue
+
+        try:
+            walk_area = room_objects[WALK_AREA_OBJECT]
+        except KeyError:
+            print(f"WARNING: could not find {WALK_AREA_OBJECT} object for {room} room, skipped")
+            continue
+
+        # print(walk_area)
+
+        walk_areas[room] = walk_area
+
+    source = template.render(walk_areas=walk_areas)
+    output_path = OUTPUT_DIR.joinpath('WalkAreas.elm')
+    with open(output_path, 'w', encoding='utf-8') as f:
+        f.write(source)
+        print(f"Written {len(walk_areas)} room walk area(s) into {output_path} file.")

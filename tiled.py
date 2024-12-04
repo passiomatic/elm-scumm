@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 import os
 import json
-from urllib.parse import urlparse
 from functools import partial
 from optparse import OptionParser, make_option
 import math
@@ -80,12 +79,12 @@ class Vec2(object):
     def __init__(self, v):
         self.v = v
 
-    def serialize(self, _):
+    def serialize(self):
         x, y = self.v
         return 'vec2 %d %d' % (x, y)
 
     def __str__(self):
-        return self.serialize('')
+        return self.serialize()
 
 # The top serializer, this calls all the serializers above.
 #   Lists, records and tuple serializers can also call
@@ -129,7 +128,7 @@ def get_objects_layer(level, objects):
     order = level['renderorder']
 
     def get_object(object):
-        entity_id = object['name']
+        object_id = object['id']
 
         # Check object type
         if "polyline" in object:
@@ -149,6 +148,18 @@ def get_objects_layer(level, objects):
                 start_point = point
 
             return points
+        
+        elif "polygon" in object:    
+            origin_x, origin_y = convert_point_position(
+                level_w, level_h, object['x'], object['y'])
+            converter = partial(convert_polygon_position, origin_x, origin_y)
+
+            points = []
+            for point in object['polygon']:
+                p = Vec2(converter(point['x'], point['y']))
+                points.append(p)
+
+            return points
 
         # A point is intended as spawn position for an entity
 
@@ -156,16 +167,16 @@ def get_objects_layer(level, objects):
             p = convert_point_position(
                 level_w, level_h, object['x'], object['y'])
             # @@FIXME Always facing East for now
-            return [{'id': entity_id, 'x': p[0], 'y': p[1], 'direction': 'East'}]
+            return [{'x': p[0], 'y': p[1]}]
 
         # At last assume a rectangle object
 
         else:
-            originX, originY = convert_rect_position(
+            origin_x, origin_y = convert_rect_position(
                 order, level_w, level_h, object['width'], object['height'], object['x'], object['y'])
             w = object['width']
             h = object['height']
-            return [{'top': originX, 'left': originY,  "width": int(w),  'height': int(h), 'id': name}]
+            return [{'top': origin_x, 'left': origin_y,  "width": int(w),  'height': int(h), 'id': object_id}]
 
     all_objects = []
     for object in objects:
@@ -228,12 +239,12 @@ def serialize_objects_layer(level, objects):
         # At last assume a rectangle object
 
         else:
-            originX, originY = convert_rect_position(
+            origin_x, origin_y = convert_rect_position(
                 order, level_w, level_h, object['width'], object['height'], object['x'], object['y'])
             w = object['width']
             h = object['height']
-            # return [serialize_record({'startPosition': Vec2((originX, originY)), "width": int(w),  'height': int(h), 'offset': get_property(object, "offset", Vec2((0, 100))), 'period': get_property(object, "period", 5)})]
-            return [serialize_record({'top': originX, 'left': originY,  "width": int(w),  'height': int(h)})]
+            # return [serialize_record({'startPosition': Vec2((origin_x, origin_y)), "width": int(w),  'height': int(h), 'offset': get_property(object, "offset", Vec2((0, 100))), 'period': get_property(object, "period", 5)})]
+            return [serialize_record({'top': origin_x, 'left': origin_y,  "width": int(w),  'height': int(h)})]
 
     all_objects = []
     for object in objects:
@@ -309,28 +320,28 @@ def convert_polygon_position(origin_x, origin_y, x, y):
     return origin_x + x, origin_y - y
 
 
-def get_property(obj, name, default):
-    """Look up for property name"""
-    for index, prop in enumerate(obj["properties"]):
-        if prop["name"] == name:
-            try:
-                type_ = obj["properties"][index]["type"]
-                if type_ in ["int", "float"]:
-                    # Return as-is
-                    return obj["properties"][index]["value"]
-                else:
-                    # Try to match a 2D vector first
-                    s = obj["properties"][index]["value"]
-                    match = RE_VECTOR.match(s)
-                    if match:
-                        v = (int(match.group(1)), int(match.group(2)))
-                        return Vec2(v)
-                    else:
-                        return s
-            except KeyError:
-                return default
-    else:
-        return default
+# def get_property(obj, name, default):
+#     """Look up for property name"""
+#     for index, prop in enumerate(obj["properties"]):
+#         if prop["name"] == name:
+#             try:
+#                 type_ = obj["properties"][index]["type"]
+#                 if type_ in ["int", "float"]:
+#                     # Return as-is
+#                     return obj["properties"][index]["value"]
+#                 else:
+#                     # Try to match a 2D vector first
+#                     s = obj["properties"][index]["value"]
+#                     match = RE_VECTOR.match(s)
+#                     if match:
+#                         v = (int(match.group(1)), int(match.group(2)))
+#                         return Vec2(v)
+#                     else:
+#                         return s
+#             except KeyError:
+#                 return default
+#     else:
+#         return default
 
 
 # Entry point

@@ -892,6 +892,7 @@ sceneView model =
 
         attrs =
             [ A.class "room__canvas"
+            , A.tabindex 0
             , Mouse.onClick MouseClicked
             , Mouse.onWithOptions "contextmenu" mouseOptions MouseClicked
             , Mouse.onMove MouseMoved

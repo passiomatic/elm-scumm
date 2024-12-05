@@ -2,7 +2,7 @@ module Scripts.Api exposing (..)
 
 import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2)
-import Game exposing (Actor, ActorId, RoomId, Script(..), WorldChange(..))
+import Game exposing (Actor, ActorId, Script(..), WorldChange(..))
 import Room
 
 
@@ -167,4 +167,4 @@ wait timeout =
 
 inInventory : Actor -> Bool
 inInventory item =
-    Debug.log "inInventory" (item.roomId == Just Room.inventoryId)
+    item.roomId == Just Room.inventoryId

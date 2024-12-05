@@ -3,6 +3,7 @@ module Scripts.Api exposing (..)
 import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Game exposing (Actor, ActorId, RoomId, Script(..), WorldChange(..))
+import Room
 
 
 
@@ -36,11 +37,11 @@ itemScript =
         , useWith = \_ _ _ -> [ heroSay "Nice try." ]
         , talkTo = \_ _ -> []
         , pickUp =
-            \target _ ->
-                if hasTag "item" target then
+            \item _ ->
+                if hasTag "item" item && not (inInventory item) then
                     [ heroSay "Uhm, this might be useful later."
                     , wait 0.4
-                    , pickUp target
+                    , pickUp item
                     ]
 
                 else
@@ -162,3 +163,8 @@ removeTag tag actor =
 wait : Float -> WorldChange
 wait timeout =
     Wait timeout
+
+
+inInventory : Actor -> Bool
+inInventory item =
+    Debug.log "inInventory" (item.roomId == Just Room.inventoryId)

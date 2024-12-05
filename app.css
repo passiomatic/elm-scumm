@@ -273,6 +273,7 @@ main{
 
 .room__canvas canvas {
     display: block;
+    user-select: none;
 }
 
 

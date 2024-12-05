@@ -561,7 +561,7 @@ applyChangesHelp dt changes model =
                                         newPosition =
                                             Hud.nextItemPosition model.hud itemsCount
                                     in
-                                    -- Set actor position so we mantain insert order 
+                                    -- Set actor position so we mantain insert order
                                     --   and we can keep clicking on it on inventory too
                                     a
                                         |> Actor.setRoom Room.inventoryId
@@ -929,7 +929,7 @@ sceneView model =
                 ]
                 [ Hud.render model.hud items model.textures ]
             ]
-        , renderBalloon model.balloon
+        , renderBalloon model.balloon model.viewport
         ]
 
 
@@ -1001,13 +1001,14 @@ renderActors time actors textures =
 --                 ""
 
 
-renderBalloon : Balloon -> Html Msg
-renderBalloon balloon =
+renderBalloon : Balloon -> Viewport -> Html Msg
+renderBalloon balloon viewport =
     case balloon of
         Balloon position color text ->
             let
                 p =
-                    Vector2.scale sceneScaling position
+                    Vector2.sub position (Viewport.translation viewport)
+                        |> Vector2.scale sceneScaling
             in
             H.div
                 [ A.class "balloon"

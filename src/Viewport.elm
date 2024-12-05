@@ -135,7 +135,6 @@ translation { maxDeltaX, maxDeltaY, offset } =
         ty =
             min maxDeltaY (max 0 offset.y)
     in
-    --Debug.log "t" (vec2 tx ty)
     vec2 tx ty
 
 

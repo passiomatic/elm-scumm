@@ -8,8 +8,11 @@ import tiled
 env = Environment(loader=FileSystemLoader(searchpath=os.getcwd()))
 template = env.get_template('./templates/walk.txt')
 
+CODEGEN_MARKER = ("!CODEGEN", "walk")
+
 GAME_DIR = Path('./game')
 OUTPUT_DIR = Path('./src')
+SRC_DIR = Path('./src/Rooms')
 
 WALK_AREA_OBJECT = "walk"
 
@@ -45,6 +48,16 @@ def main():
         f.write(source)
         print(f"Written {len(walk_areas)} room walk area(s) into {output_path} file.")
 
+# def replace_marker(filename, source):
+#     marker, symbol = CODEGEN_MARKER
+
+#     output_path = SRC_DIR.joinpath(filename)
+#     with open(output_path, 'r+', encoding='utf-8') as f:
+#         data = f.read()
+#         data = data.replace(CODEGEN_MARKER[0], CODEGEN_MARKER[0] + f"\n\n{symbol}=" + source)
+#         f.seek(0)
+#         f.write(data)
+#         f.truncate()
 
 def parse_tiled_objects(filename):
     objects = []

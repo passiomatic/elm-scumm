@@ -47,7 +47,7 @@ canvasWidth =
 
 canvasHeight : number
 canvasHeight =
-    180
+    192
 
 
 sceneScaling =
@@ -271,9 +271,13 @@ editingUpdate msg model =
             case model.inspector.drag of
                 Dragging actorId offset ->
                     let
+                        newPosition =
+                            Vector2.sub roomPoint offset
+                                |> Vector2.round_
+
                         newActors =
                             updateActor actorId
-                                (Actor.setPosition (Vector2.sub roomPoint offset))
+                                (Actor.setPosition newPosition)
                                 model.actors
                     in
                     ( { model | actors = newActors }

@@ -23,3 +23,4 @@
 
 * Move editor functions into Editor.elm
 * When editing move actors by Int values
+* Hold "option" to drag actor hitBox

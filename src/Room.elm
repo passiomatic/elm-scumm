@@ -23,7 +23,7 @@ inventoryId =
 
 roomHeight : Float
 roomHeight =
-    180
+    192
 
 
 make : RoomId -> Room

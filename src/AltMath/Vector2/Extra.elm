@@ -3,12 +3,12 @@ module AltMath.Vector2.Extra exposing
     , toDirection
     , toPoint
     , toString
-    , zero
+    , zero, round_
     )
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Canvas exposing (Point)
-import Codec exposing (Codec, Error, Value)
+import Codec exposing (Codec)
 import Direction exposing (Direction(..))
 import Round
 
@@ -40,6 +40,11 @@ toDirection v =
 
     else
         South
+
+
+round_ : Vec2 -> Vec2
+round_ v =
+    vec2 (toFloat (round v.x)) (toFloat (round v.y))
 
 
 codec : Codec Vec2

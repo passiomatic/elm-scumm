@@ -532,6 +532,7 @@ applyChangesHelp dt changes model =
                                 Actor.getSafe actorId model.actors
 
                             position =
+                                -- Put balloon a bit higher than actor
                                 Vector2.add actor.position (vec2 (actor.hitBox.width / 2) -8)
 
                             color =

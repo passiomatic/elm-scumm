@@ -4,7 +4,7 @@
 
 * 🐞 BUG: Moving while baloon is shown. This more generally wipes pending changes
 √ 🐞 BUG: Take current viewport offset into account when rendering Balloon
-* 🐞 BUG: You can pickup the same item again and again
+√ 🐞 BUG: You can pickup the same item again and again
 * Make usePosition relative to Actor.position
 * At starup figure out a way to place hero into the initial room and run Room.enter
 * ❓ Turn hitBox into `Maybe Rect` to may it clear what the purpose is?

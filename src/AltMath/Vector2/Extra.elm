@@ -1,9 +1,10 @@
 module AltMath.Vector2.Extra exposing
     ( codec
+    , round_
     , toDirection
     , toPoint
     , toString
-    , zero, round_
+    , zero
     )
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)

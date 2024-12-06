@@ -4,7 +4,7 @@
 
 * 🐞 BUG: Moving while baloon is shown. This more generally wipes pending changes
 * Make usePosition relative to Actor.position
-* At starup figure out a way to place hero into the initial room and run Room.enter
+* At startup figure out a way to place hero into the initial room and run Room.enter
 * ❓ Turn hitBox into `Maybe Rect` to may it clear what the purpose is?
 * ❓ Is Actor.zOrder really needed? 
 * Do not "walk to" if actor is already close to use position - Check if we really need this test
@@ -22,5 +22,5 @@
 ## Editor 
 
 * Move editor functions into Editor.elm
-* When editing move actors by Int values
-* Hold "option" to drag actor hitBox
+√ When editing move actors by Int values
+√ Hold "option" to drag actor hitBox

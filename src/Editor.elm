@@ -1,4 +1,4 @@
-module Editor exposing (Config, Drag(..), InspectorModel, initModel, logScript, pickerView, setActor, setDrag, view)
+module Editor exposing (Config, Drag(..), Model, initModel, logScript, pickerView, setActor, setDrag, view)
 
 import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
@@ -23,6 +23,18 @@ maxHistory =
     20
 
 
+maxStringLength =
+    60
+
+
+{-| Editor internal messages.
+-}
+type Msg
+    = ToggleMode
+    | AddActor
+    | DownloadSaveGame
+
+
 type alias Config msg =
     { toggle : msg
     , download : msg
@@ -39,7 +51,7 @@ type Drag
     | None
 
 
-type alias InspectorModel =
+type alias Model =
     { currentActorId : Maybe ActorId
     , transcript : List ( String, List WorldChange )
     , drag : Drag
@@ -53,22 +65,26 @@ initModel =
     }
 
 
-setActor : Maybe ActorId -> InspectorModel -> InspectorModel
+setActor : Maybe ActorId -> Model -> Model
 setActor maybeId model =
     { model | currentActorId = maybeId }
 
 
-logScript : String -> List WorldChange -> InspectorModel -> InspectorModel
+logScript : String -> List WorldChange -> Model -> Model
 logScript name changes model =
     { model | transcript = ( name, changes ) :: model.transcript }
 
 
-setDrag : Drag -> InspectorModel -> InspectorModel
+setDrag : Drag -> Model -> Model
 setDrag value model =
     { model | drag = value }
 
 
-view : Config msg -> { a | actors : Dict ActorId Actor, rooms : Zipper Room, editor : InspectorModel, editing : Bool } -> Html msg
+
+-- VIEW
+
+
+view : Config msg -> { a | actors : Dict ActorId Actor, rooms : Zipper Room, editor : Model, editing : Bool } -> Html msg
 view config { actors, rooms, editor, editing } =
     H.aside [ A.classList [ ( "inspector", True ), ( "inspector--editing", editing ) ] ]
         [ H.div [ A.class "inspector__header" ]
@@ -181,16 +197,12 @@ pickerView config actors =
         ]
 
 
-maxValueLength =
-    60
-
-
 actorView : Actor -> Zipper Room -> Html msg
 actorView actor rooms =
     let
         description =
-            if String.length actor.description > maxValueLength then
-                String.left maxValueLength actor.description ++ "..."
+            if String.length actor.description > maxStringLength then
+                String.left maxStringLength actor.description ++ "..."
 
             else
                 actor.description

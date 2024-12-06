@@ -14,7 +14,7 @@ import Codec
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Editor exposing (Config, Drag(..), InspectorModel)
+import Editor exposing (Config, Drag(..))
 import File.Download as Download
 import Game exposing (Actor, ActorId, Room, RoomId, Verb(..), WorldChange(..))
 import Geometry exposing (Rect)
@@ -66,7 +66,7 @@ type alias PlayingModel =
     , viewport : Viewport
     , debug : Bool
     , editing : Bool
-    , editor : InspectorModel
+    , editor : Editor.Model
     , pressedKeys : List Key
     , sceneScaling : Float
     , hud : Rect
@@ -785,21 +785,6 @@ updateActor actorId fn actors =
     Dict.update actorId
         (\maybeActor -> Maybe.map fn maybeActor)
         actors
-
-
-
--- doPickUp : ActorId -> PlayingModel -> PlayingModel
--- doPickUp targetId model =
---     let
---         -- TODO Use updateActor
---         newActors =
---             Dict.update targetId
---                 (\maybeActor -> Maybe.map (\actor -> Actor.setRoom Room.inventoryId actor) maybeActor)
---                 model.actors
---     in
---     { model
---         | actors = newActors
---     }
 
 
 toRoomPoint point viewport =

@@ -684,7 +684,7 @@ applyChangesHelp dt changes model =
                                                 |> Viewport.setFollowMode actorId
 
                                         newActors =
-                                            updateActor actorId (Actor.placeIntoRoom door.usePosition (Direction.opposite door.useDirection) roomId) model.actors
+                                            updateActor actorId (Actor.placeIntoRoom (Actor.absUsePosition door) (Direction.opposite door.useDirection) roomId) model.actors
 
                                         -- Queue changes in room "enter" script
                                         nextChanges =
@@ -1056,7 +1056,7 @@ renderGeometry actors maybeId =
                 in
                 Canvas.group []
                     [ Canvas.shapes [ Settings.stroke hitBoxColor, hitBoxStyle ] [ Canvas.rect (Vector2.toPoint rect.position) rect.width rect.height ]
-                    , Canvas.shapes [ Settings.stroke Color.darkBlue ] [ crossHair actor.usePosition 8 8 ]
+                    , Canvas.shapes [ Settings.stroke Color.darkBlue ] [ crossHair (Actor.absUsePosition actor) 8 8 ]
                     , Canvas.shapes [ Settings.stroke Color.darkGreen ] [ cross (Actor.absPivot actor) 6 ]
                     ]
             )

@@ -3,7 +3,7 @@
 ## Engine
 
 * 🐞 BUG: Moving while baloon is shown. This more generally wipes pending changes
-* Make usePosition relative to Actor.position
+√ Make usePosition relative to Actor.position
 * At startup figure out a way to place hero into the initial room and run Room.enter
 * ❓ Turn hitBox into `Maybe Rect` to may it clear what the purpose is?
 * ❓ Is Actor.zOrder really needed? 

@@ -442,7 +442,7 @@ runScript verb target model =
 
             else
                 -- Try to reach target and then consume verb changes
-                StartActorWalkTo heroId target.usePosition :: ActorSetDirection heroId target.useDirection :: changes
+                StartActorWalkTo heroId (absUsePosition target) :: ActorSetDirection heroId target.useDirection :: changes
 
         Nothing ->
             changes

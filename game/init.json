@@ -61,8 +61,8 @@
         "height": 20
       },
       "usePosition": {
-        "x": 7,
-        "y": 102
+        "x": 0,
+        "y": 0
       },
       "useDirection": "South",
       "visible": true,
@@ -97,8 +97,8 @@
         "height": 72
       },
       "usePosition": {
-        "x": 152,
-        "y": 132
+        "x": 20,
+        "y": 84
       },
       "useDirection": "North",
       "visible": true,
@@ -133,8 +133,8 @@
         "height": 72
       },
       "usePosition": {
-        "x": 152,
-        "y": 132
+        "x": 20,
+        "y": 84
       },
       "useDirection": "North",
       "visible": true,
@@ -169,8 +169,8 @@
         "height": 20
       },
       "usePosition": {
-        "x": 176,
-        "y": 110
+        "x": 0,
+        "y": 0
       },
       "useDirection": "South",
       "visible": true,
@@ -203,8 +203,8 @@
         "height": 18
       },
       "usePosition": {
-        "x": 98,
-        "y": 113
+        "x": 8,
+        "y": 90
       },
       "useDirection": "North",
       "visible": true,

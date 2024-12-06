@@ -1,5 +1,6 @@
 module AltMath.Vector2.Extra exposing
     ( codec
+    , perpDot
     , round_
     , toDirection
     , toPoint
@@ -46,6 +47,14 @@ toDirection v =
 round_ : Vec2 -> Vec2
 round_ v =
     vec2 (toFloat (round v.x)) (toFloat (round v.y))
+
+
+{-| The "Perp. Dot" product, as defined in Graphics Gem IV.
+See <https://stackoverflow.com/a/243977>
+-}
+perpDot : Vec2 -> Vec2 -> Float
+perpDot v1 v2 =
+    (v1.x * v2.y) - (v1.y * v2.x)
 
 
 codec : Codec Vec2

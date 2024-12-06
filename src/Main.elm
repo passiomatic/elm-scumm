@@ -277,7 +277,17 @@ editingUpdate msg model =
 
                         newActors =
                             updateActor actorId
-                                (Actor.setPosition newPosition)
+                                (\a ->
+                                    if event.keys.alt then
+                                        let
+                                            p =
+                                                Vector2.sub newPosition a.position 
+                                        in
+                                        Actor.setHitBox (Rect p a.hitBox.width a.hitBox.height) a
+
+                                    else
+                                        Actor.setPosition newPosition a
+                                )
                                 model.actors
                     in
                     ( { model | actors = newActors }

@@ -33,7 +33,7 @@
       "interactive": false,
       "defaultVerb": "Look",
       "roomId": "TestRoom"
-    },
+    },    
     "Bear": {
       "id": "Bear",
       "name": "Matt the bear",
@@ -64,7 +64,7 @@
         "x": 0,
         "y": 0
       },
-      "useDirection": "South",
+      "useDirection": "East",
       "visible": true,
       "interactive": true,
       "defaultVerb": "Look",
@@ -146,8 +146,8 @@
       "id": "Note",
       "name": "Note",
       "position": {
-        "x": 176,
-        "y": 108
+        "x": 190,
+        "y": 132
       },
       "pivot": {
         "x": 16,
@@ -172,7 +172,7 @@
         "x": 0,
         "y": 0
       },
-      "useDirection": "South",
+      "useDirection": "East",
       "visible": true,
       "interactive": true,
       "defaultVerb": "Look",
@@ -182,8 +182,8 @@
       "id": "WallClock",
       "name": "Wall clock",
       "position": {
-        "x": 90,
-        "y": 26
+        "x": 92,
+        "y": 27
       },
       "pivot": {
         "x": 0,

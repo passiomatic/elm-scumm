@@ -326,6 +326,7 @@ editActorView actor rooms config =
                     [ H.th [] [ H.label [ A.for "use-direction" ] [ H.text "Use Direction" ] ]
 
                     -- , H.td [] [ directionSelectView  (config.updateDirection Actor.setUseDirection actor.id) actor.useDirection "use-direction" Direction.directions ]
+                    , H.td [] [ H.text (Direction.name actor.useDirection) ]                    
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Sprite Atlas" ]

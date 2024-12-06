@@ -49,7 +49,7 @@ round_ v =
     vec2 (toFloat (round v.x)) (toFloat (round v.y))
 
 
-{-| The "Perp. Dot" product, as defined in Graphics Gem IV.
+{-| The "Perp. Dot" product, as defined in the Graphics Gem IV book.
 See <https://stackoverflow.com/a/243977>
 -}
 perpDot : Vec2 -> Vec2 -> Float

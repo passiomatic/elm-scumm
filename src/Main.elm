@@ -14,6 +14,7 @@ import Codec
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
+import Editor exposing (Config, Drag(..), InspectorModel)
 import File.Download as Download
 import Game exposing (Actor, ActorId, Room, RoomId, Verb(..), WorldChange(..))
 import Geometry exposing (Rect)
@@ -22,7 +23,6 @@ import Html.Attributes as A exposing (..)
 import Html.Events.Extra.Mouse as Mouse exposing (Button(..), Event, EventOptions)
 import Http
 import Hud
-import Inspector exposing (Config, Drag(..), InspectorModel)
 import Keyboard exposing (Key(..))
 import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
@@ -66,7 +66,7 @@ type alias PlayingModel =
     , viewport : Viewport
     , debug : Bool
     , editing : Bool
-    , inspector : InspectorModel
+    , editor : InspectorModel
     , pressedKeys : List Key
     , sceneScaling : Float
     , hud : Rect
@@ -113,7 +113,7 @@ initPlaying =
     , viewport = Viewport.init canvasWidth canvasHeight canvasWidth canvasHeight
     , debug = True
     , editing = False
-    , inspector = Inspector.initModel
+    , editor = Editor.initModel
     , pressedKeys = []
     , sceneScaling = 4
     , hud = Hud.init canvasWidth canvasHeight
@@ -248,7 +248,7 @@ editingUpdate msg model =
                         offset =
                             Vector2.sub roomPoint target.position
                     in
-                    ( { model | inspector = Inspector.setDrag (Dragging target.id offset) model.inspector }
+                    ( { model | editor = Editor.setDrag (Dragging target.id offset) model.editor }
                     , Cmd.none
                     )
 
@@ -259,7 +259,7 @@ editingUpdate msg model =
 
         MouseButtonUp _ ->
             -- Stop dragging actor
-            ( { model | inspector = Inspector.setDrag None model.inspector }
+            ( { model | editor = Editor.setDrag None model.editor }
             , Cmd.none
             )
 
@@ -268,7 +268,7 @@ editingUpdate msg model =
                 roomPoint =
                     toRoomPoint event.offsetPos model.viewport
             in
-            case model.inspector.drag of
+            case model.editor.drag of
                 Dragging actorId offset ->
                     let
                         newPosition =
@@ -281,7 +281,7 @@ editingUpdate msg model =
                                     if event.keys.alt then
                                         let
                                             p =
-                                                Vector2.sub newPosition a.position 
+                                                Vector2.sub newPosition a.position
                                         in
                                         Actor.setHitBox (Rect p a.hitBox.width a.hitBox.height) a
 
@@ -310,15 +310,15 @@ editingUpdate msg model =
                 roomPoint =
                     toRoomPoint event.offsetPos model.viewport
             in
-            -- Select actor on inspector
+            -- Select actor on editor
             case Actor.findAt roomPoint roomActors_ of
                 target :: _ ->
-                    ( { model | inspector = Inspector.setActor (Just target.id) model.inspector }
+                    ( { model | editor = Editor.setActor (Just target.id) model.editor }
                     , Cmd.none
                     )
 
                 [] ->
-                    ( { model | inspector = Inspector.setActor Nothing model.inspector }
+                    ( { model | editor = Editor.setActor Nothing model.editor }
                     , Cmd.none
                     )
 
@@ -452,7 +452,7 @@ playingUpdate msg model =
                     else
                         ( { model
                             | pendingChanges = changes
-                            , inspector = Inspector.logScript ("Actor." ++ Verb.name verb) changes model.inspector
+                            , editor = Editor.logScript ("Actor." ++ Verb.name verb) changes model.editor
                           }
                         , Cmd.none
                         )
@@ -493,7 +493,7 @@ playingUpdate msg model =
         --                 in
         --                 ( { model
         --                     | pendingChanges = changes
-        --                     , inspector = Inspector.logScript ("Actor." ++ Verb.name model.currentVerb) changes model.inspector
+        --                     , editor = Inspector.logScript ("Actor." ++ Verb.name model.currentVerb) changes model.editor
         --                   }
         --                 , Cmd.none
         --                 )
@@ -696,7 +696,7 @@ applyChangesHelp dt changes model =
                                             | viewport = newViewport
                                             , rooms = newRooms
                                             , actors = newActors
-                                            , inspector = Inspector.logScript "Room.enter" nextChanges model.inspector
+                                            , editor = Editor.logScript "Room.enter" nextChanges model.editor
                                         }
 
                                 Nothing ->
@@ -841,7 +841,7 @@ playingView model =
     H.main_ []
         (consIf
             model.debug
-            (Inspector.view (makeConfig True) model)
+            (Editor.view (makeConfig True) model)
             [ H.div [ A.class "room" ]
                 [ sceneView model
                 , hudView model
@@ -860,13 +860,13 @@ editingView model =
             makeConfig False
     in
     H.main_ []
-        [ Inspector.view config model
+        [ Editor.view config model
         , H.div [ A.class "room" ]
             [ sceneView model
 
             -- , stripView model.currentVerb
             ]
-        , Inspector.pickerView config newActors
+        , Editor.pickerView config newActors
         ]
 
 
@@ -931,7 +931,7 @@ sceneView model =
                 (Room.render room model.textures
                     :: renderActors model.lastFrameTime actors model.textures
                     :: (if model.debug && model.editing then
-                            [ renderGeometry actors model.inspector.currentActorId
+                            [ renderGeometry actors model.editor.currentActorId
                             ]
 
                         else

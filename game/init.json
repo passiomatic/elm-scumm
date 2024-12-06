@@ -103,7 +103,7 @@
       "useDirection": "North",
       "visible": true,
       "interactive": true,
-      "defaultVerb": "Look",
+      "defaultVerb": "Open",
       "roomId": "TestRoom"
     },
     "Door2": {
@@ -139,7 +139,7 @@
       "useDirection": "North",
       "visible": true,
       "interactive": true,
-      "defaultVerb": "Look",
+      "defaultVerb": "Open",
       "roomId": "TestRoom2"
     },
     "Note": {

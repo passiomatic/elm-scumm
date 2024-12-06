@@ -4,7 +4,7 @@
 
 * 🐞 BUG: Moving while baloon is shown. This more generally wipes pending changes
 * 🐞 BUG: do not serialize actors with roomId == Nothing
-* 🐞 BUG: cannot set/persist the useDirection to North
+√ 🐞 BUG: cannot set/persist the useDirection to North
 √ Make usePosition relative to Actor.position
 * At startup figure out a way to place hero into the initial room and run Room.enter
 * ❓ Turn hitBox into `Maybe Rect` to may it clear what the purpose is?

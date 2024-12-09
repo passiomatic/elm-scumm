@@ -9,13 +9,14 @@ module Engine exposing
     , RoomId
     , Script(..)
     , ScriptContext
+    , SignalId
     , Stats
     , Tags
     , Verb(..)
     , WorldChange(..)
     , actorsInRoom
     , inventory
-    , updateActor
+    , updateActor, broadcast
     )
 
 {-| Core game engine types. We put everything here to avoid circular imports.
@@ -210,6 +211,16 @@ type WorldChange
     | ChangeRoom ActorId ActorId
     | Error String
     | Wait Float
+    | WaitFor SignalId
+
+
+type alias SignalId =
+    String
+
+
+broadcast : SignalId -> { a | signals : Set SignalId } -> { a | signals : Set SignalId }
+broadcast signalId model =
+    { model | signals = Set.insert signalId model.signals }
 
 
 

@@ -15,7 +15,7 @@ import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Editor exposing (Config, Drag(..))
-import Engine exposing (Actor, ActorId, Room, RoomId, Verb(..), WorldChange(..))
+import Engine exposing (Actor, ActorId, Room, SignalId, Verb(..), WorldChange(..))
 import File.Download as Download
 import Geometry exposing (Rect)
 import Html as H exposing (..)
@@ -28,16 +28,12 @@ import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
 import Room
 import SaveGame exposing (SaveGame)
+import Set exposing (Set)
 import Sprite
 import Time exposing (Posix)
 import Verb
 import Viewport exposing (Viewport)
 import World
-
-
-
--- gameFontFamily =
---     "Invasion, system-ui, sans-serif"
 
 
 canvasWidth : number
@@ -60,6 +56,7 @@ type alias PlayingModel =
     , verbLine : String
     , rooms : Zipper Room
     , actors : Dict ActorId Actor
+    , signals : Set SignalId
     , textures : Dict String Texture
     , pendingChanges : List WorldChange
     , lastFrameTime : Posix
@@ -107,6 +104,7 @@ initPlaying =
     , verbLine = ""
     , rooms = World.rooms
     , actors = Dict.empty
+    , signals = Set.empty
     , textures = Dict.empty
     , pendingChanges = World.startupScript
     , lastFrameTime = Time.millisToPosix 0
@@ -427,6 +425,7 @@ playingUpdate msg model =
                 ( inInventory, foundActors ) =
                     -- Rough check with HUD geometry first
                     if Geometry.isPointInside roomPoint model.hud then
+                        -- @@TODO Engine.inventory model.actors
                         ( True, Engine.actorsInRoom (Just Room.inventoryId) model.actors )
 
                     else
@@ -729,6 +728,19 @@ applyChangesHelp dt changes model =
                         -- WorldChange exhausted, pop it from list and continue
                         applyChangesHelp dt rest model
 
+                WaitFor signalId ->
+                    -- Signal broadcasted?
+                    if Set.member signalId model.signals then
+                        let
+                            newSignals =
+                                Set.remove signalId model.signals
+                        in
+                        -- Consume mext change
+                        applyChangesHelp dt rest { model | signals = newSignals }
+
+                    else
+                        model
+
                 ActorSetDirection actorId direction ->
                     let
                         newActors =
@@ -763,6 +775,7 @@ applyChangesHelp dt changes model =
         --     Debug.log "**Unhandled world change**" model
         [] ->
             { model | pendingChanges = [] }
+
 
 
 toRoomPoint point viewport =

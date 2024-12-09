@@ -101,20 +101,24 @@ toActor id state def =
     }
 
 
-restore : Dict ActorId ActorDef -> SaveGame -> { a | actors : Dict ActorId Actor } -> { a | actors : Dict ActorId Actor }
+restore : Dict ActorId ActorDef -> SaveGame -> { a | rooms : Zipper Room, actors : Dict ActorId Actor } -> { a | rooms : Zipper Room, actors : Dict ActorId Actor }
 restore defs saveGame model =
     let
-        -- @@TODO restore roomId
         newActors =
             Dict.merge
-                (\id _ accum -> accum)
+                (\_ _ accum -> accum)
                 (\id state def accum -> Dict.insert id (toActor id state def) accum)
                 (\id def accum -> Dict.insert id (Actor.fromDef def) accum)
                 saveGame.actors
                 defs
                 Dict.empty
+
+        newRooms =
+            Zipper.findFirst (\room -> room.id == saveGame.currentRoomId) model.rooms
+                -- Fallback to first room
+                |> Maybe.withDefault model.rooms
     in
-    { model | actors = newActors }
+    { model | rooms = newRooms, actors = newActors }
 
 
 toString : { a | rooms : Zipper Room, actors : Dict ActorId Actor } -> String

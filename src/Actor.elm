@@ -214,9 +214,9 @@ make id name =
 
 
 
--- @@TODO Reame to make
-
-
+{-| Create an usable actor in editor from a definition record.
+@@TODO Reame to make
+-}
 fromDef : ActorDef -> Actor
 fromDef def =
     { id = def.id

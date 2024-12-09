@@ -18,6 +18,7 @@ s* At startup figure out a way to place hero into the initial room and run Room.
 * Prepend actor name before balloon text if actor != hero
 * Add Actor.icon: Maybe Frame and drop iconIndex
 * Rename Game.elm in Engine.elm
+* Make sure you run Room.enter for the room just restored
 
 ## Editor 
 

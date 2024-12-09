@@ -210,6 +210,7 @@ make id name =
     , sprites = Sprite.default
     , icon = Nothing
     , scripts = defaultScripts
+    , pendingChanges = []
     }
 
 
@@ -240,6 +241,7 @@ fromDef def =
     , sprites = def.sprites
     , icon = def.icon
     , scripts = def.script
+    , pendingChanges = []
     }
 
 

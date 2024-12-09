@@ -15,8 +15,8 @@ import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Editor exposing (Config, Drag(..))
-import File.Download as Download
 import Engine exposing (Actor, ActorId, Room, RoomId, Verb(..), WorldChange(..))
+import File.Download as Download
 import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
@@ -164,7 +164,7 @@ editingUpdate msg model =
         InspectorUpdateActorBool setter actorId newValue ->
             let
                 newActors =
-                    updateActor actorId
+                    Engine.updateActor actorId
                         (setter newValue)
                         model.actors
             in
@@ -173,7 +173,7 @@ editingUpdate msg model =
         InspectorUpdateActorDirection setter actorId newValue ->
             let
                 newActors =
-                    updateActor actorId
+                    Engine.updateActor actorId
                         (setter newValue)
                         model.actors
             in
@@ -182,7 +182,7 @@ editingUpdate msg model =
         InspectorUpdateActorVec2 setter actorId newValue ->
             let
                 newActors =
-                    updateActor actorId
+                    Engine.updateActor actorId
                         (setter newValue)
                         model.actors
             in
@@ -191,7 +191,7 @@ editingUpdate msg model =
         InspectorUpdateActorString setter actorId newValue ->
             let
                 newActors =
-                    updateActor actorId
+                    Engine.updateActor actorId
                         (setter newValue)
                         model.actors
             in
@@ -209,7 +209,7 @@ editingUpdate msg model =
                     Rect Vector2.zero 20 20
 
                 newActors =
-                    updateActor newActorId
+                    Engine.updateActor newActorId
                         (Actor.setRoom room.id >> Actor.setPosition position >> Actor.setHitBox hitBox)
                         model.actors
             in
@@ -236,7 +236,7 @@ editingUpdate msg model =
                     Zipper.current model.rooms
 
                 roomActors_ =
-                    roomActors (Just room.id) model.actors
+                    Engine.actorsInRoom (Just room.id) model.actors
 
                 roomPoint =
                     toRoomPoint event.offsetPos model.viewport
@@ -276,7 +276,7 @@ editingUpdate msg model =
                                 |> Vector2.round_
 
                         newActors =
-                            updateActor actorId
+                            Engine.updateActor actorId
                                 (\a ->
                                     if event.keys.alt then
                                         let
@@ -305,7 +305,7 @@ editingUpdate msg model =
                     Zipper.current model.rooms
 
                 roomActors_ =
-                    roomActors (Just room.id) model.actors
+                    Engine.actorsInRoom (Just room.id) model.actors
 
                 roomPoint =
                     toRoomPoint event.offsetPos model.viewport
@@ -368,8 +368,16 @@ playingUpdate msg model =
                 dt =
                     toFloat (Time.posixToMillis time - Time.posixToMillis model.lastFrameTime) / 1000
 
+                room =
+                    Zipper.current model.rooms
+
+                actors =
+                    Engine.actorsInRoom (Just room.id) model.actors
+
                 newModel =
-                    applyChanges dt model
+                    -- Run changes for all actors in the room, then process "global" changes
+                    List.foldl (\a accum -> applyChanges dt a.pendingChanges accum) model actors
+                        |> applyChanges dt model.pendingChanges
                         |> Viewport.update dt
             in
             ( { newModel | lastFrameTime = time }
@@ -387,10 +395,10 @@ playingUpdate msg model =
                 foundActors =
                     -- Rough check with HUD geometry first
                     if Geometry.isPointInside roomPoint model.hud then
-                        inventory model.actors
+                        Engine.inventory model.actors
 
                     else
-                        roomActors (Just room.id) model.actors
+                        Engine.actorsInRoom (Just room.id) model.actors
             in
             case Actor.findAt roomPoint foundActors of
                 target :: _ ->
@@ -417,10 +425,10 @@ playingUpdate msg model =
                 ( inInventory, foundActors ) =
                     -- Rough check with HUD geometry first
                     if Geometry.isPointInside roomPoint model.hud then
-                        ( True, roomActors (Just Room.inventoryId) model.actors )
+                        ( True, Engine.actorsInRoom (Just Room.inventoryId) model.actors )
 
                     else
-                        ( False, roomActors (Just room.id) model.actors )
+                        ( False, Engine.actorsInRoom (Just room.id) model.actors )
             in
             case Actor.findAt roomPoint foundActors of
                 target :: _ ->
@@ -471,36 +479,6 @@ playingUpdate msg model =
                     , Cmd.none
                     )
 
-        -- InventoryClicked actorId ->
-        --     case Actor.get actorId model.actors of
-        --         Just actor ->
-        --             if model.currentVerb == Use then
-        --                 -- Trigger Use X with...
-        --                 let
-        --                     newVerb =
-        --                         UseWith actorId
-        --                 in
-        --                 ( { model
-        --                     | currentVerb = newVerb
-        --                     , verbLine = Verb.line newVerb model.actors
-        --                   }
-        --                 , Cmd.none
-        --                 )
-        --             else
-        --                 let
-        --                     changes =
-        --                         Actor.runScript model.currentVerb actor model
-        --                 in
-        --                 ( { model
-        --                     | pendingChanges = changes
-        --                     , editor = Inspector.logScript ("Actor." ++ Verb.name model.currentVerb) changes model.editor
-        --                   }
-        --                 , Cmd.none
-        --                 )
-        --         Nothing ->
-        --             ( model
-        --             , Cmd.none
-        --             )
         VerbClicked newVerb ->
             ( { model
                 | currentVerb = newVerb
@@ -525,13 +503,14 @@ playingUpdate msg model =
             ( model, Cmd.none )
 
 
-applyChanges : Float -> PlayingModel -> PlayingModel
-applyChanges dt model =
-    applyChangesHelp dt model.pendingChanges model
+
+-- applyChanges : Float -> PlayingModel -> PlayingModel
+-- applyChanges dt model =
+--     applyChanges dt model.pendingChanges model
 
 
-applyChangesHelp : Float -> List WorldChange -> PlayingModel -> PlayingModel
-applyChangesHelp dt changes model =
+applyChanges : Float -> List WorldChange -> PlayingModel -> PlayingModel
+applyChanges dt changes model =
     case changes of
         change :: rest ->
             case change of
@@ -561,16 +540,16 @@ applyChangesHelp dt changes model =
 
                     else
                         -- WorldChange exhausted, pop it from list and continue
-                        applyChangesHelp dt rest { model | balloon = Silent }
+                        applyChanges dt rest { model | balloon = Silent }
 
                 ActorPickUp itemId ->
                     let
                         newActors =
-                            updateActor itemId
+                            Engine.updateActor itemId
                                 (\a ->
                                     let
                                         itemsCount =
-                                            inventory model.actors
+                                            Engine.inventory model.actors
                                                 |> List.length
 
                                         newPosition =
@@ -584,7 +563,7 @@ applyChangesHelp dt changes model =
                                 )
                                 model.actors
                     in
-                    applyChangesHelp dt rest { model | actors = newActors }
+                    applyChanges dt rest { model | actors = newActors }
 
                 StartActorWalkTo id target ->
                     let
@@ -609,7 +588,7 @@ applyChangesHelp dt changes model =
                                 |> Maybe.withDefault actor.sprites
 
                         newActors =
-                            updateActor data.movingActorId
+                            Engine.updateActor data.movingActorId
                                 (Actor.setDirection direction >> Actor.setSprites newSprites)
                                 model.actors
 
@@ -622,7 +601,7 @@ applyChangesHelp dt changes model =
                             }
                     in
                     -- Replace current change and start walking
-                    applyChangesHelp dt (ActorWalkingTo data :: rest) { model | actors = newActors }
+                    applyChanges dt (ActorWalkingTo data :: rest) { model | actors = newActors }
 
                 ActorWalkingTo data ->
                     let
@@ -636,7 +615,7 @@ applyChangesHelp dt changes model =
                     if Vector2.dot data.startingDir d > 0 then
                         let
                             newActors =
-                                updateActor data.movingActorId
+                                Engine.updateActor data.movingActorId
                                     (Actor.moveTo dt data.startingDir)
                                     model.actors
                         in
@@ -659,12 +638,12 @@ applyChangesHelp dt changes model =
                                     |> Maybe.withDefault actor.sprites
 
                             newActors =
-                                updateActor data.movingActorId
+                                Engine.updateActor data.movingActorId
                                     (Actor.setSprites newSprites)
                                     model.actors
                         in
                         -- World change exhausted, pop it from list and continue
-                        applyChangesHelp dt rest { model | actors = newActors }
+                        applyChanges dt rest { model | actors = newActors }
 
                 ChangeRoom actorId doorId ->
                     let
@@ -684,13 +663,13 @@ applyChangesHelp dt changes model =
                                                 |> Viewport.setFollowMode actorId
 
                                         newActors =
-                                            updateActor actorId (Actor.placeIntoRoom (Actor.absUsePosition door) (Direction.opposite door.useDirection) roomId) model.actors
+                                            Engine.updateActor actorId (Actor.placeIntoRoom (Actor.absUsePosition door) (Direction.opposite door.useDirection) roomId) model.actors
 
                                         -- Queue changes in room "enter" script
                                         nextChanges =
                                             List.concat [ rest, room.enter actorId ]
                                     in
-                                    applyChangesHelp dt
+                                    applyChanges dt
                                         nextChanges
                                         { model
                                             | viewport = newViewport
@@ -709,7 +688,7 @@ applyChangesHelp dt changes model =
                 ActorSetSprite actorId spriteIndex ->
                     let
                         newActors =
-                            updateActor actorId
+                            Engine.updateActor actorId
                                 (\actor ->
                                     let
                                         newSprites =
@@ -725,15 +704,15 @@ applyChangesHelp dt changes model =
                                 model.actors
                     in
                     -- WorldChange exhausted, pop it from list and continue
-                    applyChangesHelp dt rest { model | actors = newActors }
+                    applyChanges dt rest { model | actors = newActors }
 
                 ActorTagUpdate actorId fn ->
                     let
                         newActors =
-                            updateActor actorId fn model.actors
+                            Engine.updateActor actorId fn model.actors
                     in
                     -- WorldChange exhausted, pop it from list and continue
-                    applyChangesHelp dt rest { model | actors = newActors }
+                    applyChanges dt rest { model | actors = newActors }
 
                 Wait timeout ->
                     -- Timeout expired?
@@ -746,12 +725,12 @@ applyChangesHelp dt changes model =
 
                     else
                         -- WorldChange exhausted, pop it from list and continue
-                        applyChangesHelp dt rest model
+                        applyChanges dt rest model
 
                 ActorSetDirection actorId direction ->
                     let
                         newActors =
-                            updateActor actorId
+                            Engine.updateActor actorId
                                 (\actor ->
                                     let
                                         spriteIndex =
@@ -772,19 +751,12 @@ applyChangesHelp dt changes model =
                                 model.actors
                     in
                     -- World change exhausted, pop it from list and continue
-                    applyChangesHelp dt rest { model | actors = newActors }
+                    applyChanges dt rest { model | actors = newActors }
 
         -- _ ->
         --     Debug.log "**Unhandled world change**" model
         [] ->
             { model | pendingChanges = [] }
-
-
-updateActor : ActorId -> (Actor -> Actor) -> Dict ActorId Actor -> Dict ActorId Actor
-updateActor actorId fn actors =
-    Dict.update actorId
-        (\maybeActor -> Maybe.map fn maybeActor)
-        actors
 
 
 toRoomPoint point viewport =
@@ -839,7 +811,7 @@ editingView : PlayingModel -> Html Msg
 editingView model =
     let
         newActors =
-            roomActors Nothing model.actors
+            Engine.actorsInRoom Nothing model.actors
 
         config =
             makeConfig False
@@ -884,10 +856,10 @@ sceneView model =
             Zipper.current model.rooms
 
         actors =
-            roomActors (Just room.id) model.actors
+            Engine.actorsInRoom (Just room.id) model.actors
 
         items =
-            roomActors (Just Room.inventoryId) model.actors
+            Engine.actorsInRoom (Just Room.inventoryId) model.actors
 
         attrs =
             [ A.class "room__canvas"
@@ -932,21 +904,6 @@ sceneView model =
             ]
         , renderBalloon model.balloon model.viewport
         ]
-
-
-roomActors : Maybe RoomId -> Dict ActorId Actor -> List Actor
-roomActors maybeId actors =
-    Dict.filter
-        (\_ actor ->
-            actor.roomId == maybeId
-        )
-        actors
-        |> Dict.values
-
-
-inventory : Dict ActorId Actor -> List Actor
-inventory actors =
-    roomActors (Just Room.inventoryId) actors
 
 
 {-| Sort actors using pivot Y position leveraging the painter algo.
@@ -1099,10 +1056,6 @@ cross c l =
 
 
 hudView model =
-    -- let
-    --     items =
-    --         roomActors (Just Room.inventoryId) model.actors
-    -- in
     H.div
         [ A.class ""
         ]

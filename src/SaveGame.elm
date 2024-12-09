@@ -99,6 +99,7 @@ toActor id state def =
     , sprites = def.sprites
     , icon = def.icon
     , scripts = def.script
+    , pendingChanges = []
     }
 
 

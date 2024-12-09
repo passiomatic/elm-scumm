@@ -12,6 +12,9 @@ module Engine exposing
     , Tags
     , Verb(..)
     , WorldChange(..)
+    , actorsInRoom
+    , inventory
+    , updateActor
     )
 
 {-| Core game engine types. We put everything here to avoid circular imports.
@@ -25,7 +28,13 @@ import Direction exposing (Direction(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Set exposing (Set)
-import Sprite exposing (Sprite(..), Frame)
+import Sprite exposing (Frame, Sprite(..))
+
+
+{-| Special room id for inventory.
+-}
+inventoryId =
+    "$Inventory"
 
 
 
@@ -58,8 +67,9 @@ type alias Actor =
     , roomId : Maybe RoomId
     , atlasUrl : String
     , sprites : Zipper ( Int, Sprite )
-    , icon: Maybe Frame
+    , icon : Maybe Frame
     , scripts : Script
+    , pendingChanges : List WorldChange
     }
 
 
@@ -89,7 +99,7 @@ type alias ActorDef =
     { id : ActorId
     , atlasUrl : String
     , sprites : Zipper ( Int, Sprite )
-    , icon: Maybe Frame
+    , icon : Maybe Frame
     , script : Script
     }
 
@@ -188,3 +198,29 @@ type WorldChange
     | ActorTagUpdate ActorId (Actor -> Actor)
     | ChangeRoom ActorId ActorId
     | Wait Float
+
+
+
+-- HELPERS
+
+
+actorsInRoom : Maybe RoomId -> Dict ActorId Actor -> List Actor
+actorsInRoom maybeId actors =
+    Dict.filter
+        (\_ actor ->
+            actor.roomId == maybeId
+        )
+        actors
+        |> Dict.values
+
+
+inventory : Dict ActorId Actor -> List Actor
+inventory actors =
+    actorsInRoom (Just inventoryId) actors
+
+
+updateActor : ActorId -> (Actor -> Actor) -> Dict ActorId Actor -> Dict ActorId Actor
+updateActor actorId fn actors =
+    Dict.update actorId
+        (\maybeActor -> Maybe.map fn maybeActor)
+        actors

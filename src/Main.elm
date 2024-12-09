@@ -756,6 +756,9 @@ applyChangesHelp dt changes model =
                     -- World change exhausted, pop it from list and continue
                     applyChangesHelp dt rest { model | actors = newActors }
 
+                Error _ ->
+                    -- World change exhausted, pop it from list and continue
+                    applyChangesHelp dt rest model
         -- _ ->
         --     Debug.log "**Unhandled world change**" model
         [] ->

@@ -2,8 +2,21 @@ module Scripts.Api exposing (..)
 
 import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2)
+import Dict
 import Engine exposing (Actor, ActorId, Script(..), WorldChange(..))
 import Room
+import Sprite
+
+
+dummyActor =
+    -- Actor showing an error texture
+    Actor.fromDef
+        { id = "$ActorNotFound"
+        , atlasUrl = Sprite.defaultAtlas
+        , sprites = Sprite.default
+        , icon = Nothing
+        , script = emptyScript
+        }
 
 
 
@@ -98,7 +111,7 @@ heroExitRoomViaDoor door =
             ChangeRoom Actor.heroId otherDoorId
 
         Nothing ->
-            heroSay "Weird, this door leads nowhere."
+            error ("Door " ++ door.id ++ " doesn't have an 'exitTo' link.")
 
 
 pickUp : Actor -> WorldChange
@@ -108,8 +121,11 @@ pickUp target =
 
 
 -- GENERIC ACTOR
--- getActor actorId actors =
---     Dict.get  actorId  actors
+
+
+getActor actorId actors =
+    Dict.get actorId actors
+        |> Maybe.withDefault dummyActor
 
 
 {-| Set a new sprite to the given actor.
@@ -156,6 +172,11 @@ removeTag tag actor =
 
 
 -- MISC.
+
+
+error : String -> WorldChange
+error message =
+    Error message
 
 
 {-| Tell the game to wait for the number of seconds.

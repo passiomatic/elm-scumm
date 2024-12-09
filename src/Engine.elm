@@ -208,6 +208,7 @@ type WorldChange
     | ActorSetSprite ActorId Int
     | ActorTagUpdate ActorId (Actor -> Actor)
     | ChangeRoom ActorId ActorId
+    | Error String
     | Wait Float
 
 

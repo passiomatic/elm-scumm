@@ -1,4 +1,14 @@
-module Editor exposing (Config, Drag(..), Model, initModel, logScript, pickerView, setActor, setDrag, view)
+module Editor exposing
+    ( Config
+    , Drag(..)
+    , Model
+    , initModel
+    , logScript
+    , pickerView
+    , setActor
+    , setDrag
+    , view
+    )
 
 import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
@@ -12,7 +22,6 @@ import Html.Attributes as A exposing (..)
 import Html.Entity as Entity
 import Html.Events as E
 import Html.Keyed as Keyed
-import Json.Decode as JD
 import List.Zipper as Zipper exposing (Zipper)
 import Phosphor
 import Set exposing (Set)
@@ -181,6 +190,10 @@ transcriptViewHelp change =
                 , H.span [ A.class "text-blue-dark text-bold" ] [ H.text (Direction.name direction) ]
                 ]
 
+            Error message ->
+                [ H.span [ A.class "text-red-dark text-bold" ] [ H.text message ]
+                ]
+
             _ ->
                 [ H.text "*" ]
         )
@@ -326,7 +339,7 @@ editActorView actor rooms config =
                     [ H.th [] [ H.label [ A.for "use-direction" ] [ H.text "Use Direction" ] ]
 
                     -- , H.td [] [ directionSelectView  (config.updateDirection Actor.setUseDirection actor.id) actor.useDirection "use-direction" Direction.directions ]
-                    , H.td [] [ H.text (Direction.name actor.useDirection) ]                    
+                    , H.td [] [ H.text (Direction.name actor.useDirection) ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Sprite Atlas" ]

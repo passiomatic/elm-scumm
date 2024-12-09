@@ -121,7 +121,9 @@ toString : { a | rooms : Zipper Room, actors : Dict ActorId Actor } -> String
 toString model =
     let
         actors =
-            Dict.map fromActor model.actors
+            -- Do not serialize actor without a room
+            Dict.filter (\_ a -> a.roomId /= Nothing) model.actors
+                |> Dict.map fromActor
 
         room =
             Zipper.current model.rooms

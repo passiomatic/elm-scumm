@@ -1,7 +1,7 @@
 module Scripts.TestRoom exposing (..)
 
 import Artwork.Items as Items
-import Game exposing (Script(..))
+import Engine exposing (Script(..))
 import Room
 import Scripts.Api exposing (..)
 import Scripts.Shared exposing (..)

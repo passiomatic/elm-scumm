@@ -11,7 +11,7 @@ import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Game exposing (ActorId, Room, RoomId, WorldChange)
+import Engine exposing (ActorId, Room, RoomId, WorldChange)
 import List.Zipper as Zipper exposing (Zipper)
 
 

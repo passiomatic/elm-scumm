@@ -16,7 +16,7 @@ import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Editor exposing (Config, Drag(..))
 import File.Download as Download
-import Game exposing (Actor, ActorId, Room, RoomId, Verb(..), WorldChange(..))
+import Engine exposing (Actor, ActorId, Room, RoomId, Verb(..), WorldChange(..))
 import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A exposing (..)

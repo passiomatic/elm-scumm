@@ -9,7 +9,7 @@ import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec, Error, Value)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Game exposing (Actor, ActorDef, ActorId, Links, Room, RoomId, Stats, Tags, Verb(..))
+import Engine exposing (Actor, ActorDef, ActorId, Links, Room, RoomId, Stats, Tags, Verb(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Verb

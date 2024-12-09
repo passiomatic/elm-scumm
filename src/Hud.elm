@@ -9,7 +9,7 @@ import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Game exposing (Actor)
+import Engine exposing (Actor)
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Sprite

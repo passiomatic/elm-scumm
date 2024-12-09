@@ -15,7 +15,7 @@ import AltMath.Vector2 as Vec2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Canvas.Settings.Advanced as Advanced exposing (Transform)
 import Dict exposing (Dict)
-import Game exposing (Actor, ActorId)
+import Engine exposing (Actor, ActorId)
 
 
 type alias Viewport =

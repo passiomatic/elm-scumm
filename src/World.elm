@@ -6,7 +6,7 @@ import Artwork.Hero as Hero
 import Canvas.Texture as Texture exposing (Texture)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Game exposing (Actor, ActorDef, ActorId, Room, RoomId, WorldChange(..))
+import Engine exposing (Actor, ActorDef, ActorId, Room, RoomId, WorldChange(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Room

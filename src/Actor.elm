@@ -55,7 +55,7 @@ import Codec exposing (Codec, Error, Value)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Game exposing (Actor, ActorDef, ActorId, RoomId, Script(..), ScriptContext, Verb(..), WorldChange(..))
+import Engine exposing (Actor, ActorDef, ActorId, RoomId, Script(..), ScriptContext, Verb(..), WorldChange(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Room

@@ -2,7 +2,7 @@ module Verb exposing (codec, line, verbs, name)
 
 import Codec exposing (Codec, Error, Value)
 import Dict exposing (Dict)
-import Game exposing (Actor, ActorId, Verb(..))
+import Engine exposing (Actor, ActorId, Verb(..))
 import Actor
 
 verbs =

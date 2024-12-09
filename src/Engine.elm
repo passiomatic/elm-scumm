@@ -1,4 +1,4 @@
-module Game exposing
+module Engine exposing
     ( Actor
     , ActorDef
     , ActorId

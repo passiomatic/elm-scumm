@@ -1,6 +1,6 @@
 module Scripts.Shared exposing (doorScript)
 
-import Game exposing (Script(..))
+import Engine exposing (Script(..))
 import Scripts.Api exposing (..)
 
 

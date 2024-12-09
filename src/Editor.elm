@@ -5,7 +5,7 @@ import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Game exposing (Actor, ActorId, Links, Room, RoomId, Tags, Verb, WorldChange(..))
+import Engine exposing (Actor, ActorId, Links, Room, RoomId, Tags, Verb, WorldChange(..))
 import Geometry exposing (Rect)
 import Html as H exposing (Html)
 import Html.Attributes as A exposing (..)

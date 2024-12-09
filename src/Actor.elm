@@ -51,7 +51,6 @@ import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
 import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
-import Codec exposing (Codec, Error, Value)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
@@ -142,6 +141,24 @@ removeFromRoom actor =
     { actor | roomId = Nothing }
 
 
+placeIntoRoom : Vec2 -> Direction -> RoomId -> Actor -> Actor
+placeIntoRoom position direction roomId actor =
+    let
+        spriteIndex =
+            Direction.toInt direction
+
+        newSprites =
+            Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites
+                |> Maybe.withDefault actor.sprites
+    in
+    { actor
+        | roomId = Just roomId
+        , sprites = newSprites
+        , direction = direction
+    }
+        |> setPosition (Vector2.sub position actor.pivot)
+
+
 absHitBox : Actor -> Rect
 absHitBox actor =
     let
@@ -168,23 +185,6 @@ absUsePosition actor =
     in
     vec2 (actor.position.x + p.x) (actor.position.y + p.y)
 
-
-placeIntoRoom : Vec2 -> Direction -> RoomId -> Actor -> Actor
-placeIntoRoom position direction roomId actor =
-    let
-        spriteIndex =
-            Direction.toInt direction
-
-        newSprites =
-            Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites
-                |> Maybe.withDefault actor.sprites
-    in
-    { actor
-        | roomId = Just roomId
-        , sprites = newSprites
-        , direction = direction
-    }
-        |> setPosition (Vector2.sub position actor.pivot)
 
 
 make : ActorId -> String -> Actor
@@ -215,7 +215,7 @@ make id name =
 
 
 {-| Create an usable actor in editor from a definition record.
-@@TODO Reame to make
+@@TODO Rename to make
 -}
 fromDef : ActorDef -> Actor
 fromDef def =

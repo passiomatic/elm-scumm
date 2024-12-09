@@ -35,6 +35,7 @@ backgroundColor =
     Color.rgba 0 0 0 0.6
 
 
+init : Float -> Float -> Rect
 init width height =
     Rect (vec2 margin (height - margin - padding * 2 - iconSize)) (width - margin * 2) (padding * 2 + iconSize)
 

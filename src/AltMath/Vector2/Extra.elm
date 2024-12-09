@@ -15,6 +15,7 @@ import Direction exposing (Direction(..))
 import Round
 
 
+zero : Vec2
 zero =
     vec2 0 0
 

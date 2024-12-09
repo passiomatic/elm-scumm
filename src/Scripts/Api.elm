@@ -2,13 +2,14 @@ module Scripts.Api exposing (..)
 
 import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2)
-import Dict
+import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, Script(..), WorldChange(..))
 import Room
 import Sprite
 
 
-dummyActor =
+actorNotFound : Actor
+actorNotFound =
     -- Actor showing an error texture
     Actor.fromDef
         { id = "$ActorNotFound"
@@ -123,9 +124,10 @@ pickUp target =
 -- GENERIC ACTOR
 
 
+getActor : ActorId -> Dict ActorId Actor -> Actor
 getActor actorId actors =
     Dict.get actorId actors
-        |> Maybe.withDefault dummyActor
+        |> Maybe.withDefault actorNotFound
 
 
 {-| Set a new sprite to the given actor.
@@ -179,13 +181,15 @@ error message =
     Error message
 
 
-{-| Tell the game to wait for the number of seconds.
+{-| Tell the game engine to wait for the number of seconds.
 -}
 wait : Float -> WorldChange
 wait timeout =
     Wait timeout
 
 
+{-| Check if given actor is in inventory.
+-}
 inInventory : Actor -> Bool
 inInventory item =
     item.roomId == Just Room.inventoryId

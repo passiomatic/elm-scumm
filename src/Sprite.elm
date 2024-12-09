@@ -130,8 +130,8 @@ renderHelp dir side position frame =
                     Settings.scale 1 1
     in
     -- Transformation is always applied to the origin, so:
-    --   translate to the frame mid-point, apply scaling and draw it back
-    --   at its top left corner
+    --   translate to the frame mid-point, apply scaling and 
+    --   draw it back at its top left corner
     Canvas.texture [ Settings.transform [ t, s ] ] ( -width / 2, -height / 2 ) frame
 
 

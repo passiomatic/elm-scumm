@@ -381,7 +381,6 @@ playingUpdate msg model =
                     --     |> Viewport.update dt
                     applyChanges dt model
                         |> Viewport.update dt
-
             in
             ( { newModel | lastFrameTime = time }
             , Cmd.none
@@ -504,7 +503,6 @@ playingUpdate msg model =
 
         _ ->
             ( model, Cmd.none )
-
 
 
 applyChanges : Float -> PlayingModel -> PlayingModel
@@ -682,11 +680,12 @@ applyChangesHelp dt changes model =
                                         }
 
                                 Nothing ->
-                                    Debug.log ("cannot find room " ++ roomId) { model | pendingChanges = [] }
+                                    -- Stop consuming changes and just show an error
+                                    { model | pendingChanges = [ Error ("Cannot find door room " ++ roomId) ] }
 
                         Nothing ->
-                            -- Stop consuming changes
-                            Debug.log "door with no room" { model | pendingChanges = [] }
+                            -- Stop consuming changes and just show an error
+                            { model | pendingChanges = [ Error ("Door " ++ door.id ++ " is not in room") ] }
 
                 ActorSetSprite actorId spriteIndex ->
                     let
@@ -759,6 +758,7 @@ applyChangesHelp dt changes model =
                 Error _ ->
                     -- World change exhausted, pop it from list and continue
                     applyChangesHelp dt rest model
+
         -- _ ->
         --     Debug.log "**Unhandled world change**" model
         [] ->

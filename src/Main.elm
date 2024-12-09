@@ -376,9 +376,12 @@ playingUpdate msg model =
 
                 newModel =
                     -- Run changes for all actors in the room, then process "global" changes
-                    List.foldl (\a accum -> applyChanges dt a.pendingChanges accum) model actors
-                        |> applyChanges dt model.pendingChanges
+                    -- List.foldl (\a accum -> applyChanges dt a.pendingChanges accum) model actors
+                    --     |> applyChanges dt model.pendingChanges
+                    --     |> Viewport.update dt
+                    applyChanges dt model
                         |> Viewport.update dt
+
             in
             ( { newModel | lastFrameTime = time }
             , Cmd.none
@@ -504,13 +507,13 @@ playingUpdate msg model =
 
 
 
--- applyChanges : Float -> PlayingModel -> PlayingModel
--- applyChanges dt model =
---     applyChanges dt model.pendingChanges model
+applyChanges : Float -> PlayingModel -> PlayingModel
+applyChanges dt model =
+    applyChangesHelp dt model.pendingChanges model
 
 
-applyChanges : Float -> List WorldChange -> PlayingModel -> PlayingModel
-applyChanges dt changes model =
+applyChangesHelp : Float -> List WorldChange -> PlayingModel -> PlayingModel
+applyChangesHelp dt changes model =
     case changes of
         change :: rest ->
             case change of
@@ -540,7 +543,7 @@ applyChanges dt changes model =
 
                     else
                         -- WorldChange exhausted, pop it from list and continue
-                        applyChanges dt rest { model | balloon = Silent }
+                        applyChangesHelp dt rest { model | balloon = Silent }
 
                 ActorPickUp itemId ->
                     let
@@ -563,7 +566,7 @@ applyChanges dt changes model =
                                 )
                                 model.actors
                     in
-                    applyChanges dt rest { model | actors = newActors }
+                    applyChangesHelp dt rest { model | actors = newActors }
 
                 StartActorWalkTo id target ->
                     let
@@ -601,7 +604,7 @@ applyChanges dt changes model =
                             }
                     in
                     -- Replace current change and start walking
-                    applyChanges dt (ActorWalkingTo data :: rest) { model | actors = newActors }
+                    applyChangesHelp dt (ActorWalkingTo data :: rest) { model | actors = newActors }
 
                 ActorWalkingTo data ->
                     let
@@ -643,7 +646,7 @@ applyChanges dt changes model =
                                     model.actors
                         in
                         -- World change exhausted, pop it from list and continue
-                        applyChanges dt rest { model | actors = newActors }
+                        applyChangesHelp dt rest { model | actors = newActors }
 
                 ChangeRoom actorId doorId ->
                     let
@@ -669,7 +672,7 @@ applyChanges dt changes model =
                                         nextChanges =
                                             List.concat [ rest, room.enter actorId ]
                                     in
-                                    applyChanges dt
+                                    applyChangesHelp dt
                                         nextChanges
                                         { model
                                             | viewport = newViewport
@@ -704,7 +707,7 @@ applyChanges dt changes model =
                                 model.actors
                     in
                     -- WorldChange exhausted, pop it from list and continue
-                    applyChanges dt rest { model | actors = newActors }
+                    applyChangesHelp dt rest { model | actors = newActors }
 
                 ActorTagUpdate actorId fn ->
                     let
@@ -712,7 +715,7 @@ applyChanges dt changes model =
                             Engine.updateActor actorId fn model.actors
                     in
                     -- WorldChange exhausted, pop it from list and continue
-                    applyChanges dt rest { model | actors = newActors }
+                    applyChangesHelp dt rest { model | actors = newActors }
 
                 Wait timeout ->
                     -- Timeout expired?
@@ -725,7 +728,7 @@ applyChanges dt changes model =
 
                     else
                         -- WorldChange exhausted, pop it from list and continue
-                        applyChanges dt rest model
+                        applyChangesHelp dt rest model
 
                 ActorSetDirection actorId direction ->
                     let
@@ -751,7 +754,7 @@ applyChanges dt changes model =
                                 model.actors
                     in
                     -- World change exhausted, pop it from list and continue
-                    applyChanges dt rest { model | actors = newActors }
+                    applyChangesHelp dt rest { model | actors = newActors }
 
         -- _ ->
         --     Debug.log "**Unhandled world change**" model

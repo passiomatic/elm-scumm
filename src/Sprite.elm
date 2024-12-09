@@ -5,6 +5,7 @@ module Sprite exposing
     , default
     , defaultAtlas
     , defaultTexture
+    , indexFromDirection
     , render
     , renderIcon
     , walkIndex
@@ -16,6 +17,7 @@ module Sprite exposing
 -- import AltMath.Vector2.Extra as Vector2
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
+import AltMath.Vector2.Extra as Vector2
 import Canvas exposing (Renderable)
 import Canvas.Settings as Settings exposing (Setting)
 import Canvas.Settings.Advanced as Settings exposing (Transform)
@@ -67,9 +69,8 @@ default =
     Zipper.singleton ( 0, Still { x = 0, width = 21, y = 0, height = 21 } East )
 
 
-
--- index =
---     Vector2.toDirection >> Direction.toInt
+indexFromDirection =
+    Vector2.toDirection >> Direction.toInt
 
 
 render : Direction -> Posix -> Vec2 -> Sprite -> Texture -> Renderable
@@ -130,7 +131,7 @@ renderHelp dir side position frame =
                     Settings.scale 1 1
     in
     -- Transformation is always applied to the origin, so:
-    --   translate to the frame mid-point, apply scaling and 
+    --   translate to the frame mid-point, apply scaling and
     --   draw it back at its top left corner
     Canvas.texture [ Settings.transform [ t, s ] ] ( -width / 2, -height / 2 ) frame
 

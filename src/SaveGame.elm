@@ -9,7 +9,7 @@ import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec, Error, Value)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Engine exposing (Actor, ActorDef, ActorId, Links, Room, RoomId, Stats, Tags, Verb(..))
+import Engine exposing (Actor, ActorDef, ActorId, Links, Room, RoomId, Stats, Tags, Verb(..), Movement(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Verb
@@ -99,7 +99,7 @@ toActor id state def =
     , sprites = def.sprites
     , icon = def.icon
     , scripts = def.script
-    , pendingChanges = []
+    , movement = Idle
     }
 
 

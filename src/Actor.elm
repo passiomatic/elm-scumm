@@ -39,7 +39,9 @@ module Actor exposing
     , setUseScript
     , setVisible
     , setWalkScript
+    , startWalkTo
     , stat
+    , update
     )
 
 {-| Actor type helpers.
@@ -54,7 +56,7 @@ import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Engine exposing (Actor, ActorDef, ActorId, RoomId, Script(..), ScriptContext, Verb(..), WorldChange(..))
+import Engine exposing (Actor, ActorDef, ActorId, Movement(..), RoomId, Script(..), ScriptContext, Verb(..), WorldChange(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Room
@@ -186,7 +188,6 @@ absUsePosition actor =
     vec2 (actor.position.x + p.x) (actor.position.y + p.y)
 
 
-
 make : ActorId -> String -> Actor
 make id name =
     { id = id
@@ -210,9 +211,8 @@ make id name =
     , sprites = Sprite.default
     , icon = Nothing
     , scripts = defaultScripts
-    , pendingChanges = []
+    , movement = Idle
     }
-
 
 
 {-| Create an usable actor in editor from a definition record.
@@ -241,7 +241,7 @@ fromDef def =
     , sprites = def.sprites
     , icon = def.icon
     , scripts = def.script
-    , pendingChanges = []
+    , movement = Idle
     }
 
 
@@ -541,18 +541,70 @@ getSafe id actors =
 
 
 
--- getMany : List ActorId -> Dict ActorId Actor -> List Actor
--- getMany ids actors =
---     Dict.foldl
---         (\id actor found ->
---             if List.member id ids then
---                 actor :: found
---             else
---                 found
---         )
---         []
---         actors
 -- MOVEMENT
+
+
+startWalkTo : Vec2 -> Actor -> Actor
+startWalkTo target actor =
+    let
+        -- Honor actor's pivot
+        pivotPosition =
+            Vector2.sub target actor.pivot
+
+        d =
+            Vector2.direction pivotPosition actor.position
+
+        direction =
+            Vector2.toDirection d
+
+        spriteIndex =
+            Direction.toInt direction + Sprite.walkIndex
+
+        newSprites =
+            Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites
+                |> Maybe.withDefault actor.sprites
+
+        data =
+            { startingDir = d
+            , target = pivotPosition
+            }
+    in
+    { actor
+        | movement = Moving data
+        , sprites = newSprites
+        , direction = direction
+    }
+
+
+update : Float -> Actor -> Actor
+update dt actor =
+    case actor.movement of
+        Moving data ->
+            let
+                d =
+                    Vector2.direction data.target actor.position
+            in
+            if Vector2.dot data.startingDir d > 0 then
+                -- Keep moving
+                moveTo dt data.startingDir actor
+
+            else
+                -- Stop and figure out idle direction
+                let
+                    spriteIndex =
+                        Sprite.indexFromDirection data.startingDir
+
+                    newSprites =
+                        Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites
+                            |> Maybe.withDefault actor.sprites
+                in
+                { actor
+                    | movement = Idle
+                    , sprites = newSprites
+                }
+
+        Idle ->
+            actor
 
 
 {-| Pixels/sec.

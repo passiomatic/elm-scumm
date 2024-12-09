@@ -4,6 +4,7 @@ module Engine exposing
     , ActorId
     , ActorWalkingData
     , Links
+    , Movement(..)
     , Room
     , RoomId
     , Script(..)
@@ -69,7 +70,18 @@ type alias Actor =
     , sprites : Zipper ( Int, Sprite )
     , icon : Maybe Frame
     , scripts : Script
-    , pendingChanges : List WorldChange
+    , movement : Movement
+    }
+
+
+type Movement
+    = Moving MovementData
+    | Idle
+
+
+type alias MovementData =
+    { startingDir : Vec2
+    , target : Vec2
     }
 
 
@@ -173,9 +185,8 @@ type Verb
 
 
 type alias ActorWalkingData =
-    { movingActorId : ActorId
-
-    -- , dir : Vec2
+    { -- , dir : Vec2
+      movingActorId : ActorId
     , startingDir : Vec2
     , target : Vec2
     }

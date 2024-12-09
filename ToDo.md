@@ -3,7 +3,6 @@
 ## Engine
 
 * 🐞 BUG: Moving while baloon is shown. This more generally wipes pending changes
-√ 🐞 BUG: do not serialize actors with roomId == Nothing
 * At startup figure out a way to place hero into the initial room and run Room.enter
 * ❓ Turn hitBox into `Maybe Rect` to may it clear what the purpose is?
 * ❓ Is Actor.zOrder really needed? 
@@ -17,9 +16,10 @@
 * Consider to add `Model.hoveredActor: Actor` and to "cache" it 
 * Prepend actor name before balloon text if actor != hero
 ~ Add Actor.icon: Maybe Frame and drop iconIndex
-√ Rename Game.elm in Engine.elm
 * Make sure you run Room.enter for the room just restored from SaveGame
 * Add transcript logError, logWarning to API when something goes wrong (e.g. Actor.get returns not found)
+√ 🐞 BUG: do not serialize actors with roomId == Nothing
+√ Rename Game.elm in Engine.elm
 
 ## Editor 
 

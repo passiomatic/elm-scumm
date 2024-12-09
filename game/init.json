@@ -1,5 +1,6 @@
 {
-  "actors": {
+  "schemaVersion": 0
+  , "actors": {
     "$Hero": {
       "id": "$Hero",
       "name": "The hero",

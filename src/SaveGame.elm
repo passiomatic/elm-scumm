@@ -26,7 +26,8 @@ indent =
 {-| The entire game state on disk.
 -}
 type alias SaveGame =
-    { actors : Dict ActorId ActorState
+    { schemaVersion: Int
+    , actors : Dict ActorId ActorState
     , currentRoomId : String
     , thumbnailUrl : String
     }
@@ -133,7 +134,8 @@ toString model =
             Zipper.current model.rooms
 
         data =
-            { actors = actors
+            { schemaVersion = schemaVersion
+            , actors = actors
             , currentRoomId = room.id
             , thumbnailUrl = ""
             }
@@ -144,6 +146,7 @@ toString model =
 codec : Codec SaveGame
 codec =
     Codec.object SaveGame
+        |> Codec.field "schemaVersion" .schemaVersion Codec.int
         |> Codec.field "actors" .actors (Codec.dict actorCodec)
         |> Codec.field "currentRoomId" .currentRoomId Codec.string
         |> Codec.field "thumbnailUrl" .thumbnailUrl Codec.string

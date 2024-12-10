@@ -4,13 +4,16 @@ run:
 	elm reactor
 
 clean: 
-	rm -r build/
+	rm -rf build/
 
 build: clean copy
 	elm make src/Main.elm --output build/app.js
 
 build-opt: clean copy
 	elm make src/Main.elm --optimize --output build/app.js
+
+build-opt2: clean copy
+	npx elm-optimize-level-2 src/Main.elm --output build/app.js
 
 sprites: 
 	./texture-packer.py game/hero.json > ./src/Artwork/HeroFrames.elm

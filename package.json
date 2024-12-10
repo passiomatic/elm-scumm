@@ -7,6 +7,7 @@
   },
   "dependencies": {
     "elm-format": "^0.8.7",
-    "elm-optimize-level-2": "^0.3.5"
+    "elm-optimize-level-2": "0.3.5",
+    "terser": "5.37.0"
   }
 }

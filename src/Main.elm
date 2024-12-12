@@ -388,7 +388,6 @@ playingUpdate msg model =
 
                 newBalloon =
                     updateBalloon dt newModel.balloon
-
             in
             ( { newModel | balloon = newBalloon, lastFrameTime = time }
             , Cmd.none
@@ -895,9 +894,6 @@ sceneView model =
         actors =
             Engine.actorsInRoom (Just room.id) model.actors
 
-        items =
-            Engine.actorsInRoom (Just Room.inventoryId) model.actors
-
         attrs =
             [ A.class "room__canvas"
             , A.tabindex 0
@@ -937,7 +933,7 @@ sceneView model =
                 [ Advanced.transform [ Advanced.scale sceneScaling sceneScaling ]
                 , Advanced.imageSmoothing False
                 ]
-                [ Hud.render model.hud items model.textures ]
+                [ Hud.render model ]
             ]
         , renderBalloon model
         ]
@@ -1072,8 +1068,8 @@ hudView model =
     H.div
         [ A.class ""
         ]
-        [ H.div [ A.class "verb-line" ] [ H.text model.verbLine ]
-        , H.div
+        [ -- H.div [ A.class "verb-line" ] [ H.text model.verbLine ]
+          H.div
             [ A.class "hud"
             ]
             [ H.div [ A.class "hud__verbs" ] (verbsView model.currentVerb)
@@ -1096,19 +1092,6 @@ verbsView current =
                 [ H.text (Verb.name tagger) ]
         )
         Verb.verbs
-
-
-
--- inventoryView actors =
---     List.map
---         (\a ->
---             H.button
---                 [ A.type_ "button"
---                 , Mouse.onClick (\_ -> InventoryClicked a.id)
---                 ]
---                 []
---         )
---         actors
 
 
 subscriptions : Model -> Sub Msg

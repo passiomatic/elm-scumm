@@ -312,11 +312,11 @@ main{
     font-family: var(--invasion);
     font-size: 1.25rem;
     padding: .5rem;
-    display: flex;
+    /* display: flex; */
     /* flex-direction: column; */
     /* align-items: center; */
     /* justify-content: center; */
-    gap: .25rem;
+    /* gap: .25rem; */
     border: 2px solid color-mix(in srgb, var(--color-blue-dark) 85%, white);
     background: var(--color-blue-dark);
     color: color-mix(in srgb, var(--color-green-light) 75%, white);

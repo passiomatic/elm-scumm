@@ -70,6 +70,14 @@ type alias PlayingModel =
     }
 
 
+type alias BalloonData =
+    { actorId : ActorId
+    , color : Color
+    , text : String
+    , timeout: Float 
+    }
+
+
 type Balloon
     = Balloon Vec2 Color String
     | Silent
@@ -346,7 +354,7 @@ loadingUpdate msg model =
             --     _ =
             --         Debug.log "Error loading game data" e
             -- in
-            ( Loading ("Oops! Error loading game data in " ++ initUrl), Cmd.none )
+            ( Loading ("Oops! Error while loading game data in " ++ initUrl), Cmd.none )
 
         _ ->
             ( model, Cmd.none )
@@ -366,12 +374,10 @@ playingUpdate msg model =
                 dt =
                     toFloat (Time.posixToMillis time - Time.posixToMillis model.lastFrameTime) / 1000
 
-                room =
-                    Zipper.current model.rooms
-
-                actors =
-                    Engine.actorsInRoom (Just room.id) model.actors
-
+                -- room =
+                --     Zipper.current model.rooms
+                -- actors =
+                --     Engine.actorsInRoom (Just room.id) model.actors
                 newModel =
                     -- Run changes for all actors in the room, then process "global" changes
                     -- List.foldl (\a accum -> applyChanges dt a.pendingChanges accum) model actors
@@ -431,54 +437,60 @@ playingUpdate msg model =
                     else
                         ( False, Engine.actorsInRoom (Just room.id) model.actors )
             in
-            case Actor.findAt roomPoint foundActors of
-                target :: _ ->
-                    -- Found a clicked actor
-                    let
-                        verb =
-                            if event.button == SecondButton then
-                                target.defaultVerb
-
-                            else
-                                model.currentVerb
-
-                        changes =
-                            Actor.runScript verb target model
-                    in
-                    if inInventory && verb == Use then
-                        -- Trigger Use X with...
+            -- Don't start another script if we still consuming
+            --    changes from previous run
+            if List.isEmpty model.pendingChanges then
+                case Actor.findAt roomPoint foundActors of
+                    target :: _ ->
+                        -- Found a clicked actor
                         let
-                            newVerb =
-                                UseWith target.id
-                        in
-                        ( { model
-                            | currentVerb = newVerb
-                            , verbLine = Verb.line newVerb model.actors
-                          }
-                        , Cmd.none
-                        )
+                            verb =
+                                if event.button == SecondButton then
+                                    target.defaultVerb
 
-                    else
+                                else
+                                    model.currentVerb
+
+                            changes =
+                                Actor.runScript verb target model
+                        in
+                        if inInventory && verb == Use then
+                            -- Trigger Use X with...
+                            let
+                                newVerb =
+                                    UseWith target.id
+                            in
+                            ( { model
+                                | currentVerb = newVerb
+                                , verbLine = Verb.line newVerb model.actors
+                              }
+                            , Cmd.none
+                            )
+
+                        else
+                            ( { model
+                                | pendingChanges = changes
+                                , editor = Editor.logScript ("Actor." ++ Verb.name verb) changes model.editor
+                              }
+                            , Cmd.none
+                            )
+
+                    [] ->
+                        -- Clicked on room instead
+                        let
+                            changes =
+                                [ StartActorWalkTo Actor.heroId roomPoint
+                                ]
+                        in
+                        --
                         ( { model
                             | pendingChanges = changes
-                            , editor = Editor.logScript ("Actor." ++ Verb.name verb) changes model.editor
                           }
                         , Cmd.none
                         )
 
-                [] ->
-                    -- Clicked on room instead
-                    let
-                        changes =
-                            [ StartActorWalkTo Actor.heroId roomPoint
-                            ]
-                    in
-                    --
-                    ( { model
-                        | pendingChanges = changes
-                      }
-                    , Cmd.none
-                    )
+            else
+                ( model, Cmd.none )
 
         VerbClicked newVerb ->
             ( { model
@@ -768,14 +780,10 @@ applyChangesHelp dt changes model =
                     applyChangesHelp dt rest { model | actors = newActors }
 
                 Error _ ->
-                    -- World change exhausted, pop it from list and continue
                     applyChangesHelp dt rest model
 
-        -- _ ->
-        --     Debug.log "**Unhandled world change**" model
         [] ->
             { model | pendingChanges = [] }
-
 
 
 toRoomPoint point viewport =

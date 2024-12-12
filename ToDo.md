@@ -19,6 +19,7 @@
 * Make sure you run Room.enter for the room just restored from SaveGame
 * Add transcript logError, logWarning to API when something goes wrong (e.g. Actor.get returns not found)
 * Set Room.width and Room.height to artwork texture dimensions
+* Consider converting Posix time into Float once-for-all 
 
 ## Editor 
 

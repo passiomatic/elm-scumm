@@ -2,6 +2,7 @@ module Editor exposing
     ( Config
     , Drag(..)
     , Model
+    , dragging
     , initModel
     , logScript
     , pickerView
@@ -72,6 +73,10 @@ initModel =
     , transcript = []
     , drag = None
     }
+
+
+dragging model =
+    model.drag /= None
 
 
 setActor : Maybe ActorId -> Model -> Model

@@ -921,7 +921,7 @@ sceneView model =
                 (Room.render room model.textures
                     :: renderActors model.lastFrameTime actors model.textures
                     :: (if model.debug && model.editing then
-                            [ renderGeometry actors model.editor.currentActorId
+                            [ renderGeometry actors model.editor
                             ]
 
                         else
@@ -990,8 +990,12 @@ renderBalloon { balloon, viewport, actors } =
             H.text ""
 
 
-renderGeometry : List Actor -> Maybe ActorId -> Renderable
-renderGeometry actors maybeId =
+redAlpha =
+    Color.rgba (204 / 255) (0 / 255) (0 / 255) 0.33
+
+
+renderGeometry : List Actor -> Editor.Model -> Renderable
+renderGeometry actors editor =
     actors
         |> List.map
             (\actor ->
@@ -1009,10 +1013,14 @@ renderGeometry actors maybeId =
                             Line.lineDash [ 1 ]
 
                     hitBoxColor =
-                        case maybeId of
+                        case editor.currentActorId of
                             Just id ->
                                 if actor.id == id then
-                                    Color.red
+                                    if Editor.dragging editor then
+                                        redAlpha
+
+                                    else
+                                        Color.red
 
                                 else
                                     Color.darkOrange

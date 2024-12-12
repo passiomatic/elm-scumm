@@ -27,6 +27,7 @@ import List.Zipper as Zipper exposing (Zipper)
 import Phosphor
 import Set exposing (Set)
 import Verb
+import List.Zipper as Zipper
 
 
 maxHistory =
@@ -224,6 +225,10 @@ actorView actor rooms =
 
             else
                 actor.description
+        spriteIndex = 
+            Zipper.current actor.sprites 
+                |> Tuple.first 
+                |> String.fromInt
     in
     H.table [ A.class "" ]
         (List.concat
@@ -259,6 +264,10 @@ actorView actor rooms =
                     [ H.th [] [ H.text "Sprite Direction" ]
                     , H.td [] [ H.text (Direction.name actor.direction) ]
                     ]
+              , H.tr []
+                    [ H.th [] [ H.text "Sprite Index" ]
+                    , H.td [] [ H.text spriteIndex ]
+                    ]                 
               , H.tr []
                     [ H.th [] [ H.text "Use Position" ]
                     , H.td [] [ vec2View actor.usePosition ]

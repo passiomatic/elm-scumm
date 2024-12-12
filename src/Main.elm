@@ -74,12 +74,12 @@ type alias BalloonData =
     { actorId : ActorId
     , color : Color
     , text : String
-    , timeout: Float 
+    , timeout : Float
     }
 
 
 type Balloon
-    = Balloon Vec2 Color String
+    = Balloon BalloonData
     | Silent
 
 
@@ -385,8 +385,12 @@ playingUpdate msg model =
                     --     |> Viewport.update dt
                     applyChanges dt model
                         |> Viewport.update dt
+
+                newBalloon =
+                    updateBalloon dt newModel.balloon
+
             in
-            ( { newModel | lastFrameTime = time }
+            ( { newModel | balloon = newBalloon, lastFrameTime = time }
             , Cmd.none
             )
 
@@ -516,6 +520,20 @@ playingUpdate msg model =
             ( model, Cmd.none )
 
 
+updateBalloon : Float -> Balloon -> Balloon
+updateBalloon dt balloon =
+    case balloon of
+        Balloon data ->
+            if data.timeout > 0 then
+                Balloon { data | timeout = data.timeout - dt }
+
+            else
+                Silent
+
+        Silent ->
+            balloon
+
+
 applyChanges : Float -> PlayingModel -> PlayingModel
 applyChanges dt model =
     applyChangesHelp dt model.pendingChanges model
@@ -527,32 +545,24 @@ applyChangesHelp dt changes model =
         change :: rest ->
             case change of
                 ActorSay actorId text timeout ->
-                    -- Timeout expired?
-                    if timeout > 0 then
-                        let
-                            newChanges =
-                                ActorSay actorId text (timeout - dt) :: rest
+                    let
+                        color =
+                            -- @@TODO use ActorDef.textColor
+                            if actorId == Actor.heroId then
+                                Color.white
 
-                            actor =
-                                Actor.getSafe actorId model.actors
+                            else
+                                Color.yellow
 
-                            position =
-                                -- Put balloon a bit higher than actor
-                                Vector2.add actor.position (vec2 (actor.hitBox.width / 2) -8)
-
-                            color =
-                                -- @@TODO use ActorDef.textColor
-                                if actorId == Actor.heroId then
-                                    Color.white
-
-                                else
-                                    Color.yellow
-                        in
-                        { model | balloon = Balloon position color text, pendingChanges = newChanges }
-
-                    else
-                        -- WorldChange exhausted, pop it from list and continue
-                        applyChangesHelp dt rest { model | balloon = Silent }
+                        data =
+                            { actorId = actorId
+                            , color = color
+                            , text = text
+                            , timeout = timeout
+                            }
+                    in
+                    -- WorldChange exhausted, pop it from list and continue
+                    applyChangesHelp dt rest { model | balloon = Balloon data }
 
                 ActorPickUp itemId ->
                     let
@@ -929,7 +939,7 @@ sceneView model =
                 ]
                 [ Hud.render model.hud items model.textures ]
             ]
-        , renderBalloon model.balloon model.viewport
+        , renderBalloon model
         ]
 
 
@@ -955,42 +965,18 @@ renderActors time actors textures =
         |> Canvas.group []
 
 
-
--- renderBalloon : Balloon -> Renderable
--- renderBalloon balloon =
---     case balloon of
---         Balloon position color text ->
---             Canvas.group []
---                 [ -- Fake shadow
---                   Canvas.text
---                     [ Text.font { size = 6, family = gameFontFamily }
---                     -- , Text.align Text.Center
---                     , Settings.fill Color.black
---                     ]
---                     (Vector2.add position (vec2 0.5 0.5) |> Vector2.toPoint)
---                     text
---                 -- Actual text
---                 , Canvas.text
---                     [ Text.font { size = 6, family = gameFontFamily }
---                     -- , Text.align Text.Center
---                     , Settings.fill color
---                     ]
---                     (Vector2.toPoint position)
---                     text
---                 ]
---         Silent ->
---             -- @@TODO Avoid this call
---             Canvas.text
---                 []
---                 ( 0, 0 )
---                 ""
-
-
-renderBalloon : Balloon -> Viewport -> Html Msg
-renderBalloon balloon viewport =
+renderBalloon : PlayingModel -> Html Msg
+renderBalloon { balloon, viewport, actors } =
     case balloon of
-        Balloon position color text ->
+        Balloon data ->
             let
+                actor =
+                    Actor.getSafe data.actorId actors
+
+                position =
+                    -- Put balloon a bit higher than actor
+                    Vector2.add actor.position (vec2 (actor.hitBox.width / 2) -8)
+
                 p =
                     Vector2.sub position (Viewport.translation viewport)
                         |> Vector2.scale sceneScaling
@@ -999,9 +985,9 @@ renderBalloon balloon viewport =
                 [ A.class "balloon"
                 , A.style "top" (String.fromFloat p.y ++ "px")
                 , A.style "left" (String.fromFloat p.x ++ "px")
-                , A.style "color" (Color.toCssString color)
+                , A.style "color" (Color.toCssString data.color)
                 ]
-                [ H.div [ A.class "balloon__content" ] [ H.text text ]
+                [ H.div [ A.class "balloon__content" ] [ H.text data.text ]
                 ]
 
         Silent ->

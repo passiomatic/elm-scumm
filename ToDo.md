@@ -19,6 +19,7 @@
 * Make sure you run Room.enter for the room just restored from SaveGame
 * Set Room.width and Room.height to artwork texture dimensions
 * Consider converting Posix time into Float once-for-all 
+* Check viewport *vertical* scrolling
 
 ## Editor 
 

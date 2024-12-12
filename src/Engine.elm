@@ -15,8 +15,9 @@ module Engine exposing
     , Verb(..)
     , WorldChange(..)
     , actorsInRoom
+    , broadcast
     , inventory
-    , updateActor, broadcast
+    , updateActor
     )
 
 {-| Core game engine types. We put everything here to avoid circular imports.
@@ -27,6 +28,7 @@ import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Canvas exposing (Point, Renderable)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
+import Fx exposing (..)
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Set exposing (Set)
@@ -194,11 +196,6 @@ type alias ActorWalkingData =
 
 
 {-| A rendering or world change triggered by actor verb logic.
-
-    OpenCurtains
-
-    CloseCurtains
-
 -}
 type WorldChange
     = ActorSay ActorId String Float
@@ -212,6 +209,8 @@ type WorldChange
     | Error String
     | Wait Float
     | WaitFor SignalId
+    | FxBlindsDown Float
+    | FxBlindsUp Float
 
 
 type alias SignalId =

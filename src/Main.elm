@@ -17,6 +17,7 @@ import Direction exposing (Direction(..))
 import Editor exposing (Config, Drag(..))
 import Engine exposing (Actor, ActorId, Room, SignalId, Verb(..), WorldChange(..))
 import File.Download as Download
+import Fx exposing (Fx(..))
 import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
@@ -67,6 +68,7 @@ type alias PlayingModel =
     , pressedKeys : List Key
     , sceneScaling : Float
     , hud : Rect
+    , fx : Fx
     }
 
 
@@ -123,6 +125,7 @@ initPlaying =
     , pressedKeys = []
     , sceneScaling = 4
     , hud = Hud.init canvasWidth canvasHeight
+    , fx = NoFx
     }
 
 
@@ -142,7 +145,6 @@ type Msg
     | MouseButtonDown Event
     | MouseButtonUp Event
     | KeyMsg Keyboard.Msg
-      -- | InventoryClicked ActorId
     | SaveDataReceived (Result Http.Error SaveGame)
 
 
@@ -688,7 +690,7 @@ applyChangesHelp dt changes model =
 
                                         -- Queue changes in room "enter" script
                                         nextChanges =
-                                            List.concat [ rest, room.enter actorId ]
+                                            List.concat [ rest, [FxBlindsUp Fx.blindsDuration], room.enter actorId ]
                                     in
                                     applyChangesHelp dt
                                         nextChanges
@@ -791,9 +793,43 @@ applyChangesHelp dt changes model =
                 Error _ ->
                     applyChangesHelp dt rest model
 
+                FxBlindsUp timeout ->
+                    if timeout > 0 then
+                        let
+                            newChanges =
+                                FxBlindsUp (timeout - dt) :: rest
+                        in
+                        { model | pendingChanges = newChanges, fx = BlindsUp (timeout - dt) }
+
+                    else
+                        applyChangesHelp dt rest { model | fx = NoFx }
+
+                FxBlindsDown timeout ->
+                    if timeout > 0 then
+                        let
+                            newChanges =
+                                FxBlindsDown (timeout - dt) :: rest
+                        in
+                        { model | pendingChanges = newChanges, fx = BlindsDown (timeout - dt) }
+
+                    else
+                        applyChangesHelp dt rest { model | fx = NoFx }
+
         [] ->
             { model | pendingChanges = [] }
 
+
+-- updateFxHelp : (Float -> Fx) -> Float -> Float -> Fx
+-- updateFxHelp tagger dt timeout =
+--     let
+--         remaining =
+--             timeout - computer.time.delta
+--     in
+--     if remaining > 0 then
+--         tagger remaining
+
+--     else
+--         None
 
 toRoomPoint point viewport =
     point
@@ -920,6 +956,7 @@ sceneView model =
                 ]
                 (Room.render room model.textures
                     :: renderActors model.lastFrameTime actors model.textures
+                    :: Fx.render model.fx canvasWidth canvasHeight
                     :: (if model.debug && model.editing then
                             [ renderGeometry actors model.editor
                             ]

@@ -34,6 +34,7 @@ module Actor exposing
     , setRoom
     , setSprites
     , setStat
+    , setTalkScript
     , setUseDirection
     , setUsePosition
     , setUseScript
@@ -302,6 +303,11 @@ setCloseScript fn (Script script) =
 setPickUpScript : (Actor -> ScriptContext -> List WorldChange) -> Script -> Script
 setPickUpScript fn (Script script) =
     Script { script | pickUp = fn }
+
+
+setTalkScript : (Actor -> ScriptContext -> List WorldChange) -> Script -> Script
+setTalkScript fn (Script script) =
+    Script { script | talkTo = fn }
 
 
 

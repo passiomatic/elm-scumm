@@ -40,6 +40,22 @@ emptyScript =
         }
 
 
+{-| Base script for NPC interactions.
+-}
+npcScript : Script
+npcScript =
+    Script
+        { walkTo = \_ _ -> []
+        , lookAt = \target _ -> [ heroSay target.description ]
+        , use = \_ _ -> [ heroSay "I would be kind of unpolite." ]
+        , useWith = \_ _ _ -> []
+        , talkTo = \_ _ -> [ heroSay "I'd better not to bother him" ]
+        , pickUp = \_ _ -> []
+        , open = \_ _ -> []
+        , close = \_ _ -> []
+        }
+
+
 {-| An actor which is tagged as "item" can be picked up.
 -}
 itemScript : Script
@@ -88,6 +104,10 @@ onUse =
 
 onPickUp =
     Actor.setPickUpScript
+
+
+onTalk =
+    Actor.setTalkScript
 
 
 

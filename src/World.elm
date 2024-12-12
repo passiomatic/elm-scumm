@@ -61,6 +61,7 @@ actors =
     , TestRoom.wallClockDef
     , TestRoom.door2Def
     , TestRoom.door3Def
+    , TestRoom.sheriffDef
     ]
         |> List.map (\def -> ( def.id, def ))
         |> Dict.fromList

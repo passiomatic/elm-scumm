@@ -2,7 +2,6 @@
 
 ## Engine
 
-* 🐞 BUG: Moving while baloon is shown. This more generally wipes pending changes
 * At startup figure out a way to place hero into the initial room and run Room.enter
 * ❓ Turn hitBox into `Maybe Rect` to may it clear what the purpose is?
 * ❓ Is Actor.zOrder really needed? 
@@ -17,9 +16,10 @@
 * Prepend actor name before balloon text if actor != hero
 ~ Add Actor.icon: Maybe Frame and drop iconIndex
 * Make sure you run Room.enter for the room just restored from SaveGame
-* Add transcript logError, logWarning to API when something goes wrong (e.g. Actor.get returns not found)
 * Set Room.width and Room.height to artwork texture dimensions
 * Consider converting Posix time into Float once-for-all 
+√ Add transcript logError, logWarning to API when something goes wrong (e.g. Actor.get returns not found)
+√ 🐞 BUG: Moving while baloon is shown. This more generally wipes pending changes
 
 ## Editor 
 

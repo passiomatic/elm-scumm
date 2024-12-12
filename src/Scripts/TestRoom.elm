@@ -1,5 +1,6 @@
 module Scripts.TestRoom exposing (..)
 
+import Artwork.Hero as Hero
 import Artwork.Items as Items
 import Engine exposing (Script(..))
 import Room
@@ -64,9 +65,22 @@ door3Def =
     }
 
 
+sheriffDef =
+    { id = "Sheriff"
+    , atlasUrl = Hero.url
+    , sprites = Hero.heroSprites
+    , icon = Nothing
+    , script =
+        npcScript
+            |> onTalk (\_ _ -> [ heroSay "Busy day, uh?", say "Get lost. We don't like strangers here." "Sheriff" ])
+    }
+
+
 room =
     Room.make "TestRoom"
         |> Room.setArtworkUrl "./art/TestRoom.png"
         |> Room.setWalkZone WalkAreas.walkTestRoom
+
+
 
 -- !CODEGEN: walk

@@ -293,12 +293,14 @@ main{
 
 .hud {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    /* grid-template-columns: 1fr 1fr; */
 }
 
 .hud__verbs {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr 1fr;
+    /* grid-template-columns: 1fr 1fr 1fr 1fr; */
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
 
     font-size: .875rem;
     background:  var(--color-blue-dark);
@@ -319,7 +321,8 @@ main{
     background: var(--color-blue-dark);
     color: color-mix(in srgb, var(--color-green-light) 75%, white);
     transition: color .1s ease-out;
-    text-align: left;
+    /* text-align: left; */
+    user-select: none;
 }
 
 .hud__verbs button:hover {

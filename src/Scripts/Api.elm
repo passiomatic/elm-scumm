@@ -47,8 +47,8 @@ npcScript =
     Script
         { walkTo = \_ _ -> []
         , lookAt = \target _ -> [ heroSay target.description ]
-        , use = \_ _ -> [ heroSay "I would be kind of unpolite." ]
-        , useWith = \_ _ _ -> []
+        , use = \_ _ -> [ heroSay "It would be unpolite." ]
+        , useWith = \_ _ _ -> [ heroSay "It would be unpolite." ]
         , talkTo = \_ _ -> [ heroSay "I'd better not to bother him" ]
         , pickUp = \_ _ -> []
         , open = \_ _ -> []

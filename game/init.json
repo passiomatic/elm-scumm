@@ -33,7 +33,7 @@
       "visible": true,
       "interactive": false,
       "defaultVerb": "Look",
-      "roomId": "TestRoom2"
+      "roomId": "TestRoom2",
     },
     "Bear": {
       "id": "Bear",
@@ -69,7 +69,7 @@
       "visible": true,
       "interactive": true,
       "defaultVerb": "Look",
-      "roomId": "$Inventory"
+      "roomId": "$Inventory",
     },
     "Door": {
       "id": "Door",
@@ -84,8 +84,7 @@
       },
       "direction": "East",
       "description": "It's a door",
-      "tags": [
-      ],
+      "tags": [],
       "links": {
         "exitTo": "Door2"
       },
@@ -106,7 +105,7 @@
       "visible": true,
       "interactive": true,
       "defaultVerb": "Open",
-      "roomId": "TestRoom"
+      "roomId": "TestRoom",
     },
     "Door2": {
       "id": "Door2",
@@ -142,7 +141,7 @@
       "visible": true,
       "interactive": true,
       "defaultVerb": "Open",
-      "roomId": "TestRoom2"
+      "roomId": "TestRoom2",
     },
     "Note": {
       "id": "Note",
@@ -178,7 +177,7 @@
       "visible": true,
       "interactive": true,
       "defaultVerb": "Look",
-      "roomId": "TestRoom"
+      "roomId": "TestRoom",
     },
     "Sheriff": {
       "id": "Sheriff",
@@ -212,7 +211,7 @@
       "visible": true,
       "interactive": true,
       "defaultVerb": "Talk",
-      "roomId": "TestRoom2"
+      "roomId": "TestRoom2",
     },
     "WallClock": {
       "id": "WallClock",
@@ -246,7 +245,7 @@
       "visible": true,
       "interactive": true,
       "defaultVerb": "Look",
-      "roomId": "TestRoom"
+      "roomId": "TestRoom",
     }
   },
   "currentRoomId": "TestRoom2",

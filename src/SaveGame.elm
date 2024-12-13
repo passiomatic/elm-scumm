@@ -9,11 +9,11 @@ import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec, Error, Value)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Engine exposing (Actor, ActorDef, ActorId, Links, Room, RoomId, Stats, Tags, Verb(..), Movement(..))
+import Engine exposing (Actor, ActorDef, ActorId, Links, Movement(..), Room, RoomId, Stats, Tags, Verb(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Verb
-
+import Sprite
 
 schemaVersion =
     0
@@ -26,7 +26,7 @@ indent =
 {-| The entire game state on disk.
 -}
 type alias SaveGame =
-    { schemaVersion: Int
+    { schemaVersion : Int
     , actors : Dict ActorId ActorState
     , currentRoomId : String
     , thumbnailUrl : String
@@ -52,6 +52,7 @@ type alias ActorState =
     , interactive : Bool
     , defaultVerb : Verb
     , roomId : Maybe RoomId
+    -- , spriteIndex : Int
     }
 
 
@@ -73,11 +74,21 @@ fromActor id actor =
     , interactive = actor.interactive
     , defaultVerb = actor.defaultVerb
     , roomId = actor.roomId
+    -- , spriteIndex = Actor.spriteIndex actor
     }
 
 
 toActor : ActorId -> ActorState -> ActorDef -> Actor
 toActor id state def =
+    let
+        spriteIndex = 
+            Direction.toInt state.direction
+
+        -- Try to restore sprite index from save game, assuming an "idle" state
+        newSprites =
+            Zipper.findFirst (\( idx, _ ) -> idx == spriteIndex) def.sprites
+                |> Maybe.withDefault def.sprites            
+    in 
     { id = id
     , name = state.name
     , position = state.position
@@ -96,7 +107,7 @@ toActor id state def =
     , defaultVerb = state.defaultVerb
     , roomId = state.roomId
     , atlasUrl = def.atlasUrl
-    , sprites = def.sprites
+    , sprites = newSprites
     , icon = def.icon
     , scripts = def.script
     , movement = Idle
@@ -173,4 +184,5 @@ actorCodec =
         |> Codec.field "interactive" .interactive Codec.bool
         |> Codec.field "defaultVerb" .defaultVerb Verb.codec
         |> Codec.field "roomId" .roomId (Codec.maybe Codec.string)
+        -- |> Codec.field "spriteIndex" .spriteIndex Codec.int
         |> Codec.buildObject

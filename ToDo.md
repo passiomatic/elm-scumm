@@ -20,6 +20,7 @@
 * Set Room.width and Room.height to artwork texture dimensions
 * Consider converting Posix time into Float once-for-all 
 * Check viewport *vertical* scrolling
+* Add non-linear blind transtion
 
 ## Editor 
 

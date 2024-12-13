@@ -40,6 +40,7 @@ module Actor exposing
     , setUseScript
     , setVisible
     , setWalkScript
+    , spriteIndex
     , startWalkTo
     , stat
     , update
@@ -140,6 +141,11 @@ setVisible value actor =
     { actor | visible = value }
 
 
+spriteIndex actor =
+    Zipper.current actor.sprites
+        |> Tuple.first
+
+
 removeFromRoom actor =
     { actor | roomId = Nothing }
 
@@ -147,11 +153,11 @@ removeFromRoom actor =
 placeIntoRoom : Vec2 -> Direction -> RoomId -> Actor -> Actor
 placeIntoRoom position direction roomId actor =
     let
-        spriteIndex =
+        index =
             Direction.toInt direction
 
         newSprites =
-            Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites
+            Zipper.findFirst (\( idx, _ ) -> idx == index) actor.sprites
                 |> Maybe.withDefault actor.sprites
     in
     { actor
@@ -563,11 +569,11 @@ startWalkTo target actor =
         direction =
             Vector2.toDirection d
 
-        spriteIndex =
+        newIndex =
             Direction.toInt direction + Sprite.walkIndex
 
         newSprites =
-            Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites
+            Zipper.findFirst (\( index, _ ) -> index == newIndex) actor.sprites
                 |> Maybe.withDefault actor.sprites
 
         data =
@@ -597,11 +603,11 @@ update dt actor =
             else
                 -- Stop and figure out idle direction
                 let
-                    spriteIndex =
+                    newIndex =
                         Sprite.indexFromDirection data.startingDir
 
                     newSprites =
-                        Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites
+                        Zipper.findFirst (\( index, _ ) -> index == newIndex) actor.sprites
                             |> Maybe.withDefault actor.sprites
                 in
                 { actor

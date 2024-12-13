@@ -154,10 +154,6 @@ main{
 }
 
 .inspector {
-    /* position: absolute;
-    top: 1rem;
-    right: 1rem;
-    z-index: 10; */
     flex-basis: 22rem;
     flex-grow: 0;
     background: #eee;

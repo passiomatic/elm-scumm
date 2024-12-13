@@ -5,14 +5,14 @@
       "id": "$Hero",
       "name": "The hero",
       "position": {
-        "x": 51.11222299581431,
-        "y": 55.013918303010755
+        "x": 137,
+        "y": 37
       },
       "pivot": {
         "x": 15,
         "y": 78
       },
-      "direction": "West",
+      "direction": "South",
       "description": "",
       "tags": [],
       "links": {},
@@ -84,7 +84,8 @@
       },
       "direction": "East",
       "description": "It's a door",
-      "tags": [],
+      "tags": [
+      ],
       "links": {
         "exitTo": "Door2"
       },
@@ -141,6 +142,40 @@
       "visible": true,
       "interactive": true,
       "defaultVerb": "Open",
+      "roomId": "TestRoom2"
+    },
+    "Murale": {
+      "id": "Murale",
+      "name": "Murale",
+      "position": {
+        "x": 23,
+        "y": 23
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "direction": "East",
+      "description": "Not exactly a work of art.",
+      "tags": [],
+      "links": {},
+      "stats": {},
+      "hitBox": {
+        "position": {
+          "x": -3,
+          "y": -3
+        },
+        "width": 20,
+        "height": 35
+      },
+      "usePosition": {
+        "x": 20,
+        "y": 84
+      },
+      "useDirection": "North",
+      "visible": false,
+      "interactive": true,
+      "defaultVerb": "Look",
       "roomId": "TestRoom2"
     },
     "Note": {

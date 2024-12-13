@@ -286,7 +286,7 @@ actorView actor rooms =
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Sprite Atlas" ]
-                    , H.td [] [ H.text actor.atlasUrl ]
+                    , H.td [] [ H.text (if String.startsWith "data:" actor.atlasUrl then "default" else actor.atlasUrl) ]
                     ]
 
               --   , H.tr []
@@ -365,7 +365,7 @@ editActorView actor rooms config =
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Sprite Atlas" ]
-                    , H.td [] [ H.text actor.atlasUrl ]
+                    , H.td [] [ H.text (if String.startsWith "data:" actor.atlasUrl then "default" else actor.atlasUrl) ]
                     ]
               , H.tr []
                     [ H.th [ A.colspan 2, A.class "text-gray" ] [ H.text "Game Logic" ]

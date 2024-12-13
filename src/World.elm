@@ -62,6 +62,7 @@ actors =
     , TestRoom.door2Def
     , TestRoom.door3Def
     , TestRoom.sheriffDef
+    , muraleDef
     ]
         |> List.map (\def -> ( def.id, def ))
         |> Dict.fromList
@@ -73,6 +74,15 @@ actors =
 
 otherRoomId =
     "TestRoom2"
+
+
+muraleDef =
+    { id = "Murale"
+    , atlasUrl = Sprite.defaultTexture
+    , sprites = Sprite.default
+    , icon = Nothing
+    , script = Api.basicScript
+    }
 
 
 testRoom2 =

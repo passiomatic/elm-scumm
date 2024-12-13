@@ -40,6 +40,15 @@ emptyScript =
         }
 
 
+{-| Minimal script for interactive actors.
+-}
+basicScript : Script
+basicScript =
+    emptyScript
+        |> onLook (\target _ -> [ heroSay target.description ])
+        |> onUse (\_ _ -> [ heroSay "It doesn't seem to work." ])
+
+
 {-| Base script for NPC interactions.
 -}
 npcScript : Script

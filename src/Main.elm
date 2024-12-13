@@ -690,7 +690,7 @@ applyChangesHelp dt changes model =
 
                                         -- Queue changes found in room "enter" script
                                         nextChanges =
-                                            List.concat [ rest, [FxBlindsUp Fx.blindsDuration], room.enter actorId ]
+                                            List.concat [ rest, [ FxBlindsUp Fx.blindsDuration ], room.enter actorId ]
                                     in
                                     applyChangesHelp dt
                                         nextChanges
@@ -703,7 +703,7 @@ applyChangesHelp dt changes model =
 
                                 Nothing ->
                                     -- Stop consuming changes and just show an error
-                                    { model | pendingChanges = [ Error ("Cannot find door room " ++ roomId) ] }
+                                    { model | pendingChanges = [ Error ("Cannot find room " ++ roomId ++ " to change to") ] }
 
                         Nothing ->
                             -- Stop consuming changes and just show an error
@@ -819,6 +819,7 @@ applyChangesHelp dt changes model =
             { model | pendingChanges = [] }
 
 
+
 -- updateFxHelp : (Float -> Fx) -> Float -> Float -> Fx
 -- updateFxHelp tagger dt timeout =
 --     let
@@ -827,9 +828,9 @@ applyChangesHelp dt changes model =
 --     in
 --     if remaining > 0 then
 --         tagger remaining
-
 --     else
 --         None
+
 
 toRoomPoint point viewport =
     point
@@ -1010,6 +1011,13 @@ renderBalloon { balloon, viewport, actors } =
                     -- Put balloon a bit higher than actor
                     Vector2.add actor.position (vec2 (actor.hitBox.width / 2) -8)
 
+                actorName =
+                    if actor.id == Actor.heroId then
+                        ""
+
+                    else
+                        actor.name ++ ": "
+
                 p =
                     Vector2.sub position (Viewport.translation viewport)
                         |> Vector2.scale sceneScaling
@@ -1020,7 +1028,7 @@ renderBalloon { balloon, viewport, actors } =
                 , A.style "left" (String.fromFloat p.x ++ "px")
                 , A.style "color" (Color.toCssString data.color)
                 ]
-                [ H.div [ A.class "balloon__content" ] [ H.text data.text ]
+                [ H.div [ A.class "balloon__content" ] [ H.text (actorName ++ data.text) ]
                 ]
 
         Silent ->

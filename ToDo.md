@@ -3,7 +3,6 @@
 ## Engine
 
 √ 🐞 BUG: Put balloons in a queue so we can manage scripted dialogs between actors
-* At startup figure out a way to place hero into the initial room and run Room.enter
 * ❓ Turn hitBox into `Maybe Rect` to may it clear what the purpose is?
 * ❓ Is Actor.zOrder really needed? 
 * Do not "walk to" if actor is already close to use position - Check if we really need this test
@@ -17,10 +16,11 @@
 * Prepend actor name before balloon text if actor != hero
 ~ Add Actor.icon: Maybe Frame and drop iconIndex
 * Make sure you run Room.enter for the room just restored from SaveGame
+* At startup figure out a way to place hero into the initial room and run Room.enter
 * Set Room.width and Room.height to artwork texture dimensions
 * Consider converting Posix time into Float once-for-all 
 * Check viewport *vertical* scrolling
-* Add non-linear blind transtion
+* Add non-linear blind transition
 
 ## Editor 
 

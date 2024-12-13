@@ -688,7 +688,7 @@ applyChangesHelp dt changes model =
                                         newActors =
                                             Engine.updateActor actorId (Actor.placeIntoRoom (Actor.absUsePosition door) (Direction.opposite door.useDirection) roomId) model.actors
 
-                                        -- Queue changes in room "enter" script
+                                        -- Queue changes found in room "enter" script
                                         nextChanges =
                                             List.concat [ rest, [FxBlindsUp Fx.blindsDuration], room.enter actorId ]
                                     in

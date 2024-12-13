@@ -200,6 +200,14 @@ transcriptViewHelp change =
                 [ H.span [ A.class "text-red-dark text-bold" ] [ H.text message ]
                 ]
 
+            FxBlindsUp _ ->
+                [ H.span [ A.class "text-italic" ] [ H.text "Fx: blinds up" ]
+                ]                
+
+            FxBlindsDown _ ->
+                [ H.span [ A.class "text-italic" ] [ H.text "Fx: blinds down" ]
+                ]    
+                
             _ ->
                 [ H.text "*" ]
         )

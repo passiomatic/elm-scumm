@@ -57,19 +57,12 @@ render { hud, textures, actors, verbLine } =
                 ]
                 :: List.map
                     (\a ->
-                        let
-                            ( _, sprite ) =
-                                Zipper.findFirst (\( i, _ ) -> i == Items.iconSpriteIndex) a.sprites
-                                    -- Fall back to first sprite
-                                    |> Maybe.withDefault a.sprites
-                                    |> Zipper.current
-                        in
-                        case Dict.get a.atlasUrl textures of
-                            Just atlas ->
-                                Sprite.renderIcon a.position sprite atlas
+                        case (Dict.get a.atlasUrl textures, a.icon) of
+                            (Just atlas, Just icon) ->
+                                Sprite.renderIcon a.position icon atlas
 
-                            Nothing ->
-                                -- Display a fallback purple block when missing texture
+                            _ ->
+                                -- Display a fallback purple block when missing texture/icon
                                 Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect (Vector2.toPoint a.position) iconSize iconSize ]
                     )
                     items

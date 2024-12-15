@@ -44,7 +44,7 @@ textures tagger =
 
 
 heroDef =
-    { id = Actor.heroId
+    { id = Actor.heroId 
     , atlasUrl = Hero.url
     , sprites = Hero.heroSprites
     , icon = Nothing

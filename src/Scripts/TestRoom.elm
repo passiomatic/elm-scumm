@@ -13,7 +13,7 @@ bearDef =
     { id = "Bear"
     , atlasUrl = Items.url
     , sprites = Items.bearSprites
-    , icon = Nothing
+    , icon = Just Items.bearIcon
     , script =
         itemScript
             |> onUse (\_ _ -> [ heroSay "I'd better not to touch it." ])
@@ -24,7 +24,7 @@ noteDef =
     { id = "Note"
     , atlasUrl = Items.url
     , sprites = Items.noteSprites
-    , icon = Nothing
+    , icon = Just Items.noteIcon
     , script = itemScript
     }
 

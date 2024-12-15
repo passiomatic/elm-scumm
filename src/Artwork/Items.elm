@@ -6,16 +6,12 @@ import List.Zipper as Zipper exposing (Zipper)
 import Sprite exposing (Sprite(..), Side(..))
 
 
-iconSpriteIndex =
-    100
-
-
 url =
     "./art/items.png"
 
 
 bearSprites =
-    Zipper.fromCons ( 0, Still Frames.itemsBear Any ) [ ( iconSpriteIndex, Still Frames.itemsBearIcon Any ) ]
+    Zipper.fromCons ( 0, Still Frames.itemsBear Any ) []
 
 
 bearIcon =
@@ -23,7 +19,7 @@ bearIcon =
 
 
 noteSprites =
-    Zipper.fromCons ( 0, Still Frames.itemsNote Any ) [ ( iconSpriteIndex, Still Frames.itemsNoteIcon Any ) ]
+    Zipper.fromCons ( 0, Still Frames.itemsNote Any ) []
 
 
 noteIcon =

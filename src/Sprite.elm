@@ -102,20 +102,20 @@ render dir time position sprite atlas =
             renderHelp dir side position f
 
 
-renderIcon : Vec2 -> Sprite -> Texture -> Renderable
-renderIcon position sprite atlas =
+renderIcon : Vec2 -> Frame -> Texture -> Renderable
+renderIcon position icon atlas =
     let
-        icon =
-            case sprite of
-                Animated anim ->
-                    -- Just in case we forget to pass a still image as icon
-                    --   we pick up the first frame of an animated sprite
-                    Texture.sprite (frameAt 0 anim.frames) atlas
+        texture =
+            -- case sprite of
+            --     Animated anim ->
+            --         -- Just in case we forget to pass a still image as icon
+            --         --   we pick up the first frame of an animated sprite
+            --         Texture.sprite (frameAt 0 anim.frames) atlas
 
-                Still frame _ ->
-                    Texture.sprite frame atlas
+            --     Still frame _ ->
+            Texture.sprite icon atlas
     in
-    Canvas.texture [] ( position.x, position.y ) icon
+    Canvas.texture [] ( position.x, position.y ) texture
 
 
 renderHelp : Direction -> Side -> Vec2 -> Texture -> Renderable

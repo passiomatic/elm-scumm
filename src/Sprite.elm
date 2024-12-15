@@ -44,7 +44,7 @@ defaultAtlas =
 
 type Sprite
     = Animated Animation
-    | Still Frame Direction
+    | Still Frame Side
 
 
 {-| Side the sprite is drawn.
@@ -59,7 +59,7 @@ type alias Animation =
     { frames : ( Frame, List Frame )
     , frameDuration : Int
     , frameCount : Int
-    , side : Direction
+    , side : Side
     }
 
 
@@ -73,7 +73,7 @@ type alias Frame =
 
 default : Zipper ( Int, Sprite )
 default =
-    Zipper.singleton ( 0, Still { x = 0, width = 21, y = 0, height = 21 } East )
+    Zipper.singleton ( 0, Still { x = 0, width = 21, y = 0, height = 21 } Right )
 
 
 indexFromDirection : Vec2 -> Int
@@ -118,7 +118,7 @@ renderIcon position sprite atlas =
     Canvas.texture [] ( position.x, position.y ) icon
 
 
-renderHelp : Direction -> Direction -> Vec2 -> Texture -> Renderable
+renderHelp : Direction -> Side -> Vec2 -> Texture -> Renderable
 renderHelp dir side position frame =
     let
         { width, height } =
@@ -129,10 +129,10 @@ renderHelp dir side position frame =
 
         s =
             case ( dir, side ) of
-                ( West, East ) ->
+                ( West, Right ) ->
                     Settings.scale -1 1
 
-                ( East, West ) ->
+                ( East, Left ) ->
                     Settings.scale -1 1
 
                 _ ->

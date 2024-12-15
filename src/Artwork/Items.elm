@@ -3,7 +3,7 @@ module Artwork.Items exposing (..)
 import Artwork.ItemsFrames as Frames
 import Direction exposing (Direction(..))
 import List.Zipper as Zipper exposing (Zipper)
-import Sprite exposing (Sprite(..))
+import Sprite exposing (Sprite(..), Side(..))
 
 
 iconSpriteIndex =
@@ -15,7 +15,7 @@ url =
 
 
 bearSprites =
-    Zipper.fromCons ( 0, Still Frames.itemsBear East ) [ ( iconSpriteIndex, Still Frames.itemsBearIcon East ) ]
+    Zipper.fromCons ( 0, Still Frames.itemsBear Any ) [ ( iconSpriteIndex, Still Frames.itemsBearIcon Any ) ]
 
 
 bearIcon =
@@ -23,7 +23,7 @@ bearIcon =
 
 
 noteSprites =
-    Zipper.fromCons ( 0, Still Frames.itemsNote East ) [ ( iconSpriteIndex, Still Frames.itemsNoteIcon East ) ]
+    Zipper.fromCons ( 0, Still Frames.itemsNote Any ) [ ( iconSpriteIndex, Still Frames.itemsNoteIcon Any ) ]
 
 
 noteIcon =
@@ -31,8 +31,8 @@ noteIcon =
 
 
 clockSprite =
-    Zipper.singleton ( 0, Still Frames.itemsClock East )
+    Zipper.singleton ( 0, Still Frames.itemsClock Any )
 
 
 doorSprites =
-    Zipper.fromCons ( 0, Still Frames.itemsDoorClosed East ) [ ( 1, Still Frames.itemsDoorOpen East ) ]
+    Zipper.fromCons ( 0, Still Frames.itemsDoorClosed Any ) [ ( 1, Still Frames.itemsDoorOpen Any ) ]

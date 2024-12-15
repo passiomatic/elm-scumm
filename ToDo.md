@@ -17,12 +17,14 @@
 * At startup figure out a way to place hero into the initial room and run Room.enter
 * Set Room.width and Room.height to artwork texture dimensions
 * Consider converting Posix time into Float once-for-all 
-* Check viewport *vertical* scrolling
+* Check code for viewport *vertical* scrolling
 * Add non-linear blind transition
-* Turn Sprite's direction into a dedicated Side type
+√ Turn Sprite's direction into a dedicated Side type
 √ Prepend actor name before balloon text if actor != hero
+* Reset current verb after a failed "Use X with..." run? 
 * ⏱️ Consider to add `Model.hoveredActor: Actor` and to "cache" it 
 
 ## Editor 
 
+* Press `del` to remove an actor 
 ~ Move editor functions into Editor.elm

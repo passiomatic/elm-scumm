@@ -3,7 +3,7 @@ module Artwork.Hero exposing (..)
 import Artwork.HeroFrames as Frames
 import Direction exposing (Direction(..))
 import List.Zipper as Zipper exposing (Zipper)
-import Sprite exposing (Sprite(..), walkIndex)
+import Sprite exposing (Side(..), Sprite(..), walkIndex)
 
 
 url =
@@ -12,11 +12,11 @@ url =
 
 heroSprites : Zipper ( Int, Sprite )
 heroSprites =
-    -- Reuse east frames for west
-    Zipper.fromCons ( 1, Still Frames.heroIdleNorth North )
-        [ ( 2, Still Frames.heroIdleEast East )
-        , ( 3, Still Frames.heroIdleSouth South )
-        , ( 4, Still Frames.heroIdleEast East )
+    -- Reuse right frames for left
+    Zipper.fromCons ( 1, Still Frames.heroIdleNorth Any )
+        [ ( 2, Still Frames.heroIdleEast Right )
+        , ( 3, Still Frames.heroIdleSouth Any )
+        , ( 4, Still Frames.heroIdleEast Right )
         , ( walkIndex + 1, heroWalkNorth )
         , ( walkIndex + 2, heroWalkEast )
         , ( walkIndex + 3, heroWalkSouth )
@@ -33,7 +33,7 @@ heroWalkNorth =
     Animated
         { frameDuration = 142
         , frameCount = 8
-        , side = North
+        , side = Any
         , frames = Frames.heroWalkNorthFrames
         }
 
@@ -43,7 +43,7 @@ heroWalkEast =
     Animated
         { frameDuration = 142
         , frameCount = 8
-        , side = East
+        , side = Right
         , frames = Frames.heroWalkEastFrames
         }
 
@@ -53,6 +53,6 @@ heroWalkSouth =
     Animated
         { frameDuration = 142
         , frameCount = 8
-        , side = South
+        , side = Any
         , frames = Frames.heroWalkSouthFrames
         }

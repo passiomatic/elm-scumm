@@ -2,7 +2,7 @@
 
 ## Engine
 
-√ 🐞 BUG: Put balloons in a queue so we can manage scripted dialogs between actors
+* 🐞 BUG: Put balloons in a queue so we can manage scripted dialogs between actors
 * ❓ Turn hitBox into `Maybe Rect` to may it clear what the purpose is?
 * ❓ Is Actor.zOrder really needed? 
 * Do not "walk to" if actor is already close to use position - Check if we really need this test
@@ -12,8 +12,6 @@
 * Move sceneScaling into Model.sceneScaling
 * Remove URL duplicates in World.actorTextures since the browser requires them multiple times!
 * Use Room.overlay: Bool to manage temp. room management? 
-* Consider to add `Model.hoveredActor: Actor` and to "cache" it 
-* Prepend actor name before balloon text if actor != hero
 ~ Add Actor.icon: Maybe Frame and drop iconIndex
 * Make sure you run Room.enter for the room just restored from SaveGame
 * At startup figure out a way to place hero into the initial room and run Room.enter
@@ -21,6 +19,9 @@
 * Consider converting Posix time into Float once-for-all 
 * Check viewport *vertical* scrolling
 * Add non-linear blind transition
+* Turn Sprite's direction into a dedicated Side type
+√ Prepend actor name before balloon text if actor != hero
+* ⏱️ Consider to add `Model.hoveredActor: Actor` and to "cache" it 
 
 ## Editor 
 

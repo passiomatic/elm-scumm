@@ -1,6 +1,7 @@
 module Sprite exposing
     ( Animation
     , Frame
+    , Side(..)
     , Sprite(..)
     , default
     , defaultAtlas
@@ -13,8 +14,6 @@ module Sprite exposing
 
 {-| Game sprites.
 -}
-
--- import AltMath.Vector2.Extra as Vector2
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
@@ -48,11 +47,19 @@ type Sprite
     | Still Frame Direction
 
 
+{-| Side the sprite is drawn.
+-}
+type Side  
+    = Left
+    | Right
+    | Any
+
+
 type alias Animation =
     { frames : ( Frame, List Frame )
     , frameDuration : Int
     , frameCount : Int
-    , side : Direction -- Side the sprite is drawn
+    , side : Direction
     }
 
 
@@ -69,6 +76,7 @@ default =
     Zipper.singleton ( 0, Still { x = 0, width = 21, y = 0, height = 21 } East )
 
 
+indexFromDirection : Vec2 -> Int
 indexFromDirection =
     Vector2.toDirection >> Direction.toInt
 

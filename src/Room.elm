@@ -34,7 +34,7 @@ make id =
     , height = roomHeight
     , walkZone = []
     , artworkUrl = ""
-    , scaling = Scale 0.95 118 1.0 roomHeight
+    , scaling = Scale 0.9 118 1.0 roomHeight
     , enter = \_ -> []
     , exit = \_ -> []
     }

@@ -995,6 +995,7 @@ renderActors time scaling actors textures =
                             -- @@TODO figure out a better way
                             if actor.id == Actor.heroId then
                                 Geometry.lerp scaling.minScale scaling.maxScale fraction
+                                    |> clamp scaling.minScale scaling.maxScale
                             else
                                 1.0
                     in

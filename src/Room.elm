@@ -11,7 +11,7 @@ import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Engine exposing (ActorId, Room, RoomId, WorldChange(..))
+import Engine exposing (ActorId, Room, RoomId, WorldChange(..), Scale)
 import Fx exposing (Fx(..))
 import List.Zipper as Zipper exposing (Zipper)
 
@@ -34,6 +34,7 @@ make id =
     , height = roomHeight
     , walkZone = []
     , artworkUrl = ""
+    , scaling = Scale 0.95 118 1.0 roomHeight
     , enter = \_ -> []
     , exit = \_ -> []
     }

@@ -8,6 +8,7 @@ module Engine exposing
     , Movement(..)
     , Room
     , RoomId
+    , Scale
     , Script(..)
     , ScriptContext
     , SignalId
@@ -167,8 +168,17 @@ type alias Room =
     , height : Float
     , walkZone : List Vec2
     , artworkUrl : String
+    , scaling : Scale
     , enter : ActorId -> List WorldChange
     , exit : ActorId -> List WorldChange
+    }
+
+
+type alias Scale =
+    { minScale : Float
+    , minY : Float
+    , maxScale : Float
+    , maxY : Float
     }
 
 

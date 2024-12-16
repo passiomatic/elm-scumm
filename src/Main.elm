@@ -15,7 +15,7 @@ import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Editor exposing (Config, Drag(..))
-import Engine exposing (Actor, ActorId, Room, SignalId, Verb(..), WorldChange(..))
+import Engine exposing (Actor, ActorId, Room, SignalId, Verb(..), WorldChange(..), Scale)
 import File.Download as Download
 import Fx exposing (Fx)
 import Geometry exposing (Rect)
@@ -955,7 +955,7 @@ sceneView model =
                 , Advanced.imageSmoothing False
                 ]
                 (Room.render room model.textures
-                    :: renderActors model.lastFrameTime actors model.textures
+                    :: renderActors model.lastFrameTime room.scaling actors model.textures
                     :: Fx.render model.fx canvasWidth canvasHeight
                     :: (if model.debug && model.editing then
                             [ renderGeometry actors model.editor
@@ -978,8 +978,8 @@ sceneView model =
 
 {-| Sort actors using pivot Y position leveraging the painter algo.
 -}
-renderActors : Posix -> List Actor -> Dict String Texture -> Renderable
-renderActors time actors textures =
+renderActors : Posix -> Scale -> List Actor -> Dict String Texture -> Renderable
+renderActors time scaling actors textures =
     actors
         |> List.filterMap
             (\actor ->
@@ -987,8 +987,18 @@ renderActors time actors textures =
                     let
                         p =
                             Actor.absPivot actor
+
+                        fraction =  
+                            (p.y - scaling.minY) / (scaling.maxY - scaling.minY)
+                        
+                        scaleFactor = 
+                            -- @@TODO figure out a better way
+                            if actor.id == Actor.heroId then
+                                Geometry.lerp scaling.minScale scaling.maxScale fraction
+                            else
+                                1.0
                     in
-                    Just ( p.y, Actor.render time actor textures )
+                    Just ( p.y, Actor.render time scaleFactor actor textures )
 
                 else
                     Nothing
@@ -996,6 +1006,7 @@ renderActors time actors textures =
         |> List.sortBy (\( y, _ ) -> y)
         |> List.map Tuple.second
         |> Canvas.group []
+
 
 
 renderBalloon : PlayingModel -> Html Msg

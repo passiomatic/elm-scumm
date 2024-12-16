@@ -486,15 +486,15 @@ sayWithActor actorId text =
 -- RENDERING
 
 
-render : Posix -> Actor -> Dict String Texture -> Renderable
-render time actor textures =
+render : Posix -> Float -> Actor -> Dict String Texture -> Renderable
+render time scaleFactor actor textures =
     let
         ( _, sprite ) =
             Zipper.current actor.sprites
     in
     case Dict.get actor.atlasUrl textures of
         Just texture ->
-            Sprite.render actor.direction time actor.position sprite texture
+            Sprite.render actor.direction time scaleFactor actor.position sprite texture
 
         Nothing ->
             let

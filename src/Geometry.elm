@@ -1,4 +1,4 @@
-module Geometry exposing (Rect, isPointInside, rectCodec, toVec2)
+module Geometry exposing (Rect, isPointInside, lerp, rectCodec, toVec2)
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
@@ -17,6 +17,11 @@ isPointInside { x, y } { position, width, height } =
             ( position.x, position.y )
     in
     x < x2 + width && x > x2 && y < y2 + height && y > y2
+
+
+lerp : Float -> Float -> Float -> Float
+lerp start end fraction =
+    (end - start) * fraction + start
 
 
 toVec2 : Point -> Vec2

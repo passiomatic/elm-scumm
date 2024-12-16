@@ -58,14 +58,13 @@ import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Engine exposing (Actor, ActorDef, ActorId, Movement(..), RoomId, Script(..), ScriptContext, Verb(..), WorldChange(..))
+import Engine exposing (Actor, ActorDef, ActorId, Balloon(..), Movement(..), RoomId, Script(..), ScriptContext, Verb(..), WorldChange(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Room
 import Set exposing (Set)
 import Sprite exposing (Sprite(..))
 import Time exposing (Posix)
-
 
 heroId =
     "$Hero"
@@ -219,6 +218,7 @@ make id name =
     , icon = Nothing
     , scripts = defaultScripts
     , movement = Idle
+    , balloon = Silent
     }
 
 
@@ -249,6 +249,7 @@ fromDef def =
     , icon = def.icon
     , scripts = def.script
     , movement = Idle
+    , balloon = Silent
     }
 
 

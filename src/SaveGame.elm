@@ -9,11 +9,11 @@ import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec, Error, Value)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Engine exposing (Actor, ActorDef, ActorId, Links, Movement(..), Room, RoomId, Stats, Tags, Verb(..))
+import Engine exposing (Actor, ActorDef, ActorId, Balloon(..), Links, Movement(..), Room, RoomId, Stats, Tags, Verb(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Verb
-import Sprite
+
 
 schemaVersion =
     0
@@ -52,6 +52,7 @@ type alias ActorState =
     , interactive : Bool
     , defaultVerb : Verb
     , roomId : Maybe RoomId
+
     -- , spriteIndex : Int
     }
 
@@ -74,6 +75,7 @@ fromActor id actor =
     , interactive = actor.interactive
     , defaultVerb = actor.defaultVerb
     , roomId = actor.roomId
+
     -- , spriteIndex = Actor.spriteIndex actor
     }
 
@@ -81,14 +83,14 @@ fromActor id actor =
 toActor : ActorId -> ActorState -> ActorDef -> Actor
 toActor id state def =
     let
-        spriteIndex = 
+        spriteIndex =
             Direction.toInt state.direction
 
         -- Try to restore sprite index from save game, assuming an "idle" state
         newSprites =
             Zipper.findFirst (\( idx, _ ) -> idx == spriteIndex) def.sprites
-                |> Maybe.withDefault def.sprites            
-    in 
+                |> Maybe.withDefault def.sprites
+    in
     { id = id
     , name = state.name
     , position = state.position
@@ -111,6 +113,7 @@ toActor id state def =
     , icon = def.icon
     , scripts = def.script
     , movement = Idle
+    , balloon = Silent
     }
 
 

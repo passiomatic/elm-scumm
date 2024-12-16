@@ -795,28 +795,24 @@ applyChangesHelp dt changes model =
                 Error _ ->
                     applyChangesHelp dt rest model
 
-                -- FxBlindsUp timeout ->
-                --     if timeout > 0 then
-                --         let
-                --             newChanges =
-                --                 FxBlindsUp (timeout - dt) :: rest
-                --         in
-                --         { model | pendingChanges = newChanges, fx = BlindsUp (timeout - dt) }
-
-                --     else
-                --         applyChangesHelp dt rest { model | fx = NoFx }
-
-                -- FxBlindsDown timeout ->
-                --     if timeout > 0 then
-                --         let
-                --             newChanges =
-                --                 FxBlindsDown (timeout - dt) :: rest
-                --         in
-                --         { model | pendingChanges = newChanges, fx = BlindsDown (timeout - dt) }
-
-                --     else
-                --         applyChangesHelp dt rest { model | fx = NoFx }
-
+        -- FxBlindsUp timeout ->
+        --     if timeout > 0 then
+        --         let
+        --             newChanges =
+        --                 FxBlindsUp (timeout - dt) :: rest
+        --         in
+        --         { model | pendingChanges = newChanges, fx = BlindsUp (timeout - dt) }
+        --     else
+        --         applyChangesHelp dt rest { model | fx = NoFx }
+        -- FxBlindsDown timeout ->
+        --     if timeout > 0 then
+        --         let
+        --             newChanges =
+        --                 FxBlindsDown (timeout - dt) :: rest
+        --         in
+        --         { model | pendingChanges = newChanges, fx = BlindsDown (timeout - dt) }
+        --     else
+        --         applyChangesHelp dt rest { model | fx = NoFx }
         [] ->
             { model | pendingChanges = [] }
 
@@ -1034,6 +1030,48 @@ renderBalloon { balloon, viewport, actors } =
                 ]
 
         Silent ->
+            H.text ""
+
+
+renderActorBalloon : Actor -> PlayingModel -> Html Msg
+renderActorBalloon actor { viewport } =
+    case actor.balloon of
+        Engine.Balloon text ->
+            let
+
+                actorName =
+                    if actor.id == Actor.heroId then
+                        ""
+
+                    else
+                        actor.name ++ ": "
+
+                color =
+                    -- @@TODO use ActorDef.textColor
+                    if actor.id == Actor.heroId then
+                        Color.white
+
+                    else
+                        Color.yellow
+                        
+                position =
+                    -- Put balloon a bit higher than actor
+                    Vector2.add actor.position (vec2 (actor.hitBox.width / 2) -8)
+
+                p =
+                    Vector2.sub position (Viewport.translation viewport)
+                        |> Vector2.scale sceneScaling
+            in
+            H.div
+                [ A.class "balloon"
+                , A.style "top" (String.fromFloat p.y ++ "px")
+                , A.style "left" (String.fromFloat p.x ++ "px")
+                , A.style "color" (Color.toCssString color)
+                ]
+                [ H.div [ A.class "balloon__content" ] [ H.text (actorName ++ text) ]
+                ]
+
+        Engine.Silent ->
             H.text ""
 
 

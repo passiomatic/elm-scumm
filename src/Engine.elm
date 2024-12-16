@@ -3,6 +3,7 @@ module Engine exposing
     , ActorDef
     , ActorId
     , ActorWalkingData
+    , Balloon(..)
     , Links
     , Movement(..)
     , Room
@@ -74,7 +75,13 @@ type alias Actor =
     , icon : Maybe Frame
     , scripts : Script
     , movement : Movement
+    , balloon : Balloon
     }
+
+
+type Balloon
+    = Balloon String
+    | Silent
 
 
 type Movement
@@ -206,8 +213,11 @@ type WorldChange
     | Error String
     | Wait Float
     | WaitFor SignalId
-    -- | FxBlindsDown Float
-    -- | FxBlindsUp Float
+
+
+
+-- | FxBlindsDown Float
+-- | FxBlindsUp Float
 
 
 type alias SignalId =

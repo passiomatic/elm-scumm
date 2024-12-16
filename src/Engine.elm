@@ -163,8 +163,7 @@ type alias Room =
     , walkZone : List Vec2
     , artworkUrl : String
     , enter : ActorId -> List WorldChange
-
-    -- , exit : ActorId -> List WorldChange
+    , exit : ActorId -> List WorldChange
     }
 
 

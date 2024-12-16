@@ -1,4 +1,4 @@
-module Room exposing (find, inventoryId, make, render, setArtworkUrl, setEnterScript, setWalkZone)
+module Room exposing (find, inventoryId, make, render, setArtworkUrl, setEnterScript, setExitScript, setWalkZone)
 
 {-| Room type helpers.
 -}
@@ -37,14 +37,18 @@ make id =
     , walkZone = []
     , artworkUrl = ""
     , enter = \_ -> []
-
-    -- , exit = \_ -> []
+    , exit = \_ -> []
     }
 
 
 setEnterScript : (ActorId -> List WorldChange) -> Room -> Room
 setEnterScript fn room =
     { room | enter = fn }
+
+
+setExitScript : (ActorId -> List WorldChange) -> Room -> Room
+setExitScript fn room =
+    { room | exit = fn }
 
 
 setArtworkUrl : String -> Room -> Room
@@ -106,6 +110,7 @@ renderLabel text =
 find : RoomId -> Zipper Room -> Maybe (Zipper Room)
 find id rooms =
     Zipper.findFirst (\room -> room.id == id) rooms
+
 
 
 -- transitionFx =

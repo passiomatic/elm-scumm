@@ -17,7 +17,7 @@ import Direction exposing (Direction(..))
 import Editor exposing (Config, Drag(..))
 import Engine exposing (Actor, ActorId, Room, SignalId, Verb(..), WorldChange(..))
 import File.Download as Download
-import Fx exposing (Fx(..))
+import Fx exposing (Fx)
 import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A exposing (..)
@@ -386,6 +386,7 @@ playingUpdate msg model =
                     --     |> applyChanges dt model.pendingChanges
                     --     |> Viewport.update dt
                     applyChanges dt model
+                        -- |> Fx.update dt model
                         |> Viewport.update dt
 
                 newBalloon =
@@ -688,10 +689,10 @@ applyChangesHelp dt changes model =
                                         newActors =
                                             Engine.updateActor actorId (Actor.placeIntoRoom (Actor.absUsePosition door) (Direction.opposite door.useDirection) roomId) model.actors
 
-                                        -- Queue changes found in room "enter" script
+                                        -- Queue changes found in room "exit" and "enter" scripts
                                         nextChanges =
-                                            --List.concat [ rest, [ FxBlindsUp Fx.blindsDuration ], room.enter actorId ]
-                                            List.concat [ rest, room.enter actorId ]
+                                            --List.concat [ rest, [ MakeFx Fx.blindsDown, Wait 0.5, MakeFx Fx.blindsUp], room.exit actorId, room.enter actorId ]
+                                            List.concat [ rest, room.exit actorId, room.enter actorId ]
                                     in
                                     applyChangesHelp dt
                                         nextChanges

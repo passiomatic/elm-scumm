@@ -44,7 +44,7 @@ textures tagger =
 
 
 heroDef =
-    { id = Actor.heroId 
+    { id = Actor.heroId
     , atlasUrl = Hero.url
     , sprites = Hero.heroSprites
     , icon = Nothing
@@ -89,6 +89,7 @@ testRoom2 =
     Room.make otherRoomId
         |> Room.setArtworkUrl "./art/TestRoom2.png"
         |> Room.setEnterScript (\_ -> [ wait 0.5, heroSay "Is anybody here?" ])
+        |> Room.setExitScript (\_ -> [ heroSay "Goodbye!" ])
 
 
 rooms =

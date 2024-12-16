@@ -89,7 +89,7 @@ testRoom2 =
     Room.make otherRoomId
         |> Room.setArtworkUrl "./art/TestRoom2.png"
         |> Room.setEnterScript (\_ -> [ wait 0.5, heroSay "Is anybody here?" ])
-        |> Room.setExitScript (\_ -> [ heroSay "Goodbye!" ])
+        -- |> Room.setExitScript (\_ -> [ heroSay "Goodbye!" ])
 
 
 rooms =

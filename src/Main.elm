@@ -386,7 +386,7 @@ playingUpdate msg model =
                     --     |> applyChanges dt model.pendingChanges
                     --     |> Viewport.update dt
                     applyChanges dt model
-                        -- |> Fx.update dt model
+                        |> Fx.update dt
                         |> Viewport.update dt
 
                 newBalloon =
@@ -456,9 +456,6 @@ playingUpdate msg model =
 
                                 else
                                     model.currentVerb
-
-                            changes =
-                                Actor.runScript verb target model
                         in
                         if inInventory && verb == Use then
                             -- Trigger Use X with...
@@ -474,6 +471,10 @@ playingUpdate msg model =
                             )
 
                         else
+                            let
+                                changes = 
+                                    Actor.runScript verb target model
+                            in
                             ( { model
                                 | pendingChanges = changes
                                 , editor = Editor.logScript ("Actor." ++ Verb.name verb) changes model.editor
@@ -579,8 +580,8 @@ applyChangesHelp dt changes model =
                                         newPosition =
                                             Hud.nextItemPosition model.hud itemsCount
                                     in
-                                    -- Set actor position so we mantain insert order
-                                    --   and we can keep clicking on it on inventory too
+                                    -- Set new item position so we mantain insert order
+                                    --   and we can keep clicking within inventory too
                                     a
                                         |> Actor.setRoom Room.inventoryId
                                         |> Actor.setPosition newPosition

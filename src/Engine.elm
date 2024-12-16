@@ -156,8 +156,6 @@ type alias RoomId =
 
 type alias Room =
     { id : RoomId
-    , top : Float
-    , left : Float
     , width : Float
     , height : Float
     , walkZone : List Vec2

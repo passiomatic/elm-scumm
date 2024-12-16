@@ -30,8 +30,6 @@ roomHeight =
 make : RoomId -> Room
 make id =
     { id = id
-    , top = 0
-    , left = 0
     , width = 320
     , height = roomHeight
     , walkZone = []

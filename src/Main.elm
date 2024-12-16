@@ -125,7 +125,7 @@ initPlaying =
     , pressedKeys = []
     , sceneScaling = 4
     , hud = Hud.init canvasWidth canvasHeight
-    , fx = NoFx
+    , fx = Fx.none
     }
 
 
@@ -690,7 +690,8 @@ applyChangesHelp dt changes model =
 
                                         -- Queue changes found in room "enter" script
                                         nextChanges =
-                                            List.concat [ rest, [ FxBlindsUp Fx.blindsDuration ], room.enter actorId ]
+                                            --List.concat [ rest, [ FxBlindsUp Fx.blindsDuration ], room.enter actorId ]
+                                            List.concat [ rest, room.enter actorId ]
                                     in
                                     applyChangesHelp dt
                                         nextChanges
@@ -793,27 +794,27 @@ applyChangesHelp dt changes model =
                 Error _ ->
                     applyChangesHelp dt rest model
 
-                FxBlindsUp timeout ->
-                    if timeout > 0 then
-                        let
-                            newChanges =
-                                FxBlindsUp (timeout - dt) :: rest
-                        in
-                        { model | pendingChanges = newChanges, fx = BlindsUp (timeout - dt) }
+                -- FxBlindsUp timeout ->
+                --     if timeout > 0 then
+                --         let
+                --             newChanges =
+                --                 FxBlindsUp (timeout - dt) :: rest
+                --         in
+                --         { model | pendingChanges = newChanges, fx = BlindsUp (timeout - dt) }
 
-                    else
-                        applyChangesHelp dt rest { model | fx = NoFx }
+                --     else
+                --         applyChangesHelp dt rest { model | fx = NoFx }
 
-                FxBlindsDown timeout ->
-                    if timeout > 0 then
-                        let
-                            newChanges =
-                                FxBlindsDown (timeout - dt) :: rest
-                        in
-                        { model | pendingChanges = newChanges, fx = BlindsDown (timeout - dt) }
+                -- FxBlindsDown timeout ->
+                --     if timeout > 0 then
+                --         let
+                --             newChanges =
+                --                 FxBlindsDown (timeout - dt) :: rest
+                --         in
+                --         { model | pendingChanges = newChanges, fx = BlindsDown (timeout - dt) }
 
-                    else
-                        applyChangesHelp dt rest { model | fx = NoFx }
+                --     else
+                --         applyChangesHelp dt rest { model | fx = NoFx }
 
         [] ->
             { model | pendingChanges = [] }

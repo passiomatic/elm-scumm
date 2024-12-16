@@ -209,8 +209,8 @@ type WorldChange
     | Error String
     | Wait Float
     | WaitFor SignalId
-    | FxBlindsDown Float
-    | FxBlindsUp Float
+    -- | FxBlindsDown Float
+    -- | FxBlindsUp Float
 
 
 type alias SignalId =

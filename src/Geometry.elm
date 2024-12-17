@@ -19,6 +19,8 @@ isPointInside { x, y } { position, width, height } =
     x < x2 + width && x > x2 && y < y2 + height && y > y2
 
 
+{-| Linearly interpolate from one value to another.
+-}
 lerp : Float -> Float -> Float -> Float
 lerp start end fraction =
     (end - start) * fraction + start

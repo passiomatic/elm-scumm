@@ -3,7 +3,7 @@ module Fx exposing (Fx, blindsDown, blindsUp, none, render, update)
 import Canvas exposing (Renderable)
 import Canvas.Settings as Settings exposing (..)
 import Color exposing (Color)
-
+import Geometry
 
 backgroundColor =
     Color.rgb (26 / 255) (39 / 255) (59 / 255)
@@ -50,10 +50,10 @@ render fx width height =
 
                 blindHeight =
                     if dir > 0 then
-                        lerp 0 maxBlindHeight fraction
+                        Geometry.lerp 0 maxBlindHeight fraction
 
                     else
-                        lerp maxBlindHeight 0 fraction
+                        Geometry.lerp maxBlindHeight 0 fraction
 
                 rects =
                     List.range 0 (blindCount - 1)
@@ -77,14 +77,3 @@ update dt model =
 
         None ->
             model
-
-
-
--- HELPERS
-
-
-{-| Interpolate from one value to another.
--}
-lerp : Float -> Float -> Float -> Float
-lerp start end fraction =
-    (end - start) * fraction + start

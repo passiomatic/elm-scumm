@@ -5,6 +5,7 @@ import Canvas.Settings as Settings exposing (..)
 import Color exposing (Color)
 import Geometry
 
+
 backgroundColor =
     Color.rgb (26 / 255) (39 / 255) (59 / 255)
 

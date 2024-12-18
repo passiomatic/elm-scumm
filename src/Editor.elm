@@ -241,6 +241,9 @@ actorView actor rooms =
     H.table [ A.class "" ]
         (List.concat
             [ [ H.tr []
+                    [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Basics" ]
+                    ]
+              , H.tr []
                     [ H.th [] [ H.text "Id" ]
                     , H.td [] [ H.text actor.id ]
                     ]
@@ -249,8 +252,7 @@ actorView actor rooms =
                     , H.td [] [ H.text actor.name ]
                     ]
               , H.tr []
-                    [ H.th [] [ H.text "Description" ]
-                    , H.td [] [ H.text description ]
+                    [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Graphics" ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Position" ]
@@ -283,7 +285,7 @@ actorView actor rooms =
               , H.tr []
                     [ H.th [] [ H.text "Sprite Index" ]
                     , H.td [] [ H.text spriteIndex ]
-                    ]                    
+                    ]
               , H.tr []
                     [ H.th [] [ H.text "Sprite Atlas" ]
                     , H.td []
@@ -294,14 +296,17 @@ actorView actor rooms =
                             H.text actor.atlasUrl
                         ]
                     ]
-
-              --   , H.tr []
-              --         [ H.th [ A.colspan 2 ] [ H.text "Game Logic" ]
-              --         ]
+              , H.tr []
+                    [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Game Logic" ]
+                    ]
+              , H.tr []
+                    [ H.th [] [ H.text "Description/Look At" ]
+                    , H.td [] [ H.text description ]
+                    ]
               , H.tr []
                     [ H.th [] [ H.text "Default Verb" ]
                     , H.td [] [ H.text (Verb.name actor.defaultVerb) ]
-                    ]              
+                    ]
               , H.tr []
                     [ H.th [] [ H.text "Visible?" ]
                     , H.td [] [ boolView actor.visible ]
@@ -330,9 +335,18 @@ actorView actor rooms =
 
 editActorView : Actor -> Zipper Room -> Config msg -> Html msg
 editActorView actor rooms config =
+    let
+        spriteIndex =
+            Zipper.current actor.sprites
+                |> Tuple.first
+                |> String.fromInt
+    in
     H.table [ A.class "form" ]
         (List.concat
             [ [ H.tr []
+                    [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Basics" ]
+                    ]
+              , H.tr []
                     [ H.th [] [ H.text "Id" ]
                     , H.td [] [ H.text actor.id ]
                     ]
@@ -341,7 +355,7 @@ editActorView actor rooms config =
                     , H.td [] [ H.input [ A.id "name", A.size 20, A.value actor.name, E.onInput (config.updateString Actor.setName actor.id) ] [] ]
                     ]
               , H.tr []
-                    [ H.th [ A.colspan 2, A.class "text-gray" ] [ H.text "Graphics" ]
+                    [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Graphics" ]
                     ]
               , H.tr []
                     [ H.th [] [ H.label [ A.for "position-x" ] [ H.text "Position" ] ]
@@ -349,6 +363,10 @@ editActorView actor rooms config =
                         [ H.input [ A.id "position-x", A.size 8, A.value (String.fromFloat actor.position.x) ] []
                         , H.input [ A.id "position-y", A.size 8, A.value (String.fromFloat actor.position.y) ] []
                         ]
+                    ]
+              , H.tr []
+                    [ H.th [] [ H.text "zOrder" ]
+                    , H.td [] [ H.text (String.fromFloat actor.zOrder) ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Hit Box" ]
@@ -359,9 +377,9 @@ editActorView actor rooms config =
                     , H.td [] [ vec2View actor.pivot ]
                     ]
               , H.tr []
-                    [ H.th [] [ H.label [ A.for "sprite-direction" ] [ H.text "Sprite Direction" ] ]
+                    [ H.th [] [ H.label [ A.for "direction" ] [ H.text "Direction" ] ]
 
-                    -- , H.td [] [ directionSelectView  (config.updateDirection Actor.setDirection actor.id) actor.direction "sprite-direction" Direction.directions ]
+                    -- , H.td [] [ directionSelectView  (config.updateDirection Actor.setDirection actor.id) actor.direction "direction" Direction.directions ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Use Position" ]
@@ -372,6 +390,10 @@ editActorView actor rooms config =
 
                     -- , H.td [] [ directionSelectView  (config.updateDirection Actor.setUseDirection actor.id) actor.useDirection "use-direction" Direction.directions ]
                     , H.td [] [ H.text (Direction.name actor.useDirection) ]
+                    ]
+              , H.tr []
+                    [ H.th [] [ H.text "Sprite Index" ]
+                    , H.td [] [ H.text spriteIndex ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Sprite Atlas" ]
@@ -386,10 +408,10 @@ editActorView actor rooms config =
                         ]
                     ]
               , H.tr []
-                    [ H.th [ A.colspan 2, A.class "text-gray" ] [ H.text "Game Logic" ]
+                    [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Game Logic" ]
                     ]
               , H.tr []
-                    [ H.th [] [ H.label [ A.for "description" ] [ H.text "Description" ] ]
+                    [ H.th [] [ H.label [ A.for "description" ] [ H.text "Description/Look At" ] ]
                     , H.td [] [ H.input [ A.id "description", A.size 20, A.value actor.description, E.onInput (config.updateString Actor.setDescription actor.id) ] [] ]
                     ]
               , H.tr []
@@ -511,27 +533,35 @@ roomView room =
 
 tagsView : Tags -> List (Html msg)
 tagsView tags =
-    tags
-        |> Set.toList
-        |> List.map
-            (\tag ->
-                H.tr []
-                    [ H.td [ A.class "text-info", A.colspan 2 ] [ H.text ("#" ++ tag) ]
-                    ]
-            )
+    H.tr []
+        [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Tags" ]
+        ]
+        :: (tags
+                |> Set.toList
+                |> List.map
+                    (\tag ->
+                        H.tr []
+                            [ H.td [ A.class "text-info", A.colspan 2 ] [ H.text ("#" ++ tag) ]
+                            ]
+                    )
+           )
 
 
 linksView : Links -> List (Html msg)
 linksView links =
-    links
-        |> Dict.map
-            (\link id ->
-                H.tr []
-                    [ H.td [ A.colspan 2 ] [ H.text (link ++ Entity.doubleRightArrow ++ id) ]
-                    ]
-            )
-        |> Dict.toList
-        |> List.map Tuple.second
+    H.tr []
+        [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Links" ]
+        ]
+        :: (links
+                |> Dict.map
+                    (\link id ->
+                        H.tr []
+                            [ H.td [ A.colspan 2 ] [ H.text (link ++ Entity.doubleRightArrow ++ id) ]
+                            ]
+                    )
+                |> Dict.toList
+                |> List.map Tuple.second
+           )
 
 
 

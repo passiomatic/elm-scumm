@@ -104,11 +104,11 @@
 /* Helpers */
 
 .text-bold {
-    font-weight: bold;
+    font-weight: bold !important;
 }
 
 .text-italic {
-    font-style: italic;
+    font-style: italic !important;
 }
 
 .text-info {
@@ -216,6 +216,7 @@ main{
 .inspector table th {
     border-top-left-radius: .25rem;
     border-bottom-left-radius: .25rem;
+    font-weight: normal;
 }
 
 .inspector table td {

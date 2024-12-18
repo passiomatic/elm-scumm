@@ -3,7 +3,7 @@ module Geometry exposing (Rect, isPointInside, lerp, rectCodec, toVec2, rectZero
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Canvas exposing (Point)
-import Codec exposing (Codec, Error, Value)
+import Codec exposing (Codec)
 
 
 type alias Rect =

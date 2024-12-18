@@ -1,4 +1,11 @@
-module Direction exposing (Direction(..), codec, directions, name, opposite, toInt)
+module Direction exposing
+    ( Direction(..)
+    , codec
+    , directions
+    , name
+    , opposite
+    , toInt
+    )
 
 import Codec exposing (Codec)
 

@@ -1015,7 +1015,8 @@ renderActors time scaling actors textures =
                             else
                                 1.0
                     in
-                    Just ( p.y, Actor.render time scaleFactor actor textures )
+                    -- Use zOrder as multipler to move forward actor regardless of Y positiion
+                    Just ( p.y * actor.zOrder, Actor.render time scaleFactor actor textures )
 
                 else
                     Nothing

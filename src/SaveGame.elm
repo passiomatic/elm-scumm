@@ -39,6 +39,7 @@ type alias ActorState =
     { id : ActorId
     , name : String
     , position : Vec2
+    , zOrder : Float
     , pivot : Vec2
     , direction : Direction
     , description : String
@@ -52,16 +53,14 @@ type alias ActorState =
     , interactive : Bool
     , defaultVerb : Verb
     , roomId : Maybe RoomId
-
-    -- , spriteIndex : Int
     }
-
 
 fromActor : ActorId -> Actor -> ActorState
 fromActor id actor =
     { id = id
     , name = actor.name
     , position = actor.position
+    , zOrder = actor.zOrder
     , pivot = actor.pivot
     , direction = actor.direction
     , description = actor.description
@@ -75,8 +74,6 @@ fromActor id actor =
     , interactive = actor.interactive
     , defaultVerb = actor.defaultVerb
     , roomId = actor.roomId
-
-    -- , spriteIndex = Actor.spriteIndex actor
     }
 
 
@@ -94,7 +91,7 @@ toActor id state def =
     { id = id
     , name = state.name
     , position = state.position
-    , zOrder = 1
+    , zOrder = state.zOrder
     , pivot = state.pivot
     , direction = state.direction
     , description = state.description
@@ -174,6 +171,7 @@ actorCodec =
         |> Codec.field "id" .id Codec.string
         |> Codec.field "name" .name Codec.string
         |> Codec.field "position" .position Vector2.codec
+        |> Codec.field "zOrder" .zOrder Codec.float
         |> Codec.field "pivot" .pivot Vector2.codec
         |> Codec.field "direction" .direction Direction.codec
         |> Codec.field "description" .description Codec.string

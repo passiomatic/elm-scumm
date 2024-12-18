@@ -57,7 +57,7 @@ type alias Actor =
     { id : ActorId
     , name : String
     , position : Vec2
-    , zOrder : Int
+    , zOrder : Float
     , pivot : Vec2
     , direction : Direction
     , description : String

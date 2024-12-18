@@ -27,7 +27,6 @@ import List.Zipper as Zipper exposing (Zipper)
 import Phosphor
 import Set exposing (Set)
 import Verb
-import List.Zipper as Zipper
 
 
 maxHistory =
@@ -57,8 +56,9 @@ type alias Config msg =
     }
 
 
-type Drag
-    -- Adding 
+type
+    Drag
+    -- Adding
     = Dragging ActorId Vec2
     | None
 
@@ -203,12 +203,10 @@ transcriptViewHelp change =
 
             -- FxBlindsUp _ ->
             --     [ H.span [ A.class "text-italic" ] [ H.text "Fx: blinds up" ]
-            --     ]                
-
+            --     ]
             -- FxBlindsDown _ ->
             --     [ H.span [ A.class "text-italic" ] [ H.text "Fx: blinds down" ]
-            --     ]    
-                
+            --     ]
             _ ->
                 [ H.text "*" ]
         )
@@ -234,9 +232,10 @@ actorView actor rooms =
 
             else
                 actor.description
-        spriteIndex = 
-            Zipper.current actor.sprites 
-                |> Tuple.first 
+
+        spriteIndex =
+            Zipper.current actor.sprites
+                |> Tuple.first
                 |> String.fromInt
     in
     H.table [ A.class "" ]
@@ -254,12 +253,12 @@ actorView actor rooms =
                     , H.td [] [ H.text description ]
                     ]
               , H.tr []
-                    [ H.th [] [ H.text "Default Verb" ]
-                    , H.td [] [ H.text (Verb.name actor.defaultVerb) ]
-                    ]
-              , H.tr []
                     [ H.th [] [ H.text "Position" ]
                     , H.td [] [ vec2View actor.position ]
+                    ]
+              , H.tr []
+                    [ H.th [] [ H.text "zOrder" ]
+                    , H.td [] [ H.text (String.fromFloat actor.zOrder) ]
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Hit Box" ]
@@ -270,13 +269,9 @@ actorView actor rooms =
                     , H.td [] [ vec2View actor.pivot ]
                     ]
               , H.tr []
-                    [ H.th [] [ H.text "Sprite Direction" ]
+                    [ H.th [] [ H.text "Direction" ]
                     , H.td [] [ H.text (Direction.name actor.direction) ]
                     ]
-              , H.tr []
-                    [ H.th [] [ H.text "Sprite Index" ]
-                    , H.td [] [ H.text spriteIndex ]
-                    ]                 
               , H.tr []
                     [ H.th [] [ H.text "Use Position" ]
                     , H.td [] [ vec2View actor.usePosition ]
@@ -286,13 +281,27 @@ actorView actor rooms =
                     , H.td [] [ H.text (Direction.name actor.useDirection) ]
                     ]
               , H.tr []
+                    [ H.th [] [ H.text "Sprite Index" ]
+                    , H.td [] [ H.text spriteIndex ]
+                    ]                    
+              , H.tr []
                     [ H.th [] [ H.text "Sprite Atlas" ]
-                    , H.td [] [ H.text (if String.startsWith "data:" actor.atlasUrl then "default" else actor.atlasUrl) ]
+                    , H.td []
+                        [ if String.startsWith "data:" actor.atlasUrl then
+                            H.span [ A.class "text-italic" ] [ H.text "default" ]
+
+                          else
+                            H.text actor.atlasUrl
+                        ]
                     ]
 
               --   , H.tr []
               --         [ H.th [ A.colspan 2 ] [ H.text "Game Logic" ]
               --         ]
+              , H.tr []
+                    [ H.th [] [ H.text "Default Verb" ]
+                    , H.td [] [ H.text (Verb.name actor.defaultVerb) ]
+                    ]              
               , H.tr []
                     [ H.th [] [ H.text "Visible?" ]
                     , H.td [] [ boolView actor.visible ]
@@ -366,7 +375,15 @@ editActorView actor rooms config =
                     ]
               , H.tr []
                     [ H.th [] [ H.text "Sprite Atlas" ]
-                    , H.td [] [ H.text (if String.startsWith "data:" actor.atlasUrl then "default" else actor.atlasUrl) ]
+                    , H.td []
+                        [ H.text
+                            (if String.startsWith "data:" actor.atlasUrl then
+                                "default"
+
+                             else
+                                actor.atlasUrl
+                            )
+                        ]
                     ]
               , H.tr []
                     [ H.th [ A.colspan 2, A.class "text-gray" ] [ H.text "Game Logic" ]

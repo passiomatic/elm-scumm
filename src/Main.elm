@@ -15,7 +15,7 @@ import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Editor exposing (Config, Drag(..))
-import Engine exposing (Actor, ActorId, Room, SignalId, Verb(..), WorldChange(..), Scale)
+import Engine exposing (Actor, ActorId, Room, Scale, SignalId, Verb(..), WorldChange(..))
 import File.Download as Download
 import Fx exposing (Fx)
 import Geometry exposing (Rect)
@@ -213,12 +213,27 @@ editingUpdate msg model =
                 position =
                     vec2 (room.width / 2) (room.height / 2)
 
-                hitBox =
-                    Rect Vector2.zero 20 20
-
                 newActors =
                     Engine.updateActor newActorId
-                        (Actor.setRoom room.id >> Actor.setPosition position >> Actor.setHitBox hitBox)
+                        (\a ->
+                            let
+                                { width, height } =
+                                    case Dict.get a.atlasUrl model.textures of
+                                        Just texture ->
+                                            Actor.dimensions a texture
+
+                                        Nothing ->
+                                            -- @@TODO Use future actor.texture to bypass the case ... of
+                                            { width = 20, height = 20 }
+
+                                hitBox =
+                                    Rect Vector2.zero width height
+                            in
+                            a
+                                |> Actor.setRoom room.id
+                                |> Actor.setPosition position
+                                |> Actor.setHitBox hitBox
+                        )
                         model.actors
             in
             ( { model | actors = newActors }, Cmd.none )
@@ -472,7 +487,7 @@ playingUpdate msg model =
 
                         else
                             let
-                                changes = 
+                                changes =
                                     Actor.runScript verb target model
                             in
                             ( { model
@@ -988,14 +1003,15 @@ renderActors time scaling actors textures =
                         p =
                             Actor.absPivot actor
 
-                        fraction =  
+                        fraction =
                             (p.y - scaling.minY) / (scaling.maxY - scaling.minY)
-                        
-                        scaleFactor = 
+
+                        scaleFactor =
                             -- @@TODO figure out a better way
                             if actor.id == Actor.heroId then
                                 Geometry.lerp scaling.minScale scaling.maxScale fraction
                                     |> clamp scaling.minScale scaling.maxScale
+
                             else
                                 1.0
                     in
@@ -1007,7 +1023,6 @@ renderActors time scaling actors textures =
         |> List.sortBy (\( y, _ ) -> y)
         |> List.map Tuple.second
         |> Canvas.group []
-
 
 
 renderBalloon : PlayingModel -> Html Msg
@@ -1051,7 +1066,6 @@ renderActorBalloon actor { viewport } =
     case actor.balloon of
         Engine.Balloon text ->
             let
-
                 actorName =
                     if actor.id == Actor.heroId then
                         ""
@@ -1066,7 +1080,7 @@ renderActorBalloon actor { viewport } =
 
                     else
                         Color.yellow
-                        
+
                 position =
                     -- Put balloon a bit higher than actor
                     Vector2.add actor.position (vec2 (actor.hitBox.width / 2) -8)

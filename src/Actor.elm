@@ -4,6 +4,7 @@ module Actor exposing
     , absUsePosition
     , addTag
     , decreaseStat
+    , dimensions
     , findAt
     , fromDef
     , get
@@ -65,6 +66,7 @@ import Room
 import Set exposing (Set)
 import Sprite exposing (Sprite(..))
 import Time exposing (Posix)
+
 
 heroId =
     "$Hero"
@@ -203,7 +205,7 @@ make id name =
     , pivot = Vector2.zero
     , direction = East
     , description = ""
-    , hitBox = Rect Vector2.zero 0 0
+    , hitBox = Geometry.rectZero
     , usePosition = Vector2.zero
     , useDirection = East
     , tags = Set.empty
@@ -605,7 +607,7 @@ update dt actor =
                 -- Stop and figure out idle direction
                 let
                     newIndex =
-                        Sprite.indexFromDirection data.startingDir
+                        Sprite.indexFromVector data.startingDir
 
                     newSprites =
                         Zipper.findFirst (\( index, _ ) -> index == newIndex) actor.sprites
@@ -638,3 +640,22 @@ moveTo dt direction actor =
     { actor
         | position = Vector2.add actor.position (Vector2.scale dt v)
     }
+
+
+{-| Actor width and height using current sprite.
+-}
+dimensions : Actor -> Texture -> { width : Float, height : Float }
+dimensions actor atlas =
+    let
+        ( _, sprite ) =
+            Zipper.current actor.sprites
+
+        texture =
+            case sprite of
+                Animated anim ->
+                    Texture.sprite (Tuple.first anim.frames) atlas
+
+                Still frame _ ->
+                    Texture.sprite frame atlas
+    in
+    Texture.dimensions texture

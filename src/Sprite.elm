@@ -6,7 +6,7 @@ module Sprite exposing
     , default
     , defaultAtlas
     , defaultTexture
-    , indexFromDirection
+    , indexFromVector
     , render
     , renderIcon
     , walkIndex
@@ -49,7 +49,7 @@ type Sprite
 
 {-| Side the sprite is drawn.
 -}
-type Side  
+type Side
     = Left
     | Right
     | Any
@@ -76,8 +76,8 @@ default =
     Zipper.singleton ( 0, Still { x = 0, width = 21, y = 0, height = 21 } Right )
 
 
-indexFromDirection : Vec2 -> Int
-indexFromDirection =
+indexFromVector : Vec2 -> Int
+indexFromVector =
     Vector2.toDirection >> Direction.toInt
 
 
@@ -131,20 +131,6 @@ renderHelp dir scaleFactor side position frame =
     --   translate to the frame mid-point, apply scaling and
     --   draw it back at its top left corner
     Canvas.texture [ Settings.transform [ t, s ] ] ( -width / 2, -height / 2 ) frame
-
-
-
--- renderIconHelp : Vec2 -> Texture -> Renderable
--- renderIconHelp position frame =
---     let
---         { width, height } =
---             Texture.dimensions frame
---         t =
---             Settings.translate (position.x + width / 2) (position.y + height / 2)
---         s =
---             Settings.scale 1 1
---     in
---     Canvas.texture [ Settings.transform [ t, s ] ] ( -width / 2, -height / 2 ) frame
 
 
 frameAt : Int -> ( Frame, List Frame ) -> Frame

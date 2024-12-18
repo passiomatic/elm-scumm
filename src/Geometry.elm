@@ -1,4 +1,11 @@
-module Geometry exposing (Rect, isPointInside, lerp, rectCodec, toVec2, rectZero)
+module Geometry exposing
+    ( Rect
+    , isPointInside
+    , lerp
+    , rectCodec
+    , rectZero
+    , toVec2
+    )
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2

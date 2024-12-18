@@ -533,35 +533,43 @@ roomView room =
 
 tagsView : Tags -> List (Html msg)
 tagsView tags =
-    H.tr []
-        [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Tags" ]
-        ]
-        :: (tags
-                |> Set.toList
-                |> List.map
-                    (\tag ->
-                        H.tr []
-                            [ H.td [ A.colspan 2, A.class "text-info" ] [ H.text ("#" ++ tag) ]
-                            ]
-                    )
-           )
+    if Set.isEmpty tags then
+        [ H.text "" ]
+
+    else
+        H.tr []
+            [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Tags" ]
+            ]
+            :: (tags
+                    |> Set.toList
+                    |> List.map
+                        (\tag ->
+                            H.tr []
+                                [ H.td [ A.colspan 2, A.class "text-info" ] [ H.text ("#" ++ tag) ]
+                                ]
+                        )
+               )
 
 
 linksView : Links -> List (Html msg)
 linksView links =
-    H.tr []
-        [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Links" ]
-        ]
-        :: (links
-                |> Dict.map
-                    (\link id ->
-                        H.tr []
-                            [ H.td [ A.colspan 2, A.class "text-info" ] [ H.text (link ++ Entity.doubleRightArrow ++ id) ]
-                            ]
-                    )
-                |> Dict.toList
-                |> List.map Tuple.second
-           )
+    if Dict.isEmpty links then
+        [ H.text "" ]
+
+    else
+        H.tr []
+            [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Links" ]
+            ]
+            :: (links
+                    |> Dict.map
+                        (\link id ->
+                            H.tr []
+                                [ H.td [ A.colspan 2, A.class "text-info" ] [ H.text (link ++ Entity.doubleRightArrow ++ id) ]
+                                ]
+                        )
+                    |> Dict.toList
+                    |> List.map Tuple.second
+               )
 
 
 

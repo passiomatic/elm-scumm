@@ -2,7 +2,6 @@ module Hud exposing (init, nextItemPosition, render)
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
-import Artwork.Items as Items
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
 import Canvas.Settings.Text as Text
@@ -15,8 +14,10 @@ import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Sprite
 
-verbFontSize = 
+
+verbFontSize =
     6
+
 
 iconSize =
     20
@@ -52,21 +53,22 @@ render { hud, textures, actors, verbLine } =
     Canvas.group []
         -- Put verb line on top
         (renderTextAt (vec2 (margin + hud.width / 2) (hud.position.y - 3)) verbLine
-        :: (Canvas.shapes [ Settings.fill backgroundColor ]
-                [ Canvas.rect (Vector2.toPoint hud.position) hud.width hud.height
-                ]
-                :: List.map
-                    (\a ->
-                        case (Dict.get a.atlasUrl textures, a.icon) of
-                            (Just atlas, Just icon) ->
-                                Sprite.renderIcon a.position icon atlas
+            :: (Canvas.shapes [ Settings.fill backgroundColor ]
+                    [ Canvas.rect (Vector2.toPoint hud.position) hud.width hud.height
+                    ]
+                    :: List.map
+                        (\a ->
+                            case ( Dict.get a.atlasUrl textures, a.icon ) of
+                                ( Just atlas, Just icon ) ->
+                                    Sprite.renderIcon a.position icon atlas
 
-                            _ ->
-                                -- Display a fallback purple block when missing texture/icon
-                                Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect (Vector2.toPoint a.position) iconSize iconSize ]
-                    )
-                    items
-           ))
+                                _ ->
+                                    -- Display a fallback purple block when missing texture/icon
+                                    Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect (Vector2.toPoint a.position) iconSize iconSize ]
+                        )
+                        items
+               )
+        )
 
 
 renderTextAt : Vec2 -> String -> Renderable

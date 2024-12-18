@@ -541,7 +541,7 @@ tagsView tags =
                 |> List.map
                     (\tag ->
                         H.tr []
-                            [ H.td [ A.class "text-info", A.colspan 2 ] [ H.text ("#" ++ tag) ]
+                            [ H.td [ A.colspan 2, A.class "text-info" ] [ H.text ("#" ++ tag) ]
                             ]
                     )
            )
@@ -556,7 +556,7 @@ linksView links =
                 |> Dict.map
                     (\link id ->
                         H.tr []
-                            [ H.td [ A.colspan 2 ] [ H.text (link ++ Entity.doubleRightArrow ++ id) ]
+                            [ H.td [ A.colspan 2, A.class "text-info" ] [ H.text (link ++ Entity.doubleRightArrow ++ id) ]
                             ]
                     )
                 |> Dict.toList

@@ -44,7 +44,7 @@ module Actor exposing
     , spriteIndex
     , startWalkTo
     , stat
-    , update
+    , update, isCloseTo
     )
 
 {-| Actor type helpers.
@@ -640,6 +640,12 @@ moveTo dt direction actor =
     { actor
         | position = Vector2.add actor.position (Vector2.scale dt v)
     }
+
+{-| Check if actor is close enough to target
+-}
+isCloseTo : Vec2 -> Actor -> Bool
+isCloseTo target actor =
+    (Debug.log "distance" <| Vector2.distance (absPivot actor) target) < 2.0
 
 
 {-| Actor width and height using current sprite.

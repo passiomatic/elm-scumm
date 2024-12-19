@@ -452,8 +452,7 @@ playingUpdate msg model =
                 ( inInventory, foundActors ) =
                     -- Rough check with HUD geometry first
                     if Geometry.isPointInside roomPoint model.hud then
-                        -- @@TODO Engine.inventory model.actors
-                        ( True, Engine.actorsInRoom (Just Room.inventoryId) model.actors )
+                        ( True, Engine.inventory model.actors )
 
                     else
                         ( False, Engine.actorsInRoom (Just room.id) model.actors )
@@ -500,9 +499,16 @@ playingUpdate msg model =
                     [] ->
                         -- Clicked on room instead
                         let
+                            hero =
+                                Actor.getSafe Actor.heroId model.actors
+
                             changes =
-                                [ StartActorWalkTo Actor.heroId roomPoint
-                                ]
+                                if Actor.isCloseTo roomPoint hero then
+                                    []
+
+                                else
+                                    [ StartActorWalkTo Actor.heroId roomPoint
+                                    ]
                         in
                         --
                         ( { model

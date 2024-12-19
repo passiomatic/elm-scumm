@@ -4,7 +4,6 @@
 
 * ❓ Turn hitBox into `Maybe Rect` to may it clear what the purpose is?
 * ❓ Is Actor.zOrder really needed? 
-* Do not "walk to" if actor is already close to use position - Check if we really need this test - Blade checks for a distance > 2.0 px to start moving
 * Rename ActorSetDirection into something more specific: ActorSetIdleDirection ? 
 * Get rid of Actor.make
 * When you open a door script should open "the other door" too -> Perhaps makes sense to update the door actor in ChangeRoom

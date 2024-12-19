@@ -75,6 +75,8 @@ actors =
 otherRoomId =
     "TestRoom2"
 
+baseCorridor1Id = 
+    "BaseCorridor1"
 
 muraleDef =
     { id = "Murale"
@@ -91,9 +93,15 @@ testRoom2 =
         |> Room.setEnterScript (\_ -> [ wait 0.5, heroSay "Is anybody here?" ])
         -- |> Room.setExitScript (\_ -> [ heroSay "Goodbye!" ])
 
+baseCorridor1 =
+    Room.make baseCorridor1Id
+        |> Room.setArtworkUrl "./art/BaseCorridor1.png"
+        -- |> Room.setEnterScript (\_ -> [ wait 0.5, heroSay "Is anybody here?" ])
+        -- |> Room.setExitScript (\_ -> [ heroSay "Goodbye!" ])
+
 
 rooms =
-    Zipper.fromCons TestRoom.room [ testRoom2 ]
+    Zipper.fromCons TestRoom.room [ testRoom2, baseCorridor1 ]
 
 
 

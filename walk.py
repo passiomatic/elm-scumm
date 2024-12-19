@@ -19,6 +19,7 @@ WALK_AREA_OBJECT = "walk"
 ROOMS = [
     "TestRoom",
     "TestRoom2",
+    "BaseCorridor1",
 ]
 
 def main():

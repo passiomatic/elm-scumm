@@ -28,6 +28,7 @@ See Actor.elm and Room.elm files for helper functions that work with these types
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Canvas exposing (Point, Renderable)
+import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Fx exposing (..)
@@ -228,6 +229,21 @@ type WorldChange
 
 -- | FxBlindsDown Float
 -- | FxBlindsUp Float
+
+
+type alias ActorSayData =
+    { actorId : ActorId
+    , text : String
+    , color : Color
+    , timeout : Float
+    , runMode : Sync
+    }
+
+
+type Sync
+    = Sync 
+    -- | Started
+    | Async (List WorldChange)
 
 
 type alias SignalId =

@@ -634,3 +634,8 @@ downloadIcon =
 addIcon =
     Phosphor.plus Phosphor.Bold
         |> Phosphor.toHtml []
+
+
+infoIcon =
+    Phosphor.info Phosphor.Bold
+        |> Phosphor.toHtml []

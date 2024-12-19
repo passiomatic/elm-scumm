@@ -12,6 +12,7 @@ module Actor exposing
     , hasTag
     , heroId
     , increaseStat
+    , isCloseTo
     , link
     , moveTo
     , placeIntoRoom
@@ -44,7 +45,7 @@ module Actor exposing
     , spriteIndex
     , startWalkTo
     , stat
-    , update, isCloseTo
+    , updateWalk
     )
 
 {-| Actor type helpers.
@@ -559,6 +560,20 @@ getSafe id actors =
 -- MOVEMENT
 
 
+{-| Check if actor is close enough to target
+-}
+isCloseTo : Vec2 -> Actor -> Bool
+isCloseTo target actor =
+    (Debug.log "distance" <| Vector2.distance (absPivot actor) target) < 2.0
+
+
+{-| Pixels/sec.
+-}
+walkSpeed : Vec2
+walkSpeed =
+    vec2 110 110
+
+
 startWalkTo : Vec2 -> Actor -> Actor
 startWalkTo target actor =
     let
@@ -591,8 +606,8 @@ startWalkTo target actor =
     }
 
 
-update : Float -> Actor -> Actor
-update dt actor =
+updateWalk : Float -> Actor -> Actor
+updateWalk dt actor =
     case actor.movement of
         Moving data ->
             let
@@ -622,13 +637,6 @@ update dt actor =
             actor
 
 
-{-| Pixels/sec.
--}
-walkSpeed : Vec2
-walkSpeed =
-    vec2 110 110
-
-
 {-| Move actor along direction at walkSpeed
 -}
 moveTo : Float -> Vec2 -> Actor -> Actor
@@ -640,12 +648,6 @@ moveTo dt direction actor =
     { actor
         | position = Vector2.add actor.position (Vector2.scale dt v)
     }
-
-{-| Check if actor is close enough to target
--}
-isCloseTo : Vec2 -> Actor -> Bool
-isCloseTo target actor =
-    (Debug.log "distance" <| Vector2.distance (absPivot actor) target) < 2.0
 
 
 {-| Actor width and height using current sprite.

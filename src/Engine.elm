@@ -223,7 +223,7 @@ type WorldChange
     | ChangeRoom ActorId ActorId
     | Error String
     | Wait Float
-    | WaitFor SignalId
+    -- | WaitFor SignalId
 
 
 

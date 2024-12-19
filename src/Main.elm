@@ -57,7 +57,7 @@ type alias PlayingModel =
     , verbLine : String
     , rooms : Zipper Room
     , actors : Dict ActorId Actor
-    , signals : Set SignalId
+    -- , signals : Set SignalId
     , textures : Dict String Texture
     , pendingChanges : List WorldChange
     , lastFrameTime : Posix
@@ -114,7 +114,7 @@ initPlaying =
     , verbLine = ""
     , rooms = World.rooms
     , actors = Dict.empty
-    , signals = Set.empty
+    -- , signals = Set.empty
     , textures = Dict.empty
     , pendingChanges = World.startupScript
     , lastFrameTime = Time.millisToPosix 0
@@ -810,18 +810,18 @@ applyChangesHelp dt changes model =
                         -- WorldChange exhausted, pop it from list and continue
                         applyChangesHelp dt rest model
 
-                WaitFor signalId ->
-                    -- Signal broadcasted?
-                    if Set.member signalId model.signals then
-                        let
-                            newSignals =
-                                Set.remove signalId model.signals
-                        in
-                        -- Consume mext change
-                        applyChangesHelp dt rest { model | signals = newSignals }
+                -- WaitFor signalId ->
+                --     -- Signal broadcasted?
+                --     if Set.member signalId model.signals then
+                --         let
+                --             newSignals =
+                --                 Set.remove signalId model.signals
+                --         in
+                --         -- Consume mext change
+                --         applyChangesHelp dt rest { model | signals = newSignals }
 
-                    else
-                        model
+                --     else
+                --         model
 
                 ActorSetDirection actorId direction ->
                     let

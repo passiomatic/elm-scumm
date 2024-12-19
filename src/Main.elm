@@ -15,7 +15,7 @@ import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Editor exposing (Config, Drag(..))
-import Engine exposing (Actor, ActorId, Room, Scale, SignalId, Verb(..), WorldChange(..))
+import Engine exposing (Actor, ActorId, Room, Scale, Balloon(..), Verb(..), WorldChange(..))
 import File.Download as Download
 import Fx exposing (Fx)
 import Geometry exposing (Rect)
@@ -57,6 +57,7 @@ type alias PlayingModel =
     , verbLine : String
     , rooms : Zipper Room
     , actors : Dict ActorId Actor
+
     -- , signals : Set SignalId
     , textures : Dict String Texture
     , pendingChanges : List WorldChange
@@ -70,19 +71,6 @@ type alias PlayingModel =
     , hud : Rect
     , fx : Fx
     }
-
-
-type alias BalloonData =
-    { actorId : ActorId
-    , color : Color
-    , text : String
-    , timeout : Float
-    }
-
-
-type Balloon
-    = Balloon BalloonData
-    | Silent
 
 
 type Model
@@ -114,6 +102,7 @@ initPlaying =
     , verbLine = ""
     , rooms = World.rooms
     , actors = Dict.empty
+
     -- , signals = Set.empty
     , textures = Dict.empty
     , pendingChanges = World.startupScript
@@ -594,35 +583,28 @@ applyChangesHelp dt changes model =
                 --         let
                 --             newChanges =
                 --                 ActorSay actorId text (timeout - dt) :: rest
-
                 --             actor =
                 --                 Actor.getSafe actorId model.actors
-
                 --             position =
                 --                 -- Put balloon a bit higher than actor
                 --                 Vector2.add actor.position (vec2 (actor.hitBox.width / 2) -8)
-
                 --             color =
                 --                 -- @@TODO use ActorDef.textColor
                 --                 if actorId == Actor.heroId then
                 --                     Color.white
-
                 --                 else
                 --                     Color.yellow
-                            
                 --             data =
                 --                 { actorId = actorId
                 --                 , color = color
                 --                 , text = text
                 --                 , timeout = timeout
-                --                 }                            
+                --                 }
                 --         in
                 --         { model | balloon = Balloon data, pendingChanges = newChanges }
-
                 --     else
                 --         -- WorldChange exhausted, pop it from list and continue
                 --         applyChangesHelp dt rest { model | balloon = Silent }
-                        
                 ActorPickUp itemId ->
                     let
                         newActors =
@@ -819,10 +801,8 @@ applyChangesHelp dt changes model =
                 --         in
                 --         -- Consume mext change
                 --         applyChangesHelp dt rest { model | signals = newSignals }
-
                 --     else
                 --         model
-
                 ActorSetDirection actorId direction ->
                     let
                         newActors =
@@ -1106,7 +1086,7 @@ renderBalloon { balloon, viewport, actors } =
 renderActorBalloon : Actor -> PlayingModel -> Html Msg
 renderActorBalloon actor { viewport } =
     case actor.balloon of
-        Engine.Balloon text ->
+        Balloon data ->
             let
                 actorName =
                     if actor.id == Actor.heroId then
@@ -1137,7 +1117,7 @@ renderActorBalloon actor { viewport } =
                 , A.style "left" (String.fromFloat p.x ++ "px")
                 , A.style "color" (Color.toCssString color)
                 ]
-                [ H.div [ A.class "balloon__content" ] [ H.text (actorName ++ text) ]
+                [ H.div [ A.class "balloon__content" ] [ H.text (actorName ++ data.text) ]
                 ]
 
         Engine.Silent ->

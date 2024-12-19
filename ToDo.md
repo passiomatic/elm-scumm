@@ -48,7 +48,6 @@ Add to world change with a `runMode: ...` to tell engine to *wait* for change co
     ChangeRoom ActorId ActorId                  n/a
     Error String                                n/a
     Wait Float                                  Sync Only
-    WaitFor SignalId                            Sync Only
     FxBlinds*                                   Sync Only
 
 

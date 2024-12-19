@@ -45,7 +45,7 @@ module Actor exposing
     , spriteIndex
     , startWalkTo
     , stat
-    , updateWalk
+    , update
     )
 
 {-| Actor type helpers.
@@ -556,6 +556,25 @@ getSafe id actors =
             make "$actor-not-found" "Actor not found"
 
 
+{-| Actor width and height using current sprite.
+-}
+dimensions : Actor -> Texture -> { width : Float, height : Float }
+dimensions actor atlas =
+    let
+        ( _, sprite ) =
+            Zipper.current actor.sprites
+
+        texture =
+            case sprite of
+                Animated anim ->
+                    Texture.sprite (Tuple.first anim.frames) atlas
+
+                Still frame _ ->
+                    Texture.sprite frame atlas
+    in
+    Texture.dimensions texture
+
+
 
 -- MOVEMENT
 
@@ -564,7 +583,7 @@ getSafe id actors =
 -}
 isCloseTo : Vec2 -> Actor -> Bool
 isCloseTo target actor =
-    (Debug.log "distance" <| Vector2.distance (absPivot actor) target) < 2.0
+    Vector2.distance (absPivot actor) target < 2.0
 
 
 {-| Pixels/sec.
@@ -606,8 +625,20 @@ startWalkTo target actor =
     }
 
 
-updateWalk : Float -> Actor -> Actor
-updateWalk dt actor =
+update : Float -> Actor -> Actor
+update dt actor =
+    let
+        ( movementJustEnded, newActor ) =
+            updateMovement dt actor
+
+        ( balloonJustEnded, newActor2 ) =
+            updateBalloon dt newActor
+    in
+    newActor2
+
+
+updateMovement : Float -> Actor -> ( Bool, Actor )
+updateMovement dt actor =
     case actor.movement of
         Moving data ->
             let
@@ -616,7 +647,7 @@ updateWalk dt actor =
             in
             if Vector2.dot data.startingDir d > 0 then
                 -- Keep moving
-                moveTo dt data.startingDir actor
+                ( False, moveTo dt data.startingDir actor )
 
             else
                 -- Stop and figure out idle direction
@@ -628,13 +659,33 @@ updateWalk dt actor =
                         Zipper.findFirst (\( index, _ ) -> index == newIndex) actor.sprites
                             |> Maybe.withDefault actor.sprites
                 in
-                { actor
+                ( True
+                , { actor
                     | movement = Idle
                     , sprites = newSprites
-                }
+                  }
+                )
 
         Idle ->
-            actor
+            ( False, actor )
+
+
+updateBalloon : Float -> Actor -> ( Bool, Actor )
+updateBalloon dt actor =
+    case actor.balloon of
+        Balloon data ->
+            let
+                ( ended, newBalloon ) =
+                    if data.timeout > 0 then
+                        ( False, Balloon { data | timeout = data.timeout - dt } )
+
+                    else
+                        ( True, Silent )
+            in
+            ( ended, { actor | balloon = newBalloon } )
+
+        Silent ->
+            ( False, actor )
 
 
 {-| Move actor along direction at walkSpeed
@@ -648,22 +699,3 @@ moveTo dt direction actor =
     { actor
         | position = Vector2.add actor.position (Vector2.scale dt v)
     }
-
-
-{-| Actor width and height using current sprite.
--}
-dimensions : Actor -> Texture -> { width : Float, height : Float }
-dimensions actor atlas =
-    let
-        ( _, sprite ) =
-            Zipper.current actor.sprites
-
-        texture =
-            case sprite of
-                Animated anim ->
-                    Texture.sprite (Tuple.first anim.frames) atlas
-
-                Still frame _ ->
-                    Texture.sprite frame atlas
-    in
-    Texture.dimensions texture

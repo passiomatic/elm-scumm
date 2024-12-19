@@ -19,7 +19,7 @@ module Engine exposing
     , actorsInRoom
     , broadcast
     , inventory
-    , updateActor
+    , updateActor, BalloonData
     )
 
 {-| Core game engine types. We put everything here to avoid circular imports.
@@ -82,8 +82,16 @@ type alias Actor =
 
 
 type Balloon
-    = Balloon String
+    = Balloon BalloonData
     | Silent
+
+
+type alias BalloonData =
+    { actorId : ActorId
+    , color : Color
+    , text : String
+    , timeout : Float
+    }
 
 
 type Movement
@@ -223,14 +231,12 @@ type WorldChange
     | ChangeRoom ActorId ActorId
     | Error String
     | Wait Float
-    -- | WaitFor SignalId
 
 
 
+-- | WaitFor SignalId
 -- | FxBlindsDown Float
 -- | FxBlindsUp Float
-
-
 -- type alias ActorSayData =
 --     { actorId : ActorId
 --     , text : String
@@ -238,10 +244,8 @@ type WorldChange
 --     , timeout : Float
 --     , runMode : Sync
 --     }
-
-
 -- type Sync
---     = Sync 
+--     = Sync
 --     -- | Started
 --     | Async (List WorldChange)
 

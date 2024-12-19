@@ -231,19 +231,19 @@ type WorldChange
 -- | FxBlindsUp Float
 
 
-type alias ActorSayData =
-    { actorId : ActorId
-    , text : String
-    , color : Color
-    , timeout : Float
-    , runMode : Sync
-    }
+-- type alias ActorSayData =
+--     { actorId : ActorId
+--     , text : String
+--     , color : Color
+--     , timeout : Float
+--     , runMode : Sync
+--     }
 
 
-type Sync
-    = Sync 
-    -- | Started
-    | Async (List WorldChange)
+-- type Sync
+--     = Sync 
+--     -- | Started
+--     | Async (List WorldChange)
 
 
 type alias SignalId =

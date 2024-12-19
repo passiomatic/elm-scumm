@@ -588,6 +588,41 @@ applyChangesHelp dt changes model =
                     -- WorldChange exhausted, pop it from list and continue
                     applyChangesHelp dt rest { model | balloon = Balloon data }
 
+                -- ActorSay actorId text timeout ->
+                --     -- Timeout expired?
+                --     if timeout > 0 then
+                --         let
+                --             newChanges =
+                --                 ActorSay actorId text (timeout - dt) :: rest
+
+                --             actor =
+                --                 Actor.getSafe actorId model.actors
+
+                --             position =
+                --                 -- Put balloon a bit higher than actor
+                --                 Vector2.add actor.position (vec2 (actor.hitBox.width / 2) -8)
+
+                --             color =
+                --                 -- @@TODO use ActorDef.textColor
+                --                 if actorId == Actor.heroId then
+                --                     Color.white
+
+                --                 else
+                --                     Color.yellow
+                            
+                --             data =
+                --                 { actorId = actorId
+                --                 , color = color
+                --                 , text = text
+                --                 , timeout = timeout
+                --                 }                            
+                --         in
+                --         { model | balloon = Balloon data, pendingChanges = newChanges }
+
+                --     else
+                --         -- WorldChange exhausted, pop it from list and continue
+                --         applyChangesHelp dt rest { model | balloon = Silent }
+                        
                 ActorPickUp itemId ->
                     let
                         newActors =

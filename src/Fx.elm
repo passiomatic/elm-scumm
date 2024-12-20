@@ -66,15 +66,21 @@ render fx width height =
             Canvas.shapes [] []
 
 
-update : Float -> { a | fx : Fx } -> { a | fx : Fx }
+update : Float -> { a | fx : Fx, run : Bool } -> { a | fx : Fx, run : Bool }
 update dt model =
     case model.fx of
         Blinds dir timeout ->
             if timeout > 0 then
-                { model | fx = Blinds dir (timeout - dt) }
+                { model
+                    | fx = Blinds dir (timeout - dt)
+                    -- , run = False
+                }
 
             else
-                { model | fx = None }
+                { model
+                    | fx = None
+                    , run = True
+                }
 
         None ->
             model

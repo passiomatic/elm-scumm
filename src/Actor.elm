@@ -628,6 +628,7 @@ startWalkTo target actor =
 update : Float -> Actor -> Actor
 update dt actor =
     let
+        -- TODO Ugly as sin!
         ( movementJustEnded, newActor ) =
             updateMovement dt actor
 
@@ -675,14 +676,14 @@ updateBalloon dt actor =
     case actor.balloon of
         Balloon data ->
             let
-                ( ended, newBalloon ) =
+                ( justEnded, newBalloon ) =
                     if data.timeout > 0 then
                         ( False, Balloon { data | timeout = data.timeout - dt } )
 
                     else
                         ( True, Silent )
             in
-            ( ended, { actor | balloon = newBalloon } )
+            ( justEnded, { actor | balloon = newBalloon } )
 
         Silent ->
             ( False, actor )

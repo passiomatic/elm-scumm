@@ -21,6 +21,7 @@
 * Reset current verb after a failed "Use X with..." run? 
 * Scale speed while scaling actors too  https://gamedev.stackexchange.com/questions/207346/changing-the-scale-of-a-character-and-speed-to-match-the-perspective-of-a-2d-bac
 * Scale actor using its pivot as reference
+* logError on transcript
 * Add `Actor.allowsScaling: Bool` to affect scaling actor in room or not
 * ⏱️ Consider to add `Model.hoveredActor: Maybe Actor` and to "cache" it 
 

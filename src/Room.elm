@@ -1,4 +1,13 @@
-module Room exposing (find, inventoryId, make, render, setArtworkUrl, setEnterScript, setExitScript, setWalkZone)
+module Room exposing
+    ( find
+    , inventoryId
+    , make
+    , render
+    , setArtworkUrl
+    , setEnterScript
+    , setExitScript
+    , setWalkZone
+    )
 
 {-| Room type helpers.
 -}
@@ -11,7 +20,7 @@ import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Engine exposing (ActorId, Room, RoomId, WorldChange(..), Scale)
+import Engine exposing (ActorId, Room, RoomId, Scale, WorldChange(..))
 import Fx exposing (Fx(..))
 import List.Zipper as Zipper exposing (Zipper)
 
@@ -109,8 +118,3 @@ renderLabel text =
 find : RoomId -> Zipper Room -> Maybe (Zipper Room)
 find id rooms =
     Zipper.findFirst (\room -> room.id == id) rooms
-
-
-
--- transitionFx =
---     [ FxBlindsDown Fx.blindsDown, Wait 0.5, FxBlindsUp Fx.blindsUp ]

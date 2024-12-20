@@ -15,7 +15,7 @@ import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Editor exposing (Config, Drag(..))
-import Engine exposing (Actor, ActorId, Room, Scale, Balloon(..), Verb(..), WorldChange(..))
+import Engine exposing (Actor, ActorId, Balloon(..), Room, Scale, Verb(..), WorldChange(..))
 import File.Download as Download
 import Fx exposing (Fx)
 import Geometry exposing (Rect)
@@ -61,6 +61,7 @@ type alias PlayingModel =
     -- , signals : Set SignalId
     , textures : Dict String Texture
     , pendingChanges : List WorldChange
+    , run : Bool
     , lastFrameTime : Posix
     , viewport : Viewport
     , debug : Bool
@@ -106,6 +107,7 @@ initPlaying =
     -- , signals = Set.empty
     , textures = Dict.empty
     , pendingChanges = World.startupScript
+    , run = True
     , lastFrameTime = Time.millisToPosix 0
     , viewport = Viewport.init canvasWidth canvasHeight canvasWidth canvasHeight
     , debug = True
@@ -551,150 +553,100 @@ applyChanges : Float -> PlayingModel -> PlayingModel
 applyChanges dt model =
     applyChangesHelp dt model.pendingChanges model
 
-
 applyChangesHelp : Float -> List WorldChange -> PlayingModel -> PlayingModel
 applyChangesHelp dt changes model =
-    case changes of
-        change :: rest ->
-            case change of
-                ActorSay actorId text timeout ->
-                    let
-                        color =
-                            -- @@TODO use ActorDef.textColor
-                            if actorId == Actor.heroId then
-                                Color.white
+    if model.run then
+        case changes of
+            change :: rest ->
+                case change of
+                    ActorSay actorId text timeout ->
+                        let
+                            color =
+                                -- @@TODO use ActorDef.textColor
+                                if actorId == Actor.heroId then
+                                    Color.white
 
-                            else
-                                Color.yellow
+                                else
+                                    Color.yellow
 
-                        data =
-                            { actorId = actorId
-                            , color = color
-                            , text = text
-                            , timeout = timeout
-                            }
-                    in
-                    -- WorldChange exhausted, pop it from list and continue
-                    applyChangesHelp dt rest { model | balloon = Balloon data }
+                            data =
+                                { actorId = actorId
+                                , color = color
+                                , text = text
+                                , timeout = timeout
+                                }
+                        in
+                        -- WorldChange exhausted, pop it from list and continue
+                        applyChangesHelp dt rest { model | balloon = Balloon data }
 
-                -- ActorSay actorId text timeout ->
-                --     -- Timeout expired?
-                --     if timeout > 0 then
-                --         let
-                --             newChanges =
-                --                 ActorSay actorId text (timeout - dt) :: rest
-                --             actor =
-                --                 Actor.getSafe actorId model.actors
-                --             position =
-                --                 -- Put balloon a bit higher than actor
-                --                 Vector2.add actor.position (vec2 (actor.hitBox.width / 2) -8)
-                --             color =
-                --                 -- @@TODO use ActorDef.textColor
-                --                 if actorId == Actor.heroId then
-                --                     Color.white
-                --                 else
-                --                     Color.yellow
-                --             data =
-                --                 { actorId = actorId
-                --                 , color = color
-                --                 , text = text
-                --                 , timeout = timeout
-                --                 }
-                --         in
-                --         { model | balloon = Balloon data, pendingChanges = newChanges }
-                --     else
-                --         -- WorldChange exhausted, pop it from list and continue
-                --         applyChangesHelp dt rest { model | balloon = Silent }
-                ActorPickUp itemId ->
-                    let
-                        newActors =
-                            Engine.updateActor itemId
-                                (\a ->
-                                    let
-                                        itemsCount =
-                                            Engine.inventory model.actors
-                                                |> List.length
-
-                                        newPosition =
-                                            Hud.nextItemPosition model.hud itemsCount
-                                    in
-                                    -- Set new item position so we mantain insert order
-                                    --   and we can keep clicking within inventory too
-                                    a
-                                        |> Actor.setRoom Room.inventoryId
-                                        |> Actor.setPosition newPosition
-                                )
-                                model.actors
-                    in
-                    applyChangesHelp dt rest { model | actors = newActors }
-
-                StartActorWalkTo id target ->
-                    let
-                        actor =
-                            Actor.getSafe id model.actors
-
-                        -- Honor actor's pivot
-                        p =
-                            Vector2.sub target actor.pivot
-
-                        d =
-                            Vector2.direction p actor.position
-
-                        direction =
-                            Vector2.toDirection d
-
-                        spriteIndex =
-                            Direction.toInt direction + Sprite.walkIndex
-
-                        newSprites =
-                            Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites
-                                |> Maybe.withDefault actor.sprites
-
-                        newActors =
-                            Engine.updateActor data.movingActorId
-                                (Actor.setDirection direction >> Actor.setSprites newSprites)
-                                model.actors
-
-                        data =
-                            { movingActorId = id
-
-                            -- , dir = d
-                            , startingDir = d
-                            , target = p
-                            }
-                    in
-                    -- Replace current change and start walking
-                    applyChangesHelp dt (ActorWalkingTo data :: rest) { model | actors = newActors }
-
-                ActorWalkingTo data ->
-                    let
-                        actor =
-                            Actor.getSafe data.movingActorId model.actors
-
-                        d =
-                            Vector2.direction data.target actor.position
-                    in
-                    -- Crossed target already?
-                    if Vector2.dot data.startingDir d > 0 then
+                    -- ActorSay actorId text timeout ->
+                    --     -- Timeout expired?
+                    --     if timeout > 0 then
+                    --         let
+                    --             newChanges =
+                    --                 ActorSay actorId text (timeout - dt) :: rest
+                    --             actor =
+                    --                 Actor.getSafe actorId model.actors
+                    --             position =
+                    --                 -- Put balloon a bit higher than actor
+                    --                 Vector2.add actor.position (vec2 (actor.hitBox.width / 2) -8)
+                    --             color =
+                    --                 -- @@TODO use ActorDef.textColor
+                    --                 if actorId == Actor.heroId then
+                    --                     Color.white
+                    --                 else
+                    --                     Color.yellow
+                    --             data =
+                    --                 { actorId = actorId
+                    --                 , color = color
+                    --                 , text = text
+                    --                 , timeout = timeout
+                    --                 }
+                    --         in
+                    --         { model | balloon = Balloon data, pendingChanges = newChanges }
+                    --     else
+                    --         -- WorldChange exhausted, pop it from list and continue
+                    --         applyChangesHelp dt rest { model | balloon = Silent }
+                    ActorPickUp itemId ->
                         let
                             newActors =
-                                Engine.updateActor data.movingActorId
-                                    (Actor.moveTo dt data.startingDir)
+                                Engine.updateActor itemId
+                                    (\a ->
+                                        let
+                                            itemsCount =
+                                                Engine.inventory model.actors
+                                                    |> List.length
+
+                                            newPosition =
+                                                Hud.nextItemPosition model.hud itemsCount
+                                        in
+                                        -- Set new item position so we mantain insert order
+                                        --   and we can keep clicking within inventory too
+                                        a
+                                            |> Actor.setRoom Room.inventoryId
+                                            |> Actor.setPosition newPosition
+                                    )
                                     model.actors
                         in
-                        -- Keep current world changes for next frame
-                        { model
-                            | actors = newActors
-                            , pendingChanges = change :: rest
-                        }
+                        applyChangesHelp dt rest { model | actors = newActors }
 
-                    else
+                    StartActorWalkTo id target ->
                         let
+                            actor =
+                                Actor.getSafe id model.actors
+
+                            -- Honor actor's pivot
+                            p =
+                                Vector2.sub target actor.pivot
+
+                            d =
+                                Vector2.direction p actor.position
+
                             direction =
-                                Vector2.toDirection data.startingDir
+                                Vector2.toDirection d
 
                             spriteIndex =
-                                Direction.toInt direction
+                                Direction.toInt direction + Sprite.walkIndex
 
                             newSprites =
                                 Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites
@@ -702,156 +654,196 @@ applyChangesHelp dt changes model =
 
                             newActors =
                                 Engine.updateActor data.movingActorId
-                                    (Actor.setSprites newSprites)
+                                    (Actor.setDirection direction >> Actor.setSprites newSprites)
+                                    model.actors
+
+                            data =
+                                { movingActorId = id
+
+                                -- , dir = d
+                                , startingDir = d
+                                , target = p
+                                }
+                        in
+                        -- Replace current change and start walking
+                        applyChangesHelp dt (ActorWalkingTo data :: rest) { model | actors = newActors }
+
+                    ActorWalkingTo data ->
+                        let
+                            actor =
+                                Actor.getSafe data.movingActorId model.actors
+
+                            d =
+                                Vector2.direction data.target actor.position
+                        in
+                        -- Crossed target already?
+                        if Vector2.dot data.startingDir d > 0 then
+                            let
+                                newActors =
+                                    Engine.updateActor data.movingActorId
+                                        (Actor.moveTo dt data.startingDir)
+                                        model.actors
+                            in
+                            -- Keep current world changes for next frame
+                            { model
+                                | actors = newActors
+                                , pendingChanges = change :: rest
+                            }
+
+                        else
+                            let
+                                direction =
+                                    Vector2.toDirection data.startingDir
+
+                                spriteIndex =
+                                    Direction.toInt direction
+
+                                newSprites =
+                                    Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites
+                                        |> Maybe.withDefault actor.sprites
+
+                                newActors =
+                                    Engine.updateActor data.movingActorId
+                                        (Actor.setSprites newSprites)
+                                        model.actors
+                            in
+                            -- World change exhausted, pop it from list and continue
+                            applyChangesHelp dt rest { model | actors = newActors }
+
+                    ChangeRoom actorId doorId ->
+                        let
+                            door =
+                                Actor.getSafe doorId model.actors
+                        in
+                        case door.roomId of
+                            Just roomId ->
+                                case Room.find roomId model.rooms of
+                                    Just newRooms ->
+                                        let
+                                            room =
+                                                Zipper.current newRooms
+
+                                            newViewport =
+                                                Viewport.init canvasWidth canvasHeight room.width room.height
+                                                    |> Viewport.setFollowMode actorId
+
+                                            newActors =
+                                                Engine.updateActor actorId (Actor.placeIntoRoom (Actor.absUsePosition door) (Direction.opposite door.useDirection) roomId) model.actors
+
+                                            -- Queue changes found in room "exit" and "enter" scripts
+                                            nextChanges =
+                                                List.concat [ rest, room.exit actorId, room.enter actorId ]
+                                                -- List.concat [ rest, room.exit actorId, room.enter actorId ]
+                                        in
+                                        applyChangesHelp dt
+                                            nextChanges
+                                            { model
+                                                | viewport = newViewport
+                                                , rooms = newRooms
+                                                , actors = newActors
+                                                , editor = Editor.logScript "Room.enter" nextChanges model.editor
+                                            }
+
+                                    Nothing ->
+                                        -- Stop consuming changes and just show an error
+                                        { model | pendingChanges = [ Error ("Cannot find room " ++ roomId ++ " to change to") ] }
+
+                            Nothing ->
+                                -- Stop consuming changes and just show an error
+                                { model | pendingChanges = [ Error ("Door " ++ door.id ++ " is not in room") ] }
+
+                    ActorSetSprite actorId spriteIndex ->
+                        let
+                            newActors =
+                                Engine.updateActor actorId
+                                    (\actor ->
+                                        let
+                                            newSprites =
+                                                case Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites of
+                                                    Just zipper ->
+                                                        zipper
+
+                                                    Nothing ->
+                                                        Zipper.first actor.sprites
+                                        in
+                                        { actor | sprites = newSprites }
+                                    )
                                     model.actors
                         in
-                        -- World change exhausted, pop it from list and continue
+                        -- WorldChange exhausted, pop it from list and continue
                         applyChangesHelp dt rest { model | actors = newActors }
 
-                ChangeRoom actorId doorId ->
-                    let
-                        door =
-                            Actor.getSafe doorId model.actors
-                    in
-                    case door.roomId of
-                        Just roomId ->
-                            case Room.find roomId model.rooms of
-                                Just newRooms ->
-                                    let
-                                        room =
-                                            Zipper.current newRooms
-
-                                        newViewport =
-                                            Viewport.init canvasWidth canvasHeight room.width room.height
-                                                |> Viewport.setFollowMode actorId
-
-                                        newActors =
-                                            Engine.updateActor actorId (Actor.placeIntoRoom (Actor.absUsePosition door) (Direction.opposite door.useDirection) roomId) model.actors
-
-                                        -- Queue changes found in room "exit" and "enter" scripts
-                                        nextChanges =
-                                            --List.concat [ rest, [ MakeFx Fx.blindsDown, Wait 0.5, MakeFx Fx.blindsUp], room.exit actorId, room.enter actorId ]
-                                            List.concat [ rest, room.exit actorId, room.enter actorId ]
-                                    in
-                                    applyChangesHelp dt
-                                        nextChanges
-                                        { model
-                                            | viewport = newViewport
-                                            , rooms = newRooms
-                                            , actors = newActors
-                                            , editor = Editor.logScript "Room.enter" nextChanges model.editor
-                                        }
-
-                                Nothing ->
-                                    -- Stop consuming changes and just show an error
-                                    { model | pendingChanges = [ Error ("Cannot find room " ++ roomId ++ " to change to") ] }
-
-                        Nothing ->
-                            -- Stop consuming changes and just show an error
-                            { model | pendingChanges = [ Error ("Door " ++ door.id ++ " is not in room") ] }
-
-                ActorSetSprite actorId spriteIndex ->
-                    let
-                        newActors =
-                            Engine.updateActor actorId
-                                (\actor ->
-                                    let
-                                        newSprites =
-                                            case Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites of
-                                                Just zipper ->
-                                                    zipper
-
-                                                Nothing ->
-                                                    Zipper.first actor.sprites
-                                    in
-                                    { actor | sprites = newSprites }
-                                )
-                                model.actors
-                    in
-                    -- WorldChange exhausted, pop it from list and continue
-                    applyChangesHelp dt rest { model | actors = newActors }
-
-                ActorTagUpdate actorId fn ->
-                    let
-                        newActors =
-                            Engine.updateActor actorId fn model.actors
-                    in
-                    -- WorldChange exhausted, pop it from list and continue
-                    applyChangesHelp dt rest { model | actors = newActors }
-
-                Wait timeout ->
-                    -- Timeout expired?
-                    if timeout > 0 then
+                    ActorTagUpdate actorId fn ->
                         let
-                            newChanges =
-                                Wait (timeout - dt) :: rest
+                            newActors =
+                                Engine.updateActor actorId fn model.actors
                         in
-                        { model | pendingChanges = newChanges }
-
-                    else
                         -- WorldChange exhausted, pop it from list and continue
+                        applyChangesHelp dt rest { model | actors = newActors }
+
+                    Wait timeout ->
+                        -- Timeout expired?
+                        if timeout > 0 then
+                            let
+                                newChanges =
+                                    Wait (timeout - dt) :: rest
+                            in
+                            { model | pendingChanges = newChanges }
+
+                        else
+                            applyChangesHelp dt rest model
+
+                    -- WaitFor signalId ->
+                    --     -- Signal broadcasted?
+                    --     if Set.member signalId model.signals then
+                    --         let
+                    --             newSignals =
+                    --                 Set.remove signalId model.signals
+                    --         in
+                    --         -- Consume mext change
+                    --         applyChangesHelp dt rest { model | signals = newSignals }
+                    --     else
+                    --         model
+                    ActorSetDirection actorId direction ->
+                        let
+                            newActors =
+                                Engine.updateActor actorId
+                                    (\actor ->
+                                        let
+                                            spriteIndex =
+                                                Direction.toInt direction
+
+                                            newSprites =
+                                                case Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites of
+                                                    Just zipper ->
+                                                        zipper
+
+                                                    Nothing ->
+                                                        Zipper.first actor.sprites
+                                        in
+                                        actor
+                                            |> Actor.setDirection direction
+                                            |> Actor.setSprites newSprites
+                                    )
+                                    model.actors
+                        in
+                        applyChangesHelp dt rest { model | actors = newActors }
+
+                    Error _ ->
                         applyChangesHelp dt rest model
 
-                -- WaitFor signalId ->
-                --     -- Signal broadcasted?
-                --     if Set.member signalId model.signals then
-                --         let
-                --             newSignals =
-                --                 Set.remove signalId model.signals
-                --         in
-                --         -- Consume mext change
-                --         applyChangesHelp dt rest { model | signals = newSignals }
-                --     else
-                --         model
-                ActorSetDirection actorId direction ->
-                    let
-                        newActors =
-                            Engine.updateActor actorId
-                                (\actor ->
-                                    let
-                                        spriteIndex =
-                                            Direction.toInt direction
+                    FxBlindsUp ->
+                        { model | fx = Fx.blindsUp, pendingChanges = rest, run = False }
+                        
+                    FxBlindsDown ->
+                        { model | fx = Fx.blindsDown, pendingChanges = rest, run = False }
 
-                                        newSprites =
-                                            case Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites of
-                                                Just zipper ->
-                                                    zipper
+            [] ->
+                -- No more changes to apply
+                { model | pendingChanges = [] }
 
-                                                Nothing ->
-                                                    Zipper.first actor.sprites
-                                    in
-                                    actor
-                                        |> Actor.setDirection direction
-                                        |> Actor.setSprites newSprites
-                                )
-                                model.actors
-                    in
-                    -- World change exhausted, pop it from list and continue
-                    applyChangesHelp dt rest { model | actors = newActors }
-
-                Error _ ->
-                    applyChangesHelp dt rest model
-
-        -- FxBlindsUp timeout ->
-        --     if timeout > 0 then
-        --         let
-        --             newChanges =
-        --                 FxBlindsUp (timeout - dt) :: rest
-        --         in
-        --         { model | pendingChanges = newChanges, fx = BlindsUp (timeout - dt) }
-        --     else
-        --         applyChangesHelp dt rest { model | fx = NoFx }
-        -- FxBlindsDown timeout ->
-        --     if timeout > 0 then
-        --         let
-        --             newChanges =
-        --                 FxBlindsDown (timeout - dt) :: rest
-        --         in
-        --         { model | pendingChanges = newChanges, fx = BlindsDown (timeout - dt) }
-        --     else
-        --         applyChangesHelp dt rest { model | fx = NoFx }
-        [] ->
-            { model | pendingChanges = [] }
+    else
+        model
 
 
 
@@ -1083,7 +1075,7 @@ renderBalloon { balloon, viewport, actors } =
             H.text ""
 
 
-renderActorBalloon : Actor -> PlayingModel -> Html Msg
+renderActorBalloon : Actor -> { viewport : Viewport } -> Html Msg
 renderActorBalloon actor { viewport } =
     case actor.balloon of
         Balloon data ->
@@ -1120,7 +1112,7 @@ renderActorBalloon actor { viewport } =
                 [ H.div [ A.class "balloon__content" ] [ H.text (actorName ++ data.text) ]
                 ]
 
-        Engine.Silent ->
+        Silent ->
             H.text ""
 
 

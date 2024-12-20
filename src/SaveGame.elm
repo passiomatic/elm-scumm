@@ -6,14 +6,16 @@ module SaveGame exposing (SaveGame, codec, restore, toString)
 import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
+import Bitwise
 import Codec exposing (Codec, Error, Value)
+import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorDef, ActorId, Balloon(..), Links, Movement(..), Room, RoomId, Stats, Tags, Verb(..))
 import Geometry exposing (Rect)
+import Hex
 import List.Zipper as Zipper exposing (Zipper)
 import Verb
-import Color exposing (Color)
 
 
 schemaVersion =
@@ -54,8 +56,9 @@ type alias ActorState =
     , interactive : Bool
     , defaultVerb : Verb
     , roomId : Maybe RoomId
-    , textColor: Color
+    , textColor : Color
     }
+
 
 fromActor : ActorId -> Actor -> ActorState
 fromActor id actor =
@@ -190,5 +193,62 @@ actorCodec =
         |> Codec.field "defaultVerb" .defaultVerb Verb.codec
         |> Codec.field "roomId" .roomId (Codec.maybe Codec.string)
         -- TODO Convert from JSON string to Color
+        -- Codec.map Element.fromRgb Color.toCssString
         |> Codec.field "textColor" .textColor (Codec.succeed Color.white)
         |> Codec.buildObject
+
+
+-- colorToString : Color -> String
+-- colorToString value =
+--     let
+--         floatTo256 f =
+--             if f >= 1 then
+--                 255
+
+--             else
+--                 floor (f * 256)
+
+--         converter =
+--             floatTo256 >> Hex.toString >> String.padLeft 2 '0'
+
+--         rgba =
+--             Element.toRgb value
+--     in
+--     "#"
+--         ++ converter rgba.red
+--         ++ converter rgba.green
+--         ++ converter rgba.blue
+
+
+-- stringToColor : String -> Color
+-- stringToColor value =
+--     let
+--         rgb =
+--             -- Drop #
+--             (if String.startsWith "#" value then
+--                 String.dropLeft 1 value
+
+--              else
+--                 value
+--             )
+--                 -- |> String.toLower
+--                 |> Hex.fromString
+--                 |> Result.withDefault 0
+
+--         r =
+--             Bitwise.shiftRightBy 16 rgb
+--                 |> Bitwise.and 0xFF
+
+--         g =
+--             Bitwise.shiftRightBy 8 rgb
+--                 |> Bitwise.and 0xFF
+
+--         b =
+--             Bitwise.and 0xFF rgb
+--     in
+--     Element.fromRgb255
+--         { red = r
+--         , green = g
+--         , blue = b
+--         , alpha = 1.0
+--         }

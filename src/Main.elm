@@ -547,9 +547,8 @@ applyChanges dt model =
 applyChangesHelp : Float -> List WorldChange -> PlayingModel -> PlayingModel
 applyChangesHelp dt changes model =
     if model.runLock > 0 then
-        -- @@TODO Save changes for next frame
-        -- { model | pendingChanges = changes }
-        model
+        -- Save changes for next frame
+        { model | pendingChanges = changes }
 
     else
         case changes of
@@ -563,7 +562,7 @@ applyChangesHelp dt changes model =
                             newModel =
                                 { model
                                     | actors = newActors
-                                    , pendingChanges = rest
+                                    -- , pendingChanges = rest
                                 }
                                     |> Engine.updateRunLock
                                         (if wait then
@@ -608,7 +607,7 @@ applyChangesHelp dt changes model =
                             newModel =
                                 { model
                                     | actors = newActors
-                                    , pendingChanges = rest
+                                    -- , pendingChanges = rest
                                 }
                                     |> Engine.updateRunLock
                                         (if wait then
@@ -644,7 +643,6 @@ applyChangesHelp dt changes model =
                                             nextChanges =
                                                 List.concat [ rest, room.exit actorId, room.enter actorId ]
 
-                                            -- List.concat [ rest, room.exit actorId, room.enter actorId ]
                                         in
                                         applyChangesHelp dt
                                             nextChanges

@@ -164,9 +164,11 @@ transcriptViewHelp change =
                 , H.text text
                 ]
 
-            StartActorWalkTo id position ->
+            ActorWalkTo id position wait ->
                 [ H.text (id ++ " walk to ")
                 , vec2View position
+                , H.text ", wait "
+                , boolView wait
                 ]
 
             ActorPickUp id ->
@@ -208,9 +210,6 @@ transcriptViewHelp change =
             FxBlindsDown ->
                 [ H.span [ A.class "text-italic" ] [ H.text "Fx: blinds down" ]
                 ]
-
-            _ ->
-                [ H.text "*" ]
         )
 
 

@@ -52,8 +52,7 @@ sceneScaling =
 
 
 type alias PlayingModel =
-    { balloon : Balloon
-    , currentVerb : Verb
+    { currentVerb : Verb
     , verbLine : String
     , rooms : Zipper Room
     , actors : Dict ActorId Actor
@@ -98,8 +97,7 @@ init debug =
 
 
 initPlaying =
-    { balloon = Silent
-    , currentVerb = Walk
+    { currentVerb = Walk
     , verbLine = ""
     , rooms = World.rooms
     , actors = Dict.empty
@@ -504,7 +502,7 @@ playingUpdate msg model =
                                     []
 
                                 else
-                                    [ StartActorWalkTo Actor.heroId roomPoint
+                                    [ ActorWalkTo Actor.heroId roomPoint False
                                     ]
                         in
                         --
@@ -549,6 +547,8 @@ applyChanges dt model =
 applyChangesHelp : Float -> List WorldChange -> PlayingModel -> PlayingModel
 applyChangesHelp dt changes model =
     if model.runLock > 0 then
+        -- @@TODO Save changes for next frame
+        -- { model | pendingChanges = changes }
         model
 
     else
@@ -558,7 +558,7 @@ applyChangesHelp dt changes model =
                     ActorSay actorId text wait ->
                         let
                             newActors =
-                                Engine.updateActor actorId (\a -> Actor.setBalloon text wait a) model.actors
+                                Engine.updateActor actorId (Actor.setBalloon text wait) model.actors
 
                             newModel =
                                 { model
@@ -573,9 +573,7 @@ applyChangesHelp dt changes model =
                                             0
                                         )
                         in
-                        applyChangesHelp dt
-                            rest
-                            newModel
+                        applyChangesHelp dt rest newModel
 
                     ActorPickUp itemId ->
                         let
@@ -600,85 +598,27 @@ applyChangesHelp dt changes model =
                         in
                         applyChangesHelp dt rest { model | actors = newActors }
 
-                    StartActorWalkTo id target ->
+                    ActorWalkTo actorId target wait ->
                         let
-                            actor =
-                                Actor.getSafe id model.actors
-
-                            -- Honor actor's pivot
-                            p =
-                                Vector2.sub target actor.pivot
-
-                            d =
-                                Vector2.direction p actor.position
-
-                            direction =
-                                Vector2.toDirection d
-
-                            spriteIndex =
-                                Direction.toInt direction + Sprite.walkIndex
-
-                            newSprites =
-                                Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites
-                                    |> Maybe.withDefault actor.sprites
-
                             newActors =
-                                Engine.updateActor data.movingActorId
-                                    (Actor.setDirection direction >> Actor.setSprites newSprites)
+                                Engine.updateActor actorId
+                                    (Actor.walkTo target)
                                     model.actors
 
-                            data =
-                                { movingActorId = id
-
-                                -- , dir = d
-                                , startingDir = d
-                                , target = p
+                            newModel =
+                                { model
+                                    | actors = newActors
+                                    , pendingChanges = rest
                                 }
+                                    |> Engine.updateRunLock
+                                        (if wait then
+                                            1
+
+                                         else
+                                            0
+                                        )
                         in
-                        -- Replace current change and start walking
-                        applyChangesHelp dt (ActorWalkingTo data :: rest) { model | actors = newActors }
-
-                    ActorWalkingTo data ->
-                        let
-                            actor =
-                                Actor.getSafe data.movingActorId model.actors
-
-                            d =
-                                Vector2.direction data.target actor.position
-                        in
-                        -- Crossed target already?
-                        if Vector2.dot data.startingDir d > 0 then
-                            let
-                                newActors =
-                                    Engine.updateActor data.movingActorId
-                                        (Actor.moveTo dt data.startingDir)
-                                        model.actors
-                            in
-                            -- Keep current world changes for next frame
-                            { model
-                                | actors = newActors
-                                , pendingChanges = change :: rest
-                            }
-
-                        else
-                            let
-                                direction =
-                                    Vector2.toDirection data.startingDir
-
-                                spriteIndex =
-                                    Direction.toInt direction
-
-                                newSprites =
-                                    Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites
-                                        |> Maybe.withDefault actor.sprites
-
-                                newActors =
-                                    Engine.updateActor data.movingActorId
-                                        (Actor.setSprites newSprites)
-                                        model.actors
-                            in
-                            -- World change exhausted, pop it from list and continue
-                            applyChangesHelp dt rest { model | actors = newActors }
+                        applyChangesHelp dt rest newModel
 
                     ChangeRoom actorId doorId ->
                         let
@@ -749,7 +689,6 @@ applyChangesHelp dt changes model =
                             newActors =
                                 Engine.updateActor actorId fn model.actors
                         in
-                        -- WorldChange exhausted, pop it from list and continue
                         applyChangesHelp dt rest { model | actors = newActors }
 
                     Wait timeout ->

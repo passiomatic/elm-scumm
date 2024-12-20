@@ -14,7 +14,6 @@ module Actor exposing
     , increaseStat
     , isCloseTo
     , link
-    , moveTo
     , placeIntoRoom
     , removeFromRoom
     , removeTag
@@ -45,7 +44,7 @@ module Actor exposing
     , setVisible
     , setWalkScript
     , spriteIndex
-    , startWalkTo
+    , walkTo
     , stat
     , update
     )
@@ -492,7 +491,7 @@ runScript verb target model =
 
             else
                 -- Try to reach target and then consume verb changes
-                StartActorWalkTo heroId (absUsePosition target) :: ActorSetDirection heroId target.useDirection :: changes
+                ActorWalkTo heroId (absUsePosition target) True :: ActorSetDirection heroId target.useDirection :: changes
 
         Nothing ->
             changes
@@ -635,10 +634,6 @@ dimensions actor atlas =
     Texture.dimensions texture
 
 
-
--- MOVEMENT
-
-
 {-| Check if actor is close enough to target
 -}
 isCloseTo : Vec2 -> Actor -> Bool
@@ -653,21 +648,18 @@ walkSpeed =
     vec2 110 110
 
 
-startWalkTo : Vec2 -> Actor -> Actor
-startWalkTo target actor =
+walkTo : Vec2 -> Actor -> Actor
+walkTo target actor =
     let
         -- Honor actor's pivot
-        pivotPosition =
+        p =
             Vector2.sub target actor.pivot
 
         d =
-            Vector2.direction pivotPosition actor.position
-
-        direction =
-            Vector2.toDirection d
+            Vector2.direction p actor.position         
 
         newIndex =
-            Direction.toInt direction + Sprite.walkIndex
+            Sprite.indexFromVector d + Sprite.walkIndex
 
         newSprites =
             Zipper.findFirst (\( index, _ ) -> index == newIndex) actor.sprites
@@ -675,13 +667,13 @@ startWalkTo target actor =
 
         data =
             { startingDir = d
-            , target = pivotPosition
+            , target = p
             }
     in
     { actor
         | movement = Moving data
         , sprites = newSprites
-        , direction = direction
+        , direction = Vector2.toDirection d
     }
 
 

@@ -228,8 +228,7 @@ type alias ActorWalkingData =
 -}
 type WorldChange
     = ActorSay ActorId String Bool
-    | StartActorWalkTo ActorId Vec2
-    | ActorWalkingTo ActorWalkingData
+    | ActorWalkTo ActorId Vec2 Bool
     | ActorPickUp ActorId
     | ActorSetDirection ActorId Direction
     | ActorSetSprite ActorId Int

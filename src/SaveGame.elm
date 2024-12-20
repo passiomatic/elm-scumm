@@ -13,6 +13,7 @@ import Engine exposing (Actor, ActorDef, ActorId, Balloon(..), Links, Movement(.
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Verb
+import Color exposing (Color)
 
 
 schemaVersion =
@@ -53,6 +54,7 @@ type alias ActorState =
     , interactive : Bool
     , defaultVerb : Verb
     , roomId : Maybe RoomId
+    , textColor: Color
     }
 
 fromActor : ActorId -> Actor -> ActorState
@@ -74,6 +76,7 @@ fromActor id actor =
     , interactive = actor.interactive
     , defaultVerb = actor.defaultVerb
     , roomId = actor.roomId
+    , textColor = actor.textColor
     }
 
 
@@ -111,6 +114,7 @@ toActor id state def =
     , scripts = def.script
     , movement = Idle
     , balloon = Silent
+    , textColor = state.textColor
     }
 
 
@@ -185,5 +189,6 @@ actorCodec =
         |> Codec.field "interactive" .interactive Codec.bool
         |> Codec.field "defaultVerb" .defaultVerb Verb.codec
         |> Codec.field "roomId" .roomId (Codec.maybe Codec.string)
-        -- |> Codec.field "spriteIndex" .spriteIndex Codec.int
+        -- TODO Convert from JSON string to Color
+        |> Codec.field "textColor" .textColor (Codec.succeed Color.white)
         |> Codec.buildObject

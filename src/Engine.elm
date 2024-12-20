@@ -40,7 +40,7 @@ import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Set exposing (Set)
 import Sprite exposing (Frame, Sprite(..))
-import Fx exposing (Fx)
+
 
 {-| Special room id for inventory.
 -}
@@ -82,8 +82,7 @@ type alias Actor =
     , scripts : Script
     , movement : Movement
     , balloon : Balloon
-
-    -- , textColor : Color
+    , textColor : Color
     }
 
 
@@ -93,8 +92,8 @@ type Balloon
 
 
 type alias BalloonData =
-    { color : Color
-    , text : String
+    { --color : Color
+      text : String
     , timeout : Float
     , wait : Bool
     }

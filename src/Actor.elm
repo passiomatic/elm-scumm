@@ -131,9 +131,9 @@ setAtlasUrl url actor =
     { actor | atlasUrl = url }
 
 
-setScripts : Script -> Actor -> Actor
-setScripts scripts actor =
-    { actor | scripts = scripts }
+-- setScripts : Script -> Actor -> Actor
+-- setScripts scripts actor =
+--     { actor | scripts = scripts }
 
 
 setInteractive : Bool -> Actor -> Actor
@@ -156,17 +156,14 @@ setBalloon text wait actor =
         timeout =
             max 0.7 (toFloat (String.length text) * textSpeed)
 
-        color =
-            -- @@TODO use ActorDef.textColor
-            if actor.id == heroId then
-                Color.white
-
-            else
-                Color.yellow
-
+        -- color =
+        --     -- @@TODO use ActorDef.textColor
+        --     if actor.id == heroId then
+        --         Color.white
+        --     else
+        --         Color.yellow
         data =
-            { color = color
-            , text = text
+            { text = text
             , timeout = timeout
             , wait = wait
             }
@@ -253,6 +250,7 @@ make id name =
     , scripts = defaultScripts
     , movement = Idle
     , balloon = Silent
+    , textColor = Color.white
     }
 
 
@@ -284,6 +282,7 @@ fromDef def =
     , scripts = def.script
     , movement = Idle
     , balloon = Silent
+    , textColor = Color.white
     }
 
 
@@ -571,7 +570,7 @@ renderBalloon actor translation =
                 [ A.class "balloon"
                 , A.style "top" (String.fromFloat p.y ++ "px")
                 , A.style "left" (String.fromFloat p.x ++ "px")
-                , A.style "color" (Color.toCssString data.color)
+                , A.style "color" (Color.toCssString actor.textColor)
                 ]
                 [ H.div [ A.class "balloon__content" ] [ H.text (actorName ++ data.text) ]
                 ]

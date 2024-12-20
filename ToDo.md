@@ -23,7 +23,6 @@
 * Scale actor using its pivot as reference
 * logError on transcript
 * Add `Actor.allowsScaling: Bool` to affect scaling actor in room or not
-√ Turn `FxBlinds*` into `StartFx Fx`
 * ⏱️ Consider to add `Model.hoveredActor: Maybe Actor` and to "cache" it 
 
 ## Editor 
@@ -31,26 +30,3 @@
 * Press `del` to remove current selected actor 
 * Allows to click on hero too (-> set a suitable hitBox)
 ~ Move editor functions into Editor.elm
-
-## Bugs
-
-* 🐞 BUG: Put balloons in a queue so we can manage scripted dialogs between actors
-
-### Possible fix
-
-Add to world change with a `runMode: ...` to tell engine to *wait* for change consuption or get ready to run next script
-                             
-    ActorSay ActorId String Float               Sync+Async
-    StartActorWalkTo ActorId Vec2               n/a
-    ActorWalkingTo ActorWalkingData             Sync+Async
-    ActorPickUp ActorId                         n/a
-    ActorSetDirection ActorId Direction         n/a
-    ActorSetSprite ActorId Int                  n/a
-    ActorTagUpdate ActorId (Actor -> Actor)     n/a
-    ChangeRoom ActorId ActorId                  n/a
-    Error String                                n/a
-    Wait Float                                  Sync Only
-    FxBlinds*                                   Sync Only
-
-
-Maybe using a "priotity queue" to dinamically varying world changes order of execution in Model.pendingChanges

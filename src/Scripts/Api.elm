@@ -45,8 +45,8 @@ emptyScript =
 basicScript : Script
 basicScript =
     emptyScript
-        |> onLook (\target _ -> [ heroSay target.description ])
-        |> onUse (\_ _ -> [ heroSay "It doesn't seem to work." ])
+        |> onLook (\target _ -> [ heroSayNoWait target.description ])
+        |> onUse (\_ _ -> [ heroSayNoWait "It doesn't seem to work." ])
 
 
 {-| Base script for NPC interactions.
@@ -55,10 +55,10 @@ npcScript : Script
 npcScript =
     Script
         { walkTo = \_ _ -> []
-        , lookAt = \target _ -> [ heroSay target.description ]
-        , use = \_ _ -> [ heroSay "It would be unpolite." ]
-        , useWith = \_ _ _ -> [ heroSay "It would be unpolite." ]
-        , talkTo = \_ _ -> [ heroSay "I'd better not to bother him" ]
+        , lookAt = \target _ -> [ heroSayNoWait target.description ]
+        , use = \_ _ -> [ heroSayNoWait "It would be unpolite." ]
+        , useWith = \_ _ _ -> [ heroSayNoWait "It would be unpolite." ]
+        , talkTo = \_ _ -> [ heroSayNoWait "I'd better not to bother him" ]
         , pickUp = \_ _ -> []
         , open = \_ _ -> []
         , close = \_ _ -> []
@@ -71,23 +71,23 @@ itemScript : Script
 itemScript =
     Script
         { walkTo = \_ _ -> []
-        , lookAt = \target _ -> [ heroSay target.description ]
-        , use = \_ _ -> [ heroSay "It doesn't seem to work." ]
-        , useWith = \_ _ _ -> [ heroSay "Nice try." ]
+        , lookAt = \target _ -> [ heroSayNoWait target.description ]
+        , use = \_ _ -> [ heroSayNoWait "It doesn't seem to work." ]
+        , useWith = \_ _ _ -> [ heroSayNoWait "Nice try." ]
         , talkTo = \_ _ -> []
         , pickUp =
             \item _ ->
                 if hasTag "item" item && not (inInventory item) then
                     [ heroSay "Uhm, this might be useful later."
                     , wait 0.4
-                    , pickUp item
+                    , heroPickUp item
                     ]
 
                 else
-                    [ heroSay "I cannot pick that up."
+                    [ heroSayNoWait "I cannot pick that up."
                     ]
-        , open = \_ _ -> [ heroSay "It doesn't seem to open." ]
-        , close = \_ _ -> [ heroSay "I cannot close that." ]
+        , open = \_ _ -> [ heroSayNoWait "It doesn't seem to open." ]
+        , close = \_ _ -> [ heroSayNoWait "I cannot close that." ]
         }
 
 
@@ -125,13 +125,12 @@ onTalk =
 
 heroSay : String -> WorldChange
 heroSay text =
-    say text Actor.heroId
+    ActorSay Actor.heroId text True
 
 
-
--- heroWalkToPosition : Vec2 -> WorldChange
--- heroWalkToPosition position =
---     StartActorWalkTo Actor.heroId position
+heroSayNoWait : String -> WorldChange
+heroSayNoWait text =
+    ActorSay Actor.heroId text False
 
 
 heroExitRoomViaDoor : Actor -> WorldChange
@@ -144,9 +143,11 @@ heroExitRoomViaDoor door =
             error ("Door " ++ door.id ++ " doesn't have an 'exitTo' link.")
 
 
-pickUp : Actor -> WorldChange
-pickUp target =
-    ActorPickUp target.id
+{-| Make hero to pick up the given item.
+-}
+heroPickUp : Actor -> WorldChange
+heroPickUp item =
+    ActorPickUp item.id
 
 
 
@@ -171,6 +172,11 @@ setSpriteIndex index actor =
 say : String -> ActorId -> WorldChange
 say text actorId =
     ActorSay actorId text True
+
+
+sayNoWait : String -> ActorId -> WorldChange
+sayNoWait text actorId =
+    ActorSay actorId text False
 
 
 

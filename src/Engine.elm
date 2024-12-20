@@ -40,7 +40,7 @@ import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Set exposing (Set)
 import Sprite exposing (Frame, Sprite(..))
-
+import Fx exposing (Fx)
 
 {-| Special room id for inventory.
 -}
@@ -236,8 +236,7 @@ type WorldChange
     | ChangeRoom ActorId ActorId
     | Error String
     | Wait Float
-    | FxBlindsDown
-    | FxBlindsUp
+    | StartFx Fx
 
 
 

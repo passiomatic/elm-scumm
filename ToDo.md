@@ -23,7 +23,7 @@
 * Scale actor using its pivot as reference
 * logError on transcript
 * Add `Actor.allowsScaling: Bool` to affect scaling actor in room or not
-* Turn `FxBlinds*` into `StartFx Fx`
+√ Turn `FxBlinds*` into `StartFx Fx`
 * ⏱️ Consider to add `Model.hoveredActor: Maybe Actor` and to "cache" it 
 
 ## Editor 

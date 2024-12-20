@@ -27,7 +27,7 @@ import List.Zipper as Zipper exposing (Zipper)
 import Phosphor
 import Set exposing (Set)
 import Verb
-
+import Fx exposing (Fx)
 
 maxHistory =
     20
@@ -203,12 +203,8 @@ transcriptViewHelp change =
                 [ H.span [ A.class "text-red-dark text-bold" ] [ H.text message ]
                 ]
 
-            FxBlindsUp ->
-                [ H.span [ A.class "text-italic" ] [ H.text "Fx: blinds up" ]
-                ]
-
-            FxBlindsDown ->
-                [ H.span [ A.class "text-italic" ] [ H.text "Fx: blinds down" ]
+            StartFx fx ->
+                [ H.span [ A.class "text-italic" ] [ H.text ("Fx: " ++ (Fx.name fx))  ]
                 ]
         )
 

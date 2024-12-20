@@ -44,9 +44,9 @@ module Actor exposing
     , setVisible
     , setWalkScript
     , spriteIndex
-    , walkTo
     , stat
     , update
+    , walkTo
     )
 
 {-| Actor type helpers.
@@ -648,6 +648,8 @@ walkSpeed =
     vec2 110 110
 
 
+{-| Start moving actor to target position.
+-}
 walkTo : Vec2 -> Actor -> Actor
 walkTo target actor =
     let
@@ -656,7 +658,7 @@ walkTo target actor =
             Vector2.sub target actor.pivot
 
         d =
-            Vector2.direction p actor.position         
+            Vector2.direction p actor.position
 
         newIndex =
             Sprite.indexFromVector d + Sprite.walkIndex

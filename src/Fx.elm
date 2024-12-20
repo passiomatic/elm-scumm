@@ -1,4 +1,4 @@
-module Fx exposing (Fx, blindsDown, blindsUp, none, render, update)
+module Fx exposing (Fx, blindsDown, blindsUp, name, none, render, update)
 
 import Canvas exposing (Renderable)
 import Canvas.Settings as Settings exposing (..)
@@ -36,6 +36,20 @@ blindsDown =
 none : Fx
 none =
     None
+
+
+name : Fx -> String
+name fx =
+    case fx of
+        Blinds dir _ ->
+            if dir > 0 then
+                "Blinds Down"
+
+            else
+                "Blinds Up"
+
+        None ->
+            "None"
 
 
 render : Fx -> Float -> Float -> Renderable

@@ -73,6 +73,11 @@ type alias PlayingModel =
     }
 
 
+setFx : Fx -> PlayingModel -> PlayingModel
+setFx fx model =
+    { model | fx = fx }
+
+
 type Model
     = Loading String
     | Playing PlayingModel
@@ -562,7 +567,7 @@ applyChangesHelp dt changes model =
                             newModel =
                                 { model
                                     | actors = newActors
-                                    -- , pendingChanges = rest
+
                                 }
                                     |> Engine.updateRunLock
                                         (if wait then
@@ -607,7 +612,6 @@ applyChangesHelp dt changes model =
                             newModel =
                                 { model
                                     | actors = newActors
-                                    -- , pendingChanges = rest
                                 }
                                     |> Engine.updateRunLock
                                         (if wait then
@@ -641,8 +645,7 @@ applyChangesHelp dt changes model =
 
                                             -- Queue changes found in room "exit" and "enter" scripts
                                             nextChanges =
-                                                List.concat [ rest, room.exit actorId, room.enter actorId ]
-
+                                                List.concat [ rest, room.exit actorId, [ StartFx Fx.blindsUp ], room.enter actorId ]
                                         in
                                         applyChangesHelp dt
                                             nextChanges
@@ -740,13 +743,14 @@ applyChangesHelp dt changes model =
                     Error _ ->
                         applyChangesHelp dt rest model
 
-                    FxBlindsUp ->
-                        { model | fx = Fx.blindsUp, pendingChanges = rest }
-                            |> Engine.lock
-
-                    FxBlindsDown ->
-                        { model | fx = Fx.blindsDown, pendingChanges = rest }
-                            |> Engine.lock
+                    StartFx fx ->
+                        let
+                            newModel =
+                                model
+                                    |> setFx fx
+                                    |> Engine.lock
+                        in
+                        applyChangesHelp dt rest newModel
 
             [] ->
                 -- No more changes to apply

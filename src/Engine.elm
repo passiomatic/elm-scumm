@@ -292,4 +292,4 @@ release model =
 
 updateRunLock : Int -> { a | runLock : Int } -> { a | runLock : Int }
 updateRunLock value model =
-    { model | runLock = model.runLock + value }
+    { model | runLock = max 0 (model.runLock + value) }

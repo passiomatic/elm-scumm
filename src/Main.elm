@@ -395,7 +395,8 @@ playingUpdate msg model =
                                 ( runLock, newActor ) =
                                     Actor.update dt a
                             in
-                            { accum | actors = Dict.insert a.id newActor accum.actors, runLock = accum.runLock + runLock }
+                            { accum | actors = Dict.insert a.id newActor accum.actors }
+                                |> Engine.updateRunLock runLock
                         )
                         model
                         actors

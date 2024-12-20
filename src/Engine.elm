@@ -20,7 +20,10 @@ module Engine exposing
     , actorsInRoom
     , broadcast
     , inventory
+    , lock
+    , release
     , updateActor
+    , updateRunLock
     )
 
 {-| Core game engine types. We put everything here to avoid circular imports.
@@ -79,6 +82,7 @@ type alias Actor =
     , scripts : Script
     , movement : Movement
     , balloon : Balloon
+
     -- , textColor : Color
     }
 
@@ -92,7 +96,7 @@ type alias BalloonData =
     { color : Color
     , text : String
     , timeout : Float
-    , wait: Bool
+    , wait : Bool
     }
 
 
@@ -236,6 +240,8 @@ type WorldChange
     | FxBlindsDown
     | FxBlindsUp
 
+
+
 -- | WaitFor SignalId
 
 
@@ -272,3 +278,18 @@ updateActor actorId fn actors =
     Dict.update actorId
         (\maybeActor -> Maybe.map fn maybeActor)
         actors
+
+
+lock : { a | runLock : Int } -> { a | runLock : Int }
+lock model =
+    updateRunLock 1 model
+
+
+release : { a | runLock : Int } -> { a | runLock : Int }
+release model =
+    updateRunLock -1 model
+
+
+updateRunLock : Int -> { a | runLock : Int } -> { a | runLock : Int }
+updateRunLock value model =
+    { model | runLock = model.runLock + value }

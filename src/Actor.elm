@@ -685,20 +685,20 @@ startWalkTo target actor =
     }
 
 
-update : Float -> Actor -> ( Bool, Actor )
+update : Float -> Actor -> ( Int, Actor )
 update dt actor =
     let
         -- TODO Ugly as sin!
-        ( run1, newActor ) =
+        ( runlock1, newActor ) =
             updateMovement dt actor
 
-        ( run2, newActor2 ) =
+        ( runlock2, newActor2 ) =
             updateBalloon dt newActor
     in
-    ( run1 || run2, newActor2 )
+    ( runlock1 + runlock2, newActor2 )
 
 
-updateMovement : Float -> Actor -> ( Bool, Actor )
+updateMovement : Float -> Actor -> ( Int, Actor )
 updateMovement dt actor =
     case actor.movement of
         Moving data ->
@@ -708,7 +708,7 @@ updateMovement dt actor =
             in
             if Vector2.dot data.startingDir d > 0 then
                 -- Keep moving
-                ( False, moveTo dt data.startingDir actor )
+                ( 0, moveTo dt data.startingDir actor )
 
             else
                 -- Stop and figure out idle direction
@@ -720,7 +720,7 @@ updateMovement dt actor =
                         Zipper.findFirst (\( index, _ ) -> index == newIndex) actor.sprites
                             |> Maybe.withDefault actor.sprites
                 in
-                ( True
+                ( -1
                 , { actor
                     | movement = Idle
                     , sprites = newSprites
@@ -728,25 +728,25 @@ updateMovement dt actor =
                 )
 
         Idle ->
-            ( True, actor )
+            ( 0, actor )
 
 
-updateBalloon : Float -> Actor -> ( Bool, Actor )
+updateBalloon : Float -> Actor -> ( Int, Actor )
 updateBalloon dt actor =
     case actor.balloon of
         Balloon data ->
             let
-                ( justEnded, newBalloon ) =
+                ( runLock, newBalloon ) =
                     if data.timeout > 0 then
-                        ( False, Balloon { data | timeout = data.timeout - dt } )
+                        ( 0, Balloon { data | timeout = data.timeout - dt } )
 
                     else
-                        ( True, Silent )
+                        ( -1, Silent )
             in
-            ( justEnded, { actor | balloon = newBalloon } )
+            ( runLock, { actor | balloon = newBalloon } )
 
         Silent ->
-            ( False, actor )
+            ( 0, actor )
 
 
 {-| Move actor along direction at walkSpeed

@@ -61,7 +61,7 @@ type alias PlayingModel =
     -- , signals : Set SignalId
     , textures : Dict String Texture
     , pendingChanges : List WorldChange
-    , run : Bool
+    , runLock : Int
     , lastFrameTime : Posix
     , viewport : Viewport
     , debug : Bool
@@ -107,7 +107,7 @@ initPlaying =
     -- , signals = Set.empty
     , textures = Dict.empty
     , pendingChanges = World.startupScript
-    , run = True
+    , runLock = 0
     , lastFrameTime = Time.millisToPosix 0
     , viewport = Viewport.init canvasWidth canvasHeight canvasWidth canvasHeight
     , debug = True
@@ -392,10 +392,10 @@ playingUpdate msg model =
                     List.foldl
                         (\a accum ->
                             let
-                                ( run, newActor ) =
+                                ( runLock, newActor ) =
                                     Actor.update dt a
                             in
-                            { accum | actors = Dict.insert a.id newActor accum.actors, run = run }
+                            { accum | actors = Dict.insert a.id newActor accum.actors, runLock = accum.runLock + runLock }
                         )
                         model
                         actors
@@ -547,7 +547,10 @@ applyChanges dt model =
 
 applyChangesHelp : Float -> List WorldChange -> PlayingModel -> PlayingModel
 applyChangesHelp dt changes model =
-    if model.run then
+    if model.runLock > 0 then
+        model
+
+    else
         case changes of
             change :: rest ->
                 case change of
@@ -555,8 +558,23 @@ applyChangesHelp dt changes model =
                         let
                             newActors =
                                 Engine.updateActor actorId (\a -> Actor.setBalloon text wait a) model.actors
+
+                            newModel =
+                                { model
+                                    | actors = newActors
+                                    , pendingChanges = rest
+                                }
+                                    |> Engine.updateRunLock
+                                        (if wait then
+                                            1
+
+                                         else
+                                            0
+                                        )
                         in
-                        applyChangesHelp dt rest { model | actors = newActors, pendingChanges = rest, run = not wait }
+                        applyChangesHelp dt
+                            rest
+                            newModel
 
                     ActorPickUp itemId ->
                         let
@@ -785,30 +803,16 @@ applyChangesHelp dt changes model =
                         applyChangesHelp dt rest model
 
                     FxBlindsUp ->
-                        { model | fx = Fx.blindsUp, pendingChanges = rest, run = False }
+                        { model | fx = Fx.blindsUp, pendingChanges = rest }
+                            |> Engine.lock
 
                     FxBlindsDown ->
-                        { model | fx = Fx.blindsDown, pendingChanges = rest, run = False }
+                        { model | fx = Fx.blindsDown, pendingChanges = rest }
+                            |> Engine.lock
 
             [] ->
                 -- No more changes to apply
                 { model | pendingChanges = [] }
-
-    else
-        model
-
-
-
--- updateFxHelp : (Float -> Fx) -> Float -> Float -> Fx
--- updateFxHelp tagger dt timeout =
---     let
---         remaining =
---             timeout - computer.time.delta
---     in
---     if remaining > 0 then
---         tagger remaining
---     else
---         None
 
 
 toRoomPoint point viewport =

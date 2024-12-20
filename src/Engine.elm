@@ -79,6 +79,7 @@ type alias Actor =
     , scripts : Script
     , movement : Movement
     , balloon : Balloon
+    -- , textColor : Color
     }
 
 
@@ -88,10 +89,10 @@ type Balloon
 
 
 type alias BalloonData =
-    { actorId : ActorId
-    , color : Color
+    { color : Color
     , text : String
     , timeout : Float
+    , wait: Bool
     }
 
 
@@ -222,7 +223,7 @@ type alias ActorWalkingData =
 {-| A rendering or world change triggered by actor verb logic.
 -}
 type WorldChange
-    = ActorSay ActorId String Float
+    = ActorSay ActorId String Bool
     | StartActorWalkTo ActorId Vec2
     | ActorWalkingTo ActorWalkingData
     | ActorPickUp ActorId
@@ -235,20 +236,7 @@ type WorldChange
     | FxBlindsDown
     | FxBlindsUp
 
-
-
 -- | WaitFor SignalId
--- type alias ActorSayData =
---     { actorId : ActorId
---     , text : String
---     , color : Color
---     , timeout : Float
---     , runMode : Sync
---     }
--- type Sync
---     = Sync
---     -- | Started
---     | Async (List WorldChange)
 
 
 type alias SignalId =

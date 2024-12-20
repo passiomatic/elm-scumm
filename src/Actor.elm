@@ -19,8 +19,10 @@ module Actor exposing
     , removeFromRoom
     , removeTag
     , render
+    , renderBalloon
     , runScript
     , setAtlasUrl
+    , setBalloon
     , setCloseScript
     , setDescription
     , setDirection
@@ -62,6 +64,8 @@ import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorDef, ActorId, Balloon(..), Movement(..), RoomId, Script(..), ScriptContext, Verb(..), WorldChange(..))
 import Geometry exposing (Rect)
+import Html as H exposing (..)
+import Html.Attributes as A
 import List.Zipper as Zipper exposing (Zipper)
 import Room
 import Set exposing (Set)
@@ -141,6 +145,34 @@ setInteractive value actor =
 setVisible : Bool -> Actor -> Actor
 setVisible value actor =
     { actor | visible = value }
+
+
+textSpeed =
+    0.075
+
+
+setBalloon : String -> Bool -> Actor -> Actor
+setBalloon text wait actor =
+    let
+        timeout =
+            max 0.7 (toFloat (String.length text) * textSpeed)
+
+        color =
+            -- @@TODO use ActorDef.textColor
+            if actor.id == heroId then
+                Color.white
+
+            else
+                Color.yellow
+
+        data =
+            { color = color
+            , text = text
+            , timeout = timeout
+            , wait = wait
+            }
+    in
+    { actor | balloon = Balloon data }
 
 
 spriteIndex actor =
@@ -471,18 +503,9 @@ say text =
     sayWithActor heroId text
 
 
-textSpeed =
-    0.055
-
-
 sayWithActor : ActorId -> String -> WorldChange
 sayWithActor actorId text =
-    let
-        timeout =
-            -- TODO count words not chars
-            max 0.7 (toFloat (String.length text) * textSpeed)
-    in
-    ActorSay actorId text timeout
+    ActorSay actorId text True
 
 
 
@@ -519,6 +542,43 @@ renderLabel text ( x, y ) =
         ]
         ( x, y - 4 )
         text
+
+
+sceneScaling =
+    4
+
+
+renderBalloon : Actor -> Vec2 -> Html msg
+renderBalloon actor translation =
+    case actor.balloon of
+        Balloon data ->
+            let
+                actorName =
+                    if actor.id == heroId then
+                        ""
+
+                    else
+                        actor.name ++ ": "
+
+                position =
+                    -- Put balloon a bit higher than actor
+                    Vector2.add actor.position (vec2 (actor.hitBox.width / 2) -8)
+
+                p =
+                    Vector2.sub position translation
+                        |> Vector2.scale sceneScaling
+            in
+            H.div
+                [ A.class "balloon"
+                , A.style "top" (String.fromFloat p.y ++ "px")
+                , A.style "left" (String.fromFloat p.x ++ "px")
+                , A.style "color" (Color.toCssString data.color)
+                ]
+                [ H.div [ A.class "balloon__content" ] [ H.text (actorName ++ data.text) ]
+                ]
+
+        Silent ->
+            H.text ""
 
 
 
@@ -625,17 +685,17 @@ startWalkTo target actor =
     }
 
 
-update : Float -> Actor -> Actor
+update : Float -> Actor -> ( Bool, Actor )
 update dt actor =
     let
         -- TODO Ugly as sin!
-        ( movementJustEnded, newActor ) =
+        ( run1, newActor ) =
             updateMovement dt actor
 
-        ( balloonJustEnded, newActor2 ) =
+        ( run2, newActor2 ) =
             updateBalloon dt newActor
     in
-    newActor2
+    ( run1 || run2, newActor2 )
 
 
 updateMovement : Float -> Actor -> ( Bool, Actor )
@@ -668,7 +728,7 @@ updateMovement dt actor =
                 )
 
         Idle ->
-            ( False, actor )
+            ( True, actor )
 
 
 updateBalloon : Float -> Actor -> ( Bool, Actor )

@@ -166,20 +166,11 @@ setSpriteIndex index actor =
     ActorSetSprite actor.id index
 
 
-textSpeed =
-    0.075
-
-
 {-| Make the actor id to say the given text.
 -}
 say : String -> ActorId -> WorldChange
 say text actorId =
-    let
-        timeout =
-            -- TODO count words not chars
-            max 0.7 (toFloat (String.length text) * textSpeed)
-    in
-    ActorSay actorId text timeout
+    ActorSay actorId text True
 
 
 

@@ -19,8 +19,8 @@ import Engine exposing (Actor, ActorId, Balloon(..), Room, Scale, Verb(..), Worl
 import File.Download as Download
 import Fx exposing (Fx)
 import Geometry exposing (Rect)
-import Html as H exposing (..)
-import Html.Attributes as A exposing (..)
+import Html as H exposing (Html)
+import Html.Attributes as A
 import Html.Events.Extra.Mouse as Mouse exposing (Button(..), Event, EventOptions)
 import Http
 import Hud
@@ -382,23 +382,28 @@ playingUpdate msg model =
                 dt =
                     toFloat (Time.posixToMillis time - Time.posixToMillis model.lastFrameTime) / 1000
 
-                -- room =
-                --     Zipper.current model.rooms
-                -- actors =
-                --     Engine.actorsInRoom (Just room.id) model.actors
-                newModel =
-                    -- Run changes for all actors in the room, then process "global" changes
-                    -- List.foldl (\a accum -> applyChanges dt a.pendingChanges accum) model actors
-                    --     |> applyChanges dt model.pendingChanges
-                    --     |> Viewport.update dt
-                    applyChanges dt model
-                        |> Fx.update dt
-                        |> Viewport.update dt
+                room =
+                    Zipper.current model.rooms
 
-                newBalloon =
-                    updateBalloon dt newModel.balloon
+                actors =
+                    Engine.actorsInRoom (Just room.id) model.actors
+
+                newModel =
+                    List.foldl
+                        (\a accum ->
+                            let
+                                ( run, newActor ) =
+                                    Actor.update dt a
+                            in
+                            { accum | actors = Dict.insert a.id newActor accum.actors, run = run }
+                        )
+                        model
+                        actors
+                        |> Fx.update dt
+                        |> applyChanges dt
+                        |> Viewport.update dt
             in
-            ( { newModel | balloon = newBalloon, lastFrameTime = time }
+            ( { newModel | lastFrameTime = time }
             , Cmd.none
             )
 
@@ -535,23 +540,10 @@ playingUpdate msg model =
             ( model, Cmd.none )
 
 
-updateBalloon : Float -> Balloon -> Balloon
-updateBalloon dt balloon =
-    case balloon of
-        Balloon data ->
-            if data.timeout > 0 then
-                Balloon { data | timeout = data.timeout - dt }
-
-            else
-                Silent
-
-        Silent ->
-            balloon
-
-
 applyChanges : Float -> PlayingModel -> PlayingModel
 applyChanges dt model =
     applyChangesHelp dt model.pendingChanges model
+
 
 applyChangesHelp : Float -> List WorldChange -> PlayingModel -> PlayingModel
 applyChangesHelp dt changes model =
@@ -559,54 +551,13 @@ applyChangesHelp dt changes model =
         case changes of
             change :: rest ->
                 case change of
-                    ActorSay actorId text timeout ->
+                    ActorSay actorId text wait ->
                         let
-                            color =
-                                -- @@TODO use ActorDef.textColor
-                                if actorId == Actor.heroId then
-                                    Color.white
-
-                                else
-                                    Color.yellow
-
-                            data =
-                                { actorId = actorId
-                                , color = color
-                                , text = text
-                                , timeout = timeout
-                                }
+                            newActors =
+                                Engine.updateActor actorId (\a -> Actor.setBalloon text wait a) model.actors
                         in
-                        -- WorldChange exhausted, pop it from list and continue
-                        applyChangesHelp dt rest { model | balloon = Balloon data }
+                        applyChangesHelp dt rest { model | actors = newActors, pendingChanges = rest, run = not wait }
 
-                    -- ActorSay actorId text timeout ->
-                    --     -- Timeout expired?
-                    --     if timeout > 0 then
-                    --         let
-                    --             newChanges =
-                    --                 ActorSay actorId text (timeout - dt) :: rest
-                    --             actor =
-                    --                 Actor.getSafe actorId model.actors
-                    --             position =
-                    --                 -- Put balloon a bit higher than actor
-                    --                 Vector2.add actor.position (vec2 (actor.hitBox.width / 2) -8)
-                    --             color =
-                    --                 -- @@TODO use ActorDef.textColor
-                    --                 if actorId == Actor.heroId then
-                    --                     Color.white
-                    --                 else
-                    --                     Color.yellow
-                    --             data =
-                    --                 { actorId = actorId
-                    --                 , color = color
-                    --                 , text = text
-                    --                 , timeout = timeout
-                    --                 }
-                    --         in
-                    --         { model | balloon = Balloon data, pendingChanges = newChanges }
-                    --     else
-                    --         -- WorldChange exhausted, pop it from list and continue
-                    --         applyChangesHelp dt rest { model | balloon = Silent }
                     ActorPickUp itemId ->
                         let
                             newActors =
@@ -733,7 +684,8 @@ applyChangesHelp dt changes model =
                                             -- Queue changes found in room "exit" and "enter" scripts
                                             nextChanges =
                                                 List.concat [ rest, room.exit actorId, room.enter actorId ]
-                                                -- List.concat [ rest, room.exit actorId, room.enter actorId ]
+
+                                            -- List.concat [ rest, room.exit actorId, room.enter actorId ]
                                         in
                                         applyChangesHelp dt
                                             nextChanges
@@ -834,7 +786,7 @@ applyChangesHelp dt changes model =
 
                     FxBlindsUp ->
                         { model | fx = Fx.blindsUp, pendingChanges = rest, run = False }
-                        
+
                     FxBlindsDown ->
                         { model | fx = Fx.blindsDown, pendingChanges = rest, run = False }
 
@@ -969,7 +921,7 @@ sceneView model =
                 |> consIf model.editing (Mouse.onUp MouseButtonUp)
     in
     H.div [ A.style "position" "relative" ]
-        [ Canvas.toHtmlWith
+        (Canvas.toHtmlWith
             canvasOptions
             attrs
             [ Canvas.group
@@ -1000,8 +952,8 @@ sceneView model =
                 ]
                 [ Hud.render model ]
             ]
-        , renderBalloon model
-        ]
+            :: renderBalloons model
+        )
 
 
 {-| Sort actors using pivot Y position leveraging the painter algo.
@@ -1039,81 +991,47 @@ renderActors time scaling actors textures =
         |> Canvas.group []
 
 
-renderBalloon : PlayingModel -> Html Msg
-renderBalloon { balloon, viewport, actors } =
-    case balloon of
-        Balloon data ->
-            let
-                actor =
-                    Actor.getSafe data.actorId actors
 
-                position =
-                    -- Put balloon a bit higher than actor
-                    Vector2.add actor.position (vec2 (actor.hitBox.width / 2) -8)
-
-                actorName =
-                    if actor.id == Actor.heroId then
-                        ""
-
-                    else
-                        actor.name ++ ": "
-
-                p =
-                    Vector2.sub position (Viewport.translation viewport)
-                        |> Vector2.scale sceneScaling
-            in
-            H.div
-                [ A.class "balloon"
-                , A.style "top" (String.fromFloat p.y ++ "px")
-                , A.style "left" (String.fromFloat p.x ++ "px")
-                , A.style "color" (Color.toCssString data.color)
-                ]
-                [ H.div [ A.class "balloon__content" ] [ H.text (actorName ++ data.text) ]
-                ]
-
-        Silent ->
-            H.text ""
+-- renderBalloon : PlayingModel -> Html Msg
+-- renderBalloon { balloon, viewport, actors } =
+--     case balloon of
+--         Balloon data ->
+--             let
+--                 actor =
+--                     Actor.getSafe data.actorId actors
+--                 position =
+--                     -- Put balloon a bit higher than actor
+--                     Vector2.add actor.position (vec2 (actor.hitBox.width / 2) -8)
+--                 actorName =
+--                     if actor.id == Actor.heroId then
+--                         ""
+--                     else
+--                         actor.name ++ ": "
+--                 p =
+--                     Vector2.sub position (Viewport.translation viewport)
+--                         |> Vector2.scale sceneScaling
+--             in
+--             H.div
+--                 [ A.class "balloon"
+--                 , A.style "top" (String.fromFloat p.y ++ "px")
+--                 , A.style "left" (String.fromFloat p.x ++ "px")
+--                 , A.style "color" (Color.toCssString data.color)
+--                 ]
+--                 [ H.div [ A.class "balloon__content" ] [ H.text (actorName ++ data.text) ]
+--                 ]
+--         Silent ->
+--             H.text ""
 
 
-renderActorBalloon : Actor -> { viewport : Viewport } -> Html Msg
-renderActorBalloon actor { viewport } =
-    case actor.balloon of
-        Balloon data ->
-            let
-                actorName =
-                    if actor.id == Actor.heroId then
-                        ""
-
-                    else
-                        actor.name ++ ": "
-
-                color =
-                    -- @@TODO use ActorDef.textColor
-                    if actor.id == Actor.heroId then
-                        Color.white
-
-                    else
-                        Color.yellow
-
-                position =
-                    -- Put balloon a bit higher than actor
-                    Vector2.add actor.position (vec2 (actor.hitBox.width / 2) -8)
-
-                p =
-                    Vector2.sub position (Viewport.translation viewport)
-                        |> Vector2.scale sceneScaling
-            in
-            H.div
-                [ A.class "balloon"
-                , A.style "top" (String.fromFloat p.y ++ "px")
-                , A.style "left" (String.fromFloat p.x ++ "px")
-                , A.style "color" (Color.toCssString color)
-                ]
-                [ H.div [ A.class "balloon__content" ] [ H.text (actorName ++ data.text) ]
-                ]
-
-        Silent ->
-            H.text ""
+renderBalloons : PlayingModel -> List (Html Msg)
+renderBalloons { viewport, actors } =
+    let
+        translation =
+            Viewport.translation viewport
+    in
+    Dict.map (\_ actor -> Actor.renderBalloon actor translation)
+        actors
+        |> Dict.values
 
 
 redAlpha =

@@ -11,7 +11,7 @@
 * Remove URL duplicates in World.actorTextures since the browser requires them multiple times!
 * Use Room.overlay: Bool to manage temp. room management? 
 * Make sure you run Room.enter for the room just restored from SaveGame
-* At startup figure out a way to place hero into the initial room and run Room.enter
+* At startup figure out a way to place hero into the initial room and run Room.enter - Perhaps split ChangeRoom into two sub-steps (ExitRoom and EnterRoom)
 * Set Room.width and Room.height to artwork texture dimensions
 * Move model `textures`/`Actor.atlasUrl` to `Actor.texture` (or `Actor.atlas`)  using a custom type `Atlas` = FromUrl Source Loaded Texture (use https://package.elm-lang.org/packages/joakin/elm-canvas/latest/Canvas-Texture#Source  )
 * Consider converting Posix time into Float once-for-all 
@@ -31,4 +31,6 @@
 
 * Press `del` to remove current selected actor 
 * Allows to click on hero too (-> set a suitable hitBox)
+* Add tag to actors
+* Add link to actor
 ~ Move editor functions into Editor.elm

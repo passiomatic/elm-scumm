@@ -24,6 +24,7 @@
 * logError on transcript
 * Consider renaming Actor.setBalloon to something more descriptive: attachBalloon? 
 * Add `Actor.allowsScaling: Bool` to affect scaling actor in room or not
+* Add elm-geometry to handle more complex operations. Port https://github.com/ianmackenzie/elm-geometry-linear-algebra-interop to alt-linear-algebra
 * ⏱️ Consider to add `Model.hoveredActor: Maybe Actor` and to "cache" it 
 
 ## Editor 

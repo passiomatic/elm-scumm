@@ -3,6 +3,7 @@
 ## Engine
 
 * ❓ Turn hitBox into `Maybe Rect` to may it clear what the purpose is?
+* Migrate room.artworkUrl to Atlas
 * Actor.zOrder or zSort?
 * Rename ActorSetDirection into something more specific: ActorSetIdleDirection ? 
 * Get rid of Actor.make

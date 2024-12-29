@@ -2,7 +2,6 @@ module Engine exposing
     ( Actor
     , ActorDef
     , ActorId
-    , ActorWalkingData
     , Balloon(..)
     , BalloonData
     , Links
@@ -94,8 +93,7 @@ type Balloon
 
 
 type alias BalloonData =
-    { --color : Color
-      text : String
+    { text : String
     , timeout : Float
     , wait : Bool
     }
@@ -216,13 +214,6 @@ type Verb
 
 -- WORLD
 
-
-type alias ActorWalkingData =
-    { -- , dir : Vec2
-      movingActorId : ActorId
-    , startingDir : Vec2
-    , target : Vec2
-    }
 
 
 {-| A rendering or world change triggered by actor verb logic.

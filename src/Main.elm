@@ -30,12 +30,11 @@ import List.Zipper as Zipper exposing (Zipper)
 import Room
 import SaveGame exposing (SaveGame)
 import Set exposing (Set)
-import Sprite
+import Sprite exposing (Atlas(..))
 import Time exposing (Posix)
 import Verb
 import Viewport exposing (Viewport)
 import World
-import Sprite exposing (Atlas(..))
 
 
 canvasWidth : number
@@ -134,7 +133,7 @@ type Msg
     | InspectorUpdateActorVec2 (Vec2 -> Actor -> Actor) ActorId Vec2
     | InspectorUpdateActorBool (Bool -> Actor -> Actor) ActorId Bool
     | AnimationFrame Posix
-    | TextureLoaded String (Maybe Texture)
+    | RoomTextureLoaded String (Maybe Texture)
     | ActorTextureLoaded String (Maybe Texture)
     | MouseClicked Event
     | MouseMoved Event
@@ -525,29 +524,30 @@ playingUpdate msg model =
 
         ActorTextureLoaded url maybeTexture ->
             let
-                newActors = 
+                newActors =
                     Dict.map
                         (\_ actor ->
-                            case actor.atlas of 
-                                FromUrl value -> 
+                            case actor.atlas of
+                                FromUrl value ->
                                     if value == url then
-                                        case maybeTexture of 
-                                            Just texture -> 
+                                        case maybeTexture of
+                                            Just texture ->
                                                 { actor | atlas = Loaded texture }
+
                                             _ ->
                                                 actor
+
                                     else
                                         actor
-                                
+
                                 _ ->
                                     actor
                         )
                         model.actors
             in
-
             ( { model | actors = newActors }, Cmd.none )
 
-        TextureLoaded name maybeTexture ->
+        RoomTextureLoaded name maybeTexture ->
             let
                 newTextures =
                     case maybeTexture of
@@ -587,7 +587,6 @@ applyChangesHelp dt changes model =
                             newModel =
                                 { model
                                     | actors = newActors
-
                                 }
                                     |> Engine.updateRunLock
                                         (if wait then
@@ -854,9 +853,16 @@ consIf pred x xs =
 
 
 canvasOptions =
+    let
+        textures =
+            List.concat
+                [ World.roomTextures RoomTextureLoaded
+                , World.actorTextures ActorTextureLoaded
+                ]
+    in
     { width = canvasWidth * sceneScaling
     , height = canvasHeight * sceneScaling
-    , textures = World.textures TextureLoaded ActorTextureLoaded
+    , textures = textures
     }
 
 

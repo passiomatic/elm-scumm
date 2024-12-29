@@ -12,40 +12,33 @@ import List.Zipper as Zipper exposing (Zipper)
 import Room
 import Scripts.Api as Api exposing (..)
 import Scripts.TestRoom as TestRoom
-import Scripts.TestRoom as BaseCorridor1
-import Sprite exposing (Sprite(..))
-import Sprite exposing (Atlas(..))
+-- import Scripts.TestRoom as BaseCorridor1
+import Sprite exposing (Atlas(..), Sprite(..))
 
 
 
 -- TEXTURES
 
 
-textures : (String -> Maybe Texture -> msg) -> (String -> Maybe Texture -> msg) -> List (Texture.Source msg)
-textures roomTagger actorTagger =
-    let
-        roomTextures =
-            Zipper.map (\r -> Texture.loadFromImageUrl r.artworkUrl (roomTagger r.artworkUrl)) rooms
-                |> Zipper.toList
+roomTextures : (String -> Maybe Texture -> msg) -> List (Texture.Source msg)
+roomTextures tagger =
+    Zipper.map (\r -> Texture.loadFromImageUrl r.artworkUrl (tagger r.artworkUrl)) rooms
+        |> Zipper.toList
 
-        actorTextures =
-            Dict.values actors 
-                |> List.foldl (\a accum -> 
-                    case a.atlas of 
-                        FromUrl url ->
-                            Texture.loadFromImageUrl url (actorTagger url) :: accum
-                        _ ->
-                            accum 
-                    ) 
-                    []
-    in
-    List.concat
-        -- Built-in
-        [ [ Texture.loadFromImageUrl Sprite.defaultTexture (actorTagger Sprite.defaultTexture)
-          ]
-        , actorTextures
-        , roomTextures
-        ]
+
+actorTextures : (String -> Maybe Texture -> msg) -> List (Texture.Source msg)
+actorTextures tagger =
+    Dict.values actors
+        |> List.foldl
+            (\a accum ->
+                case a.atlas of
+                    FromUrl url ->
+                        Texture.loadFromImageUrl url (tagger url) :: accum
+
+                    _ ->
+                        accum
+            )
+            []
 
 
 
@@ -98,13 +91,10 @@ testRoom2 =
     Room.make otherRoomId
         |> Room.setArtworkUrl "./art/TestRoom2.png"
         |> Room.setEnterScript (\_ -> [ wait 0.5, heroSayNoWait "Is anybody here?" ])
-        -- |> Room.setExitScript (\_ -> [ heroSay "Goodbye!" ])
-
-
 
 
 rooms =
-    Zipper.fromCons TestRoom.room [ testRoom2, BaseCorridor1.room ]
+    Zipper.fromCons TestRoom.room [ testRoom2 ]
 
 
 

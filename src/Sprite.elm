@@ -6,7 +6,6 @@ module Sprite exposing
     , Sprite(..)
     , default
     , defaultAtlas
-    , defaultTexture
     , indexFromVector
     , render
     , renderIcon
@@ -36,7 +35,7 @@ defaultTexture =
 
 
 defaultAtlas =
-    FromUrl "default"
+    FromUrl defaultTexture
 
 
 type Sprite

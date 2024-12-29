@@ -4,6 +4,7 @@
 
 * ❓ Turn hitBox into `Maybe Rect` to may it clear what the purpose is?
 * Migrate room.artworkUrl to Atlas
+* Put back Atlas Error variant
 * Actor.zOrder or zSort?
 * Rename ActorSetDirection into something more specific: ActorSetIdleDirection ? 
 * Get rid of Actor.make

@@ -494,16 +494,17 @@ playingUpdate msg model =
                     [] ->
                         -- Clicked on room instead
                         let
-                            hero =
-                                Actor.getSafe Actor.heroId model.actors
-
                             changes =
-                                if Actor.isCloseTo roomPoint hero then
-                                    []
+                                case Actor.get Actor.heroId model.actors of 
+                                    Just hero ->
+                                            if Actor.isCloseTo roomPoint hero then
+                                                []
 
-                                else
-                                    [ ActorWalkTo Actor.heroId roomPoint False
-                                    ]
+                                            else
+                                                [ ActorWalkTo Actor.heroId roomPoint False
+                                                ]
+                                    Nothing ->
+                                        []
                         in
                         --
                         ( { model

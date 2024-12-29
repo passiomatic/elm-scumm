@@ -204,7 +204,7 @@ removeTag tag actor =
 
 error : String -> WorldChange
 error message =
-    Error message
+    ScriptError message
 
 
 {-| Tell the game engine to wait for the number of seconds.

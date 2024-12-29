@@ -495,14 +495,15 @@ playingUpdate msg model =
                         -- Clicked on room instead
                         let
                             changes =
-                                case Actor.get Actor.heroId model.actors of 
+                                case Actor.get Actor.heroId model.actors of
                                     Just hero ->
-                                            if Actor.isCloseTo roomPoint hero then
-                                                []
+                                        if Actor.isCloseTo roomPoint hero then
+                                            []
 
-                                            else
-                                                [ ActorWalkTo Actor.heroId roomPoint False
-                                                ]
+                                        else
+                                            [ ActorWalkTo Actor.heroId roomPoint False
+                                            ]
+
                                     Nothing ->
                                         []
                         in
@@ -678,11 +679,11 @@ applyChangesHelp dt changes model =
 
                                     Nothing ->
                                         -- Stop consuming changes and just show an error
-                                        { model | pendingChanges = [ Error ("Cannot find room " ++ roomId ++ " to change to") ] }
+                                        { model | pendingChanges = [ ScriptError ("Cannot find room " ++ roomId ++ " to change to") ] }
 
                             Nothing ->
                                 -- Stop consuming changes and just show an error
-                                { model | pendingChanges = [ Error ("Door " ++ door.id ++ " is not in room") ] }
+                                { model | pendingChanges = [ ScriptError ("Door " ++ door.id ++ " is not in room") ] }
 
                     ActorSetSprite actorId spriteIndex ->
                         let
@@ -760,8 +761,8 @@ applyChangesHelp dt changes model =
                         in
                         applyChangesHelp dt rest { model | actors = newActors }
 
-                    Error _ ->
-                        applyChangesHelp dt rest model
+                    ScriptError _ ->
+                        applyChangesHelp dt rest { model | editor = Editor.logError change model.editor }
 
                     StartFx fx ->
                         let
@@ -931,7 +932,7 @@ sceneView model =
 
 {-| Sort actors using pivot Y position leveraging the painter algo.
 -}
-renderActors : Posix -> Scale -> List Actor  -> Renderable
+renderActors : Posix -> Scale -> List Actor -> Renderable
 renderActors time scaling actors =
     actors
         |> List.filterMap

@@ -4,6 +4,7 @@ module Editor exposing
     , Model
     , dragging
     , initModel
+    , logError
     , logScript
     , pickerView
     , setActor
@@ -17,6 +18,7 @@ import AltMath.Vector2.Extra as Vector2
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorId, Links, Room, RoomId, Tags, Verb, WorldChange(..))
+import Fx exposing (Fx)
 import Geometry exposing (Rect)
 import Html as H exposing (Html)
 import Html.Attributes as A exposing (..)
@@ -27,7 +29,7 @@ import List.Zipper as Zipper exposing (Zipper)
 import Phosphor
 import Set exposing (Set)
 import Verb
-import Fx exposing (Fx)
+
 
 maxHistory =
     20
@@ -89,6 +91,11 @@ setActor maybeId model =
 logScript : String -> List WorldChange -> Model -> Model
 logScript name changes model =
     { model | transcript = ( name, changes ) :: model.transcript }
+
+
+logError : WorldChange -> Model -> Model
+logError change model =
+    { model | transcript = ( "Script Error", [ change ] ) :: model.transcript }
 
 
 setDrag : Drag -> Model -> Model
@@ -199,12 +206,12 @@ transcriptViewHelp change =
                 , H.span [ A.class "text-blue-dark text-bold" ] [ H.text (Direction.name direction) ]
                 ]
 
-            Error message ->
+            ScriptError message ->
                 [ H.span [ A.class "text-red-dark text-bold" ] [ H.text message ]
                 ]
 
             StartFx fx ->
-                [ H.span [ A.class "text-italic" ] [ H.text ("Fx: " ++ (Fx.name fx))  ]
+                [ H.span [ A.class "text-italic" ] [ H.text ("Fx: " ++ Fx.name fx) ]
                 ]
         )
 
@@ -284,16 +291,16 @@ actorView actor rooms =
                     [ H.th [] [ H.text "Sprite Index" ]
                     , H.td [] [ H.text spriteIndex ]
                     ]
-            --   , H.tr []
-            --         [ H.th [] [ H.text "Sprite Atlas" ]
-            --         , H.td []
-            --             [ if String.startsWith "data:" actor.atlasUrl then
-            --                 H.span [ A.class "text-italic" ] [ H.text "default" ]
 
-            --               else
-            --                 H.text actor.atlasUrl
-            --             ]
-            --         ]
+              --   , H.tr []
+              --         [ H.th [] [ H.text "Sprite Atlas" ]
+              --         , H.td []
+              --             [ if String.startsWith "data:" actor.atlasUrl then
+              --                 H.span [ A.class "text-italic" ] [ H.text "default" ]
+              --               else
+              --                 H.text actor.atlasUrl
+              --             ]
+              --         ]
               , H.tr []
                     [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Game Logic" ]
                     ]
@@ -374,7 +381,7 @@ editActorView actor rooms config =
               , H.tr []
                     [ H.th [] [ H.label [ A.for "scaling" ] [ H.text "Allow Scaling?" ] ]
                     , H.td [] [ H.input [ A.type_ "checkbox", A.checked actor.allowsScaling, A.id "scaling", E.onCheck (config.updateBool Actor.setAllowsScaling actor.id) ] [] ]
-                    ]                    
+                    ]
               , H.tr []
                     [ H.th [] [ H.label [ A.for "direction" ] [ H.text "Direction" ] ]
 
@@ -394,18 +401,18 @@ editActorView actor rooms config =
                     [ H.th [] [ H.text "Sprite Index" ]
                     , H.td [] [ H.text spriteIndex ]
                     ]
-            --   , H.tr []
-            --         [ H.th [] [ H.text "Sprite Atlas" ]
-            --         , H.td []
-            --             [ H.text
-            --                 (if String.startsWith "data:" actor.atlasUrl then
-            --                     "default"
 
-            --                  else
-            --                     actor.atlasUrl
-            --                 )
-            --             ]
-            --         ]
+              --   , H.tr []
+              --         [ H.th [] [ H.text "Sprite Atlas" ]
+              --         , H.td []
+              --             [ H.text
+              --                 (if String.startsWith "data:" actor.atlasUrl then
+              --                     "default"
+              --                  else
+              --                     actor.atlasUrl
+              --                 )
+              --             ]
+              --         ]
               , H.tr []
                     [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Game Logic" ]
                     ]

@@ -226,7 +226,7 @@ type WorldChange
     | ActorSetSprite ActorId Int
     | ActorTagUpdate ActorId (Actor -> Actor)
     | ChangeRoom ActorId ActorId
-    | Error String
+    | ScriptError String
     | Wait Float
     | StartFx Fx
 

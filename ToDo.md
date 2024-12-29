@@ -6,6 +6,7 @@
 * Migrate room.artworkUrl to Atlas
 * Put back Atlas Error variant
 * Actor.zOrder, zSort or depthSort?
+* Use Actor.depthSort to resolve clicking on overlapping actors
 * Rename ActorSetDirection into something more specific: ActorSetIdleDirection ? 
 * Get rid of Actor.make
 * Ecode textColor with JSON

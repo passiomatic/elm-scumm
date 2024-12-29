@@ -238,9 +238,6 @@ actorView actor rooms =
     H.table [ A.class "" ]
         (List.concat
             [ [ H.tr []
-                    [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Basics" ]
-                    ]
-              , H.tr []
                     [ H.th [] [ H.text "Id" ]
                     , H.td [] [ H.text actor.id ]
                     ]
@@ -345,9 +342,6 @@ editActorView actor rooms config =
     H.table [ A.class "form" ]
         (List.concat
             [ [ H.tr []
-                    [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Basics" ]
-                    ]
-              , H.tr []
                     [ H.th [] [ H.text "Id" ]
                     , H.td [] [ H.text actor.id ]
                     ]

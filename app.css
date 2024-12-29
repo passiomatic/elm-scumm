@@ -158,11 +158,12 @@ main{
     flex-grow: 0;
     background: #eee;
     border: 1px solid var(--color-gray-light);
-    /* border-radius: .5rem; */
     display: flex;
     flex-direction: column;
     color: var(--color-gray-dark);
     gap: .5rem;
+    max-height: 100vh;
+    overflow-y: scroll;
 }
 
 .inspector__header {
@@ -171,12 +172,16 @@ main{
     justify-content: space-between;
     align-items: center;
     padding: .25rem .5rem;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #eee;
+    border-bottom: 1px solid #ccc;    
 }
 
-.inspector__body {
-    border-top: 1px solid #ccc;
-    /* display: none; */
-}
+/* .inspector__body {
+    display: none;
+} */
 
 .inspector--editing .inspector__body {
     display: block;

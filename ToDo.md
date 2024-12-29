@@ -8,6 +8,7 @@
 * Actor.zOrder, zSort or depthSort?
 * Rename ActorSetDirection into something more specific: ActorSetIdleDirection ? 
 * Get rid of Actor.make
+* Ecode textColor with JSON
 * When you open a door script should open "the other door" too -> Perhaps makes sense to update the door actor in ChangeRoom
 * Move sceneScaling into Model.sceneScaling
 * Remove URL duplicates in World.actorTextures since the browser requires them multiple times!

@@ -1,5 +1,6 @@
 module Sprite exposing
     ( Animation
+    , Atlas(..)
     , Frame
     , Side(..)
     , Sprite(..)
@@ -35,12 +36,18 @@ defaultTexture =
 
 
 defaultAtlas =
-    "default"
+    FromUrl "default"
 
 
 type Sprite
     = Animated Animation
     | Still Frame Side
+
+
+type Atlas
+    = FromUrl String
+    | Loaded Texture
+    -- | Error_ String
 
 
 {-| Side the sprite is drawn.

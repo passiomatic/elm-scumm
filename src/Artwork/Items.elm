@@ -3,11 +3,11 @@ module Artwork.Items exposing (..)
 import Artwork.ItemsFrames as Frames
 import Direction exposing (Direction(..))
 import List.Zipper as Zipper exposing (Zipper)
-import Sprite exposing (Sprite(..), Side(..))
+import Sprite exposing (Sprite(..), Side(..), Atlas(..))
 
 
-url =
-    "./art/items.png"
+atlas =
+    FromUrl "./art/items.png"
 
 
 bearSprites =

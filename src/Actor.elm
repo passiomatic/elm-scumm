@@ -20,7 +20,7 @@ module Actor exposing
     , render
     , renderBalloon
     , runScript
-    , setAtlasUrl
+    , setAtlas
     , setBalloon
     , setCloseScript
     , setDescription
@@ -68,7 +68,7 @@ import Html.Attributes as A
 import List.Zipper as Zipper exposing (Zipper)
 import Room
 import Set exposing (Set)
-import Sprite exposing (Sprite(..))
+import Sprite exposing (Atlas(..), Sprite(..))
 import Time exposing (Posix)
 
 
@@ -126,14 +126,9 @@ setSprites sprites actor =
     { actor | sprites = sprites }
 
 
-setAtlasUrl : String -> Actor -> Actor
-setAtlasUrl url actor =
-    { actor | atlasUrl = url }
-
-
--- setScripts : Script -> Actor -> Actor
--- setScripts scripts actor =
---     { actor | scripts = scripts }
+setAtlas : Atlas -> Actor -> Actor
+setAtlas value actor =
+    { actor | atlas = value }
 
 
 setInteractive : Bool -> Actor -> Actor
@@ -244,7 +239,7 @@ make id name =
     , interactive = True
     , defaultVerb = Look
     , roomId = Nothing
-    , atlasUrl = Sprite.defaultAtlas
+    , atlas = Sprite.defaultAtlas
     , sprites = Sprite.default
     , icon = Nothing
     , scripts = defaultScripts
@@ -276,7 +271,7 @@ fromDef def =
     , interactive = True
     , defaultVerb = Look
     , roomId = Nothing
-    , atlasUrl = def.atlasUrl
+    , atlas = def.atlas
     , sprites = def.sprites
     , icon = def.icon
     , scripts = def.script
@@ -511,16 +506,16 @@ sayWithActor actorId text =
 
 
 render : Posix -> Float -> Actor -> Dict String Texture -> Renderable
-render time scaleFactor actor textures =
+render time scaleFactor actor _ =
     let
         ( _, sprite ) =
             Zipper.current actor.sprites
     in
-    case Dict.get actor.atlasUrl textures of
-        Just texture ->
+    case actor.atlas of
+        Loaded texture ->
             Sprite.render actor.direction time scaleFactor actor.position sprite texture
 
-        Nothing ->
+        _ ->
             let
                 position =
                     Vector2.toPoint actor.position
@@ -616,21 +611,24 @@ getSafe id actors =
 
 {-| Actor width and height using current sprite.
 -}
-dimensions : Actor -> Texture -> { width : Float, height : Float }
-dimensions actor atlas =
-    let
-        ( _, sprite ) =
-            Zipper.current actor.sprites
-
-        texture =
+dimensions : Actor -> { width : Float, height : Float }
+dimensions actor =
+    case actor.atlas of 
+        Loaded texture ->
+            let
+                ( _, sprite ) =
+                    Zipper.current actor.sprites
+            in
             case sprite of
                 Animated anim ->
-                    Texture.sprite (Tuple.first anim.frames) atlas
+                    Texture.sprite (Tuple.first anim.frames) texture
+                        |> Texture.dimensions 
 
                 Still frame _ ->
-                    Texture.sprite frame atlas
-    in
-    Texture.dimensions texture
+                    Texture.sprite frame texture
+                        |> Texture.dimensions 
+        _ ->
+            {width=0, height=0}
 
 
 {-| Check if actor is close enough to target

@@ -11,7 +11,7 @@ import WalkAreas
 
 bearDef =
     { id = "Bear"
-    , atlasUrl = Items.url
+    , atlas = Items.atlas
     , sprites = Items.bearSprites
     , icon = Just Items.bearIcon
     , script =
@@ -22,7 +22,7 @@ bearDef =
 
 noteDef =
     { id = "Note"
-    , atlasUrl = Items.url
+    , atlas = Items.atlas
     , sprites = Items.noteSprites
     , icon = Just Items.noteIcon
     , script = itemScript
@@ -31,7 +31,7 @@ noteDef =
 
 doorDef =
     { id = "Door"
-    , atlasUrl = Items.url
+    , atlas = Items.atlas
     , sprites = Items.doorSprites
     , icon = Nothing
     , script = doorScript
@@ -40,7 +40,7 @@ doorDef =
 
 wallClockDef =
     { id = "WallClock"
-    , atlasUrl = Items.url
+    , atlas = Items.atlas
     , sprites = Items.clockSprite
     , icon = Nothing
     , script = itemScript
@@ -49,7 +49,7 @@ wallClockDef =
 
 door2Def =
     { id = "Door2"
-    , atlasUrl = Items.url
+    , atlas = Items.atlas
     , sprites = Items.doorSprites
     , icon = Nothing
     , script = doorScript
@@ -58,7 +58,7 @@ door2Def =
 
 door3Def =
     { id = "Door3"
-    , atlasUrl = Items.url
+    , atlas = Items.atlas
     , sprites = Items.doorSprites
     , icon = Nothing
     , script = doorScript
@@ -67,7 +67,7 @@ door3Def =
 
 sheriffDef =
     { id = "Sheriff"
-    , atlasUrl = Hero.url
+    , atlas = Hero.atlas
     , sprites = Hero.heroSprites
     , icon = Nothing
     , script =

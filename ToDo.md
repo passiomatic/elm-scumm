@@ -3,7 +3,7 @@
 ## Engine
 
 * ❓ Turn hitBox into `Maybe Rect` to may it clear what the purpose is?
-* ❓ Is Actor.zOrder really needed? 
+* Actor.zOrder or zSort?
 * Rename ActorSetDirection into something more specific: ActorSetIdleDirection ? 
 * Get rid of Actor.make
 * When you open a door script should open "the other door" too -> Perhaps makes sense to update the door actor in ChangeRoom
@@ -13,7 +13,7 @@
 * Make sure you run Room.enter for the room just restored from SaveGame
 * At startup figure out a way to place hero into the initial room and run Room.enter - Perhaps split ChangeRoom into two sub-steps (ExitRoom and EnterRoom)
 * Set Room.width and Room.height to artwork texture dimensions
-* Move model `textures`/`Actor.atlasUrl` to `Actor.texture` (or `Actor.atlas`)  using a custom type `Atlas` = FromUrl Source Loaded Texture (use https://package.elm-lang.org/packages/joakin/elm-canvas/latest/Canvas-Texture#Source  )
+* Move model `textures`/`Actor.atlasUrl` to `Actor.texture` (or `Actor.atlas`)  using a custom type `Atlas` = FromUrl String | Loaded Texture (use https://package.elm-lang.org/packages/joakin/elm-canvas/latest/Canvas-Texture#Source  )
 * Consider converting Posix time into Float once-for-all 
 * Check code for viewport *vertical* scrolling
 * Add non-linear blind transition
@@ -33,4 +33,5 @@
 * Allows to click on hero too (-> set a suitable hitBox)
 * Add tag to actors
 * Add link to actor
+* Use dialog for the above operations https://www.lindsaykwardell.com/blog/native-dialog-in-elm
 ~ Move editor functions into Editor.elm

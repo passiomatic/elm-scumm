@@ -13,7 +13,7 @@ actorNotFound =
     -- Actor showing an error texture
     Actor.fromDef
         { id = "$ActorNotFound"
-        , atlasUrl = Sprite.defaultAtlas
+        , atlas = Sprite.defaultAtlas
         , sprites = Sprite.default
         , icon = Nothing
         , script = emptyScript

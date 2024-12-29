@@ -212,13 +212,7 @@ editingUpdate msg model =
                         (\a ->
                             let
                                 { width, height } =
-                                    case Dict.get a.atlasUrl model.textures of
-                                        Just texture ->
-                                            Actor.dimensions a texture
-
-                                        Nothing ->
-                                            -- @@TODO Use future actor.texture to bypass the case ... of
-                                            { width = 20, height = 20 }
+                                    Actor.dimensions a
 
                                 hitBox =
                                     Rect Vector2.zero width height

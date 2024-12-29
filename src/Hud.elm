@@ -12,7 +12,8 @@ import Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorId)
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
-import Sprite
+import Sprite exposing (Atlas(..))
+import Phosphor exposing (export)
 
 
 verbFontSize =
@@ -44,8 +45,8 @@ init width height =
     Rect (vec2 margin (height - margin - padding * 2 - iconSize)) (width - margin * 2) (padding * 2 + iconSize)
 
 
-render : { a | hud : Rect, textures : Dict String Texture, actors : Dict ActorId Actor, verbLine : String } -> Renderable
-render { hud, textures, actors, verbLine } =
+render : { a | hud : Rect, actors : Dict ActorId Actor, verbLine : String } -> Renderable
+render { hud, actors, verbLine } =
     let
         items =
             Engine.inventory actors
@@ -58,8 +59,8 @@ render { hud, textures, actors, verbLine } =
                     ]
                     :: List.map
                         (\a ->
-                            case ( Dict.get a.atlasUrl textures, a.icon ) of
-                                ( Just atlas, Just icon ) ->
+                            case (a.atlas, a.icon) of
+                                ( Loaded atlas, Just icon ) ->
                                     Sprite.renderIcon a.position icon atlas
 
                                 _ ->

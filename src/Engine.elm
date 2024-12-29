@@ -32,6 +32,7 @@ See Actor.elm and Room.elm files for helper functions that work with these types
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Canvas exposing (Point, Renderable)
+import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
@@ -39,7 +40,7 @@ import Fx exposing (..)
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Set exposing (Set)
-import Sprite exposing (Frame, Sprite(..))
+import Sprite exposing (Atlas(..), Frame, Sprite(..))
 
 
 {-| Special room id for inventory.
@@ -76,7 +77,7 @@ type alias Actor =
     , interactive : Bool
     , defaultVerb : Verb
     , roomId : Maybe RoomId
-    , atlasUrl : String
+    , atlas : Atlas
     , sprites : Zipper ( Int, Sprite )
     , icon : Maybe Frame
     , scripts : Script
@@ -134,7 +135,7 @@ type Script
 -}
 type alias ActorDef =
     { id : ActorId
-    , atlasUrl : String
+    , atlas : Atlas
     , sprites : Zipper ( Int, Sprite )
     , icon : Maybe Frame
     , script : Script

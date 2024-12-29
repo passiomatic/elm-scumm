@@ -14,6 +14,7 @@ import Scripts.Api as Api exposing (..)
 import Scripts.TestRoom as TestRoom
 import Scripts.TestRoom as BaseCorridor1
 import Sprite exposing (Sprite(..))
+import Sprite exposing (Atlas(..))
 
 
 
@@ -28,8 +29,15 @@ textures tagger =
                 |> Zipper.toList
 
         actorTextures =
-            Dict.map (\_ a -> Texture.loadFromImageUrl a.atlasUrl (tagger a.atlasUrl)) actors
-                |> Dict.values
+            Dict.values actors 
+                |> List.foldl (\a accum -> 
+                    case a.atlas of 
+                        FromUrl url ->
+                            Texture.loadFromImageUrl url (tagger url) :: accum
+                        _ ->
+                            accum 
+                    ) 
+                    []
     in
     List.concat
         -- Built-in
@@ -46,7 +54,7 @@ textures tagger =
 
 heroDef =
     { id = Actor.heroId
-    , atlasUrl = Hero.url
+    , atlas = Hero.atlas
     , sprites = Hero.heroSprites
     , icon = Nothing
     , script = Api.emptyScript
@@ -79,7 +87,7 @@ otherRoomId =
 
 muraleDef =
     { id = "Murale"
-    , atlasUrl = Sprite.defaultTexture
+    , atlas = Sprite.defaultAtlas
     , sprites = Sprite.default
     , icon = Nothing
     , script = Api.basicScript

@@ -283,16 +283,16 @@ actorView actor rooms =
                     [ H.th [] [ H.text "Sprite Index" ]
                     , H.td [] [ H.text spriteIndex ]
                     ]
-              , H.tr []
-                    [ H.th [] [ H.text "Sprite Atlas" ]
-                    , H.td []
-                        [ if String.startsWith "data:" actor.atlasUrl then
-                            H.span [ A.class "text-italic" ] [ H.text "default" ]
+            --   , H.tr []
+            --         [ H.th [] [ H.text "Sprite Atlas" ]
+            --         , H.td []
+            --             [ if String.startsWith "data:" actor.atlasUrl then
+            --                 H.span [ A.class "text-italic" ] [ H.text "default" ]
 
-                          else
-                            H.text actor.atlasUrl
-                        ]
-                    ]
+            --               else
+            --                 H.text actor.atlasUrl
+            --             ]
+            --         ]
               , H.tr []
                     [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Game Logic" ]
                     ]
@@ -392,18 +392,18 @@ editActorView actor rooms config =
                     [ H.th [] [ H.text "Sprite Index" ]
                     , H.td [] [ H.text spriteIndex ]
                     ]
-              , H.tr []
-                    [ H.th [] [ H.text "Sprite Atlas" ]
-                    , H.td []
-                        [ H.text
-                            (if String.startsWith "data:" actor.atlasUrl then
-                                "default"
+            --   , H.tr []
+            --         [ H.th [] [ H.text "Sprite Atlas" ]
+            --         , H.td []
+            --             [ H.text
+            --                 (if String.startsWith "data:" actor.atlasUrl then
+            --                     "default"
 
-                             else
-                                actor.atlasUrl
-                            )
-                        ]
-                    ]
+            --                  else
+            --                     actor.atlasUrl
+            --                 )
+            --             ]
+            --         ]
               , H.tr []
                     [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Game Logic" ]
                     ]

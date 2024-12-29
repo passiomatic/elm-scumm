@@ -907,7 +907,7 @@ sceneView model =
                 , Advanced.imageSmoothing False
                 ]
                 (Room.render room model.textures
-                    :: renderActors model.lastFrameTime room.scaling actors model.textures
+                    :: renderActors model.lastFrameTime room.scaling actors
                     :: Fx.render model.fx canvasWidth canvasHeight
                     :: (if model.debug && model.editing then
                             [ renderGeometry actors model.editor
@@ -930,8 +930,8 @@ sceneView model =
 
 {-| Sort actors using pivot Y position leveraging the painter algo.
 -}
-renderActors : Posix -> Scale -> List Actor -> Dict String Texture -> Renderable
-renderActors time scaling actors textures =
+renderActors : Posix -> Scale -> List Actor  -> Renderable
+renderActors time scaling actors =
     actors
         |> List.filterMap
             (\actor ->
@@ -953,7 +953,7 @@ renderActors time scaling actors textures =
                                 1.0
                     in
                     -- Use zOrder as multipler to move forward actor regardless of Y positiion
-                    Just ( p.y * actor.zOrder, Actor.render time scaleFactor actor textures )
+                    Just ( p.y * actor.zOrder, Actor.render time scaleFactor actor )
 
                 else
                     Nothing

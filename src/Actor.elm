@@ -505,8 +505,8 @@ sayWithActor actorId text =
 -- RENDERING
 
 
-render : Posix -> Float -> Actor -> Dict String Texture -> Renderable
-render time scaleFactor actor _ =
+render : Posix -> Float -> Actor  -> Renderable
+render time scaleFactor actor =
     let
         ( _, sprite ) =
             Zipper.current actor.sprites

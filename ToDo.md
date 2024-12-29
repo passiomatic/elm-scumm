@@ -4,6 +4,7 @@
 
 * ❓ Turn hitBox into `Maybe Rect` to may it clear what the purpose is?
 * Migrate room.artworkUrl to Atlas
+* Set Room.width and Room.height to artwork texture dimensions
 * Put back Atlas Error variant
 * Actor.zOrder, zSort or depthSort?
 * Use Actor.depthSort to resolve clicking on overlapping actors
@@ -16,7 +17,6 @@
 * Use Room.overlay: Bool to manage temp. room management? 
 * Make sure you run Room.enter for the room just restored from SaveGame
 * At startup figure out a way to place hero into the initial room and run Room.enter - Perhaps split ChangeRoom into two sub-steps (ExitRoom and EnterRoom)
-* Set Room.width and Room.height to artwork texture dimensions
 * Consider converting Posix time into Float once-for-all 
 * Check code for viewport *vertical* scrolling
 * Reset current verb after a failed "Use X with..." run? 

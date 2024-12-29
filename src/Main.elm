@@ -944,8 +944,7 @@ renderActors time scaling actors =
                             (p.y - scaling.minY) / (scaling.maxY - scaling.minY)
 
                         scaleFactor =
-                            -- @@TODO figure out a better way
-                            if actor.id == Actor.heroId then
+                            if actor.allowsScaling then
                                 Geometry.lerp scaling.minScale scaling.maxScale fraction
                                     |> clamp scaling.minScale scaling.maxScale
 

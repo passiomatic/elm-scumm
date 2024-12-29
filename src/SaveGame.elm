@@ -44,6 +44,7 @@ type alias ActorState =
     , position : Vec2
     , zOrder : Float
     , pivot : Vec2
+    , allowsScaling: Bool
     , direction : Direction
     , description : String
     , tags : Tags
@@ -67,6 +68,7 @@ fromActor id actor =
     , position = actor.position
     , zOrder = actor.zOrder
     , pivot = actor.pivot
+    , allowsScaling = actor.allowsScaling
     , direction = actor.direction
     , description = actor.description
     , tags = actor.tags
@@ -99,6 +101,7 @@ toActor id state def =
     , position = state.position
     , zOrder = state.zOrder
     , pivot = state.pivot
+    , allowsScaling = state.allowsScaling
     , direction = state.direction
     , description = state.description
     , hitBox = state.hitBox
@@ -180,6 +183,7 @@ actorCodec =
         |> Codec.field "position" .position Vector2.codec
         |> Codec.field "zOrder" .zOrder Codec.float
         |> Codec.field "pivot" .pivot Vector2.codec
+        |> Codec.field "allowsScaling" .allowsScaling Codec.bool
         |> Codec.field "direction" .direction Direction.codec
         |> Codec.field "description" .description Codec.string
         |> Codec.field "tags" .tags (Codec.set Codec.string)

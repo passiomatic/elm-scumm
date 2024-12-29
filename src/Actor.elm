@@ -20,6 +20,7 @@ module Actor exposing
     , render
     , renderBalloon
     , runScript
+    , setAllowsScaling
     , setAtlas
     , setBalloon
     , setCloseScript
@@ -99,6 +100,11 @@ setUseDirection value actor =
 setPivot : Vec2 -> Actor -> Actor
 setPivot pivot actor =
     { actor | pivot = pivot }
+
+
+setAllowsScaling : Bool -> Actor -> Actor
+setAllowsScaling value actor =
+    { actor | allowsScaling = value }
 
 
 setDirection : Direction -> Actor -> Actor
@@ -227,6 +233,7 @@ make id name =
     , position = Vector2.zero
     , zOrder = 1
     , pivot = Vector2.zero
+    , allowsScaling = False
     , direction = East
     , description = ""
     , hitBox = Geometry.rectZero
@@ -259,6 +266,7 @@ fromDef def =
     , position = Vector2.zero
     , zOrder = 1
     , pivot = Vector2.zero
+    , allowsScaling = False
     , direction = East
     , description = "No description."
     , hitBox = Geometry.rectZero
@@ -505,7 +513,7 @@ sayWithActor actorId text =
 -- RENDERING
 
 
-render : Posix -> Float -> Actor  -> Renderable
+render : Posix -> Float -> Actor -> Renderable
 render time scaleFactor actor =
     let
         ( _, sprite ) =

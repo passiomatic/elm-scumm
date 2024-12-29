@@ -65,6 +65,7 @@ type alias Actor =
     , position : Vec2
     , zOrder : Float
     , pivot : Vec2
+    , allowsScaling: Bool
     , direction : Direction
     , description : String
     , tags : Tags

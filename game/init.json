@@ -12,6 +12,7 @@
         "x": 15,
         "y": 78
       },
+      "allowsScaling": true,
       "zOrder": 1,
       "direction": "South",
       "description": "",
@@ -48,6 +49,7 @@
         "x": 13.5,
         "y": 20
       },
+      "allowsScaling": false,      
       "zOrder": 1,
       "direction": "East",
       "description": "How cute.",
@@ -86,6 +88,7 @@
         "x": 0,
         "y": 0
       },
+      "allowsScaling": false,            
       "zOrder": 1,      
       "direction": "East",
       "description": "It's a door",
@@ -125,6 +128,7 @@
         "x": 0,
         "y": 0
       },
+      "allowsScaling": false,            
       "zOrder": 1,      
       "direction": "East",
       "description": "It's a door",
@@ -163,6 +167,7 @@
         "x": 0,
         "y": 0
       },
+      "allowsScaling": false,            
       "zOrder": 1,      
       "direction": "East",
       "description": "Not exactly a work of art.",
@@ -199,6 +204,7 @@
         "x": 16,
         "y": 10
       },
+      "allowsScaling": false,            
       "zOrder": 1,      
       "direction": "East",
       "description": "Dear diary, it's Robyn. Entertaining is something I do for a living. This is not who I am. I'd like to think that I'm pretty normal. I laugh (Haha), I get mad, I hurt. I think guys suck sometimes. But when you're in the spotlight, everything seems good.",
@@ -237,6 +243,7 @@
         "x": 15,
         "y": 78
       },
+      "allowsScaling": true,            
       "zOrder": 1,      
       "direction": "South",
       "description": "What a funky sheriff.",
@@ -273,6 +280,7 @@
         "x": 0,
         "y": 0
       },
+      "allowsScaling": false,            
       "zOrder": 1,      
       "direction": "East",
       "description": "It's the 1.56 pm",

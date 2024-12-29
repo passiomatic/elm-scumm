@@ -5,7 +5,7 @@
 * ❓ Turn hitBox into `Maybe Rect` to may it clear what the purpose is?
 * Migrate room.artworkUrl to Atlas
 * Put back Atlas Error variant
-* Actor.zOrder or zSort?
+* Actor.zOrder, zSort or depthSort?
 * Rename ActorSetDirection into something more specific: ActorSetIdleDirection ? 
 * Get rid of Actor.make
 * When you open a door script should open "the other door" too -> Perhaps makes sense to update the door actor in ChangeRoom

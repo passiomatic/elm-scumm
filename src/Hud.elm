@@ -12,8 +12,12 @@ import Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorId)
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
-import Sprite exposing (Atlas(..))
 import Phosphor exposing (export)
+import Sprite exposing (Atlas(..))
+
+
+fontFamily =
+    "Invasion, system-ui, sans-serif"
 
 
 verbFontSize =
@@ -59,7 +63,7 @@ render { hud, actors, verbLine } =
                     ]
                     :: List.map
                         (\a ->
-                            case (a.atlas, a.icon) of
+                            case ( a.atlas, a.icon ) of
                                 ( Loaded atlas, Just icon ) ->
                                     Sprite.renderIcon a.position icon atlas
 
@@ -75,7 +79,7 @@ render { hud, actors, verbLine } =
 renderTextAt : Vec2 -> String -> Renderable
 renderTextAt position text =
     Canvas.text
-        [ Text.font { size = verbFontSize, family = "Invasion, system-ui, sans-serif" }
+        [ Text.font { size = verbFontSize, family = fontFamily }
         , Text.align Text.Center
         , Settings.fill Color.white
         ]

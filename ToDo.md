@@ -12,7 +12,7 @@
 * Ecode textColor with JSON
 * When you open a door script should open "the other door" too -> Perhaps makes sense to update the door actor in ChangeRoom
 * Move sceneScaling into Model.sceneScaling
-* Remove URL duplicates in World.actorTextures since the browser requires them multiple times!
+* Remove URL duplicates for actor textures since the browser requires them multiple times!
 * Use Room.overlay: Bool to manage temp. room management? 
 * Make sure you run Room.enter for the room just restored from SaveGame
 * At startup figure out a way to place hero into the initial room and run Room.enter - Perhaps split ChangeRoom into two sub-steps (ExitRoom and EnterRoom)

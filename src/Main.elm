@@ -35,6 +35,7 @@ import Time exposing (Posix)
 import Verb
 import Viewport exposing (Viewport)
 import World
+import Sprite exposing (Atlas(..))
 
 
 canvasWidth : number
@@ -134,6 +135,7 @@ type Msg
     | InspectorUpdateActorBool (Bool -> Actor -> Actor) ActorId Bool
     | AnimationFrame Posix
     | TextureLoaded String (Maybe Texture)
+    | ActorTextureLoaded String (Maybe Texture)
     | MouseClicked Event
     | MouseMoved Event
     | MouseButtonDown Event
@@ -521,6 +523,30 @@ playingUpdate msg model =
             , Cmd.none
             )
 
+        ActorTextureLoaded url maybeTexture ->
+            let
+                newActors = 
+                    Dict.map
+                        (\_ actor ->
+                            case actor.atlas of 
+                                FromUrl value -> 
+                                    if value == url then
+                                        case maybeTexture of 
+                                            Just texture -> 
+                                                { actor | atlas = Loaded texture }
+                                            _ ->
+                                                actor
+                                    else
+                                        actor
+                                
+                                _ ->
+                                    actor
+                        )
+                        model.actors
+            in
+
+            ( { model | actors = newActors }, Cmd.none )
+
         TextureLoaded name maybeTexture ->
             let
                 newTextures =
@@ -830,7 +856,7 @@ consIf pred x xs =
 canvasOptions =
     { width = canvasWidth * sceneScaling
     , height = canvasHeight * sceneScaling
-    , textures = World.textures TextureLoaded
+    , textures = World.textures TextureLoaded ActorTextureLoaded
     }
 
 

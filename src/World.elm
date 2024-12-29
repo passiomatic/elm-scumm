@@ -21,11 +21,11 @@ import Sprite exposing (Atlas(..))
 -- TEXTURES
 
 
-textures : (String -> Maybe Texture -> msg) -> List (Texture.Source msg)
-textures tagger =
+textures : (String -> Maybe Texture -> msg) -> (String -> Maybe Texture -> msg) -> List (Texture.Source msg)
+textures roomTagger actorTagger =
     let
         roomTextures =
-            Zipper.map (\r -> Texture.loadFromImageUrl r.artworkUrl (tagger r.artworkUrl)) rooms
+            Zipper.map (\r -> Texture.loadFromImageUrl r.artworkUrl (roomTagger r.artworkUrl)) rooms
                 |> Zipper.toList
 
         actorTextures =
@@ -33,7 +33,7 @@ textures tagger =
                 |> List.foldl (\a accum -> 
                     case a.atlas of 
                         FromUrl url ->
-                            Texture.loadFromImageUrl url (tagger url) :: accum
+                            Texture.loadFromImageUrl url (actorTagger url) :: accum
                         _ ->
                             accum 
                     ) 
@@ -41,7 +41,7 @@ textures tagger =
     in
     List.concat
         -- Built-in
-        [ [ Texture.loadFromImageUrl Sprite.defaultTexture (tagger Sprite.defaultTexture)
+        [ [ Texture.loadFromImageUrl Sprite.defaultTexture (actorTagger Sprite.defaultTexture)
           ]
         , actorTextures
         , roomTextures

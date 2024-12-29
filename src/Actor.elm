@@ -613,7 +613,7 @@ getSafe id actors =
 -}
 dimensions : Actor -> { width : Float, height : Float }
 dimensions actor =
-    case actor.atlas of 
+    case actor.atlas of
         Loaded texture ->
             let
                 ( _, sprite ) =
@@ -622,13 +622,14 @@ dimensions actor =
             case sprite of
                 Animated anim ->
                     Texture.sprite (Tuple.first anim.frames) texture
-                        |> Texture.dimensions 
+                        |> Texture.dimensions
 
                 Still frame _ ->
                     Texture.sprite frame texture
-                        |> Texture.dimensions 
+                        |> Texture.dimensions
+
         _ ->
-            {width=0, height=0}
+            { width = 0, height = 0 }
 
 
 {-| Check if actor is close enough to target

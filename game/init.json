@@ -33,7 +33,7 @@
       },
       "useDirection": "East",
       "visible": true,
-      "interactive": false,
+      "interactive": true,
       "defaultVerb": "Look",
       "roomId": "TestRoom2",
       "textColor": "#ffffff"

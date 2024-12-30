@@ -4,13 +4,13 @@
 
 * ❓ Turn hitBox into `Maybe Rect` to may it clear what the purpose is?
 * Migrate room.artworkUrl to Atlas
+* Unify Frame -> Rect types
 * Set Room.width and Room.height to artwork texture dimensions
 * Put back Atlas Error variant
 * Actor.zOrder, zSort or depthSort?
 * Use Actor.depthSort to resolve clicking on overlapping actors
 * Rename ActorSetDirection into something more specific: ActorSetIdleDirection ? 
 * Get rid of Actor.make
-* Encode Actor.textColor in JSON
 * When you open a door script should open "the other door" too -> Perhaps makes sense to update the door actor in ChangeRoom
 * Move sceneScaling into Model.sceneScaling
 * Remove URL duplicates for actor textures since the browser requires them multiple times!

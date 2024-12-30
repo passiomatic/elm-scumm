@@ -15,6 +15,7 @@ module Editor exposing
 import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
+import Color
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorId, Links, Room, RoomId, Tags, Verb, WorldChange(..))
@@ -309,6 +310,10 @@ actorView actor rooms =
                     , H.td [] [ H.text description ]
                     ]
               , H.tr []
+                    [ H.th [] [ H.text "Text Color" ]
+                    , H.td [] [ colorView actor.textColor ]
+                    ]
+              , H.tr []
                     [ H.th [] [ H.text "Default Verb" ]
                     , H.td [] [ H.text (Verb.name actor.defaultVerb) ]
                     ]
@@ -580,6 +585,10 @@ linksView links =
 
 
 -- HELPERS
+
+
+colorView v =
+    H.div [ A.class "swatch", A.style "background-color" (Color.toCssString v) ] []
 
 
 vec2View : Vec2 -> Html msg

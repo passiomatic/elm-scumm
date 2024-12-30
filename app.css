@@ -464,3 +464,9 @@ main{
     line-height: 1;
     text-align: center;
 }
+
+.swatch {
+    width: 1rem;
+    height: 1rem;
+    border: 1px solid var(--color-gray-dark);
+}

@@ -36,7 +36,7 @@
       "interactive": false,
       "defaultVerb": "Look",
       "roomId": "TestRoom2",
-      "textColor": "#FFFFFF"
+      "textColor": "#ffffff"
     },
     "Bear": {
       "id": "Bear",
@@ -75,7 +75,7 @@
       "interactive": true,
       "defaultVerb": "Look",
       "roomId": "$Inventory",
-      "textColor": "#FFFFFF"      
+      "textColor": "#ffffff"      
     },
     "Door": {
       "id": "Door",
@@ -115,7 +115,7 @@
       "interactive": true,
       "defaultVerb": "Open",
       "roomId": "TestRoom",
-      "textColor": "#FFFFFF"      
+      "textColor": "#ffffff"      
     },
     "Door2": {
       "id": "Door2",
@@ -154,7 +154,7 @@
       "interactive": true,
       "defaultVerb": "Open",
       "roomId": "TestRoom2",
-      "textColor": "#FFFFFF"      
+      "textColor": "#ffffff"      
     },
     "Murale": {
       "id": "Murale",
@@ -191,7 +191,7 @@
       "interactive": true,
       "defaultVerb": "Look",
       "roomId": "TestRoom2",
-      "textColor": "#FFFFFF"      
+      "textColor": "#ffffff"      
     },
     "Note": {
       "id": "Note",
@@ -230,7 +230,7 @@
       "interactive": true,
       "defaultVerb": "Look",
       "roomId": "TestRoom",
-      "textColor": "#FFFFFF"      
+      "textColor": "#ffffff"      
     },
     "Sheriff": {
       "id": "Sheriff",
@@ -267,7 +267,7 @@
       "interactive": true,
       "defaultVerb": "Talk",
       "roomId": "TestRoom2",
-      "textColor": "#FFFFFF"      
+      "textColor": "#ffffff"      
     },
     "WallClock": {
       "id": "WallClock",
@@ -304,7 +304,7 @@
       "interactive": true,
       "defaultVerb": "Look",
       "roomId": "TestRoom",
-      "textColor": "#FFFFFF"      
+      "textColor": "#ffffff"      
     }
   },
   "currentRoomId": "TestRoom2",

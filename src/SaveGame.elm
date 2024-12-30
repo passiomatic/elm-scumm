@@ -44,7 +44,7 @@ type alias ActorState =
     , position : Vec2
     , zOrder : Float
     , pivot : Vec2
-    , allowsScaling: Bool
+    , allowsScaling : Bool
     , direction : Direction
     , description : String
     , tags : Tags
@@ -196,63 +196,50 @@ actorCodec =
         |> Codec.field "interactive" .interactive Codec.bool
         |> Codec.field "defaultVerb" .defaultVerb Verb.codec
         |> Codec.field "roomId" .roomId (Codec.maybe Codec.string)
-        -- TODO Convert from JSON string to Color
-        -- Codec.map Element.fromRgb Color.toCssString
-        |> Codec.field "textColor" .textColor (Codec.succeed Color.white)
+        |> Codec.field "textColor" .textColor (Codec.map stringToColor colorToString Codec.string)
         |> Codec.buildObject
 
 
--- colorToString : Color -> String
--- colorToString value =
---     let
---         floatTo256 f =
---             if f >= 1 then
---                 255
+colorToString : Color -> String
+colorToString value =
+    let
+        floatTo256 f =
+            if f >= 1 then
+                255
 
---             else
---                 floor (f * 256)
+            else
+                floor (f * 256)
 
---         converter =
---             floatTo256 >> Hex.toString >> String.padLeft 2 '0'
+        converter =
+            floatTo256 >> Hex.toString >> String.padLeft 2 '0'
 
---         rgba =
---             Element.toRgb value
---     in
---     "#"
---         ++ converter rgba.red
---         ++ converter rgba.green
---         ++ converter rgba.blue
+        rgba =
+            Color.toRgba value
+    in
+    "#"
+        ++ converter rgba.red
+        ++ converter rgba.green
+        ++ converter rgba.blue
 
 
--- stringToColor : String -> Color
--- stringToColor value =
---     let
---         rgb =
---             -- Drop #
---             (if String.startsWith "#" value then
---                 String.dropLeft 1 value
+stringToColor : String -> Color
+stringToColor value =
+    let
+        rgb =
+            value
+                |> String.dropLeft 1
+                |> Hex.fromString
+                |> Result.withDefault 0
 
---              else
---                 value
---             )
---                 -- |> String.toLower
---                 |> Hex.fromString
---                 |> Result.withDefault 0
+        r =
+            Bitwise.shiftRightBy 16 rgb
+                |> Bitwise.and 0xFF
 
---         r =
---             Bitwise.shiftRightBy 16 rgb
---                 |> Bitwise.and 0xFF
+        g =
+            Bitwise.shiftRightBy 8 rgb
+                |> Bitwise.and 0xFF
 
---         g =
---             Bitwise.shiftRightBy 8 rgb
---                 |> Bitwise.and 0xFF
-
---         b =
---             Bitwise.and 0xFF rgb
---     in
---     Element.fromRgb255
---         { red = r
---         , green = g
---         , blue = b
---         , alpha = 1.0
---         }
+        b =
+            Bitwise.and 0xFF rgb
+    in
+    Color.rgb255 r g b 

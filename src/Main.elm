@@ -537,6 +537,7 @@ playingUpdate msg model =
                                                 { actor | atlas = Loaded texture }
 
                                             _ ->
+                                                -- @@TODO Turn into atlas = Atlas.Error "Cannot load..."
                                                 actor
 
                                     else
@@ -939,14 +940,16 @@ renderActors time scaling actors =
             (\actor ->
                 if actor.visible then
                     let
-                        p =
+                        -- Take absolute pivot position as reference
+                        pivotPosition =
                             Actor.absPivot actor
-
-                        fraction =
-                            (p.y - scaling.minY) / (scaling.maxY - scaling.minY)
 
                         scaleFactor =
                             if actor.allowsScaling then
+                                let
+                                    fraction =
+                                        (pivotPosition.y - scaling.minY) / (scaling.maxY - scaling.minY)
+                                in
                                 Geometry.lerp scaling.minScale scaling.maxScale fraction
                                     |> clamp scaling.minScale scaling.maxScale
 
@@ -954,7 +957,7 @@ renderActors time scaling actors =
                                 1.0
                     in
                     -- Use zOrder as multipler to move forward actor regardless of Y positiion
-                    Just ( p.y * actor.zOrder, Actor.render time scaleFactor actor )
+                    Just ( pivotPosition.y * actor.zOrder, Actor.render time scaleFactor actor )
 
                 else
                     Nothing

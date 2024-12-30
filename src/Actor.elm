@@ -521,7 +521,7 @@ render time scaleFactor actor =
     in
     case actor.atlas of
         Loaded texture ->
-            Sprite.render actor.direction time scaleFactor actor.position sprite texture
+            Sprite.render actor.direction time scaleFactor actor.position actor.pivot sprite texture
 
         _ ->
             let

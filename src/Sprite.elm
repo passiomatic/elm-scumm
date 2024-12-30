@@ -83,8 +83,8 @@ indexFromVector =
     Vector2.toDirection >> Direction.toInt
 
 
-render : Direction -> Posix -> Float -> Vec2 -> Sprite -> Texture -> Renderable
-render dir time scaleFactor position sprite atlas =
+render : Direction -> Posix -> Float -> Vec2 -> Vec2 -> Sprite -> Texture -> Renderable
+render dir time scaleFactor position pivot sprite atlas =
     case sprite of
         Animated anim ->
             let
@@ -94,14 +94,14 @@ render dir time scaleFactor position sprite atlas =
                 sprite_ =
                     Texture.sprite (frameAt index anim.frames) atlas
             in
-            renderHelp dir scaleFactor anim.side position sprite_
+            renderHelp dir scaleFactor anim.side position pivot sprite_
 
         Still frame side ->
             let
                 f =
                     Texture.sprite frame atlas
             in
-            renderHelp dir scaleFactor side position f
+            renderHelp dir scaleFactor side position pivot f
 
 
 renderIcon : Vec2 -> Frame -> Texture -> Renderable
@@ -109,14 +109,17 @@ renderIcon position icon atlas =
     Canvas.texture [] ( position.x, position.y ) (Texture.sprite icon atlas)
 
 
-renderHelp : Direction -> Float -> Side -> Vec2 -> Texture -> Renderable
-renderHelp dir scaleFactor side position frame =
+renderHelp : Direction -> Float -> Side -> Vec2 -> Vec2 -> Texture -> Renderable
+renderHelp dir scaleFactor side position pivot frame =
     let
-        { width, height } =
-            Texture.dimensions frame
+        -- { width, height } =
+        --     Texture.dimensions frame      
+
+        absPivot =
+            Vector2.add position pivot
 
         t =
-            Settings.translate (position.x + width / 2) (position.y + height / 2)
+            Settings.translate absPivot.x absPivot.y
 
         s =
             case ( dir, side ) of
@@ -130,9 +133,9 @@ renderHelp dir scaleFactor side position frame =
                     Settings.scale scaleFactor scaleFactor
     in
     -- Transformation is always applied to the origin, so:
-    --   translate to the frame mid-point, apply scaling and
+    --   translate to the frame pivot, apply scaling and
     --   draw it back at its top left corner
-    Canvas.texture [ Settings.transform [ t, s ] ] ( -width / 2, -height / 2 ) frame
+    Canvas.texture [ Settings.transform [ t, s ] ] ( -pivot.x, -pivot.y ) frame
 
 
 frameAt : Int -> ( Frame, List Frame ) -> Frame

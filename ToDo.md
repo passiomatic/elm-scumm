@@ -21,8 +21,6 @@
 * Check code for viewport *vertical* scrolling
 * Reset current verb after a failed "Use X with..." run? 
 * Scale speed while scaling actors too  https://gamedev.stackexchange.com/questions/207346/changing-the-scale-of-a-character-and-speed-to-match-the-perspective-of-a-2d-bac
-* Scale actor using its pivot as reference
-* logError on transcript
 * Consider renaming Actor.setBalloon to something more descriptive: attachBalloon? 
 * Add elm-geometry to handle more complex operations. Port https://github.com/ianmackenzie/elm-geometry-linear-algebra-interop to alt-linear-algebra
 * Add non-linear blind transition

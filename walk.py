@@ -51,11 +51,10 @@ def main():
 
 # def replace_marker(filename, source):
 #     marker, symbol = CODEGEN_MARKER
-
 #     output_path = SRC_DIR.joinpath(filename)
-#     with open(output_path, 'w+', encoding='utf-8') as f:
+#     with open(output_path, 'r+', encoding='utf-8') as f:
 #         data = f.read()
-#         data = data.replace(CODEGEN_MARKER[0], CODEGEN_MARKER[0] + f"\n\n{symbol}=" + source)
+#         data = data.replace(f"-- {marker} {symbol}", f"-- {marker} {symbol}" + f"\n\n{symbol}=" + source)
 #         f.seek(0)
 #         f.write(data)
 #         f.truncate()

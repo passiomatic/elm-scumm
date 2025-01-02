@@ -1,52 +1,10 @@
-#!/usr/bin/env python3
 from functools import partial
-# from optparse import OptionParser, make_option
 
 # Tiled render order
 RIGHT_DOWN, RIGHT_UP, LEFT_DOWN, LEFT_UP = "right-down", "right-up", "left-down", "left-up"
 FLIP_Y = False
 
-# Serializers for basic Elm types
-
-
-def serialize_string(v):
-    return '"%s"' % v
-
-
-def serialize_float(v):
-    return '%f' % v
-
-
-def serialize_int(v):
-    return '%d' % v
-
-
-def serialize_bool(v):
-    return "True" if v else "False"
-
-# Collection/aggregated types
-
-
-def serialize_list(fields):
-    return "[ " + ", ".join(map(str, fields)) + " ]"
-
-
-def serialize_record(fields):
-    l = ["%s = %s" % (k, serialize_value(v)) for (k, v) in fields.items()]
-    return "{ " + ", ".join(l) + "}"
-
-
-def serialize_ctor(type_, fields):
-    l = ["%s" % serialize_value(field) for field in fields]
-    return type_ + " " + " ".join(l)
-
-
-def serialize_tuple(values):
-    l = [serialize_value(v) for v in values]
-    return "( " + ", ".join(l) + " )"
-
 # Pass value as-is
-
 
 class Identity(object):
     def __init__(self, v):
@@ -60,7 +18,6 @@ class Identity(object):
 
 # 2D vector
 
-
 class Vec2(object):
     def __init__(self, v):
         self.v = v
@@ -71,35 +28,6 @@ class Vec2(object):
 
     def __str__(self):
         return self.serialize('')
-
-# The top serializer, this calls all the serializers above.
-#   Lists, records and tuple serializers can also call
-#   serialize_value() for each element
-
-
-def serialize_value(v):
-    t = type(v)
-    if t == str:
-        serializer = serialize_string
-    elif t == int:
-        serializer = serialize_int
-    elif t == float:
-        serializer = serialize_float
-    elif t == list:
-        serializer = serialize_list
-    elif t == bool:
-        serializer = serialize_bool
-    elif t == tuple:
-        serializer = serialize_tuple
-    elif t == dict:
-        serializer = serialize_record
-    # Special serializers
-    elif t in (Identity, Vec2):
-        serializer = v.serialize
-    else:
-        raise TypeError(f"Cannot find serializer for given type {t}")
-
-    return serializer(v)
 
 # -------------
 # Tiled stuff

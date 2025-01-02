@@ -1,0 +1,5 @@
+[
+    {% for area in areas -%}    
+        {{area.serialize('')}}{%if not loop.last%},{%endif%}
+    {% endfor -%}
+]

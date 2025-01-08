@@ -31,7 +31,6 @@
 ## Editor 
 
 * Press `del` to remove current selected actor 
-* Allows to click on hero too (-> set a suitable hitBox)
 * Add tag to actors
 * Add link to actor
 * Use dialog for the above operations https://www.lindsaykwardell.com/blog/native-dialog-in-elm

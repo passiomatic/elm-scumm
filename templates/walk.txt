@@ -2,10 +2,10 @@ module WalkAreas exposing (..)
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 
-{% for id, areas in walk_areas.items() -%}    
+{% for id, area in walk_areas.items() -%}    
 walk{{id}} = [
-    {% for area in areas -%}    
-        {{area.serialize('')}}{%if not loop.last%},{%endif%}
+    {% for outer in area[0] -%}    
+        {{outer.serialize('')}}{%if not loop.last%},{%endif%}
     {% endfor -%}
 ]
 {% endfor -%}

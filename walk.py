@@ -15,6 +15,7 @@ OUTPUT_DIR = Path('./src')
 SRC_DIR = Path('./src/Rooms')
 
 WALK_AREA_OBJECT = "walk"
+WALK_HOLE_OBJECT = "hole"
 
 ROOMS = [
     "TestRoom",
@@ -40,8 +41,13 @@ def main():
             continue
 
         # print(walk_area)
+        walk_hole = None
+        try:
+            walk_hole = room_objects[WALK_HOLE_OBJECT]
+        except KeyError:
+            pass
 
-        walk_areas[room] = walk_area
+        walk_areas[room] = (walk_area, walk_hole)
 
     source = template.render(walk_areas=walk_areas)
     output_path = OUTPUT_DIR.joinpath('WalkAreas.elm')

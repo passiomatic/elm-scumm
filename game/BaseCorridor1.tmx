@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.11.0" orientation="orthogonal" renderorder="right-down" width="20" height="12" tilewidth="16" tileheight="16" infinite="0" nextlayerid="4" nextobjectid="2">
+<map version="1.10" tiledversion="1.11.0" orientation="orthogonal" renderorder="right-down" width="20" height="12" tilewidth="16" tileheight="16" infinite="0" nextlayerid="5" nextobjectid="4">
  <editorsettings>
   <export target="BaseCorridor1.tmj" format="json"/>
  </editorsettings>
@@ -22,9 +22,14 @@
  <imagelayer id="2" name="BG">
   <image source="BaseCorridor1.png" width="320" height="192"/>
  </imagelayer>
- <objectgroup id="3" name="Walk">
-  <object id="1" x="149.287" y="109.123">
-   <polygon points="0,0 43.1946,-0.3789 166.337,67.8231 166.716,80.3268 1.5156,80.3268"/>
+ <objectgroup color="#ff2600" id="3" name="Walk">
+  <object id="2" x="151.331" y="109.886">
+   <polygon points="0,0 36.5019,-0.380228 165.019,68.0608 156.274,77.9468 -149.43,77.9468 -149.43,55.1331 0.760456,53.9924"/>
+  </object>
+ </objectgroup>
+ <objectgroup color="#76d6ff" id="4" name="Hole">
+  <object id="3" x="182.129" y="144.487">
+   <polygon points="0,0 21.673,25.8555 36.5019,-1.14068"/>
   </object>
  </objectgroup>
 </map>

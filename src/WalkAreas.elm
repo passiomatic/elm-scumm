@@ -9,9 +9,11 @@ walkTestRoom = [
     vec2 5 117
     ]
 walkBaseCorridor1 = [
-    vec2 149 109,
-    vec2 192 108,
-    vec2 315 176,
-    vec2 316 189,
-    vec2 150 189
+    vec2 151 109,
+    vec2 187 109,
+    vec2 316 177,
+    vec2 307 187,
+    vec2 1 187,
+    vec2 1 165,
+    vec2 152 163
     ]

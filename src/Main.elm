@@ -27,6 +27,7 @@ import Hud
 import Keyboard exposing (Key(..))
 import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
+-- import Pathfinding
 import Room
 import SaveGame exposing (SaveGame)
 import Set exposing (Set)

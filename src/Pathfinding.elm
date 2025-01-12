@@ -29,7 +29,7 @@ build points graph =
     case ( List.head points, List.last points ) of
         ( Just first, Just last ) ->
             let
-                -- Connect start with end point: a,b,c,d --> d,a,b,c,d,a
+                -- Connect start with end point and vice versa: a,b,c,d --> d,a,b,c,d,a
                 newPoints =
                     List.concat [ [ last ], points, [ first ] ]
 

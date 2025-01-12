@@ -26,13 +26,14 @@
          "y":0
         }, 
         {
+         "color":"#ff2600",
          "draworder":"topdown",
          "id":3,
          "name":"Walk",
          "objects":[
                 {
                  "height":0,
-                 "id":2,
+                 "id":3,
                  "name":"",
                  "polygon":[
                         {
@@ -40,23 +41,71 @@
                          "y":0
                         }, 
                         {
-                         "x":309,
-                         "y":0
+                         "x":1,
+                         "y":67.5
                         }, 
                         {
-                         "x":308.333333333333,
-                         "y":-62.6666666666667
+                         "x":312.5,
+                         "y":67.5
                         }, 
                         {
-                         "x":-0.333333333333333,
-                         "y":-63.6666666666667
+                         "x":308,
+                         "y":-1.5
                         }],
                  "rotation":0,
                  "type":"",
                  "visible":true,
                  "width":0,
-                 "x":5.66666666666667,
-                 "y":180.666666666667
+                 "x":4,
+                 "y":119.5
+                }],
+         "opacity":1,
+         "type":"objectgroup",
+         "visible":true,
+         "x":0,
+         "y":0
+        }, 
+        {
+         "color":"#76d6ff",
+         "draworder":"topdown",
+         "id":4,
+         "name":"Hole",
+         "objects":[
+                {
+                 "height":0,
+                 "id":4,
+                 "name":"",
+                 "polygon":[
+                        {
+                         "x":0,
+                         "y":0
+                        }, 
+                        {
+                         "x":22,
+                         "y":-23.5
+                        }, 
+                        {
+                         "x":82.5,
+                         "y":-24
+                        }, 
+                        {
+                         "x":96.5,
+                         "y":0.5
+                        }, 
+                        {
+                         "x":89,
+                         "y":38.5
+                        }, 
+                        {
+                         "x":12.5,
+                         "y":40
+                        }],
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":0,
+                 "x":212,
+                 "y":146
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -74,8 +123,8 @@
          "x":0,
          "y":0
         }],
- "nextlayerid":4,
- "nextobjectid":3,
+ "nextlayerid":5,
+ "nextobjectid":5,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.11.0",

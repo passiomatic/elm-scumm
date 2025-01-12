@@ -8,14 +8,21 @@ walkPathTestRoom: WalkPath
 walkPathTestRoom = {
     outerLoop = 
         [
-            (0, vec2 5 180),
-            (1, vec2 314 180),
-            (2, vec2 313 118),
-            (3, vec2 5 117)
+            (0, vec2 4 119),
+            (1, vec2 5 187),
+            (2, vec2 316 187),
+            (3, vec2 312 118)
             ]
     , innerLoop = 
         [
             
+                (-1, vec2 212 146),
+                (-2, vec2 234 122),
+                (-3, vec2 294 122),
+                (-4, vec2 308 146),
+                (-5, vec2 301 184),
+                (-6, vec2 224 186)
+                
         ]    
     }
 
@@ -29,20 +36,21 @@ walkPathBaseCorridor1: WalkPath
 walkPathBaseCorridor1 = {
     outerLoop = 
         [
-            (0, vec2 151 109),
-            (1, vec2 187 109),
-            (2, vec2 316 177),
-            (3, vec2 307 187),
-            (4, vec2 1 187),
-            (5, vec2 1 165),
-            (6, vec2 152 163)
+            (0, vec2 150 108),
+            (1, vec2 151 164),
+            (2, vec2 3 164),
+            (3, vec2 3 187),
+            (4, vec2 315 188),
+            (5, vec2 317 180),
+            (6, vec2 190 108)
             ]
     , innerLoop = 
         [
             
-                (-1, vec2 182 144),
-                (-2, vec2 203 170),
-                (-3, vec2 218 143)
+                (-1, vec2 177 139),
+                (-2, vec2 212 140),
+                (-3, vec2 227 160),
+                (-4, vec2 183 164)
                 
         ]    
     }

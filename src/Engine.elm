@@ -37,6 +37,7 @@ import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Fx exposing (..)
 import Geometry exposing (Rect)
+import Graph exposing (Graph, Node, NodeContext)
 import List.Zipper as Zipper exposing (Zipper)
 import Set exposing (Set)
 import Sprite exposing (Atlas(..), Frame, Sprite(..))
@@ -64,7 +65,7 @@ type alias Actor =
     , position : Vec2
     , zOrder : Float
     , pivot : Vec2
-    , allowsScaling: Bool
+    , allowsScaling : Bool
     , direction : Direction
     , description : String
     , tags : Tags
@@ -180,7 +181,7 @@ type alias Room =
     { id : RoomId
     , width : Float
     , height : Float
-    , walkZone : List Vec2
+    , walkGraph : Graph Vec2 ()
     , artworkUrl : String
     , scaling : Scale
     , enter : ActorId -> List WorldChange
@@ -213,7 +214,6 @@ type Verb
 
 
 -- WORLD
-
 
 
 {-| A rendering or world change triggered by actor verb logic.

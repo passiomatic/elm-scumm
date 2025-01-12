@@ -79,7 +79,7 @@ sheriffDef =
 room =
     Room.make "TestRoom"
         |> Room.setArtworkUrl "./art/TestRoom.png"
-        -- |> Room.setWalkZone WalkAreas.walkTestRoomOuter
+        |> Room.setWalkGraph WalkAreas.walkTestRoom
 
 
 

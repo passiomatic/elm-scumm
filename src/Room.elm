@@ -6,7 +6,7 @@ module Room exposing
     , setArtworkUrl
     , setEnterScript
     , setExitScript
-    , setWalkZone
+    , setWalkGraph
     )
 
 {-| Room type helpers.
@@ -22,6 +22,7 @@ import Color exposing (Color)
 import Dict exposing (Dict)
 import Engine exposing (ActorId, Room, RoomId, Scale, WorldChange(..))
 import Fx exposing (Fx(..))
+import Graph exposing (Graph)
 import List.Zipper as Zipper exposing (Zipper)
 
 
@@ -41,7 +42,7 @@ make id =
     { id = id
     , width = 320
     , height = roomHeight
-    , walkZone = []
+    , walkGraph = Graph.empty
     , artworkUrl = ""
     , scaling = Scale 0.9 118 1.0 roomHeight
     , enter = \_ -> []
@@ -64,9 +65,9 @@ setArtworkUrl value room =
     { room | artworkUrl = value }
 
 
-setWalkZone : List Vec2 -> Room -> Room
-setWalkZone value room =
-    { room | walkZone = value }
+setWalkGraph : Graph Vec2 () -> Room -> Room
+setWalkGraph value room =
+    { room | walkGraph = value }
 
 
 render : Room -> Dict String Texture -> Renderable
@@ -75,7 +76,8 @@ render room textures =
         Just texture ->
             Canvas.group []
                 [ Canvas.texture [] ( 0, 0 ) texture
-                , renderWalkZones room
+
+                -- , renderWalkZones room
                 ]
 
         Nothing ->
@@ -87,22 +89,22 @@ render room textures =
                 ]
 
 
-renderWalkZones : Room -> Renderable
-renderWalkZones room =
-    Canvas.shapes [ Settings.stroke Color.yellow, Line.lineDash [ 1 ] ]
-        [ case room.walkZone of
-            first :: rest ->
-                Canvas.path ( first.x, first.y )
-                    (List.append
-                        (List.map (\v -> Canvas.lineTo ( v.x, v.y )) rest)
-                        -- Close path
-                        [ Canvas.lineTo ( first.x, first.y ) ]
-                    )
 
-            [] ->
-                -- Mark the entire room as walkable
-                Canvas.rect ( 0, 0 ) room.width room.height
-        ]
+-- renderWalkZones : Room -> Renderable
+-- renderWalkZones room =
+--     Canvas.shapes [ Settings.stroke Color.yellow, Line.lineDash [ 1 ] ]
+--         [ case room.walkZone of
+--             first :: rest ->
+--                 Canvas.path ( first.x, first.y )
+--                     (List.append
+--                         (List.map (\v -> Canvas.lineTo ( v.x, v.y )) rest)
+--                         -- Close path
+--                         [ Canvas.lineTo ( first.x, first.y ) ]
+--                     )
+--             [] ->
+--                 -- Mark the entire room as walkable
+--                 Canvas.rect ( 0, 0 ) room.width room.height
+--         ]
 
 
 renderLabel : String -> Renderable

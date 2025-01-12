@@ -7,6 +7,7 @@ import Pathfinding exposing (WalkPath)
 {% for id, area in walk_areas.items() -%}    
     {% set outer_points = area[0] -%}
     {% set inner_points = area[1] -%}
+walkPath{{id}}: WalkPath
 walkPath{{id}} = {
     outerLoop = 
         [
@@ -24,6 +25,7 @@ walkPath{{id}} = {
         ]    
     }
 
+walk{{id}}: Graph Vec2 ()
 walk{{id}} =
     Graph.empty 
         |> Pathfinding.build walkPath{{id}}.outerLoop 

@@ -10,29 +10,53 @@ module Pathfinding exposing (..)
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
+import AltMath.Vector2.Extra as Vector2
 import Graph exposing (Graph, Node, NodeContext)
 import IntDict exposing (IntDict)
+import List.Extra as List
 
 
 type alias WalkPath =
-    { outerLoop : List Vec2
-    , innerLoop : List Vec2
+    { outerLoop : List ( Int, Vec2 )
+
+    -- @@TODO Turn into a list of lists
+    , innerLoop : List ( Int, Vec2 )
     }
 
 
 build : List ( Int, Vec2 ) -> Graph Vec2 () -> Graph Vec2 ()
 build points graph =
-    case points of
-        first :: rest ->
+    case ( List.head points, List.last points ) of
+        ( Just first, Just last ) ->
             let
-                newNode =
-                    makeNode first
-            in
-            Graph.insert newNode graph
+                -- Connect start with end point: a,b,c,d --> d,a,b,c,d,a
+                newPoints =
+                    List.concat [ [ last ], points, [ first ] ]
 
-        --  filterVertices_ first rest
-        [] ->
-            graph
+                -- Group three points at time: [d,a,b], [a,b,c], [b,c,d], [c,d,a]
+                pointGroups =
+                    List.groupsOfWithStep 3 1 newPoints
+            in
+            List.foldl
+                (\group accum ->
+                    case group of
+                        prev :: current :: next :: [] ->
+                            if signedArea (Tuple.second prev) (Tuple.second current) (Tuple.second next) < 0 then
+                                Graph.insert (makeNode current) accum
+
+                            else
+                                -- Skip corner
+                                accum
+
+                        _ ->
+                            Debug.log "Cannot extract 3 points" accum
+                )
+                graph
+                pointGroups
+
+        _ ->
+            Debug.log "Cannot extract head or tail points" Graph.empty
+
 
 
 makeNode : ( Int, Vec2 ) -> NodeContext Vec2 ()
@@ -44,15 +68,14 @@ makeNode ( id, label ) =
 
 
 
--- filterVertices_ prev points  accum =
---     case points of
---         current :: next :: rest ->
---             if isConvexCorner prev current next then
---                  -- Skip corner
---                  filterVertices_ current (next :: rest) accum
---             else
---                  filterVertices_ current (next :: rest) (current :: accum )
---         last :: [] ->
---              isConvexCorner prev last first???
---              current :: acc
---              filterVertices_
+
+signedArea : Vec2 -> Vec2 -> Vec2 -> Float
+signedArea a b c =
+    let
+        v1 =
+            Vector2.sub a b
+
+        v2 =
+            Vector2.sub b c
+    in
+    Vector2.perpDot v1 v2

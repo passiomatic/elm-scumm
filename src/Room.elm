@@ -13,6 +13,7 @@ module Room exposing
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
+import AltMath.Vector2.Extra as Vector2
 import Canvas exposing (Point, Renderable)
 import Canvas.Settings as Settings
 import Canvas.Settings.Line as Line
@@ -24,7 +25,6 @@ import Engine exposing (ActorId, Room, RoomId, Scale, WorldChange(..))
 import Fx exposing (Fx(..))
 import Graph exposing (Graph)
 import List.Zipper as Zipper exposing (Zipper)
-
 
 {-| Special room id for inventory.
 -}

@@ -7,11 +7,13 @@ import Pathfinding exposing (WalkPath)
 walkPathTestRoom: WalkPath
 walkPathTestRoom = {
     outerLoop = 
-        [
-            (0, vec2 4 119),
-            (1, vec2 5 187),
-            (2, vec2 316 187),
-            (3, vec2 312 118)
+        [   
+            (0, vec2 231 118),
+            (1, vec2 268 136),
+            (2, vec2 314 117),
+            (3, vec2 316 187),
+            (4, vec2 5 187),
+            (5, vec2 5 119)
             ]
     , innerLoop = 
         [
@@ -35,14 +37,14 @@ walkTestRoom =
 walkPathBaseCorridor1: WalkPath
 walkPathBaseCorridor1 = {
     outerLoop = 
-        [
-            (0, vec2 150 108),
-            (1, vec2 151 164),
-            (2, vec2 3 164),
+        [   
+            (0, vec2 190 108),
+            (1, vec2 317 180),
+            (2, vec2 315 188),
             (3, vec2 3 187),
-            (4, vec2 315 188),
-            (5, vec2 317 180),
-            (6, vec2 190 108)
+            (4, vec2 3 164),
+            (5, vec2 151 164),
+            (6, vec2 150 108)
             ]
     , innerLoop = 
         [

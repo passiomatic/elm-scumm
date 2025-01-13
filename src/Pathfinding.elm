@@ -41,8 +41,8 @@ build points graph =
                 (\group accum ->
                     case group of
                         prev :: current :: next :: [] ->
-                            if signedArea (Tuple.second prev) (Tuple.second current) (Tuple.second next) < 0 then
-                                Graph.insert (makeNode current) accum
+                            if isConcave (Tuple.second prev) (Tuple.second current) (Tuple.second next) then
+                                Graph.insert (makeNode (Debug.log "added" current)) accum
 
                             else
                                 -- Skip corner
@@ -69,13 +69,13 @@ makeNode ( id, label ) =
 
 
 
-signedArea : Vec2 -> Vec2 -> Vec2 -> Float
-signedArea a b c =
+isConcave : Vec2 -> Vec2 -> Vec2 -> Bool
+isConcave prev current next =
     let
-        v1 =
-            Vector2.sub a b
+        left =
+            Vector2.sub current prev
 
-        v2 =
-            Vector2.sub b c
+        right =
+            Vector2.sub next current
     in
-    Vector2.perpDot v1 v2
+    (Debug.log "s-area" <| Vector2.perpDot left right) < 0

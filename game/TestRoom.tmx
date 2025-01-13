@@ -21,7 +21,7 @@
  </layer>
  <objectgroup color="#ff2600" id="3" name="Walk">
   <object id="3" x="4" y="119.5">
-   <polygon points="0,0 1,67.5 312.5,67.5 308,-1.5"/>
+   <polygon points="1.58316,-0.395789 1,67.5 312.5,67.5 310.583,-1.89579 264.381,16.5922 227.54,-1.29512"/>
   </object>
  </objectgroup>
  <objectgroup color="#76d6ff" id="4" name="Hole">

@@ -12,7 +12,7 @@ walkPath{{id}} = {
     outerLoop = 
         [   
             {# Force counter-clockwise order for outer loop points -#} 
-            {% for point in outer_points|reverse  -%}    
+            {% for point in outer_points  -%}    
                 ({{loop.index0}}, {{point.serialize('')}}){%if not loop.last%},{%endif%}
             {% endfor -%}
         ]

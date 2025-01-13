@@ -73,9 +73,9 @@ isConcave : Vec2 -> Vec2 -> Vec2 -> Bool
 isConcave prev current next =
     let
         left =
-            Debug.log "left" <| Vector2.sub current prev
+            Vector2.sub current prev
 
         right =
-            Debug.log "right" <| Vector2.sub next current
+            Vector2.sub next current
     in
     (Debug.log "s-area" <| Vector2.perpDot left right) < 0

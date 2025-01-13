@@ -1,0 +1,34 @@
+module WalkAreas exposing (..)
+
+import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
+import Graph exposing (Graph) 
+import Pathfinding exposing (WalkPath)
+
+{% for id, area in walk_areas.items() -%}    
+    {% set outer_points = area[0] -%}
+    {% set inner_points = area[1] -%}
+walkPath{{id}}: WalkPath
+walkPath{{id}} = {
+    outerLoop = 
+        [
+            {% for point in outer_points  -%}    
+                ({{loop.index0}}, {{point.serialize('')}}){%if not loop.last%},{%endif%}
+            {% endfor -%}
+        ]
+    , innerLoop = 
+        [
+            {% if inner_points %}
+                {% for point in inner_points  -%}    
+                    ({{loop.index * -1}}, {{point.serialize('')}}){%if not loop.last%},{%endif%}
+                {% endfor -%}
+            {% endif %}
+        ]    
+    }
+
+walk{{id}}: Graph Vec2 ()
+walk{{id}} =
+    Graph.empty 
+        |> Pathfinding.build walkPath{{id}}.outerLoop 
+        |> Pathfinding.build walkPath{{id}}.innerLoop
+    
+{% endfor -%}

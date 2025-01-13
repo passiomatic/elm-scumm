@@ -6,7 +6,7 @@ from jinja2 import Environment, FileSystemLoader
 import tiled
 
 env = Environment(loader=FileSystemLoader(searchpath=os.getcwd()))
-template = env.get_template('./templates/walk.txt')
+template = env.get_template('./templates/walk.jinja')
 
 CODEGEN_MARKER = ("!CODEGEN", "walk")
 

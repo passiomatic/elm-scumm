@@ -628,6 +628,34 @@ boolView value =
 
 
 
+-- https://discourse.elm-lang.org/t/implementing-select-onchange-ideas-to-avoid-dummy-defaults/10103/3?u=passiomatic
+-- viewSelect onSelected selectedValue options =
+--     Html.select
+--         [ Html.Events.on
+--             "change"
+--             (Html.Events.targetValue
+--                 |> Decode.andThen
+--                     (\indexText ->
+--                         case String.toInt indexText |> Maybe.andThen (\index -> List.getAt index options) of
+--                             Just option ->
+--                                 Decode.succeed (onSelected option.value)
+
+--                             Nothing ->
+--                                 Decode.fail "Index not found"
+--                     )
+--             )
+--         ]
+--         (options
+--             |> List.indexedMap
+--                 (\index option ->
+--                     Html.option
+--                         [ Html.Attributes.value (String.fromInt index)
+--                         , Html.Attributes.selected (option.value == selectedValue)
+--                         ]
+--                         [ Html.text option.name ]
+--                 )
+--         )
+
 -- ICONS
 
 

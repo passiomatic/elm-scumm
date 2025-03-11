@@ -59,6 +59,40 @@ build points graph =
 
 
 
+buildInner : List ( Int, Vec2 ) -> Graph Vec2 () -> Graph Vec2 ()
+buildInner points graph =
+    case ( List.head points, List.last points ) of
+        ( Just first, Just last ) ->
+            let
+                -- Connect start with end point and vice versa: a,b,c,d --> d,a,b,c,d,a
+                newPoints =
+                    List.concat [ [ last ], points, [ first ] ]
+
+                -- Group three points at time: [d,a,b], [a,b,c], [b,c,d], [c,d,a]
+                pointGroups =
+                    List.groupsOfWithStep 3 1 newPoints
+            in
+            List.foldl
+                (\group accum ->
+                    case group of
+                        prev :: current :: next :: [] ->
+                            if not (isConcave (Tuple.second prev) (Tuple.second current) (Tuple.second next)) then
+                                Graph.insert (makeNode (Debug.log "added" current)) accum
+
+                            else
+                                -- Skip corner
+                                accum
+
+                        _ ->
+                            Debug.log "Cannot extract 3 points" accum
+                )
+                graph
+                pointGroups
+
+        _ ->
+            Debug.log "Cannot extract head or tail points" Graph.empty
+
+
 makeNode : ( Int, Vec2 ) -> NodeContext Vec2 ()
 makeNode ( id, label ) =
     { node = Node id label

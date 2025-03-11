@@ -34,7 +34,7 @@ walkTestRoom: Graph Vec2 ()
 walkTestRoom =
     Graph.empty 
         |> Pathfinding.build walkPathTestRoom.outerLoop 
-        |> Pathfinding.build walkPathTestRoom.innerLoop
+        |> Pathfinding.buildInner walkPathTestRoom.innerLoop
     
 walkPathBaseCorridor1: WalkPath
 walkPathBaseCorridor1 = {
@@ -63,5 +63,5 @@ walkBaseCorridor1: Graph Vec2 ()
 walkBaseCorridor1 =
     Graph.empty 
         |> Pathfinding.build walkPathBaseCorridor1.outerLoop 
-        |> Pathfinding.build walkPathBaseCorridor1.innerLoop
+        |> Pathfinding.buildInner walkPathBaseCorridor1.innerLoop
     

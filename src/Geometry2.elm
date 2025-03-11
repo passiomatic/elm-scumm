@@ -1,118 +1,96 @@
-module Geometry exposing (SegmentPosition(..), lineSegmentInsideConvexPolygon)
+module Geometry2 exposing (..)
 
-import Canvas exposing (Point)
+import AltMath.Vector2 as Vector2 exposing (Vec2)
+import AltMath.Vector2.Extra as Vector2
 
 
-type SegmentPosition
+{-| Write an Elm function that checks if a given segment in a 2D space intersects (or not) a given convex polygon. In doing that assume the following:
+
+  - You have a Vec2 type which is a record of { x: Float, y: Float }
+  - The Vec2 type has standard linear algebra operations like Vector2.dot, Vector2.cross, Vector2.add, Vector2.sub, etc.
+  - The polygon can be expressed like a list of Vec2 (points), that is: List Vec2
+  - The segment can be thought as a pair or Vec2 points, with a start and end positions
+  - The function should return a custom type to cover every case (segment entirely inside, entirely outside or intersecting), and if the segment intersects the convex polygon it must return the point where the intersection is
+
+-}
+type Intersection
     = EntirelyInside
     | EntirelyOutside
-    | Intersects Point
+    | Intersecting (List Vec2)
 
 
-type alias LineSegment =
-    { start : Point, end : Point }
 
-
-lineSegmentInsideConvexPolygon : LineSegment -> List Point -> SegmentPosition
-lineSegmentInsideConvexPolygon segment polygon =
+-- 
+{-| Function to check if two line segments intersect, 
+  see https://stackoverflow.com/a/565282
+-}
+segmentIntersectsSegment : Vec2 -> Vec2 -> Vec2 -> Vec2 -> Maybe Vec2
+segmentIntersectsSegment p1 p2 q1 q2 =
     let
-        ( x1, y1 ) =
-            segment.start
+        crossProduct v1 v2 =
+            (v1.x * v2.y) - (v1.y * v2.x)
 
-        ( x2, y2 ) =
-            segment.end
+        -- subtract v1 v2 =
+        --     { x = v1.x - v2.x, y = v1.y - v2.y }
 
-        crossProduct points =
-            case points of
-                [] ->
-                    0
+        d =
+            Vector2.sub q2 q1
 
-                [ _ ] ->
-                    0
+        e =
+            Vector2.sub p2 p1
 
-                p1 :: p2 :: rest ->
-                    let
-                        ( x3, y3 ) =
-                            p1
+        den =
+            crossProduct d e
 
-                        ( x4, y4 ) =
-                            p2
-                    in
-                    (x4 - x3)
-                        * (y1 - y3)
-                        - (y4 - y3)
-                        * (x1 - x3)
-                        + crossProduct (p2 :: rest)
+        t =
+            crossProduct (Vector2.sub q1 p1) d / den
 
-        crossProducts =
-            List.map (\p -> crossProduct (p :: polygon)) polygon
+        u =
+            crossProduct (Vector2.sub q1 p1) e / den
+
+        intersectionPoint =
+            { x = p1.x + t * e.x, y = p1.y + t * e.y }
     in
-    if List.all (\cp -> cp >= 0) crossProducts then
+    if den /= 0 && t >= 0 && t <= 1 && u >= 0 && u <= 1 then
+        Just intersectionPoint
+
+    else
+        Nothing
+
+
+
+-- Function to check if a segment intersects with a convex polygon
+
+
+checkSegmentIntersection : ( Vec2, Vec2 ) -> List Vec2 -> Intersection
+checkSegmentIntersection ( p1, p2 ) polygon =
+    let
+        -- Helper function to check if a point is inside the polygon
+        pointInPolygon : Vec2 -> List Vec2 -> Bool
+        pointInPolygon point poly =
+            let
+                edgeCrossProducts =
+                    List.map2 (\v1 v2 -> (point.x - v1.x) * (v2.y - v1.y) - (point.y - v1.y) * (v2.x - v1.x)) poly (List.append (List.drop 1 poly) [ List.head poly ])
+            in
+            List.all (\cp -> cp >= 0) edgeCrossProducts || List.all (\cp -> cp <= 0) edgeCrossProducts
+
+        -- Check if both endpoints of the segment are inside the polygon
+        bothPointsInside =
+            pointInPolygon p1 polygon && pointInPolygon p2 polygon
+
+        -- Helper function to find intersections with polygon edges
+        findIntersections : List Vec2 -> List (Maybe Vec2)
+        findIntersections poly =
+            List.map (\( v1, v2 ) -> segmentIntersectsSegment p1 p2 v1 v2) (List.zip poly (List.drop 1 poly ++ [ List.head poly ]))
+
+        intersections =
+            List.filterMap identity (findIntersections polygon)
+    in
+    if bothPointsInside then
         EntirelyInside
 
-    else if List.all (\cp -> cp <= 0) crossProducts then
+    else if List.isEmpty intersections then
         EntirelyOutside
 
     else
-        let
-            intersection =
-                findIntersectionPoint segment polygon
-        in
-        case intersection of
-            Just p ->
-                Intersects p
-
-            Nothing ->
-                EntirelyOutside
-
-{-
-The findIntersectionPoint function takes two Line values as input and returns a Maybe Point value. It calculates the intersection point of the two lines using the formula for the intersection of two line segments.
-
-The function first calculates the denominator of the intersection formula. If the denominator is 0, it means the lines are parallel, and the function returns Nothing.
-
-If the denominator is not 0, the function calculates the parametric values t and u that represent the intersection point. If the values of t and u are between 0 and 1, it means the intersection point is within the line segments, and the function returns the intersection point as a Point value. Otherwise, it returns Nothing.
--}
-findIntersectionPoint : LineSegment -> LineSegment -> Maybe Point
-findIntersectionPoint p q =
-
-    -- t = (q − p) × s / (r × s)
-    let
-        ( x1, y1 ) = p.start
-        ( x2, y2 ) = p.end
-        ( x3, y3 ) = q.start
-        ( x4, y4 ) = q.end
-
-        denominator =
-            (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4)
-    in
-        if denominator == 0 then
-            Nothing
-        else
-            let
-                t =
-                    ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / denominator
-
-                u =
-                    -((x1 - x2) * (y1 - y3) - (y1 - y2) * (x1 - x3)) / denominator
-            in
-            if t >= 0 && t <= 1 && u >= 0 && u <= 1 then
-                Just
-                    { x =
-                        x1 + t * (x2 - x1)
-                    , y =
-                        y1 + t * (y2 - y1)
-                    }
-            else
-                Nothing
-
--- findIntersectionPoint : Segment -> Polygon -> Maybe Point
--- findIntersectionPoint segment polygon =
---     let
---         line =
---             segmentToLine segment
---     in
---     polygon
---         |> List.map (segmentToLine << segmentFromPoints)
---         |> List.filterMap (findIntersection line)
---         |> List.head
-
+        Intersecting intersections

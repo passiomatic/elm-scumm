@@ -6,6 +6,7 @@
 * Migrate room.artworkUrl to Atlas
 * Unify Frame -> Rect types
 * Actor.link -> Actor.getLink and Actor.stat -> Actor.getStat
+* ❓ type Actor.kind =Actor | Prop | Trigger touchData  to group "visible" and "interactive" booleans 
 * Set Room.width and Room.height to artwork texture dimensions
 * Put back Atlas Error variant
 * Actor.zOrder, zSort or depthSort?

@@ -3,7 +3,7 @@
     "dev": "elm-watch hot"
   },
   "devDependencies": {
-    "elm-watch": "^1.2.0"
+    "elm-watch": "^2.0.0-beta.14"
   },
   "dependencies": {
     "elm-format": "^0.8.7",

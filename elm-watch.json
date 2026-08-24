@@ -6,5 +6,6 @@
             ],
             "output": "build/app.js"
         }
-    }
+    },
+    "serve": "."
 }

@@ -1,7 +1,4 @@
-all: run
-
-run:
-	elm reactor
+all: dev
 
 clean: 
 	rm -rf build/

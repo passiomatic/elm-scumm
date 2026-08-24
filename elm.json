@@ -18,6 +18,7 @@
             "elm-community/graph": "6.0.0",
             "elm-community/intdict": "3.1.0",
             "elm-community/list-extra": "8.7.0",
+            "gampleman/evg": "1.0.1",
             "ianmackenzie/elm-geometry": "4.0.0",
             "ianmackenzie/elm-units": "2.10.0",
             "joakin/elm-canvas": "5.0.0",

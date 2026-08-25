@@ -88,7 +88,21 @@ Note the `:` character to open a new expr-block.
 
 Decided: indentation is purely cosmetic. Blocks are delimited by `:` ... `end`/`else:` regardless of whitespace, so the parser doesn't need to track indentation levels.
 
-Decided: equality uses a distinct `==` operator (e.g. `if Taylor.some_slot == 99:`), kept separate from the `=` assignment operator used for slots below, to avoid ambiguity between a comparison and a mistaken assignment.
+## Comparison operators
+
+Equality uses a distinct `==` operator (e.g. `if Taylor.some_slot == 99:`), kept separate from the `=` assignment operator used for slots below, to avoid ambiguity between a comparison and a mistaken assignment.
+
+Other common comparisons operators are:
+
+```
+!=  not equal to
+>   greater than
+<   lower than
+>=  equal or greater than
+<=  equal or lower than
+```
+
+Decided: `==` and `!=` work across all value types (String, Float, Bool, Symbol, ActorRef, ...). Ordering operators (`>`, `<`, `>=`, `<=`) are `Float`-only for now.
 
 ## Control-flow: looping
 

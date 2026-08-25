@@ -33,12 +33,15 @@ I have several open points about the architecture above that I haven't figured o
 
 ## Current status
 
-In this repo I've already did a lot of coding. We need to resume the project, by keeping a few things and throw away other. In particular: 
+In this repo I've already did a lot of coding. We need to resume the project, by keeping a few things and throw away others. In particular: 
 
 * Ditch the current rendering of the scene (still called "room" in the current code). It uses HTML canvas API which I don't like. There is great Elm package called EVG: https://package.elm-lang.org/packages/gampleman/evg/latest/ which should be used instead. We need to try out and understand if it can fill our needs. 
 * Savegame code is in good shape but we need to revise it to adapt to included the new types we will introduce with the rewrite. In the past I've jumped thru hoops while loading game actors from JSON files. Unfortunately I needed to introduce Actor _and_ ActorDef types. We should avoid this and use a _single type_ to init and represent an actor (and one for a scene, etc.) in the game. If we need to encode more fields in the JSON so be it: allow to author them in the built-in editor and serialize them together with everything else. 
 * Re-implment the scripting part from scratch. The current attempt to write Elm code as a script was lame and must be replaced by something more usable. There is a great series on how to implement an interpreter with Elm using `elm/parser`. You can find here all the articles in the series published until now: https://blog.tinyinterpreters.dev/posts/  - we need to follow this way of using elm/parser and building an interpreter his way. 
 
+# On path-finding
+
+In the past I've used https://github.com/krisajenkins/elm-astar successfully coupled with [Janiczek/elm-graph](https://github.com/Janiczek/elm-graph), both installable via `elm install ...` to figure out the shorther distance from two game "tiles". In this project we don't have "tiles" but we can envision a way to come up with some othe algo to solve the issue.
 
 
 

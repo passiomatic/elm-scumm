@@ -1,0 +1,45 @@
+# Elm-adventure, an overview 
+
+This project is an attempt to port some ideas of the Lucasgames' SCUMM system in the browser using the Elm language. The SCUMM system is a combination of engine and tools to create and run the early point & click adventure games (think Maniac Mansion and following 90's games). 
+
+## High-level system description 
+
+A SCUMM game is essentially a series of scenes, filled with actors which manipulate objects. Actors are guided by player or animated by the already mentioned scripts. The player progress in the game by solving pluzzles which are described/encoded in the game by these scripts. 
+
+The difference between actors and objects is somewhat arbitrary. Broadbly speaking actors needs to move around by walking/flying/etc. and one or more of them can be controlled by player - or "impersonated" by him. Typically actors can exchange objects between them, pickup objects found in a scene, and use objects with other objects. 
+
+Then come the verbs, which is a staple of those old point & click adventure games. A verb describe _what_ the player wants to do with a given object and actor in the current room: pick-up this, talk to that, etc. Objects and actors can respond to a given verb but not to another: this information is embedded in the object or actor themself via the mentioned script. 
+
+So visually, I imagine the top part of the screen filled by the current scene, the lower part holding the verb list and the current actor inventory (more about the inventory below).
+
+## The final goal 
+
+Create a project, coupled with a mini game as demo/showcase, which renders the game in the browser, perhaps via SVG. The project will include a simple scripting language to trigger game changes after user interaction. 
+
+A nice open-source project which implemenent SCUMM for the Pico-8 "fantasy console" is https://github.com/Liquidream/scumm-8. Please take a look at the wiki (https://github.com/Liquidream/scumm-8/wiki) which describes the main ideas in greater detail. One thing I don't like about SCUMM-8 nomenclature is the use of "room", whereas I prefer "scene", which is a more generic term. 
+
+In our project the in-browser game comes with a graphical editor to move, inspect the room objects, and write verb scripts. Developers can switch from game to editor mode via a button in the UI.
+
+We need to implement the savegame feature too, to save and restore, a game in a point in time. Technically, the initial state of the game is a "init" savegame too.  So I imagine all the rooms, actor and objects stored into a JSON file which can be later loaded from disk via a HTTP get request.
+
+## Open points
+
+I have several open points about the architecture above that I haven't figured out yet.
+
+* What is and how the inventory is managed? Is it associated to each impersonable actor? How does SCUMM-8 handle this?
+* Do we really need to differentiate between actors and obejcts with a distinct Elm type? 
+* There are a log of grey areas when it comes to scripting: how much of the game can be scripted? Which UI game elements can be maniupaled via script? I can imagine that each actor, object and camera can be influenced by a single script. This can be detailed later.
+* We need a clever way to encode scene pathfinding and describe scene "walkable" areas. Please ask me for great Elm packages to deal with this. 
+
+## Current status
+
+In this repo I've already did a lot of coding. We need to resume the project, by keeping a few things and throw away other. In particular: 
+
+* Ditch the current rendering of the scene (still called "room" in the current code). It uses HTML canvas API which I don't like. There is great Elm package called EVG: https://package.elm-lang.org/packages/gampleman/evg/latest/ which should be used instead. We need to try out and understand if it can fill our needs. 
+* Savegame code is in good shape but we need to revise it to adapt to included the new types we will introduce with the rewrite. In the past I've jumped thru hoops while loading game actors from JSON files. Unfortunately I needed to introduce Actor _and_ ActorDef types. We should avoid this and use a _single type_ to init and represent an actor (and one for a scene, etc.) in the game. If we need to encode more fields in the JSON so be it: allow to author them in the built-in editor and serialize them together with everything else. 
+* Re-implment the scripting part from scratch. The current attempt to write Elm code as a script was lame and must be replaced by something more usable. There is a great series on how to implement an interpreter with Elm using `elm/parser`. You can find here all the articles in the series published until now: https://blog.tinyinterpreters.dev/posts/  - we need to follow this way of using elm/parser and building an interpreter his way. 
+
+
+
+
+

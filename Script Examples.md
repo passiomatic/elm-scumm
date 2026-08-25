@@ -63,7 +63,9 @@ Decided: the language has an explicit split between statements and expressions.
 
 A statement can never appear where an expression is required — e.g. you cannot write `Taylor.some_slot = (if expr: 1 end)`. This is deliberate: it keeps the `==` vs `=` mistake a guaranteed error (assignment has no value to leak into a comparison), and it keeps a one-armed `if` (no `else`) from silently producing a `None`-ish value when its condition is false.
 
-This also resolves the earlier "verb call vs. slot read" ambiguity mostly by *position*, not by a semantic dictionary lookup: an access with one or more arguments (`Taylor.walk_to 100 200`) is always a verb call (statement). A bare access with zero arguments (`Taylor.some_slot`) is a verb call when it stands alone as a full statement line, and a slot read when it appears in expression position. A load-time check still validates that the referenced name actually exists as a slot or verb on that actor/object (and that an actor's slot names and verb names never collide with each other).
+This also resolves the earlier "verb call vs. slot read" ambiguity mostly by *position*, not by a semantic dictionary lookup: an access with one or more arguments (`Taylor.walk_to 100 200`) is always a command call (statement). A bare access with zero arguments (`Taylor.some_slot`) is a command call when it stands alone as a full statement line, and a slot read when it appears in expression position.
+
+Clarification: `Taylor.walk_to 100 200` is a call to a **fixed, built-in engine command** (e.g. `walk_to`, `say`, ...) that acts on the `Taylor` actor — it is *not* a lookup into `Taylor`'s `verbs` dictionary. `Actor.verbs`/`Scene`'s equivalent is a completely separate mechanism: it maps player-facing verbs (look, use, talk-to, pick-up, ...) to authored `Script`s, dispatched when the *player* invokes a verb on that actor/object from the game's verb UI — never by name from inside another script's `Ident.ident` call syntax. So there is no naming collision between the two: a load-time check validates a zero-arg bare access against that actor's `slots` dict (for a read), and a command call against the fixed built-in command set — `verbs` never enters into resolving this syntax at all.
 
 ## Actor and object access
 
@@ -84,7 +86,7 @@ Taylor.say "Thank you. I’ll ensure the issue is resolved promptly."
 
 It is too early to finalise this syntax. We need to deep-dive and make it right. 
 
-See "Statements vs expressions" above for how a verb call and a slot read — which both look like `Ident.ident args...` — get disambiguated.
+See "Statements vs expressions" above for how a command call and a slot read — which both look like `Ident.ident args...` — get disambiguated. Note `walk_to`/`say` here are built-in engine commands, distinct from the player-facing `verbs` dictionary described under "Using slots" below.
 
 ## Control-flow: conditionals
 

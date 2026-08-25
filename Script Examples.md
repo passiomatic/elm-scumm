@@ -43,6 +43,28 @@ The values above will map the `Bool` Elm type.
 Finally we can have "symbols". They are fixed in number. I'll add these later but they are likely be useful game logic stuff (think direction like east, north, etc.). In a sense those `true` and `false` are symbols with Elm's `Bool` type.
 
 
+## Statements vs expressions
+
+Decided: the language has an explicit split between statements and expressions.
+
+**Statements** don't evaluate to a value; they only affect control flow or mutate state:
+
+* `if expr: block (else: block)? end`
+* `while expr: block end`
+* a verb call, e.g. `Taylor.walk_to 100 200` (invokes a `Script`, which produces `WorldChange`s — not a value)
+* an assignment, e.g. `Taylor.some_slot = 99`
+* a `block` is a sequence of statements
+
+**Expressions** evaluate to a value, and are the only thing valid wherever a value is required: assignment right-hand sides, `if`/`while` conditions, and operands of `==`/`!=`/`>`/`<`/`>=`/`<=`:
+
+* literals (`String`, `Float`, `Bool`, symbols)
+* a slot read, e.g. `Taylor.some_slot`
+* a comparison or (future) arithmetic expression
+
+A statement can never appear where an expression is required — e.g. you cannot write `Taylor.some_slot = (if expr: 1 end)`. This is deliberate: it keeps the `==` vs `=` mistake a guaranteed error (assignment has no value to leak into a comparison), and it keeps a one-armed `if` (no `else`) from silently producing a `None`-ish value when its condition is false.
+
+This also resolves the earlier "verb call vs. slot read" ambiguity mostly by *position*, not by a semantic dictionary lookup: an access with one or more arguments (`Taylor.walk_to 100 200`) is always a verb call (statement). A bare access with zero arguments (`Taylor.some_slot`) is a verb call when it stands alone as a full statement line, and a slot read when it appears in expression position. A load-time check still validates that the referenced name actually exists as a slot or verb on that actor/object (and that an actor's slot names and verb names never collide with each other).
+
 ## Actor and object access
 
 Actors and objects in the current scene can be addressable directly by their name. Since their name need to be unique across the whole game this gives us the ability to move from one scene or to inventory without any name clashing. 
@@ -62,7 +84,7 @@ Taylor.say "Thank you. I’ll ensure the issue is resolved promptly."
 
 It is too early to finalise this syntax. We need to deep-dive and make it right. 
 
-Decided: a verb call (`Taylor.walk_to 100 200`) and a slot read (`Taylor.some_slot`) parse identically as `Ident.ident args...` — the grammar stays generic here. Disambiguation happens as a load-time semantic check: once a script is parsed, `field` is resolved against that actor/object's known `verbs` and `slots` dicts (already declared in the editor); it's an error if `field` matches neither or is ambiguous. No syntactic marker (e.g. parens) is needed to tell calls from reads.
+See "Statements vs expressions" above for how a verb call and a slot read — which both look like `Ident.ident args...` — get disambiguated.
 
 ## Control-flow: conditionals
 

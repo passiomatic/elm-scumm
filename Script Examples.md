@@ -23,7 +23,10 @@ And of course, within a string you can escape a back-slash with a another back-s
 
 "This is a \\ inside a string"
 
-The values above map to the `String` Elm type.
+The values above map to the `String` Elm type. For completeness these are both valid empty strings:
+
+""
+''
 
 We have numbers in the game, more precisely floating point numbers:
 

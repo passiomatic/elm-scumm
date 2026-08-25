@@ -43,6 +43,8 @@ In this repo I've already did a lot of coding. We need to resume the project, by
 
 In the past I've used https://github.com/krisajenkins/elm-astar successfully coupled with [Janiczek/elm-graph](https://github.com/Janiczek/elm-graph), both installable via `elm install ...` to figure out the shorther distance from two game "tiles". In this project we don't have "tiles" but we can envision a way to come up with some othe algo to solve the issue.
 
+Update: `elm-astar` actually ships two APIs — the grid-specific `AStar.findPath` (hardcoded to `(Int, Int)` tiles), and a generic `AStar.Generalised.findPath : (comparable -> comparable -> Float) -> (comparable -> Set comparable) -> comparable -> comparable -> Maybe (List comparable)`. The generalised variant takes any comparable node (e.g. a `Vec2`), a cost function, and a "neighbors of this node" function — no tiles required. So for our walkable-area polygons, the missing piece is just a `visibleNeighbors : Vec2 -> Set Vec2` function (line-of-sight neighbors within a walk area), which is exactly what the existing `src/Pathfinding.elm` visibility-graph sketch (concave-vertex extraction) is halfway toward. `Janiczek/elm-graph` likely isn't needed at all unless we want to persist/inspect the visibility graph as a structure (e.g. for the editor) rather than compute neighbors on the fly.
+
 
 
 

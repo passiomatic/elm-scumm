@@ -27,8 +27,8 @@ We need to implement the savegame feature too, to save and restore, a game in a 
 I have several open points about the architecture above that I haven't figured out yet.
 
 * What is and how the inventory is managed? Is it associated to each impersonable actor? How does SCUMM-8 handle this?
-* Do we really need to differentiate between actors and obejcts with a distinct Elm type? 
-* There are a log of grey areas when it comes to scripting: how much of the game can be scripted? Which UI game elements can be maniupaled via script? I can imagine that each actor, object and camera can be influenced by a single script. This can be detailed later.
+* Do we really need to differentiate between actors and objects with a distinct Elm type? 
+* There are a lot of grey areas when it comes to scripting: how much of the game can be scripted? Which UI game elements can be maniupaled via script? I can imagine that each actor, object and camera can be influenced by a single script. This can be detailed later.
 * We need a clever way to encode scene pathfinding and describe scene "walkable" areas. Please ask me for great Elm packages to deal with this. 
 * How do we handle dialog trees? Talking to an actor/NPC often needs a branching conversation (pick a reply among several options, options that can appear/disappear based on game state, lead to sub-branches, etc.) rather than a single scripted line. Need to figure out how this fits the scripting language (a dedicated construct? just verbs + slots?) and the UI (how are reply choices presented to the player).
 

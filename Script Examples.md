@@ -51,7 +51,7 @@ Decided: the language has an explicit split between statements and expressions.
 
 * `if expr: block (else: block)? end`
 * `while expr: block end`
-* a verb call, e.g. `Taylor.walk_to 100 200` (invokes a `Script`, which produces `WorldChange`s — not a value)
+* a verb call, e.g. `Taylor.walk_to 100 200`
 * an assignment, e.g. `Taylor.some_slot = 99`
 * a `block` is a sequence of statements
 

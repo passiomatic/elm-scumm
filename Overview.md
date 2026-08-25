@@ -46,6 +46,18 @@ In the past I've used https://github.com/krisajenkins/elm-astar successfully cou
 
 Update: `elm-astar` actually ships two APIs — the grid-specific `AStar.findPath` (hardcoded to `(Int, Int)` tiles), and a generic `AStar.Generalised.findPath : (comparable -> comparable -> Float) -> (comparable -> Set comparable) -> comparable -> comparable -> Maybe (List comparable)`. The generalised variant takes any comparable node (e.g. a `Vec2`), a cost function, and a "neighbors of this node" function — no tiles required. So for our walkable-area polygons, the missing piece is just a `visibleNeighbors : Vec2 -> Set Vec2` function (line-of-sight neighbors within a walk area), which is exactly what the existing `src/Pathfinding.elm` visibility-graph sketch (concave-vertex extraction) is halfway toward. `Janiczek/elm-graph` likely isn't needed at all unless we want to persist/inspect the visibility graph as a structure (e.g. for the editor) rather than compute neighbors on the fly.
 
+# On doors and linking scenes
+
+Deep-dive into the SCUMM-8 wiki on how doors work and how two rooms get linked together:
+
+* A door is just an object with `class_door` added to its `classes` list — "will allow easy linking to other rooms using `target_door` property."
+* Rooms are NOT linked by room-id + spawn coordinate. Instead **two door objects reference each other**: each door's `target_door` property points at the door object standing on the other side, e.g. `me.target_door = obj_hall_door_library`.
+* Two functions drive the actual transition:
+  * `change_room(new_room, fade)` — switches the active room, running the old room's `exit()` then the new room's `enter()`.
+  * `come_out_door(from_door, to_door, fade_effect)` — the door-specific helper: checks `from_door` is open, calls `change_room` under the hood, and places the (selected) actor at `to_door`'s own position/facing in the destination room — i.e. the entry point is derived from the destination door object itself, not a separate spawn marker.
+* Full pattern: two paired door objects (one per room), each with `class_door` + `target_door` pointing at its counterpart; the door's "open"/"walkto" verb calls `come_out_door(thisDoor, thisDoor.target_door, fadeEffect)`.
+* This maps cleanly onto our code: `Engine.Room` already has `enter`/`exit` script hooks matching SCUMM-8's room `enter()`/`exit()`. A door-as-entity would need a `targetDoor` reference to its paired door, whichever way the Actor/Object type-unification open point lands.
+
 
 
 

@@ -119,14 +119,26 @@ Equality uses a distinct `==` operator (e.g. `if Taylor.some_slot == 99:`), kept
 Other common comparisons operators are:
 
 ```
-!=  not equal to
+/=  not equal to
 >   greater than
 <   lower than
 >=  equal or greater than
 <=  equal or lower than
 ```
 
-Decided: `==` and `!=` work across all value types (String, Float, Bool, Symbol, ActorRef, ...). Ordering operators (`>`, `<`, `>=`, `<=`) are `Float`-only for now.
+Decided: inequality is `/=` (not `!=`), matching Elm's own convention — this also avoids mixing a symbol operator (`!`) with the word-based logical operators below.
+
+Decided: `==` and `/=` work across all value types (String, Float, Bool, Symbol, ActorRef, ...). Ordering operators (`>`, `<`, `>=`, `<=`) are `Float`-only for now.
+
+## Logical operators
+
+Unlike Elm we want to be a little more clear with the naming of these, so:
+
+```
+and     logical AND: Returns True if both the operands are true
+or      logical OR: Returns True if either of the operands is true
+not     logical NOT: Returns True if the operand is false	
+```
 
 ## Control-flow: looping
 

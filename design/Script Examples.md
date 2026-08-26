@@ -76,7 +76,7 @@ Actors and objects in the current scene can be addressable directly by their nam
 
 ### Naming actors
 
-As a digression, an scene/actor/object can be named according to these rules: 
+As a digression, a scene/actor/object can be named according to these rules: 
 
 * No spaces or tabs between words 
 * Starting with a letter, uppercase or lowercase

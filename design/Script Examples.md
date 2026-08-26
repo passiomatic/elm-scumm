@@ -92,7 +92,7 @@ intro_scene
 bank123
 CityClock
 
-Decided: a name cannot match a reserved word — this includes control-flow keywords (`if`, `else`, `end`, `while`, `and`, `or`, `not`), any built-in symbol (`true`, `false`, `north`, `east`, `south`, `west`, ... — see "Game logic types" above), and any built-in function name (see "Built-in functions" below). The tokenizer checks this reserved-word list first, so e.g. a scene named `end` or an actor named `north` is rejected rather than silently causing ambiguity.
+Decided: a name cannot match a reserved word — this includes control-flow keywords (`if`, `else`, `end`, `while`, `and`, `or`, `not`), any built-in symbol (`true`, `false`, `north`, `east`, `south`, `west`, ... — see "Game logic types" above), and any built-in function name (see "Built-in functions" below). Only the structural keywords and operators are special-cased at the tokenizer level, since they're part of the grammar itself; everything else — built-in symbols, built-in function names, and author-defined entity names — parses uniformly as a plain identifier. Resolving what an identifier actually refers to, and catching a collision (e.g. an actor named `north` or `walk_to`), happens later as a semantic/load-time check — the same mechanism already used for slots — when the game's definitions are loaded, not at parse time.
 
 ## Built-in functions
 

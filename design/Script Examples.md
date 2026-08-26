@@ -74,6 +74,24 @@ Clarification: `Actor.verbs`/`Scene`'s maps player-facing verbs (look, use, talk
 
 Actors and objects in the current scene can be addressable directly by their name. Since their name need to be unique across the whole game this gives us the ability to move from one scene or to inventory without any name clashing. 
 
+### Naming actors
+
+As a digression, an scene/actor/object can be named according to these rules: 
+
+* No spaces or tabs between words 
+* Starting with a letter, uppercase or lowercase
+* Then followed by one o more letters or digits
+* Words can be separated by _
+
+So, these are all valid scene/actor/object names:
+
+Taylor
+intro_scene
+bank123
+CityClock
+
+Decided: a name cannot match a reserved keyword (`if`, `else`, `end`, `while`, `true`, `false`, `and`, `or`, `not`, ...) — the tokenizer checks the keyword list first, so e.g. a scene named `end` is rejected rather than silently breaking block parsing.
+
 ## Built-in functions
 
 A number of built-in functions can be used to perform action on actors and object, plus changing some global game state like scene and camera. 
@@ -108,6 +126,7 @@ All the needed functions will roughly map to the SCUMM-8 "functions" listed here
 
 A function _can_ return a value, so it is not a statement. 
 
+Naming rules for functions follows the same naming for objects and actors above.
 
 ## Control-flow: conditionals
 

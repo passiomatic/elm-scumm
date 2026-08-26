@@ -193,6 +193,30 @@ No great surprises here:
 
 Decided: negative numbers use a unary `-` prefix operator (e.g. `-5`, `-Taylor.some_slot`, `-(a + b)`), distinct from binary subtraction, rather than folding the sign into the number literal itself. This is the standard approach and generalises to any expression, not just literals. It binds tighter than `*`/`/`, so `-5 - 3` parses as `(-5) - 3`. Because function calls use explicit `name(arg1, arg2, ...)` with parens and commas (not whitespace-based juxtaposition like Elm), a negative argument such as `walk_to(Taylor, -50, 200)` stays unambiguous regardless of spacing — unlike Elm itself, where `f -1` is a compile error and must be written `f (-1)`.
 
+## Operator precedence
+
+Decided: precedence and associativity across all operators, low to high (references: Python, Elm, C-family — they all agree on this relative ordering):
+
+| Precedence (low → high) | Operators | Associativity |
+|---|---|---|
+| 1 (loosest) | `or` | left |
+| 2 | `and` | left |
+| 3 | `not` (unary) | — |
+| 4 | `==` `/=` `>` `<` `>=` `<=` | **non-associative** |
+| 5 | `+` `-` (binary) | left |
+| 6 | `*` `/` | left |
+| 7 (tightest) | unary `-` (negation) | — |
+
+Comparisons are deliberately non-associative rather than chaining Python-style — `a == b == c` is a parse error, not `a == b and b == c`. This matches Elm's own comparison operators and avoids the ambiguity of whether chaining means "AND together" or "evaluate left-to-right against the previous result."
+
+Parenthesized grouping `(expr)` is allowed to override precedence in any expression, not just as part of a function call's argument list, e.g. `-(a + b)`.
+
+Example: `a + b == c and d or not e` parses as `(((a + b) == c) and d) or (not e)`.
+
+## Statement separator
+
+Decided: a newline separates consecutive statements within a block — there is no semicolon. A block is delimited by `:`/`end` as already noted, but within it, each statement occupies its own line.
+
 ## Control-flow: looping
 
 Basic looping with condition can be done via `while`:

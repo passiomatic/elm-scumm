@@ -12,39 +12,53 @@ The sections below attempt to capture a high-level overview of the language belo
 
 We have strings, both with single and double quotes:
 
+```
 'This is also a valid string'
 "This is a sample string"
+```
 
 Note that you can write quotes and double quotes characters too, by preceding them with a back-slash, like in Elm:
 
+```
 "This is a \"quote\" inside a string"
+```
 
 And of course, within a string you can escape a back-slash with a another back-slash.
 
+```
 "This is a \\ inside a string"
+```
 
 The values above map to the `String` Elm type. For completeness these are both valid empty strings:
 
+```
 ""
 ''
+```
 
 We have numbers in the game, more precisely floating point numbers:
 
+```
 1
 1.0
 0.99
 -5
+```
 
 The values above will map to the `Float` Elm type.
 
 Then we can have booleans: 
 
+```
 true
 false
+```
 
 The values above will map the `Bool` Elm type.
 
-Finally we can have "symbols". Decided: a symbol is a literal of some small, closed Elm union type — `Bool` (`true`/`false`) is just the first instance of this general pattern, not a special case. Any other small enum-like Elm type can contribute its own literal keywords the same way, lowercased from its Elm constructor name (`True` → `true`, `False` → `false`). Concrete example: `src/Direction.elm`'s `Direction = North | East | South | West` gives us the symbols `north`, `east`, `south`, `west`, e.g. `Actor123.direction = north`. The symbol vocabulary is open-ended — more union types can be exposed to the language later the same way — but it is always finite and always backed by an existing Elm type, never freeform.
+Finally we can have "symbols". 
+
+Decided: a symbol is a literal of some small, closed Elm union type — `Bool` (`true`/`false`) is just the first instance of this general pattern, not a special case. Any other small enum-like Elm type can contribute its own literal keywords the same way, lowercased from its Elm constructor name (`True` → `true`, `False` → `false`). Concrete example: `src/Direction.elm`'s `Direction = North | East | South | West` gives us the symbols `north`, `east`, `south`, `west`, e.g. `Actor123.direction = north`. The symbol vocabulary is open-ended — more union types can be exposed to the language later the same way — but it is always finite and always backed by an existing Elm type, never freeform.
 
 All built-in symbols join the same reserved-word list as keywords and built-in function names (see "Naming actors" below): together, built-in functions and built-in symbols form one fixed, closed vocabulary that's off-limits for actor/object/scene names, kept separate from that open, author-chosen namespace.
 

@@ -98,7 +98,11 @@ camera_follow(Taylor)
 
 This will make the camera follow Taylor in its movements. 
 
-However, it is too early to finalise this syntax. We need to deep-dive and make it right. 
+Asa final example, a function call with no arguments looks like this: 
+
+```
+wait_for_message()
+```
 
 All the needed functions will roughly map to the SCUMM-8 "functions" listed here:  https://github.com/Liquidream/scumm-8/wiki/SCUMM-8-API%3A-Functions . I image there will be a unified namespace for all the functions in the game: a few built-in and user defined. Some syntax to define a new user function needs to be defined.
 
@@ -167,6 +171,8 @@ No great surprises here:
 *   Multiplication:	returns the product of the values, es: a*b is 14
 /   Float division: performs division operation and returns a float quotient, es: a / b is 3.5
 ```
+
+Decided: negative numbers use a unary `-` prefix operator (e.g. `-5`, `-Taylor.some_slot`, `-(a + b)`), distinct from binary subtraction, rather than folding the sign into the number literal itself. This is the standard approach and generalises to any expression, not just literals. It binds tighter than `*`/`/`, so `-5 - 3` parses as `(-5) - 3`. Because function calls use explicit `name(arg1, arg2, ...)` with parens and commas (not whitespace-based juxtaposition like Elm), a negative argument such as `walk_to(Taylor, -50, 200)` stays unambiguous regardless of spacing — unlike Elm itself, where `f -1` is a compile error and must be written `f (-1)`.
 
 ## Control-flow: looping
 

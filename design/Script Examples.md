@@ -50,46 +50,59 @@ Finally we can have "symbols". They are fixed in number. I'll add these later bu
 
 Decided: the language has an explicit split between statements and expressions.
 
-**Statements** don't evaluate to a value; they only affect control flow or mutate state:
+**Statements** don't themselves evaluate to a value that's required to go anywhere; they only affect control flow, mutate state, or are run for their side effect:
 
 * `if expr: block (else: block)? end`
 * `while expr: block end`
-* a verb call, e.g. `Taylor.walk_to 100 200`
 * an assignment, e.g. `Taylor.some_slot = 99`
+* a bare expression used standalone as a statement line, its value simply discarded — this covers both a function call kept for its side effect, e.g. `walk_to(Taylor, 100, 200)` or `camera_follow(Taylor)`, and a bare slot read, e.g. `Taylor.some_slot`
 * a `block` is a sequence of statements
 
-**Expressions** evaluate to a value, and are the only thing valid wherever a value is required: assignment right-hand sides, `if`/`while` conditions, and operands of `==`/`!=`/`>`/`<`/`>=`/`<=`:
+**Expressions** evaluate to a value, and are the only thing valid wherever a value is required: assignment right-hand sides, `if`/`while` conditions, and operands of `==`/`/=`/`>`/`<`/`>=`/`<=`:
 
 * literals (`String`, `Float`, `Bool`, symbols)
 * a slot read, e.g. `Taylor.some_slot`
+* a function call, e.g. `walk_to(Taylor, 100, 200)` — see "Built-in functions" below; a function can return a value, so a call is an expression, not a statement, even though it may also appear standalone as a statement line
 * a comparison or (future) arithmetic expression
 
-A statement can never appear where an expression is required — e.g. you cannot write `Taylor.some_slot = (if expr: 1 end)`. This is deliberate: it keeps the `==` vs `=` mistake a guaranteed error (assignment has no value to leak into a comparison), and it keeps a one-armed `if` (no `else`) from silently producing a `None`-ish value when its condition is false.
+A pure statement (`if`, `while`, assignment) can never appear where an expression is required — e.g. you cannot write `Taylor.some_slot = (if expr: 1 end)`. This is deliberate: it keeps the `==` vs `=` mistake a guaranteed error (assignment has no value to leak into a comparison), and it keeps a one-armed `if` (no `else`) from silently producing a `None`-ish value when its condition is false.
 
-This also resolves the earlier "verb call vs. slot read" ambiguity mostly by *position*, not by a semantic dictionary lookup: an access with one or more arguments (`Taylor.walk_to 100 200`) is always a command call (statement). A bare access with zero arguments (`Taylor.some_slot`) is a command call when it stands alone as a full statement line, and a slot read when it appears in expression position.
-
-Clarification: `Taylor.walk_to 100 200` is a call to a **fixed, built-in engine command** (e.g. `walk_to`, `say`, ...) that acts on the `Taylor` actor — it is *not* a lookup into `Taylor`'s `verbs` dictionary. `Actor.verbs`/`Scene`'s equivalent is a completely separate mechanism: it maps player-facing verbs (look, use, talk-to, pick-up, ...) to authored `Script`s, dispatched when the *player* invokes a verb on that actor/object from the game's verb UI — never by name from inside another script's `Ident.ident` call syntax. So there is no naming collision between the two: a load-time check validates a zero-arg bare access against that actor's `slots` dict (for a read), and a command call against the fixed built-in command set — `verbs` never enters into resolving this syntax at all.
+Clarification: `Actor.verbs`/`Scene`'s maps player-facing verbs (look, use, talk-to, pick-up, ...) to authored `Script`s, dispatched when the *player* invokes a verb on that actor/object from the game's verb UI — never by name from inside another script's call/access syntax. There is no naming collision between the two: a function call always uses `name(args...)` and a slot access always uses `Actor.slot_name` — the parens vs. dot distinction disambiguates the two forms syntactically, without needing any load-time lookup. `verbs` never enters into resolving this syntax at all.
 
 ## Actor and object access
 
 Actors and objects in the current scene can be addressable directly by their name. Since their name need to be unique across the whole game this gives us the ability to move from one scene or to inventory without any name clashing. 
 
-We can use this syntax to describe which action to perform on an actor or object:
+## Built-in functions
+
+A number of built-in functions can be used to perform action on actors and object, plus changing some global game state like scene and camera. 
+
+Examples: 
 
 ```
-SomeActor.some_message arg1 arg2 .. argN
+walk_to(Taylor, 100, 200)
 ```
 
-A concrete example: 
+This will make actor Taylor to walk from its current position to the given x and y coordinates (where zero is top left scene corner).
 
 ```
-Taylor.walk_to 100 200
-Taylor.say "Thank you. I’ll ensure the issue is resolved promptly."
+say_line(Taylor, "Thank you. I’ll ensure the issue is resolved promptly.")
 ```
 
-It is too early to finalise this syntax. We need to deep-dive and make it right. 
+This will make actor Taylor to talk while animating his mouth. 
 
-See "Statements vs expressions" above for how a command call and a slot read — which both look like `Ident.ident args...` — get disambiguated. Note `walk_to`/`say` here are built-in engine commands, distinct from the player-facing `verbs` dictionary described under "Using slots" below.
+```
+camera_follow(Taylor)
+```
+
+This will make the camera follow Taylor in its movements. 
+
+However, it is too early to finalise this syntax. We need to deep-dive and make it right. 
+
+All the needed functions will roughly map to the SCUMM-8 "functions" listed here:  https://github.com/Liquidream/scumm-8/wiki/SCUMM-8-API%3A-Functions . I image there will be a unified namespace for all the functions in the game: a few built-in and user defined. Some syntax to define a new user function needs to be defined.
+
+A function _can_ return a value, so it is not a statement. 
+
 
 ## Control-flow: conditionals
 
@@ -205,8 +218,6 @@ And update a slot value like this:
 Taylor.some_slot = 99 
 Taylor.some_slot = Taylor.some_slot + 1  
 ```
-
-Note that you cannot _create_ a new slot name within a script: this to avoid hard-to-find bugs, mismatches due to typos, etc. First create a slot in the editor and then reference or update in the object script.
 
 The runtime will take care to do all the look-ups needed to evaluate any slot and bail-out and log an error if something fails. 
 

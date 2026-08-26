@@ -44,7 +44,9 @@ false
 
 The values above will map the `Bool` Elm type.
 
-Finally we can have "symbols". They are fixed in number. I'll add these later but they are likely be useful game logic stuff (think direction like east, north, etc.). In a sense those `true` and `false` are symbols with Elm's `Bool` type.
+Finally we can have "symbols". Decided: a symbol is a literal of some small, closed Elm union type — `Bool` (`true`/`false`) is just the first instance of this general pattern, not a special case. Any other small enum-like Elm type can contribute its own literal keywords the same way, lowercased from its Elm constructor name (`True` → `true`, `False` → `false`). Concrete example: `src/Direction.elm`'s `Direction = North | East | South | West` gives us the symbols `north`, `east`, `south`, `west`, e.g. `Actor123.direction = north`. The symbol vocabulary is open-ended — more union types can be exposed to the language later the same way — but it is always finite and always backed by an existing Elm type, never freeform.
+
+All built-in symbols join the same reserved-word list as keywords and built-in function names (see "Naming actors" below): together, built-in functions and built-in symbols form one fixed, closed vocabulary that's off-limits for actor/object/scene names, kept separate from that open, author-chosen namespace.
 
 
 ## Statements vs expressions
@@ -90,7 +92,7 @@ intro_scene
 bank123
 CityClock
 
-Decided: a name cannot match a reserved keyword (`if`, `else`, `end`, `while`, `true`, `false`, `and`, `or`, `not`, ...) — the tokenizer checks the keyword list first, so e.g. a scene named `end` is rejected rather than silently breaking block parsing.
+Decided: a name cannot match a reserved word — this includes control-flow keywords (`if`, `else`, `end`, `while`, `and`, `or`, `not`), any built-in symbol (`true`, `false`, `north`, `east`, `south`, `west`, ... — see "Game logic types" above), and any built-in function name (see "Built-in functions" below). The tokenizer checks this reserved-word list first, so e.g. a scene named `end` or an actor named `north` is rejected rather than silently causing ambiguity.
 
 ## Built-in functions
 

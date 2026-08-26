@@ -33,6 +33,7 @@ We have numbers in the game, more precisely floating point numbers:
 1
 1.0
 0.99
+-5
 
 The values above will map to the `Float` Elm type.
 
@@ -154,6 +155,17 @@ Unlike Elm we want to be a little more clear with the naming of these, so:
 and     logical AND: Returns True if both the operands are true
 or      logical OR: Returns True if either of the operands is true
 not     logical NOT: Returns True if the operand is false	
+```
+
+## Math operators 
+
+No great surprises here: 
+
+```
++   Addition: returns the sum of the operands, es: a+b is 9
+-   Subtraction: returns the difference of the values, es: a-b is 5
+*   Multiplication:	returns the product of the values, es: a*b is 14
+/   Float division: performs division operation and returns a float quotient, es: a / b is 3.5
 ```
 
 ## Control-flow: looping

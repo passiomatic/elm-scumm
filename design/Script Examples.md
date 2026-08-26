@@ -116,7 +116,7 @@ camera_follow(Taylor)
 
 This will make the camera follow Taylor in its movements. 
 
-Asa final example, a function call with no arguments looks like this: 
+As a final example, a function call with no arguments looks like this: 
 
 ```
 wait_for_message()

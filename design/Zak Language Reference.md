@@ -23,7 +23,7 @@ A bare expression is also allowed to stand alone as its own statement line, its 
 A string literal can use single or double quotes:
 
 ```
-'Hello, I'm agent Taylor.'
+'Hello, I‘m agent Taylor.'
 "Ray here, nice to meet you."
 ```
 

@@ -27,10 +27,11 @@ A string literal can use single or double quotes:
 "Ray here, nice to meet you."
 ```
 
-Use a backslash to include a quote character that would otherwise end the string:
+Use a backslash to include a quote character that would otherwise end the string. This works the same way for either kind of string, but only escapes *that* string's own delimiter — `\"` only means anything inside a double-quoted string, `\'` only inside a single-quoted one:
 
 ```
 "Nice \"double quotes\" you have here"
+'Nice \'single quotes\' you have here'
 ```
 
 And a backslash itself is escaped the same way:

@@ -94,7 +94,7 @@ A record can be expressed using a pair of curly parens `{` and `}` and a list of
 ```
 An empty record can be expressed by `{}`.
 
-Decided: records are mutable in place, matching how actor slots already behave (`Taylor.some_slot = 99` mutates directly, it doesn't rebind a new actor) — this is the JS-object/Lua-table model rather than Elm's immutable-with-update-syntax model. So inside `talk_to = function(self): ... end`, a body like `self.health = self.health - 1` mutates the caller's own record directly.
+Decided: records are mutable in place, matching how an actor's fields already behave (`Taylor.some_name = 99` mutates directly, it doesn't rebind a new actor) — this is the JS-object/Lua-table model rather than Elm's immutable-with-update-syntax model. So inside `talk_to = function(self): ... end`, a body like `self.health = self.health - 1` mutates the caller's own record directly.
 
 Later we can define an actor this way using the `define_actor` built-in function: 
 
@@ -106,7 +106,7 @@ define_actor("Taylor", {
 
 The function adds the actor named after its first argument into the game. 
 
-Decided: `define_actor` (and freely inventing record fields for it) is only valid in a world/actor-definition context — the same place the initial roster of actors and their starting fields gets declared, akin to the "init savegame" described in `design/Overview.md`. It is not callable from a runtime verb script; there, the existing rule still holds — a script cannot invent a new slot name on an already-defined actor, it can only read/update slots that were already declared when the actor was defined.
+Decided: `define_actor` (and freely inventing record fields for it) is only valid in a world/actor-definition context — the same place the initial roster of actors and their starting fields gets declared, akin to the "init savegame" described in `design/Overview.md`. It is not callable from a runtime verb script; there, the existing rule still holds — a script cannot invent a new field name on an already-defined actor, it can only read/update fields that were already declared when the actor was defined.
 
 Now suppose you want to check some value for the Taylor record in a game script. You can access its record fields like this: 
 
@@ -121,7 +121,7 @@ Taylor.some_name = 99
 Taylor.some_name = Taylor.some_name + 1  
 ```
 
-The runtime will take care to do all the look-ups needed to evaluate any slot and bail-out and log an error if something fails. 
+The runtime will take care to do all the look-ups needed to evaluate any field and bail-out and log an error if something fails. 
 
 
 ## Statements vs expressions
@@ -133,22 +133,22 @@ Decided: the language has an explicit split between statements and expressions.
 * `let variable_name = expr`
 * `if expr: block (else: block)? end`
 * `while expr: block end`
-* an assignment, e.g. `Taylor.some_slot = 99`
-* a bare expression used standalone as a statement line, its value simply discarded — this covers both a function call kept for its side effect, e.g. `walk_to(Taylor, 100, 200)` or `camera_follow(Taylor)`, and a bare slot read, e.g. `Taylor.some_slot`
+* an assignment, e.g. `Taylor.some_name = 99`
+* a bare expression used standalone as a statement line, its value simply discarded — this covers both a function call kept for its side effect, e.g. `walk_to(Taylor, 100, 200)` or `camera_follow(Taylor)`, and a bare field read, e.g. `Taylor.some_name`
 * a `block` is a sequence of statements
 
 **Expressions** evaluate to a value, and are the only thing valid wherever a value is required: assignment right-hand sides, `if`/`while` conditions, and operands of `==`/`/=`/`>`/`<`/`>=`/`<=`:
 
 * literals (`String`, `Float`, `Bool`)
-* a slot read, e.g. `Taylor.some_slot`
+* a field read, e.g. `Taylor.some_name`
 * a function call, e.g. `walk_to(Taylor, 100, 200)` — see "Built-in functions" below; a function can return a value, so a call is an expression, not a statement, even though it may also appear standalone as a statement line
 * a record literal, e.g. `{ health = 1.0, description = "..." }` — see "Records" above
 * a function literal, e.g. `function(self): ... end` — see "Functions" above
 * a comparison or arithmetic expression
 
-A pure statement (`if`, `while`, assignment) can never appear where an expression is required — e.g. you cannot write `Taylor.some_slot = (if expr: 1 end)`. This is deliberate: it keeps the `==` vs `=` mistake a guaranteed error (assignment has no value to leak into a comparison), and it keeps a one-armed `if` (no `else`) from silently producing a `None`-ish value when its condition is false.
+A pure statement (`if`, `while`, assignment) can never appear where an expression is required — e.g. you cannot write `Taylor.some_name = (if expr: 1 end)`. This is deliberate: it keeps the `==` vs `=` mistake a guaranteed error (assignment has no value to leak into a comparison), and it keeps a one-armed `if` (no `else`) from silently producing a `None`-ish value when its condition is false.
 
-Clarification: `Actor.verbs`/`Scene`'s maps player-facing verbs (look, use, talk-to, pick-up, ...) to authored `Script`s, dispatched when the *player* invokes a verb on that actor/object from the game's verb UI — never by name from inside another script's call/access syntax. There is no naming collision between the two: a function call always uses `name(args...)` and a slot access always uses `Actor.slot_name` — the parens vs. dot distinction disambiguates the two forms syntactically, without needing any load-time lookup. `verbs` never enters into resolving this syntax at all.
+Clarification: player-facing verbs (look, use, talk-to, pick-up, ...) are dispatched when the *player* invokes a verb on that actor/object from the game's verb UI — never by name from inside another script's call/access syntax. There is no naming collision between a function call and a field access: a function call always uses `name(args...)` and a field access always uses `Actor.field_name` — the parens vs. dot distinction disambiguates the two forms syntactically, without needing any load-time lookup.
 
 ## Scoping
 
@@ -165,7 +165,7 @@ end
 
 Because functions are first-class values (e.g. stored as a record field like `talk_to`, called later from somewhere else), a function literal captures the scope active where it was *written* (lexical closure) — not the scope of wherever it's eventually called from.
 
-A `let` local is purely transient: it only lives for the duration of one execution of its enclosing block/function, and never persists across separate script runs. This is what distinguishes it from a slot, which persists on the actor across separate verb invocations and across save/load — `let` is scratch space within one run, slots are the only thing carrying state between runs.
+A `let` local is purely transient: it only lives for the duration of one execution of its enclosing block/function, and never persists across separate script runs. This is what distinguishes it from an actor's own fields, which persist on the actor's record across separate verb invocations and across save/load — `let` is scratch space within one run, fields are the only thing carrying state between runs.
 
 ## Actor and object access
 
@@ -187,7 +187,7 @@ intro_scene
 bank123
 CityClock
 
-Decided: a name cannot match a reserved word — this includes control-flow keywords (`if`, `else`, `end`, `while`, `and`, `or`, `not`), the boolean literals (`true`, `false`), and any built-in function name (see "Built-in functions" below). Only the structural keywords and operators are special-cased at the tokenizer level, since they're part of the grammar itself; everything else — boolean literals, built-in function names, and author-defined entity names — parses uniformly as a plain identifier. Resolving what an identifier actually refers to, and catching a collision (e.g. an actor named `true` or `walk_to`), happens later as a semantic/load-time check — the same mechanism already used for slots — when the game's definitions are loaded, not at parse time.
+Decided: a name cannot match a reserved word — this includes control-flow keywords (`if`, `else`, `end`, `while`, `and`, `or`, `not`), the boolean literals (`true`, `false`), and any built-in function name (see "Built-in functions" below). Only the structural keywords and operators are special-cased at the tokenizer level, since they're part of the grammar itself; everything else — boolean literals, built-in function names, and author-defined entity names — parses uniformly as a plain identifier. Resolving what an identifier actually refers to, and catching a collision (e.g. an actor named `true` or `walk_to`), happens later as a semantic/load-time check — the same mechanism already used for an actor's own fields — when the game's definitions are loaded, not at parse time.
 
 ## Built-in functions
 
@@ -251,7 +251,7 @@ Decided: indentation is purely cosmetic. Blocks are delimited by `:` ... `end`/`
 
 ## Comparison operators
 
-Equality uses a distinct `==` operator (e.g. `if Taylor.some_slot == 99:`), kept separate from the `=` assignment operator used for slots below, to avoid ambiguity between a comparison and a mistaken assignment.
+Equality uses a distinct `==` operator (e.g. `if Taylor.some_name == 99:`), kept separate from the `=` assignment operator used for fields, to avoid ambiguity between a comparison and a mistaken assignment.
 
 Other common comparisons operators are:
 
@@ -265,7 +265,7 @@ Other common comparisons operators are:
 
 Decided: inequality is `/=` (not `!=`), matching Elm's own convention — this also avoids mixing a symbol operator (`!`) with the word-based logical operators below.
 
-Decided: `==` and `/=` work across all value types (String, Float, Bool, ActorRef, Record, Function, ...). Ordering operators (`>`, `<`, `>=`, `<=`) are `Float`-only for now.
+Decided: `==` and `/=` work across all value types (String, Float, Bool, Record, Function, ...). Ordering operators (`>`, `<`, `>=`, `<=`) are `Float`-only for now.
 
 ## Logical operators
 
@@ -290,7 +290,7 @@ No great surprises here:
 ++  String concatenation, es: "a" ++ "b" is "ab"
 ```
 
-Decided: negative numbers use a unary `-` prefix operator (e.g. `-5`, `-Taylor.some_slot`, `-(a + b)`), distinct from binary subtraction, rather than folding the sign into the number literal itself. This is the standard approach and generalises to any expression, not just literals. It binds tighter than `*`/`/`, so `-5 - 3` parses as `(-5) - 3`. Because function calls use explicit `name(arg1, arg2, ...)` with parens and commas (not whitespace-based juxtaposition like Elm), a negative argument such as `walk_to(Taylor, -50, 200)` stays unambiguous regardless of spacing — unlike Elm itself, where `f -1` is a compile error and must be written `f (-1)`.
+Decided: negative numbers use a unary `-` prefix operator (e.g. `-5`, `-Taylor.some_name`, `-(a + b)`), distinct from binary subtraction, rather than folding the sign into the number literal itself. This is the standard approach and generalises to any expression, not just literals. It binds tighter than `*`/`/`, so `-5 - 3` parses as `(-5) - 3`. Because function calls use explicit `name(arg1, arg2, ...)` with parens and commas (not whitespace-based juxtaposition like Elm), a negative argument such as `walk_to(Taylor, -50, 200)` stays unambiguous regardless of spacing — unlike Elm itself, where `f -1` is a compile error and must be written `f (-1)`.
 
 ## Operator precedence
 
@@ -329,8 +329,4 @@ end
 This will loop while the `expr` is evalualed to `true`, otherwise it will exit and proceed to the next script line.
 
 Again, the `:` character to open a new expr-block.
-
-## Verbs
-
-Verb scripts are written by developer in editor, serialized as string, and parsed at startup as a AST `Script` type ready to be evaluated at runtime. 
 

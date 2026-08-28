@@ -8,13 +8,13 @@ A SCUMM game is essentially a series of scenes, filled with actors which manipul
 
 The difference between actors and objects is somewhat arbitrary. Broadbly speaking actors needs to move around by walking/flying/etc. and one or more of them can be controlled by player - or "impersonated" by him. Typically actors can exchange objects between them, pickup objects found in a scene, and use objects with other objects. 
 
-Then come the verbs, which is a staple of those old point & click adventure games. A verb describe _what_ the player wants to do with a given object and actor in the current room: pick-up this, talk to that, etc. Objects and actors can respond to a given verb but not to another: this information is embedded in the object or actor themself via the mentioned script. A high-level description of the scripting language can be found in "design/Script Examples.md" file.
+Then come the verbs, which is a staple of those old point & click adventure games. A verb describe _what_ the player wants to do with a given object and actor in the current room: pick-up this, talk to that, etc. Objects and actors can respond to a given verb but not to another: this information is embedded in the object or actor themself via the mentioned script. A high-level description of the scripting language, called **Zak** (after Zak McKracken), can be found in "design/Script Examples.md" file, with a full reference manual in "design/Language Reference.md".
 
 So visually, I imagine the top part of the screen filled by the current scene, the lower part holding the verb list and the current actor inventory (more about the inventory below).
 
 ## The final goal 
 
-Create a project, coupled with a mini game as demo/showcase, which renders the game in the browser, perhaps via SVG. The project will include a simple scripting language to trigger game changes after user interaction. 
+Create a project, coupled with a mini game as demo/showcase, which renders the game in the browser, perhaps via SVG. The project will include a simple scripting language, called **Zak** (after Zak McKracken), to trigger game changes after user interaction. 
 
 A nice open-source project which implemenent SCUMM for the Pico-8 "fantasy console" is https://github.com/Liquidream/scumm-8. Please take a look at the wiki (https://github.com/Liquidream/scumm-8/wiki) which describes the main ideas in greater detail. One thing I don't like about SCUMM-8 nomenclature is the use of "room", whereas I prefer "scene", which is a more generic term. 
 

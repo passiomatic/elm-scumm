@@ -1,8 +1,8 @@
-# About the scripting mini language
+# About Zak, the scripting language
 
-This is a on-going draft about the script language already mentioned in the Overview.md file. I'm going to likely update this dococument often with usage examples. You should derive the most up-to-date EBNF syntax and write the corresponding Elm code and tests to match such EBNF, like shown in the Tiny Interpreter series here: https://blog.tinyinterpreters.dev/posts/
+This is a on-going draft about **Zak** (named after Zak McKracken), the script language already mentioned in the Overview.md file. I'm going to likely update this dococument often with usage examples. You should derive the most up-to-date EBNF syntax and write the corresponding Elm code and tests to match such EBNF, like shown in the Tiny Interpreter series here: https://blog.tinyinterpreters.dev/posts/
 
-The scripting language will be parsed at startup (so we can easily store the source in a serialized JSON file on disk), evaluated at runtime and dynamically typed.
+Zak will be parsed at startup (so we can easily store the source in a serialized JSON file on disk), evaluated at runtime and dynamically typed.
 
 # An attemot to come up with a usable syntax
 

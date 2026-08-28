@@ -196,7 +196,9 @@ A `let` binding is transient: it exists only for the current run of its enclosin
 
 ### Identifiers and reserved words
 
-A name (for a `let` binding, a function parameter, or anything else user-chosen) starts with a letter and continues with letters, digits, or underscores. It cannot be one of the reserved words: the control-flow keywords (`if`, `else`, `end`, `while`, `return`, `and`, `or`, `not`), the literals `true`/`false`/`nil`, or the name of any built-in function.
+A name (for a `let` binding, a function parameter, or anything else user-chosen) starts with a letter and continues with letters, digits, or underscores. It cannot be one of the reserved words: `let`, `if`, `else`, `end`, `while`, `return`, `function`, `and`, `or`, `not`. These are the only names special-cased at the tokenizer level, since they're part of the grammar itself.
+
+`true`, `false`, and `nil` are not reserved words — they're ordinary values, pre-bound to those names in the outermost scope before any script runs, the same way a built-in function name is. Since they're just bindings like any other, they follow the same scoping rules as everything else in "Names, bindings, and scope" above: a script's own `let true = ...` would shadow the built-in `true` for the rest of that scope, rather than being rejected outright.
 
 For example, these are all valid identifiers:
 
@@ -390,11 +392,12 @@ string-char-dq ::= any character except '"' or "\", or "\" followed by any chara
 string-char-sq ::= any character except "'" or "\", or "\" followed by any character
 
 reserved-word ::= "let" | "if" | "else" | "end" | "while" | "return"
-                | "and" | "or" | "not" | "true" | "false" | "nil"
-                | "function" | built-in-function-name
+                | "and" | "or" | "not" | "function"
 ```
 
-An `identifier` token that matches a `reserved-word` is not a valid identifier — reserved words are excluded, not shadowed.
+An `identifier` token that matches a `reserved-word` is not a valid identifier — these are the only names special-cased at the tokenizer level, since they're part of the grammar itself.
+
+`true`, `false`, and `nil` are *not* reserved words — they tokenize as ordinary `identifier`s, pre-bound to those values in the outermost scope (see "Identifiers and reserved words" above). The same goes for built-in function names. A script can shadow any of them with its own `let`, following the ordinary scoping rules.
 
 Statements within a block are separated by a newline, which is a significant token here (unlike other whitespace, which is not). Indentation carries no grammatical meaning.
 
@@ -443,7 +446,6 @@ arguments         ::= expression { "," expression }
 
 primary-expr      ::= string
                     | number
-                    | "true" | "false" | "nil"
                     | identifier
                     | list-literal
                     | record-literal

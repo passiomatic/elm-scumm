@@ -219,6 +219,8 @@ or      logical OR — true if either operand is true
 not     logical NOT — true if the operand is false
 ```
 
+`and`/`or` short-circuit: the right operand is only evaluated if the left one didn't already decide the result (`false and expr` and `true or expr` never evaluate `expr` at all). This matters not just for performance but for correctness — a right operand with a side effect, or one that would otherwise fail (e.g. an undefined name), is safely skipped whenever the left operand already settles the answer.
+
 For example:
 
 ```

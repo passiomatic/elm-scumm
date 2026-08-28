@@ -1,11 +1,17 @@
-module Zak.Lexer exposing (identifier, keyword, number, reservedWords, string, symbol)
+module Zak.Lexer exposing (identifier, keyword, newline, number, reservedWords, spaces, string, symbol)
 
 {-| Low-level lexeme parsers for Zak source text.
 
 Follows the "Tiny Interpreters" convention (<https://blog.tinyinterpreters.dev/posts/>):
 a *lexeme* parser recognizes one lexical unit and consumes its own trailing
-whitespace; leading whitespace is handled once, at the top of the grammar
-(not needed yet, since there is no top-level parser in this module).
+*horizontal* whitespace (spaces and tabs); leading whitespace is handled once,
+at the top of the grammar (not needed yet, since there is no top-level parser
+in this module).
+
+Trailing whitespace deliberately does **not** include newlines: Zak's design
+uses a newline as the significant separator between two statements (see
+`newline` below), so lexemes must not silently swallow it the way they do
+plain spaces/tabs.
 -}
 
 import Parser as P exposing ((|.), (|=), Parser)
@@ -128,6 +134,20 @@ symbol =
     lexeme << P.symbol
 
 
+{-| The statement separator: at least one newline, followed by any further
+blank lines or indentation, all swallowed together. This is deliberately
+built on `Parser.spaces` (which eats every kind of whitespace, including more
+newlines) rather than our own `spaces` — once the mandatory first newline is
+found, any further blank-line whitespace has no separate meaning and can be
+consumed indiscriminately.
+-}
+newline : Parser ()
+newline =
+    P.succeed ()
+        |. P.chompIf ((==) '\n')
+        |. P.spaces
+
+
 chompOneOrMore : (Char -> Bool) -> Parser ()
 chompOneOrMore isGood =
     P.succeed ()
@@ -142,6 +162,13 @@ lexeme p =
         |. spaces
 
 
+{-| Horizontal whitespace only (spaces and tabs) — see the module comment
+for why this excludes newlines. Exposed (matching the "Tiny Interpreters"
+convention) so a caller can build a custom lexeme out of raw `elm/parser`
+combinators when `symbol`/`keyword` aren't quite enough — e.g. a negative
+lookahead that needs to inspect a character before deciding whether to
+commit to consuming trailing whitespace.
+-}
 spaces : Parser ()
 spaces =
-    P.spaces
+    P.chompWhile (\c -> c == ' ' || c == '\t')

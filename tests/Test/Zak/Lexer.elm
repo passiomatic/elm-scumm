@@ -130,4 +130,13 @@ suite =
                 [ ( "=", Just () )
                 , ( "==", Just () )
                 ]
+        , describe "newline" <|
+            List.map (testValue Expect.equal (P.run L.newline))
+                [ ( "\n", Just () )
+                , ( "\n\n\n", Just () )
+                , ( "\n    ", Just () )
+                , ( "\n  \nlet x = 1", Just () )
+                , ( " ", Nothing )
+                , ( "", Nothing )
+                ]
         ]

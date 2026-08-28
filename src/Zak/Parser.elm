@@ -1,0 +1,481 @@
+module Zak.Parser exposing
+    ( Error
+    , parseProgram
+    , parseExpr
+    , program
+    , block
+    , statement
+    , expr
+    )
+
+{-| Turns Zak source text into a `Zak.AST` tree, following the "Tiny
+Interpreters" convention (<https://blog.tinyinterpreters.dev/posts/>):
+single-pass, directly over the raw string via `elm/parser` combinators, using
+`Zak.Lexer`'s lexeme primitives. Private functions mirror the grammar rules
+in `design/Zak Language Reference.md`'s EBNF appendix one-to-one; the
+exceptions are noted where they diverge.
+-}
+
+import Parser as P exposing ((|.), (|=), Parser)
+import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Block, Expr(..), Statement(..), UnaryOp(..))
+import Zak.Lexer as L
+
+
+type alias Error =
+    List P.DeadEnd
+
+
+parseProgram : String -> Result Error Block
+parseProgram =
+    P.run program
+
+
+parseExpr : String -> Result Error Expr
+parseExpr =
+    P.run expr
+
+
+
+-- PROGRAM / BLOCK / STATEMENT
+
+
+{-| `program ::= block`, additionally requiring every byte of input to be
+consumed — a program is the only grammar rule that owns the whole input.
+-}
+program : Parser Block
+program =
+    P.succeed identity
+        |= block
+        |. P.end
+
+
+{-| `block ::= { statement }`, used both as the top-level program and as the
+body of an `if`/`while`/function literal.
+
+Consecutive statements must be separated by at least one newline (Zak's
+decided "no semicolon" rule) — implemented as `[ statement { newline
+statement } ]` rather than "statement, then an optional trailing separator",
+so that two statements with nothing at all between them (not even a space)
+is a hard parse error rather than something silently accepted. Leading and
+trailing blank-line whitespace around the block's statements is insignificant
+and consumed either side of it.
+-}
+block : Parser Block
+block =
+    P.succeed identity
+        |. P.spaces
+        |= P.loop [] blockHelp
+        |. P.spaces
+
+
+blockHelp : List Statement -> Parser (P.Step (List Statement) Block)
+blockHelp revStatements =
+    case revStatements of
+        [] ->
+            P.oneOf
+                [ P.map (\s -> P.Loop [ s ]) statement
+                , P.succeed (P.Done [])
+                ]
+
+        _ ->
+            P.oneOf
+                [ P.backtrackable
+                    (P.succeed identity
+                        |. L.newline
+                        |= statement
+                    )
+                    |> P.map (\s -> P.Loop (s :: revStatements))
+                , P.succeed (P.Done (List.reverse revStatements))
+                ]
+
+
+statement : Parser Statement
+statement =
+    P.oneOf
+        [ letStmt
+        , ifStmt
+        , whileStmt
+        , returnStmt
+        , assignOrExprStmt
+        ]
+
+
+letStmt : Parser Statement
+letStmt =
+    P.succeed Let
+        |. L.keyword "let"
+        |= L.identifier
+        |. L.symbol "="
+        |= P.lazy (\_ -> expr)
+
+
+ifStmt : Parser Statement
+ifStmt =
+    P.succeed If
+        |. L.keyword "if"
+        |= P.lazy (\_ -> expr)
+        |. L.symbol ":"
+        |= P.lazy (\_ -> block)
+        |= P.oneOf
+            [ P.succeed Just
+                |. L.keyword "else"
+                |. L.symbol ":"
+                |= P.lazy (\_ -> block)
+            , P.succeed Nothing
+            ]
+        |. L.keyword "end"
+
+
+whileStmt : Parser Statement
+whileStmt =
+    P.succeed While
+        |. L.keyword "while"
+        |= P.lazy (\_ -> expr)
+        |. L.symbol ":"
+        |= P.lazy (\_ -> block)
+        |. L.keyword "end"
+
+
+returnStmt : Parser Statement
+returnStmt =
+    P.succeed Return
+        |. L.keyword "return"
+        |= P.oneOf
+            [ P.map Just (P.lazy (\_ -> expr))
+            , P.succeed Nothing
+            ]
+
+
+{-| `assign-stmt` and `expr-stmt` share a prefix: both start by parsing a
+full expression (an assignment target is always syntactically a valid
+expression too — a name or a field-access chain). If a bare `=` follows,
+it's an assignment, and the already-parsed expression is re-checked as a
+valid `AssignTarget`; otherwise it's an expression statement.
+
+This never gets confused with `==`: `expr` already consumes `==` itself as
+part of a comparison (see `comparisonOp`), so a bare `=` left over afterward
+can only mean assignment.
+-}
+assignOrExprStmt : Parser Statement
+assignOrExprStmt =
+    P.lazy (\_ -> expr)
+        |> P.andThen
+            (\parsed ->
+                P.oneOf
+                    [ P.succeed identity
+                        |. L.symbol "="
+                        |= P.lazy (\_ -> expr)
+                        |> P.andThen (toAssignStatement parsed)
+                    , P.succeed (ExprStatement parsed)
+                    ]
+            )
+
+
+toAssignStatement : Expr -> Expr -> Parser Statement
+toAssignStatement targetExpr rhs =
+    case exprToAssignTarget targetExpr of
+        Just target ->
+            P.succeed (Assign target rhs)
+
+        Nothing ->
+            P.problem "invalid assignment target: only a name or field access chain (e.g. Taylor.health) can be assigned to"
+
+
+exprToAssignTarget : Expr -> Maybe AssignTarget
+exprToAssignTarget =
+    let
+        go e fields =
+            case e of
+                Name base ->
+                    Just (AssignTarget base fields)
+
+                FieldAccess inner field ->
+                    go inner (field :: fields)
+
+                _ ->
+                    Nothing
+    in
+    \e -> go e []
+
+
+
+-- EXPRESSIONS
+--
+-- Follows the precedence table in `design/Zak Language Reference.md`
+-- directly, from loosest (`orExpr`) to tightest (`unaryExpr`). Each level
+-- calls the next-tighter level for its operands.
+
+
+expr : Parser Expr
+expr =
+    orExpr
+
+
+orExpr : Parser Expr
+orExpr =
+    andExpr |> P.andThen orExprHelp
+
+
+orExprHelp : Expr -> Parser Expr
+orExprHelp left =
+    P.oneOf
+        [ P.succeed (Binary Or left)
+            |. L.keyword "or"
+            |= andExpr
+            |> P.andThen orExprHelp
+        , P.succeed left
+        ]
+
+
+andExpr : Parser Expr
+andExpr =
+    notExpr |> P.andThen andExprHelp
+
+
+andExprHelp : Expr -> Parser Expr
+andExprHelp left =
+    P.oneOf
+        [ P.succeed (Binary And left)
+            |. L.keyword "and"
+            |= notExpr
+            |> P.andThen andExprHelp
+        , P.succeed left
+        ]
+
+
+{-| `not` is a prefix operator (right-recursive on itself, e.g. `not not
+x`), sitting between `and`/`or` and the comparisons in precedence.
+-}
+notExpr : Parser Expr
+notExpr =
+    P.oneOf
+        [ P.succeed (Unary Not)
+            |. L.keyword "not"
+            |= P.lazy (\_ -> notExpr)
+        , comparisonExpr
+        ]
+
+
+{-| Comparisons are **non-associative**: at most one comparison operator per
+expression, so `a == b == c` has no valid parse — encoded here as an
+optional single `[ comparisonOp additiveExpr ]`, not a repeating loop.
+-}
+comparisonExpr : Parser Expr
+comparisonExpr =
+    additiveExpr
+        |> P.andThen
+            (\left ->
+                P.oneOf
+                    [ P.succeed (\op right -> Binary op left right)
+                        |= comparisonOp
+                        |= additiveExpr
+                    , P.succeed left
+                    ]
+            )
+
+
+comparisonOp : Parser BinaryOp
+comparisonOp =
+    P.oneOf
+        [ P.map (\_ -> Eq) (L.symbol "==")
+        , P.map (\_ -> NotEq) (L.symbol "/=")
+        , P.map (\_ -> GtEq) (L.symbol ">=")
+        , P.map (\_ -> LtEq) (L.symbol "<=")
+        , P.map (\_ -> Gt) (L.symbol ">")
+        , P.map (\_ -> Lt) (L.symbol "<")
+        ]
+
+
+additiveExpr : Parser Expr
+additiveExpr =
+    multiplicativeExpr |> P.andThen additiveExprHelp
+
+
+additiveExprHelp : Expr -> Parser Expr
+additiveExprHelp left =
+    P.oneOf
+        [ P.succeed (\op right -> Binary op left right)
+            |= additiveOp
+            |= multiplicativeExpr
+            |> P.andThen additiveExprHelp
+        , P.succeed left
+        ]
+
+
+{-| `++` is tried before `+` — it's a longer operator that shares `+`'s
+first character, so it must win the match first (maximal munch).
+-}
+additiveOp : Parser BinaryOp
+additiveOp =
+    P.oneOf
+        [ P.map (\_ -> Concat) (L.symbol "++")
+        , P.map (\_ -> Add) (L.symbol "+")
+        , P.map (\_ -> Sub) (L.symbol "-")
+        ]
+
+
+multiplicativeExpr : Parser Expr
+multiplicativeExpr =
+    unaryExpr |> P.andThen multiplicativeExprHelp
+
+
+multiplicativeExprHelp : Expr -> Parser Expr
+multiplicativeExprHelp left =
+    P.oneOf
+        [ P.succeed (\op right -> Binary op left right)
+            |= multiplicativeOp
+            |= unaryExpr
+            |> P.andThen multiplicativeExprHelp
+        , P.succeed left
+        ]
+
+
+{-| `//` is tried before `/` for the same maximal-munch reason as `++`/`+`
+(same `oneOf`, so ordering alone resolves it). `/` needs one more thing: `/=`
+belongs to `comparisonOp`, a *different* grammar level entirely — there's no
+shared `oneOf` to order against. Left alone, plain `/` would greedily
+swallow the first character of `/=` before `comparisonExpr` ever got a
+chance to see the whole operator, corrupting the parse (confirmed by a
+failing test before this fix). `divide` explicitly refuses to match when
+it's actually looking at `/=`, so control falls back out through
+`multiplicativeExpr` → `additiveExpr` → `comparisonExpr`, which then matches
+`/=` correctly.
+-}
+multiplicativeOp : Parser BinaryOp
+multiplicativeOp =
+    P.oneOf
+        [ P.map (\_ -> FloorDiv) (L.symbol "//")
+        , P.map (\_ -> Mul) (L.symbol "*")
+        , P.map (\_ -> Div) divide
+        ]
+
+
+divide : Parser ()
+divide =
+    P.backtrackable
+        (P.succeed ()
+            |. P.chompIf ((==) '/')
+            |. P.oneOf
+                [ P.chompIf ((==) '=') |> P.andThen (\_ -> P.problem "this is /=, not /")
+                , P.succeed ()
+                ]
+        )
+        |. L.spaces
+
+
+{-| Unary `-` is right-recursive on itself (e.g. `- - x`) and binds tighter
+than every binary operator, including multiplication.
+-}
+unaryExpr : Parser Expr
+unaryExpr =
+    P.oneOf
+        [ P.succeed (Unary Negate)
+            |. L.symbol "-"
+            |= P.lazy (\_ -> unaryExpr)
+        , postfixExpr
+        ]
+
+
+postfixExpr : Parser Expr
+postfixExpr =
+    primaryExpr |> P.andThen postfixExprHelp
+
+
+postfixExprHelp : Expr -> Parser Expr
+postfixExprHelp target =
+    P.oneOf
+        [ P.succeed (FieldAccess target)
+            |. L.symbol "."
+            |= L.identifier
+            |> P.andThen postfixExprHelp
+        , P.succeed (Call target)
+            |. L.symbol "("
+            |= commaSeparated (P.lazy (\_ -> expr))
+            |. L.symbol ")"
+            |> P.andThen postfixExprHelp
+        , P.succeed target
+        ]
+
+
+primaryExpr : Parser Expr
+primaryExpr =
+    P.oneOf
+        [ P.map StringLiteral L.string
+        , P.map NumberLiteral L.number
+        , functionLiteral
+        , recordLiteral
+        , listLiteral
+        , P.map Name L.identifier
+        , P.succeed identity
+            |. L.symbol "("
+            |= P.lazy (\_ -> expr)
+            |. L.symbol ")"
+        ]
+
+
+listLiteral : Parser Expr
+listLiteral =
+    P.succeed ListLiteral
+        |. L.symbol "["
+        |= commaSeparated (P.lazy (\_ -> expr))
+        |. L.symbol "]"
+
+
+recordLiteral : Parser Expr
+recordLiteral =
+    P.succeed RecordLiteral
+        |. L.symbol "{"
+        |= commaSeparated recordField
+        |. L.symbol "}"
+
+
+recordField : Parser ( String, Expr )
+recordField =
+    P.succeed Tuple.pair
+        |= L.identifier
+        |. L.symbol "="
+        |= P.lazy (\_ -> expr)
+
+
+functionLiteral : Parser Expr
+functionLiteral =
+    P.succeed FunctionLiteral
+        |. L.keyword "function"
+        |. L.symbol "("
+        |= commaSeparated L.identifier
+        |. L.symbol ")"
+        |. L.symbol ":"
+        |= P.lazy (\_ -> block)
+        |. L.keyword "end"
+
+
+
+-- SHARED HELPERS
+
+
+{-| Zero or more `item`s separated by commas, with an optional trailing
+comma allowed after the last one — used for list elements, record fields,
+call arguments, and function parameters alike, so all four agree on this.
+(This resolves a point the EBNF appendix in `design/Zak Language
+Reference.md` had left open, favoring consistency across all four.)
+-}
+commaSeparated : Parser a -> Parser (List a)
+commaSeparated item =
+    P.oneOf
+        [ item |> P.andThen (\first -> P.loop [ first ] (commaSeparatedHelp item))
+        , P.succeed []
+        ]
+
+
+commaSeparatedHelp : Parser a -> List a -> Parser (P.Step (List a) (List a))
+commaSeparatedHelp item revItems =
+    P.oneOf
+        [ P.backtrackable
+            (P.succeed identity
+                |. L.symbol ","
+                |= item
+            )
+            |> P.map (\x -> P.Loop (x :: revItems))
+        , P.succeed (P.Done (List.reverse revItems))
+            |. P.oneOf [ L.symbol ",", P.succeed () ]
+        ]

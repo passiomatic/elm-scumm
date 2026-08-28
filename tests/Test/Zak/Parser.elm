@@ -1,0 +1,221 @@
+module Test.Zak.Parser exposing (suite)
+
+import Expect
+import Test exposing (Test, describe, test)
+import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Expr(..), Statement(..), UnaryOp(..))
+import Zak.Parser as P
+
+
+{-| Table-driven positive/negative case runner (same convention as
+`Test.Zak.Lexer`): a `Just` expected value means the input must parse
+successfully to that value, `Nothing` means the input must fail to parse.
+-}
+testValue : (String -> Result e a) -> ( String, Maybe a ) -> Test
+testValue run ( input, expected ) =
+    test (Debug.toString input) <|
+        \_ ->
+            case ( run input, expected ) of
+                ( Ok actual, Just wanted ) ->
+                    Expect.equal wanted actual
+
+                ( Ok actual, Nothing ) ->
+                    Expect.fail ("expected a parse failure, but got: " ++ Debug.toString actual)
+
+                ( Err _, Nothing ) ->
+                    Expect.pass
+
+                ( Err err, Just wanted ) ->
+                    Expect.fail
+                        ("expected "
+                            ++ Debug.toString wanted
+                            ++ ", but parsing failed: "
+                            ++ Debug.toString err
+                        )
+
+
+suite : Test
+suite =
+    describe "Zak.Parser"
+        [ describe "expr: literals" <|
+            List.map (testValue P.parseExpr)
+                [ ( "1", Just (NumberLiteral 1) )
+                , ( "0.99", Just (NumberLiteral 0.99) )
+                , ( "\"hi\"", Just (StringLiteral "hi") )
+                , ( "'hi'", Just (StringLiteral "hi") )
+                , ( "Taylor", Just (Name "Taylor") )
+                , ( "[]", Just (ListLiteral []) )
+                , ( "[1, 2, 3]", Just (ListLiteral [ NumberLiteral 1, NumberLiteral 2, NumberLiteral 3 ]) )
+                , ( "[1, 2, 3,]", Just (ListLiteral [ NumberLiteral 1, NumberLiteral 2, NumberLiteral 3 ]) )
+                , ( "{}", Just (RecordLiteral []) )
+                , ( "{ x = 1 }", Just (RecordLiteral [ ( "x", NumberLiteral 1 ) ]) )
+                , ( "{ x = 1, y = 2 }", Just (RecordLiteral [ ( "x", NumberLiteral 1 ), ( "y", NumberLiteral 2 ) ]) )
+                , ( "{ x = 1, y = 2, }", Just (RecordLiteral [ ( "x", NumberLiteral 1 ), ( "y", NumberLiteral 2 ) ]) )
+                , ( "nil", Just (Name "nil") )
+                , ( "true", Just (Name "true") )
+                ]
+        , describe "expr: field access and calls" <|
+            List.map (testValue P.parseExpr)
+                [ ( "Taylor.health", Just (FieldAccess (Name "Taylor") "health") )
+                , ( "Taylor.a.b.c", Just (FieldAccess (FieldAccess (FieldAccess (Name "Taylor") "a") "b") "c") )
+                , ( "walk_to()", Just (Call (Name "walk_to") []) )
+                , ( "walk_to(Taylor, 100, 200)"
+                  , Just (Call (Name "walk_to") [ Name "Taylor", NumberLiteral 100, NumberLiteral 200 ])
+                  )
+                , ( "walk_to(Taylor, 100, 200,)"
+                  , Just (Call (Name "walk_to") [ Name "Taylor", NumberLiteral 100, NumberLiteral 200 ])
+                  )
+                , ( "make_counter()()", Just (Call (Call (Name "make_counter") []) []) )
+                ]
+        , describe "expr: unary" <|
+            List.map (testValue P.parseExpr)
+                [ ( "-5", Just (Unary Negate (NumberLiteral 5)) )
+                , ( "- - 5", Just (Unary Negate (Unary Negate (NumberLiteral 5))) )
+                , ( "not true", Just (Unary Not (Name "true")) )
+                , ( "not not x", Just (Unary Not (Unary Not (Name "x"))) )
+                , ( "-(a + b)", Just (Unary Negate (Binary Add (Name "a") (Name "b"))) )
+                ]
+        , describe "expr: operator precedence" <|
+            List.map (testValue P.parseExpr)
+                [ ( "1 + 2 * 3", Just (Binary Add (NumberLiteral 1) (Binary Mul (NumberLiteral 2) (NumberLiteral 3))) )
+                , ( "1 * 2 + 3", Just (Binary Add (Binary Mul (NumberLiteral 1) (NumberLiteral 2)) (NumberLiteral 3)) )
+                , ( "-5 - 3", Just (Binary Sub (Unary Negate (NumberLiteral 5)) (NumberLiteral 3)) )
+                , ( "1 + 2 - 3", Just (Binary Sub (Binary Add (NumberLiteral 1) (NumberLiteral 2)) (NumberLiteral 3)) )
+                , ( "2 * 3 // 4", Just (Binary FloorDiv (Binary Mul (NumberLiteral 2) (NumberLiteral 3)) (NumberLiteral 4)) )
+                , ( "a == b", Just (Binary Eq (Name "a") (Name "b")) )
+
+                -- non-associative: parseExpr stops after the first
+                -- comparison and leaves "== c" unconsumed, same "prefix
+                -- parse" behavior as Zak.Lexer's own tests (e.g. "1.0abc").
+                -- The program-level test below confirms this is a hard
+                -- error once full consumption is required.
+                , ( "a == b == c", Just (Binary Eq (Name "a") (Name "b")) )
+                , ( "a + b == c and d or not e"
+                  , Just
+                        (Binary Or
+                            (Binary And
+                                (Binary Eq (Binary Add (Name "a") (Name "b")) (Name "c"))
+                                (Name "d")
+                            )
+                            (Unary Not (Name "e"))
+                        )
+                  )
+                ]
+        , describe "expr: maximal munch" <|
+            List.map (testValue P.parseExpr)
+                [ ( "1 // 2", Just (Binary FloorDiv (NumberLiteral 1) (NumberLiteral 2)) )
+                , ( "1 / 2", Just (Binary Div (NumberLiteral 1) (NumberLiteral 2)) )
+                , ( "\"a\" ++ \"b\"", Just (Binary Concat (StringLiteral "a") (StringLiteral "b")) )
+                , ( "a /= b", Just (Binary NotEq (Name "a") (Name "b")) )
+                , ( "a >= b", Just (Binary GtEq (Name "a") (Name "b")) )
+                ]
+        , describe "expr: function literal" <|
+            List.map (testValue P.parseExpr)
+                [ ( "function(): return 1 end", Just (FunctionLiteral [] [ Return (Just (NumberLiteral 1)) ]) )
+                , ( "function(a, b): return a + b end"
+                  , Just (FunctionLiteral [ "a", "b" ] [ Return (Just (Binary Add (Name "a") (Name "b"))) ])
+                  )
+                ]
+        , describe "statement: let" <|
+            List.map (testValue P.parseProgram)
+                [ ( "let x = 1", Just [ Let "x" (NumberLiteral 1) ] )
+                , ( "let x = 1 + 2", Just [ Let "x" (Binary Add (NumberLiteral 1) (NumberLiteral 2)) ] )
+
+                -- true/false/nil are ordinary pre-bound values, not reserved
+                -- words, so a script can legally shadow them with its own
+                -- let (see "Identifiers and reserved words" in the
+                -- reference manual) — this must succeed, not fail.
+                , ( "let true = 5", Just [ Let "true" (NumberLiteral 5) ] )
+                , ( "let if = 5", Nothing )
+                ]
+        , describe "statement: assignment vs expr-statement" <|
+            List.map (testValue P.parseProgram)
+                [ ( "Taylor.health = 99", Just [ Assign (AssignTarget "Taylor" [ "health" ]) (NumberLiteral 99) ] )
+                , ( "Taylor.a.b.c = 99", Just [ Assign (AssignTarget "Taylor" [ "a", "b", "c" ]) (NumberLiteral 99) ] )
+                , ( "Taylor.health", Just [ ExprStatement (FieldAccess (Name "Taylor") "health") ] )
+                , ( "walk_to(Taylor, 100, 200)"
+                  , Just [ ExprStatement (Call (Name "walk_to") [ Name "Taylor", NumberLiteral 100, NumberLiteral 200 ]) ]
+                  )
+                , ( "walk_to(Taylor, 100, 200) = 1", Nothing )
+                ]
+        , describe "statement: if" <|
+            List.map (testValue P.parseProgram)
+                [ ( "if true:\n    let x = 1\nend"
+                  , Just [ If (Name "true") [ Let "x" (NumberLiteral 1) ] Nothing ]
+                  )
+                , ( "if true:\n    let x = 1\nelse:\n    let x = 2\nend"
+                  , Just [ If (Name "true") [ Let "x" (NumberLiteral 1) ] (Just [ Let "x" (NumberLiteral 2) ]) ]
+                  )
+                , ( "if true: end", Just [ If (Name "true") [] Nothing ] )
+                ]
+        , describe "statement: while" <|
+            List.map (testValue P.parseProgram)
+                [ ( "let count = 0\nwhile count < 3:\n    count = count + 1\nend"
+                  , Just
+                        [ Let "count" (NumberLiteral 0)
+                        , While (Binary Lt (Name "count") (NumberLiteral 3))
+                            [ Assign (AssignTarget "count" []) (Binary Add (Name "count") (NumberLiteral 1)) ]
+                        ]
+                  )
+                ]
+        , describe "statement: return" <|
+            List.map (testValue P.parseProgram)
+                [ ( "return", Just [ Return Nothing ] )
+                , ( "return 1", Just [ Return (Just (NumberLiteral 1)) ] )
+                , ( "return -n", Just [ Return (Just (Unary Negate (Name "n"))) ] )
+                ]
+        , describe "program: statement separation" <|
+            List.map (testValue P.parseProgram)
+                [ ( "let x = 1\nlet y = 2", Just [ Let "x" (NumberLiteral 1), Let "y" (NumberLiteral 2) ] )
+                , ( "let x = 1\n\n\nlet y = 2", Just [ Let "x" (NumberLiteral 1), Let "y" (NumberLiteral 2) ] )
+                , ( "\nlet x = 1\n", Just [ Let "x" (NumberLiteral 1) ] )
+                , ( "", Just [] )
+
+                -- two statements with no newline between them must fail,
+                -- not silently run together or silently drop the second
+                , ( "let x = 1 let y = 2", Nothing )
+                , ( "Taylor.a = 1 Taylor.b = 2", Nothing )
+
+                -- a full program consisting of just a chained comparison
+                -- must fail: parseProgram requires consuming everything
+                -- (unlike parseExpr), so the unconsumed "== c" left over
+                -- by comparisonExpr's non-associativity is a hard error here.
+                , ( "a == b == c", Nothing )
+                ]
+        , describe "program: end-to-end examples from the reference manual" <|
+            List.map (testValue P.parseProgram)
+                [ ( """let abs = function(n):
+    if n < 0:
+        return -n
+    end
+    return n
+end"""
+                  , Just
+                        [ Let "abs"
+                            (FunctionLiteral [ "n" ]
+                                [ If (Binary Lt (Name "n") (NumberLiteral 0))
+                                    [ Return (Just (Unary Negate (Name "n"))) ]
+                                    Nothing
+                                , Return (Just (Name "n"))
+                                ]
+                            )
+                        ]
+                  )
+                , ( """let factorial = function(n):
+    if n == 0:
+        return 1
+    end
+    return n * factorial(n - 1)
+end"""
+                  , Just
+                        [ Let "factorial"
+                            (FunctionLiteral [ "n" ]
+                                [ If (Binary Eq (Name "n") (NumberLiteral 0))
+                                    [ Return (Just (NumberLiteral 1)) ]
+                                    Nothing
+                                , Return (Just (Binary Mul (Name "n") (Call (Name "factorial") [ Binary Sub (Name "n") (NumberLiteral 1) ])))
+                                ]
+                            )
+                        ]
+                  )
+                ]
+        ]

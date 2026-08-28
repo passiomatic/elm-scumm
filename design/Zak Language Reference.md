@@ -457,8 +457,8 @@ list-literal      ::= "[" [ expression { "," expression } ] "]"
 record-literal    ::= "{" [ record-field { "," record-field } [ "," ] ] "}"
 record-field      ::= identifier "=" expression
 
-function-literal  ::= "function" "(" [ parameters ] ")" ":" block "end"
-parameters        ::= identifier { "," identifier }
+function-literal  ::= "function" "(" [ arguments ] ")" ":" block "end"
+arguments        ::= identifier { "," identifier }
 ```
 
 `comparison-expr` encodes non-associativity directly: at most one comparison operator is allowed per expression, so `a == b == c` has no valid parse.

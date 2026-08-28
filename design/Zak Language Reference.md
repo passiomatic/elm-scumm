@@ -46,6 +46,8 @@ Both of these are valid, equivalent empty strings:
 ''
 ```
 
+These map to Elm's `String` type.
+
 ### Numbers
 
 Numbers are floating point:
@@ -65,6 +67,8 @@ There is no separate integer type — everything numeric is a `Float`. Negative 
 true
 false
 ```
+
+These map to Elm's `Bool` type.
 
 ### Nil
 
@@ -87,7 +91,7 @@ A list is written as a comma-separated sequence of expressions in square bracket
 []
 ```
 
-Lists are unrestricted — elements don't need to share a type:
+Lists are unrestricted, hence elements don't need to share a type:
 
 ```
 [1, "hello", true, nil, { x = 1 }]
@@ -100,28 +104,34 @@ A record is a set of named fields, written as a comma-separated sequence of `nam
 ```
 {
     name = "Taylor",
-    health = 1.0,
+    health = 100,
     greet = function(self):
         return "Hi, I'm " ++ self.name
     end,
 }
 ```
 
-```
-{}
-```
-
-is an empty record.
+Note that `{}` is an empty record.
 
 A field is read and written with dot syntax:
 
 ```
-Player.health
-Player.health = 99
-Player.health = Player.health - 1
+Taylor.health
+Taylor.health = 99
+Taylor.health = Taylor.health - 1
 ```
 
-Records are **mutable in place** — assigning to a field mutates the record itself rather than producing a new one. This is the JS-object/Lua-table model, not Elm's immutable-record-with-update-syntax model. A function that receives a record (see "Functions" below) can mutate it directly through whatever name it was passed under.
+Records are **mutable in place** — assigning to a field mutates the record itself rather than producing a new one. This is the JS-object/Lua-table model, not Elm's immutable-record-with-update-syntax model. 
+
+A function that receives a record (see "Functions" below) can mutate it directly through whatever name it was passed under.
+
+Dot access chains, so a field can hold another record and be reached through it:
+
+```
+Taylor.a.b.c = 99
+```
+
+There is no auto-vivification: every step of the chain must already exist. `Taylor.a` and `Taylor.a.b` each have to already be records before `c` can be read or set on the last one — a missing intermediate step is an error, not something the assignment creates on the fly. This is the same "no inventing new fields at runtime" rule that applies to a single-level field, just applied at every link in the chain rather than only the last one.
 
 ### Functions
 
@@ -188,6 +198,15 @@ A `let` binding is transient: it exists only for the current run of its enclosin
 
 A name (for a `let` binding, a function parameter, or anything else user-chosen) starts with a letter and continues with letters, digits, or underscores. It cannot be one of the reserved words: the control-flow keywords (`if`, `else`, `end`, `while`, `return`, `and`, `or`, `not`), the literals `true`/`false`/`nil`, or the name of any built-in function.
 
+For example, these are all valid identifiers:
+
+```
+Taylor
+intro_scene
+bank123
+CityClock
+```
+
 ## Operators
 
 ### Logical operators
@@ -196,6 +215,14 @@ A name (for a `let` binding, a function parameter, or anything else user-chosen)
 and     logical AND — true if both operands are true
 or      logical OR — true if either operand is true
 not     logical NOT — true if the operand is false
+```
+
+For example:
+
+```
+if Taylor.have_key and Taylor.health > 0:
+    ...
+end
 ```
 
 ### Comparison operators
@@ -211,7 +238,21 @@ not     logical NOT — true if the operand is false
 
 `==` and `/=` work across every value type. The ordering operators (`>`, `<`, `>=`, `<=`) are defined for numbers only.
 
-Equality is deliberately spelled `==`, distinct from the `=` used in assignment, so the two can never be confused for one another. Inequality is `/=` (Elm's spelling), rather than `!=`, to avoid mixing a symbol-shaped operator in among the word-based logical operators above.
+Equality is deliberately spelled `==`, distinct from the `=` used in assignment, so the two can never be confused for one another. 
+
+Inequality is `/=` (Elm's spelling), rather than `!=`, to avoid mixing a symbol-shaped operator in among the word-based logical operators above.
+
+For example:
+
+```
+if Taylor.food == 0:
+    ...
+end
+
+if Taylor.health /= 100:
+    ...
+end
+```
 
 ### Math operators
 
@@ -232,6 +273,8 @@ Negative numbers use unary `-`, e.g. `-5`, `-some_value`, `-(a + b)` — a prefi
 
 A block is a sequence of statements, each on its own line — there is no semicolon. Indentation is purely cosmetic; a block's actual boundaries are the keywords that open and close it (`:` to open, `end` to close), not whitespace.
 
+A block can be empty, e.g. `if some_condition: end` with nothing between `:` and `end` is valid.
+
 ### if
 
 ```
@@ -241,6 +284,8 @@ else:
     ...
 end
 ```
+
+`some_condition` is an expression that must evaluate to a `Bool`. If it evaluates to `true`, the first block runs; otherwise, the `else:` block runs instead.
 
 The `else:` branch is optional:
 
@@ -323,3 +368,101 @@ next()
 ```
 
 Here, the inner function returned by `make_counter` keeps its own private `count`, captured from the scope of the call that created it — each call to `make_counter()` produces an independent counter.
+
+## Appendix: Formal grammar (EBNF)
+
+This is the formal grammar for everything settled above. Notation: `::=` defines a rule, `|` separates alternatives, `[ x ]` means `x` is optional, `{ x }` means zero or more repetitions of `x`, and literal tokens are quoted.
+
+This is a first pass — a few of the choices below are transcription decisions this grammar needed in order to be unambiguous, but weren't explicitly pinned down in the prose above (called out after the grammar).
+
+### Lexical grammar
+
+```
+digit        ::= "0" | "1" | ... | "9"
+letter       ::= "a" | ... | "z" | "A" | ... | "Z"
+identifier   ::= letter { letter | digit | "_" }
+
+number       ::= digit { digit } [ "." digit { digit } ]
+
+string       ::= '"' { string-char-dq } '"'
+               | "'" { string-char-sq } "'"
+string-char-dq ::= any character except '"' or "\", or "\" followed by any character
+string-char-sq ::= any character except "'" or "\", or "\" followed by any character
+
+reserved-word ::= "let" | "if" | "else" | "end" | "while" | "return"
+                | "and" | "or" | "not" | "true" | "false" | "nil"
+                | "function" | built-in-function-name
+```
+
+An `identifier` token that matches a `reserved-word` is not a valid identifier — reserved words are excluded, not shadowed.
+
+Statements within a block are separated by a newline, which is a significant token here (unlike other whitespace, which is not). Indentation carries no grammatical meaning.
+
+### Syntactic grammar
+
+```
+program    ::= block
+
+block      ::= { statement }
+
+statement  ::= let-stmt
+             | assign-stmt
+             | if-stmt
+             | while-stmt
+             | return-stmt
+             | expr-stmt
+
+let-stmt    ::= "let" identifier "=" expression
+assign-stmt ::= assign-target "=" expression
+assign-target ::= identifier { "." identifier }
+
+if-stmt    ::= "if" expression ":" block [ "else" ":" block ] "end"
+while-stmt ::= "while" expression ":" block "end"
+return-stmt ::= "return" [ expression ]
+expr-stmt  ::= expression
+```
+
+Expression grammar follows the precedence table directly — each rule below binds tighter than the one above it:
+
+```
+expression        ::= or-expr
+
+or-expr           ::= and-expr { "or" and-expr }
+and-expr          ::= not-expr { "and" not-expr }
+not-expr          ::= "not" not-expr | comparison-expr
+
+comparison-expr   ::= additive-expr [ comparison-op additive-expr ]
+comparison-op     ::= "==" | "/=" | ">" | "<" | ">=" | "<="
+
+additive-expr     ::= multiplicative-expr { ( "+" | "-" | "++" ) multiplicative-expr }
+multiplicative-expr ::= unary-expr { ( "*" | "/" | "//" ) unary-expr }
+unary-expr        ::= "-" unary-expr | postfix-expr
+
+postfix-expr      ::= primary-expr { ( "." identifier ) | ( "(" [ arguments ] ")" ) }
+arguments         ::= expression { "," expression }
+
+primary-expr      ::= string
+                    | number
+                    | "true" | "false" | "nil"
+                    | identifier
+                    | list-literal
+                    | record-literal
+                    | function-literal
+                    | "(" expression ")"
+
+list-literal      ::= "[" [ expression { "," expression } ] "]"
+
+record-literal    ::= "{" [ record-field { "," record-field } [ "," ] ] "}"
+record-field      ::= identifier "=" expression
+
+function-literal  ::= "function" "(" [ parameters ] ")" ":" block "end"
+parameters        ::= identifier { "," identifier }
+```
+
+`comparison-expr` encodes non-associativity directly: at most one comparison operator is allowed per expression, so `a == b == c` has no valid parse.
+
+### Open points this transcription surfaces
+
+* **Trailing commas.** `record-literal` allows an optional trailing comma after the last field (matching the style already used in examples, e.g. `look_at = function(self): ... end,`); `list-literal` and `arguments` don't yet allow one. Worth deciding whether all three should agree.
+* **Comments** have no lexical rule yet — still an open item from earlier.
+* **`for`/iterator** is intentionally left out of `statement`, matching the still-open point under "Lists".

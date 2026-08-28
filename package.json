@@ -1,8 +1,10 @@
 {
   "scripts": {
-    "dev": "elm-watch hot"
+    "dev": "elm-watch hot",
+    "test": "elm-test"
   },
   "devDependencies": {
+    "elm-test": "^0.19.2-1",
     "elm-watch": "^2.0.0-beta.14"
   },
   "dependencies": {

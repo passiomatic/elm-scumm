@@ -1,0 +1,133 @@
+module Test.Zak.Lexer exposing (suite)
+
+import Expect
+import Parser as P
+import Test exposing (Test, describe, test)
+import Zak.Lexer as L
+
+
+{-| Table-driven positive/negative case runner, following the "Tiny
+Interpreters" `Test.Lib.testValue` convention: a `Just` expected value means
+the input must parse successfully to that value, `Nothing` means the input
+must fail to parse. `matches` decides equality for the parsed value (plain
+`Expect.equal` for most types, `Expect.within` for `Float`).
+-}
+testValue : (a -> a -> Expect.Expectation) -> (String -> Result e a) -> ( String, Maybe a ) -> Test
+testValue matches run ( input, expected ) =
+    test (Debug.toString input) <|
+        \_ ->
+            case ( run input, expected ) of
+                ( Ok actual, Just wanted ) ->
+                    matches wanted actual
+
+                ( Ok actual, Nothing ) ->
+                    Expect.fail ("expected a parse failure, but got: " ++ Debug.toString actual)
+
+                ( Err _, Nothing ) ->
+                    Expect.pass
+
+                ( Err err, Just wanted ) ->
+                    Expect.fail
+                        ("expected "
+                            ++ Debug.toString wanted
+                            ++ ", but parsing failed: "
+                            ++ Debug.toString err
+                        )
+
+
+floatEqual : Float -> Float -> Expect.Expectation
+floatEqual =
+    Expect.within (Expect.Absolute 0.000001)
+
+
+suite : Test
+suite =
+    describe "Zak.Lexer"
+        [ describe "number" <|
+            List.map (testValue floatEqual (P.run L.number))
+                [ ( "1", Just 1.0 )
+                , ( "1.0", Just 1.0 )
+                , ( "0.99", Just 0.99 )
+                , ( "42 ", Just 42.0 )
+                , ( "1.0abc", Just 1.0 )
+                , ( "-5", Nothing )
+                , ( ".5", Nothing )
+                , ( "1.", Nothing )
+                , ( "abc", Nothing )
+                , ( "", Nothing )
+                ]
+        , describe "string" <|
+            List.map (testValue Expect.equal (P.run L.string))
+                [ ( "\"This is a sample string\"", Just "This is a sample string" )
+                , ( "'This is also a valid string'", Just "This is also a valid string" )
+                , ( "\"\"", Just "" )
+                , ( "''", Just "" )
+                , ( "\"This is a \\\"quote\\\" inside a string\"", Just "This is a \"quote\" inside a string" )
+                , ( "'This is a \\'quote\\' inside a string'", Just "This is a 'quote' inside a string" )
+                , ( "\"This is a \\\\ inside a string\"", Just "This is a \\ inside a string" )
+                , ( "\"unterminated", Nothing )
+                , ( "\"bad escape: \\n\"", Nothing )
+                , ( "\"mismatched quotes'", Nothing )
+                , ( "no quotes at all", Nothing )
+                , ( "", Nothing )
+                ]
+        , describe "identifier" <|
+            List.map (testValue Expect.equal (P.run L.identifier))
+                [ ( "Taylor", Just "Taylor" )
+                , ( "intro_scene", Just "intro_scene" )
+                , ( "bank123", Just "bank123" )
+                , ( "CityClock", Just "CityClock" )
+                , ( "Taylor ", Just "Taylor" )
+                , ( "Taylor.health", Just "Taylor" )
+
+                -- reserved words are not valid identifiers
+                , ( "let", Nothing )
+                , ( "if", Nothing )
+                , ( "else", Nothing )
+                , ( "end", Nothing )
+                , ( "while", Nothing )
+                , ( "return", Nothing )
+                , ( "and", Nothing )
+                , ( "or", Nothing )
+                , ( "not", Nothing )
+                , ( "function", Nothing )
+
+                -- must start with a letter, not a digit or underscore
+                , ( "123abc", Nothing )
+                , ( "_private", Nothing )
+                , ( "", Nothing )
+                ]
+        , describe "keyword" <|
+            List.map (testValue Expect.equal (P.run (L.keyword "if")))
+                [ ( "if", Just () )
+                , ( "if ", Just () )
+                , ( "if true", Just () )
+
+                -- "ifx"/"iffy" are identifiers, not the "if" keyword
+                , ( "ifx", Nothing )
+                , ( "iffy", Nothing )
+                , ( "endif", Nothing )
+                , ( "", Nothing )
+                ]
+        , describe "symbol \"==\"" <|
+            List.map (testValue Expect.equal (P.run (L.symbol "==")))
+                [ ( "==", Just () )
+                , ( "== ", Just () )
+                , ( "==x", Just () )
+                , ( "=", Nothing )
+                , ( "", Nothing )
+                ]
+
+        -- `symbol` matches exactly the text given, with no "maximal munch"
+        -- of its own: `symbol "="` happily matches just the first `=` of
+        -- "==", leaving the second one unconsumed (P.run doesn't require
+        -- consuming the whole input). This is exactly why the future
+        -- Zak.Parser will need to try longer operators (like "==") before
+        -- their shorter prefixes (like "=") wherever both are possible at
+        -- a given position — `Zak.Lexer` alone doesn't resolve that.
+        , describe "symbol \"=\" against a longer operator" <|
+            List.map (testValue Expect.equal (P.run (L.symbol "=")))
+                [ ( "=", Just () )
+                , ( "==", Just () )
+                ]
+        ]

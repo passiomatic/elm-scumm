@@ -3,7 +3,7 @@ module Test.Zak.Interpreter exposing (suite)
 import Dict exposing (Dict)
 import Expect
 import Test exposing (Test, describe, test)
-import Zak.Interpreter as I exposing (Value(..))
+import Zak.Interpreter as I exposing (Error(..), RuntimeError(..), Value(..))
 
 
 {-| Table-driven positive/negative case runner (same convention as the
@@ -60,6 +60,17 @@ suite =
                 , ( "1 + \"a\"", Nothing )
                 , ( "\"a\" ++ 1", Nothing )
                 , ( "-\"a\"", Nothing )
+                ]
+        , describe "runExpr: division by zero" <|
+            List.map (testValue (I.runExpr noNatives))
+                [ ( "1 / 0", Nothing )
+                , ( "1 // 0", Nothing )
+                , ( "0 / 0", Nothing )
+                , ( "1 / 2", Just (VNumber 0.5) )
+
+                -- a runtime error, not a silent NaN/Infinity that would
+                -- otherwise make equality behave surprisingly
+                , ( "(1 / 0) == (1 / 0)", Nothing )
                 ]
         , describe "runExpr: comparisons" <|
             List.map (testValue (I.runExpr noNatives))
@@ -256,5 +267,56 @@ return counter_a()"""
                     in
                     I.run natives "return true"
                         |> Expect.equal (Ok (VBool True))
+            ]
+        , describe "exact RuntimeError returned (not just \"some\" failure)" <|
+            -- `testValue`'s Just/Nothing convention above only proves an
+            -- input fails, not that it fails for the *specific* reason
+            -- intended — a bug that swapped in the wrong RuntimeError
+            -- variant (or even a SyntaxError) would still pass those. These
+            -- pin down the exact error for each RuntimeError case.
+            [ test "undefined name" <|
+                \_ ->
+                    I.runExpr noNatives "undefined_name"
+                        |> Expect.equal (Err (RuntimeError (UndefinedName "undefined_name")))
+            , test "redeclaring a name in the same scope" <|
+                \_ ->
+                    I.run noNatives "let x = 1\nlet x = 2"
+                        |> Expect.equal (Err (RuntimeError (AlreadyDefined "x")))
+            , test "assigning to an undeclared name" <|
+                \_ ->
+                    I.run noNatives "x = 1"
+                        |> Expect.equal (Err (RuntimeError (UndefinedName "x")))
+            , test "reading a field that doesn't exist" <|
+                \_ ->
+                    I.runExpr noNatives "{ x = 1 }.y"
+                        |> Expect.equal (Err (RuntimeError (UndefinedField "y")))
+            , test "inventing a new field via assignment" <|
+                \_ ->
+                    I.run noNatives "let r = { x = 1 }\nr.y = 2"
+                        |> Expect.equal (Err (RuntimeError (UndefinedField "y")))
+            , test "field access on a non-record" <|
+                \_ ->
+                    I.runExpr noNatives "(1).x"
+                        |> Expect.equal (Err (RuntimeError (NotARecord (VNumber 1) "x")))
+            , test "calling a non-function" <|
+                \_ ->
+                    I.runExpr noNatives "(1)(2)"
+                        |> Expect.equal (Err (RuntimeError (NotAFunction (VNumber 1))))
+            , test "wrong argument count" <|
+                \_ ->
+                    I.runExpr noNatives "function(a, b): return a end(1)"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            , test "type error: adding a string to a number" <|
+                \_ ->
+                    I.runExpr noNatives "1 + \"a\""
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "a" })))
+            , test "division by zero" <|
+                \_ ->
+                    I.runExpr noNatives "1 / 0"
+                        |> Expect.equal (Err (RuntimeError (DivisionByZero "1 / 0 is undefined")))
+            , test "floor-division by zero" <|
+                \_ ->
+                    I.runExpr noNatives "1 // 0"
+                        |> Expect.equal (Err (RuntimeError (DivisionByZero "1 // 0 is undefined")))
             ]
         ]

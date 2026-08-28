@@ -48,6 +48,7 @@ type RuntimeError
     | NotAFunction Value
     | WrongArgCount { expected : Int, got : Int }
     | TypeError { expected : String, got : Value }
+    | DivisionByZero String
 
 
 type Error
@@ -520,10 +521,10 @@ evalBinary op left right =
             numberOp (*) left right
 
         Div ->
-            numberOp (/) left right
+            checkedDivide "/" (/) left right
 
         FloorDiv ->
-            numberOp (\a b -> toFloat (floor (a / b))) left right
+            checkedDivide "//" (\a b -> toFloat (floor (a / b))) left right
 
         Concat ->
             stringOp (++) left right
@@ -558,6 +559,32 @@ numberOp f left right =
     case ( left, right ) of
         ( VNumber a, VNumber b ) ->
             Ok (VNumber (f a b))
+
+        ( VNumber _, _ ) ->
+            Err (TypeError { expected = "Number", got = right })
+
+        _ ->
+            Err (TypeError { expected = "Number", got = left })
+
+
+{-| Like `numberOp`, but for `/` and `//` specifically: a zero divisor is a
+`DivisionByZero` runtime error rather than silently producing `Infinity` or
+`NaN` — which matters beyond just this operator, since `NaN` famously isn't
+even equal to itself (`NaN == NaN` is `False`, per IEEE 754), which would
+otherwise make `valuesEqual` behave surprisingly for any number derived from
+a division by zero. Note this can't be written as a `0` pattern match — Elm
+doesn't allow pattern-matching a `Float` literal — so it's an explicit `==`
+check instead.
+-}
+checkedDivide : String -> (Float -> Float -> Float) -> Value -> Value -> Result RuntimeError Value
+checkedDivide operator f left right =
+    case ( left, right ) of
+        ( VNumber a, VNumber b ) ->
+            if b == 0 then
+                Err (DivisionByZero (String.fromFloat a ++ " " ++ operator ++ " 0 is undefined"))
+
+            else
+                Ok (VNumber (f a b))
 
         ( VNumber _, _ ) ->
             Err (TypeError { expected = "Number", got = right })

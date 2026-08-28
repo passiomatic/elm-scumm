@@ -6,7 +6,7 @@ The scripting language will be parsed at startup (so we can easily store the sou
 
 # An attemot to come up with a usable syntax
 
-The sections below attempt to capture a high-level overview of the language below. It is your duty to formalise into an usable form, report any ambiguity, and discuss with me trhe fixes. 
+The sections below attempt to capture a high-level overview of the language below. It is your duty to formalise into an usable form, report any ambiguity, and discuss with me the fixes. 
 
 ## Game logic types 
 
@@ -108,13 +108,20 @@ The function adds the actor named after its first argument into the game.
 
 Decided: `define_actor` (and freely inventing record fields for it) is only valid in a world/actor-definition context — the same place the initial roster of actors and their starting fields gets declared, akin to the "init savegame" described in `design/Overview.md`. It is not callable from a runtime verb script; there, the existing rule still holds — a script cannot invent a new slot name on an already-defined actor, it can only read/update slots that were already declared when the actor was defined.
 
-### Symbols
+Now suppose you want to check some value for the Taylor record in a game script. You can access its record fields like this: 
 
-Finally we can have "symbols". 
+```
+Taylor.some_name
+```
 
-Decided: a symbol is a literal of some small, closed Elm union type — `Bool` (`true`/`false`) is just the first instance of this general pattern, not a special case. Any other small enum-like Elm type can contribute its own literal keywords the same way, lowercased from its Elm constructor name (`True` → `true`, `False` → `false`). Concrete example: `src/Direction.elm`'s `Direction = North | East | South | West` gives us the symbols `north`, `east`, `south`, `west`, e.g. `Actor123.direction = north`. The symbol vocabulary is open-ended — more union types can be exposed to the language later the same way — but it is always finite and always backed by an existing Elm type, never freeform.
+And update a field value like this:
 
-All built-in symbols join the same reserved-word list as keywords and built-in function names (see "Naming actors" below): together, built-in functions and built-in symbols form one fixed, closed vocabulary that's off-limits for actor/object/scene names, kept separate from that open, author-chosen namespace.
+```
+Taylor.some_name = 99 
+Taylor.some_name = Taylor.some_name + 1  
+```
+
+The runtime will take care to do all the look-ups needed to evaluate any slot and bail-out and log an error if something fails. 
 
 
 ## Statements vs expressions
@@ -132,7 +139,7 @@ Decided: the language has an explicit split between statements and expressions.
 
 **Expressions** evaluate to a value, and are the only thing valid wherever a value is required: assignment right-hand sides, `if`/`while` conditions, and operands of `==`/`/=`/`>`/`<`/`>=`/`<=`:
 
-* literals (`String`, `Float`, `Bool`, symbols)
+* literals (`String`, `Float`, `Bool`)
 * a slot read, e.g. `Taylor.some_slot`
 * a function call, e.g. `walk_to(Taylor, 100, 200)` — see "Built-in functions" below; a function can return a value, so a call is an expression, not a statement, even though it may also appear standalone as a statement line
 * a record literal, e.g. `{ health = 1.0, description = "..." }` — see "Records" above
@@ -142,6 +149,23 @@ Decided: the language has an explicit split between statements and expressions.
 A pure statement (`if`, `while`, assignment) can never appear where an expression is required — e.g. you cannot write `Taylor.some_slot = (if expr: 1 end)`. This is deliberate: it keeps the `==` vs `=` mistake a guaranteed error (assignment has no value to leak into a comparison), and it keeps a one-armed `if` (no `else`) from silently producing a `None`-ish value when its condition is false.
 
 Clarification: `Actor.verbs`/`Scene`'s maps player-facing verbs (look, use, talk-to, pick-up, ...) to authored `Script`s, dispatched when the *player* invokes a verb on that actor/object from the game's verb UI — never by name from inside another script's call/access syntax. There is no naming collision between the two: a function call always uses `name(args...)` and a slot access always uses `Actor.slot_name` — the parens vs. dot distinction disambiguates the two forms syntactically, without needing any load-time lookup. `verbs` never enters into resolving this syntax at all.
+
+## Scoping
+
+Decided: every block introduces its own scope — an `if`/`else` branch, a `while` body, a function body, and the top-level script itself are each their own scope, chained to the scope enclosing them. A `let` binding is only visible from its declaration point to the end of the block it's declared in; once that block ends (`end`), the binding is gone. Inner scopes can shadow an outer `let` of the same name for their own duration.
+
+One subtlety this implies: a `let` written *inside* a `while` body is freshly re-created every iteration. An accumulator meant to persist across iterations must be declared with `let` *before* the loop, then only updated with `=` inside it:
+
+```
+let count = 0
+while some_condition:
+    count = count + 1
+end
+```
+
+Because functions are first-class values (e.g. stored as a record field like `talk_to`, called later from somewhere else), a function literal captures the scope active where it was *written* (lexical closure) — not the scope of wherever it's eventually called from.
+
+A `let` local is purely transient: it only lives for the duration of one execution of its enclosing block/function, and never persists across separate script runs. This is what distinguishes it from a slot, which persists on the actor across separate verb invocations and across save/load — `let` is scratch space within one run, slots are the only thing carrying state between runs.
 
 ## Actor and object access
 
@@ -163,7 +187,7 @@ intro_scene
 bank123
 CityClock
 
-Decided: a name cannot match a reserved word — this includes control-flow keywords (`if`, `else`, `end`, `while`, `and`, `or`, `not`), any built-in symbol (`true`, `false`, `north`, `east`, `south`, `west`, ... — see "Game logic types" above), and any built-in function name (see "Built-in functions" below). Only the structural keywords and operators are special-cased at the tokenizer level, since they're part of the grammar itself; everything else — built-in symbols, built-in function names, and author-defined entity names — parses uniformly as a plain identifier. Resolving what an identifier actually refers to, and catching a collision (e.g. an actor named `north` or `walk_to`), happens later as a semantic/load-time check — the same mechanism already used for slots — when the game's definitions are loaded, not at parse time.
+Decided: a name cannot match a reserved word — this includes control-flow keywords (`if`, `else`, `end`, `while`, `and`, `or`, `not`), the boolean literals (`true`, `false`), and any built-in function name (see "Built-in functions" below). Only the structural keywords and operators are special-cased at the tokenizer level, since they're part of the grammar itself; everything else — boolean literals, built-in function names, and author-defined entity names — parses uniformly as a plain identifier. Resolving what an identifier actually refers to, and catching a collision (e.g. an actor named `true` or `walk_to`), happens later as a semantic/load-time check — the same mechanism already used for slots — when the game's definitions are loaded, not at parse time.
 
 ## Built-in functions
 
@@ -241,7 +265,7 @@ Other common comparisons operators are:
 
 Decided: inequality is `/=` (not `!=`), matching Elm's own convention — this also avoids mixing a symbol operator (`!`) with the word-based logical operators below.
 
-Decided: `==` and `/=` work across all value types (String, Float, Bool, Symbol, ActorRef, ...). Ordering operators (`>`, `<`, `>=`, `<=`) are `Float`-only for now.
+Decided: `==` and `/=` work across all value types (String, Float, Bool, ActorRef, Record, Function, ...). Ordering operators (`>`, `<`, `>=`, `<=`) are `Float`-only for now.
 
 ## Logical operators
 
@@ -305,57 +329,6 @@ end
 This will loop while the `expr` is evalualed to `true`, otherwise it will exit and proceed to the next script line.
 
 Again, the `:` character to open a new expr-block.
-
-## Using slots: or where to store object "variables"
-
-This is a draft for how I think we should manage any variables in the scripts. Where for variables I mean any value that needs to changed in response to a game logic event and carried along to ensure the story/puzzle proceeds. 
-
-```
-type alias Actor = {
-    id : ActorId
-    , name : String
-    , position : Vec2
-    , zOrder : Float
-    , pivot : Vec2
-    , allowsScaling : Bool
-    , direction : Direction
-    , description : String
-    ...other relevant fields...
-
-    , slots: Dict String Slot -- Group tags, stats, and links 
-    , verbs: Dict String Script
-}
-
-type alias Scene =
-    { id : SceneId
-    , name: String
-    , width : Float
-    , height : Float
-    , scaling : Scale
-    , enter : Script
-    , exit : Script
-    ...other relevant fields...
-
-    , slots: Dict String Slot -- Group tags, stats, and links like in actors 
-    }
-```
-
-Slots persists between games sessions an can be mutated across verb execution, so they effectvely carry any game state change. 
-
-You can access actor slots like this: 
-
-```
-Taylor.some_slot
-```
-
-And update a slot value like this:
-
-```
-Taylor.some_slot = 99 
-Taylor.some_slot = Taylor.some_slot + 1  
-```
-
-The runtime will take care to do all the look-ups needed to evaluate any slot and bail-out and log an error if something fails. 
 
 ## Verbs
 

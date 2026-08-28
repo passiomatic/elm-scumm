@@ -10,6 +10,8 @@ The sections below attempt to capture a high-level overview of the language belo
 
 ## Game logic types 
 
+### Strings
+
 We have strings, both with single and double quotes:
 
 ```
@@ -36,6 +38,8 @@ The values above map to the `String` Elm type. For completeness these are both v
 ''
 ```
 
+### Numbers 
+
 We have numbers in the game, more precisely floating point numbers:
 
 ```
@@ -47,6 +51,8 @@ We have numbers in the game, more precisely floating point numbers:
 
 The values above will map to the `Float` Elm type.
 
+### Booleans 
+
 Then we can have booleans: 
 
 ```
@@ -55,6 +61,54 @@ false
 ```
 
 The values above will map the `Bool` Elm type.
+
+### Functions 
+
+User can define custom functions, which are values too, with zero or more arguments like this:
+
+```
+function(arg1, arg2, ...):
+    expr-block
+end
+```
+
+Functions are by default anonymous but you can assign them to a label via a `let` statement. See below.
+
+Decided: a function bound via `let name = function(...): ... end` can reference its own name inside its own body, so direct recursion works out of the box.
+
+### Records
+
+A record can be expressed using a pair of curly parens `{` and `}` and a list of its fields separated by commas:  
+
+```
+{
+    health = 1.0,
+    description = "agent Taylor Smith",
+    talk_to = function(self):
+        say_line(self, "Don't bother me with your stupid chit-chat")
+    end,
+    look_at = function(self):
+        say_line(Ray, "Yep, it's " ++ self.description ++ ".")
+    end,
+}
+```
+An empty record can be expressed by `{}`.
+
+Decided: records are mutable in place, matching how actor slots already behave (`Taylor.some_slot = 99` mutates directly, it doesn't rebind a new actor) — this is the JS-object/Lua-table model rather than Elm's immutable-with-update-syntax model. So inside `talk_to = function(self): ... end`, a body like `self.health = self.health - 1` mutates the caller's own record directly.
+
+Later we can define an actor this way using the `define_actor` built-in function: 
+
+```
+define_actor("Taylor", { 
+    ...fields go here...
+})
+```
+
+The function adds the actor named after its first argument into the game. 
+
+Decided: `define_actor` (and freely inventing record fields for it) is only valid in a world/actor-definition context — the same place the initial roster of actors and their starting fields gets declared, akin to the "init savegame" described in `design/Overview.md`. It is not callable from a runtime verb script; there, the existing rule still holds — a script cannot invent a new slot name on an already-defined actor, it can only read/update slots that were already declared when the actor was defined.
+
+### Symbols
 
 Finally we can have "symbols". 
 
@@ -69,6 +123,7 @@ Decided: the language has an explicit split between statements and expressions.
 
 **Statements** don't themselves evaluate to a value that's required to go anywhere; they only affect control flow, mutate state, or are run for their side effect:
 
+* `let variable_name = expr`
 * `if expr: block (else: block)? end`
 * `while expr: block end`
 * an assignment, e.g. `Taylor.some_slot = 99`
@@ -80,7 +135,9 @@ Decided: the language has an explicit split between statements and expressions.
 * literals (`String`, `Float`, `Bool`, symbols)
 * a slot read, e.g. `Taylor.some_slot`
 * a function call, e.g. `walk_to(Taylor, 100, 200)` — see "Built-in functions" below; a function can return a value, so a call is an expression, not a statement, even though it may also appear standalone as a statement line
-* a comparison or (future) arithmetic expression
+* a record literal, e.g. `{ health = 1.0, description = "..." }` — see "Records" above
+* a function literal, e.g. `function(self): ... end` — see "Functions" above
+* a comparison or arithmetic expression
 
 A pure statement (`if`, `while`, assignment) can never appear where an expression is required — e.g. you cannot write `Taylor.some_slot = (if expr: 1 end)`. This is deliberate: it keeps the `==` vs `=` mistake a guaranteed error (assignment has no value to leak into a comparison), and it keeps a one-armed `if` (no `else`) from silently producing a `None`-ish value when its condition is false.
 
@@ -138,7 +195,7 @@ As a final example, a function call with no arguments looks like this:
 wait_for_message()
 ```
 
-All the needed functions will roughly map to the SCUMM-8 "functions" listed here:  https://github.com/Liquidream/scumm-8/wiki/SCUMM-8-API%3A-Functions . I image there will be a unified namespace for all the functions in the game: a few built-in and user defined. Some syntax to define a new user function needs to be defined.
+All the needed functions will roughly map to the SCUMM-8 "functions" listed here:  https://github.com/Liquidream/scumm-8/wiki/SCUMM-8-API%3A-Functions . I image there will be a unified namespace for all the functions in the game: a few built-in and user defined. See "Functions" above for the syntax to define a new user function.
 
 A function _can_ return a value, so it is not a statement. 
 
@@ -206,6 +263,7 @@ No great surprises here:
 *   Multiplication:	returns the product of the values, es: a*b is 14
 /   Float division: performs division operation and returns a float quotient, es: a / b is 3.5
 //  Floor division: performs division operation and returns a float quotient, rounded with "floor" logic 
+++  String concatenation, es: "a" ++ "b" is "ab"
 ```
 
 Decided: negative numbers use a unary `-` prefix operator (e.g. `-5`, `-Taylor.some_slot`, `-(a + b)`), distinct from binary subtraction, rather than folding the sign into the number literal itself. This is the standard approach and generalises to any expression, not just literals. It binds tighter than `*`/`/`, so `-5 - 3` parses as `(-5) - 3`. Because function calls use explicit `name(arg1, arg2, ...)` with parens and commas (not whitespace-based juxtaposition like Elm), a negative argument such as `walk_to(Taylor, -50, 200)` stays unambiguous regardless of spacing — unlike Elm itself, where `f -1` is a compile error and must be written `f (-1)`.
@@ -220,8 +278,8 @@ Decided: precedence and associativity across all operators, low to high (referen
 | 2 | `and` | left |
 | 3 | `not` (unary) | — |
 | 4 | `==` `/=` `>` `<` `>=` `<=` | **non-associative** |
-| 5 | `+` `-` (binary) | left |
-| 6 | `*` `/` | left |
+| 5 | `+` `-` `++` (binary) | left |
+| 6 | `*` `/` `//` | left |
 | 7 (tightest) | unary `-` (negation) | — |
 
 Comparisons are deliberately non-associative rather than chaining Python-style — `a == b == c` is a parse error, not `a == b and b == c`. This matches Elm's own comparison operators and avoids the ambiguity of whether chaining means "AND together" or "evaluate left-to-right against the previous result."

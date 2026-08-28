@@ -468,3 +468,4 @@ parameters        ::= identifier { "," identifier }
 * **Trailing commas.** `record-literal` allows an optional trailing comma after the last field (matching the style already used in examples, e.g. `look_at = function(self): ... end,`); `list-literal` and `arguments` don't yet allow one. Worth deciding whether all three should agree.
 * **Comments** have no lexical rule yet — still an open item from earlier.
 * **`for`/iterator** is intentionally left out of `statement`, matching the still-open point under "Lists".
+* Open point, not yet decided: a `const` binding form, as a read-only complement to `let`. Among other things, this could eventually be used to protect `true`/`false`/`nil`/built-ins from accidental shadowing, if that turns out to matter in practice.

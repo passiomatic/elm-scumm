@@ -247,6 +247,8 @@ Equality is deliberately spelled `==`, distinct from the `=` used in assignment,
 
 Inequality is `/=` (Elm's spelling), rather than `!=`, to avoid mixing a symbol-shaped operator in among the word-based logical operators above.
 
+Records compare by identity, not by contents: two separately-created records with identical fields are *not* `==` to one another — only a record compared against itself (reached through two different names, say) is. This follows from records being mutable objects rather than values (see "Records" above) — "are these the same object" is the meaningful question for those, the same way `===` works on objects in JS. Two function values are never `==` to one another either, not even a function compared to itself — Zak doesn't give functions a comparable identity the way records have one.
+
 For example:
 
 ```
@@ -271,6 +273,8 @@ end
 ```
 
 Negative numbers use unary `-`, e.g. `-5`, `-some_value`, `-(a + b)` — a prefix operator that applies to any expression, not a sign folded into number literals. This is what lets `walk_to(Player, -50, 200)` stay unambiguous regardless of spacing, unlike languages (Elm among them) where a negative literal argument to a function call needs its own parentheses.
+
+Dividing by zero (with `/` or `//`) is a runtime error, not a silent `Infinity`/`NaN` — among other things, this keeps `==` predictable, since `NaN` famously isn't even equal to itself under IEEE 754.
 
 ## Control flow
 

@@ -8,7 +8,7 @@ A SCUMM game is essentially a series of scenes, filled with actors which manipul
 
 The difference between actors and objects is somewhat arbitrary. Broadbly speaking actors needs to move around by walking/flying/etc. and one or more of them can be controlled by player - or "impersonated" by him. Typically actors can exchange objects between them, pickup objects found in a scene, and use objects with other objects. 
 
-Then come the verbs, which is a staple of those old point & click adventure games. A verb describe _what_ the player wants to do with a given object and actor in the current room: pick-up this, talk to that, etc. Objects and actors can respond to a given verb but not to another: this information is embedded in the object or actor themself via the mentioned script. A high-level description of the scripting language, called **Zak** (after Zak McKracken), can be found in "design/Script Examples.md" file, with a full reference manual in "design/Language Reference.md".
+Then come the verbs, which is a staple of those old point & click adventure games. A verb describe _what_ the player wants to do with a given object and actor in the current room: pick-up this, talk to that, etc. Objects and actors can respond to a given verb but not to another: this information is embedded in the object or actor themself via the mentioned script. The scripting language, called **Zak** (after Zak McKracken), has a full reference manual at `design/Zak Language Reference.md`; see "On scripting: verbs, actors, and built-in functions" below for how Zak plugs into the game engine specifically (as opposed to the language itself, which the reference manual covers).
 
 So visually, I imagine the top part of the screen filled by the current scene, the lower part holding the verb list and the current actor inventory (more about the inventory below).
 
@@ -30,7 +30,7 @@ I have several open points about the architecture above that I haven't figured o
 * Do we really need to differentiate between actors and objects with a distinct Elm type? 
 * There are a lot of grey areas when it comes to scripting: how much of the game can be scripted? Which UI game elements can be maniupaled via script? I can imagine that each actor, object and camera can be influenced by a single script. This can be detailed later.
 * We need a clever way to encode scene pathfinding and describe scene "walkable" areas. Please ask me for great Elm packages to deal with this. 
-* How do we handle dialog trees? Talking to an actor/NPC often needs a branching conversation (pick a reply among several options, options that can appear/disappear based on game state, lead to sub-branches, etc.) rather than a single scripted line. Need to figure out how this fits the scripting language (a dedicated construct? just verbs + slots?) and the UI (how are reply choices presented to the player).
+* How do we handle dialog trees? Talking to an actor/NPC often needs a branching conversation (pick a reply among several options, options that can appear/disappear based on game state, lead to sub-branches, etc.) rather than a single scripted line. Need to figure out how this fits the scripting language and the UI (how are reply choices presented to the player).
 
 ## Current status
 
@@ -59,6 +59,21 @@ Deep-dive into the SCUMM-8 wiki on how doors work and how two rooms get linked t
   * `come_out_door(from_door, to_door, fade_effect)` — the door-specific helper: checks `from_door` is open, calls `change_room` under the hood, and places the (selected) actor at `to_door`'s own position/facing in the destination room — i.e. the entry point is derived from the destination door object itself, not a separate spawn marker.
 * Full pattern: two paired door objects (one per room), each with `class_door` + `target_door` pointing at its counterpart; the door's "open"/"walkto" verb calls `come_out_door(thisDoor, thisDoor.target_door, fadeEffect)`.
 * This maps cleanly onto our code: `Engine.Room` already has `enter`/`exit` script hooks matching SCUMM-8's room `enter()`/`exit()`. A door-as-entity would need a `targetDoor` reference to its paired door, whichever way the Actor/Object type-unification open point lands.
+
+# On scripting: verbs, actors, and built-in functions
+
+These are decisions about how Zak (the scripting language — see `design/Zak Language Reference.md` for the language itself) plugs into the game engine specifically. They're deliberately out of scope for the language reference manual, which only covers the language proper, not game-specific integration.
+
+* **A player-facing verb (look, use, talk-to, pick-up, ...) is just a function-valued field on the actor/object's own record** — there is no separate "verb script" form. When the player invokes a verb, the engine calls that field as a function, passing the actor's own record in as `self`. `self` plays the role SCUMM-8's implicit `me` would have played, but explicit rather than magic. This resolves the original Actor/ActorDef open point above: an actor is just a record, full stop — its "verbs" and its "slots" are both just fields, some of which happen to hold functions.
+* **`define_actor(name, record)`** is the built-in function that adds a new actor to the game, e.g. `define_actor("Taylor", { health = 100, talk_to = function(self): ... end })`. It (and freely inventing record fields for it) is only valid in a world/actor-definition context — the same place the initial roster of actors and their starting fields gets declared, akin to the "init savegame" mentioned above. It is not callable from a runtime verb script; there, a script cannot invent a new field name on an already-defined actor, it can only read/update fields that were already declared when the actor was defined.
+* **Built-in functions perform actions on actors/objects and change global game state** (scene, camera, ...), e.g.:
+  ```
+  walk_to(Taylor, 100, 200)      -- walk actor Taylor to the given x/y (top-left origin)
+  say_line(Taylor, "...")        -- Taylor talks, animating its mouth
+  camera_follow(Taylor)          -- camera follows Taylor's movements
+  wait_for_message()             -- a zero-argument call, for symmetry
+  ```
+  These will roughly map to the SCUMM-8 "functions" listed at https://github.com/Liquidream/scumm-8/wiki/SCUMM-8-API%3A-Functions — built-in and user-defined functions share one namespace. This catalog is still to be designed in full once the engine integration actually happens; the examples above are illustrative, not final.
 
 
 

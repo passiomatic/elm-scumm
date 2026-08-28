@@ -205,6 +205,7 @@ No great surprises here:
 -   Subtraction: returns the difference of the values, es: a-b is 5
 *   Multiplication:	returns the product of the values, es: a*b is 14
 /   Float division: performs division operation and returns a float quotient, es: a / b is 3.5
+//  Floor division: performs division operation and returns a float quotient, rounded with "floor" logic 
 ```
 
 Decided: negative numbers use a unary `-` prefix operator (e.g. `-5`, `-Taylor.some_slot`, `-(a + b)`), distinct from binary subtraction, rather than folding the sign into the number literal itself. This is the standard approach and generalises to any expression, not just literals. It binds tighter than `*`/`/`, so `-5 - 3` parses as `(-5) - 3`. Because function calls use explicit `name(arg1, arg2, ...)` with parens and commas (not whitespace-based juxtaposition like Elm), a negative argument such as `walk_to(Taylor, -50, 200)` stays unambiguous regardless of spacing — unlike Elm itself, where `f -1` is a compile error and must be written `f (-1)`.

@@ -1,0 +1,260 @@
+module Test.Zak.Interpreter exposing (suite)
+
+import Dict exposing (Dict)
+import Expect
+import Test exposing (Test, describe, test)
+import Zak.Interpreter as I exposing (Value(..))
+
+
+{-| Table-driven positive/negative case runner (same convention as the
+Lexer/Parser test suites): a `Just` expected value means the input must run
+successfully to that value, `Nothing` means it must fail (either a syntax
+error or a runtime error — this suite doesn't distinguish which, since each
+case's comment/grouping already makes that clear).
+-}
+testValue : (String -> Result e Value) -> ( String, Maybe Value ) -> Test
+testValue run ( input, expected ) =
+    test (Debug.toString input) <|
+        \_ ->
+            case ( run input, expected ) of
+                ( Ok actual, Just wanted ) ->
+                    Expect.equal wanted actual
+
+                ( Ok actual, Nothing ) ->
+                    Expect.fail ("expected a failure, but got: " ++ Debug.toString actual)
+
+                ( Err _, Nothing ) ->
+                    Expect.pass
+
+                ( Err err, Just wanted ) ->
+                    Expect.fail ("expected " ++ Debug.toString wanted ++ ", but failed: " ++ Debug.toString err)
+
+
+noNatives : Dict String Value
+noNatives =
+    Dict.empty
+
+
+suite : Test
+suite =
+    describe "Zak.Interpreter"
+        [ describe "runExpr: literals" <|
+            List.map (testValue (I.runExpr noNatives))
+                [ ( "1", Just (VNumber 1) )
+                , ( "\"hi\"", Just (VString "hi") )
+                , ( "true", Just (VBool True) )
+                , ( "false", Just (VBool False) )
+                , ( "nil", Just VNil )
+                , ( "[1, 2, 3]", Just (VList [ VNumber 1, VNumber 2, VNumber 3 ]) )
+                , ( "undefined_name", Nothing )
+                ]
+        , describe "runExpr: arithmetic" <|
+            List.map (testValue (I.runExpr noNatives))
+                [ ( "1 + 2", Just (VNumber 3) )
+                , ( "2 * 3 + 1", Just (VNumber 7) )
+                , ( "1 - 2", Just (VNumber -1) )
+                , ( "7 / 2", Just (VNumber 3.5) )
+                , ( "7 // 2", Just (VNumber 3) )
+                , ( "-5", Just (VNumber -5) )
+                , ( "\"a\" ++ \"b\"", Just (VString "ab") )
+                , ( "1 + \"a\"", Nothing )
+                , ( "\"a\" ++ 1", Nothing )
+                , ( "-\"a\"", Nothing )
+                ]
+        , describe "runExpr: comparisons" <|
+            List.map (testValue (I.runExpr noNatives))
+                [ ( "1 == 1", Just (VBool True) )
+                , ( "1 == 1.0", Just (VBool True) )
+                , ( "1 == \"1\"", Just (VBool False) )
+                , ( "1 /= 2", Just (VBool True) )
+                , ( "\"a\" == \"a\"", Just (VBool True) )
+                , ( "nil == nil", Just (VBool True) )
+                , ( "1 < 2", Just (VBool True) )
+                , ( "2 <= 2", Just (VBool True) )
+                , ( "\"a\" < \"b\"", Nothing )
+                ]
+        , describe "runExpr: logical operators short-circuit" <|
+            List.map (testValue (I.runExpr noNatives))
+                [ ( "true and true", Just (VBool True) )
+                , ( "true and false", Just (VBool False) )
+                , ( "false and true", Just (VBool False) )
+                , ( "true or false", Just (VBool True) )
+                , ( "false or false", Just (VBool False) )
+                , ( "not true", Just (VBool False) )
+
+                -- short-circuit: the right side is never evaluated, so an
+                -- undefined name there doesn't cause a failure
+                , ( "false and undefined_name", Just (VBool False) )
+                , ( "true or undefined_name", Just (VBool True) )
+
+                -- but when the left side doesn't decide it, the right side
+                -- both runs AND is required
+                , ( "true and undefined_name", Nothing )
+                , ( "false or undefined_name", Nothing )
+                , ( "1 and true", Nothing )
+                ]
+        , describe "runExpr: records" <|
+            List.map (testValue (I.runExpr noNatives))
+                [ ( "{ x = 1 }.x", Just (VNumber 1) )
+                , ( "{ x = 1, y = 2 }.y", Just (VNumber 2) )
+                , ( "{ x = { y = 5 } }.x.y", Just (VNumber 5) )
+                , ( "{}.x", Nothing )
+                , ( "1.x", Nothing )
+                ]
+        , describe "runExpr: function calls" <|
+            List.map (testValue (I.runExpr noNatives))
+                [ ( "function(a, b): return a + b end(1, 2)", Just (VNumber 3) )
+                , ( "function(): return 1 end()", Just (VNumber 1) )
+
+                -- no explicit return -> nil
+                , ( "function(): let x = 1 end()", Just VNil )
+
+                -- wrong arity
+                , ( "function(a, b): return a + b end(1)", Nothing )
+
+                -- calling a non-function
+                , ( "(1)(2)", Nothing )
+                ]
+        , describe "run: records mutate in place" <|
+            List.map (testValue (I.run noNatives))
+                [ ( """let r = { health = 100 }
+r.health = r.health - 1
+return r.health"""
+                  , Just (VNumber 99)
+                  )
+                , ( """let r = { health = 100 }
+let f = function(rec):
+    rec.health = rec.health - 1
+end
+f(r)
+return r.health"""
+                  , Just (VNumber 99)
+                  )
+
+                -- can't invent a new field on an already-defined record
+                , ( """let r = { x = 1 }
+r.y = 2"""
+                  , Nothing
+                  )
+
+                -- no auto-vivification: every step of a field chain must
+                -- already exist and already be a record
+                , ( """let r = { a = 1 }
+r.a.b = 2"""
+                  , Nothing
+                  )
+                ]
+        , describe "run: let/assignment/scoping" <|
+            List.map (testValue (I.run noNatives))
+                [ ( "let x = 1\nreturn x", Just (VNumber 1) )
+                , ( "let x = 1\nx = 2\nreturn x", Just (VNumber 2) )
+
+                -- reassigning an undeclared name is an error
+                , ( "x = 1", Nothing )
+
+                -- redeclaring in the same scope is an error
+                , ( "let x = 1\nlet x = 2", Nothing )
+
+                -- shadowing in a nested scope is fine, and doesn't leak
+                -- back out once that block ends
+                , ( """let x = 1
+if true:
+    let x = 2
+end
+return x"""
+                  , Just (VNumber 1)
+                  )
+
+                -- the while-loop accumulator pattern from the reference
+                -- manual: declared before the loop, updated (not
+                -- redeclared) inside it
+                , ( """let count = 0
+while count < 5:
+    count = count + 1
+end
+return count"""
+                  , Just (VNumber 5)
+                  )
+                ]
+        , describe "run: functions, recursion, and closures" <|
+            List.map (testValue (I.run noNatives))
+                [ ( """let factorial = function(n):
+    if n == 0:
+        return 1
+    end
+    return n * factorial(n - 1)
+end
+return factorial(5)"""
+                  , Just (VNumber 120)
+                  )
+                , ( """let abs = function(n):
+    if n < 0:
+        return -n
+    end
+    return n
+end
+return abs(-7)"""
+                  , Just (VNumber 7)
+                  )
+
+                -- the counter-closure example: each call to make_counter
+                -- produces an independent, privately-mutated counter
+                , ( """let make_counter = function():
+    let count = 0
+    return function():
+        count = count + 1
+        return count
+    end
+end
+let next = make_counter()
+next()
+next()
+return next()"""
+                  , Just (VNumber 3)
+                  )
+                , ( """let make_counter = function():
+    let count = 0
+    return function():
+        count = count + 1
+        return count
+    end
+end
+let counter_a = make_counter()
+let counter_b = make_counter()
+counter_a()
+counter_a()
+counter_b()
+return counter_a()"""
+                  , Just (VNumber 3)
+                  )
+                ]
+        , describe "run: natives" <|
+            [ test "a native function can be called like any other" <|
+                \_ ->
+                    let
+                        natives =
+                            Dict.singleton "double" (VNative (\args -> doubleNative args))
+
+                        doubleNative args =
+                            case args of
+                                [ VNumber n ] ->
+                                    Ok (VNumber (n * 2))
+
+                                _ ->
+                                    Err (I.TypeError { expected = "Number", got = VNil })
+                    in
+                    I.run natives "return double(21)"
+                        |> Expect.equal (Ok (VNumber 42))
+            , test "true/false/nil can still be shadowed by natives... no, natives don't override them" <|
+                \_ ->
+                    -- natives merge in first, then true/false/nil are
+                    -- inserted afterward, so a native can never accidentally
+                    -- shadow one of these three
+                    let
+                        natives =
+                            Dict.singleton "true" (VNumber 999)
+                    in
+                    I.run natives "return true"
+                        |> Expect.equal (Ok (VBool True))
+            ]
+        ]

@@ -1,0 +1,699 @@
+module Zak.Interpreter exposing
+    ( Value(..)
+    , RuntimeError(..)
+    , Error(..)
+    , run
+    , runExpr
+    )
+
+{-| Evaluates a `Zak.AST` tree produced by `Zak.Parser`. Game-agnostic by
+design (per `design/Zak Language Reference.md`'s own scope boundary): the
+only built-in values are `true`/`false`/`nil` — everything else (`walk_to`,
+`say_line`, ...) is supplied by the caller as native functions passed into
+`run`.
+-}
+
+import Dict exposing (Dict)
+import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Block, Expr(..), Statement(..), UnaryOp(..))
+import Zak.Parser as Parser
+
+
+{-| A runtime value. `VRecord` and function-call scope frames are both heap
+cells (see `Heap` below) rather than plain Elm data, because Zak's design
+needs two things Elm's own immutable values can't give you directly:
+records that mutate in place and are shared wherever they're passed, and a
+closure whose captured outer-scope variables stay mutable and shared across
+every call to that closure (see the counter-closure example in the
+reference manual). A heap cell is just a `Dict String Value` addressed by an
+`Int` id; mutating "in place" means replacing that id's entry in the heap
+threaded through evaluation, so every `Value` holding that same id observes
+the change.
+-}
+type Value
+    = VString String
+    | VNumber Float
+    | VBool Bool
+    | VNil
+    | VList (List Value)
+    | VRecord Int
+    | VFunction (List String) Block Env
+    | VNative (List Value -> Result RuntimeError Value)
+
+
+type RuntimeError
+    = UndefinedName String
+    | AlreadyDefined String
+    | UndefinedField String
+    | NotARecord Value String
+    | NotAFunction Value
+    | WrongArgCount { expected : Int, got : Int }
+    | TypeError { expected : String, got : Value }
+
+
+type Error
+    = SyntaxError Parser.Error
+    | RuntimeError RuntimeError
+
+
+{-| A scope: the heap id of its own frame, and (unless this is the
+outermost scope) the enclosing scope. This is an ordinary, immutable Elm
+value — only what's *inside* each frame (in the heap) is mutable; the chain
+of *which* frames are nested under which is fixed once a scope is entered.
+A closure captures this whole chain, which is what makes lexical scoping
+(as opposed to dynamic scoping) work: a `VFunction`'s body always resolves
+names against the scope active where it was *written*, never the caller's.
+-}
+type Env
+    = Env Int (Maybe Env)
+
+
+type alias Heap =
+    Dict Int (Dict String Value)
+
+
+type alias State =
+    { heap : Heap
+    , nextId : Int
+    }
+
+
+{-| What a statement/block execution produced, besides an updated `State`:
+either it ran normally, or a `return` was hit and needs to propagate up
+through any enclosing `if`/`while` until it reaches the function-call
+boundary that should actually receive the value.
+-}
+type Signal
+    = Normal
+    | Returning Value
+
+
+
+-- ENTRY POINTS
+
+
+{-| Parse and run a whole program, returning the value of its last `return`
+(or `VNil` if it never returns — same convention as a function body). The
+top-level script is itself a scope, one level under the primordial scope
+holding `natives` plus `true`/`false`/`nil`.
+-}
+run : Dict String Value -> String -> Result Error Value
+run natives source =
+    case Parser.parseProgram source of
+        Err parserError ->
+            Err (SyntaxError parserError)
+
+        Ok program ->
+            let
+                ( globalEnv, state ) =
+                    initialState natives
+            in
+            execBlock globalEnv state program
+                |> Result.map (\( signal, _ ) -> signalValue signal)
+                |> Result.mapError RuntimeError
+
+
+{-| Parse and evaluate a single expression — a lighter-weight entry point
+than `run`, useful whenever a whole program isn't needed (e.g. testing
+arithmetic, comparisons, or a call in isolation).
+-}
+runExpr : Dict String Value -> String -> Result Error Value
+runExpr natives source =
+    case Parser.parseExpr source of
+        Err parserError ->
+            Err (SyntaxError parserError)
+
+        Ok expression ->
+            let
+                ( globalEnv, state ) =
+                    initialState natives
+            in
+            evalExpr globalEnv state expression
+                |> Result.map Tuple.first
+                |> Result.mapError RuntimeError
+
+
+initialState : Dict String Value -> ( Env, State )
+initialState natives =
+    let
+        globals =
+            natives
+                |> Dict.insert "true" (VBool True)
+                |> Dict.insert "false" (VBool False)
+                |> Dict.insert "nil" VNil
+    in
+    ( Env 0 Nothing, { heap = Dict.singleton 0 globals, nextId = 1 } )
+
+
+signalValue : Signal -> Value
+signalValue signal =
+    case signal of
+        Returning value ->
+            value
+
+        Normal ->
+            VNil
+
+
+
+-- STATEMENTS / BLOCKS
+
+
+{-| Runs a `Block` in its own fresh scope frame, chained under `parentEnv` —
+this is the one place a new scope gets created, used uniformly for an `if`
+branch, a `while` body, a function call, and the top-level program alike.
+-}
+execBlock : Env -> State -> Block -> Result RuntimeError ( Signal, State )
+execBlock parentEnv state statements =
+    let
+        ( frameId, state1 ) =
+            allocCell state
+    in
+    execStatements (Env frameId (Just parentEnv)) state1 statements
+
+
+execStatements : Env -> State -> Block -> Result RuntimeError ( Signal, State )
+execStatements env state statements =
+    case statements of
+        [] ->
+            Ok ( Normal, state )
+
+        statement :: rest ->
+            execStatement env state statement
+                |> Result.andThen
+                    (\( signal, state1 ) ->
+                        case signal of
+                            Returning _ ->
+                                Ok ( signal, state1 )
+
+                            Normal ->
+                                execStatements env state1 rest
+                    )
+
+
+execStatement : Env -> State -> Statement -> Result RuntimeError ( Signal, State )
+execStatement env state statement =
+    case statement of
+        Let name valueExpr ->
+            evalExpr env state valueExpr
+                |> Result.andThen (\( value, state1 ) -> defineVar env state1 name value)
+                |> Result.map (\state1 -> ( Normal, state1 ))
+
+        Assign target rhsExpr ->
+            evalExpr env state rhsExpr
+                |> Result.andThen (\( value, state1 ) -> execAssign env state1 target value)
+                |> Result.map (\state1 -> ( Normal, state1 ))
+
+        If condExpr thenBlock maybeElseBlock ->
+            evalExpr env state condExpr
+                |> Result.andThen
+                    (\( condValue, state1 ) ->
+                        case condValue of
+                            VBool True ->
+                                execBlock env state1 thenBlock
+
+                            VBool False ->
+                                case maybeElseBlock of
+                                    Just elseBlock ->
+                                        execBlock env state1 elseBlock
+
+                                    Nothing ->
+                                        Ok ( Normal, state1 )
+
+                            _ ->
+                                Err (TypeError { expected = "Bool", got = condValue })
+                    )
+
+        While condExpr body ->
+            execWhile env state condExpr body
+
+        Return maybeExpr ->
+            case maybeExpr of
+                Nothing ->
+                    Ok ( Returning VNil, state )
+
+                Just returnExpr ->
+                    evalExpr env state returnExpr
+                        |> Result.map (\( value, state1 ) -> ( Returning value, state1 ))
+
+        ExprStatement valueExpr ->
+            evalExpr env state valueExpr
+                |> Result.map (\( _, state1 ) -> ( Normal, state1 ))
+
+
+execWhile : Env -> State -> Expr -> Block -> Result RuntimeError ( Signal, State )
+execWhile env state condExpr body =
+    evalExpr env state condExpr
+        |> Result.andThen
+            (\( condValue, state1 ) ->
+                case condValue of
+                    VBool True ->
+                        execBlock env state1 body
+                            |> Result.andThen
+                                (\( signal, state2 ) ->
+                                    case signal of
+                                        Returning _ ->
+                                            Ok ( signal, state2 )
+
+                                        Normal ->
+                                            execWhile env state2 condExpr body
+                                )
+
+                    VBool False ->
+                        Ok ( Normal, state1 )
+
+                    _ ->
+                        Err (TypeError { expected = "Bool", got = condValue })
+            )
+
+
+{-| `Taylor.a.b.c = 99` (an `AssignTarget "Taylor" [ "a", "b", "c" ]`): with
+no field path, this is a bare-name reassignment; with one, every field but
+the last must already resolve to a record (no auto-vivification — see
+"Records" in the reference manual), and the last field must already exist
+on it.
+-}
+execAssign : Env -> State -> AssignTarget -> Value -> Result RuntimeError State
+execAssign env state (AssignTarget base fields) value =
+    case fields of
+        [] ->
+            assignVar env state base value
+
+        _ ->
+            lookupVar env state base
+                |> Result.fromMaybe (UndefinedName base)
+                |> Result.andThen (\baseValue -> setFieldPath state baseValue fields value)
+
+
+setFieldPath : State -> Value -> List String -> Value -> Result RuntimeError State
+setFieldPath state target fields value =
+    case ( target, fields ) of
+        ( VRecord id, [ lastField ] ) ->
+            case Dict.get id state.heap of
+                Just recordFields ->
+                    if Dict.member lastField recordFields then
+                        Ok { state | heap = Dict.insert id (Dict.insert lastField value recordFields) state.heap }
+
+                    else
+                        Err (UndefinedField lastField)
+
+                Nothing ->
+                    Err (UndefinedField lastField)
+
+        ( VRecord id, nextField :: rest ) ->
+            case Dict.get id state.heap |> Maybe.andThen (Dict.get nextField) of
+                Just innerValue ->
+                    setFieldPath state innerValue rest value
+
+                Nothing ->
+                    Err (UndefinedField nextField)
+
+        ( _, field :: _ ) ->
+            Err (NotARecord target field)
+
+        ( _, [] ) ->
+            -- unreachable: execAssign only calls setFieldPath with a
+            -- non-empty field path (an empty one is a bare-name assignment,
+            -- handled directly by execAssign without involving this
+            -- function at all).
+            Err (NotARecord target "")
+
+
+
+-- EXPRESSIONS
+
+
+evalExpr : Env -> State -> Expr -> Result RuntimeError ( Value, State )
+evalExpr env state expression =
+    case expression of
+        StringLiteral s ->
+            Ok ( VString s, state )
+
+        NumberLiteral n ->
+            Ok ( VNumber n, state )
+
+        Name name ->
+            lookupVar env state name
+                |> Result.fromMaybe (UndefinedName name)
+                |> Result.map (\value -> ( value, state ))
+
+        ListLiteral items ->
+            evalExprList env state items
+                |> Result.map (\( values, state1 ) -> ( VList values, state1 ))
+
+        RecordLiteral fields ->
+            evalFieldExprs env state fields
+                |> Result.map
+                    (\( fieldValues, state1 ) ->
+                        let
+                            ( id, state2 ) =
+                                allocCell state1
+                        in
+                        ( VRecord id, { state2 | heap = Dict.insert id (Dict.fromList fieldValues) state2.heap } )
+                    )
+
+        FunctionLiteral params body ->
+            Ok ( VFunction params body env, state )
+
+        FieldAccess targetExpr field ->
+            evalExpr env state targetExpr
+                |> Result.andThen
+                    (\( targetValue, state1 ) ->
+                        case targetValue of
+                            VRecord id ->
+                                Dict.get id state1.heap
+                                    |> Maybe.andThen (Dict.get field)
+                                    |> Result.fromMaybe (UndefinedField field)
+                                    |> Result.map (\value -> ( value, state1 ))
+
+                            _ ->
+                                Err (NotARecord targetValue field)
+                    )
+
+        Call calleeExpr argExprs ->
+            evalExpr env state calleeExpr
+                |> Result.andThen
+                    (\( calleeValue, state1 ) ->
+                        evalExprList env state1 argExprs
+                            |> Result.andThen (\( argValues, state2 ) -> callFunction state2 calleeValue argValues)
+                    )
+
+        Unary op operandExpr ->
+            evalExpr env state operandExpr
+                |> Result.andThen
+                    (\( operandValue, state1 ) ->
+                        evalUnary op operandValue |> Result.map (\result -> ( result, state1 ))
+                    )
+
+        Binary And leftExpr rightExpr ->
+            evalShortCircuit env state False leftExpr rightExpr
+
+        Binary Or leftExpr rightExpr ->
+            evalShortCircuit env state True leftExpr rightExpr
+
+        Binary op leftExpr rightExpr ->
+            evalExpr env state leftExpr
+                |> Result.andThen
+                    (\( leftValue, state1 ) ->
+                        evalExpr env state1 rightExpr
+                            |> Result.andThen
+                                (\( rightValue, state2 ) ->
+                                    evalBinary op leftValue rightValue |> Result.map (\result -> ( result, state2 ))
+                                )
+                    )
+
+
+{-| `and`/`or` short-circuit: the right operand is only evaluated if the
+left one didn't already decide the answer. `shortCircuitsOn` is the Bool
+value that stops evaluation early (`False` for `and`, `True` for `or`).
+-}
+evalShortCircuit : Env -> State -> Bool -> Expr -> Expr -> Result RuntimeError ( Value, State )
+evalShortCircuit env state shortCircuitsOn leftExpr rightExpr =
+    evalExpr env state leftExpr
+        |> Result.andThen
+            (\( leftValue, state1 ) ->
+                case leftValue of
+                    VBool b ->
+                        if b == shortCircuitsOn then
+                            Ok ( VBool b, state1 )
+
+                        else
+                            evalExpr env state1 rightExpr
+                                |> Result.andThen
+                                    (\( rightValue, state2 ) ->
+                                        case rightValue of
+                                            VBool _ ->
+                                                Ok ( rightValue, state2 )
+
+                                            _ ->
+                                                Err (TypeError { expected = "Bool", got = rightValue })
+                                    )
+
+                    _ ->
+                        Err (TypeError { expected = "Bool", got = leftValue })
+            )
+
+
+evalExprList : Env -> State -> List Expr -> Result RuntimeError ( List Value, State )
+evalExprList env state exprs =
+    case exprs of
+        [] ->
+            Ok ( [], state )
+
+        first :: rest ->
+            evalExpr env state first
+                |> Result.andThen
+                    (\( value, state1 ) ->
+                        evalExprList env state1 rest
+                            |> Result.map (\( values, state2 ) -> ( value :: values, state2 ))
+                    )
+
+
+evalFieldExprs : Env -> State -> List ( String, Expr ) -> Result RuntimeError ( List ( String, Value ), State )
+evalFieldExprs env state fields =
+    case fields of
+        [] ->
+            Ok ( [], state )
+
+        ( name, valueExpr ) :: rest ->
+            evalExpr env state valueExpr
+                |> Result.andThen
+                    (\( value, state1 ) ->
+                        evalFieldExprs env state1 rest
+                            |> Result.map (\( values, state2 ) -> ( ( name, value ) :: values, state2 ))
+                    )
+
+
+callFunction : State -> Value -> List Value -> Result RuntimeError ( Value, State )
+callFunction state callee args =
+    case callee of
+        VNative fn ->
+            fn args |> Result.map (\value -> ( value, state ))
+
+        VFunction params body closureEnv ->
+            if List.length params /= List.length args then
+                Err (WrongArgCount { expected = List.length params, got = List.length args })
+
+            else
+                let
+                    ( frameId, state1 ) =
+                        allocCell state
+
+                    callEnv =
+                        Env frameId (Just closureEnv)
+
+                    state2 =
+                        { state1 | heap = Dict.insert frameId (Dict.fromList (List.map2 Tuple.pair params args)) state1.heap }
+                in
+                execBlock callEnv state2 body
+                    |> Result.map (\( signal, state3 ) -> ( signalValue signal, state3 ))
+
+        _ ->
+            Err (NotAFunction callee)
+
+
+evalUnary : UnaryOp -> Value -> Result RuntimeError Value
+evalUnary op value =
+    case ( op, value ) of
+        ( Negate, VNumber n ) ->
+            Ok (VNumber -n)
+
+        ( Negate, _ ) ->
+            Err (TypeError { expected = "Number", got = value })
+
+        ( Not, VBool b ) ->
+            Ok (VBool (not b))
+
+        ( Not, _ ) ->
+            Err (TypeError { expected = "Bool", got = value })
+
+
+evalBinary : BinaryOp -> Value -> Value -> Result RuntimeError Value
+evalBinary op left right =
+    case op of
+        Add ->
+            numberOp (+) left right
+
+        Sub ->
+            numberOp (-) left right
+
+        Mul ->
+            numberOp (*) left right
+
+        Div ->
+            numberOp (/) left right
+
+        FloorDiv ->
+            numberOp (\a b -> toFloat (floor (a / b))) left right
+
+        Concat ->
+            stringOp (++) left right
+
+        Eq ->
+            Ok (VBool (valuesEqual left right))
+
+        NotEq ->
+            Ok (VBool (not (valuesEqual left right)))
+
+        Gt ->
+            numberCompare (>) left right
+
+        Lt ->
+            numberCompare (<) left right
+
+        GtEq ->
+            numberCompare (>=) left right
+
+        LtEq ->
+            numberCompare (<=) left right
+
+        And ->
+            boolOp (&&) left right
+
+        Or ->
+            boolOp (||) left right
+
+
+numberOp : (Float -> Float -> Float) -> Value -> Value -> Result RuntimeError Value
+numberOp f left right =
+    case ( left, right ) of
+        ( VNumber a, VNumber b ) ->
+            Ok (VNumber (f a b))
+
+        ( VNumber _, _ ) ->
+            Err (TypeError { expected = "Number", got = right })
+
+        _ ->
+            Err (TypeError { expected = "Number", got = left })
+
+
+numberCompare : (Float -> Float -> Bool) -> Value -> Value -> Result RuntimeError Value
+numberCompare f left right =
+    case ( left, right ) of
+        ( VNumber a, VNumber b ) ->
+            Ok (VBool (f a b))
+
+        ( VNumber _, _ ) ->
+            Err (TypeError { expected = "Number", got = right })
+
+        _ ->
+            Err (TypeError { expected = "Number", got = left })
+
+
+stringOp : (String -> String -> String) -> Value -> Value -> Result RuntimeError Value
+stringOp f left right =
+    case ( left, right ) of
+        ( VString a, VString b ) ->
+            Ok (VString (f a b))
+
+        ( VString _, _ ) ->
+            Err (TypeError { expected = "String", got = right })
+
+        _ ->
+            Err (TypeError { expected = "String", got = left })
+
+
+boolOp : (Bool -> Bool -> Bool) -> Value -> Value -> Result RuntimeError Value
+boolOp f left right =
+    case ( left, right ) of
+        ( VBool a, VBool b ) ->
+            Ok (VBool (f a b))
+
+        ( VBool _, _ ) ->
+            Err (TypeError { expected = "Bool", got = right })
+
+        _ ->
+            Err (TypeError { expected = "Bool", got = left })
+
+
+{-| A hand-written equality, rather than Elm's own `==`, because a `Value`
+can hold a raw Elm function (`VNative`) — comparing one of those with `==`
+crashes at runtime. `VRecord` compares by heap id (reference identity,
+matching how a mutable-in-place record is meant to behave: "are these the
+same object", not "do they currently hold equal fields"). Two function
+values (`VFunction`/`VNative`) are never considered equal to one another,
+even to themselves — Zak doesn't give functions an identity to compare, the
+same limitation JS/Lua have for structurally-identical-but-separately
+-created closures.
+-}
+valuesEqual : Value -> Value -> Bool
+valuesEqual a b =
+    case ( a, b ) of
+        ( VString x, VString y ) ->
+            x == y
+
+        ( VNumber x, VNumber y ) ->
+            x == y
+
+        ( VBool x, VBool y ) ->
+            x == y
+
+        ( VNil, VNil ) ->
+            True
+
+        ( VList xs, VList ys ) ->
+            List.length xs == List.length ys && List.all identity (List.map2 valuesEqual xs ys)
+
+        ( VRecord x, VRecord y ) ->
+            x == y
+
+        _ ->
+            False
+
+
+
+-- ENVIRONMENT / HEAP
+
+
+allocCell : State -> ( Int, State )
+allocCell state =
+    ( state.nextId, { state | heap = Dict.insert state.nextId Dict.empty state.heap, nextId = state.nextId + 1 } )
+
+
+lookupVar : Env -> State -> String -> Maybe Value
+lookupVar (Env frameId parent) state name =
+    case Dict.get frameId state.heap |> Maybe.andThen (Dict.get name) of
+        Just value ->
+            Just value
+
+        Nothing ->
+            parent |> Maybe.andThen (\p -> lookupVar p state name)
+
+
+{-| `let`: adds a new binding to the *current* frame only — an error if
+that exact frame already has one (shadowing an *outer* scope's binding of
+the same name is fine, and goes through this same function, since the
+current frame starts out empty for a freshly-entered block).
+-}
+defineVar : Env -> State -> String -> Value -> Result RuntimeError State
+defineVar (Env frameId _) state name value =
+    let
+        frame =
+            Dict.get frameId state.heap |> Maybe.withDefault Dict.empty
+    in
+    if Dict.member name frame then
+        Err (AlreadyDefined name)
+
+    else
+        Ok { state | heap = Dict.insert frameId (Dict.insert name value frame) state.heap }
+
+
+{-| Bare `name = expr`: walks outward through the scope chain to the
+nearest frame that already has `name`, and updates it there — never
+creates a new binding (that's what `let` is for).
+-}
+assignVar : Env -> State -> String -> Value -> Result RuntimeError State
+assignVar (Env frameId parent) state name value =
+    let
+        frame =
+            Dict.get frameId state.heap |> Maybe.withDefault Dict.empty
+    in
+    if Dict.member name frame then
+        Ok { state | heap = Dict.insert frameId (Dict.insert name value frame) state.heap }
+
+    else
+        case parent of
+            Just p ->
+                assignVar p state name value
+
+            Nothing ->
+                Err (UndefinedName name)

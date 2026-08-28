@@ -82,6 +82,8 @@ Functions are by default anonymous but you can assign them to a label via a `let
 
 Decided: a function bound via `let name = function(...): ... end` can reference its own name inside its own body, so direct recursion works out of the box.
 
+Decided: a `return expr` statement, valid only inside a function body, immediately exits the enclosing function call with `expr`'s value — it can appear anywhere in the body (e.g. nested inside `if`/`while`, for early-exit/guard-clause style), not just as the last line. A bare `return` (no expression) is sugar for `return nil`. If a function body finishes without ever hitting a `return`, the call evaluates to `nil`.
+
 ### Records
 
 A record can be expressed using a pair of curly parens `{` and `}` and a list of its fields separated by commas:  
@@ -99,6 +101,8 @@ A record can be expressed using a pair of curly parens `{` and `}` and a list of
 }
 ```
 An empty record can be expressed by `{}`.
+
+Decided: a player-facing verb (look, use, talk-to, pick-up, ...) is just a function-valued field on the actor/object's own record — `talk_to`/`look_at` above are exactly that. There's no separate "verb script" form: when the player invokes a verb, the engine calls that field as a function, passing the actor's own record in as `self`. `self` plays the role SCUMM-8's implicit `me` would have played, but explicit rather than magic.
 
 Decided: records are mutable in place, matching how an actor's fields already behave (`Taylor.some_name = 99` mutates directly, it doesn't rebind a new actor) — this is the JS-object/Lua-table model rather than Elm's immutable-with-update-syntax model. So inside `talk_to = function(self): ... end`, a body like `self.health = self.health - 1` mutates the caller's own record directly.
 
@@ -139,6 +143,7 @@ Decided: the language has an explicit split between statements and expressions.
 * `let variable_name = expr`
 * `if expr: block (else: block)? end`
 * `while expr: block end`
+* `return expr` (or bare `return`), valid only inside a function body — see "Functions" above
 * an assignment, e.g. `Taylor.some_name = 99`
 * a bare expression used standalone as a statement line, its value simply discarded — this covers both a function call kept for its side effect, e.g. `walk_to(Taylor, 100, 200)` or `camera_follow(Taylor)`, and a bare field read, e.g. `Taylor.some_name`
 * a `block` is a sequence of statements

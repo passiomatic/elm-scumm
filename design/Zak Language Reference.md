@@ -23,20 +23,20 @@ A bare expression is also allowed to stand alone as its own statement line, its 
 A string literal can use single or double quotes:
 
 ```
-'This is also a valid string'
-"This is a sample string"
+'Hello, I'm agent Taylor.'
+"Ray here, nice to meet you."
 ```
 
 Use a backslash to include a quote character that would otherwise end the string:
 
 ```
-"This is a \"quote\" inside a string"
+"Nice \"double quotes\" you have here"
 ```
 
 And a backslash itself is escaped the same way:
 
 ```
-"This is a \\ inside a string"
+"Uh-oh, look at that \\ inside a string!"
 ```
 
 Both of these are valid, equivalent empty strings:

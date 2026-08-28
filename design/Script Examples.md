@@ -68,6 +68,19 @@ Decided: there's a single `nil` literal, representing "no value" — mainly for 
 
 `nil` must always be written explicitly — there is no implicit default. In particular, `let` always requires an initializer (`let name = expr`); `let name` with nothing assigned is not valid syntax. If you want a field or local to start out empty, write `= nil` yourself.
 
+### Lists
+
+Decided: the collection type maps to Elm's `List` (not `Array`) — performance doesn't meaningfully differ at the scale these collections will actually reach (an inventory, a set of dialogue options, a patrol path), and `List` is already the idiom throughout the rest of this codebase (`elm-community/list-extra`, sprite frame lists, `List.Zipper` for animations), so the interpreter's collection value converts to/from existing game data with no friction.
+
+Literal syntax: `[1, 2, 3]`. An empty list can be expressed by `[]`.
+
+Decided: lists are unrestricted/heterogeneous — elements don't need to share a type, e.g. `[1, "hello", true, nil, { x = 1 }]` is valid. This matches every mainstream dynamic language (Python, JS, Ruby, Lua); homogeneous-only lists are a static-typing concern that doesn't apply here. It also composes cleanly with the interpreter's own design: since every value in this dynamically-typed language is some variant of one `Value` type, the list maps to Elm's `List Value` — homogeneous at the Elm level (every element is "a `Value`"), heterogeneous from the script author's point of view.
+
+Open points, not yet decided:
+
+* The language has `while` but no `for` — is manual index-based iteration (`let i = 0; while i < length(items): ... i = i + 1 end`) good enough, or do we want a dedicated loop construct?
+* Add a Python-like iterator (e.g. `for item in items: ... end`) rather than (or in addition to) index-based `while` loops.
+
 ### Functions 
 
 User can define custom functions, which are values too, with zero or more arguments like this:

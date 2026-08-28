@@ -154,6 +154,13 @@ Clarification: player-facing verbs (look, use, talk-to, pick-up, ...) are dispat
 
 Decided: every block introduces its own scope — an `if`/`else` branch, a `while` body, a function body, and the top-level script itself are each their own scope, chained to the scope enclosing them. A `let` binding is only visible from its declaration point to the end of the block it's declared in; once that block ends (`end`), the binding is gone. Inner scopes can shadow an outer `let` of the same name for their own duration.
 
+Decided: `let` vs. bare assignment for local names:
+
+* `let name = 123` introduces a **new** binding in the current scope.
+* `name = 999` (no `let`) **reassigns** an existing binding, found by walking up the scope chain to the nearest enclosing scope where `name` was declared — the new value can be a different type than before, since the language is dynamically typed.
+* `let name = ...` written twice in the *same* scope is an error — you cannot redeclare a name that's already bound there.
+* `name = 999` with no reachable prior declaration of `name` is an error.
+
 One subtlety this implies: a `let` written *inside* a `while` body is freshly re-created every iteration. An accumulator meant to persist across iterations must be declared with `let` *before* the loop, then only updated with `=` inside it:
 
 ```

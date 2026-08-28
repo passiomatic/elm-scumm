@@ -62,6 +62,12 @@ false
 
 The values above will map the `Bool` Elm type.
 
+### Nil
+
+Decided: there's a single `nil` literal, representing "no value" — mainly for optional references that have no natural zero value (e.g. a door's `target_door` field before it's linked to another door; none of `""`, `0`, `{}`, `false` fit an entity reference). `==`/`/=` already work across all value types, so `Taylor.target_door /= nil` works with no new operator.
+
+`nil` must always be written explicitly — there is no implicit default. In particular, `let` always requires an initializer (`let name = expr`); `let name` with nothing assigned is not valid syntax. If you want a field or local to start out empty, write `= nil` yourself.
+
 ### Functions 
 
 User can define custom functions, which are values too, with zero or more arguments like this:

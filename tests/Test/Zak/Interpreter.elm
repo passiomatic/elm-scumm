@@ -239,6 +239,31 @@ return counter_a()"""
                   , Just (VNumber 3)
                   )
                 ]
+        , describe "run: prelude (stdlib functions defined in Zak itself)" <|
+            [ test "abs on a negative number" <|
+                \_ ->
+                    I.run noNatives "return abs(-5)"
+                        |> Expect.equal (Ok (VNumber 5))
+            , test "abs on a positive number and zero" <|
+                \_ ->
+                    Expect.all
+                        [ \_ -> I.run noNatives "return abs(5)" |> Expect.equal (Ok (VNumber 5))
+                        , \_ -> I.run noNatives "return abs(0)" |> Expect.equal (Ok (VNumber 0))
+                        ]
+                        ()
+            , test "abs given the wrong argument type fails with the exact TypeError from its own `<` check — nobody wrote this check by hand" <|
+                \_ ->
+                    I.run noNatives "return abs(\"hi\")"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "hi" })))
+            , test "abs given the wrong number of arguments fails with the exact WrongArgCount from ordinary function-call semantics" <|
+                \_ ->
+                    I.run noNatives "return abs(1, 2)"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
+            , test "a script can still shadow a prelude function with its own let, same as any other global" <|
+                \_ ->
+                    I.run noNatives "let abs = function(n): return 999 end\nreturn abs(-5)"
+                        |> Expect.equal (Ok (VNumber 999))
+            ]
         , describe "run: natives" <|
             [ test "a native function can be called like any other" <|
                 \_ ->

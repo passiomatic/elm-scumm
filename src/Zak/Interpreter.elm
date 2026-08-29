@@ -16,6 +16,7 @@ only built-in values are `true`/`false`/`nil` — everything else (`walk_to`,
 import Dict exposing (Dict)
 import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Block, Expr(..), Statement(..), UnaryOp(..))
 import Zak.Parser as Parser
+import Zak.Prelude as Prelude
 
 
 {-| A runtime value. `VRecord` and function-call scope frames are both heap
@@ -133,6 +134,17 @@ runExpr natives source =
                 |> Result.mapError RuntimeError
 
 
+{-| Seeds the global frame with `natives`, `true`/`false`/`nil`, then runs
+`Zak.Prelude`'s source directly into that same frame (not a child of it) so
+its definitions (e.g. `abs`) end up as ordinary global bindings, exactly
+like `true`/`false`/`nil` are. Natives are seeded first, so prelude code
+could call one if a future prelude function ever needed to.
+
+The prelude is a fixed, hardcoded constant, not user input — if it ever
+fails to parse or run, that's a bug in Zak's own source to fix, not a
+runtime condition to recover from, hence the crash rather than threading
+another error case through every caller of `run`/`runExpr`.
+-}
 initialState : Dict String Value -> ( Env, State )
 initialState natives =
     let
@@ -141,8 +153,24 @@ initialState natives =
                 |> Dict.insert "true" (VBool True)
                 |> Dict.insert "false" (VBool False)
                 |> Dict.insert "nil" VNil
+
+        globalEnv =
+            Env 0 Nothing
+
+        state0 =
+            { heap = Dict.singleton 0 globals, nextId = 1 }
     in
-    ( Env 0 Nothing, { heap = Dict.singleton 0 globals, nextId = 1 } )
+    case Parser.parseProgram Prelude.source of
+        Err _ ->
+            Debug.todo "Zak.Prelude failed to parse — this is a bug in Zak's own source, not a user error"
+
+        Ok preludeProgram ->
+            case execStatements globalEnv state0 preludeProgram of
+                Ok ( _, state1 ) ->
+                    ( globalEnv, state1 )
+
+                Err _ ->
+                    Debug.todo "Zak.Prelude failed to run — this is a bug in Zak's own source, not a user error"
 
 
 signalValue : Signal -> Value

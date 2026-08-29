@@ -98,6 +98,8 @@ Lists are unrestricted, hence elements don't need to share a type:
 [1, "hello", true, nil, { x = 1 }]
 ```
 
+Unlike a record, a list is a **plain value, not a reference** — passing one to a function, or storing one in a `let`, never lets that function mutate the caller's list. This is a deliberate contrast with Python, where a list *is* a reference type (`lst.append(x)` inside a function is visible to the caller): in Zak, only records have identity (see "Records" below); every other value, lists included, behaves like a number or a string. There is currently no list-mutation operation at all (no index assignment, no in-place `append`) — any future list-transforming built-in would be purely functional (take a list, return a new one), and you'd reassign it wherever you want the change to stick, e.g. `Taylor.inventory = list_append(Taylor.inventory, key)`. The sharing that matters in practice — everyone seeing Taylor's updated inventory — comes from `Taylor.inventory` being a record field (records are references), not from the list itself.
+
 ### Records
 
 A record is a set of named fields, written as a comma-separated sequence of `name = expr` pairs in curly braces:

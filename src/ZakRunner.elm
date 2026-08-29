@@ -97,6 +97,13 @@ view model =
                 [ style "margin" "0"
                 , style "white-space" "pre-wrap"
                 , style "font-family" "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+                , style "color"
+                    (if isError model.result then
+                        "#c00"
+
+                     else
+                        "inherit"
+                    )
                 ]
                 [ text (viewResult model.result) ]
             ]
@@ -119,4 +126,14 @@ viewResult maybeResult =
             Debug.toString value
 
         Just (Err error) ->
-            "Error:\n" ++ Debug.toString error
+            "An error occured while running program:\n\n" ++ Debug.toString error
+
+
+isError : Maybe (Result Error Value) -> Bool
+isError maybeResult =
+    case maybeResult of
+        Just (Err _) ->
+            True
+
+        _ ->
+            False

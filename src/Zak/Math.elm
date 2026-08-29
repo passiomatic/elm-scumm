@@ -21,6 +21,13 @@ wrapping Elm's own `Basics.pi` directly (same idea as `abs`/the trig
 functions: reuse what Elm already gives you rather than hand-typing a
 `3.14159...` literal into Zak source and hoping it's precise enough).
 
+`Math.round` wraps Elm's own `Basics.round` (converted back to `Float`,
+since Zak has no separate integer type). Worth knowing: Elm's `round`
+breaks ties by always rounding *up* (toward positive infinity) — `round
+1.5 == 2` but `round -1.5 == -1`, not `-2` — rather than the more common
+"round half away from zero" most people expect. `Math.round` inherits
+this exact behavior rather than reimplementing rounding some other way.
+
 Exposes `natives`, a single `"Math"` namespace entry — a fragment of the
 `Dict String NativeValue` meant to be merged with any other native-providing
 module (e.g. a future `Zak.Strings`, `Zak.Lists`, each contributing their
@@ -45,6 +52,7 @@ natives =
                 , ( "asin", NativeFunction (unaryNumber asin) )
                 , ( "atan", NativeFunction (unaryNumber atan) )
                 , ( "atan2", NativeFunction (binaryNumber atan2) )
+                , ( "round", NativeFunction (unaryNumber (\n -> toFloat (round n))) )
                 , ( "abs"
                   , NativeZakExpr
                         """

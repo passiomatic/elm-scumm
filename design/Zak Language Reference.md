@@ -1,6 +1,8 @@
 # Zak language reference
 
-**Zak** (named after Zak McKracken) is a small, dynamically-typed scripting language used to script game logic: what happens when a player looks at, uses, or talks to something, how a scene reacts, how state changes over time. Scripts are plain text, parsed once at startup, and evaluated at runtime — there is no separate compile step and no static type checker. Values carry their own type at runtime, and most operations are checked as they execute rather than in advance.
+**Zak** (named after Zak McKracken) is a small, dynamically-typed scripting language used to script game logic: what happens when a player looks at, uses, or talks to something, how a scene reacts, how state changes over time. 
+
+Scripts are plain text, parsed once at startup, and evaluated at runtime — there is no separate compile step and no static type checker. Values carry their own type at runtime, and most operations are checked as they execute rather than in advance.
 
 This manual describes the language itself: its types, operators, bindings, and control flow. Game-specific concepts (scenes, actors, verbs, built-in game functions) only show up here as flavor for examples — they are not part of the language proper.
 

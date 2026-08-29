@@ -108,6 +108,22 @@ suite =
                     run "return Math.pi()"
                         |> Expect.equal (Err (RuntimeError (NotAFunction (VNumber pi))))
             ]
+        , describe "round" <|
+            [ test "round(1.0) is 1" <| \_ -> run "return Math.round(1.0)" |> Expect.equal (Ok (VNumber 1))
+            , test "round(1.2) is 1" <| \_ -> run "return Math.round(1.2)" |> Expect.equal (Ok (VNumber 1))
+            , test "round(1.5) is 2" <| \_ -> run "return Math.round(1.5)" |> Expect.equal (Ok (VNumber 2))
+            , test "round(1.8) is 2" <| \_ -> run "return Math.round(1.8)" |> Expect.equal (Ok (VNumber 2))
+
+            -- ties break toward positive infinity, not away from zero:
+            -- round(-1.5) is -1, not -2
+            , test "round(-1.2) is -1" <| \_ -> run "return Math.round(-1.2)" |> Expect.equal (Ok (VNumber -1))
+            , test "round(-1.5) is -1" <| \_ -> run "return Math.round(-1.5)" |> Expect.equal (Ok (VNumber -1))
+            , test "round(-1.8) is -2" <| \_ -> run "return Math.round(-1.8)" |> Expect.equal (Ok (VNumber -2))
+            , test "wrong argument count" <|
+                \_ -> run "return Math.round(1, 2)" |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
+            , test "wrong argument type" <|
+                \_ -> run "return Math.round(\"x\")" |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
+            ]
         , describe "abs (Zak-defined, not native — lives in Math for namespace consistency, but gets its arity/type checking for free from ordinary function-call semantics)" <|
             [ test "abs on a negative number" <|
                 \_ -> run "return Math.abs(-5)" |> Expect.equal (Ok (VNumber 5))

@@ -77,11 +77,16 @@ up as one atomically-built record — building `Math.abs` this way, as part
 of the same `NativeNamespace` as `Math.cos`, avoids ever needing to add a
 field to an already-built record after the fact (which the language
 deliberately disallows).
+
+`NativeConstant` is for a plain value that isn't callable at all — a
+number like `Math.pi`, say — seeded as-is, with no function-call machinery
+involved.
 -}
 type NativeValue
     = NativeFunction (List Value -> Result RuntimeError Value)
     | NativeNamespace (Dict String NativeValue)
     | NativeZakExpr String
+    | NativeConstant Value
 
 
 {-| A scope: the heap id of its own frame, and (unless this is the
@@ -235,6 +240,9 @@ resolveNative state native =
 
                         Err _ ->
                             Debug.todo ("a NativeZakExpr failed to evaluate: " ++ source)
+
+        NativeConstant value ->
+            ( value, state )
 
 
 signalValue : Signal -> Value

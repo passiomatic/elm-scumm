@@ -16,6 +16,11 @@ the native trig functions, is also what avoids ever needing to add an
 language disallows) — the whole namespace, native and Zak-defined members
 alike, is built in one atomic step.
 
+`Math.pi` is a `NativeConstant` — a plain value, not something callable,
+wrapping Elm's own `Basics.pi` directly (same idea as `abs`/the trig
+functions: reuse what Elm already gives you rather than hand-typing a
+`3.14159...` literal into Zak source and hoping it's precise enough).
+
 Exposes `natives`, a single `"Math"` namespace entry — a fragment of the
 `Dict String NativeValue` meant to be merged with any other native-providing
 module (e.g. a future `Zak.Strings`, `Zak.Lists`, each contributing their
@@ -32,7 +37,8 @@ natives =
     Dict.singleton "Math"
         (NativeNamespace
             (Dict.fromList
-                [ ( "cos", NativeFunction (unaryNumber cos) )
+                [ ( "pi", NativeConstant (VNumber pi) )
+                , ( "cos", NativeFunction (unaryNumber cos) )
                 , ( "sin", NativeFunction (unaryNumber sin) )
                 , ( "tan", NativeFunction (unaryNumber tan) )
                 , ( "acos", NativeFunction (unaryNumber acos) )

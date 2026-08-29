@@ -3,7 +3,7 @@ module Test.Zak.Interpreter exposing (suite)
 import Dict exposing (Dict)
 import Expect
 import Test exposing (Test, describe, test)
-import Zak.Interpreter as I exposing (Error(..), RuntimeError(..), Value(..))
+import Zak.Interpreter as I exposing (Error(..), NativeValue(..), RuntimeError(..), Value(..))
 
 
 {-| Table-driven positive/negative case runner (same convention as the
@@ -30,7 +30,7 @@ testValue run ( input, expected ) =
                     Expect.fail ("expected " ++ Debug.toString wanted ++ ", but failed: " ++ Debug.toString err)
 
 
-noNatives : Dict String Value
+noNatives : Dict String NativeValue
 noNatives =
     Dict.empty
 
@@ -239,37 +239,12 @@ return counter_a()"""
                   , Just (VNumber 3)
                   )
                 ]
-        , describe "run: prelude (stdlib functions defined in Zak itself)" <|
-            [ test "abs on a negative number" <|
-                \_ ->
-                    I.run noNatives "return abs(-5)"
-                        |> Expect.equal (Ok (VNumber 5))
-            , test "abs on a positive number and zero" <|
-                \_ ->
-                    Expect.all
-                        [ \_ -> I.run noNatives "return abs(5)" |> Expect.equal (Ok (VNumber 5))
-                        , \_ -> I.run noNatives "return abs(0)" |> Expect.equal (Ok (VNumber 0))
-                        ]
-                        ()
-            , test "abs given the wrong argument type fails with the exact TypeError from its own `<` check — nobody wrote this check by hand" <|
-                \_ ->
-                    I.run noNatives "return abs(\"hi\")"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "hi" })))
-            , test "abs given the wrong number of arguments fails with the exact WrongArgCount from ordinary function-call semantics" <|
-                \_ ->
-                    I.run noNatives "return abs(1, 2)"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
-            , test "a script can still shadow a prelude function with its own let, same as any other global" <|
-                \_ ->
-                    I.run noNatives "let abs = function(n): return 999 end\nreturn abs(-5)"
-                        |> Expect.equal (Ok (VNumber 999))
-            ]
         , describe "run: natives" <|
-            [ test "a native function can be called like any other" <|
+            [ test "a flat native function can be called like any other" <|
                 \_ ->
                     let
                         natives =
-                            Dict.singleton "double" (VNative (\args -> doubleNative args))
+                            Dict.singleton "double" (NativeFunction doubleNative)
 
                         doubleNative args =
                             case args of
@@ -281,6 +256,55 @@ return counter_a()"""
                     in
                     I.run natives "return double(21)"
                         |> Expect.equal (Ok (VNumber 42))
+            , test "a native namespace is seeded as a real record, callable via Namespace.fn(...)" <|
+                \_ ->
+                    let
+                        natives =
+                            Dict.singleton "Util"
+                                (NativeNamespace
+                                    (Dict.singleton "double"
+                                        (NativeFunction
+                                            (\args ->
+                                                case args of
+                                                    [ VNumber n ] ->
+                                                        Ok (VNumber (n * 2))
+
+                                                    _ ->
+                                                        Err (I.TypeError { expected = "Number", got = VNil })
+                                            )
+                                        )
+                                    )
+                                )
+                    in
+                    I.run natives "return Util.double(21)"
+                        |> Expect.equal (Ok (VNumber 42))
+            , test "a NativeZakExpr is parsed and evaluated once, exactly like a hand-written function" <|
+                \_ ->
+                    let
+                        natives =
+                            Dict.singleton "triple" (NativeZakExpr "function(n): return n * 3 end")
+                    in
+                    I.run natives "return triple(7)"
+                        |> Expect.equal (Ok (VNumber 21))
+            , test "a NativeZakExpr can live inside a namespace alongside plain natives, built as one record" <|
+                \_ ->
+                    let
+                        natives =
+                            Dict.singleton "Util"
+                                (NativeNamespace
+                                    (Dict.fromList
+                                        [ ( "double", NativeFunction (\args -> case args of
+                                                [ VNumber n ] -> Ok (VNumber (n * 2))
+                                                _ -> Err (I.TypeError { expected = "Number", got = VNil })
+                                            )
+                                          )
+                                        , ( "triple", NativeZakExpr "function(n): return n * 3 end" )
+                                        ]
+                                    )
+                                )
+                    in
+                    I.run natives "return Util.double(3) + Util.triple(3)"
+                        |> Expect.equal (Ok (VNumber 15))
             , test "true/false/nil can still be shadowed by natives... no, natives don't override them" <|
                 \_ ->
                     -- natives merge in first, then true/false/nil are
@@ -288,7 +312,7 @@ return counter_a()"""
                     -- shadow one of these three
                     let
                         natives =
-                            Dict.singleton "true" (VNumber 999)
+                            Dict.singleton "true" (NativeFunction (\_ -> Ok (VNumber 999)))
                     in
                     I.run natives "return true"
                         |> Expect.equal (Ok (VBool True))

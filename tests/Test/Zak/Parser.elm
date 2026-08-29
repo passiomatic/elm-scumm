@@ -40,6 +40,12 @@ suite =
             List.map (testValue P.parseExpr)
                 [ ( "1", Just (NumberLiteral 1) )
                 , ( "0.99", Just (NumberLiteral 0.99) )
+
+                -- parseExpr must tolerate leading whitespace/newlines, same
+                -- as parseProgram already does via `block`'s own leading
+                -- P.spaces — a real gap until this was fixed
+                , ( "  1", Just (NumberLiteral 1) )
+                , ( "\n\n  1", Just (NumberLiteral 1) )
                 , ( "\"hi\"", Just (StringLiteral "hi") )
                 , ( "'hi'", Just (StringLiteral "hi") )
                 , ( "Taylor", Just (Name "Taylor") )

@@ -32,7 +32,7 @@ parseProgram =
 
 parseExpr : String -> Result Error Expr
 parseExpr =
-    P.run expr
+    P.run (P.succeed identity |. P.spaces |= expr)
 
 
 

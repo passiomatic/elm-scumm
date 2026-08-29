@@ -1,5 +1,6 @@
 module Zak.Interpreter exposing
     ( Value(..)
+    , NativeValue(..)
     , RuntimeError(..)
     , Error(..)
     , run
@@ -10,13 +11,15 @@ module Zak.Interpreter exposing
 design (per `design/Zak Language Reference.md`'s own scope boundary): the
 only built-in values are `true`/`false`/`nil` — everything else (`walk_to`,
 `say_line`, ...) is supplied by the caller as native functions passed into
-`run`.
+`run`, grouped under `NativeValue` so a whole group of related natives
+(e.g. `Zak.Math`'s trig functions) can be seeded as one namespace record
+(`Math.cos(1)`) instead of flooding the global scope with every individual
+name.
 -}
 
 import Dict exposing (Dict)
 import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Block, Expr(..), Statement(..), UnaryOp(..))
 import Zak.Parser as Parser
-import Zak.Prelude as Prelude
 
 
 {-| A runtime value. `VRecord` and function-call scope frames are both heap
@@ -55,6 +58,30 @@ type RuntimeError
 type Error
     = SyntaxError Parser.Error
     | RuntimeError RuntimeError
+
+
+{-| Describes a native, as supplied to `run`/`runExpr`, before it's been
+seeded into the global scope. A `NativeFunction` becomes an ordinary
+`VNative`; a `NativeNamespace` becomes a `VRecord` — allocating a real heap
+cell for its fields — so a whole group of related natives (`Zak.Math`'s
+trig functions, say) can be exposed as one record (`Math.cos(1)`) instead
+of each living as its own separate global name. Namespaces can nest
+arbitrarily, though nothing needs more than one level yet.
+
+`NativeZakExpr` is for something expressible in Zak itself (e.g. `abs`,
+which needs no native code at all — see `Zak.Math`): its source is parsed
+and evaluated once, as a single self-contained expression (typically a
+function literal), during the same seeding pass as every other entry. This
+is what lets a namespace mix native and Zak-defined members and still end
+up as one atomically-built record — building `Math.abs` this way, as part
+of the same `NativeNamespace` as `Math.cos`, avoids ever needing to add a
+field to an already-built record after the fact (which the language
+deliberately disallows).
+-}
+type NativeValue
+    = NativeFunction (List Value -> Result RuntimeError Value)
+    | NativeNamespace (Dict String NativeValue)
+    | NativeZakExpr String
 
 
 {-| A scope: the heap id of its own frame, and (unless this is the
@@ -98,18 +125,14 @@ type Signal
 top-level script is itself a scope, one level under the primordial scope
 holding `natives` plus `true`/`false`/`nil`.
 -}
-run : Dict String Value -> String -> Result Error Value
+run : Dict String NativeValue -> String -> Result Error Value
 run natives source =
     case Parser.parseProgram source of
         Err parserError ->
             Err (SyntaxError parserError)
 
         Ok program ->
-            let
-                ( globalEnv, state ) =
-                    initialState natives
-            in
-            execBlock globalEnv state program
+            execBlock globalEnv (initialState natives) program
                 |> Result.map (\( signal, _ ) -> signalValue signal)
                 |> Result.mapError RuntimeError
 
@@ -118,59 +141,100 @@ run natives source =
 than `run`, useful whenever a whole program isn't needed (e.g. testing
 arithmetic, comparisons, or a call in isolation).
 -}
-runExpr : Dict String Value -> String -> Result Error Value
+runExpr : Dict String NativeValue -> String -> Result Error Value
 runExpr natives source =
     case Parser.parseExpr source of
         Err parserError ->
             Err (SyntaxError parserError)
 
         Ok expression ->
-            let
-                ( globalEnv, state ) =
-                    initialState natives
-            in
-            evalExpr globalEnv state expression
+            evalExpr globalEnv (initialState natives) expression
                 |> Result.map Tuple.first
                 |> Result.mapError RuntimeError
 
 
-{-| Seeds the global frame with `natives`, `true`/`false`/`nil`, then runs
-`Zak.Prelude`'s source directly into that same frame (not a child of it) so
-its definitions (e.g. `abs`) end up as ordinary global bindings, exactly
-like `true`/`false`/`nil` are. Natives are seeded first, so prelude code
-could call one if a future prelude function ever needed to.
-
-The prelude is a fixed, hardcoded constant, not user input — if it ever
-fails to parse or run, that's a bug in Zak's own source to fix, not a
-runtime condition to recover from, hence the crash rather than threading
-another error case through every caller of `run`/`runExpr`.
+{-| The global scope: frame 0, with no parent. Fixed by construction —
+`initialState` always allocates the first frame at id 0.
 -}
-initialState : Dict String Value -> ( Env, State )
+globalEnv : Env
+globalEnv =
+    Env 0 Nothing
+
+
+{-| Seeds the global frame with `natives` (resolving each `NativeNamespace`
+into a real heap-allocated `VRecord`, and each `NativeZakExpr` by parsing
+and evaluating it, along the way), plus `true`/`false`/`nil`.
+-}
+initialState : Dict String NativeValue -> State
 initialState natives =
     let
+        ( resolvedNatives, state1 ) =
+            resolveNatives { heap = Dict.empty, nextId = 1 } natives
+
         globals =
-            natives
+            resolvedNatives
                 |> Dict.insert "true" (VBool True)
                 |> Dict.insert "false" (VBool False)
                 |> Dict.insert "nil" VNil
-
-        globalEnv =
-            Env 0 Nothing
-
-        state0 =
-            { heap = Dict.singleton 0 globals, nextId = 1 }
     in
-    case Parser.parseProgram Prelude.source of
-        Err _ ->
-            Debug.todo "Zak.Prelude failed to parse — this is a bug in Zak's own source, not a user error"
+    { state1 | heap = Dict.insert 0 globals state1.heap }
 
-        Ok preludeProgram ->
-            case execStatements globalEnv state0 preludeProgram of
-                Ok ( _, state1 ) ->
-                    ( globalEnv, state1 )
 
+{-| Resolves a whole `Dict String NativeValue` into the `Dict String Value`
+that actually gets seeded into a scope frame — threading `State` through so
+each `NativeNamespace` along the way can allocate its own heap cell.
+-}
+resolveNatives : State -> Dict String NativeValue -> ( Dict String Value, State )
+resolveNatives state natives =
+    Dict.foldl
+        (\name native ( acc, st ) ->
+            let
+                ( value, st1 ) =
+                    resolveNative st native
+            in
+            ( Dict.insert name value acc, st1 )
+        )
+        ( Dict.empty, state )
+        natives
+
+
+resolveNative : State -> NativeValue -> ( Value, State )
+resolveNative state native =
+    case native of
+        NativeFunction fn ->
+            ( VNative fn, state )
+
+        NativeNamespace fields ->
+            let
+                ( resolvedFields, state1 ) =
+                    resolveNatives state fields
+
+                ( id, state2 ) =
+                    allocCell state1
+            in
+            ( VRecord id, { state2 | heap = Dict.insert id resolvedFields state2.heap } )
+
+        NativeZakExpr source ->
+            -- `source` is a fixed, hardcoded constant, not user input — if
+            -- it ever fails to parse/evaluate, that's a bug in the native
+            -- module that wrote it (e.g. Zak.Math) to fix, not a runtime
+            -- condition to recover from, hence the crash rather than
+            -- threading another error case through every caller of
+            -- `run`/`runExpr`. Evaluating a self-contained function
+            -- literal here (before frame 0 is fully populated) is safe:
+            -- it only captures `globalEnv`, it doesn't look anything up
+            -- in it until the function is actually called later.
+            case Parser.parseExpr source of
                 Err _ ->
-                    Debug.todo "Zak.Prelude failed to run — this is a bug in Zak's own source, not a user error"
+                    Debug.todo ("a NativeZakExpr failed to parse: " ++ source)
+
+                Ok expr ->
+                    case evalExpr globalEnv state expr of
+                        Ok ( value, state1 ) ->
+                            ( value, state1 )
+
+                        Err _ ->
+                            Debug.todo ("a NativeZakExpr failed to evaluate: " ++ source)
 
 
 signalValue : Signal -> Value

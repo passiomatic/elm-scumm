@@ -76,77 +76,87 @@ This isn't a syntax question, so goals 1/3/4 (prefer a function, avoid new opera
 
 ### Proposed `Array` API (draft — renamed from `List`, still depends on the reference-identity decision above)
 
-**Renamed `List` → `Array`.** Matches what real Dinky/Squirrel code already calls this type, and matches the name of the Elm module now backing it (see below) — no naming mismatch left on either side. Everywhere below uses `Array`; treat every earlier `List.*` reference in this document as superseded by the `Array.*` name here.
+**Renamed `List` → `Array`.** Matches the name of the Elm module now backing it — no naming mismatch left on that side.
 
-**Why Elm's `Array` module, not `List`, as the model.** Dinky's real usage is index-heavy — `arrayinsertbefore`/`arrayinsertafter` by index, `arrayremoveindex` by index, and direct index assignment (the swap idiom in `Rooms/Note.dinky:103-233`). Elm's `List` has *no* indexed operations at all — no `get`, no `set`, no insert/remove-by-index; you'd hand-roll index-walking, O(n), every time. Elm's `Array` module is built for exactly this shape (tree-backed, O(log n) indexed get/set) and — critically — already has a pure indexed-write function, `set : Int -> a -> Array a -> Array a`, that closes a gap the earlier `List`-only draft didn't even have an answer for: **Zak currently has no way to read or write a list by index at all**, not even read-only (confirmed: `design/Zak Language Reference.md`'s Lists section has no subscript syntax of any kind). Elm's real exported surface, pulled directly from `elm/core`'s `src/Array.elm` rather than assumed from memory:
+**Dinky dropped as a source from here on.** Its function names/return values turned out to be an inconsistent, undocumented reimplementation of something Squirrel already does cleanly (see the earlier Squirrel-array-analysis turn) — useful as *evidence that mutation matters*, useless as a naming or contract source. Everything below converges on exactly two sources instead: **Elm's real `Array` module** (pulled from `elm/core`'s `src/Array.elm`, not memory) as the primary, pure-functional source, and **Squirrel's real array class** (pulled from the official Squirrel repo's `doc/source/reference/language/builtin_functions.rst`) as the source for whatever mutation-in-place needs, since Squirrel is the language Dinky is actually derived from and documents its return-value conventions explicitly and consistently, which Dinky's own docs never did.
+
+Elm's real `Array` module exports exactly this (`fromList`/`toList`/`toIndexedList` dropped below — they bridge Elm's *two* separate sequence types, irrelevant since Zak collapses to one `Array` type):
 
 ```
-empty, isEmpty, length, initialize, repeat, fromList,
-get, set, push, toList, toIndexedList,
-foldr, foldl, filter, map, indexedMap, append, slice
+empty, isEmpty, length, initialize, repeat,
+get, set, push, foldr, foldl, filter, map, indexedMap, append, slice
 ```
 
-`fromList`/`toList`/`toIndexedList` exist to bridge Elm's *two* separate sequence types — irrelevant here, since Zak collapses to one `Array` type with nothing to convert to/from, so they're dropped rather than mirrored. Everything else Elm's `Array` module doesn't have (`member`, `sort`/`sortBy`, `reverse`, `sum`, `product`, `all`, `any`, `maximum`, `minimum`, `take`, `drop`, `concat`, `range`, `filterMap`) still falls back to `List`'s naming/order, same as the original draft — Elm keeps those off `Array` on purpose (they're naturally list-shaped), but Zak has only the one type, so it borrows the vocabulary regardless of which Elm module happens to define it.
+Squirrel's real `Array` class exports: `len`, `append`/`push` (synonyms), `extend`, `pop`, `top`, `insert`, `remove`, `resize`, `sort`, `reverse`, `slice`, `clear`, `map`, `apply`, `reduce`, `filter`, `find`. Plus one **global** constructor function, `array(size, [fill])` (confirmed in Squirrel's own `Global Symbols` section, not a Dinky invention).
 
-**Tier 1 — mirrored from Elm's real `Array` module (pure, returns a new array):**
+**Resolved: no dual pure/mutating pair, and no `_mut` suffix, anywhere.** Earlier drafts gave five overlapping verbs (`push`, `append`, `reverse`, `sort`, `sort_by`) both a pure, Elm-mirrored version and a `_mut`-suffixed, Squirrel-mirrored version. That was rejected: it meant an Elm-literate scripter calling `Array.push(x, a)` would reasonably expect `a` untouched, while the very existence of `push_mut` right next to it signaled nothing about which one `map`/`filter`/`get` (never duplicated) actually were. The decision is to collapse each of those five down to **one function, under its plain Elm-sourced name, that mutates in place** — this matches what Squirrel's own array actually does for these exact five verbs (Squirrel never had a pure `push`/`append`/`reverse`/`sort` either; the "pure" versions only existed in this draft because Elm happens to define same-named functions with different, invented-for-Elm semantics). Every function that mutates, in this whole namespace, now argues array-first, matching Squirrel's receiver-first method-call shape (`arr.push(val)` → `Array.push(array, value)`); every function that stays pure keeps Elm's real argument order (value/fn/index before the array). That split is real and stays (see flag 1 below), but there's no longer a suffix marking it — a scripter has to know which functions mutate by what they do, the same way a Squirrel programmer does, not by a naming convention. **Known, accepted gap:** neither language's `clone`/copy primitive was pulled into this draft (Squirrel has `clone()`, and real Dinky code leans on it — `arrayshuffle(clone(x))` from the Q1 survey — specifically to route around its own array being mutate-only). Zak's `Array` has no equivalent yet, so there is currently no built-in way to get an unaffected copy before calling any of the mutating functions below; revisit if/when that turns out to matter in practice.
 
-| Zak | Elm signature mirrored | Dinky's closest analog | Note |
+**Construction and query:**
+
+| Zak | Elm version | Squirrel counterpart | Return semantics |
 |---|---|---|---|
-| `Array.empty()` | `empty` | `array()` | |
-| `Array.is_empty(array)` | `isEmpty` | — | |
-| `Array.length(array)` | `length` | `sizeof(array)` | |
-| `Array.initialize(n, fn)` | `initialize : Int -> (Int -> a) -> Array a` | — | |
-| `Array.repeat(n, value)` | `repeat : Int -> a -> Array a` | `array(size, value)` | |
-| `Array.get(index, array)` | `get : Int -> Array a -> Maybe a` | — (Dinky reads via `arr[i]`/`arr?[i]` subscript syntax, not a function) | `Maybe` → `Nil` out of bounds, same convention as `head`/`tail`; closes Zak's current total lack of index-read |
-| `Array.set(index, value, array)` | `set : Int -> a -> Array a -> Array a` | — (Dinky writes via `arr[i] = val` subscript-assignment syntax) | pure — returns a new array; this is the *functional* answer to the swap idiom, per design goal 1 (function over new subscript-assignment syntax) |
-| `Array.push(value, array)` | `push : a -> Array a -> Array a` | `arrayappend` (mutating) — **naming collision, see below** | pure — adds one value, returns a new array |
-| `Array.append(array_a, array_b)` | `append : Array a -> Array a -> Array a` | `arrayextend` | splice elements — this is what used to collide with Dinky's `arrayappend`; no longer does, since the mutating single-value case has moved to a different name below |
-| `Array.slice(start, end, array)` | `slice : Int -> Int -> Array a -> Array a` | — | no Dinky evidence for this one; included because Elm's own module has it and it's a natural byproduct of the merge, not because frequency demands it |
-| `Array.map(fn, array)` / `Array.indexed_map(fn, array)` | `map`/`indexedMap` | `arrayapply` (name is misleading — see Squirrel note below) | |
-| `Array.filter(predicate, array)` | `filter` | `arrayfilter` (already documented as non-mutating) | |
-| `Array.foldl(fn, initial, array)` / `Array.foldr(...)` | same | — | kept as `foldl`/`foldr` verbatim — single tokens in Elm, no camelCase boundary to snake_case |
+| `Array.empty()` | `empty : Array a` | `array()` (global fn, size 0) | pure — new empty array |
+| `Array.repeat(n, value)` | `repeat : Int -> a -> Array a` | `array(size, [fill])` (global fn) | pure — new array |
+| `Array.initialize(n, fn)` | `initialize : Int -> (Int -> a) -> Array a` | — | pure — new array |
+| `Array.is_empty(array)` | `isEmpty : Array a -> Bool` | — (idiom: `len() == 0`) | pure — `Bool` |
+| `Array.length(array)` | `length : Array a -> Int` | `len()` | pure — `Number` |
+| `Array.get(index, array)` | `get : Int -> Array a -> Maybe a` | — (native `arr[idx]` subscript, not a method — see flag 2) | pure — `Maybe` → `Nil` out of bounds |
+| `Array.member(value, array)` | `member : a -> List a -> Bool` (List-only) | `find(value)` — returns index, not `Bool` | pure — `Bool`; Zak keeps Elm's `Bool` contract rather than Squirrel's index-or-`null` one |
+| `Array.last(array)` | — (no Elm counterpart at all) | `top()` — peek, no mutation | pure — `Nil` on empty |
 
-**Tier 2 — Elm's `Array` module doesn't have these; fall back to `List`'s name/order (pure):**
+**Pure transforms (both languages agree these don't mutate):**
 
-| Zak | Elm name mirrored | Dinky's closest analog | Note |
+| Zak | Elm version | Squirrel counterpart | Return semantics |
 |---|---|---|---|
-| `Array.reverse(array)` | `reverse` | — | |
-| `Array.member(value, array)` | `member` (value first) | `arrayfind` (returns index, not bool) | |
-| `Array.head(array)` / `Array.tail(array)` | `head`/`tail` | `arrayfirst` / — | `Maybe` → `Nil` on empty |
-| `Array.take(n, array)` / `Array.drop(n, array)` | `take`/`drop` | — | |
-| `Array.singleton(value)` | `singleton` | `array(1, value)` | |
-| `Array.range(lo, hi)` | `range` | — | |
-| `Array.filter_map(fn, array)` | `filterMap` | — | |
-| `Array.concat(array_of_arrays)` | `concat` | — | |
-| `Array.all(predicate, array)` / `Array.any(predicate, array)` | same | — | |
-| `Array.maximum(array)` / `Array.minimum(array)` | same | — | `Maybe` → `Nil` on empty |
-| `Array.sum(array)` / `Array.product(array)` | same | — | |
-| `Array.sort(array)` / `Array.sort_by(fn, array)` | `sort`/`sortBy` | `arraysort(array, keyFunc)` — Dinky's key-func form *is* `sort_by`, not `sortWith` | |
+| `Array.set(index, value, array)` | `set : Int -> a -> Array a -> Array a` | — (native `arr[idx] = val` subscript, not a method — see flag 2) | pure — new array; the functional answer to index-assignment |
+| `Array.slice(start, end, array)` | `slice : Int -> Int -> Array a -> Array a` | `slice(start, [end])` | pure — new array; both languages agree almost exactly (Elm requires `end`, Squirrel defaults it to the array's length) |
+| `Array.map(fn, array)` | `map : (a -> b) -> Array a -> Array b` | `map(func(value, [index], [arr]))` (mutating counterpart is `apply`, below) | pure — new array; Squirrel's callback can also see the index/array, Elm's can't |
+| `Array.indexed_map(fn, array)` | `indexedMap : (Int -> a -> b) -> Array a -> Array b` | — (covered by `map`'s optional index argument) | pure — new array |
+| `Array.filter(predicate, array)` | `filter : (a -> Bool) -> Array a -> Array a` | `filter(func(index, val))` | pure — new array; note Squirrel's callback takes `(index, value)`, Zak follows Elm's `(predicate, array)` order instead |
+| `Array.foldl(fn, initial, array)` / `Array.foldr(...)` | `foldl`/`foldr : (a -> b -> b) -> b -> Array a -> b` | `reduce(func(prevval, curval), [initializer])` | pure — scalar; **gotcha**: Squirrel's callback takes `(accumulator, element)`, Elm's (and Zak's) takes `(element, accumulator)` — reversed order between the two source languages, not just a naming difference |
 
-Deferred, not because they fail the design goals but because a prerequisite type is missing: `partition`/`unzip` (need tuples, which Zak doesn't have), `sortWith` (needs an `Order` type — `sort_by` already covers the real need and matches Dinky's own convention, so this isn't worth adding just for parity).
+**Elm-only additions — no Squirrel counterpart, kept because Elm's `List` module already defines them and Zak has only one sequence type to hang them on:**
 
-**Tier 3 — Dinky-only, no Elm precedent at all (in-place mutation). This tier only makes sense if `Array` gets reference identity, and it's the actual mechanism that makes that decision meaningful:** giving `Array` heap identity is not by itself enough to reproduce the `getInventory` idiom from Question 1 — reassigning a local variable to a pure function's return value never writes through an intermediate function boundary, in any language. The idiom only works in Dinky because `arrayappend` mutates the underlying heap object directly. So Tier 3 is where that capability actually has to live; Tiers 1–2 staying pure (even on a reference-identity `Array`) is deliberate, matching Elm exactly for everything Elm already defines.
-
-Return-value convention here is borrowed directly from **Squirrel's own array API** (`doc/source/reference/language/builtin_functions.rst`, [official Squirrel repo](https://github.com/albertodemichelis/squirrel)), which Dinky is derived from but didn't fully carry over. Squirrel's array is a first-class object with methods, and every mutator's return value is explicitly documented under one consistent rule: **bulk mutators return the array itself** (`append`, `push`, `extend`, `insert`, `resize`, `sort`, `reverse` all return `this`, enabling chaining), while **removal returns the removed element** (`pop()`, `remove(idx)`). Dinky reimplemented these as free functions and the "returns itself" convention got lost for most of them — real usage in the shipped scripts never captures it — but the two cases that *were* captured (`arrayremovelast`'s return used as a pop, `arrayshuffle`'s return chained after `clone(...)`) are each individually consistent with Squirrel's original rule:
-
-| Zak | Dinky source | Returns | Semantics |
+| Zak | Elm version | Squirrel counterpart | Return semantics |
 |---|---|---|---|
-| `Array.push_mut(array, value)` | `arrayappend` | the array itself | in-place, single value to end |
-| `Array.push_front_mut(array, value)` | `arrayprepend` | the array itself | in-place, single value to front |
-| `Array.insert_at_mut(array, index, value)` | `arrayinsertbefore`/`arrayinsertafter` | the array itself | in-place |
-| `Array.set_at_mut(array, index, value)` | `arr[i] = val` subscript-assignment | the array itself | in-place — the mutating counterpart to Tier 1's pure `set`, closing the swap-idiom gap without new subscript-assignment syntax; no Squirrel precedent (indexed assignment is a language operator there, not a method), so this row is a new call, not a mirrored one |
-| `Array.remove_at_mut(array, index)` | `arrayremoveindex` | **the removed element** (`Nil` if out of bounds) | in-place |
-| `Array.remove_value_mut(array, value)` | `arrayfindremove` | **the removed element** (`Nil` if not found) | in-place, first match only |
-| `Array.shuffle_mut(array)` | `arrayshuffle` | the array itself | in-place |
+| `Array.head(array)` / `Array.tail(array)` | `head`/`tail` | — (idiom: `arr[0]`/`slice(1)`) | pure — `Maybe` → `Nil` on empty |
+| `Array.take(n, array)` / `Array.drop(n, array)` | `take`/`drop` | — (idiom: `slice(0,n)`/`slice(n)`) | pure — new array |
+| `Array.singleton(value)` | `singleton` | — (idiom: `array(1, value)`) | pure — new 1-element array |
+| `Array.range(lo, hi)` | `range` | — | pure — new array |
+| `Array.filter_map(fn, array)` | `filterMap` | — | pure — new array |
+| `Array.concat(array_of_arrays)` | `concat` | — | pure — new array |
+| `Array.all(predicate, array)` / `Array.any(predicate, array)` | `all`/`any` | — | pure — `Bool` |
+| `Array.maximum(array)` / `Array.minimum(array)` | `maximum`/`minimum` | — | pure — `Maybe` → `Nil` on empty |
+| `Array.sum(array)` / `Array.product(array)` | `sum`/`product` | — | pure — `Number` |
 
-This settles the earlier open question about `remove_at`/`remove_value`'s return value directly from Squirrel's `remove(idx)` precedent, and gives `shuffle_mut` a documented reason to return the array (matching the real `arrayshuffle(clone(x))` chaining idiom) rather than that idiom being a one-off.
+`reverse` and `sort`/`sort_by` used to live in this table as pure functions; both are now in the mutating table below instead (see the resolved note above).
 
-Dropped rather than mirrored: `arrayadd` (add-if-absent — a two-liner over `member`+`push_mut`, not worth a dedicated function per design goal 3), `arrayresize`/`arrayremovefirst`/`arrayremovelast`/`arraycount` (all cheaply expressible via the functions above plus `length`/`take`/`drop` — leaving them out is goal-3/goal-4 compliant, not a gap). Also not carried over: Squirrel's own `slice`/`reduce` have no Dinky equivalent at all (gaps in Dinky's reimplementation, not in Squirrel), and Squirrel's `apply()` (mutating, replace-in-place) is a genuinely different operation from what Dinky's `arrayapply` actually does (which behaves like Squirrel's non-mutating `map()`, per Dinky's own docs) — a real naming/semantics mismatch inherited from the port, not something to reproduce in Zak's `Array.map`.
+Deferred, not because they fail the design goals but because a prerequisite type is missing: `partition`/`unzip` (need tuples, which Zak doesn't have), `sortWith : (a -> a -> Order) -> List a -> List a` (needs an `Order` type). Worth noting `sortWith`'s comparator contract is actually what Squirrel's `sort([compare_func])` matches, not `sortBy`'s key-extractor — so if Zak ever adds `Order`, `sort_with` would be the one with a real Squirrel counterpart, and today's `sort_by` (key-extractor) has none at all.
 
-**Things not yet decided, flagged rather than baked in silently:**
+**Mutating, in-place. No `_mut` suffix — mutation is a property of what the function does, signaled by argument order (array always comes first) rather than by name, matching Squirrel's own convention.** This half only makes sense if `Array` gets reference identity, and it's what makes that decision meaningful in practice (see above). Return-value convention is Squirrel's own, applied consistently: bulk mutators return the array itself, removal returns the removed element:
 
-1. **The `_mut` suffix is a new naming convention, not mirrored from anywhere.** Neither Elm, Dinky, nor Squirrel marks mutation in the function name itself (Squirrel doesn't need to — `arr.push(val)` is unambiguously a method call on the receiver; Elm doesn't need to — nothing ever mutates). Zak is in the unusual position of wanting *both* a pure and an in-place version of the same core operation (`push` vs `push_mut`) because it's trying to match Elm's purity **and** Dinky's mutation idiom at once — that collision is inherent to the "marry both APIs" goal itself, not a sign either half is wrong. `_mut` is proposed here because it's a well-known convention from other ecosystems (Rust's `_mut`, OCaml's primed names, etc.) and — as a bonus — it fully resolves the earlier `append`/`arrayappend` naming collision for free, since the mutating operation is no longer competing for the `push`/`append` names at all. Still, it's a genuinely new pattern for `design/Zak Built-in Functions.md` to adopt, not something already implied by an existing precedent, and worth a deliberate yes.
-2. **Argument order splits down the middle of the namespace.** Tiers 1–2 put the function/value/predicate/index *before* the array (`Array.map(fn, array)`, `Array.get(index, array)`), because that's Elm's real signature. Tier 3 puts the array first (`Array.push_mut(array, value)`), since there's no Elm order to match and "subject first" reads more naturally for an in-place operation — and matches Squirrel's own method-call order too (`arr.push(val)`, receiver first, is structurally the same as `Array.push_mut(array, val)`). Same namespace, two conventions — deliberate, but worth a conscious yes rather than shipping it unremarked.
+| Zak | Elm version | Squirrel counterpart | Return semantics |
+|---|---|---|---|
+| `Array.push(array, value)` | was pure `push : a -> Array a -> Array a` — dropped, see the resolved note above | `push(val)` / `append(val)` (synonyms) | in-place — the array itself |
+| `Array.append(array, other)` | was pure `append : Array a -> Array a -> Array a` — dropped, see above | `extend(array)` | in-place — the array itself; note the name comes from Elm's concept (splice two arrays) but the behavior/argument order comes from Squirrel's `extend`, not Squirrel's `append` (which is the single-value operation, i.e. Zak's `push` above) |
+| `Array.reverse(array)` | was pure `reverse` (List-only) — dropped, see above | `reverse()` | in-place — the array itself |
+| `Array.sort(array)` / `Array.sort_by(array, fn)` | was pure `sort`/`sortBy` — dropped, see above | `sort([compare_func])` | in-place — the array itself; same comparator-vs-key-extractor caveat noted above still applies |
+| `Array.insert_at(array, index, value)` | — (Elm's `Array` has no insert-at-index at all, only overwrite-existing-index via `set`) | `insert(idx, val)` | in-place — the array itself |
+| `Array.set_at(array, index, value)` | — | — (Squirrel uses native `arr[idx] = val` subscript-assignment, not a method) | in-place — the array itself; the mutating counterpart to the pure `set` above, and a genuinely new call rather than a mirrored one, since neither source language documents this as a *function* |
+| `Array.remove_at(array, index)` | — | `remove(idx)` | in-place — **the removed element** |
+| `Array.pop(array)` | — (no Elm counterpart at all) | `pop()` | in-place — **the removed (last) element** |
+| `Array.resize(array, size, fill)` | — | `resize(size, [fill])` | in-place — the array itself |
+| `Array.clear(array)` | — | `clear()` | in-place — Squirrel's own doc doesn't state a return value here; treated as the array itself for consistency with the rest of this table, not a mirrored guarantee |
+| `Array.apply(array, fn)` | — (Elm has no in-place map at all) | `apply(func(value, [index], [arr]))` | in-place — replaces every element with `fn`'s result; Squirrel's own doc doesn't state a return value here either, same caveat as `clear` |
+
+Not carried over from Squirrel at all: `tostring()`/`weakref()` (generic object methods, not array-specific, and Zak has neither concept); `find`'s index-or-`null` contract is folded into `member`'s `Bool` contract above rather than kept as its own row, per design goal 3 (avoid two functions for one underlying search operation).
+
+**Resolved this turn:** whether to keep both a pure and a `_mut`-suffixed mutating version of `push`/`append`/`reverse`/`sort`/`sort_by` — no; each collapses to one, plain-named, mutating function (see the resolved note above the tables). The tradeoff accepted along with that: there is no longer any textual marker at a call site telling you whether a given `Array` function mutates its argument — `Array.push(a, x)` and `Array.map(fn, a)` look equally innocuous, and only one of them changes `a`. That's a deliberate bet that matching Squirrel's real convention (verb semantics alone signal mutation) is worth losing the self-documenting suffix; revisit if it turns out to bite in practice.
+
+**Still not decided, flagged rather than baked in silently:**
+
+1. **Argument order splits down the middle of the namespace.** Every pure function puts the function/value/predicate/index *before* the array (`Array.map(fn, array)`, `Array.get(index, array)`), because that's Elm's real signature. Every mutating function puts the array first (`Array.push(array, value)`), matching Squirrel's receiver-first method-call shape (`arr.push(val)`). This is now a clean, uniform rule — purity alone predicts argument order — rather than an uneven per-function choice, but it's still two conventions in one namespace, and it's also now the *only* signal (see above) that a function mutates, which raises its stakes. Worth a conscious yes rather than shipping it unremarked.
+2. **`Array.get`/`Array.set` as functions vs. `array[index]` subscript syntax — a genuine goal-1-vs-goal-2 conflict, not a one-sided call.** Neither Dinky nor Squirrel has a `get`/`set` function for indexed access at all; both use `[]` as a plain postfix operator on any expression (`some_array[66]` reads, `some_array[66] = value` writes — confirmed straight from Squirrel's own reference manual and from Dinky's grammar, `design/Dinky Grammar.md:238-244`, where `"[" expression "]"` is just one more `trailer` alongside `.field` and `(...)` calls). `Array.get`/`Array.set` were proposed here specifically to satisfy design goal 1 (prefer a built-in function over new syntax) — but `array[index]` read/write is close to universal across mainstream languages (C, JS, Python, Lua, Squirrel, Ruby...), which is exactly the kind of widely-used-language convention design goal 2 (avoid surprising behavior) says to follow. So this isn't goal 1 automatically beating goal 2 the way it did for `in`/ternary earlier — indexed access is arguably the one place goal 2 outweighs goal 1, since `arr.get(0)`/`Array.get(0, arr)` reads as unusual friction to anyone coming from *any* of those languages, Dinky/Squirrel included. Not resolved here; needs a deliberate choice between keeping `Array.get`/`Array.set` as the goal-1-compliant answer, or adding `[]` subscript syntax (read via `array[index]`, and, if `Array` gets reference identity, write via `array[index] = value` too) as a justified exception to "avoid new operators."
 
 ## Question 2: Frequently-used Dinky constructs Zak has no equivalent for
 

@@ -44,7 +44,7 @@ type Expr
     = StringLiteral String
     | NumberLiteral Float
     | Name String
-    | ListLiteral (List Expr)
+    | ArrayLiteral (List Expr)
     | RecordLiteral (List ( String, Expr ))
     | FunctionLiteral (List String) Block
     | FieldAccess Expr String

@@ -95,22 +95,22 @@ end
 
 `nil` is never produced implicitly — there is no default value for anything. In particular, a `let` binding always requires an initializer; `let name` with nothing assigned is not valid. If you want something to start out empty, write `= nil` yourself.
 
-### Lists
+### Arrays
 
-A list is written as a comma-separated sequence of expressions in square brackets:
+An array is written as a comma-separated sequence of expressions in square brackets:
 
 ```
 [1, 2, 3]
 []
 ```
 
-Lists are unrestricted, hence elements don't need to share a type:
+Arrays are unrestricted, hence elements don't need to share a type:
 
 ```
 [1, "hello", true, nil, { x = 1 }]
 ```
 
-Unlike a record, a list is a **plain value, not a reference** — passing one to a function, or storing one in a `let`, never lets that function mutate the caller's list. This is a deliberate contrast with Python, where a list *is* a reference type (`lst.append(x)` inside a function is visible to the caller): in Zak, only records have identity (see "Records" below); every other value, lists included, behaves like a number or a string. There is currently no list-mutation operation at all (no index assignment, no in-place `append`) — any future list-transforming built-in would be purely functional (take a list, return a new one), and you'd reassign it wherever you want the change to stick, e.g. `Taylor.inventory = list_append(Taylor.inventory, key)`. The sharing that matters in practice — everyone seeing Taylor's updated inventory — comes from `Taylor.inventory` being a record field (records are references), not from the list itself.
+Unlike a record, an array is a **plain value, not a reference** — passing one to a function, or storing one in a `let`, never lets that function mutate the caller's array. This is a deliberate contrast with Python, where a list *is* a reference type (`lst.append(x)` inside a function is visible to the caller): in Zak, only records have identity (see "Records" below); every other value, arrays included, behaves like a number or a string. There is currently no array-mutation operation at all (no index assignment, no in-place `append`) — any future array-transforming built-in would be purely functional (take an array, return a new one), and you'd reassign it wherever you want the change to stick, e.g. `Taylor.inventory = array_append(Taylor.inventory, key)`. The sharing that matters in practice — everyone seeing Taylor's updated inventory — comes from `Taylor.inventory` being a record field (records are references), not from the array itself.
 
 ### Records
 
@@ -468,12 +468,12 @@ arguments         ::= expression { "," expression }
 primary-expr      ::= string
                     | number
                     | identifier
-                    | list-literal
+                    | array-literal
                     | record-literal
                     | function-literal
                     | "(" expression ")"
 
-list-literal      ::= "[" [ expression { "," expression } ] "]"
+array-literal     ::= "[" [ expression { "," expression } ] "]"
 
 record-literal    ::= "{" [ record-field { "," record-field } [ "," ] ] "}"
 record-field      ::= identifier "=" expression
@@ -486,7 +486,7 @@ parameters        ::= identifier { "," identifier }
 
 ### Open points this transcription surfaces
 
-* **Trailing commas.** `record-literal` allows an optional trailing comma after the last field (matching the style already used in examples, e.g. `look_at = function(self): ... end,`); `list-literal`, `arguments`, and `parameters` don't yet allow one. Worth deciding whether all four should agree.
+* **Trailing commas.** `record-literal` allows an optional trailing comma after the last field (matching the style already used in examples, e.g. `look_at = function(self): ... end,`); `array-literal`, `arguments`, and `parameters` don't yet allow one. Worth deciding whether all four should agree.
 * **Comments** have no lexical rule yet — still an open item from earlier.
-* **`for`/iterator** is intentionally left out of `statement`, matching the still-open point under "Lists".
+* **`for`/iterator** is intentionally left out of `statement`, matching the still-open point under "Arrays".
 * Open point, not yet decided: a `const` binding form, as a read-only complement to `let`. Among other things, this could eventually be used to protect `true`/`false`/`nil`/built-ins from accidental shadowing, if that turns out to matter in practice.

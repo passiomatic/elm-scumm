@@ -404,7 +404,7 @@ primaryExpr =
         , P.map NumberLiteral L.number
         , functionLiteral
         , recordLiteral
-        , listLiteral
+        , arrayLiteral
         , P.map Name L.identifier
         , P.succeed identity
             |. L.symbol "("
@@ -413,9 +413,9 @@ primaryExpr =
         ]
 
 
-listLiteral : Parser Expr
-listLiteral =
-    P.succeed ListLiteral
+arrayLiteral : Parser Expr
+arrayLiteral =
+    P.succeed ArrayLiteral
         |. L.symbol "["
         |= commaSeparated (P.lazy (\_ -> expr))
         |. L.symbol "]"
@@ -454,7 +454,7 @@ functionLiteral =
 
 
 {-| Zero or more `item`s separated by commas, with an optional trailing
-comma allowed after the last one — used for list elements, record fields,
+comma allowed after the last one — used for array elements, record fields,
 call arguments, and function parameters alike, so all four agree on this.
 (This resolves a point the EBNF appendix in `design/Zak Language
 Reference.md` had left open, favoring consistency across all four.)

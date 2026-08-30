@@ -38,7 +38,7 @@ type Value
     | VNumber Float
     | VBool Bool
     | VNil
-    | VList (List Value)
+    | VArray (List Value)
     | VRecord Int
     | VFunction (List String) Block Env
     | VNative (List Value -> Result RuntimeError Value)
@@ -437,9 +437,9 @@ evalExpr env state expression =
                 |> Result.fromMaybe (UndefinedName name)
                 |> Result.map (\value -> ( value, state ))
 
-        ListLiteral items ->
+        ArrayLiteral items ->
             evalExprList env state items
-                |> Result.map (\( values, state1 ) -> ( VList values, state1 ))
+                |> Result.map (\( values, state1 ) -> ( VArray values, state1 ))
 
         RecordLiteral fields ->
             evalFieldExprs env state fields
@@ -757,7 +757,7 @@ valuesEqual a b =
         ( VNil, VNil ) ->
             True
 
-        ( VList xs, VList ys ) ->
+        ( VArray xs, VArray ys ) ->
             List.length xs == List.length ys && List.all identity (List.map2 valuesEqual xs ys)
 
         ( VRecord x, VRecord y ) ->

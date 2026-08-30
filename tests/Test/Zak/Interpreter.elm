@@ -45,7 +45,7 @@ suite =
                 , ( "true", Just (VBool True) )
                 , ( "false", Just (VBool False) )
                 , ( "nil", Just VNil )
-                , ( "[1, 2, 3]", Just (VList [ VNumber 1, VNumber 2, VNumber 3 ]) )
+                , ( "[1, 2, 3]", Just (VArray [ VNumber 1, VNumber 2, VNumber 3 ]) )
                 , ( "undefined_name", Nothing )
                 ]
         , describe "runExpr: arithmetic" <|

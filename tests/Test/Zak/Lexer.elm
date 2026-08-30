@@ -80,6 +80,27 @@ suite =
                 , ( "Taylor ", Just "Taylor" )
                 , ( "Taylor.health", Just "Taylor" )
 
+                -- a trailing "?" is a legal (single, final) identifier character
+                , ( "foo?", Just "foo?" )
+                , ( "empty?", Just "empty?" )
+                , ( "foo? ", Just "foo?" )
+                , ( "foo?.bar", Just "foo?" )
+                , ( "a?", Just "a?" )
+                , ( "?foo", Nothing )
+
+                -- only a single trailing "?" is consumed — leftover input is
+                -- fine (P.run doesn't require full consumption, same as the
+                -- "Taylor.health" case above), but the parsed value proves
+                -- identifier itself never swallows a second "?" or one that
+                -- isn't at the point where the letter/digit/underscore run stops
+                , ( "foo??", Just "foo?" )
+                , ( "fo?o", Just "fo?" )
+
+                -- the reserved-word check applies to the whole identifier,
+                -- including the suffix — "let?" is not the reserved word
+                -- "let", so it's a valid identifier in its own right
+                , ( "let?", Just "let?" )
+
                 -- reserved words are not valid identifiers
                 , ( "let", Nothing )
                 , ( "if", Nothing )

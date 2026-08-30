@@ -105,16 +105,50 @@ reservedWords =
 
 
 {-| A Zak identifier: starts with a letter, continues with letters, digits,
-or underscores, and cannot be one of the `reservedWords`.
+or underscores, optionally ending in a single `?` (see "Identifiers and
+reserved words" in `design/Zak Language Reference.md` — a trailing `?` marks
+a predicate by convention, e.g. `empty?`; nothing here checks or enforces
+that meaning). Cannot be one of the `reservedWords`.
+
+Built by hand rather than with `P.variable` (unlike most of this module):
+`P.variable`'s reserved-word check runs on the chomped string *before* a
+caller could append anything after it, so it would reject `"let?"` on the
+grounds that its first three characters spell the reserved word `let` —
+wrong, since `let?` as a whole isn't reserved. Chomping the optional `?`
+first and checking the *complete* string against `reservedWords` afterward
+avoids that.
+
+Wrapped in `P.backtrackable`: without it, rejecting a reserved word (which
+only happens *after* chomping several characters) counts as "made progress"
+to `elm/parser`, so a surrounding `P.oneOf` — e.g. `statement`'s attempt to
+parse an expression-statement starting with the literal keyword `end` at the
+close of a block — would treat the rejection as a hard failure instead of
+trying its next alternative (the real `end` keyword). `P.variable` avoids
+this itself internally; doing the check by hand means doing this too.
 -}
 identifier : Parser String
 identifier =
-    P.variable
-        { start = Char.isAlpha
-        , inner = \c -> Char.isAlphaNum c || c == '_'
-        , reserved = reservedWords
-        }
+    P.backtrackable
+        (P.succeed ()
+            |. P.chompIf Char.isAlpha
+            |. P.chompWhile (\c -> Char.isAlphaNum c || c == '_')
+            |. P.oneOf
+                [ P.chompIf ((==) '?')
+                , P.succeed ()
+                ]
+            |> P.getChompedString
+            |> P.andThen rejectReservedWord
+        )
         |> lexeme
+
+
+rejectReservedWord : String -> Parser String
+rejectReservedWord name =
+    if Set.member name reservedWords then
+        P.problem ("\"" ++ name ++ "\" is a reserved word, not a valid identifier")
+
+    else
+        P.succeed name
 
 
 {-| Matches one of the structural keywords exactly — e.g. `keyword "if"` —

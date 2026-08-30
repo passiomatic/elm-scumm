@@ -58,11 +58,15 @@ suite =
                 , ( "{ x = 1, y = 2, }", Just (RecordLiteral [ ( "x", NumberLiteral 1 ), ( "y", NumberLiteral 2 ) ]) )
                 , ( "nil", Just (Name "nil") )
                 , ( "true", Just (Name "true") )
+                , ( "foo?", Just (Name "foo?") )
+                , ( "empty?", Just (Name "empty?") )
                 ]
         , describe "expr: field access and calls" <|
             List.map (testValue P.parseExpr)
                 [ ( "Taylor.health", Just (FieldAccess (Name "Taylor") "health") )
                 , ( "Taylor.a.b.c", Just (FieldAccess (FieldAccess (FieldAccess (Name "Taylor") "a") "b") "c") )
+                , ( "Taylor.empty?", Just (FieldAccess (Name "Taylor") "empty?") )
+                , ( "is_valid?(Taylor)", Just (Call (Name "is_valid?") [ Name "Taylor" ]) )
                 , ( "walk_to()", Just (Call (Name "walk_to") []) )
                 , ( "walk_to(Taylor, 100, 200)"
                   , Just (Call (Name "walk_to") [ Name "Taylor", NumberLiteral 100, NumberLiteral 200 ])
@@ -132,6 +136,15 @@ suite =
                 -- reference manual) — this must succeed, not fail.
                 , ( "let true = 5", Just [ Let "true" (NumberLiteral 5) ] )
                 , ( "let if = 5", Nothing )
+
+                -- a trailing "?" is a legal identifier character (see
+                -- Zak.Lexer's "identifier" tests) — must flow through the
+                -- parser end to end, not just the raw lexeme
+                , ( "let empty? = true", Just [ Let "empty?" (Name "true") ] )
+
+                -- the reserved-word check applies to the whole identifier
+                -- including the suffix, so "let?" is not the "let" keyword
+                , ( "let let? = 5", Just [ Let "let?" (NumberLiteral 5) ] )
                 ]
         , describe "statement: assignment vs expr-statement" <|
             List.map (testValue P.parseProgram)

@@ -24,3 +24,32 @@ Math.round(1.5)         -- 2
 Math.round(-1.5)        -- -1
 Math.abs(-4)            -- 4
 ```
+
+## Array
+
+`get`/`set`/`set!` are bounds-checked: `index` must be `0 <= index < length(array)` — a negative or too-high `index` is an error, not `nil`.
+
+| Function | Description |
+|---|---|
+| `Array.length(array)` | Number of elements in `array`. |
+| `Array.empty?(array)` | True if `array` has no elements. |
+| `Array.get(index, array)` | Element at `index` (0-based). |
+| `Array.set(index, value, array)` | Returns a new array with `value` at `index` — `array` itself is left unchanged. |
+| `Array.member?(value, array)` | True if `value` is present anywhere in `array`. |
+
+Mutating, in place — a trailing `!` means the function changes its argument directly instead of returning a new one (see "Identifiers and reserved words" in the language reference):
+
+| Function | Description |
+|---|---|
+| `Array.set!(index, value, array)` | Like `Array.set`, but changes `array` directly — every other reference to the same array sees the change too. |
+
+```
+let a = [1, 2, 3]
+Array.length(a)              -- 3
+Array.empty?(a)               -- false
+Array.get(1, a)               -- 2
+Array.member?(2, a)          -- true
+
+let b = Array.set(0, 99, a)  -- a is still [1, 2, 3]; b is [99, 2, 3]
+Array.set!(0, 99, a)          -- a is now [99, 2, 3]
+```

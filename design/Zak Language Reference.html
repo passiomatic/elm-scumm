@@ -282,7 +282,9 @@ end</code></pre>
 
 <h3>Identifiers and reserved words</h3>
 
-<p>A name (for a <code>let</code> binding, a function parameter, or anything else user-chosen) starts with a letter and continues with letters, digits, or underscores. It cannot be one of the reserved words: <code>let</code>, <code>if</code>, <code>else</code>, <code>end</code>, <code>while</code>, <code>return</code>, <code>function</code>, <code>and</code>, <code>or</code>, <code>not</code>. These are the only names special-cased at the tokenizer level, since they're part of the grammar itself.</p>
+<p>A name (for a <code>let</code> binding, a function parameter, or anything else user-chosen) starts with a letter and continues with letters, digits, or underscores, optionally ending in a single <code>?</code> or <code>!</code>. It cannot be one of the reserved words: <code>let</code>, <code>if</code>, <code>else</code>, <code>end</code>, <code>while</code>, <code>return</code>, <code>function</code>, <code>and</code>, <code>or</code>, <code>not</code>. These are the only names special-cased at the tokenizer level, since they're part of the grammar itself.</p>
+
+<p>A trailing <code>?</code> or <code>!</code> carries a conventional meaning, the same way it does in Ruby or Scheme, but nothing about it is checked or enforced by the language — it's purely a naming convention between the author and the reader: <code>?</code> signals that the name is a predicate (a function returning <code>Bool</code>, e.g. <code>empty?</code>), and <code>!</code> signals that calling it mutates the value passed to it in place, as opposed to returning a new one (e.g. <code>push!</code>, contrasted with a plain <code>push</code> that returns a new array and leaves its argument untouched). At most one such character is allowed, and only at the very end of the name — <code>ready?</code>, <code>sort!</code>, and <code>push</code> are all valid; <code>read?y</code>, <code>!push</code>, and <code>ready!?</code> are not. There's no collision to guard against here: <code>!</code> isn't used anywhere else in Zak's grammar (inequality is <code>/=</code>, not <code>!=</code>, and negation is the word <code>not</code> — see "Comparison operators" and "Logical operators" below), and <code>?</code> isn't used anywhere else either.</p>
 
 <p><code>true</code>, <code>false</code>, and <code>nil</code> are not reserved words — they're ordinary values, pre-bound to those names in the outermost scope before any script runs, the same way a built-in function name is. Since they're just bindings like any other, they follow the same scoping rules as everything else in "Names, bindings, and scope" above: a script's own <code>let true = ...</code> would shadow the built-in <code>true</code> for the rest of that scope, rather than being rejected outright.</p>
 
@@ -441,7 +443,7 @@ next()</code></pre>
 <h3>Lexical grammar</h3>
 <pre><code>digit        ::= "0" | "1" | ... | "9"
 letter       ::= "a" | ... | "z" | "A" | ... | "Z"
-identifier   ::= letter { letter | digit | "_" }
+identifier   ::= letter { letter | digit | "_" } [ "?" | "!" ]
 
 number       ::= digit { digit } [ "." digit { digit } ]
 

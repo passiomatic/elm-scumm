@@ -211,7 +211,9 @@ A `let` binding is transient: it exists only for the current run of its enclosin
 
 ### Identifiers and reserved words
 
-A name (for a `let` binding, a function parameter, or anything else user-chosen) starts with a letter and continues with letters, digits, or underscores. It cannot be one of the reserved words: `let`, `if`, `else`, `end`, `while`, `return`, `function`, `and`, `or`, `not`. These are the only names special-cased at the tokenizer level, since they're part of the grammar itself.
+A name (for a `let` binding, a function parameter, or anything else user-chosen) starts with a letter and continues with letters, digits, or underscores, optionally ending in a single `?` or `!`. It cannot be one of the reserved words: `let`, `if`, `else`, `end`, `while`, `return`, `function`, `and`, `or`, `not`. These are the only names special-cased at the tokenizer level, since they're part of the grammar itself.
+
+A trailing `?` or `!` carries a conventional meaning, the same way it does in Ruby or Scheme, but nothing about it is checked or enforced by the language — it's purely a naming convention between the author and the reader: `?` signals that the name is a predicate (a function returning `Bool`, e.g. `empty?`), and `!` signals that calling it mutates the value passed to it in place, as opposed to returning a new one (e.g. `push!`, contrasted with a plain `push` that returns a new array and leaves its argument untouched). At most one such character is allowed, and only at the very end of the name — `ready?`, `sort!`, and `push` are all valid; `read?y`, `!push`, and `ready!?` are not. There's no collision to guard against here: `!` isn't used anywhere else in Zak's grammar (inequality is `/=`, not `!=`, and negation is the word `not` — see "Comparison operators" and "Logical operators" below), and `?` isn't used anywhere else either.
 
 `true`, `false`, and `nil` are not reserved words — they're ordinary values, pre-bound to those names in the outermost scope before any script runs, the same way a built-in function name is. Since they're just bindings like any other, they follow the same scoping rules as everything else in "Names, bindings, and scope" above: a script's own `let true = ...` would shadow the built-in `true` for the rest of that scope, rather than being rejected outright.
 
@@ -403,7 +405,7 @@ This is a first pass — a few of the choices below are transcription decisions 
 ```
 digit        ::= "0" | "1" | ... | "9"
 letter       ::= "a" | ... | "z" | "A" | ... | "Z"
-identifier   ::= letter { letter | digit | "_" }
+identifier   ::= letter { letter | digit | "_" } [ "?" | "!" ]
 
 number       ::= digit { digit } [ "." digit { digit } ]
 

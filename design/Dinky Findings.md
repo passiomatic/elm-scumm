@@ -93,9 +93,10 @@ Squirrel's real `Array` class exports: `len`, `append`/`push` (synonyms), `exten
 
 **Construction and query:**
 
+Elm's `empty`/`singleton` are dropped here, even though both are real Elm `Array`/`List` functions: Elm needs them because it has *no array literal syntax at all* (`[1,2,3]` in Elm is a `List`, not an `Array`), so `Array.empty`/`Array.fromList [x]` are the only way to build one. Zak already has array-literal syntax (`[]`, `[value]`) doing exactly the same job — mirroring these two would be a function for something the language's own syntax already covers, which fails design goal 4 (no special-case surface for something already expressible) even though it's a faithful Elm mirror. `repeat`/`initialize`/`range` (below) stay, since none of those can be written as a fixed literal — they depend on a runtime size or a computation.
+
 | Zak | Elm version | Squirrel counterpart | Return semantics |
 |---|---|---|---|
-| `Array.empty()` | `empty : Array a` | `array()` (global fn, size 0) | pure — new empty array |
 | `Array.repeat(n, value)` | `repeat : Int -> a -> Array a` | `array(size, [fill])` (global fn) | pure — new array |
 | `Array.initialize(n, fn)` | `initialize : Int -> (Int -> a) -> Array a` | — | pure — new array |
 | `Array.is_empty(array)` | `isEmpty : Array a -> Bool` | — (idiom: `len() == 0`) | pure — `Bool` |
@@ -121,7 +122,6 @@ Squirrel's real `Array` class exports: `len`, `append`/`push` (synonyms), `exten
 |---|---|---|---|
 | `Array.head(array)` / `Array.tail(array)` | `head`/`tail` | — (idiom: `arr[0]`/`slice(1)`) | pure — `Maybe` → `Nil` on empty |
 | `Array.take(n, array)` / `Array.drop(n, array)` | `take`/`drop` | — (idiom: `slice(0,n)`/`slice(n)`) | pure — new array |
-| `Array.singleton(value)` | `singleton` | — (idiom: `array(1, value)`) | pure — new 1-element array |
 | `Array.range(lo, hi)` | `range` | — | pure — new array |
 | `Array.filter_map(fn, array)` | `filterMap` | — | pure — new array |
 | `Array.concat(array_of_arrays)` | `concat` | — | pure — new array |

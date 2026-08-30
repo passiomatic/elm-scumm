@@ -60,13 +60,18 @@ suite =
                 , ( "true", Just (Name "true") )
                 , ( "foo?", Just (Name "foo?") )
                 , ( "empty?", Just (Name "empty?") )
+                , ( "push!", Just (Name "push!") )
                 ]
         , describe "expr: field access and calls" <|
             List.map (testValue P.parseExpr)
                 [ ( "Taylor.health", Just (FieldAccess (Name "Taylor") "health") )
                 , ( "Taylor.a.b.c", Just (FieldAccess (FieldAccess (FieldAccess (Name "Taylor") "a") "b") "c") )
                 , ( "Taylor.empty?", Just (FieldAccess (Name "Taylor") "empty?") )
+                , ( "Array.set!", Just (FieldAccess (Name "Array") "set!") )
                 , ( "is_valid?(Taylor)", Just (Call (Name "is_valid?") [ Name "Taylor" ]) )
+                , ( "Array.set!(0, 99, a)"
+                  , Just (Call (FieldAccess (Name "Array") "set!") [ NumberLiteral 0, NumberLiteral 99, Name "a" ])
+                  )
                 , ( "walk_to()", Just (Call (Name "walk_to") []) )
                 , ( "walk_to(Taylor, 100, 200)"
                   , Just (Call (Name "walk_to") [ Name "Taylor", NumberLiteral 100, NumberLiteral 200 ])

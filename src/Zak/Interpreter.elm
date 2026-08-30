@@ -3,6 +3,7 @@ module Zak.Interpreter exposing
     , NativeValue(..)
     , RuntimeError(..)
     , Error(..)
+    , State
     , run
     , runExpr
     )
@@ -17,31 +18,38 @@ only built-in values are `true`/`false`/`nil` — everything else (`walk_to`,
 name.
 -}
 
+import Array exposing (Array)
 import Dict exposing (Dict)
 import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Block, Expr(..), Statement(..), UnaryOp(..))
 import Zak.Parser as Parser
 
 
-{-| A runtime value. `VRecord` and function-call scope frames are both heap
-cells (see `Heap` below) rather than plain Elm data, because Zak's design
-needs two things Elm's own immutable values can't give you directly:
-records that mutate in place and are shared wherever they're passed, and a
-closure whose captured outer-scope variables stay mutable and shared across
-every call to that closure (see the counter-closure example in the
-reference manual). A heap cell is just a `Dict String Value` addressed by an
-`Int` id; mutating "in place" means replacing that id's entry in the heap
-threaded through evaluation, so every `Value` holding that same id observes
-the change.
+{-| A runtime value. `VArray`, `VRecord`, and function-call scope frames are
+all heap cells (see `Heap`/`arrayHeap` in `State` below) rather than plain
+Elm data, because Zak's design needs things Elm's own immutable values can't
+give you directly: arrays and records that mutate in place and are shared
+wherever they're passed, and a closure whose captured outer-scope variables
+stay mutable and shared across every call to that closure (see the
+counter-closure example in the reference manual). Mutating "in place" means
+replacing that id's entry in the relevant heap threaded through evaluation,
+so every `Value` holding that same id observes the change — this is also
+why `VArray`/`VRecord` compare by that id (reference identity), not by
+their current contents, in `valuesEqual` below.
+
+`VNative` takes `State` because a native function may need heap access
+(e.g. any of the `Array.*` natives, which have to read/write `arrayHeap` to
+do anything at all) — see `NativeValue`'s own doc for how this threads
+through.
 -}
 type Value
     = VString String
     | VNumber Float
     | VBool Bool
     | VNil
-    | VArray (List Value)
+    | VArray Int
     | VRecord Int
     | VFunction (List String) Block Env
-    | VNative (List Value -> Result RuntimeError Value)
+    | VNative (State -> List Value -> Result RuntimeError ( Value, State ))
 
 
 type RuntimeError
@@ -53,6 +61,7 @@ type RuntimeError
     | WrongArgCount { expected : Int, got : Int }
     | TypeError { expected : String, got : Value }
     | DivisionByZero String
+    | IndexOutOfBounds { index : Float, length : Int }
 
 
 type Error
@@ -81,9 +90,15 @@ deliberately disallows).
 `NativeConstant` is for a plain value that isn't callable at all — a
 number like `Math.pi`, say — seeded as-is, with no function-call machinery
 involved.
+
+A `NativeFunction` takes `State` (and returns an updated one), unlike a
+plain `VFunction` call, because a native written in Elm can't get at the
+heap any other way — `Zak.Math`'s natives ignore it and pass it straight
+through, but anything working with `Array`/`Record` internals (like the
+built-in `Array.*` natives just below) genuinely needs it.
 -}
 type NativeValue
-    = NativeFunction (List Value -> Result RuntimeError Value)
+    = NativeFunction (State -> List Value -> Result RuntimeError ( Value, State ))
     | NativeNamespace (Dict String NativeValue)
     | NativeZakExpr String
     | NativeConstant Value
@@ -105,8 +120,21 @@ type alias Heap =
     Dict Int (Dict String Value)
 
 
+{-| The backing storage for every `VArray` — a separate heap from `Heap`
+above since an array cell holds an Elm `Array Value` (indexed by position),
+not a `Dict String Value` (indexed by field name) the way a frame/record
+cell does. Ids are still drawn from the same `nextId` counter as `Heap`, so
+an id always unambiguously means "look in `heap`" or "look in `arrayHeap`"
+depending on whether the `Value` holding it is a `VRecord` or a `VArray` —
+the two heaps never need to agree on what a given id means to each other.
+-}
+type alias ArrayHeap =
+    Dict Int (Array Value)
+
+
 type alias State =
     { heap : Heap
+    , arrayHeap : ArrayHeap
     , nextId : Int
     }
 
@@ -168,13 +196,24 @@ globalEnv =
 
 {-| Seeds the global frame with `natives` (resolving each `NativeNamespace`
 into a real heap-allocated `VRecord`, and each `NativeZakExpr` by parsing
-and evaluating it, along the way), plus `true`/`false`/`nil`.
+and evaluating it, along the way), plus `true`/`false`/`nil` and the
+built-in `Array` namespace. Unlike `natives` itself (which is whatever the
+embedding game chooses to wire up, e.g. `Zak.Math`), `Array` is core
+language capability, not an optional library, so it's seeded unconditionally
+here rather than requiring every caller to remember to pass it in — the
+same way `true`/`false`/`nil` are. A caller-supplied `"Array"` entry in
+`natives` would be overwritten by this; that's deliberate, `Array` isn't
+something an embedder gets to redefine at this level (a script can still
+shadow it locally with its own `let Array = ...`, same as any other global).
 -}
 initialState : Dict String NativeValue -> State
 initialState natives =
     let
+        allNatives =
+            Dict.insert "Array" (NativeNamespace arrayNatives) natives
+
         ( resolvedNatives, state1 ) =
-            resolveNatives { heap = Dict.empty, nextId = 1 } natives
+            resolveNatives { heap = Dict.empty, arrayHeap = Dict.empty, nextId = 1 } allNatives
 
         globals =
             resolvedNatives
@@ -439,7 +478,14 @@ evalExpr env state expression =
 
         ArrayLiteral items ->
             evalExprList env state items
-                |> Result.map (\( values, state1 ) -> ( VArray values, state1 ))
+                |> Result.map
+                    (\( values, state1 ) ->
+                        let
+                            ( id, state2 ) =
+                                allocArrayCell state1 (Array.fromList values)
+                        in
+                        ( VArray id, state2 )
+                    )
 
         RecordLiteral fields ->
             evalFieldExprs env state fields
@@ -568,7 +614,7 @@ callFunction : State -> Value -> List Value -> Result RuntimeError ( Value, Stat
 callFunction state callee args =
     case callee of
         VNative fn ->
-            fn args |> Result.map (\value -> ( value, state ))
+            fn state args
 
         VFunction params body closureEnv ->
             if List.length params /= List.length args then
@@ -734,13 +780,16 @@ boolOp f left right =
 
 {-| A hand-written equality, rather than Elm's own `==`, because a `Value`
 can hold a raw Elm function (`VNative`) — comparing one of those with `==`
-crashes at runtime. `VRecord` compares by heap id (reference identity,
-matching how a mutable-in-place record is meant to behave: "are these the
-same object", not "do they currently hold equal fields"). Two function
-values (`VFunction`/`VNative`) are never considered equal to one another,
-even to themselves — Zak doesn't give functions an identity to compare, the
-same limitation JS/Lua have for structurally-identical-but-separately
--created closures.
+crashes at runtime. `VRecord` and `VArray` both compare by heap id
+(reference identity, matching how a mutable-in-place value is meant to
+behave: "are these the same object", not "do they currently hold equal
+contents") — two separately-built arrays with identical elements are *not*
+`==` to one another, only an array compared against itself (reached
+through two different names, say) is, the same rule records already
+follow. Two function values (`VFunction`/`VNative`) are never considered
+equal to one another, even to themselves — Zak doesn't give functions an
+identity to compare, the same limitation JS/Lua have for
+structurally-identical-but-separately-created closures.
 -}
 valuesEqual : Value -> Value -> Bool
 valuesEqual a b =
@@ -757,8 +806,8 @@ valuesEqual a b =
         ( VNil, VNil ) ->
             True
 
-        ( VArray xs, VArray ys ) ->
-            List.length xs == List.length ys && List.all identity (List.map2 valuesEqual xs ys)
+        ( VArray x, VArray y ) ->
+            x == y
 
         ( VRecord x, VRecord y ) ->
             x == y
@@ -768,12 +817,212 @@ valuesEqual a b =
 
 
 
+-- ARRAYS
+
+
+{-| The built-in `Array` namespace, seeded unconditionally by `initialState`
+(see there for why). Per `design/Dinky Findings.md`'s "Core v1", this is
+deliberately a small, evidence-backed starting set — `length`, `empty?`,
+`get`, `set` (pure), `set!` (in-place), `member?` — not the full Elm+Squirrel
+union worked out in that draft; the rest stays backlog until a script
+actually needs the next function.
+-}
+arrayNatives : Dict String NativeValue
+arrayNatives =
+    Dict.fromList
+        [ ( "length", NativeFunction arrayLength )
+        , ( "empty?", NativeFunction arrayEmpty )
+        , ( "get", NativeFunction arrayGet )
+        , ( "set", NativeFunction arraySet )
+        , ( "set!", NativeFunction arraySetMut )
+        , ( "member?", NativeFunction arrayMember )
+        ]
+
+
+{-| Looks up a `VArray`'s actual contents in `arrayHeap`. The `Nothing`
+case (an id with no entry) can't happen for any `VArray` the interpreter
+itself ever produces — ids only ever come from `allocArrayCell` — so it's
+treated as an empty array rather than threading a new error case through
+every caller for something that would be an interpreter bug, not a runtime
+condition a script could trigger.
+-}
+arrayContents : State -> Int -> Array Value
+arrayContents state id =
+    Dict.get id state.arrayHeap |> Maybe.withDefault Array.empty
+
+
+{-| Converts a Zak `Number` (always a `Float`, per the language's design) to
+the `Int` an actual array index needs. Rounds rather than rejecting a
+fractional index outright — nobody would deliberately write
+`Array.get(2.5, arr)`, so this favors not inventing a new error case for a
+degenerate input over silently doing nothing useful with it.
+-}
+arrayIndex : Float -> Int
+arrayIndex indexFloat =
+    round indexFloat
+
+
+arrayLength : State -> List Value -> Result RuntimeError ( Value, State )
+arrayLength state args =
+    case args of
+        [ VArray id ] ->
+            Ok ( VNumber (toFloat (Array.length (arrayContents state id))), state )
+
+        [ other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+arrayEmpty : State -> List Value -> Result RuntimeError ( Value, State )
+arrayEmpty state args =
+    case args of
+        [ VArray id ] ->
+            Ok ( VBool (Array.isEmpty (arrayContents state id)), state )
+
+        [ other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| `Array.get(index, array)` — per `design/Dinky Findings.md`'s resolved
+out-of-bounds semantics, an `index` outside `0 <= index < length` is a
+runtime error (matching Squirrel exactly), not `Nil` — deliberately not
+the `Maybe`-style convention this draft uses elsewhere for genuine
+"might not be there" queries.
+-}
+arrayGet : State -> List Value -> Result RuntimeError ( Value, State )
+arrayGet state args =
+    case args of
+        [ VNumber indexFloat, VArray id ] ->
+            let
+                contents =
+                    arrayContents state id
+            in
+            case Array.get (arrayIndex indexFloat) contents of
+                Just value ->
+                    Ok ( value, state )
+
+                Nothing ->
+                    Err (IndexOutOfBounds { index = indexFloat, length = Array.length contents })
+
+        [ VNumber _, other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "Number", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Array.set(index, value, array)` — pure, returns a new array; same
+out-of-bounds error as `Array.get`, and (per the same resolved discussion)
+deliberately does *not* follow Elm's own `Array.set`, which silently
+leaves an out-of-range array unaltered instead of erroring.
+-}
+arraySet : State -> List Value -> Result RuntimeError ( Value, State )
+arraySet state args =
+    case args of
+        [ VNumber indexFloat, value, VArray id ] ->
+            let
+                contents =
+                    arrayContents state id
+
+                index =
+                    arrayIndex indexFloat
+            in
+            if index >= 0 && index < Array.length contents then
+                let
+                    ( newId, state1 ) =
+                        allocArrayCell state (Array.set index value contents)
+                in
+                Ok ( VArray newId, state1 )
+
+            else
+                Err (IndexOutOfBounds { index = indexFloat, length = Array.length contents })
+
+        [ VNumber _, _, other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        [ other, _, _ ] ->
+            Err (TypeError { expected = "Number", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `Array.set!(index, value, array)` — the in-place counterpart to
+`Array.set`: same argument shape and the same out-of-bounds error, but
+overwrites the *existing* array cell instead of allocating a new one, and
+returns the array itself (same id) rather than a fresh `VArray` — the one
+function in this initial set that actually needs `Array` to be
+heap-backed, since this is only "in place" if every other `Value` holding
+this same id observes the change too.
+-}
+arraySetMut : State -> List Value -> Result RuntimeError ( Value, State )
+arraySetMut state args =
+    case args of
+        [ VNumber indexFloat, value, VArray id ] ->
+            let
+                contents =
+                    arrayContents state id
+
+                index =
+                    arrayIndex indexFloat
+            in
+            if index >= 0 && index < Array.length contents then
+                let
+                    state1 =
+                        { state | arrayHeap = Dict.insert id (Array.set index value contents) state.arrayHeap }
+                in
+                Ok ( VArray id, state1 )
+
+            else
+                Err (IndexOutOfBounds { index = indexFloat, length = Array.length contents })
+
+        [ VNumber _, _, other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        [ other, _, _ ] ->
+            Err (TypeError { expected = "Number", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+arrayMember : State -> List Value -> Result RuntimeError ( Value, State )
+arrayMember state args =
+    case args of
+        [ value, VArray id ] ->
+            Ok ( VBool (arrayContents state id |> Array.toList |> List.any (valuesEqual value)), state )
+
+        [ _, other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+
 -- ENVIRONMENT / HEAP
 
 
 allocCell : State -> ( Int, State )
 allocCell state =
     ( state.nextId, { state | heap = Dict.insert state.nextId Dict.empty state.heap, nextId = state.nextId + 1 } )
+
+
+{-| Like `allocCell`, but for a new `VArray` cell in `arrayHeap` — takes
+its initial contents directly, since (unlike a frame or a fresh record)
+an array is never allocated empty-then-filled-in.
+-}
+allocArrayCell : State -> Array Value -> ( Int, State )
+allocArrayCell state contents =
+    ( state.nextId, { state | arrayHeap = Dict.insert state.nextId contents state.arrayHeap, nextId = state.nextId + 1 } )
 
 
 lookupVar : Env -> State -> String -> Maybe Value

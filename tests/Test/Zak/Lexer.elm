@@ -101,6 +101,23 @@ suite =
                 -- "let", so it's a valid identifier in its own right
                 , ( "let?", Just "let?" )
 
+                -- a trailing "!" is legal too, same rules as "?" — single,
+                -- final, doesn't collide with anything (inequality is "/=",
+                -- not "!=", and negation is the word "not" — see the
+                -- reference manual)
+                , ( "push!", Just "push!" )
+                , ( "set!", Just "set!" )
+                , ( "push! ", Just "push!" )
+                , ( "push!.bar", Just "push!" )
+                , ( "!foo", Nothing )
+                , ( "push!!", Just "push!" )
+                , ( "let!", Just "let!" )
+
+                -- "?" and "!" don't mix — at most one trailing character,
+                -- whichever comes first
+                , ( "foo?!", Just "foo?" )
+                , ( "foo!?", Just "foo!" )
+
                 -- reserved words are not valid identifiers
                 , ( "let", Nothing )
                 , ( "if", Nothing )

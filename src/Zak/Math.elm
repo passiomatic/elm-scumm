@@ -36,7 +36,7 @@ own top-level namespace the same way) before being passed to
 -}
 
 import Dict exposing (Dict)
-import Zak.Interpreter exposing (NativeValue(..), RuntimeError(..), Value(..))
+import Zak.Interpreter exposing (NativeValue(..), RuntimeError(..), State, Value(..))
 
 
 natives : Dict String NativeValue
@@ -70,13 +70,16 @@ natives =
 
 
 {-| Wraps a plain `Float -> Float` Elm function as a one-argument Zak
-native: checks arity and argument type, then calls straight through.
+native: checks arity and argument type, then calls straight through. Takes
+(and passes through unchanged) the `State` every `NativeFunction` now
+threads — Math's own functions never touch the heap, but the signature is
+shared with natives that do (see `Zak.Interpreter`'s `Array.*`).
 -}
-unaryNumber : (Float -> Float) -> (List Value -> Result RuntimeError Value)
-unaryNumber f args =
+unaryNumber : (Float -> Float) -> (State -> List Value -> Result RuntimeError ( Value, State ))
+unaryNumber f state args =
     case args of
         [ VNumber n ] ->
-            Ok (VNumber (f n))
+            Ok ( VNumber (f n), state )
 
         [ other ] ->
             Err (TypeError { expected = "Number", got = other })
@@ -89,11 +92,11 @@ unaryNumber f args =
 function like `atan2`. Checks the first argument's type before the
 second's, matching `Zak.Interpreter`'s own `numberOp` convention.
 -}
-binaryNumber : (Float -> Float -> Float) -> (List Value -> Result RuntimeError Value)
-binaryNumber f args =
+binaryNumber : (Float -> Float -> Float) -> (State -> List Value -> Result RuntimeError ( Value, State ))
+binaryNumber f state args =
     case args of
         [ VNumber a, VNumber b ] ->
-            Ok (VNumber (f a b))
+            Ok ( VNumber (f a b), state )
 
         [ VNumber _, other ] ->
             Err (TypeError { expected = "Number", got = other })

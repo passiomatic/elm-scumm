@@ -105,18 +105,19 @@ reservedWords =
 
 
 {-| A Zak identifier: starts with a letter, continues with letters, digits,
-or underscores, optionally ending in a single `?` (see "Identifiers and
-reserved words" in `design/Zak Language Reference.md` — a trailing `?` marks
-a predicate by convention, e.g. `empty?`; nothing here checks or enforces
-that meaning). Cannot be one of the `reservedWords`.
+or underscores, optionally ending in a single `?` or `!` (see "Identifiers
+and reserved words" in `design/Zak Language Reference.md` — `?` marks a
+predicate by convention (e.g. `empty?`), `!` marks a function that mutates
+its argument in place (e.g. `push!`); nothing here checks or enforces
+either meaning). Cannot be one of the `reservedWords`.
 
 Built by hand rather than with `P.variable` (unlike most of this module):
 `P.variable`'s reserved-word check runs on the chomped string *before* a
 caller could append anything after it, so it would reject `"let?"` on the
 grounds that its first three characters spell the reserved word `let` —
-wrong, since `let?` as a whole isn't reserved. Chomping the optional `?`
-first and checking the *complete* string against `reservedWords` afterward
-avoids that.
+wrong, since `let?` as a whole isn't reserved. Chomping the optional
+trailing character first and checking the *complete* string against
+`reservedWords` afterward avoids that.
 
 Wrapped in `P.backtrackable`: without it, rejecting a reserved word (which
 only happens *after* chomping several characters) counts as "made progress"
@@ -133,7 +134,7 @@ identifier =
             |. P.chompIf Char.isAlpha
             |. P.chompWhile (\c -> Char.isAlphaNum c || c == '_')
             |. P.oneOf
-                [ P.chompIf ((==) '?')
+                [ P.chompIf (\c -> c == '?' || c == '!')
                 , P.succeed ()
                 ]
             |> P.getChompedString

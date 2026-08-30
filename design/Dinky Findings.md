@@ -95,6 +95,14 @@ This also fully resolves the old argument-order flag: since `!` alone now signal
 
 **Known, accepted gap, unchanged:** still no `Array.clone`/copy primitive (Squirrel has `clone()`; real Dinky code depends on it — `arrayshuffle(clone(x))` from the Q1 survey — specifically to opt back into a copy before mutating). Revisit if it turns out to matter in practice.
 
+**Resolved: out-of-bounds semantics for `get`/`set`/`set!`.** Checked against the actual VM source rather than assumed: Squirrel's `arr[idx]`/`arr[idx] = val` both raise a hard runtime error for any `idx` outside `0 <= idx < length` (`squirrel/sqarray.h`'s `Get`/`Set`, `squirrel/sqvm.cpp`'s `Raise_IdxError`) — including negative indices (no Python-style "count from the end" at all) and no auto-growth on write, even at `idx == length`. Elm disagrees with itself instead: `get` returns `Nothing` for any out-of-range `idx` (negative or too-high), but `set` silently returns the array **unaltered** — not an error, not a crash. (Also corrected in passing: Dinky's `?[...]` null-safe operator is not native Squirrel at all — confirmed via Squirrel's own lexer, `squirrel/sqlexer.cpp`, where `?` is only ever a single-char ternary-operator token. It was a Dinky-only addition layered on top of Squirrel's hard-error default.)
+
+**Zak's answer: full parity with Squirrel, not a split.** Both `Array.get` and `Array.set!` (and the pure `Array.set`) raise a runtime error on any out-of-range `index` — negative or `>= length`, no distinction between them, no auto-growth on write even at `index == length`. This supersedes the get-returns-`Nil` idea from the previous pass: on reflection, `get(index, array)` is a caller stating a specific, deliberate numeric position, much closer to Squirrel's own philosophy that an out-of-range index is almost always a caller mistake (an off-by-one, a stale length assumption) worth surfacing immediately — not the same kind of "legitimately might not be there" absence that `Maybe`→`Nil` was adopted for elsewhere in this draft. It also matches the reference manual's own division-by-zero precedent directly: an operation asked to do something ill-defined gets a hard error, not a silently-returned sentinel, for *both* the read and the write side now.
+
+**Flagged, not silently swept under: this reopens a real consistency question with `head`/`tail`/`maximum`/`minimum`,** which still return `Nil` on an empty array elsewhere in this draft — also "asking for a position/value that isn't there." The distinction being drawn is that those four have no Squirrel counterpart at all (they're Elm-`List`-only additions; Squirrel has no opinion on them to match), whereas `get`/`set` are the one place a real Squirrel precedent exists and it says "error." Worth a conscious yes that this line is where the split falls (index-access errors, absence-of-a-value queries return `Nil`), rather than assuming it reads as obviously consistent to a scripter hitting both in the same session.
+
+Not yet decided: the concrete shape of the error itself (Zak's `RuntimeError` type already has precedent for this kind of thing — `DivisionByZero`, `TypeError`, `WrongArgCount` — an `IndexOutOfBounds`-shaped addition would follow the same pattern, but the exact fields are an implementation question for whenever `get`/`set!` actually get built, not a design-doc one).
+
 ### Core v1 — ship this first
 
 Everything else below this point is reference material, not a spec to build in one pass. Per design goals 3/4 (avoid proliferation, avoid solving corner cases before they're real), the right order is a small, evidence-backed core now, extended later only when a concrete script actually needs the next function — not the full Elm+Squirrel union up front. Six functions meet that bar today, each tied to a specific already-identified need:
@@ -103,8 +111,8 @@ Everything else below this point is reference material, not a spec to build in o
 |---|---|---|
 | `Array.length(array)` | near-universal — everything else needs it to check bounds/emptiness | pure — `Number` |
 | `Array.empty?(array)` | a one-line derivative of `length`, but "is the inventory empty" is common enough defensively that scripters shouldn't have to spell out `length(a) == 0` everywhere | pure — `Bool` |
-| `Array.get(index, array)` | Zak currently has *zero* index-read capability at all — the most basic real gap found in this whole survey | pure — `Maybe` → `Nil` out of bounds |
-| `Array.set!(index, value, array)` | shipped alongside `get` rather than deferred, since read with no matching write is a half-finished capability; also the direct answer to the real swap idiom found in `Rooms/Note.dinky` | in-place — the array itself |
+| `Array.get(index, array)` | Zak currently has *zero* index-read capability at all — the most basic real gap found in this whole survey | pure — value, or a runtime error if `index` is negative or `>= length` (matches Squirrel exactly — see out-of-bounds semantics above) |
+| `Array.set!(index, value, array)` | shipped alongside `get` rather than deferred, since read with no matching write is a half-finished capability; also the direct answer to the real swap idiom found in `Rooms/Note.dinky` | in-place — the array itself, or a runtime error if `index` is negative or `>= length` (no auto-growth — see out-of-bounds semantics above) |
 | `Array.member?(value, array)` | the "does the player have X" check — ubiquitous in adventure-game verb logic | pure — `Bool` |
 | `Array.push!(value, array)` | directly solves the Q1 `getInventory`/add-to-inventory idiom — the whole reason `Array` needs reference identity and mutation in the first place | in-place — the array itself |
 
@@ -128,7 +136,7 @@ Elm's `empty`/`singleton` are dropped here, even though both are real Elm `Array
 | `Array.initialize(n, fn)` | `initialize : Int -> (Int -> a) -> Array a` | — | pure — new array |
 | `Array.empty?(array)` | `isEmpty : Array a -> Bool` | — (idiom: `len() == 0`) | pure — `Bool` |
 | `Array.length(array)` | `length : Array a -> Int` | `len()` | pure — `Number` |
-| `Array.get(index, array)` | `get : Int -> Array a -> Maybe a` | — (native `arr[idx]` subscript, not a method — see the flag below) | pure — `Maybe` → `Nil` out of bounds |
+| `Array.get(index, array)` | `get : Int -> Array a -> Maybe a` | — (native `arr[idx]` subscript, not a method — see the flag below) | pure — value, or a runtime error if `index` is negative or `>= length`; **note this deliberately does not follow Elm's `Maybe` here** — see out-of-bounds semantics above |
 | `Array.member?(value, array)` | `member : a -> List a -> Bool` (List-only) | `find(value)` — returns index, not `Bool` | pure — `Bool`; Zak keeps Elm's `Bool` contract rather than Squirrel's index-or-`null` one |
 | `Array.last(array)` | — (no Elm counterpart at all) | `top()` — peek, no mutation | pure — `Nil` on empty |
 
@@ -136,7 +144,7 @@ Elm's `empty`/`singleton` are dropped here, even though both are real Elm `Array
 
 | Zak (pure) | Zak (mutating) | Elm version | Squirrel counterpart | Mutating return semantics |
 |---|---|---|---|---|
-| `Array.set(index, value, array)` | `Array.set!(index, value, array)` | `set : Int -> a -> Array a -> Array a` | — (Squirrel uses native `arr[idx] = val` subscript-assignment, not a method — `set!` is a genuinely new call, not a mirrored one, since neither source language documents this as a function) | the array itself |
+| `Array.set(index, value, array)` | `Array.set!(index, value, array)` | `set : Int -> a -> Array a -> Array a` | — (Squirrel uses native `arr[idx] = val` subscript-assignment, not a method — `set!` is a genuinely new call, not a mirrored one, since neither source language documents this as a function) | the array itself, or a runtime error if `index` is negative or `>= length` (no auto-growth — see out-of-bounds semantics above; note Elm's own pure `set` instead silently leaves the array unaltered on out-of-range, which `Array.set` here deliberately does *not* follow) |
 | `Array.push(value, array)` | `Array.push!(value, array)` | `push : a -> Array a -> Array a` | `push(val)` / `append(val)` (synonyms) | the array itself |
 | `Array.append(array_a, array_b)` | `Array.append!(array_a, array_b)` | `append : Array a -> Array a -> Array a` | `extend(array)` — note Squirrel's own `append` means the single-value case (Zak's `push`/`push!` above), not this one; Zak's `append`/`append!` behavior/mutation-target matches Squirrel's `extend` instead | `array_a` mutated in place |
 | `Array.reverse(array)` | `Array.reverse!(array)` | `reverse` (List-only) | `reverse()` | the array itself |

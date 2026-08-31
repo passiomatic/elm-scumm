@@ -61,3 +61,19 @@ Array.map(function(x): return x * 2 end, a)              -- [198, 4, 6, 8]; a un
 Array.filter(function(x): return x > 2 end, a)            -- [99, 3, 4]; a unchanged
 Array.foldl(function(x, acc): return acc + x end, 0, a)   -- 108
 ```
+
+## Record
+
+Dot syntax (`record.field`, `record.field = value`) already covers reading and writing a field — see "Records" in the language reference. `Record.get`/`Record.set` exist only for the one thing dot syntax structurally can't do: a field name that's a runtime value rather than a literal identifier, e.g. `Record.get(field_name_variable, actor)`. Behavior-wise they're not a different pair of rules, just a callable spelling of the same two operations: `Record.get` errors if the field doesn't exist, same as reading `record.field` does; `Record.set` always mutates in place, creating the field if it's missing, same as assigning `record.field = value` does — the same targeted-edit-mutates rule `Array.set`/`Array.push` follow.
+
+| Function | Description | Mutation / return |
+|---|---|---|
+| `Record.get(name, record)` | Value of the field named `name` (a `String`) on `record`. | read-only |
+| `Record.set(name, value, record)` | Sets the field named `name` to `value`, creating it if it doesn't already exist. | mutates `record`; returns `record` |
+
+```
+let r = { x = 1 }
+Record.get("x", r)         -- 1
+Record.set("x", 99, r)     -- r is now { x = 99 }
+Record.set("y", 2, r)      -- r is now { x = 99, y = 2 }
+```

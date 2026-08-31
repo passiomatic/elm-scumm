@@ -1,19 +1,23 @@
 module Test.Zak.Array exposing (suite)
 
+import Dict
 import Expect
 import Test exposing (Test, describe, test)
-import Zak.Array as Array
 import Zak.Interpreter as I exposing (Error(..), RuntimeError(..), Value(..))
 
 
+{-| `Array` is seeded by `Zak.Interpreter` itself now (see that module's
+own doc), so no natives need passing in here at all — kept as a named
+helper anyway, matching every other suite's convention.
+-}
 run : String -> Result Error Value
 run =
-    I.run Array.natives
+    I.run Dict.empty
 
 
 runExpr : String -> Result Error Value
 runExpr =
-    I.runExpr Array.natives
+    I.runExpr Dict.empty
 
 
 suite : Test

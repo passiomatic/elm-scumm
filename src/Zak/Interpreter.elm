@@ -4,21 +4,30 @@ module Zak.Interpreter exposing
     , RuntimeError(..)
     , Error(..)
     , State
-    , allocArrayCell
-    , valuesEqual
-    , callFunction
     , run
     , runExpr
     )
 
-{-| Evaluates a `Zak.AST` tree produced by `Zak.Parser`. Game-agnostic by
-design (per `design/Zak Language Reference.md`'s own scope boundary): the
-only built-in values are `true`/`false`/`nil` — everything else (`walk_to`,
-`say_line`, ...) is supplied by the caller as native functions passed into
-`run`, grouped under `NativeValue` so a whole group of related natives
-(e.g. `Zak.Math`'s trig functions) can be seeded as one namespace record
-(`Math.cos(1)`) instead of flooding the global scope with every individual
-name.
+{-| Evaluates a `Zak.AST` tree produced by `Zak.Parser`. Per
+`design/Zak Language Reference.md`'s own scope boundary, the only
+unconditional built-ins are `true`/`false`/`nil`, `Array`, and `Record` —
+everything else (`Math`, and any game-specific native like a hypothetical
+`walk_to`/`say_line`) is supplied by the caller as native functions passed
+into `run`, grouped under `NativeValue` so a whole group of related
+natives can be seeded as one namespace record (`Math.cos(1)`) instead of
+flooding the global scope with every individual name.
+
+`Array`/`Record` specifically live here, seeded unconditionally by
+`initialState` (see `builtinNatives` below) rather than being supplied the
+way `Zak.Math` is (merged in one layer up, by `Zak.Stdlib`) — because
+`.field`/`.field = value`/`[index]`/`[index] = value` need to share their
+actual implementation with `Record.get`/`Record.set`/`Array.get`/
+`Array.set` (see `getRecordField`/`setRecordField`/`getArrayIndex`/
+`setArrayIndex` below), and a separate module can't do that: it would need
+this module's `State`/`Value` types to exist at all, so this module
+importing it back would be a circular import. `Math` has no such need —
+nothing about it shares an implementation with any dedicated syntax — so
+it stays out, exactly where `Zak.Stdlib`'s own module doc explains why.
 -}
 
 import Array exposing (Array)
@@ -197,19 +206,23 @@ globalEnv =
     Env 0 Nothing
 
 
-{-| Seeds the global frame with `natives` (resolving each `NativeNamespace`
-into a real heap-allocated `VRecord`, and each `NativeZakExpr` by parsing
-and evaluating it, along the way), plus `true`/`false`/`nil`. `natives`
-is whatever the embedding game chooses to wire up — e.g. `Zak.Math`'s or
-`Zak.Array`'s `natives`, merged together by the caller — this module stays
-game-agnostic and doesn't seed anything beyond the three literal values
-every Zak program gets regardless.
+{-| Seeds the global frame with `builtinNatives` merged with `natives`
+(resolving each `NativeNamespace` into a real heap-allocated `VRecord`, and
+each `NativeZakExpr` by parsing and evaluating it, along the way), plus
+`true`/`false`/`nil`. `natives` is whatever the embedding game (or
+`Zak.Stdlib`, for `Math`) chooses to wire up — merged in *after*
+`builtinNatives` so a caller can never shadow `Array`/`Record` this way
+(`Dict.union` prefers its first argument's keys), the same protection
+`true`/`false`/`nil` already get below. A *script* can still shadow
+`Array`/`Record` locally with its own `let`, same as any other global —
+this only stops a native-Elm-code caller from redefining what they mean
+for every script it runs.
 -}
 initialState : Dict String NativeValue -> State
 initialState natives =
     let
         ( resolvedNatives, state1 ) =
-            resolveNatives { heap = Dict.empty, arrayHeap = Dict.empty, nextId = 1 } natives
+            resolveNatives { heap = Dict.empty, arrayHeap = Dict.empty, nextId = 1 } (Dict.union builtinNatives natives)
 
         globals =
             resolvedNatives
@@ -218,6 +231,55 @@ initialState natives =
                 |> Dict.insert "nil" VNil
     in
     { state1 | heap = Dict.insert 0 globals state1.heap }
+
+
+{-| `Array`/`Record`, always present regardless of what `natives` supplies
+— see this module's own doc for why they live here rather than in
+`Zak.Stdlib` alongside `Math`.
+
+Per `design/Zak Built-in Functions.md`'s "Array"/"Record" sections:
+`Array` is a small, evidence-backed set sourced from Elm's own real
+`Array` module (not Squirrel's larger, duplicate-name-heavy one, and not
+Elm's `List`) — `length`, `empty?`, `get`, `set`, `push`, `member?`,
+`map`, `indexed_map`, `filter`, `foldl`, `foldr`. Every function that
+mutates (`set`, `push`) always mutates — no separate copy-returning
+sibling, no `!` suffix (see "Arrays" and "Identifiers and reserved words"
+in the language reference for the full rule and its Ruby precedent).
+`Array.remove`/`remove_value` was considered and deliberately deferred:
+real precedent disagrees on whether it should remove one matching value
+(Squirrel/Dinky's `arrayfindremove`) or every matching value (Ruby's
+`delete`). `Record` covers only what dot syntax structurally can't: a
+field name that's a runtime value rather than a literal identifier.
+-}
+builtinNatives : Dict String NativeValue
+builtinNatives =
+    Dict.fromList
+        [ ( "Array"
+          , NativeNamespace
+                (Dict.fromList
+                    [ ( "length", NativeFunction arrayLength )
+                    , ( "empty?", NativeFunction arrayEmpty )
+                    , ( "get", NativeFunction arrayGet )
+                    , ( "set", NativeFunction arraySet )
+                    , ( "push", NativeFunction arrayPush )
+                    , ( "member?", NativeFunction arrayMember )
+                    , ( "map", NativeFunction arrayMap )
+                    , ( "indexed_map", NativeFunction arrayIndexedMap )
+                    , ( "filter", NativeFunction arrayFilter )
+                    , ( "foldl", NativeFunction arrayFoldl )
+                    , ( "foldr", NativeFunction arrayFoldr )
+                    ]
+                )
+          )
+        , ( "Record"
+          , NativeNamespace
+                (Dict.fromList
+                    [ ( "get", NativeFunction recordGet )
+                    , ( "set", NativeFunction recordSet )
+                    ]
+                )
+          )
+        ]
 
 
 {-| Resolves a whole `Dict String NativeValue` into the `Dict String Value`
@@ -431,29 +493,11 @@ setPath : Env -> State -> Value -> List PathSegment -> Value -> Result RuntimeEr
 setPath env state target segments value =
     case segments of
         [ FieldSegment field ] ->
-            case target of
-                VRecord id ->
-                    let
-                        recordFields =
-                            Dict.get id state.heap |> Maybe.withDefault Dict.empty
-                    in
-                    Ok { state | heap = Dict.insert id (Dict.insert field value recordFields) state.heap }
-
-                _ ->
-                    Err (NotARecord target field)
+            setRecordField state target field value
 
         FieldSegment field :: rest ->
-            case target of
-                VRecord id ->
-                    case Dict.get id state.heap |> Maybe.andThen (Dict.get field) of
-                        Just innerValue ->
-                            setPath env state innerValue rest value
-
-                        Nothing ->
-                            Err (UndefinedField field)
-
-                _ ->
-                    Err (NotARecord target field)
+            getRecordField state target field
+                |> Result.andThen (\innerValue -> setPath env state innerValue rest value)
 
         [ IndexSegment indexExpr ] ->
             evalExpr env state indexExpr
@@ -476,12 +520,12 @@ setPath env state target segments value =
             Err (TypeError { expected = "Array or Record", got = target })
 
 
-{-| Shared by the `[index]` assignment-target step above and the `Index`
-expression case below — same bounds-check and error as `Zak.Array`'s
-`get`/`set` natives, but implemented directly against `arrayHeap` rather
-than by dispatching through the `Array` native, the same way `.field`
-access is a first-class AST case rather than sugar for a hypothetical
-`Record.get`, independent of whether a game wires up any natives at all.
+{-| Shared by the `[index]` assignment-target step above, the `Index`
+expression case below, *and* the `Array.get`/`Array.set` natives further
+down — not just the same bounds-check and error, the literal same
+function: `[index]`/`[index] = value` and `Array.get`/`Array.set` are two
+spellings of the exact same operation (see this module's own doc for why
+that sharing lives here rather than in a separate module).
 -}
 getArrayIndex : State -> Value -> Value -> Result RuntimeError Value
 getArrayIndex state target indexValue =
@@ -489,7 +533,7 @@ getArrayIndex state target indexValue =
         ( VArray id, VNumber indexFloat ) ->
             let
                 contents =
-                    Dict.get id state.arrayHeap |> Maybe.withDefault Array.empty
+                    arrayContents state id
             in
             case Array.get (round indexFloat) contents of
                 Just value ->
@@ -511,7 +555,7 @@ setArrayIndex state target indexValue value =
         ( VArray id, VNumber indexFloat ) ->
             let
                 contents =
-                    Dict.get id state.arrayHeap |> Maybe.withDefault Array.empty
+                    arrayContents state id
 
                 index =
                     round indexFloat
@@ -527,6 +571,38 @@ setArrayIndex state target indexValue value =
 
         ( _, _ ) ->
             Err (TypeError { expected = "Array", got = target })
+
+
+{-| Shared by the `.field`/assignment-target step above, the `FieldAccess`
+expression case below, *and* the `Record.get`/`Record.set` natives further
+down — same relationship `getArrayIndex`/`setArrayIndex` have with
+`Array.get`/`Array.set`: not just the same error, the literal same
+function.
+-}
+getRecordField : State -> Value -> String -> Result RuntimeError Value
+getRecordField state target field =
+    case target of
+        VRecord id ->
+            Dict.get id state.heap
+                |> Maybe.andThen (Dict.get field)
+                |> Result.fromMaybe (UndefinedField field)
+
+        _ ->
+            Err (NotARecord target field)
+
+
+setRecordField : State -> Value -> String -> Value -> Result RuntimeError State
+setRecordField state target field value =
+    case target of
+        VRecord id ->
+            let
+                recordFields =
+                    Dict.get id state.heap |> Maybe.withDefault Dict.empty
+            in
+            Ok { state | heap = Dict.insert id (Dict.insert field value recordFields) state.heap }
+
+        _ ->
+            Err (NotARecord target field)
 
 
 
@@ -576,15 +652,8 @@ evalExpr env state expression =
             evalExpr env state targetExpr
                 |> Result.andThen
                     (\( targetValue, state1 ) ->
-                        case targetValue of
-                            VRecord id ->
-                                Dict.get id state1.heap
-                                    |> Maybe.andThen (Dict.get field)
-                                    |> Result.fromMaybe (UndefinedField field)
-                                    |> Result.map (\value -> ( value, state1 ))
-
-                            _ ->
-                                Err (NotARecord targetValue field)
+                        getRecordField state1 targetValue field
+                            |> Result.map (\value -> ( value, state1 ))
                     )
 
         Index targetExpr indexExpr ->
@@ -965,3 +1034,335 @@ assignVar (Env frameId parent) state name value =
 
             Nothing ->
                 Err (UndefinedName name)
+
+
+
+-- ARRAY NATIVES
+--
+-- Backs the "Array" entry in builtinNatives above. get/set delegate to
+-- getArrayIndex/setArrayIndex (shared with [index]/[index] = value); the
+-- rest have no dedicated syntax of their own, so they're only ever reached
+-- this way.
+
+
+{-| Looks up a `VArray`'s actual contents in `state.arrayHeap`. The
+`Nothing` case (an id with no entry) can't happen for any `VArray` the
+interpreter itself ever produces — ids only ever come from
+`allocArrayCell` — so it's treated as an empty array rather than threading
+a new error case through every caller for something that would be an
+interpreter bug, not a runtime condition a script could trigger.
+-}
+arrayContents : State -> Int -> Array Value
+arrayContents state id =
+    Dict.get id state.arrayHeap |> Maybe.withDefault Array.empty
+
+
+arrayLength : State -> List Value -> Result RuntimeError ( Value, State )
+arrayLength state args =
+    case args of
+        [ VArray id ] ->
+            Ok ( VNumber (toFloat (Array.length (arrayContents state id))), state )
+
+        [ other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+arrayEmpty : State -> List Value -> Result RuntimeError ( Value, State )
+arrayEmpty state args =
+    case args of
+        [ VArray id ] ->
+            Ok ( VBool (Array.isEmpty (arrayContents state id)), state )
+
+        [ other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| `Array.get(index, array)` — a callable spelling of `array[index]`,
+delegating to the same `getArrayIndex` that backs it.
+-}
+arrayGet : State -> List Value -> Result RuntimeError ( Value, State )
+arrayGet state args =
+    case args of
+        [ indexValue, arrayValue ] ->
+            getArrayIndex state arrayValue indexValue
+                |> Result.map (\value -> ( value, state ))
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Array.set(index, value, array)` — a callable spelling of `array[index]
+= value`, delegating to the same `setArrayIndex` that backs it.
+-}
+arraySet : State -> List Value -> Result RuntimeError ( Value, State )
+arraySet state args =
+    case args of
+        [ indexValue, value, arrayValue ] ->
+            setArrayIndex state arrayValue indexValue value
+                |> Result.map (\state1 -> ( arrayValue, state1 ))
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `Array.push(value, array)` — a targeted edit, same as `Array.set`:
+always mutates `array` directly, growing it by one, and returns the array
+itself. No bounds to check — appending is always valid, unlike `set`. No
+dedicated syntax of its own (unlike `get`/`set`), so this is its only form.
+-}
+arrayPush : State -> List Value -> Result RuntimeError ( Value, State )
+arrayPush state args =
+    case args of
+        [ value, VArray id ] ->
+            let
+                state1 =
+                    { state | arrayHeap = Dict.insert id (Array.push value (arrayContents state id)) state.arrayHeap }
+            in
+            Ok ( VArray id, state1 )
+
+        [ _, other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+arrayMember : State -> List Value -> Result RuntimeError ( Value, State )
+arrayMember state args =
+    case args of
+        [ value, VArray id ] ->
+            Ok ( VBool (arrayContents state id |> Array.toList |> List.any (valuesEqual value)), state )
+
+        [ _, other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Array.map(fn, array)` — a whole-collection derivation: never mutates
+`array`, always allocates and returns a new one, same length. Calls `fn`
+once per element, threading `State` through since `fn` may itself touch
+the heap (e.g. it could allocate more arrays/records of its own).
+-}
+arrayMap : State -> List Value -> Result RuntimeError ( Value, State )
+arrayMap state args =
+    case args of
+        [ fn, VArray id ] ->
+            mapValues state fn (Array.toList (arrayContents state id))
+                |> Result.map
+                    (\( mapped, state1 ) ->
+                        let
+                            ( newId, state2 ) =
+                                allocArrayCell state1 (Array.fromList mapped)
+                        in
+                        ( VArray newId, state2 )
+                    )
+
+        [ _, other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+mapValues : State -> Value -> List Value -> Result RuntimeError ( List Value, State )
+mapValues state fn values =
+    case values of
+        [] ->
+            Ok ( [], state )
+
+        first :: rest ->
+            callFunction state fn [ first ]
+                |> Result.andThen
+                    (\( mappedFirst, state1 ) ->
+                        mapValues state1 fn rest
+                            |> Result.map (\( mappedRest, state2 ) -> ( mappedFirst :: mappedRest, state2 ))
+                    )
+
+
+{-| `Array.indexed_map(fn, array)` — like `Array.map`, but `fn` also
+receives each element's index (`fn(index, element)`), matching Elm's
+`indexedMap` signature order.
+-}
+arrayIndexedMap : State -> List Value -> Result RuntimeError ( Value, State )
+arrayIndexedMap state args =
+    case args of
+        [ fn, VArray id ] ->
+            indexedMapValues state fn (Array.toIndexedList (arrayContents state id))
+                |> Result.map
+                    (\( mapped, state1 ) ->
+                        let
+                            ( newId, state2 ) =
+                                allocArrayCell state1 (Array.fromList mapped)
+                        in
+                        ( VArray newId, state2 )
+                    )
+
+        [ _, other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+indexedMapValues : State -> Value -> List ( Int, Value ) -> Result RuntimeError ( List Value, State )
+indexedMapValues state fn indexedValues =
+    case indexedValues of
+        [] ->
+            Ok ( [], state )
+
+        ( index, value ) :: rest ->
+            callFunction state fn [ VNumber (toFloat index), value ]
+                |> Result.andThen
+                    (\( mappedFirst, state1 ) ->
+                        indexedMapValues state1 fn rest
+                            |> Result.map (\( mappedRest, state2 ) -> ( mappedFirst :: mappedRest, state2 ))
+                    )
+
+
+{-| `Array.filter(predicate, array)` — a whole-collection derivation: never
+mutates `array`, always allocates and returns a new one holding only the
+elements `predicate` returned `true` for. `predicate` must return a `Bool`,
+same as any other Boolean-position value in the language (see the `if`/
+`while` condition rule in the language reference).
+-}
+arrayFilter : State -> List Value -> Result RuntimeError ( Value, State )
+arrayFilter state args =
+    case args of
+        [ predicate, VArray id ] ->
+            filterValues state predicate (Array.toList (arrayContents state id))
+                |> Result.map
+                    (\( filtered, state1 ) ->
+                        let
+                            ( newId, state2 ) =
+                                allocArrayCell state1 (Array.fromList filtered)
+                        in
+                        ( VArray newId, state2 )
+                    )
+
+        [ _, other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+filterValues : State -> Value -> List Value -> Result RuntimeError ( List Value, State )
+filterValues state predicate values =
+    case values of
+        [] ->
+            Ok ( [], state )
+
+        first :: rest ->
+            callFunction state predicate [ first ]
+                |> Result.andThen
+                    (\( kept, state1 ) ->
+                        case kept of
+                            VBool True ->
+                                filterValues state1 predicate rest
+                                    |> Result.map (\( restKept, state2 ) -> ( first :: restKept, state2 ))
+
+                            VBool False ->
+                                filterValues state1 predicate rest
+
+                            other ->
+                                Err (TypeError { expected = "Bool", got = other })
+                    )
+
+
+{-| `Array.foldl(fn, initial, array)` — left-to-right reduction to a single
+value; never mutates `array`, and its result isn't necessarily an array at
+all (e.g. summing to a `Number`). `fn` takes `(element, accumulator)`,
+matching Elm's own `foldl`/`foldr` argument order, not Squirrel's reversed
+`(accumulator, element)`.
+-}
+arrayFoldl : State -> List Value -> Result RuntimeError ( Value, State )
+arrayFoldl state args =
+    case args of
+        [ fn, initial, VArray id ] ->
+            foldValues state fn initial (Array.toList (arrayContents state id))
+
+        [ _, _, other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `Array.foldr(fn, initial, array)` — same as `Array.foldl`, but folds
+right-to-left; implemented by reversing the element order first and
+reusing the same left-to-right walk.
+-}
+arrayFoldr : State -> List Value -> Result RuntimeError ( Value, State )
+arrayFoldr state args =
+    case args of
+        [ fn, initial, VArray id ] ->
+            foldValues state fn initial (List.reverse (Array.toList (arrayContents state id)))
+
+        [ _, _, other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+foldValues : State -> Value -> Value -> List Value -> Result RuntimeError ( Value, State )
+foldValues state fn acc values =
+    case values of
+        [] ->
+            Ok ( acc, state )
+
+        first :: rest ->
+            callFunction state fn [ first, acc ]
+                |> Result.andThen (\( newAcc, state1 ) -> foldValues state1 fn newAcc rest)
+
+
+
+-- RECORD NATIVES
+--
+-- Backs the "Record" entry in builtinNatives above. get/set delegate to
+-- getRecordField/setRecordField (shared with .field/.field = value) —
+-- these exist purely to cover a computed field name, which dot syntax
+-- can't express at all.
+
+
+{-| `Record.get(name, record)` — a callable spelling of `record.name`,
+delegating to the same `getRecordField` that backs it.
+-}
+recordGet : State -> List Value -> Result RuntimeError ( Value, State )
+recordGet state args =
+    case args of
+        [ VString name, recordValue ] ->
+            getRecordField state recordValue name
+                |> Result.map (\value -> ( value, state ))
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Record.set(name, value, record)` — a callable spelling of
+`record.name = value`, delegating to the same `setRecordField` that backs
+it (which creates `name` if it doesn't already exist).
+-}
+recordSet : State -> List Value -> Result RuntimeError ( Value, State )
+recordSet state args =
+    case args of
+        [ VString name, value, recordValue ] ->
+            setRecordField state recordValue name value
+                |> Result.map (\state1 -> ( recordValue, state1 ))
+
+        [ other, _, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })

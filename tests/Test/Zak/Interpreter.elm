@@ -405,6 +405,21 @@ return counter_a()"""
                     in
                     I.run natives "return true"
                         |> Expect.equal (Ok (VBool True))
+            , test "Array/Record are seeded by Interpreter.run itself, even with zero natives passed in" <|
+                \_ ->
+                    I.run noNatives "return Array.length([1, 2, 3]) + Record.get(\"x\", { x = 1 })"
+                        |> Expect.equal (Ok (VNumber 4))
+            , test "a caller cannot override the built-in Array/Record — builtinNatives always wins, same protection true/false/nil get" <|
+                \_ ->
+                    let
+                        natives =
+                            Dict.fromList
+                                [ ( "Array", NativeFunction (\state _ -> Ok ( VNumber 999, state )) )
+                                , ( "Record", NativeFunction (\state _ -> Ok ( VNumber 999, state )) )
+                                ]
+                    in
+                    I.run natives "return Array.length([1, 2, 3]) + Record.get(\"x\", { x = 1 })"
+                        |> Expect.equal (Ok (VNumber 4))
             ]
         , describe "runExpr: array equality is reference identity, not structural (Array.* natives themselves are tested in Test.Zak.Array)" <|
             [ test "two separately-built arrays with equal contents are not ==" <|
@@ -462,8 +477,14 @@ return counter_a()"""
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
             , test "[index] assignment on a non-array" <|
                 \_ ->
+                    -- id 4, not 1: builtinNatives's Array/Record namespaces
+                    -- each get a heap cell during initialState (ids 1, 2,
+                    -- alphabetical Dict.foldl order), before this script's
+                    -- own `let r` ever runs — id 0 is globals, id 3 is the
+                    -- top-level block's own frame, so r's record cell lands
+                    -- on 4
                     I.run noNatives "let r = { x = 1 }\nr[0] = 99"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VRecord 2 })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VRecord 4 })))
             , test "calling a non-function" <|
                 \_ ->
                     I.runExpr noNatives "(1)(2)"

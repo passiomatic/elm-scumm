@@ -75,6 +75,7 @@ type RuntimeError
     | DivisionByZero String
     | IndexOutOfBounds { index : Float, length : Int }
     | NotAnInteger { index : Float }
+    | EmptyArray
 
 
 type Error
@@ -273,6 +274,7 @@ builtinNatives =
                     , ( "get", NativeFunction arrayGet )
                     , ( "set", NativeFunction arraySet )
                     , ( "push", NativeFunction arrayPush )
+                    , ( "pop", NativeFunction arrayPop )
                     , ( "member?", NativeFunction arrayMember )
                     , ( "map", NativeFunction arrayMap )
                     , ( "indexed_map", NativeFunction arrayIndexedMap )
@@ -1281,6 +1283,48 @@ arrayPush state args =
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Array.pop(array)` — a targeted edit like `Array.push`/`Array.set`
+(there's no ambiguity about *what* it removes, only ever the last
+element), but it returns the *removed value*, not the array — matching
+every precedent checked (JS, Python, Ruby, Lua, Squirrel all return the
+popped element from their equivalent), and the return-value split
+`design/Dinky Findings.md` already drew: bulk mutators return the array
+itself, removal returns what was removed. Errors on an empty array rather
+than returning `nil` — verified against Squirrel's own `sq_arraypop`,
+which throws `"empty array"` rather than returning null — matching Zak's
+own established preference for a hard error over a silently-forgiving
+result on a degenerate input (division by zero, an out-of-bounds index,
+a non-integer index all already work this way).
+-}
+arrayPop : State -> List Value -> Result RuntimeError ( Value, State )
+arrayPop state args =
+    case args of
+        [ VArray id ] ->
+            let
+                contents =
+                    arrayContents state id
+
+                lastIndex =
+                    Array.length contents - 1
+            in
+            case Array.get lastIndex contents of
+                Just lastValue ->
+                    let
+                        state1 =
+                            { state | arrayHeap = Dict.insert id (Array.slice 0 lastIndex contents) state.arrayHeap }
+                    in
+                    Ok ( lastValue, state1 )
+
+                Nothing ->
+                    Err EmptyArray
+
+        [ other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
 
 
 arrayMember : State -> List Value -> Result RuntimeError ( Value, State )

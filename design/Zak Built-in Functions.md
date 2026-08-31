@@ -29,7 +29,7 @@ Math.abs(-4)            -- 4
 
 ## Array
 
-Every function below follows one rule for whether it mutates (see "Arrays" in the language reference for the full explanation): a **targeted edit** — you already know exactly what's changing, a slot or an appended value — mutates `array` directly, so every other reference to the same array sees the change; a **whole-collection derivation** — computed via a caller-supplied function over every element — never mutates, and always returns a new value instead. None of these get a `!` suffix: there's no plain/mutating pair to disambiguate for any of them, only ever one behavior per function.
+Every function below follows one rule for whether it mutates (see "Arrays" in the language reference for the full explanation): a **targeted edit** — you already know exactly what's changing, a slot, an appended value, or the last element — mutates `array` directly, so every other reference to the same array sees the change; a **whole-collection derivation** — computed via a caller-supplied function over every element — never mutates, and always returns a new value instead. None of these get a `!` suffix: there's no plain/mutating pair to disambiguate for any of them, only ever one behavior per function. `Array.pop` is a targeted edit that *returns the removed value instead of the array* — the one place this table's return value doesn't follow the "mutators return the array itself" pattern `set`/`push` use, matching real precedent (JS, Python, Ruby, Lua, and Squirrel's own `pop` all return the popped element, not the container).
 
 `get`/`set` are bounds-checked: `index` must be `0 <= index < length(array)` — a negative or too-high `index` is an error, not `nil`. `index` must also be a whole number — `2.0` is fine (indistinguishable from `2`, since Zak has only one `Number` type), but a genuinely fractional value like `2.5` is an error rather than being silently rounded or truncated to a neighboring slot, the same way an out-of-bounds index is an error rather than clamping.
 
@@ -40,6 +40,7 @@ Every function below follows one rule for whether it mutates (see "Arrays" in th
 | `Array.get(index, array)` | Element at `index` (0-based). | read-only |
 | `Array.set(index, value, array)` | Sets `index` to `value`. | mutates `array`; returns `array` |
 | `Array.push(value, array)` | Appends `value` to the end of `array`. | mutates `array`, growing it by one; returns `array` |
+| `Array.pop(array)` | Removes and returns the last element of `array`. An empty `array` is currently an error, not `nil` — an open point, not a settled decision (see the language reference's "Arrays" section). | mutates `array`, shrinking it by one; returns **the removed value**, not `array` |
 | `Array.member?(value, array)` | True if `value` is present anywhere in `array`. | read-only |
 | `Array.map(fn, array)` | A new array with `fn(element)` in place of every element. | pure; returns a new array, same length |
 | `Array.indexed_map(fn, array)` | Like `map`, but `fn` also receives each element's index: `fn(index, element)`. | pure; returns a new array, same length |
@@ -59,6 +60,7 @@ Array.member?(2, a)          -- true
 
 Array.set(0, 99, a)           -- a is now [99, 2, 3]
 Array.push(4, a)              -- a is now [99, 2, 3, 4]
+Array.pop(a)                  -- 4; a is now [99, 2, 3]
 
 Array.map(function(x): return x * 2 end, a)              -- [198, 4, 6, 8]; a unchanged
 Array.filter(function(x): return x > 2 end, a)            -- [99, 3, 4]; a unchanged

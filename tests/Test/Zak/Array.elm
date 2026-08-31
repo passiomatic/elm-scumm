@@ -154,6 +154,37 @@ suite =
                     runExpr "Array.push(1)"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             ]
+        , describe "pop (mutating, in place — shrinks the array by one; returns the removed value, not the array)" <|
+            [ test "removes and returns the last element" <|
+                \_ ->
+                    run
+                        """
+                        let a = [1, 2, 3]
+                        let popped = Array.pop(a)
+                        return popped
+                        """
+                        |> Expect.equal (Ok (VNumber 3))
+            , test "shrinks the array, mutating in place, visible through an alias" <|
+                \_ ->
+                    run
+                        """
+                        let a = [1, 2, 3]
+                        let b = a
+                        Array.pop(a)
+                        return Array.length(b)
+                        """
+                        |> Expect.equal (Ok (VNumber 2))
+            , test "empty array is a hard error, not nil, matching Squirrel's own pop" <|
+                \_ -> runExpr "Array.pop([])" |> Expect.equal (Err (RuntimeError EmptyArray))
+            , test "wrong argument type" <|
+                \_ ->
+                    runExpr "Array.pop(1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
+            , test "wrong argument count" <|
+                \_ ->
+                    runExpr "Array.pop(1, 2)"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
+            ]
         , describe "member?" <|
             [ test "true when the value is present" <|
                 \_ -> runExpr "Array.member?(2, [1, 2, 3])" |> Expect.equal (Ok (VBool True))

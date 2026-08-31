@@ -78,6 +78,20 @@ Dot syntax (`record.field`, `record.field = value`) already covers reading and w
 | `Record.get(name, record)` | Value of the field named `name` (a `String`) on `record`. | read-only |
 | `Record.set(name, value, record)` | Sets the field named `name` to `value`, creating it if it doesn't already exist. | mutates `record`; returns `record` |
 
+## print
+
+Unlike everything else on this page, `print` isn't grouped into a namespace — it's a bare global, `print(value)`, not `Something.print(value)`. It doesn't belong to any particular category, and every language Zak already draws from that has an equivalent at all (Squirrel, Python, Ruby, Lua) exposes it as a bare global too.
+
+| Function | Description | Mutation / return |
+|---|---|---|
+| `print(value)` | Prints `value` (a `String` — no other type is accepted yet). | read-only; returns `nil` |
+
+```
+print("Hi there!")
+```
+
+**Currently implemented with Elm's `Debug.log`, a temporary stand-in, not a finished design.** `Debug.log` can't survive an optimized build — `elm make --optimize` is a hard compile error on any code that still contains it — so this needs replacing before Zak ships in a real game. It also stands in for a bigger, still-unsolved problem: every native function is a pure transformation of interpreter state with no channel to communicate anything to the outside world (the embedding game, a console, a UI); `print` is the first built-in that actually wants to *do* something external rather than compute a value, and game-specific natives like `walk_to`/`say_line` (see `design/Overview.md`) will eventually hit the same wall.
+
 ```
 let r = { x = 1 }
 Record.get("x", r)         -- 1

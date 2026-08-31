@@ -46,6 +46,9 @@ Every function below follows one rule for whether it mutates (see "Arrays" in th
 | `Array.filter(predicate, array)` | A new array holding only the elements where `predicate(element)` is `true`. | pure; returns a new array |
 | `Array.foldl(fn, initial, array)` | Reduces `array` to a single value, left to right: `fn(element, accumulator)`, starting from `initial`. | pure; returns a value, not necessarily an array |
 | `Array.foldr(fn, initial, array)` | Like `foldl`, but right to left. | pure; returns a value, not necessarily an array |
+| `Array.range(lo, hi)` | A new array of consecutive integers from `lo` to `hi`, inclusive of both. | pure; returns a new array |
+
+`Array.range` doesn't fit the mutate/derive split above — there's no existing array to edit or derive from, it's a constructor. It's empty, not an error, when `lo > hi` (`Array.range(6, 3) == []`), matching Elm's own `List.range` exactly.
 
 ```
 let a = [1, 2, 3]
@@ -60,6 +63,10 @@ Array.push(4, a)              -- a is now [99, 2, 3, 4]
 Array.map(function(x): return x * 2 end, a)              -- [198, 4, 6, 8]; a unchanged
 Array.filter(function(x): return x > 2 end, a)            -- [99, 3, 4]; a unchanged
 Array.foldl(function(x, acc): return acc + x end, 0, a)   -- 108
+
+Array.range(3, 6)            -- [3, 4, 5, 6]
+Array.range(3, 3)            -- [3]
+Array.range(6, 3)            -- []
 ```
 
 ## Record

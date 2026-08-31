@@ -278,6 +278,7 @@ builtinNatives =
                     , ( "filter", NativeFunction arrayFilter )
                     , ( "foldl", NativeFunction arrayFoldl )
                     , ( "foldr", NativeFunction arrayFoldr )
+                    , ( "range", NativeFunction arrayRange )
                     ]
                 )
           )
@@ -1440,6 +1441,38 @@ foldValues state fn acc values =
         first :: rest ->
             callFunction state fn [ first, acc ]
                 |> Result.andThen (\( newAcc, state1 ) -> foldValues state1 fn newAcc rest)
+
+
+{-| `Array.range(lo, hi)` — a constructor, not a targeted edit or a
+whole-collection derivation (there's no existing array to mutate or
+derive from at all), so it doesn't fit either half of the mutation rule;
+it just always allocates and returns a new array. Matches Elm's real
+`List.range` exactly (verified against elm/core's own source, not
+memory): inclusive of both `lo` and `hi`, and simply empty — not an
+error — when `lo > hi` (`Array.range(6, 3) == []`).
+-}
+arrayRange : State -> List Value -> Result RuntimeError ( Value, State )
+arrayRange state args =
+    case args of
+        [ VNumber loFloat, VNumber hiFloat ] ->
+            let
+                elements =
+                    List.range (round loFloat) (round hiFloat)
+                        |> List.map (\i -> VNumber (toFloat i))
+
+                ( newId, state1 ) =
+                    allocArrayCell state (Array.fromList elements)
+            in
+            Ok ( VArray newId, state1 )
+
+        [ VNumber _, other ] ->
+            Err (TypeError { expected = "Number", got = other })
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "Number", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
 
 
 

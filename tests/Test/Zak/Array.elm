@@ -259,6 +259,38 @@ suite =
                     runExpr "Array.foldr(function(x, acc): return acc end, 0)"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
             ]
+        , describe "range (pure, a constructor — inclusive both ends, matching Elm's real List.range)" <|
+            [ test "range(3, 6) == [3, 4, 5, 6]" <|
+                \_ ->
+                    run
+                        """
+                        let r = Array.range(3, 6)
+                        return Array.length(r) == 4 and Array.get(0, r) == 3 and Array.get(3, r) == 6
+                        """
+                        |> Expect.equal (Ok (VBool True))
+            , test "range(3, 3) == [3]" <|
+                \_ ->
+                    run
+                        """
+                        let r = Array.range(3, 3)
+                        return Array.length(r) == 1 and Array.get(0, r) == 3
+                        """
+                        |> Expect.equal (Ok (VBool True))
+            , test "range(6, 3) == [] — empty, not an error, when lo > hi" <|
+                \_ -> runExpr "Array.length(Array.range(6, 3))" |> Expect.equal (Ok (VNumber 0))
+            , test "wrong first argument type" <|
+                \_ ->
+                    runExpr "Array.range(\"a\", 3)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "a" })))
+            , test "wrong second argument type" <|
+                \_ ->
+                    runExpr "Array.range(3, \"a\")"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "a" })))
+            , test "wrong argument count" <|
+                \_ ->
+                    runExpr "Array.range(3)"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            ]
         , test "a script can still shadow Array itself with its own let, same as any other global" <|
             \_ ->
                 run "let Array = { length = function(a): return 999 end }\nreturn Array.length([1, 2, 3])"

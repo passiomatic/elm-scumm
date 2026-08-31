@@ -111,7 +111,9 @@ Arrays are unrestricted, hence elements don't need to share a type:
 [1, "hello", true, nil, { x = 1 }]
 ```
 
-Unlike a record, an array is a **plain value, not a reference** — passing one to a function, or storing one in a `let`, never lets that function mutate the caller's array. This is a deliberate contrast with Python, where a list *is* a reference type (`lst.append(x)` inside a function is visible to the caller): in Zak, only records have identity (see "Records" below); every other value, arrays included, behaves like a number or a string. There is currently no array-mutation operation at all (no index assignment, no in-place `append`) — any future array-transforming built-in would be purely functional (take an array, return a new one), and you'd reassign it wherever you want the change to stick, e.g. `Taylor.inventory = array_append(Taylor.inventory, key)`. The sharing that matters in practice — everyone seeing Taylor's updated inventory — comes from `Taylor.inventory` being a record field (records are references), not from the array itself.
+Like a record, an array is a **reference, not a plain value** — passing one to a function, or storing one in a `let`, never copies it. This matches Python's list model (`lst.append(x)` inside a function is visible to the caller), not a contrast with it: in Zak, arrays and records both have identity (see "Records" below); only strings, numbers, booleans, and `nil` behave like plain values with no identity of their own.
+
+Arrays are still fixed-length — there is no in-place growth, and every index operation is bounds-checked (`0 <= index < length(array)` is an error otherwise, not `nil`). Within that fixed length, though, a slot can be changed in place: `Array.set!(index, value, array)` mutates `array` directly, and every other name or field referring to that same array sees the change (see "Array" in the built-in functions reference). A plain `Array.set(index, value, array)` also exists, returning a new array and leaving the original untouched — the same paired pattern as any other `!`-suffixed function (see "Identifiers and reserved words" above). Use the mutating form when the change should be visible everywhere the array is already shared; use the plain form and reassign when you want an independent copy instead, e.g. `Taylor.inventory = Array.set(0, key, Taylor.inventory)`.
 
 ### Records
 
@@ -493,3 +495,4 @@ parameters        ::= identifier { "," identifier }
 * **Comments** have no lexical rule yet — still an open item from earlier.
 * **`for`/iterator** is intentionally left out of `statement`, matching the still-open point under "Arrays".
 * Open point, not yet decided: a `const` binding form, as a read-only complement to `let`. Among other things, this could eventually be used to protect `true`/`false`/`nil`/built-ins from accidental shadowing, if that turns out to matter in practice.
+* Open point, not yet decided: now that arrays have identity like records (see "Arrays" above), does `==` compare them by identity (matching records) or by contents (matching Python's list `==`)? Not addressed in "Comparison operators" above.

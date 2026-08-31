@@ -12,11 +12,12 @@ then open `src/ZakRunner.elm`, or `elm make src/ZakRunner.elm --output=zak-runne
 -}
 
 import Browser
+import Dict
 import Html exposing (Html, button, div, pre, text, textarea)
 import Html.Attributes exposing (placeholder, style, value)
 import Html.Events exposing (onClick, onInput)
-import Zak.Interpreter as Interpreter exposing (Error, Value)
-import Zak.Math as Math
+import Zak.Interpreter exposing (Error, Value)
+import Zak.Stdlib as Stdlib
 
 
 main : Program () Model Msg
@@ -47,7 +48,7 @@ update msg model =
             { model | source = source }
 
         ClickedRun ->
-            { model | result = Just (Interpreter.run Math.natives model.source) }
+            { model | result = Just (Stdlib.run Dict.empty model.source) }
 
 
 view : Model -> Html Msg

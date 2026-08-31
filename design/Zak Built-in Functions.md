@@ -2,6 +2,8 @@
 
 All the functions follow the snake_case convention and when it makes sense they are grouped into a record, like `Math`, `Array` and so on.
 
+Everything on this page is always available, in every Zak program, regardless of what (if anything) the embedding game wires up itself — the same way `true`/`false`/`nil` always are. This is part of the language, not something a game opts into the way a game-specific function (a hypothetical `walk_to`, say) would be. (Implementation-wise: `Zak.Stdlib.run`/`runExpr`, not `Zak.Interpreter.run`/`runExpr` directly, is what guarantees this.)
+
 ## Math
 
 | Function | Description |

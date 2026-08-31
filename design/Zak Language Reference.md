@@ -12,9 +12,10 @@ Zak language aims to stay small and focused on its task: script game logic, bein
 
 These goals dictate a few design decisions:
 * When possible prefer a built-in function in place of an yet-another-operator or some exotic special syntax.
+* Follow the rule "zero, one or infinity", That is, either forbid a thing, allow exactly _one_ occurence, or allow unlimited occurences.
 * Avoid surprising behavior: if a construct/approach/sematics is widely used in other languages follow the same behavior in Zak as well.
-* Avoid operators proliferation. Non-obvious operators may save a few keystrokes while coding but they need to be documented accurately and kept in mind constantly.
-* Avoid to create special syntax to cover an obscure corner case.
+* Avoid operators proliferation: non-obvious operators may save a few keystrokes while coding but they need to be documented accurately and kept in mind constantly.
+* Avoid to create a special syntax to cover an obscure corner case.
 
 ## Statements vs expressions
 

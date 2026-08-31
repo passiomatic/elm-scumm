@@ -45,11 +45,6 @@ suite =
                 , ( "true", Just (VBool True) )
                 , ( "false", Just (VBool False) )
                 , ( "nil", Just VNil )
-                -- VArray is a heap cell id now (see "run: Array natives"
-                -- below), so an array literal's *value* can no longer be
-                -- compared directly — checking its length instead confirms
-                -- the literal evaluates and allocates correctly
-                , ( "Array.length([1, 2, 3])", Just (VNumber 3) )
                 , ( "undefined_name", Nothing )
                 ]
         , describe "runExpr: arithmetic" <|
@@ -321,112 +316,10 @@ return counter_a()"""
                     I.run natives "return true"
                         |> Expect.equal (Ok (VBool True))
             ]
-        , describe "run: Array natives (Core v1 — length, empty?, get, set, set!, member?)" <|
-            [ test "length of an empty array" <|
-                \_ -> I.runExpr noNatives "Array.length([])" |> Expect.equal (Ok (VNumber 0))
-            , test "length of a non-empty array" <|
-                \_ -> I.runExpr noNatives "Array.length([1, 2, 3])" |> Expect.equal (Ok (VNumber 3))
-            , test "length: wrong argument type" <|
-                \_ ->
-                    I.runExpr noNatives "Array.length(1)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
-            , test "length: wrong argument count" <|
-                \_ ->
-                    I.runExpr noNatives "Array.length([], [])"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
-            , test "empty? is true for an empty array" <|
-                \_ -> I.runExpr noNatives "Array.empty?([])" |> Expect.equal (Ok (VBool True))
-            , test "empty? is false for a non-empty array" <|
-                \_ -> I.runExpr noNatives "Array.empty?([1])" |> Expect.equal (Ok (VBool False))
-            , test "get: first, middle, and last element" <|
-                \_ ->
-                    Expect.all
-                        [ \_ -> I.runExpr noNatives "Array.get(0, [10, 20, 30])" |> Expect.equal (Ok (VNumber 10))
-                        , \_ -> I.runExpr noNatives "Array.get(1, [10, 20, 30])" |> Expect.equal (Ok (VNumber 20))
-                        , \_ -> I.runExpr noNatives "Array.get(2, [10, 20, 30])" |> Expect.equal (Ok (VNumber 30))
-                        ]
-                        ()
-            , test "get: negative index is out of bounds — no Python-style \"from the end\"" <|
-                \_ ->
-                    I.runExpr noNatives "Array.get(-1, [10, 20, 30])"
-                        |> Expect.equal (Err (RuntimeError (IndexOutOfBounds { index = -1, length = 3 })))
-            , test "get: index == length is still out of bounds" <|
-                \_ ->
-                    I.runExpr noNatives "Array.get(3, [10, 20, 30])"
-                        |> Expect.equal (Err (RuntimeError (IndexOutOfBounds { index = 3, length = 3 })))
-            , test "get: wrong first argument type" <|
-                \_ ->
-                    I.runExpr noNatives "Array.get(\"x\", [1])"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
-            , test "get: wrong second argument type" <|
-                \_ ->
-                    I.runExpr noNatives "Array.get(0, 1)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
-            , test "get: wrong argument count" <|
-                \_ ->
-                    I.runExpr noNatives "Array.get(0)"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
-            , test "set is pure: the original array is untouched, a new one is returned" <|
-                \_ ->
-                    I.run noNatives
-                        """
-                        let a = [1, 2, 3]
-                        let b = a
-                        Array.set(0, 99, a)
-                        return Array.get(0, b)
-                        """
-                        |> Expect.equal (Ok (VNumber 1))
-            , test "set returns a new array reflecting the change" <|
-                \_ ->
-                    I.run noNatives
-                        """
-                        let a = [1, 2, 3]
-                        let b = Array.set(0, 99, a)
-                        return Array.get(0, b)
-                        """
-                        |> Expect.equal (Ok (VNumber 99))
-            , test "set: out of bounds is an error, same as get" <|
-                \_ ->
-                    I.runExpr noNatives "Array.set(3, 99, [1, 2, 3])"
-                        |> Expect.equal (Err (RuntimeError (IndexOutOfBounds { index = 3, length = 3 })))
-            , test "set!: mutates in place, visible through an alias — the whole point of Array having heap identity" <|
-                \_ ->
-                    I.run noNatives
-                        """
-                        let a = [1, 2, 3]
-                        let b = a
-                        Array.set!(0, 99, a)
-                        return Array.get(0, b)
-                        """
-                        |> Expect.equal (Ok (VNumber 99))
-            , test "set! returns the array itself" <|
-                \_ ->
-                    I.run noNatives
-                        """
-                        let a = [1, 2, 3]
-                        let b = Array.set!(0, 99, a)
-                        return Array.get(0, b)
-                        """
-                        |> Expect.equal (Ok (VNumber 99))
-            , test "set!: out of bounds is an error, same as get/set" <|
-                \_ ->
-                    I.runExpr noNatives "Array.set!(-1, 99, [1, 2, 3])"
-                        |> Expect.equal (Err (RuntimeError (IndexOutOfBounds { index = -1, length = 3 })))
-            , test "member? is true when the value is present" <|
-                \_ -> I.runExpr noNatives "Array.member?(2, [1, 2, 3])" |> Expect.equal (Ok (VBool True))
-            , test "member? is false when the value is absent" <|
-                \_ -> I.runExpr noNatives "Array.member?(9, [1, 2, 3])" |> Expect.equal (Ok (VBool False))
-            , test "member?: wrong argument type" <|
-                \_ ->
-                    I.runExpr noNatives "Array.member?(1, 2)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 2 })))
-            , test "member?: wrong argument count" <|
-                \_ ->
-                    I.runExpr noNatives "Array.member?(1)"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
-            , test "== is now reference identity, not structural — two separately-built arrays with equal contents are not ==" <|
+        , describe "runExpr: array equality is reference identity, not structural (Array.* natives themselves are tested in Test.Zak.Array)" <|
+            [ test "two separately-built arrays with equal contents are not ==" <|
                 \_ -> I.runExpr noNatives "[1, 2] == [1, 2]" |> Expect.equal (Ok (VBool False))
-            , test "== is true for the same array reached through two different names" <|
+            , test "the same array reached through two different names is ==" <|
                 \_ ->
                     I.run noNatives "let a = [1, 2]\nlet b = a\nreturn a == b"
                         |> Expect.equal (Ok (VBool True))

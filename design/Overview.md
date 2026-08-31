@@ -12,6 +12,19 @@ Then come the verbs, which is a staple of those old point & click adventure game
 
 So visually, I imagine the top part of the screen filled by the current scene, the lower part holding the verb list and the current actor inventory (more about the inventory below).
 
+## Inspirations 
+
+Two major references here:
+
+Squirrel: 
+http://www.squirrel-lang.org/squirreldoc/reference/index.html
+
+You may want to accecss te GH repo directly since the HTTPS certificate of the official web site is expired:
+https://github.com/albertodemichelis/squirrel
+
+Lua:
+https://www.lua.org/manual/5.5/
+
 ## The final goal 
 
 Create a project, coupled with a mini game as demo/showcase, which renders the game in the browser, perhaps via SVG. The project will include a simple scripting language, called **Zak** (after Zak McKracken), to trigger game changes after user interaction. 

@@ -152,14 +152,44 @@ return r.health"""
                   , Just (VNumber 99)
                   )
 
-                -- can't invent a new field on an already-defined record
+                -- assigning to a field that doesn't exist yet creates it,
+                -- paired with Array.set/Array.push's targeted-edit-mutates
+                -- rule rather than erroring
                 , ( """let r = { x = 1 }
-r.y = 2"""
-                  , Nothing
+r.y = 2
+return r.y"""
+                  , Just (VNumber 2)
                   )
 
-                -- no auto-vivification: every step of a field chain must
-                -- already exist and already be a record
+                -- creating a field this way is visible through an alias,
+                -- same as updating an existing one
+                , ( """let r = { x = 1 }
+let s = r
+r.y = 2
+return s.y"""
+                  , Just (VNumber 2)
+                  )
+
+                -- ...and through a function argument, same as updating
+                , ( """let r = { x = 1 }
+let f = function(rec):
+    rec.y = 2
+end
+f(r)
+return r.y"""
+                  , Just (VNumber 2)
+                  )
+
+                -- creating a field via a mixed .field/[index] chain
+                , ( """let a = [{ x = 1 }]
+a[0].y = 2
+return a[0].y"""
+                  , Just (VNumber 2)
+                  )
+
+                -- no auto-vivification of *intermediate* steps, though:
+                -- every step but the last must already exist and already
+                -- be a record — only the chain's last step can be created
                 , ( """let r = { a = 1 }
 r.a.b = 2"""
                   , Nothing
@@ -406,10 +436,10 @@ return counter_a()"""
                 \_ ->
                     I.runExpr noNatives "{ x = 1 }.y"
                         |> Expect.equal (Err (RuntimeError (UndefinedField "y")))
-            , test "inventing a new field via assignment" <|
+            , test "no auto-vivification of an intermediate step in a field chain" <|
                 \_ ->
-                    I.run noNatives "let r = { x = 1 }\nr.y = 2"
-                        |> Expect.equal (Err (RuntimeError (UndefinedField "y")))
+                    I.run noNatives "let r = { a = 1 }\nr.a.b = 2"
+                        |> Expect.equal (Err (RuntimeError (NotARecord (VNumber 1) "b")))
             , test "field access on a non-record" <|
                 \_ ->
                     I.runExpr noNatives "(1).x"

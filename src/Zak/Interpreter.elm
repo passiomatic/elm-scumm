@@ -407,9 +407,13 @@ or `matrix[0][1] = 99` (`IndexSegment` steps), freely mixed (`Taylor.items[0]
 = key`): with no path, this is a bare-name reassignment; with one, every step
 but the last must already resolve to the right kind of value to take the
 *next* step on (a record for a `.field` step, an array for a `[index]` step
-— no auto-vivification, see "Records" in the reference manual), and the
-last step's target must already have that slot (an existing field, or an
-in-bounds index).
+— no auto-vivification of these intermediate steps, see "Records" in the
+reference manual). The *last* step is different for a `.field` step
+specifically: it creates the field if it doesn't already exist, the same
+targeted-edit-mutates rule `Array.set`/`Array.push` already follow, rather
+than requiring it to already be there — a last `[index]` step still has to
+be in-bounds, though, since arrays don't grow via assignment (only via
+`Array.push`).
 -}
 execAssign : Env -> State -> AssignTarget -> Value -> Result RuntimeError State
 execAssign env state (AssignTarget base segments) value =
@@ -429,16 +433,11 @@ setPath env state target segments value =
         [ FieldSegment field ] ->
             case target of
                 VRecord id ->
-                    case Dict.get id state.heap of
-                        Just recordFields ->
-                            if Dict.member field recordFields then
-                                Ok { state | heap = Dict.insert id (Dict.insert field value recordFields) state.heap }
-
-                            else
-                                Err (UndefinedField field)
-
-                        Nothing ->
-                            Err (UndefinedField field)
+                    let
+                        recordFields =
+                            Dict.get id state.heap |> Maybe.withDefault Dict.empty
+                    in
+                    Ok { state | heap = Dict.insert id (Dict.insert field value recordFields) state.heap }
 
                 _ ->
                     Err (NotARecord target field)

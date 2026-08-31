@@ -151,7 +151,7 @@ Taylor.health = 99
 Taylor.health = Taylor.health - 1
 ```
 
-Records are **mutable in place** — assigning to a field mutates the record itself rather than producing a new one. This is the JS-object/Lua-table model, not Elm's immutable-record-with-update-syntax model. 
+Records are **mutable in place** — assigning to a field mutates the record itself rather than producing a new one, the same targeted-edit-mutates rule `Array.set`/`Array.push` already follow (see "Arrays" above). This is the JS-object/Lua-table model, not Elm's immutable-record-with-update-syntax model. Assigning to a field that doesn't exist yet creates it, rather than erroring — matching JS, Lua, Python, and Ruby's equivalent-of-record types, where "update" and "add a new field" are the same operation, not two different ones: `Taylor.new_field = "blah"` just works, whether or not `new_field` already existed.
 
 A function that receives a record (see "Functions" below) can mutate it directly through whatever name it was passed under.
 
@@ -161,7 +161,7 @@ Dot access chains, so a field can hold another record and be reached through it:
 Taylor.a.b.c = 99
 ```
 
-There is no auto-vivification: every step of the chain must already exist. `Taylor.a` and `Taylor.a.b` each have to already be records before `c` can be read or set on the last one — a missing intermediate step is an error, not something the assignment creates on the fly. This is the same "no inventing new fields at runtime" rule that applies to a single-level field, just applied at every link in the chain rather than only the last one.
+There is no auto-vivification of *intermediate* steps, though: every step of the chain except the last must already exist. `Taylor.a` and `Taylor.a.b` each have to already be records before `c` can be read or set on the last one — a missing or wrong-typed intermediate step is an error, not something the assignment creates on the fly. Only the chain's *last* step gets the "creates it if missing" treatment described above; reaching through a chain of not-yet-existing records isn't something a single assignment does for you.
 
 ### Functions
 

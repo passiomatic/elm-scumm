@@ -549,3 +549,4 @@ parameters        ::= identifier { "," identifier }
 * **Comments** have no lexical rule yet — still an open item from earlier.
 * Open point, not yet decided: a `const` binding form, as a read-only complement to `let`. Among other things, this could eventually be used to protect `true`/`false`/`nil`/built-ins from accidental shadowing, if that turns out to matter in practice.
 * Open point, not yet decided: now that arrays have identity like records (see "Arrays" above), does `==` compare them by identity (matching records) or by contents (matching Python's list `==`)? Not addressed in "Comparison operators" above.
+* The `for let id in collection:...` works but it reads wrong to me. The "for let..." is awkward to read. Think a bit more about this.

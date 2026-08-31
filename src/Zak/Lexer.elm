@@ -100,7 +100,7 @@ reservedWords : Set String
 reservedWords =
     Set.fromList
         [ "let", "if", "else", "end", "while", "return"
-        , "and", "or", "not", "function"
+        , "and", "or", "not", "function", "break", "continue"
         ]
 
 

@@ -28,6 +28,8 @@ type Statement
     | Assign AssignTarget Expr
     | If Expr Block (Maybe Block)
     | While Expr Block
+    | Break
+    | Continue
     | Return (Maybe Expr)
     | ExprStatement Expr
 

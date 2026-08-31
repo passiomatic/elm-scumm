@@ -226,7 +226,7 @@ A `let` binding is transient: it exists only for the current run of its enclosin
 
 ### Identifiers and reserved words
 
-A name (for a `let` binding, a function parameter, or anything else user-chosen) starts with a letter and continues with letters, digits, or underscores, optionally ending in a single `?` or `!`. It cannot be one of the reserved words: `let`, `if`, `else`, `end`, `while`, `return`, `function`, `and`, `or`, `not`. These are the only names special-cased at the tokenizer level, since they're part of the grammar itself.
+A name (for a `let` binding, a function parameter, or anything else user-chosen) starts with a letter and continues with letters, digits, or underscores, optionally ending in a single `?` or `!`. It cannot be one of the reserved words: `let`, `if`, `else`, `end`, `while`, `break`, `continue`, `return`, `function`, `and`, `or`, `not`. These are the only names special-cased at the tokenizer level, since they're part of the grammar itself.
 
 A trailing `?` or `!` carries a conventional meaning, the same way it does in Ruby or Scheme, but nothing about it is checked or enforced by the language — it's purely a naming convention between the author and the reader: `?` signals that the name is a predicate (a function returning `Bool`, e.g. `empty?`), and `!` signals that calling it mutates the value passed to it in place, as opposed to returning a new one — useful for a script's own functions when the same operation could plausibly be offered either way and the name alone wouldn't tell you which. Zak's own built-in collection functions don't need it: whether a given one mutates or returns a new value is decided by a fixed rule (targeted edit vs. whole-collection derivation, see "Arrays" above), not a per-function naming choice, so no built-in ever needs a `!` twin to disambiguate itself from a plain counterpart — this matches Ruby's own actual convention, not just an assumption about it: Ruby reserves `!` for a method that has a plain counterpart of the same name to contrast against (`sort`/`sort!`, `map`/`map!`, `select`/`select!`), while its inherently-mutating methods with no such counterpart (`push`, `pop`, `delete`, `delete_at`, `clear`, `concat`, `insert`) get no bang at all — the same way Zak's `Array.push`/`Array.set` don't. At most one such character is allowed, and only at the very end of the name — `ready?`, `sort!`, and `push` are all valid; `read?y`, `!push`, and `ready!?` are not. There's no collision to guard against here: `!` isn't used anywhere else in Zak's grammar (inequality is `/=`, not `!=`, and negation is the word `not` — see "Comparison operators" and "Logical operators" below), and `?` isn't used anywhere else either.
 
@@ -345,6 +345,23 @@ end
 
 The body runs repeatedly for as long as the condition evaluates to `true`; once it's `false`, execution continues after the loop.
 
+### break / continue
+
+```
+while some_condition:
+    if some_other_condition:
+        break
+    end
+    ...
+end
+```
+
+`break` exits the nearest enclosing loop immediately; execution continues right after that loop, the same place it would have ended up once the condition next turned `false`. `continue` skips the rest of the current pass through the loop body and goes straight back to re-checking the condition, starting the next iteration (or ending the loop) from there.
+
+"Nearest enclosing" matters for nested loops: `break`/`continue` only ever affect the loop they're lexically written inside, never one further out.
+
+`break`/`continue` are only valid somewhere lexically inside a loop body — this is checked when the script is parsed, not when it runs, since it's a purely structural fact about where the keyword appears in the source, not something that depends on a value only known at runtime. A `function(...):...end` literal resets this, even when the literal itself is written inside a loop: a `break`/`continue` in a function's body only counts if there's a loop *inside that same function body* enclosing it — the same way `return` doesn't leak control back into whatever loop happens to be running wherever the function eventually gets *called* from. This matches how Python and JavaScript treat `break`/`continue` inside a nested function.
+
 ## Operator precedence
 
 Operators bind according to the following table, from loosest (evaluated last) to tightest (evaluated first):
@@ -429,8 +446,8 @@ string       ::= '"' { string-char-dq } '"'
 string-char-dq ::= any character except '"' or "\", or "\" followed by any character
 string-char-sq ::= any character except "'" or "\", or "\" followed by any character
 
-reserved-word ::= "let" | "if" | "else" | "end" | "while" | "return"
-                | "and" | "or" | "not" | "function"
+reserved-word ::= "let" | "if" | "else" | "end" | "while" | "break" | "continue"
+                | "return" | "and" | "or" | "not" | "function"
 ```
 
 An `identifier` token that matches a `reserved-word` is not a valid identifier — these are the only names special-cased at the tokenizer level, since they're part of the grammar itself.
@@ -450,6 +467,8 @@ statement  ::= let-stmt
              | assign-stmt
              | if-stmt
              | while-stmt
+             | break-stmt
+             | continue-stmt
              | return-stmt
              | expr-stmt
 
@@ -460,9 +479,13 @@ path-segment  ::= "." identifier | "[" expression "]"
 
 if-stmt    ::= "if" expression ":" block [ "else" ":" block ] "end"
 while-stmt ::= "while" expression ":" block "end"
+break-stmt ::= "break"
+continue-stmt ::= "continue"
 return-stmt ::= "return" [ expression ]
 expr-stmt  ::= expression
 ```
+
+`break-stmt`/`continue-stmt` carry one restriction this grammar can't express context-free: each is only valid where a `while` (or the upcoming `for`) body lexically encloses it, resetting at the boundary of a `function-literal`'s own block (a `break`/`continue` inside a nested function body only counts against a loop *inside that same function body*, never one enclosing the function literal itself — the same boundary `return` already respects, just in the opposite direction). This is checked during parsing, not deferred to the interpreter, since it's a fact about the source's structure, not about any runtime value.
 
 Expression grammar follows the precedence table directly — each rule below binds tighter than the one above it:
 

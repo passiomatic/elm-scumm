@@ -129,6 +129,8 @@ suite =
                 , ( "or", Nothing )
                 , ( "not", Nothing )
                 , ( "function", Nothing )
+                , ( "break", Nothing )
+                , ( "continue", Nothing )
 
                 -- must start with a letter, not a digit or underscore
                 , ( "123abc", Nothing )

@@ -41,11 +41,13 @@ parseExpr =
 
 {-| `program ::= block`, additionally requiring every byte of input to be
 consumed — a program is the only grammar rule that owns the whole input.
+The top level is never inside a loop, so `break`/`continue` there are
+always a parse error.
 -}
 program : Parser Block
 program =
     P.succeed identity
-        |= block
+        |= block False
         |. P.end
 
 
@@ -59,21 +61,35 @@ so that two statements with nothing at all between them (not even a space)
 is a hard parse error rather than something silently accepted. Leading and
 trailing blank-line whitespace around the block's statements is insignificant
 and consumed either side of it.
+
+`insideLoop` says whether `break`/`continue` are valid here — this is a
+purely lexical fact (which keywords are in scope for the grammar, not a
+runtime/type question), so it's checked during parsing, the same way an
+invalid assignment target already is (see `toAssignStatement` below), not
+deferred to the interpreter. `ifStmt` passes its own `insideLoop` straight
+through to its branches (an `if` doesn't change loop context); `whileStmt`
+always parses its own body with `True` regardless of its caller's value
+(entering a loop); `functionLiteral` always parses its body with `False`
+regardless of its caller's value (a function body is a separate unit of
+execution — `break`/`continue` don't cross into or out of one, the same
+way `return` doesn't leak into an enclosing loop's control flow either,
+matching Python/JS's own treatment of `break`/`continue` inside a nested
+function).
 -}
-block : Parser Block
-block =
+block : Bool -> Parser Block
+block insideLoop =
     P.succeed identity
         |. P.spaces
-        |= P.loop [] blockHelp
+        |= P.loop [] (blockHelp insideLoop)
         |. P.spaces
 
 
-blockHelp : List Statement -> Parser (P.Step (List Statement) Block)
-blockHelp revStatements =
+blockHelp : Bool -> List Statement -> Parser (P.Step (List Statement) Block)
+blockHelp insideLoop revStatements =
     case revStatements of
         [] ->
             P.oneOf
-                [ P.map (\s -> P.Loop [ s ]) statement
+                [ P.map (\s -> P.Loop [ s ]) (statement insideLoop)
                 , P.succeed (P.Done [])
                 ]
 
@@ -82,19 +98,21 @@ blockHelp revStatements =
                 [ P.backtrackable
                     (P.succeed identity
                         |. L.newline
-                        |= statement
+                        |= statement insideLoop
                     )
                     |> P.map (\s -> P.Loop (s :: revStatements))
                 , P.succeed (P.Done (List.reverse revStatements))
                 ]
 
 
-statement : Parser Statement
-statement =
+statement : Bool -> Parser Statement
+statement insideLoop =
     P.oneOf
         [ letStmt
-        , ifStmt
+        , ifStmt insideLoop
         , whileStmt
+        , breakStmt insideLoop
+        , continueStmt insideLoop
         , returnStmt
         , assignOrExprStmt
         ]
@@ -109,18 +127,18 @@ letStmt =
         |= P.lazy (\_ -> expr)
 
 
-ifStmt : Parser Statement
-ifStmt =
+ifStmt : Bool -> Parser Statement
+ifStmt insideLoop =
     P.succeed If
         |. L.keyword "if"
         |= P.lazy (\_ -> expr)
         |. L.symbol ":"
-        |= P.lazy (\_ -> block)
+        |= P.lazy (\_ -> block insideLoop)
         |= P.oneOf
             [ P.succeed Just
                 |. L.keyword "else"
                 |. L.symbol ":"
-                |= P.lazy (\_ -> block)
+                |= P.lazy (\_ -> block insideLoop)
             , P.succeed Nothing
             ]
         |. L.keyword "end"
@@ -132,8 +150,42 @@ whileStmt =
         |. L.keyword "while"
         |= P.lazy (\_ -> expr)
         |. L.symbol ":"
-        |= P.lazy (\_ -> block)
+        |= P.lazy (\_ -> block True)
         |. L.keyword "end"
+
+
+{-| `break`/`continue` always recognize their keyword first, regardless of
+`insideLoop` — so a misplaced one gets a specific, clear parse error
+("break can only appear inside a loop body") rather than falling through
+to `oneOf`'s next alternative and failing with some unrelated, confusing
+message once the reserved word can't parse as an identifier either.
+-}
+breakStmt : Bool -> Parser Statement
+breakStmt insideLoop =
+    P.succeed ()
+        |. L.keyword "break"
+        |> P.andThen
+            (\_ ->
+                if insideLoop then
+                    P.succeed Break
+
+                else
+                    P.problem "break can only appear inside a while/for loop body"
+            )
+
+
+continueStmt : Bool -> Parser Statement
+continueStmt insideLoop =
+    P.succeed ()
+        |. L.keyword "continue"
+        |> P.andThen
+            (\_ ->
+                if insideLoop then
+                    P.succeed Continue
+
+                else
+                    P.problem "continue can only appear inside a while/for loop body"
+            )
 
 
 returnStmt : Parser Statement
@@ -453,7 +505,7 @@ functionLiteral =
         |= commaSeparated L.identifier
         |. L.symbol ")"
         |. L.symbol ":"
-        |= P.lazy (\_ -> block)
+        |= P.lazy (\_ -> block False)
         |. L.keyword "end"
 
 

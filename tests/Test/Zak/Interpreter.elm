@@ -276,6 +276,68 @@ return count"""
                   , Just (VNumber 5)
                   )
                 ]
+        , describe "run: break/continue" <|
+            List.map (testValue (I.run noNatives))
+                [ ( """let count = 0
+while count < 10:
+    if count == 3:
+        break
+    end
+    count = count + 1
+end
+return count"""
+                  , Just (VNumber 3)
+                  )
+                , ( """let i = 0
+let sum = 0
+while i < 5:
+    i = i + 1
+    if i == 3:
+        continue
+    end
+    sum = sum + i
+end
+return sum"""
+                  , Just (VNumber 12)
+                  )
+
+                -- break only stops the *nearest* enclosing loop — the
+                -- outer loop keeps running its remaining 3 passes; if
+                -- break had wrongly propagated past the inner while too,
+                -- innerRuns would come out as 2, not 6
+                , ( """let outerCount = 0
+let innerRuns = 0
+while outerCount < 3:
+    let innerCount = 0
+    while innerCount < 10:
+        if innerCount == 2:
+            break
+        end
+        innerCount = innerCount + 1
+        innerRuns = innerRuns + 1
+    end
+    outerCount = outerCount + 1
+end
+return innerRuns"""
+                  , Just (VNumber 6)
+                  )
+
+                -- return still propagates all the way out through an
+                -- enclosing while, unaffected by break/continue's own
+                -- narrower propagation
+                , ( """let f = function():
+    let i = 0
+    while true:
+        if i == 3:
+            return i
+        end
+        i = i + 1
+    end
+end
+return f()"""
+                  , Just (VNumber 3)
+                  )
+                ]
         , describe "run: functions, recursion, and closures" <|
             List.map (testValue (I.run noNatives))
                 [ ( """let factorial = function(n):

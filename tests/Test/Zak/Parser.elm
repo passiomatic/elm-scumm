@@ -199,6 +199,28 @@ suite =
                         ]
                   )
                 ]
+        , describe "statement: break/continue — valid only lexically inside a while body" <|
+            List.map (testValue P.parseProgram)
+                [ ( "while true:\n    break\nend", Just [ While (Name "true") [ Break ] ] )
+                , ( "while true:\n    continue\nend", Just [ While (Name "true") [ Continue ] ] )
+
+                -- an `if` doesn't change loop context, so break/continue
+                -- inside one nested in a while are still valid
+                , ( "while true:\n    if true:\n        break\n    end\nend"
+                  , Just [ While (Name "true") [ If (Name "true") [ Break ] Nothing ] ]
+                  )
+
+                -- outside any loop at all — a parse error, not a runtime one
+                , ( "break", Nothing )
+                , ( "continue", Nothing )
+                , ( "if true:\n    break\nend", Nothing )
+
+                -- a function literal resets loop context even when the
+                -- literal itself is written inside a while — matches
+                -- Python/JS treating break/continue as not crossing into a
+                -- nested function body
+                , ( "while true:\n    let f = function():\n        break\n    end\nend", Nothing )
+                ]
         , describe "statement: return" <|
             List.map (testValue P.parseProgram)
                 [ ( "return", Just [ Return Nothing ] )

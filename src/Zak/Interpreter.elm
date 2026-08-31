@@ -152,13 +152,23 @@ type alias State =
 
 
 {-| What a statement/block execution produced, besides an updated `State`:
-either it ran normally, or a `return` was hit and needs to propagate up
-through any enclosing `if`/`while` until it reaches the function-call
-boundary that should actually receive the value.
+it either ran normally, or hit one of three things that stop the rest of
+the current block from running and need to propagate up further still.
+`Returning` propagates through any enclosing `if`/`while` until it reaches
+the function-call boundary that should receive the value. `Breaking`/
+`Continuing` propagate the same way but only as far as the nearest
+enclosing `while` (see `execWhile`), which absorbs them there — the parser
+guarantees `break`/`continue` can never appear outside a loop in the first
+place (see `Zak.Parser`'s `insideLoop` threading), so neither signal can
+ever legitimately reach a function-call boundary or the top level; if one
+ever does, `signalValue` treats it as an interpreter bug, not a runtime
+condition to recover from.
 -}
 type Signal
     = Normal
     | Returning Value
+    | Breaking
+    | Continuing
 
 
 
@@ -351,6 +361,12 @@ signalValue signal =
         Normal ->
             VNil
 
+        Breaking ->
+            Debug.todo "a break signal escaped its enclosing loop — interpreter bug, not a valid script: the parser guarantees break only appears inside a while/for body"
+
+        Continuing ->
+            Debug.todo "a continue signal escaped its enclosing loop — interpreter bug, not a valid script: the parser guarantees continue only appears inside a while/for body"
+
 
 
 -- STATEMENTS / BLOCKS
@@ -380,11 +396,17 @@ execStatements env state statements =
                 |> Result.andThen
                     (\( signal, state1 ) ->
                         case signal of
-                            Returning _ ->
-                                Ok ( signal, state1 )
-
                             Normal ->
                                 execStatements env state1 rest
+
+                            -- Returning/Breaking/Continuing all stop the
+                            -- rest of *this* block from running and
+                            -- propagate up unchanged — it's whatever calls
+                            -- execBlock (execWhile, callFunction, ...) that
+                            -- decides whether to absorb it or keep
+                            -- propagating it further.
+                            _ ->
+                                Ok ( signal, state1 )
                     )
 
 
@@ -424,6 +446,12 @@ execStatement env state statement =
         While condExpr body ->
             execWhile env state condExpr body
 
+        Break ->
+            Ok ( Breaking, state )
+
+        Continue ->
+            Ok ( Continuing, state )
+
         Return maybeExpr ->
             case maybeExpr of
                 Nothing ->
@@ -450,9 +478,20 @@ execWhile env state condExpr body =
                                 (\( signal, state2 ) ->
                                     case signal of
                                         Returning _ ->
+                                            -- propagates past this loop, all the way to the
+                                            -- enclosing function call (or the top level)
                                             Ok ( signal, state2 )
 
-                                        Normal ->
+                                        Breaking ->
+                                            -- absorbed here: stop looping, resume normally
+                                            -- with whatever comes after this while statement
+                                            Ok ( Normal, state2 )
+
+                                        -- Continuing and Normal do the same thing at this
+                                        -- point: the body already stopped early (Continuing)
+                                        -- or ran to completion (Normal), either way it's time
+                                        -- to re-check the condition and possibly loop again
+                                        _ ->
                                             execWhile env state2 condExpr body
                                 )
 

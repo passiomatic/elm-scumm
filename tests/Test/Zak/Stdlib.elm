@@ -22,6 +22,10 @@ suite =
             \_ ->
                 Stdlib.run Dict.empty "return Record.get(\"x\", { x = 1 })"
                     |> Expect.equal (Ok (VNumber 1))
+        , test "print is available with zero caller-supplied natives" <|
+            \_ ->
+                Stdlib.run Dict.empty "return print(\"hi\")"
+                    |> Expect.equal (Ok VNil)
         , test "a caller's own native coexists alongside the stdlib" <|
             \_ ->
                 let
@@ -54,6 +58,14 @@ suite =
                 in
                 Stdlib.run gameNatives "return Record.get(\"x\", { x = 1 })"
                     |> Expect.equal (Ok (VNumber 1))
+        , test "a caller cannot override print — the stdlib name always wins" <|
+            \_ ->
+                let
+                    gameNatives =
+                        Dict.singleton "print" (NativeFunction (\state _ -> Ok ( VNumber 999, state )))
+                in
+                Stdlib.run gameNatives "return print(\"hi\")"
+                    |> Expect.equal (Ok VNil)
         , test "runExpr also carries the stdlib guarantee" <|
             \_ ->
                 Stdlib.runExpr Dict.empty "Math.pi > 3"

@@ -76,6 +76,12 @@ suite =
                 \_ ->
                     runExpr "Array.get(0)"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            , test "a whole-number float is fine, indistinguishable from an integer literal" <|
+                \_ -> runExpr "Array.get(2.0, [10, 20, 30])" |> Expect.equal (Ok (VNumber 30))
+            , test "a fractional index is a hard error, not silently rounded" <|
+                \_ ->
+                    runExpr "Array.get(2.5, [10, 20, 30])"
+                        |> Expect.equal (Err (RuntimeError (NotAnInteger { index = 2.5 })))
             ]
         , describe "set (mutating, in place — no pure sibling, no ! suffix)" <|
             [ test "mutates in place, visible through an alias — the whole point of Array having heap identity" <|
@@ -105,6 +111,10 @@ suite =
                 \_ ->
                     runExpr "Array.set(0, 99)"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
+            , test "a fractional index is a hard error, not silently rounded" <|
+                \_ ->
+                    runExpr "Array.set(2.5, 99, [1, 2, 3])"
+                        |> Expect.equal (Err (RuntimeError (NotAnInteger { index = 2.5 })))
             ]
         , describe "push (mutating, in place — grows the array by one)" <|
             [ test "mutates in place, visible through an alias" <|

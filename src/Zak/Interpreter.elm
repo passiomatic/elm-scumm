@@ -74,6 +74,7 @@ type RuntimeError
     | TypeError { expected : String, got : Value }
     | DivisionByZero String
     | IndexOutOfBounds { index : Float, length : Int }
+    | NotAnInteger { index : Float }
 
 
 type Error
@@ -639,6 +640,31 @@ setPath env state target segments value =
             Err (TypeError { expected = "Array or Record", got = target })
 
 
+{-| Converts a Zak `Number` to the `Int` an array index needs — but only if
+it already has no fractional part. Zak has no separate Integer type, so
+`2.0` and `2` are indistinguishable (both are just the `Float` value
+`2.0`) and pass through fine, but a genuinely fractional value like `2.5`
+is a `NotAnInteger` error rather than being silently rounded or truncated
+to a neighboring slot: a stray fractional value reaching an index is far
+more likely to be an arithmetic mistake (`/` where `//` was meant) than a
+deliberate choice, and neither of Zak's own two reference precedents
+papers over it either, once checked — Squirrel truncates and Lua refuses
+the conversion outright, but neither silently *rounds*, which was this
+function's old, never-actually-checked-against-precedent behavior.
+-}
+wholeNumberIndex : Float -> Result RuntimeError Int
+wholeNumberIndex indexFloat =
+    let
+        rounded =
+            round indexFloat
+    in
+    if toFloat rounded == indexFloat then
+        Ok rounded
+
+    else
+        Err (NotAnInteger { index = indexFloat })
+
+
 {-| Shared by the `[index]` assignment-target step above, the `Index`
 expression case below, *and* the `Array.get`/`Array.set` natives further
 down — not just the same bounds-check and error, the literal same
@@ -650,16 +676,20 @@ getArrayIndex : State -> Value -> Value -> Result RuntimeError Value
 getArrayIndex state target indexValue =
     case ( target, indexValue ) of
         ( VArray id, VNumber indexFloat ) ->
-            let
-                contents =
-                    arrayContents state id
-            in
-            case Array.get (round indexFloat) contents of
-                Just value ->
-                    Ok value
+            wholeNumberIndex indexFloat
+                |> Result.andThen
+                    (\index ->
+                        let
+                            contents =
+                                arrayContents state id
+                        in
+                        case Array.get index contents of
+                            Just value ->
+                                Ok value
 
-                Nothing ->
-                    Err (IndexOutOfBounds { index = indexFloat, length = Array.length contents })
+                            Nothing ->
+                                Err (IndexOutOfBounds { index = indexFloat, length = Array.length contents })
+                    )
 
         ( VArray _, _ ) ->
             Err (TypeError { expected = "Number", got = indexValue })
@@ -672,18 +702,19 @@ setArrayIndex : State -> Value -> Value -> Value -> Result RuntimeError State
 setArrayIndex state target indexValue value =
     case ( target, indexValue ) of
         ( VArray id, VNumber indexFloat ) ->
-            let
-                contents =
-                    arrayContents state id
+            wholeNumberIndex indexFloat
+                |> Result.andThen
+                    (\index ->
+                        let
+                            contents =
+                                arrayContents state id
+                        in
+                        if index >= 0 && index < Array.length contents then
+                            Ok { state | arrayHeap = Dict.insert id (Array.set index value contents) state.arrayHeap }
 
-                index =
-                    round indexFloat
-            in
-            if index >= 0 && index < Array.length contents then
-                Ok { state | arrayHeap = Dict.insert id (Array.set index value contents) state.arrayHeap }
-
-            else
-                Err (IndexOutOfBounds { index = indexFloat, length = Array.length contents })
+                        else
+                            Err (IndexOutOfBounds { index = indexFloat, length = Array.length contents })
+                    )
 
         ( VArray _, _ ) ->
             Err (TypeError { expected = "Number", got = indexValue })

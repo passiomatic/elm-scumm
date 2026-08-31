@@ -31,7 +31,7 @@ Math.abs(-4)            -- 4
 
 Every function below follows one rule for whether it mutates (see "Arrays" in the language reference for the full explanation): a **targeted edit** — you already know exactly what's changing, a slot or an appended value — mutates `array` directly, so every other reference to the same array sees the change; a **whole-collection derivation** — computed via a caller-supplied function over every element — never mutates, and always returns a new value instead. None of these get a `!` suffix: there's no plain/mutating pair to disambiguate for any of them, only ever one behavior per function.
 
-`get`/`set` are bounds-checked: `index` must be `0 <= index < length(array)` — a negative or too-high `index` is an error, not `nil`.
+`get`/`set` are bounds-checked: `index` must be `0 <= index < length(array)` — a negative or too-high `index` is an error, not `nil`. `index` must also be a whole number — `2.0` is fine (indistinguishable from `2`, since Zak has only one `Number` type), but a genuinely fractional value like `2.5` is an error rather than being silently rounded or truncated to a neighboring slot, the same way an out-of-bounds index is an error rather than clamping.
 
 | Function | Description | Mutation / return |
 |---|---|---|

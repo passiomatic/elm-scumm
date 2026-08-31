@@ -121,6 +121,14 @@ suite =
                 , ( "[10, 20, 30][3]", Nothing )
                 , ( "1[0]", Nothing )
                 , ( "[1, 2][\"x\"]", Nothing )
+
+                -- a whole-number float is fine, indistinguishable from an
+                -- integer literal; a genuinely fractional one is now a
+                -- hard error rather than silently rounding to a neighbor
+                , ( "[10, 20, 30][2.0]", Just (VNumber 30) )
+                , ( "[10, 20, 30][4 / 2]", Just (VNumber 30) )
+                , ( "[10, 20, 30][2.5]", Nothing )
+                , ( "[10, 20, 30][5 / 2]", Nothing )
                 ]
         , describe "runExpr: function calls" <|
             List.map (testValue (I.runExpr noNatives))
@@ -621,6 +629,14 @@ return counter_a()"""
                 \_ ->
                     I.runExpr noNatives "[1, 2][\"x\"]"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
+            , test "indexing with a fractional number, reading" <|
+                \_ ->
+                    I.runExpr noNatives "[1, 2, 3][2.5]"
+                        |> Expect.equal (Err (RuntimeError (NotAnInteger { index = 2.5 })))
+            , test "indexing with a fractional number, assigning" <|
+                \_ ->
+                    I.run noNatives "let a = [1, 2, 3]\na[2.5] = 99"
+                        |> Expect.equal (Err (RuntimeError (NotAnInteger { index = 2.5 })))
             , test "[index] assignment on a non-array" <|
                 \_ ->
                     -- id 4, not 1: builtinNatives's Array/Record namespaces

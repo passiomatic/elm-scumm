@@ -111,6 +111,17 @@ suite =
                 , ( "{}.x", Nothing )
                 , ( "1.x", Nothing )
                 ]
+        , describe "runExpr: array indexing ([index]), no Array natives required" <|
+            List.map (testValue (I.runExpr noNatives))
+                [ ( "[10, 20, 30][0]", Just (VNumber 10) )
+                , ( "[10, 20, 30][2]", Just (VNumber 30) )
+                , ( "[[1, 2], [3, 4]][1][0]", Just (VNumber 3) )
+                , ( "[{ x = 1 }][0].x", Just (VNumber 1) )
+                , ( "[10, 20, 30][-1]", Nothing )
+                , ( "[10, 20, 30][3]", Nothing )
+                , ( "1[0]", Nothing )
+                , ( "[1, 2][\"x\"]", Nothing )
+                ]
         , describe "runExpr: function calls" <|
             List.map (testValue (I.runExpr noNatives))
                 [ ( "function(a, b): return a + b end(1, 2)", Just (VNumber 3) )
@@ -151,6 +162,55 @@ r.y = 2"""
                 -- already exist and already be a record
                 , ( """let r = { a = 1 }
 r.a.b = 2"""
+                  , Nothing
+                  )
+                ]
+        , describe "run: [index] assignment mutates the array in place, no Array natives required" <|
+            List.map (testValue (I.run noNatives))
+                [ ( """let a = [1, 2, 3]
+a[0] = 99
+return a[0]"""
+                  , Just (VNumber 99)
+                  )
+                , ( """let a = [1, 2, 3]
+let b = a
+a[0] = 99
+return b[0]"""
+                  , Just (VNumber 99)
+                  )
+                , ( """let a = [1, 2, 3]
+let f = function(ary):
+    ary[0] = 99
+end
+f(a)
+return a[0]"""
+                  , Just (VNumber 99)
+                  )
+
+                -- mixed .field/[index] chains, in both orders
+                , ( """let r = { items = [1, 2, 3] }
+r.items[0] = 99
+return r.items[0]"""
+                  , Just (VNumber 99)
+                  )
+                , ( """let a = [{ x = 1 }, { x = 2 }]
+a[0].x = 99
+return a[0].x"""
+                  , Just (VNumber 99)
+                  )
+                , ( """let m = [[1, 2], [3, 4]]
+m[0][1] = 99
+return m[0][1]"""
+                  , Just (VNumber 99)
+                  )
+
+                -- same bounds/type rules as reading
+                , ( """let a = [1, 2, 3]
+a[3] = 99"""
+                  , Nothing
+                  )
+                , ( """let r = { x = 1 }
+r[0] = 99"""
                   , Nothing
                   )
                 ]
@@ -354,6 +414,26 @@ return counter_a()"""
                 \_ ->
                     I.runExpr noNatives "(1).x"
                         |> Expect.equal (Err (RuntimeError (NotARecord (VNumber 1) "x")))
+            , test "index out of bounds, reading" <|
+                \_ ->
+                    I.runExpr noNatives "[1, 2, 3][3]"
+                        |> Expect.equal (Err (RuntimeError (IndexOutOfBounds { index = 3, length = 3 })))
+            , test "index out of bounds, assigning" <|
+                \_ ->
+                    I.run noNatives "let a = [1, 2, 3]\na[-1] = 99"
+                        |> Expect.equal (Err (RuntimeError (IndexOutOfBounds { index = -1, length = 3 })))
+            , test "indexing a non-array" <|
+                \_ ->
+                    I.runExpr noNatives "(1)[0]"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
+            , test "indexing with a non-number" <|
+                \_ ->
+                    I.runExpr noNatives "[1, 2][\"x\"]"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
+            , test "[index] assignment on a non-array" <|
+                \_ ->
+                    I.run noNatives "let r = { x = 1 }\nr[0] = 99"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VRecord 2 })))
             , test "calling a non-function" <|
                 \_ ->
                     I.runExpr noNatives "(1)(2)"

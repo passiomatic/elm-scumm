@@ -17,7 +17,7 @@ exceptions are noted where they diverge.
 -}
 
 import Parser as P exposing ((|.), (|=), Parser)
-import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Block, Expr(..), Statement(..), UnaryOp(..))
+import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Block, Expr(..), PathSegment(..), Statement(..), UnaryOp(..))
 import Zak.Lexer as L
 
 
@@ -178,19 +178,22 @@ toAssignStatement targetExpr rhs =
             P.succeed (Assign target rhs)
 
         Nothing ->
-            P.problem "invalid assignment target: only a name or field access chain (e.g. Taylor.health) can be assigned to"
+            P.problem "invalid assignment target: only a name, field access, or index chain (e.g. Taylor.health, Taylor.items[0]) can be assigned to"
 
 
 exprToAssignTarget : Expr -> Maybe AssignTarget
 exprToAssignTarget =
     let
-        go e fields =
+        go e segments =
             case e of
                 Name base ->
-                    Just (AssignTarget base fields)
+                    Just (AssignTarget base segments)
 
                 FieldAccess inner field ->
-                    go inner (field :: fields)
+                    go inner (FieldSegment field :: segments)
+
+                Index inner indexExpr ->
+                    go inner (IndexSegment indexExpr :: segments)
 
                 _ ->
                     Nothing
@@ -387,6 +390,11 @@ postfixExprHelp target =
         [ P.succeed (FieldAccess target)
             |. L.symbol "."
             |= L.identifier
+            |> P.andThen postfixExprHelp
+        , P.succeed (Index target)
+            |. L.symbol "["
+            |= P.lazy (\_ -> expr)
+            |. L.symbol "]"
             |> P.andThen postfixExprHelp
         , P.succeed (Call target)
             |. L.symbol "("

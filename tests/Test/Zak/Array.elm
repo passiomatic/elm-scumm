@@ -18,7 +18,7 @@ runExpr =
 
 suite : Test
 suite =
-    describe "Zak.Array (Core v1 — length, empty?, get, set, set!, member?)"
+    describe "Zak.Array (length, empty?, get, set, push, member?, map, indexed_map, filter, foldl, foldr)"
         [ describe "length" <|
             [ test "of an empty array" <|
                 \_ -> runExpr "Array.length([])" |> Expect.equal (Ok (VNumber 0))
@@ -73,8 +73,8 @@ suite =
                     runExpr "Array.get(0)"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             ]
-        , describe "set (pure)" <|
-            [ test "the original array is untouched, a new one is returned" <|
+        , describe "set (mutating, in place — no pure sibling, no ! suffix)" <|
+            [ test "mutates in place, visible through an alias — the whole point of Array having heap identity" <|
                 \_ ->
                     run
                         """
@@ -83,8 +83,8 @@ suite =
                         Array.set(0, 99, a)
                         return Array.get(0, b)
                         """
-                        |> Expect.equal (Ok (VNumber 1))
-            , test "returns a new array reflecting the change" <|
+                        |> Expect.equal (Ok (VNumber 99))
+            , test "returns the array itself" <|
                 \_ ->
                     run
                         """
@@ -95,37 +95,50 @@ suite =
                         |> Expect.equal (Ok (VNumber 99))
             , test "out of bounds is an error, same as get" <|
                 \_ ->
-                    runExpr "Array.set(3, 99, [1, 2, 3])"
-                        |> Expect.equal (Err (RuntimeError (IndexOutOfBounds { index = 3, length = 3 })))
+                    runExpr "Array.set(-1, 99, [1, 2, 3])"
+                        |> Expect.equal (Err (RuntimeError (IndexOutOfBounds { index = -1, length = 3 })))
             , test "wrong argument count" <|
                 \_ ->
                     runExpr "Array.set(0, 99)"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
             ]
-        , describe "set! (mutating, in place)" <|
-            [ test "mutates in place, visible through an alias — the whole point of Array having heap identity" <|
+        , describe "push (mutating, in place — grows the array by one)" <|
+            [ test "mutates in place, visible through an alias" <|
                 \_ ->
                     run
                         """
                         let a = [1, 2, 3]
                         let b = a
-                        Array.set!(0, 99, a)
-                        return Array.get(0, b)
+                        Array.push(4, a)
+                        return Array.length(b)
                         """
-                        |> Expect.equal (Ok (VNumber 99))
+                        |> Expect.equal (Ok (VNumber 4))
+            , test "appends at the end" <|
+                \_ ->
+                    run
+                        """
+                        let a = [1, 2, 3]
+                        Array.push(4, a)
+                        return Array.get(3, a)
+                        """
+                        |> Expect.equal (Ok (VNumber 4))
             , test "returns the array itself" <|
                 \_ ->
                     run
                         """
                         let a = [1, 2, 3]
-                        let b = Array.set!(0, 99, a)
-                        return Array.get(0, b)
+                        let b = Array.push(4, a)
+                        return Array.get(3, b)
                         """
-                        |> Expect.equal (Ok (VNumber 99))
-            , test "out of bounds is an error, same as get/set" <|
+                        |> Expect.equal (Ok (VNumber 4))
+            , test "wrong argument type" <|
                 \_ ->
-                    runExpr "Array.set!(-1, 99, [1, 2, 3])"
-                        |> Expect.equal (Err (RuntimeError (IndexOutOfBounds { index = -1, length = 3 })))
+                    runExpr "Array.push(1, 2)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 2 })))
+            , test "wrong argument count" <|
+                \_ ->
+                    runExpr "Array.push(1)"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             ]
         , describe "member?" <|
             [ test "true when the value is present" <|
@@ -140,6 +153,107 @@ suite =
                 \_ ->
                     runExpr "Array.member?(1)"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            ]
+        , describe "map (pure, whole-collection derivation)" <|
+            [ test "applies fn to every element, returning a new array" <|
+                \_ ->
+                    run
+                        """
+                        let a = [1, 2, 3]
+                        let b = Array.map(function(x): return x * 2 end, a)
+                        return Array.get(1, b)
+                        """
+                        |> Expect.equal (Ok (VNumber 4))
+            , test "does not mutate the original array" <|
+                \_ ->
+                    run
+                        """
+                        let a = [1, 2, 3]
+                        Array.map(function(x): return x * 2 end, a)
+                        return Array.get(0, a)
+                        """
+                        |> Expect.equal (Ok (VNumber 1))
+            , test "preserves length" <|
+                \_ ->
+                    runExpr "Array.length(Array.map(function(x): return x end, [1, 2, 3]))"
+                        |> Expect.equal (Ok (VNumber 3))
+            , test "wrong argument type" <|
+                \_ ->
+                    runExpr "Array.map(function(x): return x end, 1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
+            , test "wrong argument count" <|
+                \_ ->
+                    runExpr "Array.map(function(x): return x end)"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            ]
+        , describe "indexed_map (pure, whole-collection derivation)" <|
+            [ test "fn receives (index, element)" <|
+                \_ ->
+                    runExpr "Array.get(2, Array.indexed_map(function(i, x): return i + x end, [10, 20, 30]))"
+                        |> Expect.equal (Ok (VNumber 32))
+            , test "wrong argument type" <|
+                \_ ->
+                    runExpr "Array.indexed_map(function(i, x): return x end, 1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
+            , test "wrong argument count" <|
+                \_ ->
+                    runExpr "Array.indexed_map(function(i, x): return x end)"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            ]
+        , describe "filter (pure, whole-collection derivation)" <|
+            [ test "keeps only elements where the predicate is true" <|
+                \_ ->
+                    runExpr "Array.length(Array.filter(function(x): return x > 2 end, [1, 2, 3, 4]))"
+                        |> Expect.equal (Ok (VNumber 2))
+            , test "does not mutate the original array" <|
+                \_ ->
+                    run
+                        """
+                        let a = [1, 2, 3, 4]
+                        Array.filter(function(x): return x > 2 end, a)
+                        return Array.length(a)
+                        """
+                        |> Expect.equal (Ok (VNumber 4))
+            , test "predicate must return a Bool" <|
+                \_ ->
+                    runExpr "Array.filter(function(x): return x end, [1])"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Bool", got = VNumber 1 })))
+            , test "wrong argument type" <|
+                \_ ->
+                    runExpr "Array.filter(function(x): return true end, 1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
+            , test "wrong argument count" <|
+                \_ ->
+                    runExpr "Array.filter(function(x): return true end)"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            ]
+        , describe "foldl (pure, reduces left to right)" <|
+            [ test "fn takes (element, accumulator), matching Elm's order" <|
+                \_ ->
+                    runExpr "Array.foldl(function(x, acc): return acc ++ x end, \"\", [\"a\", \"b\", \"c\"])"
+                        |> Expect.equal (Ok (VString "abc"))
+            , test "wrong argument type" <|
+                \_ ->
+                    runExpr "Array.foldl(function(x, acc): return acc end, 0, 1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
+            , test "wrong argument count" <|
+                \_ ->
+                    runExpr "Array.foldl(function(x, acc): return acc end, 0)"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
+            ]
+        , describe "foldr (pure, reduces right to left)" <|
+            [ test "folds in the opposite order from foldl" <|
+                \_ ->
+                    runExpr "Array.foldr(function(x, acc): return acc ++ x end, \"\", [\"a\", \"b\", \"c\"])"
+                        |> Expect.equal (Ok (VString "cba"))
+            , test "wrong argument type" <|
+                \_ ->
+                    runExpr "Array.foldr(function(x, acc): return acc end, 0, 1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
+            , test "wrong argument count" <|
+                \_ ->
+                    runExpr "Array.foldr(function(x, acc): return acc end, 0)"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
             ]
         , test "a script can still shadow Array itself with its own let, same as any other global" <|
             \_ ->

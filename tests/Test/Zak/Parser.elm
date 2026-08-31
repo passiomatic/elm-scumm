@@ -2,7 +2,7 @@ module Test.Zak.Parser exposing (suite)
 
 import Expect
 import Test exposing (Test, describe, test)
-import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Expr(..), Statement(..), UnaryOp(..))
+import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Expr(..), PathSegment(..), Statement(..), UnaryOp(..))
 import Zak.Parser as P
 
 
@@ -153,9 +153,27 @@ suite =
                 ]
         , describe "statement: assignment vs expr-statement" <|
             List.map (testValue P.parseProgram)
-                [ ( "Taylor.health = 99", Just [ Assign (AssignTarget "Taylor" [ "health" ]) (NumberLiteral 99) ] )
-                , ( "Taylor.a.b.c = 99", Just [ Assign (AssignTarget "Taylor" [ "a", "b", "c" ]) (NumberLiteral 99) ] )
+                [ ( "Taylor.health = 99", Just [ Assign (AssignTarget "Taylor" [ FieldSegment "health" ]) (NumberLiteral 99) ] )
+                , ( "Taylor.a.b.c = 99"
+                  , Just [ Assign (AssignTarget "Taylor" [ FieldSegment "a", FieldSegment "b", FieldSegment "c" ]) (NumberLiteral 99) ]
+                  )
                 , ( "Taylor.health", Just [ ExprStatement (FieldAccess (Name "Taylor") "health") ] )
+                , ( "ary[0] = 99", Just [ Assign (AssignTarget "ary" [ IndexSegment (NumberLiteral 0) ]) (NumberLiteral 99) ] )
+                , ( "matrix[0][1] = 99"
+                  , Just
+                        [ Assign
+                            (AssignTarget "matrix" [ IndexSegment (NumberLiteral 0), IndexSegment (NumberLiteral 1) ])
+                            (NumberLiteral 99)
+                        ]
+                  )
+                , ( "Taylor.items[0].name = key"
+                  , Just
+                        [ Assign
+                            (AssignTarget "Taylor" [ FieldSegment "items", IndexSegment (NumberLiteral 0), FieldSegment "name" ])
+                            (Name "key")
+                        ]
+                  )
+                , ( "ary[0]", Just [ ExprStatement (Index (Name "ary") (NumberLiteral 0)) ] )
                 , ( "walk_to(Taylor, 100, 200)"
                   , Just [ ExprStatement (Call (Name "walk_to") [ Name "Taylor", NumberLiteral 100, NumberLiteral 200 ]) ]
                   )

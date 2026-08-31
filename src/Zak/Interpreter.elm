@@ -6,6 +6,7 @@ module Zak.Interpreter exposing
     , State
     , allocArrayCell
     , valuesEqual
+    , callFunction
     , run
     , runExpr
     )
@@ -22,7 +23,7 @@ name.
 
 import Array exposing (Array)
 import Dict exposing (Dict)
-import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Block, Expr(..), Statement(..), UnaryOp(..))
+import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Block, Expr(..), PathSegment(..), Statement(..), UnaryOp(..))
 import Zak.Parser as Parser
 
 
@@ -401,56 +402,132 @@ execWhile env state condExpr body =
             )
 
 
-{-| `Taylor.a.b.c = 99` (an `AssignTarget "Taylor" [ "a", "b", "c" ]`): with
-no field path, this is a bare-name reassignment; with one, every field but
-the last must already resolve to a record (no auto-vivification — see
-"Records" in the reference manual), and the last field must already exist
-on it.
+{-| `Taylor.a.b.c = 99` (an `AssignTarget "Taylor" [ FieldSegment "a", ... ]`)
+or `matrix[0][1] = 99` (`IndexSegment` steps), freely mixed (`Taylor.items[0]
+= key`): with no path, this is a bare-name reassignment; with one, every step
+but the last must already resolve to the right kind of value to take the
+*next* step on (a record for a `.field` step, an array for a `[index]` step
+— no auto-vivification, see "Records" in the reference manual), and the
+last step's target must already have that slot (an existing field, or an
+in-bounds index).
 -}
 execAssign : Env -> State -> AssignTarget -> Value -> Result RuntimeError State
-execAssign env state (AssignTarget base fields) value =
-    case fields of
+execAssign env state (AssignTarget base segments) value =
+    case segments of
         [] ->
             assignVar env state base value
 
         _ ->
             lookupVar env state base
                 |> Result.fromMaybe (UndefinedName base)
-                |> Result.andThen (\baseValue -> setFieldPath state baseValue fields value)
+                |> Result.andThen (\baseValue -> setPath env state baseValue segments value)
 
 
-setFieldPath : State -> Value -> List String -> Value -> Result RuntimeError State
-setFieldPath state target fields value =
-    case ( target, fields ) of
-        ( VRecord id, [ lastField ] ) ->
-            case Dict.get id state.heap of
-                Just recordFields ->
-                    if Dict.member lastField recordFields then
-                        Ok { state | heap = Dict.insert id (Dict.insert lastField value recordFields) state.heap }
+setPath : Env -> State -> Value -> List PathSegment -> Value -> Result RuntimeError State
+setPath env state target segments value =
+    case segments of
+        [ FieldSegment field ] ->
+            case target of
+                VRecord id ->
+                    case Dict.get id state.heap of
+                        Just recordFields ->
+                            if Dict.member field recordFields then
+                                Ok { state | heap = Dict.insert id (Dict.insert field value recordFields) state.heap }
 
-                    else
-                        Err (UndefinedField lastField)
+                            else
+                                Err (UndefinedField field)
 
-                Nothing ->
-                    Err (UndefinedField lastField)
+                        Nothing ->
+                            Err (UndefinedField field)
 
-        ( VRecord id, nextField :: rest ) ->
-            case Dict.get id state.heap |> Maybe.andThen (Dict.get nextField) of
-                Just innerValue ->
-                    setFieldPath state innerValue rest value
+                _ ->
+                    Err (NotARecord target field)
 
-                Nothing ->
-                    Err (UndefinedField nextField)
+        FieldSegment field :: rest ->
+            case target of
+                VRecord id ->
+                    case Dict.get id state.heap |> Maybe.andThen (Dict.get field) of
+                        Just innerValue ->
+                            setPath env state innerValue rest value
 
-        ( _, field :: _ ) ->
-            Err (NotARecord target field)
+                        Nothing ->
+                            Err (UndefinedField field)
 
-        ( _, [] ) ->
-            -- unreachable: execAssign only calls setFieldPath with a
-            -- non-empty field path (an empty one is a bare-name assignment,
+                _ ->
+                    Err (NotARecord target field)
+
+        [ IndexSegment indexExpr ] ->
+            evalExpr env state indexExpr
+                |> Result.andThen
+                    (\( indexValue, state1 ) -> setArrayIndex state1 target indexValue value)
+
+        IndexSegment indexExpr :: rest ->
+            evalExpr env state indexExpr
+                |> Result.andThen
+                    (\( indexValue, state1 ) ->
+                        getArrayIndex state1 target indexValue
+                            |> Result.andThen (\innerValue -> setPath env state1 innerValue rest value)
+                    )
+
+        [] ->
+            -- unreachable: execAssign only calls setPath with a non-empty
+            -- segment list (an empty one is a bare-name assignment,
             -- handled directly by execAssign without involving this
             -- function at all).
-            Err (NotARecord target "")
+            Err (TypeError { expected = "Array or Record", got = target })
+
+
+{-| Shared by the `[index]` assignment-target step above and the `Index`
+expression case below — same bounds-check and error as `Zak.Array`'s
+`get`/`set` natives, but implemented directly against `arrayHeap` rather
+than by dispatching through the `Array` native, the same way `.field`
+access is a first-class AST case rather than sugar for a hypothetical
+`Record.get`, independent of whether a game wires up any natives at all.
+-}
+getArrayIndex : State -> Value -> Value -> Result RuntimeError Value
+getArrayIndex state target indexValue =
+    case ( target, indexValue ) of
+        ( VArray id, VNumber indexFloat ) ->
+            let
+                contents =
+                    Dict.get id state.arrayHeap |> Maybe.withDefault Array.empty
+            in
+            case Array.get (round indexFloat) contents of
+                Just value ->
+                    Ok value
+
+                Nothing ->
+                    Err (IndexOutOfBounds { index = indexFloat, length = Array.length contents })
+
+        ( VArray _, _ ) ->
+            Err (TypeError { expected = "Number", got = indexValue })
+
+        ( _, _ ) ->
+            Err (TypeError { expected = "Array", got = target })
+
+
+setArrayIndex : State -> Value -> Value -> Value -> Result RuntimeError State
+setArrayIndex state target indexValue value =
+    case ( target, indexValue ) of
+        ( VArray id, VNumber indexFloat ) ->
+            let
+                contents =
+                    Dict.get id state.arrayHeap |> Maybe.withDefault Array.empty
+
+                index =
+                    round indexFloat
+            in
+            if index >= 0 && index < Array.length contents then
+                Ok { state | arrayHeap = Dict.insert id (Array.set index value contents) state.arrayHeap }
+
+            else
+                Err (IndexOutOfBounds { index = indexFloat, length = Array.length contents })
+
+        ( VArray _, _ ) ->
+            Err (TypeError { expected = "Number", got = indexValue })
+
+        ( _, _ ) ->
+            Err (TypeError { expected = "Array", got = target })
 
 
 
@@ -509,6 +586,18 @@ evalExpr env state expression =
 
                             _ ->
                                 Err (NotARecord targetValue field)
+                    )
+
+        Index targetExpr indexExpr ->
+            evalExpr env state targetExpr
+                |> Result.andThen
+                    (\( targetValue, state1 ) ->
+                        evalExpr env state1 indexExpr
+                            |> Result.andThen
+                                (\( indexValue, state2 ) ->
+                                    getArrayIndex state2 targetValue indexValue
+                                        |> Result.map (\value -> ( value, state2 ))
+                                )
                     )
 
         Call calleeExpr argExprs ->

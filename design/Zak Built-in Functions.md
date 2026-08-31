@@ -29,21 +29,23 @@ Math.abs(-4)            -- 4
 
 ## Array
 
-`get`/`set`/`set!` are bounds-checked: `index` must be `0 <= index < length(array)` — a negative or too-high `index` is an error, not `nil`.
+Every function below follows one rule for whether it mutates (see "Arrays" in the language reference for the full explanation): a **targeted edit** — you already know exactly what's changing, a slot or an appended value — mutates `array` directly, so every other reference to the same array sees the change; a **whole-collection derivation** — computed via a caller-supplied function over every element — never mutates, and always returns a new value instead. None of these get a `!` suffix: there's no plain/mutating pair to disambiguate for any of them, only ever one behavior per function.
 
-| Function | Description |
-|---|---|
-| `Array.length(array)` | Number of elements in `array`. |
-| `Array.empty?(array)` | True if `array` has no elements. |
-| `Array.get(index, array)` | Element at `index` (0-based). |
-| `Array.set(index, value, array)` | Returns a new array with `value` at `index` — `array` itself is left unchanged. |
-| `Array.member?(value, array)` | True if `value` is present anywhere in `array`. |
+`get`/`set` are bounds-checked: `index` must be `0 <= index < length(array)` — a negative or too-high `index` is an error, not `nil`.
 
-Mutating, in place — a trailing `!` means the function changes its argument directly instead of returning a new one (see "Identifiers and reserved words" in the language reference):
-
-| Function | Description |
-|---|---|
-| `Array.set!(index, value, array)` | Like `Array.set`, but changes `array` directly — every other reference to the same array sees the change too. |
+| Function | Description | Mutation / return |
+|---|---|---|
+| `Array.length(array)` | Number of elements in `array`. | read-only |
+| `Array.empty?(array)` | True if `array` has no elements. | read-only |
+| `Array.get(index, array)` | Element at `index` (0-based). | read-only |
+| `Array.set(index, value, array)` | Sets `index` to `value`. | mutates `array`; returns `array` |
+| `Array.push(value, array)` | Appends `value` to the end of `array`. | mutates `array`, growing it by one; returns `array` |
+| `Array.member?(value, array)` | True if `value` is present anywhere in `array`. | read-only |
+| `Array.map(fn, array)` | A new array with `fn(element)` in place of every element. | pure; returns a new array, same length |
+| `Array.indexed_map(fn, array)` | Like `map`, but `fn` also receives each element's index: `fn(index, element)`. | pure; returns a new array, same length |
+| `Array.filter(predicate, array)` | A new array holding only the elements where `predicate(element)` is `true`. | pure; returns a new array |
+| `Array.foldl(fn, initial, array)` | Reduces `array` to a single value, left to right: `fn(element, accumulator)`, starting from `initial`. | pure; returns a value, not necessarily an array |
+| `Array.foldr(fn, initial, array)` | Like `foldl`, but right to left. | pure; returns a value, not necessarily an array |
 
 ```
 let a = [1, 2, 3]
@@ -52,6 +54,10 @@ Array.empty?(a)               -- false
 Array.get(1, a)               -- 2
 Array.member?(2, a)          -- true
 
-let b = Array.set(0, 99, a)  -- a is still [1, 2, 3]; b is [99, 2, 3]
-Array.set!(0, 99, a)          -- a is now [99, 2, 3]
+Array.set(0, 99, a)           -- a is now [99, 2, 3]
+Array.push(4, a)              -- a is now [99, 2, 3, 4]
+
+Array.map(function(x): return x * 2 end, a)              -- [198, 4, 6, 8]; a unchanged
+Array.filter(function(x): return x > 2 end, a)            -- [99, 3, 4]; a unchanged
+Array.foldl(function(x, acc): return acc + x end, 0, a)   -- 108
 ```

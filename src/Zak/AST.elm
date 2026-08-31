@@ -2,6 +2,7 @@ module Zak.AST exposing
     ( Block
     , Statement(..)
     , AssignTarget(..)
+    , PathSegment(..)
     , Expr(..)
     , UnaryOp(..)
     , BinaryOp(..)
@@ -31,13 +32,21 @@ type Statement
     | ExprStatement Expr
 
 
-{-| The left-hand side of an assignment: `assign-target ::= identifier { "."
-identifier }`. Kept as its own type (base name + field path), rather than
-reusing `Expr`, so an invalid assignment target (e.g. assigning to a
-function call) can't be represented at all.
+{-| The left-hand side of an assignment: a base name plus a chain of
+`.field` and `[index]` steps in whatever order they appear — e.g.
+`Taylor.items[0].name` is `AssignTarget "Taylor" [ FieldSegment "items",
+IndexSegment (NumberLiteral 0), FieldSegment "name" ]`. Kept as its own
+type (base name + path), rather than reusing `Expr`, so an invalid
+assignment target (e.g. assigning to a function call) can't be represented
+at all.
 -}
 type AssignTarget
-    = AssignTarget String (List String)
+    = AssignTarget String (List PathSegment)
+
+
+type PathSegment
+    = FieldSegment String
+    | IndexSegment Expr
 
 
 type Expr
@@ -48,6 +57,7 @@ type Expr
     | RecordLiteral (List ( String, Expr ))
     | FunctionLiteral (List String) Block
     | FieldAccess Expr String
+    | Index Expr Expr
     | Call Expr (List Expr)
     | Unary UnaryOp Expr
     | Binary BinaryOp Expr Expr

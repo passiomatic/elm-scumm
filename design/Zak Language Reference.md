@@ -113,7 +113,19 @@ Arrays are unrestricted, hence elements don't need to share a type:
 
 Like a record, an array is a **reference, not a plain value** — passing one to a function, or storing one in a `let`, never copies it. This matches Python's list model (`lst.append(x)` inside a function is visible to the caller), not a contrast with it: in Zak, arrays and records both have identity (see "Records" below); only strings, numbers, booleans, and `nil` behave like plain values with no identity of their own.
 
-Arrays are still fixed-length — there is no in-place growth, and every index operation is bounds-checked (`0 <= index < length(array)` is an error otherwise, not `nil`). Within that fixed length, though, a slot can be changed in place: `Array.set!(index, value, array)` mutates `array` directly, and every other name or field referring to that same array sees the change (see "Array" in the built-in functions reference). A plain `Array.set(index, value, array)` also exists, returning a new array and leaving the original untouched — the same paired pattern as any other `!`-suffixed function (see "Identifiers and reserved words" above). Use the mutating form when the change should be visible everywhere the array is already shared; use the plain form and reassign when you want an independent copy instead, e.g. `Taylor.inventory = Array.set(0, key, Taylor.inventory)`.
+Arrays can grow and shrink in place: `Array.push(value, array)` appends `value` to the end of `array`, mutating it directly — every other name or field referring to that same array sees the new length, the same way it sees a changed slot. A slot can also be changed without resizing: `Array.set(index, value, array)` mutates `array` directly at `index` (see "Array" in the built-in functions reference). Every index operation is bounds-checked (`0 <= index < length(array)` is an error otherwise, not `nil`).
+
+An index can also be read and written with bracket syntax, `array[index]`, as sugar for `Array.get`/`Array.set` — the same bounds-checking, and the same always-mutates behavior for a write:
+
+```
+let a = [1, 2, 3]
+a[0]        -- 1, same as Array.get(0, a)
+a[0] = 99   -- mutates a directly, same as Array.set(0, 99, a)
+```
+
+`[index]` chains freely with itself and with dot access, in either order, the same way dot access alone already chained: `matrix[0][1] = 99`, `Taylor.items[0].name = key`. This is the one place the language uses bracket syntax rather than a built-in function for something — a deliberate, conscious exception to "prefer a built-in function over a new operator" (see "Design goals" above), on the grounds that indexed read/write is common enough, and `Array.get`/`Array.set` (or a future `Array.get(index, array)` spelled out at every position in a chain) are cumbersome enough by comparison, to be worth its own syntax; every other array operation still goes through `Array.*` functions, not new syntax.
+
+This follows a general rule for collections, meant to apply to arrays and records alike as the built-in library grows: **a targeted edit mutates in place; a whole-collection derivation returns a new value.** A targeted edit is one where the caller already knows exactly what's changing — a slot to overwrite (`Array.set`), a specific value being appended (`Array.push`) — so mutating in place is unsurprising and there's no reason to pay for a copy; this is the same always-mutates behavior as a record field assignment. `Array.map`/`Array.filter`/`Array.foldl`/`Array.foldr` are whole-collection derivations — a *different* value computed from this one via an arbitrary caller-supplied function — and those always return a new value regardless of whether the result happens to be the same length as the input, because "transform this into something else" and "edit the thing I'm holding" are different operations even when they'd produce a same-shaped result. This is also why none of these functions gets a mutating `!` twin (or, for `Array.set`/`Array.push`, a copy-returning one): for each operation, only one of the two behaviors is ever offered, decided by which category it's in, not a naming choice per function (see "Identifiers and reserved words" below for why this also matches real precedent, not just internal consistency).
 
 ### Records
 
@@ -216,7 +228,7 @@ A `let` binding is transient: it exists only for the current run of its enclosin
 
 A name (for a `let` binding, a function parameter, or anything else user-chosen) starts with a letter and continues with letters, digits, or underscores, optionally ending in a single `?` or `!`. It cannot be one of the reserved words: `let`, `if`, `else`, `end`, `while`, `return`, `function`, `and`, `or`, `not`. These are the only names special-cased at the tokenizer level, since they're part of the grammar itself.
 
-A trailing `?` or `!` carries a conventional meaning, the same way it does in Ruby or Scheme, but nothing about it is checked or enforced by the language — it's purely a naming convention between the author and the reader: `?` signals that the name is a predicate (a function returning `Bool`, e.g. `empty?`), and `!` signals that calling it mutates the value passed to it in place, as opposed to returning a new one (e.g. `push!`, contrasted with a plain `push` that returns a new array and leaves its argument untouched). At most one such character is allowed, and only at the very end of the name — `ready?`, `sort!`, and `push` are all valid; `read?y`, `!push`, and `ready!?` are not. There's no collision to guard against here: `!` isn't used anywhere else in Zak's grammar (inequality is `/=`, not `!=`, and negation is the word `not` — see "Comparison operators" and "Logical operators" below), and `?` isn't used anywhere else either.
+A trailing `?` or `!` carries a conventional meaning, the same way it does in Ruby or Scheme, but nothing about it is checked or enforced by the language — it's purely a naming convention between the author and the reader: `?` signals that the name is a predicate (a function returning `Bool`, e.g. `empty?`), and `!` signals that calling it mutates the value passed to it in place, as opposed to returning a new one — useful for a script's own functions when the same operation could plausibly be offered either way and the name alone wouldn't tell you which. Zak's own built-in collection functions don't need it: whether a given one mutates or returns a new value is decided by a fixed rule (targeted edit vs. whole-collection derivation, see "Arrays" above), not a per-function naming choice, so no built-in ever needs a `!` twin to disambiguate itself from a plain counterpart — this matches Ruby's own actual convention, not just an assumption about it: Ruby reserves `!` for a method that has a plain counterpart of the same name to contrast against (`sort`/`sort!`, `map`/`map!`, `select`/`select!`), while its inherently-mutating methods with no such counterpart (`push`, `pop`, `delete`, `delete_at`, `clear`, `concat`, `insert`) get no bang at all — the same way Zak's `Array.push`/`Array.set` don't. At most one such character is allowed, and only at the very end of the name — `ready?`, `sort!`, and `push` are all valid; `read?y`, `!push`, and `ready!?` are not. There's no collision to guard against here: `!` isn't used anywhere else in Zak's grammar (inequality is `/=`, not `!=`, and negation is the word `not` — see "Comparison operators" and "Logical operators" below), and `?` isn't used anywhere else either.
 
 `true`, `false`, and `nil` are not reserved words — they're ordinary values, pre-bound to those names in the outermost scope before any script runs, the same way a built-in function name is. Since they're just bindings like any other, they follow the same scoping rules as everything else in "Names, bindings, and scope" above: a script's own `let true = ...` would shadow the built-in `true` for the rest of that scope, rather than being rejected outright.
 
@@ -443,7 +455,8 @@ statement  ::= let-stmt
 
 let-stmt    ::= "let" identifier "=" expression
 assign-stmt ::= assign-target "=" expression
-assign-target ::= identifier { "." identifier }
+assign-target ::= identifier { path-segment }
+path-segment  ::= "." identifier | "[" expression "]"
 
 if-stmt    ::= "if" expression ":" block [ "else" ":" block ] "end"
 while-stmt ::= "while" expression ":" block "end"
@@ -467,7 +480,7 @@ additive-expr     ::= multiplicative-expr { ( "+" | "-" | "++" ) multiplicative-
 multiplicative-expr ::= unary-expr { ( "*" | "/" | "//" ) unary-expr }
 unary-expr        ::= "-" unary-expr | postfix-expr
 
-postfix-expr      ::= primary-expr { ( "." identifier ) | ( "(" [ arguments ] ")" ) }
+postfix-expr      ::= primary-expr { ( "." identifier ) | ( "[" expression "]" ) | ( "(" [ arguments ] ")" ) }
 arguments         ::= expression { "," expression }
 
 primary-expr      ::= string

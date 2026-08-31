@@ -38,11 +38,11 @@ suite =
             , test "nil" <|
                 \_ -> runExpr "String.from(nil)" |> Expect.equal (Ok (VString "nil"))
             , test "an array gets a fixed placeholder, not a recursive rendering" <|
-                \_ -> runExpr "String.from([1, 2, 3])" |> Expect.equal (Ok (VString "[array]"))
+                \_ -> runExpr "String.from([1, 2, 3])" |> Expect.equal (Ok (VString "<array>"))
             , test "a record gets a fixed placeholder" <|
-                \_ -> runExpr "String.from({ x = 1 })" |> Expect.equal (Ok (VString "[record]"))
+                \_ -> runExpr "String.from({ x = 1 })" |> Expect.equal (Ok (VString "<record>"))
             , test "a function gets a fixed placeholder" <|
-                \_ -> runExpr "String.from(function(): end)" |> Expect.equal (Ok (VString "[function]"))
+                \_ -> runExpr "String.from(function(): end)" |> Expect.equal (Ok (VString "<function>"))
             , test "wrong argument count" <|
                 \_ ->
                     runExpr "String.from(1, 2)"

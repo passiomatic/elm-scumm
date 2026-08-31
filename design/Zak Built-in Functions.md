@@ -90,7 +90,7 @@ Unlike everything else on this page, these aren't grouped into a namespace — t
 ```
 print("Hi there!")
 
-let value = "hhh"
+let value = "I'm a string"
 if type(value) == "string":
     ...
 end
@@ -123,7 +123,7 @@ Per-type behavior:
 | `Number` | e.g. `String.from(99) == "99"` (not `"99.0"` — verified against Elm's own `String.fromFloat`, which `String.from` uses directly) |
 | `Bool` | `"true"` / `"false"` |
 | `Nil` | `"nil"` |
-| `Array` / `Record` / a function | a fixed placeholder (`"[array]"`, `"[record]"`, `"[function]"`) — deliberately **not** a recursive, field-by-field rendering |
+| `Array` / `Record` / a function | a fixed placeholder (`"<array>"`, `"<record>"`, `"<function>"`) — deliberately **not** a recursive, field-by-field rendering |
 
 That last row is a deliberate scope limit, not an oversight: a Zak array or record can hold a reference to itself (`Array.push(a, a)`), so a naive recursive printer risks looping forever on a cycle. Solving that safely is a real, separate problem, left for whenever a script actually needs deep printing rather than being solved prematurely as a side effect of this.
 

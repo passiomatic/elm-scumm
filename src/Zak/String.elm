@@ -76,13 +76,13 @@ displayString value =
             "nil"
 
         VArray _ ->
-            "[array]"
+            "<array>"
 
         VRecord _ ->
-            "[record]"
+            "<record>"
 
         VFunction _ _ _ ->
-            "[function]"
+            "<function>"
 
         VNative _ ->
-            "[function]"
+            "<function>"

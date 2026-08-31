@@ -26,6 +26,14 @@ suite =
             \_ ->
                 Stdlib.run Dict.empty "return print(\"hi\")"
                     |> Expect.equal (Ok VNil)
+        , test "type is available with zero caller-supplied natives" <|
+            \_ ->
+                Stdlib.run Dict.empty "return type(1)"
+                    |> Expect.equal (Ok (VString "number"))
+        , test "String is available with zero caller-supplied natives" <|
+            \_ ->
+                Stdlib.run Dict.empty "return String.from(99)"
+                    |> Expect.equal (Ok (VString "99"))
         , test "a caller's own native coexists alongside the stdlib" <|
             \_ ->
                 let
@@ -66,6 +74,22 @@ suite =
                 in
                 Stdlib.run gameNatives "return print(\"hi\")"
                     |> Expect.equal (Ok VNil)
+        , test "a caller cannot override type — the stdlib name always wins" <|
+            \_ ->
+                let
+                    gameNatives =
+                        Dict.singleton "type" (NativeFunction (\state _ -> Ok ( VNumber 999, state )))
+                in
+                Stdlib.run gameNatives "return type(1)"
+                    |> Expect.equal (Ok (VString "number"))
+        , test "a caller cannot override String — the stdlib name always wins" <|
+            \_ ->
+                let
+                    gameNatives =
+                        Dict.singleton "String" (NativeFunction (\state _ -> Ok ( VNumber 999, state )))
+                in
+                Stdlib.run gameNatives "return String.from(99)"
+                    |> Expect.equal (Ok (VString "99"))
         , test "runExpr also carries the stdlib guarantee" <|
             \_ ->
                 Stdlib.runExpr Dict.empty "Math.pi > 3"

@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh api *)",
+      "Bash(cd /Users/andrea.peltrin/Projects/DeloresDev/Scripts && grep -rn --include=\"*.dinky\" -E \"refreshInventory\\\\\\(\" . | grep -v -E \"^\\\\./Helpers/InventoryHelpers.dinky\" | head -50)",
+      "Read(//Users/andrea.peltrin/Projects/DeloresDev/Scripts/**)",
+      "Bash(cd /Users/andrea.peltrin/Projects/DeloresDev/Scripts && grep -rn --include=\"*.dinky\" \"def refreshInventory\\\\|function refreshInventory\" .)",
+      "Read(//Users/andrea.peltrin/Projects/DeloresDev/Scripts/Helpers/**)",
+      "Read(//Users/andrea.peltrin/Projects/DeloresDev/Scripts/Rooms/**)",
+      "Bash(cd /Users/andrea.peltrin/Projects/DeloresDev/Scripts && grep -rn --include=\"*.dinky\" \"GLOBAL\\(inventory\\)\" . )"
+    ]
+  }
+}

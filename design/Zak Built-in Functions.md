@@ -78,19 +78,56 @@ Dot syntax (`record.field`, `record.field = value`) already covers reading and w
 | `Record.get(name, record)` | Value of the field named `name` (a `String`) on `record`. | read-only |
 | `Record.set(name, value, record)` | Sets the field named `name` to `value`, creating it if it doesn't already exist. | mutates `record`; returns `record` |
 
-## print
+## Global functions
 
-Unlike everything else on this page, `print` isn't grouped into a namespace — it's a bare global, `print(value)`, not `Something.print(value)`. It doesn't belong to any particular category, and every language Zak already draws from that has an equivalent at all (Squirrel, Python, Ruby, Lua) exposes it as a bare global too.
+Unlike everything else on this page, these aren't grouped into a namespace — they're bare globals, `print(value)`/`type(value)`, not `Something.print(value)`. Neither belongs to any particular category the way `Math`/`Array`/`Record`/`String` do, and every language Zak already draws from that has an equivalent of either exposes it as a bare global too (Squirrel, Python, Ruby, Lua for `print`; Squirrel and Lua, verified against their real source, for `type`). More functions will likely join this group over time as they turn out not to fit any namespace either.
 
 | Function | Description | Mutation / return |
 |---|---|---|
 | `print(value)` | Prints `value` (a `String` — no other type is accepted yet). | read-only; returns `nil` |
+| `type(value)` | The name of `value`'s runtime type, as a lowercase `String`: `"string"`, `"number"`, `"bool"`, `"nil"`, `"array"`, `"record"`, `"function"`. | read-only |
 
 ```
 print("Hi there!")
+
+let value = "hhh"
+if type(value) == "string":
+    ...
+end
 ```
 
-**Currently implemented with Elm's `Debug.log`, a temporary stand-in, not a finished design.** `Debug.log` can't survive an optimized build — `elm make --optimize` is a hard compile error on any code that still contains it — so this needs replacing before Zak ships in a real game. It also stands in for a bigger, still-unsolved problem: every native function is a pure transformation of interpreter state with no channel to communicate anything to the outside world (the embedding game, a console, a UI); `print` is the first built-in that actually wants to *do* something external rather than compute a value, and game-specific natives like `walk_to`/`say_line` (see `design/Overview.md`) will eventually hit the same wall.
+`type` is the only way a script can inspect a value's runtime type at all — Zak has no exception handling, so there's no way to probe for it indirectly either. It's lowercase even though this page's `TypeError` messages elsewhere capitalize these same names ("expected Array, got Number") — a deliberate difference in register, not an inconsistency: those read like sentence fragments, `type(value)` returns a token meant for direct `==` comparison against a string literal, matching Lua's `type`/Squirrel's `type` convention exactly. One deliberate divergence from both: `"record"`, not `"table"` — Lua and Squirrel both call their closest equivalent a table because that's genuinely what their own language calls it, but Zak chose a different name for that concept from the very start of this design, so `type` says what Zak itself calls the thing.
+
+**`print` is currently implemented with Elm's `Debug.log`, a temporary stand-in, not a finished design.** `Debug.log` can't survive an optimized build — `elm make --optimize` is a hard compile error on any code that still contains it — so this needs replacing before Zak ships in a real game. It also stands in for a bigger, still-unsolved problem: every native function is a pure transformation of interpreter state with no channel to communicate anything to the outside world (the embedding game, a console, a UI); `print` is the first built-in that actually wants to *do* something external rather than compute a value, and game-specific natives like `walk_to`/`say_line` (see `design/Overview.md`) will eventually hit the same wall. `type`, by contrast, is pure — no such compromise needed.
+
+## String
+
+A namespace for string-related functions — `from` is the seed of it, not the whole of it; real string *manipulation* (length, slice, split, contains, ...) will land here as scripts actually need it, the same "small, evidence-backed core, extended later" path `Array`'s own build-out already followed. Nothing beyond `from` exists yet.
+
+| Function | Description | Mutation / return |
+|---|---|---|
+| `String.from(value)` | `value`'s display string. Accepts any type — there's a representation for every one, so the only possible error is calling it with the wrong number of arguments. | read-only |
+
+`++` (string concatenation) is deliberately strict: both sides must already be a `String`, no coercion, matching every other operator/native in the language (`Math` functions, `Array.get`'s bounds check, `print` itself). `String.from` is the explicit conversion step that makes building a message out of literal text and a computed value possible without weakening that strictness:
+
+```
+let shots = 99
+"I have " ++ String.from(shots) ++ " shots left"    -- "I have 99 shots left"
+```
+
+Per-type behavior:
+
+| Value | Result |
+|---|---|
+| `String` | itself, unquoted |
+| `Number` | e.g. `String.from(99) == "99"` (not `"99.0"` — verified against Elm's own `String.fromFloat`, which `String.from` uses directly) |
+| `Bool` | `"true"` / `"false"` |
+| `Nil` | `"nil"` |
+| `Array` / `Record` / a function | a fixed placeholder (`"[array]"`, `"[record]"`, `"[function]"`) — deliberately **not** a recursive, field-by-field rendering |
+
+That last row is a deliberate scope limit, not an oversight: a Zak array or record can hold a reference to itself (`Array.push(a, a)`), so a naive recursive printer risks looping forever on a cycle. Solving that safely is a real, separate problem, left for whenever a script actually needs deep printing rather than being solved prematurely as a side effect of this.
+
+Unlike `print`, `String.from` needs no `Debug.*` stand-in and no side-effect channel at all — converting a `Value` to a `String` is pure, so it's a plain, permanent, hand-written formatter, safe under `elm make --optimize` from the start.
 
 ```
 let r = { x = 1 }

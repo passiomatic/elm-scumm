@@ -338,6 +338,86 @@ return f()"""
                   , Just (VNumber 3)
                   )
                 ]
+        , describe "run: for" <|
+            List.map (testValue (I.run noNatives))
+                [ ( """let sum = 0
+for let x in [1, 2, 3]:
+    sum = sum + x
+end
+return sum"""
+                  , Just (VNumber 6)
+                  )
+                , ( """for let x in []:
+end
+return 0"""
+                  , Just (VNumber 0)
+                  )
+
+                -- the loop variable doesn't leak past the loop — it's
+                -- undefined once the for statement ends
+                , ( """for let x in [1, 2, 3]:
+end
+x = 1"""
+                  , Nothing
+                  )
+
+                -- the body gets its own nested scope, separate from the
+                -- frame holding the loop variable — a `let` shadowing the
+                -- loop variable's own name is not a redeclaration error
+                , ( """let result = 0
+for let x in [10]:
+    let x = x + 1
+    result = x
+end
+return result"""
+                  , Just (VNumber 11)
+                  )
+                , ( """let a = [1, 2, 3]
+for let x in a:
+    if x == 2:
+        break
+    end
+end
+return x"""
+                  , Nothing
+                  )
+                ]
+        , describe "run: for is live — mutating the array being iterated is visible to later iterations (a deliberately revisitable choice, see the language reference's \"for\" section)" <|
+            List.map (testValue (I.run noNatives))
+                [ ( """let a = [1, 2]
+let count = 0
+for let x in a:
+    count = count + 1
+    if count == 1:
+        Array.push(3, a)
+    end
+end
+return count"""
+                  , Just (VNumber 3)
+                  )
+                , ( """let a = [1, 2, 3, 4, 5]
+let seen = []
+for let x in a:
+    if x == 3:
+        break
+    end
+    Array.push(x, seen)
+end
+return Array.length(seen)"""
+                  , Just (VNumber 2)
+                  )
+                , ( """let a = [1, 2, 3, 4, 5]
+let seen = []
+for let x in a:
+    if x == 3:
+        continue
+    end
+    Array.push(x, seen)
+end
+return Array.length(seen)"""
+                  , Just (VNumber 4)
+                  )
+                ]
         , describe "run: functions, recursion, and closures" <|
             List.map (testValue (I.run noNatives))
                 [ ( """let factorial = function(n):
@@ -509,6 +589,10 @@ return counter_a()"""
                 \_ ->
                     I.run noNatives "x = 1"
                         |> Expect.equal (Err (RuntimeError (UndefinedName "x")))
+            , test "for over a non-array" <|
+                \_ ->
+                    I.run noNatives "for let x in { a = 1 }:\nend"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VRecord 4 })))
             , test "reading a field that doesn't exist" <|
                 \_ ->
                     I.runExpr noNatives "{ x = 1 }.y"

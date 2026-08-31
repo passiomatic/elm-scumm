@@ -132,7 +132,7 @@ This follows a general rule for collections, meant to apply to arrays and record
 A record is a set of named fields, written as a comma-separated sequence of `name = expr` pairs in curly braces:
 
 ```
-{
+let Taylor = {
     name = "Taylor",
     health = 100,
     greet = function(self):
@@ -143,7 +143,7 @@ A record is a set of named fields, written as a comma-separated sequence of `nam
 
 Note that `{}` is an empty record.
 
-A field is read and written with dot syntax:
+A field is read and written with dot syntax, so reysing the `Taylor` record above we can write:
 
 ```
 Taylor.health
@@ -226,7 +226,7 @@ A `let` binding is transient: it exists only for the current run of its enclosin
 
 ### Identifiers and reserved words
 
-A name (for a `let` binding, a function parameter, or anything else user-chosen) starts with a letter and continues with letters, digits, or underscores, optionally ending in a single `?` or `!`. It cannot be one of the reserved words: `let`, `if`, `else`, `end`, `while`, `break`, `continue`, `return`, `function`, `and`, `or`, `not`. These are the only names special-cased at the tokenizer level, since they're part of the grammar itself.
+A name (for a `let` binding, a function parameter, or anything else user-chosen) starts with a letter and continues with letters, digits, or underscores, optionally ending in a single `?` or `!`. It cannot be one of the reserved words: `let`, `if`, `else`, `end`, `while`, `for`, `in`, `break`, `continue`, `return`, `function`, `and`, `or`, `not`. These are the only names special-cased at the tokenizer level, since they're part of the grammar itself.
 
 A trailing `?` or `!` carries a conventional meaning, the same way it does in Ruby or Scheme, but nothing about it is checked or enforced by the language — it's purely a naming convention between the author and the reader: `?` signals that the name is a predicate (a function returning `Bool`, e.g. `empty?`), and `!` signals that calling it mutates the value passed to it in place, as opposed to returning a new one — useful for a script's own functions when the same operation could plausibly be offered either way and the name alone wouldn't tell you which. Zak's own built-in collection functions don't need it: whether a given one mutates or returns a new value is decided by a fixed rule (targeted edit vs. whole-collection derivation, see "Arrays" above), not a per-function naming choice, so no built-in ever needs a `!` twin to disambiguate itself from a plain counterpart — this matches Ruby's own actual convention, not just an assumption about it: Ruby reserves `!` for a method that has a plain counterpart of the same name to contrast against (`sort`/`sort!`, `map`/`map!`, `select`/`select!`), while its inherently-mutating methods with no such counterpart (`push`, `pop`, `delete`, `delete_at`, `clear`, `concat`, `insert`) get no bang at all — the same way Zak's `Array.push`/`Array.set` don't. At most one such character is allowed, and only at the very end of the name — `ready?`, `sort!`, and `push` are all valid; `read?y`, `!push`, and `ready!?` are not. There's no collision to guard against here: `!` isn't used anywhere else in Zak's grammar (inequality is `/=`, not `!=`, and negation is the word `not` — see "Comparison operators" and "Logical operators" below), and `?` isn't used anywhere else either.
 
@@ -345,6 +345,22 @@ end
 
 The body runs repeatedly for as long as the condition evaluates to `true`; once it's `false`, execution continues after the loop.
 
+### for
+
+```
+for let element in some_array:
+    ...
+end
+```
+
+Runs the body once for each element of `some_array`, in order, binding `element` fresh to the current one on every pass — a *new* binding each time, the same way a `let` inside a `while` body is recreated fresh on every iteration, not one binding mutated in place. `element` only exists inside the loop body; it's gone once the loop ends, the same as any other block-scoped name. `some_array` is evaluated once, up front, to fix which array is being iterated — not re-evaluated on every pass.
+
+The `let` is mandatory, not decorative — it's there to make the "this is a fresh binding" fact visible at the point it happens, the same signal `let` already carries everywhere else in the language, rather than leaving a reader to infer it from `for`'s meaning alone. JavaScript's `for...of` is the precedent that motivated this, and also the reason Zak doesn't go further and copy it exactly: JS allows *either* a declaration (`for (const x of arr)`, a fresh binding) *or* a bare existing variable (`for (x of arr)`, reused and reassigned each pass) — two behaviors, one keyword's presence deciding between them, and forgetting the keyword is a real, documented footgun. Zak's "zero, one, or infinity" design goal favors picking exactly one of those two behaviors instead: `for` always creates a fresh binding, `let` is always required, and there's no bare `for element in ...` form to accidentally fall back to.
+
+Iteration is **live**: each pass reads the array's *current* contents, so a mutation from inside the body (`Array.push`, `Array.set`) can be seen by later passes — pushing during the loop means the loop will reach the newly-added element too, before it ends. This matches the overwhelming precedent among languages Zak already draws from: Squirrel's `foreach`, Ruby's `Array#each` (whose own docs describe this as an explicit, supported feature, not just a side effect), and Python's own `for` all iterate live; Lua's table traversal (`next`/`pairs`) allows modifying or clearing existing entries mid-traversal too, while specifically disallowing adding brand new ones. Snapshotting at loop start (immune to this) was considered and deliberately not chosen, on exactly that "follow widely-used-language convention" ground — though it's a call worth revisiting if it ever causes real trouble, not a permanent one.
+
+Only an `Array` can be iterated this way — a `Record` doesn't have a `for`-compatible form (see "Records" above): unlike an array, there's no single unambiguous answer to what iterating a record's fields would even mean (values? keys? pairs?), and no defined order to do it in either.
+
 ### break / continue
 
 ```
@@ -356,11 +372,11 @@ while some_condition:
 end
 ```
 
-`break` exits the nearest enclosing loop immediately; execution continues right after that loop, the same place it would have ended up once the condition next turned `false`. `continue` skips the rest of the current pass through the loop body and goes straight back to re-checking the condition, starting the next iteration (or ending the loop) from there.
+`break` exits the nearest enclosing loop immediately; execution continues right after that loop, the same place it would have ended up once the condition next turned `false` (or, for `for`, once the array ran out of elements). `continue` skips the rest of the current pass through the loop body and goes straight back to the next iteration — re-checking the condition for `while`, or advancing to the next element for `for` — from there.
 
-"Nearest enclosing" matters for nested loops: `break`/`continue` only ever affect the loop they're lexically written inside, never one further out.
+"Nearest enclosing" matters for nested loops: `break`/`continue` only ever affect the loop (`while` or `for`) they're lexically written inside, never one further out.
 
-`break`/`continue` are only valid somewhere lexically inside a loop body — this is checked when the script is parsed, not when it runs, since it's a purely structural fact about where the keyword appears in the source, not something that depends on a value only known at runtime. A `function(...):...end` literal resets this, even when the literal itself is written inside a loop: a `break`/`continue` in a function's body only counts if there's a loop *inside that same function body* enclosing it — the same way `return` doesn't leak control back into whatever loop happens to be running wherever the function eventually gets *called* from. This matches how Python and JavaScript treat `break`/`continue` inside a nested function.
+`break`/`continue` are only valid somewhere lexically inside a `while`/`for` body — this is checked when the script is parsed, not when it runs, since it's a purely structural fact about where the keyword appears in the source, not something that depends on a value only known at runtime. A `function(...):...end` literal resets this, even when the literal itself is written inside a loop: a `break`/`continue` in a function's body only counts if there's a loop *inside that same function body* enclosing it — the same way `return` doesn't leak control back into whatever loop happens to be running wherever the function eventually gets *called* from. This matches how Python and JavaScript treat `break`/`continue` inside a nested function.
 
 ## Operator precedence
 
@@ -446,8 +462,8 @@ string       ::= '"' { string-char-dq } '"'
 string-char-dq ::= any character except '"' or "\", or "\" followed by any character
 string-char-sq ::= any character except "'" or "\", or "\" followed by any character
 
-reserved-word ::= "let" | "if" | "else" | "end" | "while" | "break" | "continue"
-                | "return" | "and" | "or" | "not" | "function"
+reserved-word ::= "let" | "if" | "else" | "end" | "while" | "for" | "in"
+                | "break" | "continue" | "return" | "and" | "or" | "not" | "function"
 ```
 
 An `identifier` token that matches a `reserved-word` is not a valid identifier — these are the only names special-cased at the tokenizer level, since they're part of the grammar itself.
@@ -467,6 +483,7 @@ statement  ::= let-stmt
              | assign-stmt
              | if-stmt
              | while-stmt
+             | for-stmt
              | break-stmt
              | continue-stmt
              | return-stmt
@@ -479,13 +496,14 @@ path-segment  ::= "." identifier | "[" expression "]"
 
 if-stmt    ::= "if" expression ":" block [ "else" ":" block ] "end"
 while-stmt ::= "while" expression ":" block "end"
+for-stmt   ::= "for" "let" identifier "in" expression ":" block "end"
 break-stmt ::= "break"
 continue-stmt ::= "continue"
 return-stmt ::= "return" [ expression ]
 expr-stmt  ::= expression
 ```
 
-`break-stmt`/`continue-stmt` carry one restriction this grammar can't express context-free: each is only valid where a `while` (or the upcoming `for`) body lexically encloses it, resetting at the boundary of a `function-literal`'s own block (a `break`/`continue` inside a nested function body only counts against a loop *inside that same function body*, never one enclosing the function literal itself — the same boundary `return` already respects, just in the opposite direction). This is checked during parsing, not deferred to the interpreter, since it's a fact about the source's structure, not about any runtime value.
+`break-stmt`/`continue-stmt` carry one restriction this grammar can't express context-free: each is only valid where a `while`/`for` body lexically encloses it, resetting at the boundary of a `function-literal`'s own block (a `break`/`continue` inside a nested function body only counts against a loop *inside that same function body*, never one enclosing the function literal itself — the same boundary `return` already respects, just in the opposite direction). This is checked during parsing, not deferred to the interpreter, since it's a fact about the source's structure, not about any runtime value.
 
 Expression grammar follows the precedence table directly — each rule below binds tighter than the one above it:
 
@@ -529,6 +547,5 @@ parameters        ::= identifier { "," identifier }
 
 * **Trailing commas.** `record-literal` allows an optional trailing comma after the last field (matching the style already used in examples, e.g. `look_at = function(self): ... end,`); `array-literal`, `arguments`, and `parameters` don't yet allow one. Worth deciding whether all four should agree.
 * **Comments** have no lexical rule yet — still an open item from earlier.
-* **`for`/iterator** is intentionally left out of `statement`, matching the still-open point under "Arrays".
 * Open point, not yet decided: a `const` binding form, as a read-only complement to `let`. Among other things, this could eventually be used to protect `true`/`false`/`nil`/built-ins from accidental shadowing, if that turns out to matter in practice.
 * Open point, not yet decided: now that arrays have identity like records (see "Arrays" above), does `==` compare them by identity (matching records) or by contents (matching Python's list `==`)? Not addressed in "Comparison operators" above.

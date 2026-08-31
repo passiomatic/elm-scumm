@@ -111,6 +111,7 @@ statement insideLoop =
         [ letStmt
         , ifStmt insideLoop
         , whileStmt
+        , forStmt
         , breakStmt insideLoop
         , continueStmt insideLoop
         , returnStmt
@@ -148,6 +149,33 @@ whileStmt : Parser Statement
 whileStmt =
     P.succeed While
         |. L.keyword "while"
+        |= P.lazy (\_ -> expr)
+        |. L.symbol ":"
+        |= P.lazy (\_ -> block True)
+        |. L.keyword "end"
+
+
+{-| `for let el in collection: ... end` — the `let` is mandatory, not
+optional: it's there specifically to mark that `el` is a fresh binding each
+iteration, not a reuse of some existing name, the same signal `let` already
+carries everywhere else in the language. There's no bare `for el in ...`
+form without it — unlike JavaScript's `for...of`, which allows both a
+declaration (`for (const x of arr)`, fresh per iteration) and a bare
+existing-variable target (`for (x of arr)`, reused/reassigned) — Zak's
+"zero, one, or infinity" design goal favors exactly one behavior here, not
+two forms that differ only by a keyword someone could forget.
+
+Like `whileStmt`, its own body always parses with `insideLoop = True`
+regardless of the caller's value, since entering a `for` starts a new loop
+context of its own.
+-}
+forStmt : Parser Statement
+forStmt =
+    P.succeed For
+        |. L.keyword "for"
+        |. L.keyword "let"
+        |= L.identifier
+        |. L.keyword "in"
         |= P.lazy (\_ -> expr)
         |. L.symbol ":"
         |= P.lazy (\_ -> block True)

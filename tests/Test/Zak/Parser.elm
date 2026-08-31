@@ -199,7 +199,28 @@ suite =
                         ]
                   )
                 ]
-        , describe "statement: break/continue — valid only lexically inside a while body" <|
+        , describe "statement: for" <|
+            List.map (testValue P.parseProgram)
+                [ ( "for let x in [1, 2, 3]:\n    let y = x\nend"
+                  , Just [ For "x" (ArrayLiteral [ NumberLiteral 1, NumberLiteral 2, NumberLiteral 3 ]) [ Let "y" (Name "x") ] ]
+                  )
+                , ( "for let x in items:\nend", Just [ For "x" (Name "items") [] ] )
+
+                -- a for body is a loop body too, same as while's
+                , ( "for let x in items:\n    break\nend", Just [ For "x" (Name "items") [ Break ] ] )
+                , ( "for let x in items:\n    continue\nend", Just [ For "x" (Name "items") [ Continue ] ] )
+
+                -- "for"/"in" are reserved, can't be used as identifiers
+                , ( "let for = 1", Nothing )
+                , ( "let in = 1", Nothing )
+
+                -- "let" is mandatory, not optional — no bare
+                -- "for x in ..." form, unlike JavaScript's for...of, which
+                -- allows both a declaration and a bare existing-variable
+                -- target (see the language reference's "for" section)
+                , ( "for x in items:\nend", Nothing )
+                ]
+        , describe "statement: break/continue — valid only lexically inside a while/for body" <|
             List.map (testValue P.parseProgram)
                 [ ( "while true:\n    break\nend", Just [ While (Name "true") [ Break ] ] )
                 , ( "while true:\n    continue\nend", Just [ While (Name "true") [ Continue ] ] )
@@ -220,6 +241,12 @@ suite =
                 -- Python/JS treating break/continue as not crossing into a
                 -- nested function body
                 , ( "while true:\n    let f = function():\n        break\n    end\nend", Nothing )
+
+                -- for establishes loop context exactly the same way while does
+                , ( "for let x in items:\n    if true:\n        continue\n    end\nend"
+                  , Just [ For "x" (Name "items") [ If (Name "true") [ Continue ] Nothing ] ]
+                  )
+                , ( "for let x in items:\n    let f = function():\n        break\n    end\nend", Nothing )
                 ]
         , describe "statement: return" <|
             List.map (testValue P.parseProgram)

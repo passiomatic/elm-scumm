@@ -446,6 +446,9 @@ execStatement env state statement =
         While condExpr body ->
             execWhile env state condExpr body
 
+        For loopVar collectionExpr body ->
+            execFor env state loopVar collectionExpr body
+
         Break ->
             Ok ( Breaking, state )
 
@@ -501,6 +504,82 @@ execWhile env state condExpr body =
                     _ ->
                         Err (TypeError { expected = "Bool", got = condValue })
             )
+
+
+{-| `for loopVar in collectionExpr: ... end` — `collectionExpr` is evaluated
+once, up front, to fix *which* array is being iterated (re-evaluating it
+every pass isn't something any precedent language does either); iteration
+itself is live, per `execForLoop` below.
+-}
+execFor : Env -> State -> String -> Expr -> Block -> Result RuntimeError ( Signal, State )
+execFor env state loopVar collectionExpr body =
+    evalExpr env state collectionExpr
+        |> Result.andThen
+            (\( collectionValue, state1 ) ->
+                case collectionValue of
+                    VArray id ->
+                        execForLoop env state1 loopVar id body 0
+
+                    _ ->
+                        Err (TypeError { expected = "Array", got = collectionValue })
+            )
+
+
+{-| Live iteration: re-reads the array's *current* contents from `arrayHeap`
+on every pass (rather than a snapshot taken once at loop start), so a
+`push`/`set` from within the body is visible to later iterations — matching
+Squirrel (verified against `sqvm.cpp`'s `FOREACH_OP`, which indexes live),
+Ruby (`Array#each`'s own docs: "Allows the array to be modified during
+iteration"), Lua (`next`'s docs allow modifying/nil-ing existing slots
+mid-traversal), and Python's own list iterator. A deliberately revisitable
+choice, not a permanent one — see `design/Zak Language Reference.md`'s
+"for" section.
+
+Each pass gets a *fresh* frame holding just `loopVar` (mirroring how
+`callFunction` binds parameters in their own frame before running the
+body), with `execBlock` then giving the body itself its own nested frame
+underneath that — so a `let` inside the body never collides with `loopVar`,
+the same separation a function's own parameters and its body's `let`s have.
+-}
+execForLoop : Env -> State -> String -> Int -> Block -> Int -> Result RuntimeError ( Signal, State )
+execForLoop env state loopVar id body index =
+    let
+        contents =
+            arrayContents state id
+    in
+    if index >= Array.length contents then
+        Ok ( Normal, state )
+
+    else
+        case Array.get index contents of
+            Nothing ->
+                -- unreachable: index < Array.length contents was just checked
+                Ok ( Normal, state )
+
+            Just element ->
+                let
+                    ( frameId, state1 ) =
+                        allocCell state
+
+                    loopVarEnv =
+                        Env frameId (Just env)
+
+                    state2 =
+                        { state1 | heap = Dict.insert frameId (Dict.singleton loopVar element) state1.heap }
+                in
+                execBlock loopVarEnv state2 body
+                    |> Result.andThen
+                        (\( signal, state3 ) ->
+                            case signal of
+                                Returning _ ->
+                                    Ok ( signal, state3 )
+
+                                Breaking ->
+                                    Ok ( Normal, state3 )
+
+                                _ ->
+                                    execForLoop env state3 loopVar id body (index + 1)
+                        )
 
 
 {-| `Taylor.a.b.c = 99` (an `AssignTarget "Taylor" [ FieldSegment "a", ... ]`)

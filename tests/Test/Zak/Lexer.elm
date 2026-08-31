@@ -124,6 +124,8 @@ suite =
                 , ( "else", Nothing )
                 , ( "end", Nothing )
                 , ( "while", Nothing )
+                , ( "for", Nothing )
+                , ( "in", Nothing )
                 , ( "return", Nothing )
                 , ( "and", Nothing )
                 , ( "or", Nothing )

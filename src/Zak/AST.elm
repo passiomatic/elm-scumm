@@ -28,6 +28,7 @@ type Statement
     | Assign AssignTarget Expr
     | If Expr Block (Maybe Block)
     | While Expr Block
+    | For String Expr Block
     | Break
     | Continue
     | Return (Maybe Expr)

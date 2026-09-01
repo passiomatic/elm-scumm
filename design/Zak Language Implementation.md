@@ -551,3 +551,30 @@ parameters        ::= identifier { "," identifier }
 * Open point, not yet decided: now that arrays have identity like records (see "Arrays" above), does `==` compare them by identity (matching records) or by contents (matching Python's list `==`)? Not addressed in "Comparison operators" above.
 * Open point, not yet settled: `Array.pop` on an empty array currently raises a hard error (`EmptyArray`), matching Squirrel's own `pop` (verified against its source, which throws rather than returning null) and Zak's existing preference for a hard error over a silently-forgiving result on a degenerate input (division by zero, an out-of-bounds index, a non-integer index all work this way already). But returning `nil` instead — closer to JS/Ruby's own convention for their equivalent — is still on the table, especially for a "drain a queue until empty" idiom where checking length before every pop, or catching a hard error, is more ceremony than a plain `if popped == nil:` check would be. Not decided either way yet.
 * The `for let id in collection:...` works but it reads wrong to me. The "for let..." is awkward to read. Think a bit more about this.
+
+## Validating against a real Dinky file
+
+To sanity-check the language against something real rather than hypothetical, `design/Bank.dinky` (a real room script from DeloresDev) was ported by hand to `design/Bank.zak`, translating construct-for-construct rather than simplifying anything away. Four genuine language gaps came out of it, plus confirmation that several already-settled decisions hold up under a real file, not just isolated examples.
+
+### Gaps found
+
+**No default parameter values, and no variable arity.** Dinky's `enter = function(from_door=null) { ... }` has no Zak equivalent — calling a function with the wrong argument count is always a hard `WrongArgCount` error (see "Functions in depth"), and there's no way to mark a parameter optional. The only port available was making `from_door` mandatory and requiring the engine to always pass something, `nil` when arriving without a door. This is the most consequential of the four: a room's `enter` hook wanting an optional argument is a structural pattern for this kind of engine (arriving through a door vs. arriving by teleport/game start), not a corner case.
+
+**No null-safe/optional field access**, matching Squirrel's `?.`/`?[]`. Dinky's `stopSound(this?._soundid)` tolerates a field that was never set, returning `nil` instead of erroring. Zak's `.field` read has no such mode — `self.soundid` is a hard `UndefinedField` error (see "Records") if `soundid` was never assigned at all, not just falsy/absent. The workaround is declaring the field as `nil` up front in the object literal (per "Nil" above: "if you want something to start out empty, write `= nil` yourself") — which works, but only because it was caught; a naive line-by-line translation would have shipped a script that crashes the first time it runs, before whichever branch sets the field first executes.
+
+**No leading-underscore identifiers.** Dinky's pervasive "private field" convention (`_soundid`, and — per `design/Dinky Findings.md`'s own inventory analysis — `_key`, `_is_inventory`, `_known_verbs` elsewhere in the same codebase) isn't expressible at all: a Zak identifier must *start* with a letter (see "Identifiers and reserved words"). Purely mechanical to work around (rename), but worth having on record since it's a pervasive naming convention in the actual porting target, not a one-off.
+
+**No lazy/deferred-value construct**, matching Dinky's `@expr` sugar. `to_door = @MainStreet.bankDoor` wraps the expression in an implicit zero-argument closure evaluated later, specifically to forward-reference a room that may not be loaded yet. The closest Zak equivalent is an explicit function literal — but that changes the calling *convention*, not just the syntax: whatever reads `to_door` has to know to call it (`front_door.to_door()`) rather than read it as a plain field.
+
+### What held up
+
+* **`Array.range` + `for let ... in ...`** turned out to be an exact, clean replacement for Dinky's C-style counting loop (`for (local i=1; i<=2; i+=1)`), confirming `Array.range`'s inclusive-both-ends semantics were the right call for this.
+* **`Record.get("star" ++ String.from(i), self)`** cleanly replaced `this["star"+i]` — `Record.get` and `String.from` working together exactly as designed for a computed field name.
+* **Squirrel's `<-`** (its new-slot operator, needed since the target field doesn't exist yet) needed no special syntax at all in Zak: plain `self.soundid = ...` already creates the field if it's missing, per "Records"' own targeted-edit-mutates rule.
+* **Dinky's `@{ ... }`** callback sugar mapped directly onto Zak's existing function-literal-as-argument (already used throughout `Array.map`/`Array.filter`/etc.) — no gap at all.
+* **Explicit `self`**, already a deliberate design decision (see `design/Overview.md`), worked throughout — but writing a real file made its actual cost visible in a way an isolated example doesn't: nearly every function field needs `self` as a parameter, and every same-object verb-to-verb call (`self.verb_lookat(self)`) has to pass it again by hand. Not a defect — a real, felt cost of an already-settled call, worth recording rather than only discovering it the first time it's used at scale.
+
+### Smaller, stdlib-level notes, not language gaps
+
+* No `Math.random`-equivalent exists yet; the port treated `random(min, max)` as a pretend game-provided function, though it might belong in `Math` instead.
+* Dinky allows a bare `function name() { }` declaration directly inside a table literal (used for `stateChange`), alongside `field = function(){}`. Zak only has the latter (a function literal is always an expression assigned to a field) — no capability lost, `state_change = function(self): ... end` covers it identically.

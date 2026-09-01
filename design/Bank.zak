@@ -1,0 +1,250 @@
+// ----------------------------------------------------------------------------
+//
+//  Ported from design/Bank.dinky (DeloresDev) as a design experiment: is
+//  there anything Zak can't currently express? See the accompanying report
+//  for findings. Assumptions made along the way, none of them language
+//  features, all "pretend the game side already provides this":
+//    - game-native functions renamed to snake_case (actor_at, play_animation,
+//      ...), matching the one precedent already in design/Overview.md
+//      (walk_to/say_line), not Dinky's camelCase
+//    - TEXT(id, "...")/SAY(id, "...") collapsed to the plain string, per
+//      instructions — no localization layer wanted
+//    - SOUNDID(x)/REACH_*/DIR_* constants modeled as namespaced constants
+//      (SoundId.x, Reach.high, Direction.left), matching Math.pi's style
+//    - GLOBAL(x) modeled as fields on one assumed shared Global record,
+//      since that's just what GLOBAL(x) actually is under the hood (a
+//      preprocessor macro for a plain root-table slot) — see the report
+//    - a room/actor/object's own record is passed to its own hooks/verbs as
+//      an explicit `self` parameter, matching design/Overview.md's already-
+//      documented verb model exactly (no implicit `this` exists in Zak)
+//
+// ----------------------------------------------------------------------------
+
+let Bank = define_room("Bank", {
+    music_pool = "town",
+    ambient_sound = SoundId.ambient_inside,
+    open = false,
+
+    // --------------------------------------------------------------------------------------------
+    // General room functions
+
+    // --------------------------------------------------------------------------------------------
+    // Enter/Exit code
+
+    // NOTE: Dinky's `enter = function(from_door=null)` has a default
+    // parameter value — Zak has no default parameters at all, and calling
+    // a function with the wrong argument count is a hard error. The engine
+    // must always pass a second argument now, `nil` when not arriving
+    // through a door.
+    enter = function(self, from_door):
+
+        if Global.hired_lenore_state >= 1:
+            Global.hired_lenore_state = 2
+            actor_at(lenore, Bank, bank_teller_spot)
+            actor_use_pos(lenore, Bank.bank_teller_talk_spot)
+            actor_use_pos2(lenore, Bank.bank_teller_photo_spot)
+            actor_at(peter, Bank, peter_spot)
+            actor_use_pos(peter, Bank.peter_talk_spot)
+            actor_lock_facing(peter, Direction.left)
+            play_animation(peter, "sit")
+            actor_at(chuckie, Bank, chuckie_spot)
+            actor_use_pos(chuckie, Bank.chuckie_talk_spot)
+            play_animation(chuckie, "sit")
+            object_state(self.leather_chair, "here")
+            object_state(self.guest_chair, "gone")
+            object_state(self.trashcan, "fire")
+            object_state(self.trashcan_fire, "fire")
+            object_touchable(self.trashcan, true)
+            object_use_lighting(self.leather_chair, true)
+        else:
+            object_state(self.guest_chair, "here")
+            object_state(self.leather_chair, "gone")
+            object_state(self.trashcan, "gone")
+            object_state(self.trashcan_fire, "gone")
+        end
+
+        let star_offset = 114
+        for let i in Array.range(1, 2):
+            let star = Record.get("star" ++ String.from(i), self)
+            object_offset(star, point(star_offset, 0))
+            // obj, fade_range1, fade_range2, alpha_range1, alpha_range2
+            twinkle_star(star, 0.01, 0.1, random(0, 0.3), random(0.6, 1))
+        end
+        for let i in Array.range(1, 1):
+            let star = Record.get("starB" ++ String.from(i), self)
+            object_offset(star, point(star_offset, 0))
+            // obj, fade_range1, fade_range2, alpha_range1, alpha_range2
+            twinkle_star(star, 0.05, 0.3, 0, 1)
+        end
+    end,
+
+    exit = function(self):
+    end,
+
+    // --------------------------------------------------------------------------------------------
+    // Objects
+
+    // --------------------------------------------------------------------------------------------
+    wall_clock = define_object({
+        name = "clock",
+        article = "a",
+        photo_reach = Reach.high,
+        bad_story = ["tiny_clock", "I don't think that clock is tiny enough."],
+
+        verb_lookat = function(self):
+            say_line("It's just after five o'clock.")
+        end,
+    }),
+
+    // --------------------------------------------------------------------------------------------
+    bank_painting = define_object({
+        name = "painting",
+        article = "a",
+        photo_reach = Reach.high,
+
+        verb_lookat = function(self):
+            say_line("I think I've seen this painting somewhere before.")
+        end,
+    }),
+
+    // --------------------------------------------------------------------------------------------
+    bank_sign = define_object({
+        name = "sign",
+        article = "a",
+        photo_reach = Reach.high,
+
+        verb_lookat = function(self):
+            say_line("Impressive!")
+        end,
+    }),
+
+    // --------------------------------------------------------------------------------------------
+    // NOTE: `to_door = @MainStreet.bankDoor` in the original is Dinky's
+    // implicit lazy-thunk sugar — the expression is wrapped in a zero-arg
+    // closure and evaluated later, which is how Dinky gets away with
+    // referencing another room (MainStreet) that may not even be loaded
+    // yet. Zak has no such sugar; the closest equivalent is an explicit
+    // function, but that changes the calling convention on the reading
+    // side too — whatever reads `to_door` has to know to *call* it
+    // (`front_door.to_door()`) rather than read it as a plain field.
+    front_door = define_object({
+        name = "door",
+        photo_name = "the bank door",
+        door_verbs = true,
+        verb_use_text = "Leave",
+        verb_use_desc = "Leave the bank",
+        to_door = function(): return MainStreet.bank_door end,
+    }),
+
+    // --------------------------------------------------------------------------------------------
+    flyer_holder = define_object({
+        name = "bank flyers",
+        photo_name = "bank flyers",
+        photo_reach = Reach.high,
+
+        verb_lookat = function(self):
+            if self.state == "full":
+                say_line("It's a promotional bank flyer.")
+            else:
+                say_line("No bank flyers left.")
+            end
+        end,
+        // verb_pickup = function(self):
+        //     object_state(self, "gone")
+        // end,
+    }),
+
+    // --------------------------------------------------------------------------------------------
+    strange_device = define_object({
+        name = "“Philipp's Dangerous Dövice”",
+        article = "a",
+        looked_at = false,
+        bad_story = ["mansion", "The demolition photo needs to be way more dramatic."],
+
+        verb_lookat = function(self):
+            self.looked_at = true
+            say_line("It's Uncle Chuck's “Philipp's Dangerous Dövice.”")
+            break_while_talking()
+            say_line("I guess the banker is keeping it safe so his repossession doesn't turn to radioactive dust.")
+        end,
+
+        verb_pickup = function(self):
+            pickup_object(Inventory.strange_device)
+            object_state(self, "gone")
+            if not self.looked_at:
+                self.verb_lookat(self)
+            end
+        end,
+    }),
+
+    leather_chair = {},
+    guest_chair = {},
+    // --------------------------------------------------------------------------------------------
+    phone = define_object({
+        name = "bank phone",
+        article = "a",
+        for_story = "history_of_phone",
+        default_verb = "verb_dial",
+
+        verb_lookat = function(self):
+            say_line("It's an official bank phone.")
+        end,
+
+        verb_dial = function(self):
+            say_line("I probably shouldn't, someone with important bank business might call.")
+        end,
+    }),
+
+
+    trashcan = define_object({
+        for_story = "trash",
+        name = "trash can",
+        article = "a",
+        is_trash = true,
+        bad_story = ["disgusting", "It's a bit scary, but not really disgusting."],
+
+        // NOTE: `soundid` starts out `nil` here rather than being left
+        // undeclared. Dinky's `state_change` reads it via `this?._soundid`
+        // (Squirrel's null-safe access: gives `null` if the field was
+        // never set, rather than erroring) — Zak has no equivalent, plain
+        // `self.soundid` is a hard `UndefinedField` error if the field was
+        // never assigned at all. Declaring it upfront as `nil` (per the
+        // language reference's own "if you want something to start out
+        // empty, write = nil yourself") is the only way to make the later
+        // read safe. Also: Dinky's field is `_soundid` — a leading
+        // underscore, its usual "private" naming convention — but Zak
+        // identifiers must *start* with a letter, so that convention isn't
+        // portable at all; renamed to `soundid`.
+        soundid = nil,
+
+        state_change = function(self):
+            if self.state == "fire":
+                self.soundid = play_sound_at(SoundId.trash_fire, self)
+                room_light_enable(4, true)
+            else:
+                stop_sound(self.soundid)
+                room_light_enable(4, false)
+            end
+        end,
+
+        verb_lookat = function(self):
+            say_line("It's a burning trash can!", once("In a bank!"))
+        end,
+        verb_kick = function(self):
+            input_off(function():
+                play_animation(delores, "kick")
+                break_time(0.5)
+                say_line("Ouch! My toe!")
+            end)
+        end,
+        verb_pickup = function(self):
+            say_line("That's too hot to put in my inventory-hole.")
+        end,
+    }),
+    trashcan_fire = {},
+    star1 = {},
+    star2 = {},
+    starB1 = {},
+
+    // NEW_OBJECT_HERE
+})

@@ -31,8 +31,8 @@ suite =
                         "layers": [
                             { "name": "near_foreground", "parallax": 1.35, "zOrder": -2 }
                         ],
-                        "roomBounds": [[0, 0], [624, 180]],
-                        "roomSize": [624, 180],
+                        "roomBounds": {"min": {"x": 0, "y": 0}, "max": {"x": 624, "y": 180}},
+                        "roomSize": {"x": 624, "y": 180},
                         "scaling": ["1.2@0", "1.0@58", ".85@78"],
                         "walkboxes": [
                             { "polygon": "(266,75);(363,75)" }
@@ -62,12 +62,12 @@ suite =
                     decode sample
                         |> Result.map .layers
                         |> Expect.equal (Ok [ Layer "near_foreground" 1.35 -2 ])
-            , test "roomBounds decodes a [[minX,minY],[maxX,maxY]] pair into Bounds, not Geometry.Rect" <|
+            , test "roomBounds decodes a {min, max} pair of Vec2 objects into Bounds, not Geometry.Rect" <|
                 \_ ->
                     decode sample
                         |> Result.map .roomBounds
                         |> Expect.equal (Ok (Bounds (Vec2 0 0) (Vec2 624 180)))
-            , test "roomSize decodes a [x, y] array into a Vec2 (not the {x, y} object AltMath.Vector2.Extra.codec expects)" <|
+            , test "roomSize decodes via the same AltMath.Vector2.Extra.codec used everywhere else, no bespoke Vec2 codec needed" <|
                 \_ ->
                     decode sample
                         |> Result.map .roomSize
@@ -94,8 +94,8 @@ suite =
                             "roomScale": 4,
                             "ambientLight": "{0,0,0,0}",
                             "layers": [],
-                            "roomBounds": [[0, 0], [1, 1]],
-                            "roomSize": [1, 1],
+                            "roomBounds": {"min": {"x": 0, "y": 0}, "max": {"x": 1, "y": 1}},
+                            "roomSize": {"x": 1, "y": 1},
                             "scaling": [],
                             "walkboxes": [],
                             "some_field_this_codec_has_never_heard_of": { "nested": true }

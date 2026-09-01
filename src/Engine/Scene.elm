@@ -26,21 +26,20 @@ over:**
     understands directly. Kept as a plain `String` here; parsing it into
     a real `Color` is a separate, not-yet-written step (split on `,`
     inside the braces, parse four floats, `Color.fromRgba`).
-  - `roomBounds` is a JSON `[[minX, minY], [maxX, maxY]]` pair of
-    corners. This does **not** match `Geometry.Rect`
-    (`{ position : Vec2, width : Float, height : Float }`) — different
-    shape *and* different semantics, not just a naming difference:
-    turning one into the other needs a computed subtraction
+  - `roomBounds` is a corner pair (`{ min : Vec2, max : Vec2 }`, JSON
+    `{"min": {...}, "max": {...}}`). This does **not** match
+    `Geometry.Rect` (`{ position : Vec2, width : Float, height : Float }`)
+    — different shape *and* different semantics, not just a naming
+    difference: turning one into the other needs a computed subtraction
     (`width = maxX - minX`, etc.), not a straight field-for-field decode.
-    Introduced `Bounds` (`{ min : Vec2, max : Vec2 }`) here instead of
-    forcing a lossy/computed fit into `Rect` — worth a deliberate decision
-    later on whether `Scene` should convert to `Rect` at some point, or
-    whether `Rect` itself should grow a corner-pair constructor. It's
-    also genuinely not redundant with `roomSize` — confirmed via
-    `design/DeloresDev Engine Overview.md:99-100`, whose transcribed
-    example has `roomBounds` extent `320×240` against `roomSize`
-    `320×180` — so neither field can be derived from the other and
-    dropped.
+    Introduced `Bounds` here instead of forcing a lossy/computed fit into
+    `Rect` — worth a deliberate decision later on whether `Scene` should
+    convert to `Rect` at some point, or whether `Rect` itself should grow
+    a corner-pair constructor. It's also genuinely not redundant with
+    `roomSize` — confirmed via `design/DeloresDev Engine Overview.md:99-100`,
+    whose transcribed example has `roomBounds` extent `320×240` against
+    `roomSize` `320×180` — so neither field can be derived from the other
+    and dropped.
   - `scaling` is a JSON array of `"scale@y"` strings (e.g. `"1.2@0"`,
     three breakpoints in `Bank.json`). `Engine.Scale` — already used by
     the existing `Room` type — is `{ minScale, minY, maxScale, maxY }`,
@@ -57,14 +56,22 @@ over:**
     level. Kept as a plain `String` (`Walkbox`); parsing it into real
     points is a separate, not-yet-written step, the same as `polygon`'s
     sibling issues above.
-  - `pos`/`roomSize` and every other 2-element numeric array in the JSON
-    decode into `AltMath.Vector2.Vec2` (the same type `Engine.elm`'s
-    `Actor`/`Room` already use for positions) — but **not** via
-    `AltMath.Vector2.Extra.codec`, which encodes/decodes a `Vec2` as a
-    JSON *object* (`{"x": ..., "y": ...}`, matching `SaveGame.elm`'s own
-    persisted-save-file shape). `Bank.json`'s arrays need a different,
-    custom codec (`vec2Codec` below) built directly via `Codec.build`,
-    reading/writing a 2-element JSON array instead.
+  - **Resolved:** `roomSize`, and `roomBounds`' two corners, decode via
+    the same `AltMath.Vector2.Extra.codec` `SaveGame.elm`/`Geometry.elm`
+    already use for every other `Vec2` in this codebase — a JSON *object*
+    (`{"x": ..., "y": ...}`), not a `[x, y]` array. `Bank.json` was
+    changed to match (originally ported from `.wimpy`'s own `(x,y)`
+    tuple syntax as a 2-element array, per the earlier, now-superseded
+    conversion) specifically so no second, bespoke `Vec2` codec is
+    needed here — `Bounds` itself is now an ordinary `Codec.object`
+    composition too, not a hand-rolled one, for the same reason.
+    **`objects`/`lights` haven't been converted** (`pos`/`hotspot`/
+    `usepos`/`usepos2`/`clipping` there are still `.wimpy`-style
+    `[x, y]`/`[[x,y],[x,y]]` arrays) — they're not decoded by this module
+    at all yet, so it didn't seem right to convert data nothing reads;
+    whoever tackles `objects`/`lights` next will need to either convert
+    those too (for the same one-`Vec2`-codec benefit) or give them their
+    own array-based codec.
 
 `layers[].zOrder` (renamed here from `zsort`, matching both the JSON's
 own field name and `Engine.elm`'s existing `Actor.zOrder : Float`) is the
@@ -74,10 +81,9 @@ name — every other field above already had a matching camelCase JSON key
 to decode from directly.
 -}
 
-import AltMath.Vector2 exposing (Vec2)
+import AltMath.Vector2 as Vector2 exposing (Vec2)
+import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
-import Json.Decode as Decode
-import Json.Encode as Encode
 
 
 type alias Scene =
@@ -127,7 +133,7 @@ codec =
         |> Codec.field "ambientLight" .ambientLight Codec.string
         |> Codec.field "layers" .layers (Codec.list layerCodec)
         |> Codec.field "roomBounds" .roomBounds boundsCodec
-        |> Codec.field "roomSize" .roomSize vec2Codec
+        |> Codec.field "roomSize" .roomSize Vector2.codec
         |> Codec.field "scaling" .scaling (Codec.list Codec.string)
         |> Codec.field "walkboxes" .walkboxes (Codec.list walkboxCodec)
         |> Codec.buildObject
@@ -144,12 +150,10 @@ layerCodec =
 
 boundsCodec : Codec Bounds
 boundsCodec =
-    Codec.build
-        (\{ min, max } -> Encode.list (Codec.encoder vec2Codec) [ min, max ])
-        (Decode.map2 Bounds
-            (Decode.index 0 (Codec.decoder vec2Codec))
-            (Decode.index 1 (Codec.decoder vec2Codec))
-        )
+    Codec.object Bounds
+        |> Codec.field "min" .min Vector2.codec
+        |> Codec.field "max" .max Vector2.codec
+        |> Codec.buildObject
 
 
 walkboxCodec : Codec Walkbox
@@ -157,17 +161,3 @@ walkboxCodec =
     Codec.object Walkbox
         |> Codec.field "polygon" .polygon Codec.string
         |> Codec.buildObject
-
-
-{-| A 2-element JSON array (`[x, y]`), unlike
-`AltMath.Vector2.Extra.codec` — see this module's own doc for why a
-second, distinct `Vec2` codec is needed here rather than reusing it.
--}
-vec2Codec : Codec Vec2
-vec2Codec =
-    Codec.build
-        (\{ x, y } -> Encode.list Encode.float [ x, y ])
-        (Decode.map2 Vec2
-            (Decode.index 0 Decode.float)
-            (Decode.index 1 Decode.float)
-        )

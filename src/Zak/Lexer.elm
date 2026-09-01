@@ -104,12 +104,16 @@ reservedWords =
         ]
 
 
-{-| A Zak identifier: starts with a letter, continues with letters, digits,
-or underscores, optionally ending in a single `?` or `!` (see "Identifiers
-and reserved words" in `design/Zak Language Implementation.md` — `?` marks a
-predicate by convention (e.g. `empty?`), `!` marks a function that mutates
-its argument in place (e.g. `push!`); nothing here checks or enforces
-either meaning). Cannot be one of the `reservedWords`.
+{-| A Zak identifier: starts with a letter or underscore, continues with
+letters, digits, or underscores, optionally ending in a single `?` or `!`
+(see "Identifiers and reserved words" in `design/Zak Language
+Implementation.md` — `?` marks a predicate by convention (e.g. `empty?`),
+`!` marks a function that mutates its argument in place (e.g. `push!`); a
+leading `_` marks a "semi-private" name by convention (e.g. `_soundid`);
+nothing here checks or enforces any of these meanings). A bare `_` is a
+valid identifier in its own right, same as `a` or `A` — there's no
+pattern-matching "throwaway" binding for it to collide with. Cannot be one
+of the `reservedWords`.
 
 Built by hand rather than with `P.variable` (unlike most of this module):
 `P.variable`'s reserved-word check runs on the chomped string *before* a
@@ -131,7 +135,7 @@ identifier : Parser String
 identifier =
     P.backtrackable
         (P.succeed ()
-            |. P.chompIf Char.isAlpha
+            |. P.chompIf (\c -> Char.isAlpha c || c == '_')
             |. P.chompWhile (\c -> Char.isAlphaNum c || c == '_')
             |. P.oneOf
                 [ P.chompIf (\c -> c == '?' || c == '!')

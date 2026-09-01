@@ -134,10 +134,19 @@ suite =
                 , ( "break", Nothing )
                 , ( "continue", Nothing )
 
-                -- must start with a letter, not a digit or underscore
+                -- must start with a letter or underscore, not a digit
                 , ( "123abc", Nothing )
-                , ( "_private", Nothing )
                 , ( "", Nothing )
+
+                -- a leading "_" is legal too — Dinky's "semi-private"
+                -- naming convention (e.g. `_soundid`), purely conventional
+                -- like the trailing "?"/"!" cases above
+                , ( "_private", Just "_private" )
+                , ( "_valid", Just "_valid" )
+                , ( "_AlsoValid", Just "_AlsoValid" )
+                , ( "_", Just "_" )
+                , ( "_?", Just "_?" )
+                , ( "__double", Just "__double" )
                 ]
         , describe "keyword" <|
             List.map (testValue Expect.equal (P.run (L.keyword "if")))

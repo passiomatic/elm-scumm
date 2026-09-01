@@ -203,26 +203,23 @@ let Bank = define_room("Bank", {
         is_trash = true,
         bad_story = ["disgusting", "It's a bit scary, but not really disgusting."],
 
-        // NOTE: `soundid` starts out `nil` here rather than being left
+        // NOTE: `_soundid` starts out `nil` here rather than being left
         // undeclared. Dinky's `state_change` reads it via `this?._soundid`
         // (Squirrel's null-safe access: gives `null` if the field was
         // never set, rather than erroring) — Zak has no equivalent, plain
-        // `self.soundid` is a hard `UndefinedField` error if the field was
+        // `self._soundid` is a hard `UndefinedField` error if the field was
         // never assigned at all. Declaring it upfront as `nil` (per the
         // language reference's own "if you want something to start out
         // empty, write = nil yourself") is the only way to make the later
-        // read safe. Also: Dinky's field is `_soundid` — a leading
-        // underscore, its usual "private" naming convention — but Zak
-        // identifiers must *start* with a letter, so that convention isn't
-        // portable at all; renamed to `soundid`.
-        soundid = nil,
+        // read safe.
+        _soundid = nil,
 
         state_change = function(self):
             if self.state == "fire":
-                self.soundid = play_sound_at(SoundId.trash_fire, self)
+                self._soundid = play_sound_at(SoundId.trash_fire, self)
                 room_light_enable(4, true)
             else:
-                stop_sound(self.soundid)
+                stop_sound(self._soundid)
                 room_light_enable(4, false)
             end
         end,

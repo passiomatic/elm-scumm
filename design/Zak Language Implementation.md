@@ -226,9 +226,11 @@ A `let` binding is transient: it exists only for the current run of its enclosin
 
 ### Identifiers and reserved words
 
-A name (for a `let` binding, a function parameter, or anything else user-chosen) starts with a letter and continues with letters, digits, or underscores, optionally ending in a single `?` or `!`. It cannot be one of the reserved words: `let`, `if`, `else`, `end`, `while`, `for`, `in`, `break`, `continue`, `return`, `function`, `and`, `or`, `not`. These are the only names special-cased at the tokenizer level, since they're part of the grammar itself.
+A name (for a `let` binding, a function parameter, or anything else user-chosen) starts with a letter or underscore and continues with letters, digits, or underscores, optionally ending in a single `?` or `!`. It cannot be one of the reserved words: `let`, `if`, `else`, `end`, `while`, `for`, `in`, `break`, `continue`, `return`, `function`, `and`, `or`, `not`. These are the only names special-cased at the tokenizer level, since they're part of the grammar itself.
 
 A trailing `?` or `!` carries a conventional meaning, the same way it does in Ruby or Scheme, but nothing about it is checked or enforced by the language — it's purely a naming convention between the author and the reader: `?` signals that the name is a predicate (a function returning `Bool`, e.g. `empty?`), and `!` signals that calling it mutates the value passed to it in place, as opposed to returning a new one — useful for a script's own functions when the same operation could plausibly be offered either way and the name alone wouldn't tell you which. Zak's own built-in collection functions don't need it: whether a given one mutates or returns a new value is decided by a fixed rule (targeted edit vs. whole-collection derivation, see "Arrays" above), not a per-function naming choice, so no built-in ever needs a `!` twin to disambiguate itself from a plain counterpart — this matches Ruby's own actual convention, not just an assumption about it: Ruby reserves `!` for a method that has a plain counterpart of the same name to contrast against (`sort`/`sort!`, `map`/`map!`, `select`/`select!`), while its inherently-mutating methods with no such counterpart (`push`, `pop`, `delete`, `delete_at`, `clear`, `concat`, `insert`) get no bang at all — the same way Zak's `Array.push`/`Array.set` don't. At most one such character is allowed, and only at the very end of the name — `ready?`, `sort!`, and `push` are all valid; `read?y`, `!push`, and `ready!?` are not. There's no collision to guard against here: `!` isn't used anywhere else in Zak's grammar (inequality is `/=`, not `!=`, and negation is the word `not` — see "Comparison operators" and "Logical operators" below), and `?` isn't used anywhere else either.
+
+A **leading** `_` carries a conventional meaning too, the same way it does in Python, Ruby, or C: it signals a "semi-private" name, one the author considers internal to whatever record or scope it's declared in, not meant to be read or written from outside. Exactly like `?`/`!`, nothing about this is checked or enforced — Zak has no actual visibility/privacy mechanism (a record's fields are always reachable by dot access from anywhere a reference to that record reaches), so `_soundid` is purely a signal to a reader, not a guarantee. It applies uniformly wherever an identifier is allowed — a `let` binding, a function parameter, a record field — not as a special case for any one of them. A bare `_`, with nothing after it, is a valid identifier in its own right, the same as `a` or `A`; there's no pattern-matching "throwaway" binding in Zak for it to collide with, so it carries no meaning beyond whatever the author intends by it.
 
 `true`, `false`, and `nil` are not reserved words — they're ordinary values, pre-bound to those names in the outermost scope before any script runs, the same way a built-in function name is. Since they're just bindings like any other, they follow the same scoping rules as everything else in "Names, bindings, and scope" above: a script's own `let true = ...` would shadow the built-in `true` for the rest of that scope, rather than being rejected outright.
 
@@ -239,6 +241,8 @@ Taylor
 intro_scene
 bank123
 CityClock
+_soundid
+_
 ```
 
 ## Operators
@@ -453,7 +457,7 @@ This is a first pass — a few of the choices below are transcription decisions 
 ```
 digit        ::= "0" | "1" | ... | "9"
 letter       ::= "a" | ... | "z" | "A" | ... | "Z"
-identifier   ::= letter { letter | digit | "_" } [ "?" | "!" ]
+identifier   ::= ( letter | "_" ) { letter | digit | "_" } [ "?" | "!" ]
 
 number       ::= digit { digit } [ "." digit { digit } ]
 
@@ -562,7 +566,7 @@ To sanity-check the language against something real rather than hypothetical, `d
 
 **No null-safe/optional field access**, matching Squirrel's `?.`/`?[]`. Dinky's `stopSound(this?._soundid)` tolerates a field that was never set, returning `nil` instead of erroring. Zak's `.field` read has no such mode — `self.soundid` is a hard `UndefinedField` error (see "Records") if `soundid` was never assigned at all, not just falsy/absent. The workaround is declaring the field as `nil` up front in the object literal (per "Nil" above: "if you want something to start out empty, write `= nil` yourself") — which works, but only because it was caught; a naive line-by-line translation would have shipped a script that crashes the first time it runs, before whichever branch sets the field first executes.
 
-**No leading-underscore identifiers.** Dinky's pervasive "private field" convention (`_soundid`, and — per `design/Dinky Findings.md`'s own inventory analysis — `_key`, `_is_inventory`, `_known_verbs` elsewhere in the same codebase) isn't expressible at all: a Zak identifier must *start* with a letter (see "Identifiers and reserved words"). Purely mechanical to work around (rename), but worth having on record since it's a pervasive naming convention in the actual porting target, not a one-off.
+**No leading-underscore identifiers.** ~~Dinky's pervasive "private field" convention (`_soundid`, and — per `design/Dinky Findings.md`'s own inventory analysis — `_key`, `_is_inventory`, `_known_verbs` elsewhere in the same codebase) isn't expressible at all: a Zak identifier must *start* with a letter (see "Identifiers and reserved words"). Purely mechanical to work around (rename), but worth having on record since it's a pervasive naming convention in the actual porting target, not a one-off.~~ **Resolved:** identifiers may now start with `_` (see "Identifiers and reserved words"), matching Dinky's own convention directly — `Bank.zak`'s `soundid` field has been renamed back to `_soundid`, and no workaround is needed for this pattern going forward.
 
 **No lazy/deferred-value construct**, matching Dinky's `@expr` sugar. `to_door = @MainStreet.bankDoor` wraps the expression in an implicit zero-argument closure evaluated later, specifically to forward-reference a room that may not be loaded yet. The closest Zak equivalent is an explicit function literal — but that changes the calling *convention*, not just the syntax: whatever reads `to_door` has to know to call it (`front_door.to_door()`) rather than read it as a plain field.
 

@@ -4,8 +4,11 @@ module Zak.Interpreter exposing
     , RuntimeError(..)
     , Error(..)
     , State
+    , Env
     , run
     , runExpr
+    , initialWorld
+    , runIncremental
     )
 
 {-| Evaluates a `Zak.AST` tree produced by `Zak.Parser`. Per
@@ -207,6 +210,55 @@ runExpr natives source =
         Ok expression ->
             evalExpr globalEnv (initialState natives) expression
                 |> Result.map Tuple.first
+                |> Result.mapError RuntimeError
+
+
+{-| Bootstraps a persistent world scope for loading several scripts
+incrementally (one room/actor file at a time — see `design/Engine
+Implementation.md`'s "World loading") rather than running one
+self-contained program via `run`. Seeds a frame with `natives` exactly
+like `run` does, then allocates *one* additional frame chained under it —
+the "world" frame every loaded script's top-level `let`s will land in.
+Thread the returned `( Env, State )` through `runIncremental`, once per
+loaded file.
+
+This extra frame matters because `run` itself calls `execBlock globalEnv
+state program`, and `execBlock` always allocates a *fresh* child frame per
+call — so two independent `run`-shaped calls would each get their own new
+frame and never see each other's globals, even sharing the same `State`.
+`initialWorld` allocates the world frame once, up front, so
+`runIncremental` can run every script's statements *into that same frame*
+instead.
+-}
+initialWorld : Dict String NativeValue -> ( Env, State )
+initialWorld natives =
+    let
+        ( frameId, state1 ) =
+            allocCell (initialState natives)
+    in
+    ( Env frameId (Just globalEnv), state1 )
+
+
+{-| Runs one more script's top-level statements into an existing world
+scope from `initialWorld` (or a previous `runIncremental` call) — so a
+`let` in this file can see every earlier file's globals, and a later
+file's can see this one's. Uses `execStatements` directly, not
+`execBlock` — deliberately: `execBlock` would allocate yet another fresh
+frame per call, isolating each file's globals from every other's the same
+way two separate `run` calls would (see `initialWorld`'s own doc). A
+`let` for a name an earlier script already defined is `AlreadyDefined`,
+the same rule one script's own redeclared `let` already hits, just
+extended to the whole loaded world.
+-}
+runIncremental : Env -> State -> String -> Result Error ( Value, State )
+runIncremental env state source =
+    case Parser.parseProgram source of
+        Err parserError ->
+            Err (SyntaxError parserError)
+
+        Ok program ->
+            execStatements env state program
+                |> Result.map (\( signal, state1 ) -> ( signalValue signal, state1 ))
                 |> Result.mapError RuntimeError
 
 

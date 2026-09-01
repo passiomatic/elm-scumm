@@ -465,6 +465,94 @@ return Array.length(seen)"""
                   , Just (VNumber 4)
                   )
                 ]
+        , describe "runIncremental: multiple scripts share one accumulating world scope" <|
+            [ test "a later script sees an earlier script's globals" <|
+                \_ ->
+                    let
+                        ( env, state1 ) =
+                            I.initialWorld noNatives
+                    in
+                    case I.runIncremental env state1 "let x = 1" of
+                        Err _ ->
+                            Expect.fail "first script failed to run"
+
+                        Ok ( _, state2 ) ->
+                            I.runIncremental env state2 "return x"
+                                |> Result.map Tuple.first
+                                |> Expect.equal (Ok (VNumber 1))
+            , test "a closure created in one script can reference a name only defined by a later one, resolved once it's actually called — the deferred cross-file reference pattern this exists for" <|
+                \_ ->
+                    let
+                        ( env, state1 ) =
+                            I.initialWorld noNatives
+                    in
+                    case I.runIncremental env state1 "let get_y = function(): return y end" of
+                        Err _ ->
+                            Expect.fail "first script failed to run"
+
+                        Ok ( _, state2 ) ->
+                            case I.runIncremental env state2 "let y = 2" of
+                                Err _ ->
+                                    Expect.fail "second script failed to run"
+
+                                Ok ( _, state3 ) ->
+                                    I.runIncremental env state3 "return get_y()"
+                                        |> Result.map Tuple.first
+                                        |> Expect.equal (Ok (VNumber 2))
+            , test "redeclaring a name a previous script already defined is AlreadyDefined, the same as redeclaring within one file" <|
+                \_ ->
+                    let
+                        ( env, state1 ) =
+                            I.initialWorld noNatives
+                    in
+                    case I.runIncremental env state1 "let x = 1" of
+                        Err _ ->
+                            Expect.fail "first script failed to run"
+
+                        Ok ( _, state2 ) ->
+                            I.runIncremental env state2 "let x = 2"
+                                |> Expect.equal (Err (RuntimeError (AlreadyDefined "x")))
+            , test "mutation from one script is visible to a later one, same as records already being references" <|
+                \_ ->
+                    let
+                        ( env, state1 ) =
+                            I.initialWorld noNatives
+                    in
+                    case I.runIncremental env state1 "let r = { count = 0 }" of
+                        Err _ ->
+                            Expect.fail "first script failed to run"
+
+                        Ok ( _, state2 ) ->
+                            case I.runIncremental env state2 "r.count = r.count + 1" of
+                                Err _ ->
+                                    Expect.fail "second script failed to run"
+
+                                Ok ( _, state3 ) ->
+                                    I.runIncremental env state3 "return r.count"
+                                        |> Result.map Tuple.first
+                                        |> Expect.equal (Ok (VNumber 1))
+            , test "Array/Record are still seeded, same as run/runExpr" <|
+                \_ ->
+                    let
+                        ( env, state1 ) =
+                            I.initialWorld noNatives
+                    in
+                    I.runIncremental env state1 "return Array.length([1, 2, 3])"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (VNumber 3))
+            , test "a caller's own natives are seeded too, same as run/runExpr" <|
+                \_ ->
+                    let
+                        natives =
+                            Dict.singleton "walk_to" (NativeFunction (\state _ -> Ok ( VNumber 42, state )))
+
+                        ( env, state1 ) =
+                            I.initialWorld natives
+                    in
+                    I.runIncremental env state1 "return walk_to()"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (VNumber 42))
+            ]
         , describe "run: functions, recursion, and closures" <|
             List.map (testValue (I.run noNatives))
                 [ ( """let factorial = function(n):

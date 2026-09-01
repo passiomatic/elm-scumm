@@ -29,6 +29,19 @@ A statement can never appear where an expression is required. For example, you c
 
 A bare expression is also allowed to stand alone as its own statement line, its value simply discarded — this is how you call a function purely for its side effect, e.g. `some_function(1, 2)` on its own line.
 
+## Comments
+
+`#` starts a comment: everything from `#` to the end of that line is ignored, whether it's the whole line or trails after a statement. There's no separate multi-line form — a block comment is just several consecutive `#` lines, the "zero, one, or infinity" design goal applied to comments themselves: repeating the one single-line form already gets you the "infinity" case for free, so a second, dedicated multi-line construct would only cover ground the first one already does.
+
+```
+# This whole line is a comment.
+let health = 100   # so is this part, after the code
+```
+
+`#`, not `//`: `//` is already Zak's floor-division operator (see "Math operators" below), and a comment marker is lexer-level trivia, recognized independently of grammar position — the same two characters can't mean both a comment and an operator without making comment-recognition depend on surrounding context, which is exactly the kind of special-cased, position-sensitive rule the design goals above rule out. `#` isn't a departure from the actual porting target either: Squirrel's own reference manual documents `#` as an alternative to `//` for single-line comments (added there for Unix shebang-line compatibility), so it's already legal Dinky/Squirrel syntax, not a new convention introduced by Zak. (Lua, Zak's other reference language, uses `--` and has no `#` form — a `#`-based comment isn't a universal convention across every language Zak draws from, just the one that avoids the `//` conflict and happens to already be valid in the actual porting source.)
+
+A `#` inside a string literal is ordinary text, not a comment — comments are only recognized between tokens, never while a string's own quote-delimited body is being read (see "Strings" below).
+
 ## Built-in types
 
 ### Strings
@@ -468,13 +481,15 @@ string-char-sq ::= any character except "'" or "\", or "\" followed by any chara
 
 reserved-word ::= "let" | "if" | "else" | "end" | "while" | "for" | "in"
                 | "break" | "continue" | "return" | "and" | "or" | "not" | "function"
+
+comment      ::= "#" { any character except newline }
 ```
 
 An `identifier` token that matches a `reserved-word` is not a valid identifier — these are the only names special-cased at the tokenizer level, since they're part of the grammar itself.
 
 `true`, `false`, and `nil` are *not* reserved words — they tokenize as ordinary `identifier`s, pre-bound to those values in the outermost scope (see "Identifiers and reserved words" above). The same goes for built-in function names. A script can shadow any of them with its own `let`, following the ordinary scoping rules.
 
-Statements within a block are separated by a newline, which is a significant token here (unlike other whitespace, which is not). Indentation carries no grammatical meaning.
+Statements within a block are separated by a newline, which is a significant token here (unlike other whitespace, which is not). Indentation carries no grammatical meaning. A `comment` is insignificant, ordinary whitespace at the tokenizer level, skippable wherever whitespace already is — including immediately before the newline that separates two statements — but, like every other kind of whitespace, it is never itself *part of* that separator: a `comment` always stops before the newline, which still has to be there for its own sake.
 
 ### Syntactic grammar
 
@@ -550,7 +565,7 @@ parameters        ::= identifier { "," identifier }
 ### Open points this transcription surfaces
 
 * **Trailing commas.** `record-literal` allows an optional trailing comma after the last field (matching the style already used in examples, e.g. `look_at = function(self): ... end,`); `array-literal`, `arguments`, and `parameters` don't yet allow one. Worth deciding whether all four should agree.
-* **Comments** have no lexical rule yet — still an open item from earlier.
+* ~~**Comments** have no lexical rule yet — still an open item from earlier.~~ **Resolved:** see the "Comments" section near the top of this document and the `comment` rule in the lexical grammar above — `#` to end of line, no separate multi-line form.
 * Open point, not yet decided: a `const` binding form, as a read-only complement to `let`. Among other things, this could eventually be used to protect `true`/`false`/`nil`/built-ins from accidental shadowing, if that turns out to matter in practice.
 * Open point, not yet decided: now that arrays have identity like records (see "Arrays" above), does `==` compare them by identity (matching records) or by contents (matching Python's list `==`)? Not addressed in "Comparison operators" above.
 * Open point, not yet settled: `Array.pop` on an empty array currently raises a hard error (`EmptyArray`), matching Squirrel's own `pop` (verified against its source, which throws rather than returning null) and Zak's existing preference for a hard error over a silently-forgiving result on a degenerate input (division by zero, an out-of-bounds index, a non-integer index all work this way already). But returning `nil` instead — closer to JS/Ruby's own convention for their equivalent — is still on the table, especially for a "drain a queue until empty" idiom where checking length before every pop, or catching a hard error, is more ceremony than a plain `if popped == nil:` check would be. Not decided either way yet.

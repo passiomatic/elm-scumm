@@ -32,7 +32,7 @@ parseProgram =
 
 parseExpr : String -> Result Error Expr
 parseExpr =
-    P.run (P.succeed identity |. P.spaces |= expr)
+    P.run (P.succeed identity |. L.blankSpace |= expr)
 
 
 
@@ -59,8 +59,8 @@ decided "no semicolon" rule) — implemented as `[ statement { newline
 statement } ]` rather than "statement, then an optional trailing separator",
 so that two statements with nothing at all between them (not even a space)
 is a hard parse error rather than something silently accepted. Leading and
-trailing blank-line whitespace around the block's statements is insignificant
-and consumed either side of it.
+trailing blank-line/comment whitespace around the block's statements is
+insignificant and consumed either side of it via `L.blankSpace`.
 
 `insideLoop` says whether `break`/`continue` are valid here — this is a
 purely lexical fact (which keywords are in scope for the grammar, not a
@@ -79,9 +79,9 @@ function).
 block : Bool -> Parser Block
 block insideLoop =
     P.succeed identity
-        |. P.spaces
+        |. L.blankSpace
         |= P.loop [] (blockHelp insideLoop)
-        |. P.spaces
+        |. L.blankSpace
 
 
 blockHelp : Bool -> List Statement -> Parser (P.Step (List Statement) Block)

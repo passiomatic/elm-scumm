@@ -1,4 +1,4 @@
-module Zak.Lexer exposing (identifier, keyword, newline, number, reservedWords, spaces, string, symbol)
+module Zak.Lexer exposing (blankSpace, identifier, keyword, newline, number, reservedWords, spaces, string, symbol)
 
 {-| Low-level lexeme parsers for Zak source text.
 
@@ -174,17 +174,20 @@ symbol =
 
 
 {-| The statement separator: at least one newline, followed by any further
-blank lines or indentation, all swallowed together. This is deliberately
-built on `Parser.spaces` (which eats every kind of whitespace, including more
-newlines) rather than our own `spaces` — once the mandatory first newline is
-found, any further blank-line whitespace has no separate meaning and can be
-consumed indiscriminately.
+blank lines, indentation, or comments, all swallowed together via
+`blankSpace` below — once the mandatory first newline is found, any further
+blank-line/comment whitespace has no separate meaning and can be consumed
+indiscriminately. Deliberately built on `blankSpace`, not our own `spaces`
+above: `spaces` stops dead at a newline (by design, since a bare lexeme must
+never swallow the significant separator itself), but a *second* newline
+found here is exactly the further blank-line whitespace this is meant to
+consume.
 -}
 newline : Parser ()
 newline =
     P.succeed ()
         |. P.chompIf ((==) '\n')
-        |. P.spaces
+        |. blankSpace
 
 
 chompOneOrMore : (Char -> Bool) -> Parser ()
@@ -201,13 +204,61 @@ lexeme p =
         |. spaces
 
 
-{-| Horizontal whitespace only (spaces and tabs) — see the module comment
-for why this excludes newlines. Exposed (matching the "Tiny Interpreters"
-convention) so a caller can build a custom lexeme out of raw `elm/parser`
-combinators when `symbol`/`keyword` aren't quite enough — e.g. a negative
-lookahead that needs to inspect a character before deciding whether to
-commit to consuming trailing whitespace.
+{-| A `#` line comment: `#` followed by everything up to (but not
+including) the next newline, or the end of input. Deliberately doesn't
+consume the newline itself — that's still the significant statement
+separator (see `newline` above), left for `spaces`/`blankSpace` below to
+handle on their own terms. `#`, not `//`: `//` is already Zak's
+floor-division operator, and comments are lexer-level trivia recognized
+independently of grammar position, so the same two characters can't mean
+both without making comment-recognition context-sensitive. `#` isn't a
+departure from the actual porting target either — Squirrel's own
+reference manual documents `#` as an alternative to `//` for single-line
+comments, added for Unix shebang-line compatibility (see "Comments" in
+`design/Zak Language Implementation.md`).
+-}
+comment : Parser ()
+comment =
+    P.succeed ()
+        |. P.chompIf ((==) '#')
+        |. P.chompWhile ((/=) '\n')
+
+
+{-| Horizontal whitespace and a trailing comment, if any — see the module
+comment for why this excludes newlines themselves. Exposed (matching the
+"Tiny Interpreters" convention) so a caller can build a custom lexeme out
+of raw `elm/parser` combinators when `symbol`/`keyword` aren't quite
+enough — e.g. a negative lookahead that needs to inspect a character
+before deciding whether to commit to consuming trailing whitespace.
 -}
 spaces : Parser ()
 spaces =
-    P.chompWhile (\c -> c == ' ' || c == '\t')
+    P.succeed ()
+        |. P.chompWhile (\c -> c == ' ' || c == '\t')
+        |. P.oneOf [ comment, P.succeed () ]
+
+
+{-| Every kind of insignificant "gap" *across* line boundaries — blank
+lines, indentation, and now full-line or trailing `#` comments — repeated
+until none of them match anymore. Unlike `spaces` above (horizontal only,
+stops dead at a newline), this is for the specific places a newline
+boundary is already insignificant on its own terms: skipping further
+blank/comment lines after the one mandatory newline (`newline` above), and
+the leading/trailing edges of a block (see `Zak.Parser.block`). Looping is
+necessary, not just a style choice: a comment only eats up to its own
+newline, so after one is chomped there may still be more blank lines or
+comments to skip before the next real token.
+-}
+blankSpace : Parser ()
+blankSpace =
+    P.loop () blankSpaceHelp
+
+
+blankSpaceHelp : () -> Parser (P.Step () ())
+blankSpaceHelp _ =
+    P.succeed identity
+        |. P.chompWhile (\c -> c == ' ' || c == '\t' || c == '\n' || c == '\r')
+        |= P.oneOf
+            [ P.map (\_ -> P.Loop ()) comment
+            , P.succeed (P.Done ())
+            ]

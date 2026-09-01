@@ -1,41 +1,41 @@
-// ----------------------------------------------------------------------------
-//
-//  Ported from design/Bank.dinky (DeloresDev) as a design experiment: is
-//  there anything Zak can't currently express? See the accompanying report
-//  for findings. Assumptions made along the way, none of them language
-//  features, all "pretend the game side already provides this":
-//    - game-native functions renamed to snake_case (actor_at, play_animation,
-//      ...), matching the one precedent already in design/Overview.md
-//      (walk_to/say_line), not Dinky's camelCase
-//    - TEXT(id, "...")/SAY(id, "...") collapsed to the plain string, per
-//      instructions — no localization layer wanted
-//    - SOUNDID(x)/REACH_*/DIR_* constants modeled as namespaced constants
-//      (SoundId.x, Reach.high, Direction.left), matching Math.pi's style
-//    - GLOBAL(x) modeled as fields on one assumed shared Global record,
-//      since that's just what GLOBAL(x) actually is under the hood (a
-//      preprocessor macro for a plain root-table slot) — see the report
-//    - a room/actor/object's own record is passed to its own hooks/verbs as
-//      an explicit `self` parameter, matching design/Overview.md's already-
-//      documented verb model exactly (no implicit `this` exists in Zak)
-//
-// ----------------------------------------------------------------------------
+# ----------------------------------------------------------------------------
+#
+#  Ported from design/Bank.dinky (DeloresDev) as a design experiment: is
+#  there anything Zak can't currently express? See the accompanying report
+#  for findings. Assumptions made along the way, none of them language
+#  features, all "pretend the game side already provides this":
+#    - game-native functions renamed to snake_case (actor_at, play_animation,
+#      ...), matching the one precedent already in design/Overview.md
+#      (walk_to/say_line), not Dinky's camelCase
+#    - TEXT(id, "...")/SAY(id, "...") collapsed to the plain string, per
+#      instructions — no localization layer wanted
+#    - SOUNDID(x)/REACH_*/DIR_* constants modeled as namespaced constants
+#      (SoundId.x, Reach.high, Direction.left), matching Math.pi's style
+#    - GLOBAL(x) modeled as fields on one assumed shared Global record,
+#      since that's just what GLOBAL(x) actually is under the hood (a
+#      preprocessor macro for a plain root-table slot) — see the report
+#    - a room/actor/object's own record is passed to its own hooks/verbs as
+#      an explicit `self` parameter, matching design/Overview.md's already-
+#      documented verb model exactly (no implicit `this` exists in Zak)
+#
+# ----------------------------------------------------------------------------
 
 let Bank = define_room("Bank", {
     music_pool = "town",
     ambient_sound = SoundId.ambient_inside,
     open = false,
 
-    // --------------------------------------------------------------------------------------------
-    // General room functions
+    # --------------------------------------------------------------------------------------------
+    # General room functions
 
-    // --------------------------------------------------------------------------------------------
-    // Enter/Exit code
+    # --------------------------------------------------------------------------------------------
+    # Enter/Exit code
 
-    // NOTE: Dinky's `enter = function(from_door=null)` has a default
-    // parameter value — Zak has no default parameters at all, and calling
-    // a function with the wrong argument count is a hard error. The engine
-    // must always pass a second argument now, `nil` when not arriving
-    // through a door.
+    # NOTE: Dinky's `enter = function(from_door=null)` has a default
+    # parameter value — Zak has no default parameters at all, and calling
+    # a function with the wrong argument count is a hard error. The engine
+    # must always pass a second argument now, `nil` when not arriving
+    # through a door.
     enter = function(self, from_door):
 
         if Global.hired_lenore_state >= 1:
@@ -67,13 +67,13 @@ let Bank = define_room("Bank", {
         for let i in Array.range(1, 2):
             let star = Record.get("star" ++ String.from(i), self)
             object_offset(star, point(star_offset, 0))
-            // obj, fade_range1, fade_range2, alpha_range1, alpha_range2
+            # obj, fade_range1, fade_range2, alpha_range1, alpha_range2
             twinkle_star(star, 0.01, 0.1, random(0, 0.3), random(0.6, 1))
         end
         for let i in Array.range(1, 1):
             let star = Record.get("starB" ++ String.from(i), self)
             object_offset(star, point(star_offset, 0))
-            // obj, fade_range1, fade_range2, alpha_range1, alpha_range2
+            # obj, fade_range1, fade_range2, alpha_range1, alpha_range2
             twinkle_star(star, 0.05, 0.3, 0, 1)
         end
     end,
@@ -81,10 +81,10 @@ let Bank = define_room("Bank", {
     exit = function(self):
     end,
 
-    // --------------------------------------------------------------------------------------------
-    // Objects
+    # --------------------------------------------------------------------------------------------
+    # Objects
 
-    // --------------------------------------------------------------------------------------------
+    # --------------------------------------------------------------------------------------------
     wall_clock = define_object({
         name = "clock",
         article = "a",
@@ -96,7 +96,7 @@ let Bank = define_room("Bank", {
         end,
     }),
 
-    // --------------------------------------------------------------------------------------------
+    # --------------------------------------------------------------------------------------------
     bank_painting = define_object({
         name = "painting",
         article = "a",
@@ -107,7 +107,7 @@ let Bank = define_room("Bank", {
         end,
     }),
 
-    // --------------------------------------------------------------------------------------------
+    # --------------------------------------------------------------------------------------------
     bank_sign = define_object({
         name = "sign",
         article = "a",
@@ -118,15 +118,15 @@ let Bank = define_room("Bank", {
         end,
     }),
 
-    // --------------------------------------------------------------------------------------------
-    // NOTE: `to_door = @MainStreet.bankDoor` in the original is Dinky's
-    // implicit lazy-thunk sugar — the expression is wrapped in a zero-arg
-    // closure and evaluated later, which is how Dinky gets away with
-    // referencing another room (MainStreet) that may not even be loaded
-    // yet. Zak has no such sugar; the closest equivalent is an explicit
-    // function, but that changes the calling convention on the reading
-    // side too — whatever reads `to_door` has to know to *call* it
-    // (`front_door.to_door()`) rather than read it as a plain field.
+    # --------------------------------------------------------------------------------------------
+    # NOTE: `to_door = @MainStreet.bankDoor` in the original is Dinky's
+    # implicit lazy-thunk sugar — the expression is wrapped in a zero-arg
+    # closure and evaluated later, which is how Dinky gets away with
+    # referencing another room (MainStreet) that may not even be loaded
+    # yet. Zak has no such sugar; the closest equivalent is an explicit
+    # function, but that changes the calling convention on the reading
+    # side too — whatever reads `to_door` has to know to *call* it
+    # (`front_door.to_door()`) rather than read it as a plain field.
     front_door = define_object({
         name = "door",
         photo_name = "the bank door",
@@ -136,7 +136,7 @@ let Bank = define_room("Bank", {
         to_door = function(): return MainStreet.bank_door end,
     }),
 
-    // --------------------------------------------------------------------------------------------
+    # --------------------------------------------------------------------------------------------
     flyer_holder = define_object({
         name = "bank flyers",
         photo_name = "bank flyers",
@@ -149,12 +149,12 @@ let Bank = define_room("Bank", {
                 say_line("No bank flyers left.")
             end
         end,
-        // verb_pickup = function(self):
-        //     object_state(self, "gone")
-        // end,
+        # verb_pickup = function(self):
+        #     object_state(self, "gone")
+        # end,
     }),
 
-    // --------------------------------------------------------------------------------------------
+    # --------------------------------------------------------------------------------------------
     strange_device = define_object({
         name = "“Philipp's Dangerous Dövice”",
         article = "a",
@@ -179,7 +179,7 @@ let Bank = define_room("Bank", {
 
     leather_chair = {},
     guest_chair = {},
-    // --------------------------------------------------------------------------------------------
+    # --------------------------------------------------------------------------------------------
     phone = define_object({
         name = "bank phone",
         article = "a",
@@ -203,15 +203,15 @@ let Bank = define_room("Bank", {
         is_trash = true,
         bad_story = ["disgusting", "It's a bit scary, but not really disgusting."],
 
-        // NOTE: `_soundid` starts out `nil` here rather than being left
-        // undeclared. Dinky's `state_change` reads it via `this?._soundid`
-        // (Squirrel's null-safe access: gives `null` if the field was
-        // never set, rather than erroring) — Zak has no equivalent, plain
-        // `self._soundid` is a hard `UndefinedField` error if the field was
-        // never assigned at all. Declaring it upfront as `nil` (per the
-        // language reference's own "if you want something to start out
-        // empty, write = nil yourself") is the only way to make the later
-        // read safe.
+        # NOTE: `_soundid` starts out `nil` here rather than being left
+        # undeclared. Dinky's `state_change` reads it via `this?._soundid`
+        # (Squirrel's null-safe access: gives `null` if the field was
+        # never set, rather than erroring) — Zak has no equivalent, plain
+        # `self._soundid` is a hard `UndefinedField` error if the field was
+        # never assigned at all. Declaring it upfront as `nil` (per the
+        # language reference's own "if you want something to start out
+        # empty, write = nil yourself") is the only way to make the later
+        # read safe.
         _soundid = nil,
 
         state_change = function(self):
@@ -243,5 +243,5 @@ let Bank = define_room("Bank", {
     star2 = {},
     starB1 = {},
 
-    // NEW_OBJECT_HERE
+    # NEW_OBJECT_HERE
 })

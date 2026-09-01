@@ -47,6 +47,37 @@ suite =
                 , ( "nil", Just VNil )
                 , ( "undefined_name", Nothing )
                 ]
+        , describe "run: comments (# to end of line)" <|
+            [ test "a trailing comment after a statement is ignored" <|
+                \_ ->
+                    I.run noNatives "let x = 1 # this sets x\nreturn x"
+                        |> Expect.equal (Ok (VNumber 1))
+            , test "a full-line comment before the first statement is ignored" <|
+                \_ ->
+                    I.run noNatives "# a header comment\nreturn 1"
+                        |> Expect.equal (Ok (VNumber 1))
+            , test "a full-line comment between two statements is ignored" <|
+                \_ ->
+                    I.run noNatives "let x = 1\n# a comment on its own line\nreturn x"
+                        |> Expect.equal (Ok (VNumber 1))
+            , test "a comment-only program returns nil, same as an empty one" <|
+                \_ -> I.run noNatives "# nothing but a comment" |> Expect.equal (Ok VNil)
+            , test "a comment right before the closing 'end' is ignored, not swallowing the keyword itself" <|
+                \_ ->
+                    I.run noNatives "if true:\n    let x = 1\n    # trailing comment inside the if\nend\nreturn 1"
+                        |> Expect.equal (Ok (VNumber 1))
+            , test "a comment with no trailing newline at the very end of the file is ignored" <|
+                \_ -> I.run noNatives "return 1 # no newline after this" |> Expect.equal (Ok (VNumber 1))
+            , test "blank lines and comments can interleave freely between statements" <|
+                \_ ->
+                    I.run noNatives
+                        "let x = 1\n\n# a comment after a blank line\n\n# another comment\nreturn x"
+                        |> Expect.equal (Ok (VNumber 1))
+            , test "'#' inside a string literal is ordinary text, not a comment" <|
+                \_ -> I.runExpr noNatives "\"a # b\"" |> Expect.equal (Ok (VString "a # b"))
+            , test "floor division (//) still works, untouched by # comment support" <|
+                \_ -> I.runExpr noNatives "7 // 2 # comment" |> Expect.equal (Ok (VNumber 3))
+            ]
         , describe "runExpr: arithmetic" <|
             List.map (testValue (I.runExpr noNatives))
                 [ ( "1 + 2", Just (VNumber 3) )

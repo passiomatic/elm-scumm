@@ -1,29 +1,29 @@
 {
-  "ambient_light": "{0.631373,0.537255,0.576471,1}",
+  "ambientLight": "{0.631373,0.537255,0.576471,1}",
   "background": "background",
   "name": "Bank",
-  "room_scale": 4,
+  "roomScale": 4,
   "sheet": "Bank",
   "layers": [
     {
       "name": "near_foreground",
       "parallax": 1.35,
-      "zsort": -2
+      "zOrder": -2
     },
     {
       "name": "foreground",
       "parallax": 1.2,
-      "zsort": -1
+      "zOrder": -1
     },
     {
       "name": "sky",
       "parallax": 0.25,
-      "zsort": 2
+      "zOrder": 2
     },
     {
       "name": "hills",
       "parallax": 0.75,
-      "zsort": 1
+      "zOrder": 1
     }
   ],
   "lights": [
@@ -141,9 +141,9 @@
   "objects": [
     {
       "name": "wallClock",
-      "usedir": "DIR_BACK",
-      "usedir2": "DIR_BACK",
-      "zsort": 142,
+      "usedir": "Back",
+      "usedir2": "Back",
+      "zOrder": 142,
       "animations": [
         {
           "name": "closed",
@@ -187,9 +187,9 @@
     },
     {
       "name": "flyerHolder",
-      "usedir": "DIR_BACK",
-      "usedir2": "DIR_BACK",
-      "zsort": 118,
+      "usedir": "Back",
+      "usedir2": "Back",
+      "zOrder": 118,
       "animations": [
         {
           "name": "full",
@@ -227,9 +227,9 @@
     },
     {
       "name": "bankPainting",
-      "usedir": "DIR_BACK",
-      "usedir2": "DIR_BACK",
-      "zsort": 49,
+      "usedir": "Back",
+      "usedir2": "Back",
+      "zOrder": 49,
       "hotspot": [
         [
           -7,
@@ -256,7 +256,7 @@
     {
       "name": "bankRope",
       "prop": 1,
-      "zsort": 62,
+      "zOrder": 62,
       "animations": [
         {
           "name": "default",
@@ -272,9 +272,9 @@
     },
     {
       "name": "frontDoor",
-      "usedir": "DIR_LEFT",
-      "usedir2": "DIR_LEFT",
-      "zsort": 168,
+      "usedir": "Left",
+      "usedir2": "Left",
+      "zOrder": 168,
       "animations": [
         {
           "name": "closed",
@@ -318,9 +318,9 @@
     },
     {
       "name": "bankSign",
-      "usedir": "DIR_BACK",
-      "usedir2": "DIR_BACK",
-      "zsort": 88,
+      "usedir": "Back",
+      "usedir2": "Back",
+      "zOrder": 88,
       "hotspot": [
         [
           -25,
@@ -346,8 +346,8 @@
     },
     {
       "name": "bankKeySlot",
-      "usedir": "DIR_BACK",
-      "zsort": 99,
+      "usedir": "Back",
+      "zOrder": 99,
       "hotspot": [
         [
           -8,
@@ -369,8 +369,8 @@
     },
     {
       "name": "clockGears",
-      "usedir": "DIR_BACK",
-      "zsort": 136,
+      "usedir": "Back",
+      "zOrder": 136,
       "hotspot": [
         [
           -7,
@@ -393,7 +393,7 @@
     {
       "name": "bankTeller",
       "prop": 1,
-      "zsort": 77,
+      "zOrder": 77,
       "animations": [
         {
           "name": "default",
@@ -410,7 +410,7 @@
     {
       "name": "bankBankVaultDoor",
       "prop": 1,
-      "zsort": 95,
+      "zOrder": 95,
       "pos": [
         359,
         151
@@ -419,8 +419,8 @@
     {
       "name": "triggerTest",
       "trigger": 1,
-      "usedir": "DIR_FRONT",
-      "zsort": 90,
+      "usedir": "Front",
+      "zOrder": 90,
       "hotspot": [
         [
           127,
@@ -443,7 +443,7 @@
     {
       "name": "bankTellerSpot",
       "spot": 1,
-      "usedir": "DIR_FRONT",
+      "usedir": "Front",
       "pos": [
         306,
         84
@@ -452,7 +452,7 @@
     {
       "name": "bankManagerSpot",
       "spot": 1,
-      "usedir": "DIR_LEFT",
+      "usedir": "Left",
       "pos": [
         541,
         63
@@ -460,8 +460,8 @@
     },
     {
       "name": "bankKey",
-      "usedir": "DIR_BACK",
-      "zsort": 82,
+      "usedir": "Back",
+      "zOrder": 82,
       "animations": [
         {
           "name": "state0",
@@ -492,7 +492,7 @@
     {
       "name": "bankDesk",
       "prop": 1,
-      "zsort": 66,
+      "zOrder": 66,
       "animations": [
         {
           "name": "default",
@@ -508,8 +508,8 @@
     },
     {
       "name": "phone",
-      "usedir": "DIR_BACK",
-      "zsort": 66,
+      "usedir": "Back",
+      "zOrder": 66,
       "animations": [
         {
           "name": "default",
@@ -546,7 +546,7 @@
     {
       "name": "guestChair",
       "prop": 1,
-      "zsort": 59,
+      "zOrder": 59,
       "animations": [
         {
           "name": "here",
@@ -567,7 +567,7 @@
     {
       "name": "bankManagerChair",
       "prop": 1,
-      "zsort": 66,
+      "zOrder": 66,
       "animations": [
         {
           "name": "default",
@@ -583,8 +583,8 @@
     },
     {
       "name": "bankKeyHolder",
-      "usedir": "DIR_BACK",
-      "zsort": 85,
+      "usedir": "Back",
+      "zOrder": 85,
       "hotspot": [
         [
           -28,
@@ -607,7 +607,7 @@
     {
       "name": "banktellerPanSpot",
       "spot": 1,
-      "usedir": "DIR_FRONT",
+      "usedir": "Front",
       "pos": [
         418,
         59
@@ -616,7 +616,7 @@
     {
       "name": "bankTellerTalkSpot",
       "spot": 1,
-      "usedir": "DIR_BACK",
+      "usedir": "Back",
       "pos": [
         296,
         73
@@ -625,7 +625,7 @@
     {
       "name": "bankTellerSpot2",
       "spot": 1,
-      "usedir": "DIR_FRONT",
+      "usedir": "Front",
       "pos": [
         366,
         82
@@ -634,7 +634,7 @@
     {
       "name": "bankTelephoneManagerUseSpot",
       "spot": 1,
-      "usedir": "DIR_RIGHT",
+      "usedir": "Right",
       "pos": [
         553,
         54
@@ -643,7 +643,7 @@
     {
       "name": "bankmanagerGiveSpot",
       "spot": 1,
-      "usedir": "DIR_RIGHT",
+      "usedir": "Right",
       "pos": [
         480,
         60
@@ -652,7 +652,7 @@
     {
       "name": "bankDeskClipping",
       "prop": 1,
-      "zsort": 44,
+      "zOrder": 44,
       "pos": [
         530,
         73
@@ -660,8 +660,8 @@
     },
     {
       "name": "bankAnimalFigurine",
-      "usedir": "DIR_RIGHT",
-      "zsort": 53,
+      "usedir": "Right",
+      "zOrder": 53,
       "animations": [
         {
           "name": "state0",
@@ -692,7 +692,7 @@
     {
       "name": "jumpSpot",
       "spot": 1,
-      "usedir": "DIR_FRONT",
+      "usedir": "Front",
       "pos": [
         327,
         52
@@ -700,8 +700,8 @@
     },
     {
       "name": "strangeDevice",
-      "usedir": "DIR_BACK",
-      "zsort": 59,
+      "usedir": "Back",
+      "zOrder": 59,
       "animations": [
         {
           "name": "here",
@@ -736,7 +736,7 @@
     {
       "name": "leatherChair",
       "prop": 1,
-      "zsort": 64,
+      "zOrder": 64,
       "animations": [
         {
           "name": "here",
@@ -757,7 +757,7 @@
     {
       "name": "PeterSpot",
       "spot": 1,
-      "usedir": "DIR_LEFT",
+      "usedir": "Left",
       "pos": [
         454,
         61
@@ -766,7 +766,7 @@
     {
       "name": "ChuckieSpot",
       "spot": 1,
-      "usedir": "DIR_FRONT",
+      "usedir": "Front",
       "pos": [
         394,
         72
@@ -775,7 +775,7 @@
     {
       "name": "PeterTalkSpot",
       "spot": 1,
-      "usedir": "DIR_RIGHT",
+      "usedir": "Right",
       "pos": [
         401,
         60
@@ -784,7 +784,7 @@
     {
       "name": "ChuckieTalkSpot",
       "spot": 1,
-      "usedir": "DIR_BACK",
+      "usedir": "Back",
       "pos": [
         386,
         59
@@ -793,7 +793,7 @@
     {
       "name": "bankTellerPhotoSpot",
       "spot": 1,
-      "usedir": "DIR_BACK",
+      "usedir": "Back",
       "pos": [
         303,
         55
@@ -801,9 +801,9 @@
     },
     {
       "name": "trashcan",
-      "usedir": "DIR_BACK",
-      "usedir2": "DIR_BACK",
-      "zsort": 91,
+      "usedir": "Back",
+      "usedir2": "Back",
+      "zOrder": 91,
       "animations": [
         {
           "name": "gone",
@@ -848,7 +848,7 @@
     {
       "name": "trashcanFire",
       "prop": 1,
-      "zsort": 91,
+      "zOrder": 91,
       "animations": [
         {
           "name": "gone",
@@ -874,7 +874,7 @@
       "layer": 2,
       "name": "star1",
       "prop": 1,
-      "zsort": 108,
+      "zOrder": 108,
       "animations": [
         {
           "layer": 2,
@@ -893,7 +893,7 @@
       "layer": 2,
       "name": "star2",
       "prop": 1,
-      "zsort": 119,
+      "zOrder": 119,
       "animations": [
         {
           "layer": 2,
@@ -912,7 +912,7 @@
       "layer": 2,
       "name": "starB1",
       "prop": 1,
-      "zsort": 119,
+      "zOrder": 119,
       "animations": [
         {
           "layer": 2,
@@ -930,7 +930,7 @@
     {
       "name": "light1",
       "spot": 1,
-      "usedir": "DIR_FRONT",
+      "usedir": "Front",
       "pos": [
         64,
         113
@@ -939,7 +939,7 @@
     {
       "name": "light2",
       "spot": 1,
-      "usedir": "DIR_FRONT",
+      "usedir": "Front",
       "pos": [
         305,
         133
@@ -948,7 +948,7 @@
     {
       "name": "light3",
       "spot": 1,
-      "usedir": "DIR_FRONT",
+      "usedir": "Front",
       "pos": [
         449,
         127
@@ -957,7 +957,7 @@
     {
       "name": "light4",
       "spot": 1,
-      "usedir": "DIR_FRONT",
+      "usedir": "Front",
       "pos": [
         574,
         127
@@ -966,14 +966,14 @@
     {
       "name": "firelight",
       "spot": 1,
-      "usedir": "DIR_FRONT",
+      "usedir": "Front",
       "pos": [
         417,
         92
       ]
     }
   ],
-  "room_bounds": [
+  "roomBounds": [
     [
       0,
       0
@@ -983,7 +983,7 @@
       180
     ]
   ],
-  "room_size": [
+  "roomSize": [
     624,
     180
   ],

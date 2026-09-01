@@ -112,7 +112,15 @@ suite =
                 , ( "nil == nil", Just (VBool True) )
                 , ( "1 < 2", Just (VBool True) )
                 , ( "2 <= 2", Just (VBool True) )
-                , ( "\"a\" < \"b\"", Nothing )
+                , ( "\"a\" < \"b\"", Just (VBool True) )
+                , ( "\"b\" < \"a\"", Just (VBool False) )
+                , ( "\"a\" <= \"a\"", Just (VBool True) )
+                , ( "\"b\" > \"a\"", Just (VBool True) )
+                , ( "\"a\" >= \"a\"", Just (VBool True) )
+                , ( "\"ab\" < \"b\"", Just (VBool True) )
+                , ( "true < false", Nothing )
+                , ( "nil < nil", Nothing )
+                , ( "1 < \"1\"", Nothing )
                 ]
         , describe "runExpr: logical operators short-circuit" <|
             List.map (testValue (I.runExpr noNatives))
@@ -628,6 +636,22 @@ return counter_a()"""
                 \_ ->
                     I.run noNatives "x = 1"
                         |> Expect.equal (Err (RuntimeError (UndefinedName "x")))
+            , test "ordering two booleans is a hard error — no invented Bool ordering" <|
+                \_ ->
+                    I.runExpr noNatives "true < false"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number or String", got = VBool True })))
+            , test "ordering two nils is a hard error — no invented Nil ordering" <|
+                \_ ->
+                    I.runExpr noNatives "nil < nil"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number or String", got = VNil })))
+            , test "ordering a Number against a String is a hard error, no coercion either way" <|
+                \_ ->
+                    I.runExpr noNatives "1 < \"1\""
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "1" })))
+            , test "ordering a String against a Number reports String as the type the left side actually is" <|
+                \_ ->
+                    I.runExpr noNatives "\"1\" < 1"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
             , test "for over a non-array" <|
                 \_ ->
                     I.run noNatives "for let x in { a = 1 }:\nend"

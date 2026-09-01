@@ -992,16 +992,16 @@ evalBinary op left right =
             Ok (VBool (not (valuesEqual left right)))
 
         Gt ->
-            numberCompare (>) left right
+            orderedCompare (>) (>) left right
 
         Lt ->
-            numberCompare (<) left right
+            orderedCompare (<) (<) left right
 
         GtEq ->
-            numberCompare (>=) left right
+            orderedCompare (>=) (>=) left right
 
         LtEq ->
-            numberCompare (<=) left right
+            orderedCompare (<=) (<=) left right
 
         And ->
             boolOp (&&) left right
@@ -1049,17 +1049,47 @@ checkedDivide operator f left right =
             Err (TypeError { expected = "Number", got = left })
 
 
-numberCompare : (Float -> Float -> Bool) -> Value -> Value -> Result RuntimeError Value
-numberCompare f left right =
+{-| `>`/`<`/`>=`/`<=` on two `Number`s or two `String`s. `numCmp`/`strCmp`
+here are Elm's own `(>)`/`(<)`/`(>=)`/`(<=)`, passed in twice (once
+instantiated at `Float`, once at `String`) rather than anything hand-written
+— Elm's `String` already has a real, built-in lexicographic order (the same
+one `List.sort`/`compare` rely on elsewhere in `elm/core`), so ordering two
+`VString`s needs nothing beyond calling it directly on the two extracted
+Elm `String`s, exactly the same pattern `( VNumber a, VNumber b )` below
+already uses for `Float`. Deliberately *not* named `numberCompare` anymore
+now that it covers two types.
+
+Ordering is defined for exactly these two — see "Comparison operators" in
+the language reference for why `Bool`/`Nil`/every cross-type pairing
+(`Number` vs `String` included) stays a hard `TypeError` rather than being
+given invented semantics: checked against Python, Lua, and Squirrel, only
+string ordering is universal and deterministic (Lua's is locale-dependent,
+Squirrel's `Bool`/`Nil` support turned out to be an accidental byproduct of
+an unrelated internal fallback, not a designed feature either language
+actually committed to on purpose).
+-}
+orderedCompare :
+    (Float -> Float -> Bool)
+    -> (String -> String -> Bool)
+    -> Value
+    -> Value
+    -> Result RuntimeError Value
+orderedCompare numCmp strCmp left right =
     case ( left, right ) of
         ( VNumber a, VNumber b ) ->
-            Ok (VBool (f a b))
+            Ok (VBool (numCmp a b))
 
         ( VNumber _, _ ) ->
             Err (TypeError { expected = "Number", got = right })
 
+        ( VString a, VString b ) ->
+            Ok (VBool (strCmp a b))
+
+        ( VString _, _ ) ->
+            Err (TypeError { expected = "String", got = right })
+
         _ ->
-            Err (TypeError { expected = "Number", got = left })
+            Err (TypeError { expected = "Number or String", got = left })
 
 
 stringOp : (String -> String -> String) -> Value -> Value -> Result RuntimeError Value

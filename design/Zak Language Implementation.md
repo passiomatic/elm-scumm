@@ -289,7 +289,9 @@ end
 <=  equal or lower than
 ```
 
-`==` and `/=` work across every value type. The ordering operators (`>`, `<`, `>=`, `<=`) are defined for numbers only.
+`==` and `/=` work across every value type. The ordering operators (`>`, `<`, `>=`, `<=`) are defined for `Number`s and `String`s — comparing two `String`s orders them lexicographically by Unicode code point, the same order Elm's own `String`/`compare` already gives every `String` value, reused directly rather than hand-written. Ordering a `Number` against a `String` is a hard `TypeError`, same as any other type mismatch — there's no coercion in either direction, matching how `++` already refuses to coerce a `Number` into a `String` for concatenation. `Bool` and `Nil` have no ordering at all, in either direction, even against a value of their own type (`true < false`, `nil < nil` are both errors) — `==`/`/=` are the only comparisons they support.
+
+This split was checked against Python, Lua, and Squirrel rather than picked from habit: string ordering is the one case all three actually define, though not identically (Lua's is locale-dependent — the same script's `<` could disagree with itself across two machines with different locale settings, which is a bad property for a shipped game; Python's and Squirrel's are both deterministic, matching the code-point order Zak inherits from Elm here). `Bool`/`Nil` ordering, where a language allows it at all, turned out to be an accidental side effect of something else, not a deliberate feature: Python's `bool` orders only because it's secretly an `int` subclass, and Squirrel's `Bool`/`Nil` "support" comes from an internal pointer-comparison fallback and a null-sorts-first rule neither of which reads as an intentionally designed comparison — Lua, by contrast, just errors on both, the same choice Zak makes here.
 
 Equality is deliberately spelled `==`, distinct from the `=` used in assignment, so the two can never be confused for one another. 
 
@@ -305,6 +307,10 @@ if Taylor.food == 0:
 end
 
 if Taylor.health /= 100:
+    ...
+end
+
+if Taylor.name < "M":
     ...
 end
 ```
@@ -597,3 +603,4 @@ To sanity-check the language against something real rather than hypothetical, `d
 
 * No `Math.random`-equivalent exists yet; the port treated `random(min, max)` as a pretend game-provided function, though it might belong in `Math` instead.
 * Dinky allows a bare `function name() { }` declaration directly inside a table literal (used for `stateChange`), alongside `field = function(){}`. Zak only has the latter (a function literal is always an expression assigned to a field) — no capability lost, `state_change = function(self): ... end` covers it identically.
+* It would be good to have a `in` operator which works on `Array` and `Record` types and de-sugar to `*.member?`

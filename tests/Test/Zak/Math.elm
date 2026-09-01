@@ -137,7 +137,7 @@ suite =
             , test "abs given the wrong argument type fails with the exact TypeError from its own `<` check — nobody wrote this check by hand" <|
                 \_ ->
                     run "return Math.abs(\"hi\")"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "hi" })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 0 })))
             , test "abs given the wrong number of arguments fails with the exact WrongArgCount from ordinary function-call semantics" <|
                 \_ ->
                     run "return Math.abs(1, 2)"

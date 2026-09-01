@@ -252,16 +252,19 @@ initialState natives =
 Per `design/Zak Built-in Functions.md`'s "Array"/"Record" sections:
 `Array` is a small, evidence-backed set sourced from Elm's own real
 `Array` module (not Squirrel's larger, duplicate-name-heavy one, and not
-Elm's `List`) — `length`, `empty?`, `get`, `set`, `push`, `member?`,
-`map`, `indexed_map`, `filter`, `foldl`, `foldr`. Every function that
-mutates (`set`, `push`) always mutates — no separate copy-returning
-sibling, no `!` suffix (see "Arrays" and "Identifiers and reserved words"
-in the language reference for the full rule and its Ruby precedent).
-`Array.remove`/`remove_value` was considered and deliberately deferred:
-real precedent disagrees on whether it should remove one matching value
-(Squirrel/Dinky's `arrayfindremove`) or every matching value (Ruby's
-`delete`). `Record` covers only what dot syntax structurally can't: a
-field name that's a runtime value rather than a literal identifier.
+Elm's `List`) — `length`, `empty?`, `get`, `get_default`, `set`, `push`,
+`member?`, `map`, `indexed_map`, `filter`, `foldl`, `foldr`. Every
+function that mutates (`set`, `push`) always mutates — no separate
+copy-returning sibling, no `!` suffix (see "Arrays" and "Identifiers and
+reserved words" in the language reference for the full rule and its Ruby
+precedent). `Array.remove`/`remove_value` was considered and deliberately
+deferred: real precedent disagrees on whether it should remove one
+matching value (Squirrel/Dinky's `arrayfindremove`) or every matching
+value (Ruby's `delete`). `Record` covers what dot syntax structurally
+can't (a field name that's a runtime value rather than a literal
+identifier, `get`/`set`) plus a way to test/soften the hard error a
+missing field raises (`member?`/`get_default`) — kept in lockstep with
+`Array`'s own `member?`/`get_default` rather than only fixing one side.
 -}
 builtinNatives : Dict String NativeValue
 builtinNatives =
@@ -272,6 +275,7 @@ builtinNatives =
                     [ ( "length", NativeFunction arrayLength )
                     , ( "empty?", NativeFunction arrayEmpty )
                     , ( "get", NativeFunction arrayGet )
+                    , ( "get_default", NativeFunction arrayGetDefault )
                     , ( "set", NativeFunction arraySet )
                     , ( "push", NativeFunction arrayPush )
                     , ( "pop", NativeFunction arrayPop )
@@ -289,7 +293,9 @@ builtinNatives =
           , NativeNamespace
                 (Dict.fromList
                     [ ( "get", NativeFunction recordGet )
+                    , ( "get_default", NativeFunction recordGetDefault )
                     , ( "set", NativeFunction recordSet )
+                    , ( "member?", NativeFunction recordMember )
                     ]
                 )
           )
@@ -1249,6 +1255,37 @@ arrayGet state args =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
+{-| `Array.get_default(index, default, array)` — like `Array.get`, but
+returns `default` instead of raising `IndexOutOfBounds` when `index` is
+out of range. Only the bounds check is softened: a non-integer `index`
+(`wholeNumberIndex`) or a non-`Array` `array` is still a hard error, the
+same split `Record.get_default` draws between a missing *field* (softened)
+and a wrong-typed target (still an error). The `Array` counterpart to
+`Record.get_default`, kept symmetric per `design/Zak Built-in
+Functions.md`'s own Array/Record parity rule.
+-}
+arrayGetDefault : State -> List Value -> Result RuntimeError ( Value, State )
+arrayGetDefault state args =
+    case args of
+        [ VNumber indexFloat, default, VArray id ] ->
+            wholeNumberIndex indexFloat
+                |> Result.map
+                    (\index ->
+                        ( Array.get index (arrayContents state id) |> Maybe.withDefault default
+                        , state
+                        )
+                    )
+
+        [ VNumber _, _, other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        [ other, _, _ ] ->
+            Err (TypeError { expected = "Number", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
 {-| `Array.set(index, value, array)` — a callable spelling of `array[index]
 = value`, delegating to the same `setArrayIndex` that backs it.
 -}
@@ -1592,3 +1629,65 @@ recordSet state args =
 
         _ ->
             Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `Record.get_default(name, default, record)` — like `Record.get`, but
+returns `default` instead of raising `UndefinedField` when `name` isn't
+present on `record`. The callable equivalent of Squirrel's `?.`/`??`
+combined (see "No null-safe/optional field access" in `design/Zak
+Language Implementation.md`), reached via a built-in function rather than
+new operator syntax, per Zak's own design goal of preferring the former.
+Still raises `NotARecord` if `record` isn't a `VRecord` at all — only a
+missing *field* gets the default, not a wrong-typed target.
+-}
+recordGetDefault : State -> List Value -> Result RuntimeError ( Value, State )
+recordGetDefault state args =
+    case args of
+        [ VString name, default, VRecord id ] ->
+            let
+                value =
+                    Dict.get id state.heap
+                        |> Maybe.andThen (Dict.get name)
+                        |> Maybe.withDefault default
+            in
+            Ok ( value, state )
+
+        [ VString name, _, other ] ->
+            Err (NotARecord other name)
+
+        [ other, _, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `Record.member?(name, record)` — true if `record` has a field named
+`name`, without ever raising `UndefinedField` the way `.name`/`Record.get`
+would for a missing one. The only way a script can test for a field's
+presence at all, since Zak has no exception handling to probe for that
+error indirectly. Reuses `member?` across `Array`/`Record` deliberately —
+it checks a different thing on each side (element *contents* for
+`Array.member?`, field *name* existence here), the same way Python's own
+`in` checks values on a list but keys on a dict.
+-}
+recordMember : State -> List Value -> Result RuntimeError ( Value, State )
+recordMember state args =
+    case args of
+        [ VString name, VRecord id ] ->
+            let
+                hasField =
+                    Dict.get id state.heap
+                        |> Maybe.map (Dict.member name)
+                        |> Maybe.withDefault False
+            in
+            Ok ( VBool hasField, state )
+
+        [ VString name, other ] ->
+            Err (NotARecord other name)
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })

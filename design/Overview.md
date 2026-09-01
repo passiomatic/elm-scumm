@@ -19,6 +19,9 @@ Two major references here:
 Squirrel: 
 http://www.squirrel-lang.org/squirreldoc/reference/index.html
 
+Quirrel - a Squirrel fork
+https://quirrel.io/doc/introduction.html
+
 You may want to accecss te GH repo directly since the HTTPS certificate of the official web site is expired:
 https://github.com/albertodemichelis/squirrel
 

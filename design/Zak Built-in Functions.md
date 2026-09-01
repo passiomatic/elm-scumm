@@ -38,10 +38,11 @@ Every function below follows one rule for whether it mutates (see "Arrays" in th
 | `Array.length(array)` | Number of elements in `array`. | read-only |
 | `Array.empty?(array)` | True if `array` has no elements. | read-only |
 | `Array.get(index, array)` | Element at `index` (0-based). | read-only |
+| `Array.get_default(index, default, array)` | Like `Array.get`, but `default` instead of erroring if `index` is out of range. A non-integer `index`, or a non-`Array` `array`, is still a hard error — only an out-of-range index is softened. | read-only |
 | `Array.set(index, value, array)` | Sets `index` to `value`. | mutates `array`; returns `array` |
 | `Array.push(value, array)` | Appends `value` to the end of `array`. | mutates `array`, growing it by one; returns `array` |
 | `Array.pop(array)` | Removes and returns the last element of `array`. An empty `array` is currently an error, not `nil` — an open point, not a settled decision (see the language reference's "Arrays" section). | mutates `array`, shrinking it by one; returns **the removed value**, not `array` |
-| `Array.member?(value, array)` | True if `value` is present anywhere in `array`. | read-only |
+| `Array.member?(value, array)` | True if `value` is present anywhere in `array`. Note this checks *element contents*, not an index — the `Record` counterpart, `Record.member?(name, record)`, checks a field *name* instead, the same way Python's `in` checks values on a list but keys on a dict. | read-only |
 | `Array.map(fn, array)` | A new array with `fn(element)` in place of every element. | pure; returns a new array, same length |
 | `Array.indexed_map(fn, array)` | Like `map`, but `fn` also receives each element's index: `fn(index, element)`. | pure; returns a new array, same length |
 | `Array.filter(predicate, array)` | A new array holding only the elements where `predicate(element)` is `true`. | pure; returns a new array |
@@ -56,6 +57,8 @@ let a = [1, 2, 3]
 Array.length(a)              -- 3
 Array.empty?(a)               -- false
 Array.get(1, a)               -- 2
+Array.get_default(1, 0, a)   -- 2
+Array.get_default(9, 0, a)   -- 0 (index 9 is out of range, so the default)
 Array.member?(2, a)          -- true
 
 Array.set(0, 99, a)           -- a is now [99, 2, 3]
@@ -75,10 +78,14 @@ Array.range(6, 3)            -- []
 
 Dot syntax (`record.field`, `record.field = value`) already covers reading and writing a field — see "Records" in the language reference. `Record.get`/`Record.set` exist only for the one thing dot syntax structurally can't do: a field name that's a runtime value rather than a literal identifier, e.g. `Record.get(field_name_variable, actor)`. Behavior-wise they're not a different pair of rules, just a callable spelling of the same two operations: `Record.get` errors if the field doesn't exist, same as reading `record.field` does; `Record.set` always mutates in place, creating the field if it's missing, same as assigning `record.field = value` does — the same targeted-edit-mutates rule `Array.set`/`Array.push` follow.
 
+`member?`/`get_default` exist for the opposite reason — not a computed field name, but a way to avoid the hard error a missing field otherwise raises (see "No null-safe/optional field access" in `design/Zak Language Implementation.md`). Zak has no exception handling, so `Record.get`/dot access erroring on a missing field is otherwise impossible to probe for or recover from at all. Kept in lockstep with `Array`'s own `member?`/`get_default` rather than only fixing this on one side — see `Array`'s own note above for why `member?` means something slightly different per container (values for `Array`, field names for `Record`) without it being an inconsistency.
+
 | Function | Description | Mutation / return |
 |---|---|---|
 | `Record.get(name, record)` | Value of the field named `name` (a `String`) on `record`. | read-only |
+| `Record.get_default(name, default, record)` | Like `Record.get`, but `default` instead of erroring if `name` isn't present. A non-`Record` `record` is still a hard error — only a missing field is softened. | read-only |
 | `Record.set(name, value, record)` | Sets the field named `name` to `value`, creating it if it doesn't already exist. | mutates `record`; returns `record` |
+| `Record.member?(name, record)` | True if `record` has a field named `name`. The only way to test for a field's presence without risking the error `get`/dot access would raise for a missing one. | read-only |
 
 ## Global functions
 
@@ -133,7 +140,10 @@ Unlike `print`, `String.from` needs no `Debug.*` stand-in and no side-effect cha
 
 ```
 let r = { x = 1 }
-Record.get("x", r)         -- 1
-Record.set("x", 99, r)     -- r is now { x = 99 }
-Record.set("y", 2, r)      -- r is now { x = 99, y = 2 }
+Record.get("x", r)              -- 1
+Record.set("x", 99, r)          -- r is now { x = 99 }
+Record.set("y", 2, r)           -- r is now { x = 99, y = 2 }
+Record.member?("y", r)          -- true
+Record.member?("z", r)          -- false
+Record.get_default("z", 0, r)   -- 0 (no "z" field, so the default)
 ```

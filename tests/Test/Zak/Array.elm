@@ -22,7 +22,7 @@ runExpr =
 
 suite : Test
 suite =
-    describe "Zak.Array (length, empty?, get, set, push, member?, map, indexed_map, filter, foldl, foldr)"
+    describe "Zak.Array (length, empty?, get, get_default, set, push, member?, map, indexed_map, filter, foldl, foldr)"
         [ describe "length" <|
             [ test "of an empty array" <|
                 \_ -> runExpr "Array.length([])" |> Expect.equal (Ok (VNumber 0))
@@ -81,6 +81,32 @@ suite =
             , test "a fractional index is a hard error, not silently rounded" <|
                 \_ ->
                     runExpr "Array.get(2.5, [10, 20, 30])"
+                        |> Expect.equal (Err (RuntimeError (NotAnInteger { index = 2.5 })))
+            ]
+        , describe "get_default (like get, but an out-of-range index returns the default instead of erroring)" <|
+            [ test "in-range index, ignoring the default" <|
+                \_ -> runExpr "Array.get_default(1, 0, [10, 20, 30])" |> Expect.equal (Ok (VNumber 20))
+            , test "negative index returns the default instead of erroring" <|
+                \_ -> runExpr "Array.get_default(-1, 0, [10, 20, 30])" |> Expect.equal (Ok (VNumber 0))
+            , test "index == length returns the default instead of erroring" <|
+                \_ -> runExpr "Array.get_default(3, 0, [10, 20, 30])" |> Expect.equal (Ok (VNumber 0))
+            , test "default can be any type, independent of the array's own element type" <|
+                \_ -> runExpr "Array.get_default(9, \"none\", [10, 20, 30])" |> Expect.equal (Ok (VString "none"))
+            , test "wrong first argument type" <|
+                \_ ->
+                    runExpr "Array.get_default(\"x\", 0, [1])"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
+            , test "wrong third argument type" <|
+                \_ ->
+                    runExpr "Array.get_default(0, 99, 1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
+            , test "wrong argument count" <|
+                \_ ->
+                    runExpr "Array.get_default(0, 99)"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
+            , test "a fractional index is still a hard error — only an out-of-range index is softened" <|
+                \_ ->
+                    runExpr "Array.get_default(2.5, 0, [10, 20, 30])"
                         |> Expect.equal (Err (RuntimeError (NotAnInteger { index = 2.5 })))
             ]
         , describe "set (mutating, in place — no pure sibling, no ! suffix)" <|

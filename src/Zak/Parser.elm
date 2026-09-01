@@ -473,7 +473,9 @@ postfixExprHelp target =
             |> P.andThen postfixExprHelp
         , P.succeed (Index target)
             |. L.symbol "["
+            |. L.blankSpace
             |= P.lazy (\_ -> expr)
+            |. L.blankSpace
             |. L.symbol "]"
             |> P.andThen postfixExprHelp
         , P.succeed (Call target)
@@ -496,7 +498,9 @@ primaryExpr =
         , P.map Name L.identifier
         , P.succeed identity
             |. L.symbol "("
+            |. L.blankSpace
             |= P.lazy (\_ -> expr)
+            |. L.blankSpace
             |. L.symbol ")"
         ]
 
@@ -546,24 +550,48 @@ comma allowed after the last one — used for array elements, record fields,
 call arguments, and function parameters alike, so all four agree on this.
 (This resolves a point the EBNF appendix in `design/Zak Language
 Reference.md` had left open, favoring consistency across all four.)
+
+Tolerant of blank lines/comments (via `L.blankSpace`) around every gap —
+before the first item, around each comma, and after the last item — so a
+multi-line literal like
+
+    define_actor("Taylor", {
+        health = 100,
+        talk_to = function(self): ... end,
+    })
+
+parses. This is deliberately *not* what `L.spaces` (plain horizontal
+whitespace, stops dead at a newline — see `Zak.Lexer`'s own doc) already
+gives every other lexeme for free: a newline is still the significant
+statement separator everywhere outside a `(`/`[`/`{` — only inside one,
+where there's no such ambiguity (we're unambiguously still mid-expression
+until the matching close), is a bare newline just more insignificant
+whitespace, the same way it already is at a block's own leading/trailing
+edge (`block` above).
 -}
 commaSeparated : Parser a -> Parser (List a)
 commaSeparated item =
-    P.oneOf
-        [ item |> P.andThen (\first -> P.loop [ first ] (commaSeparatedHelp item))
-        , P.succeed []
-        ]
+    P.succeed identity
+        |. L.blankSpace
+        |= P.oneOf
+            [ item |> P.andThen (\first -> P.loop [ first ] (commaSeparatedHelp item))
+            , P.succeed []
+            ]
+        |. L.blankSpace
 
 
 commaSeparatedHelp : Parser a -> List a -> Parser (P.Step (List a) (List a))
 commaSeparatedHelp item revItems =
-    P.oneOf
-        [ P.backtrackable
-            (P.succeed identity
-                |. L.symbol ","
-                |= item
-            )
-            |> P.map (\x -> P.Loop (x :: revItems))
-        , P.succeed (P.Done (List.reverse revItems))
-            |. P.oneOf [ L.symbol ",", P.succeed () ]
-        ]
+    P.succeed identity
+        |. L.blankSpace
+        |= P.oneOf
+            [ P.backtrackable
+                (P.succeed identity
+                    |. L.symbol ","
+                    |. L.blankSpace
+                    |= item
+                )
+                |> P.map (\x -> P.Loop (x :: revItems))
+            , P.succeed (P.Done (List.reverse revItems))
+                |. P.oneOf [ L.symbol ",", P.succeed () ]
+            ]

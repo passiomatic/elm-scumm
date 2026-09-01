@@ -338,6 +338,21 @@ A block is a sequence of statements, each on its own line — there is no semico
 
 A block can be empty, e.g. `if some_condition: end` with nothing between `:` and `end` is valid.
 
+### Newlines inside brackets
+
+A newline is the significant statement separator *between* statements, but not inside an unclosed `(`, `[`, or `{` — there, it's just more insignificant whitespace, since there's no ambiguity about what's being parsed (still mid-expression, until the matching close). This lets an array/record literal, a call's arguments, or a function's parameters span multiple lines:
+
+```
+let taylor = define_actor("Taylor", {
+    health = 100,
+    talk_to = function(self):
+        return self.health
+    end,
+})
+```
+
+Found missing (not just an unwritten rule — the parser genuinely rejected this) while porting `design/Bank.dinky` to `design/Bank.zak`: every multi-field object/room definition in that file assumes exactly this style, and none of it parsed until this was added. Scoped narrowly to brackets specifically — it doesn't change what a newline means anywhere else, so `if`/`while`/function bodies (which use `:`/`end`, not brackets) are unaffected.
+
 ### if
 
 ```
@@ -579,7 +594,7 @@ parameters        ::= identifier { "," identifier }
 
 ## Validating against a real Dinky file
 
-To sanity-check the language against something real rather than hypothetical, `design/Bank.dinky` (a real room script from DeloresDev) was ported by hand to `design/Bank.zak`, translating construct-for-construct rather than simplifying anything away. Four genuine language gaps came out of it, plus confirmation that several already-settled decisions hold up under a real file, not just isolated examples.
+To sanity-check the language against something real rather than hypothetical, `design/Bank.dinky` (a real room script from DeloresDev) was ported by hand to `design/Bank.zak`, translating construct-for-construct rather than simplifying anything away. Five genuine language gaps came out of it, plus confirmation that several already-settled decisions hold up under a real file, not just isolated examples.
 
 ### Gaps found
 
@@ -590,6 +605,8 @@ To sanity-check the language against something real rather than hypothetical, `d
 **No leading-underscore identifiers.** ~~Dinky's pervasive "private field" convention (`_soundid`, and — per `design/Dinky Findings.md`'s own inventory analysis — `_key`, `_is_inventory`, `_known_verbs` elsewhere in the same codebase) isn't expressible at all: a Zak identifier must *start* with a letter (see "Identifiers and reserved words"). Purely mechanical to work around (rename), but worth having on record since it's a pervasive naming convention in the actual porting target, not a one-off.~~ **Resolved:** identifiers may now start with `_` (see "Identifiers and reserved words"), matching Dinky's own convention directly — `Bank.zak`'s `soundid` field has been renamed back to `_soundid`, and no workaround is needed for this pattern going forward.
 
 **No lazy/deferred-value construct**, matching Dinky's `@expr` sugar. `to_door = @MainStreet.bankDoor` wraps the expression in an implicit zero-argument closure evaluated later, specifically to forward-reference a room that may not be loaded yet. The closest Zak equivalent is an explicit function literal — but that changes the calling *convention*, not just the syntax: whatever reads `to_door` has to know to call it (`front_door.to_door()`) rather than read it as a plain field.
+
+**No multi-line array/record literals, calls, or parameter lists.** Found later than the rest of this list — this file was ported and reviewed by inspection, not actually run through the real parser at the time, and the gap slipped through. Every multi-field `define_object`/`define_room` call in this file spans several lines, one field per line — the only readable way to write one — but the parser rejected all of it: a newline was significant *only* as the statement separator, everywhere, including inside an unclosed `(`/`[`/`{`, where the only thing it could mean is more whitespace. **Resolved:** see "Newlines inside brackets" under "Blocks" above — a newline (and blank lines/comments) inside brackets specifically is now insignificant, the same way it already was at a block's own edges.
 
 ### What held up
 

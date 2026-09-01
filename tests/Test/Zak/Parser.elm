@@ -130,6 +130,41 @@ suite =
                   , Just (FunctionLiteral [ "a", "b" ] [ Return (Just (Binary Add (Name "a") (Name "b"))) ])
                   )
                 ]
+        , describe "expr: array/record literals, call arguments, and grouping tolerate blank lines and comments inside brackets — a newline is only the significant statement separator outside one" <|
+            List.map (testValue P.parseExpr)
+                [ ( "[\n    1,\n    2,\n]", Just (ArrayLiteral [ NumberLiteral 1, NumberLiteral 2 ]) )
+                , ( "{\n    x = 1,\n    y = 2,\n}"
+                  , Just (RecordLiteral [ ( "x", NumberLiteral 1 ), ( "y", NumberLiteral 2 ) ])
+                  )
+                , ( "{\n}", Just (RecordLiteral []) )
+                , ( "walk_to(\n    Taylor,\n    100,\n    200,\n)"
+                  , Just (Call (Name "walk_to") [ Name "Taylor", NumberLiteral 100, NumberLiteral 200 ])
+                  )
+                , ( "a[\n    0\n]", Just (Index (Name "a") (NumberLiteral 0)) )
+                , ( "(\n    1 + 2\n)", Just (Binary Add (NumberLiteral 1) (NumberLiteral 2)) )
+
+                -- blank lines and a comment together, matching how a real
+                -- multi-line define_actor/define_object call is actually
+                -- written in design/Bank.zak
+                , ( """define_actor("Taylor", {
+    # a comment on its own line
+    health = 100,
+
+    talk_to = function(self):
+        return self.health
+    end,
+})"""
+                  , Just
+                        (Call (Name "define_actor")
+                            [ StringLiteral "Taylor"
+                            , RecordLiteral
+                                [ ( "health", NumberLiteral 100 )
+                                , ( "talk_to", FunctionLiteral [ "self" ] [ Return (Just (FieldAccess (Name "self") "health")) ] )
+                                ]
+                            ]
+                        )
+                  )
+                ]
         , describe "statement: let" <|
             List.map (testValue P.parseProgram)
                 [ ( "let x = 1", Just [ Let "x" (NumberLiteral 1) ] )
@@ -146,6 +181,23 @@ suite =
                 -- Zak.Lexer's "identifier" tests) — must flow through the
                 -- parser end to end, not just the raw lexeme
                 , ( "let empty? = true", Just [ Let "empty?" (Name "true") ] )
+
+                -- a multi-line call as a let's value doesn't leak its new
+                -- blank-space tolerance past its own closing bracket — the
+                -- very next line is still an ordinary, separate statement,
+                -- exactly the shape a real Bank.zak-style room/actor
+                -- definition needs (see the "array/record literals..."
+                -- describe block above for the expression-level version
+                -- of this same fix)
+                , ( """let a = define_actor("Taylor", {
+    health = 100,
+})
+let b = 2"""
+                  , Just
+                        [ Let "a" (Call (Name "define_actor") [ StringLiteral "Taylor", RecordLiteral [ ( "health", NumberLiteral 100 ) ] ])
+                        , Let "b" (NumberLiteral 2)
+                        ]
+                  )
 
                 -- the reserved-word check applies to the whole identifier
                 -- including the suffix, so "let?" is not the "let" keyword

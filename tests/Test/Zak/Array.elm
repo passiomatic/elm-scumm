@@ -3,7 +3,8 @@ module Test.Zak.Array exposing (suite)
 import Dict
 import Expect
 import Test exposing (Test, describe, test)
-import Zak.Interpreter as I exposing (Error(..), RuntimeError(..), Value(..))
+import Zak.Interpreter as I exposing (Error(..))
+import Zak.Runtime exposing (RuntimeError(..), Value(..))
 
 
 {-| `Array` is seeded by `Zak.Interpreter` itself now (see that module's

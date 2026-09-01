@@ -16,10 +16,15 @@ all (Squirrel, Python, Ruby, Lua) exposes them as bare globals too —
 JavaScript's namespaced `console.log` is a browser/host API bolted on
 afterward, not something in the language itself, so it's not real
 counter-precedent.
+
+Exposes `natives`, merged in automatically by `Zak.Interpreter` (along
+with `Zak.Math`/`Zak.String`) for `run`/`initialWorld`/`runIncremental` —
+nothing needs to import or merge this by hand. `runExpr` is the one entry
+point that deliberately does *not* include it.
 -}
 
 import Dict exposing (Dict)
-import Zak.Interpreter exposing (NativeValue(..), RuntimeError(..), State, Value(..))
+import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
 
 
 natives : Dict String NativeValue

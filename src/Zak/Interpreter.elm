@@ -1,159 +1,56 @@
 module Zak.Interpreter exposing
-    ( Value(..)
-    , NativeValue(..)
-    , RuntimeError(..)
-    , Error(..)
-    , State
-    , Env
+    ( Error(..)
     , run
     , runExpr
     , initialWorld
     , runIncremental
     )
 
-{-| Evaluates a `Zak.AST` tree produced by `Zak.Parser`. Per
-`design/Zak Language Implementation.md`'s own scope boundary, the only
-unconditional built-ins are `true`/`false`/`nil`, `Array`, and `Record` —
-everything else (`Math`, and any game-specific native like a hypothetical
-`walk_to`/`say_line`) is supplied by the caller as native functions passed
-into `run`, grouped under `NativeValue` so a whole group of related
-natives can be seeded as one namespace record (`Math.cos(1)`) instead of
-flooding the global scope with every individual name.
+{-| Evaluates a `Zak.AST` tree produced by `Zak.Parser`, against the
+runtime value model `Zak.Runtime` defines. Per `design/Zak Language
+Implementation.md`'s own scope boundary, and `design/Zak Built-in
+Functions.md`, there are two tiers of unconditional built-ins, for two
+different reasons:
 
-`Array`/`Record` specifically live here, seeded unconditionally by
-`initialState` (see `builtinNatives` below) rather than being supplied the
-way `Zak.Math` is (merged in one layer up, by `Zak.Stdlib`) — because
-`.field`/`.field = value`/`[index]`/`[index] = value` need to share their
-actual implementation with `Record.get`/`Record.set`/`Array.get`/
-`Array.set` (see `getRecordField`/`setRecordField`/`getArrayIndex`/
-`setArrayIndex` below), and a separate module can't do that: it would need
-this module's `State`/`Value` types to exist at all, so this module
-importing it back would be a circular import. `Math` has no such need —
-nothing about it shares an implementation with any dedicated syntax — so
-it stays out, exactly where `Zak.Stdlib`'s own module doc explains why.
+`Array`/`Record` are unconditional in *every* entry point below, including
+`runExpr` — a real technical necessity, not a preference: `.field`/`.field
+= value`/`[index]`/`[index] = value` need to share their actual
+implementation with `Record.get`/`Record.set`/`Array.get`/`Array.set` (see
+`getRecordField`/`setRecordField`/`getArrayIndex`/`setArrayIndex` below),
+and that sharing only works if both live in the same module as this
+evaluator — see `builtinNatives` below.
+
+`Math`/`String`/`Globals` (the bare globals `print`/`type`) are
+unconditional only in `run`/`initialWorld`/`runIncremental`, deliberately
+*not* in `runExpr` — see `stdlibNatives` below for why, and why this split
+is a design choice about what a "real program" should be able to assume
+rather than a technical constraint the way `Array`/`Record`'s is.
+
+Anything beyond those two tiers (any game-specific native like a
+hypothetical `walk_to`/`say_line`) is supplied by the caller as native
+functions passed into `run`, grouped under `NativeValue` so a whole group
+of related natives can be seeded as one namespace record (`Math.cos(1)`)
+instead of flooding the global scope with every individual name.
 -}
 
 import Array exposing (Array)
 import Dict exposing (Dict)
 import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Block, Expr(..), PathSegment(..), Statement(..), UnaryOp(..))
+import Zak.Globals as Globals
+import Zak.Math as Math
 import Zak.Parser as Parser
+import Zak.Runtime exposing (Env(..), NativeValue(..), RuntimeError(..), State, Value(..))
+import Zak.String as ZakString
 
 
-{-| A runtime value. `VArray`, `VRecord`, and function-call scope frames are
-all heap cells (see `Heap`/`arrayHeap` in `State` below) rather than plain
-Elm data, because Zak's design needs things Elm's own immutable values can't
-give you directly: arrays and records that mutate in place and are shared
-wherever they're passed, and a closure whose captured outer-scope variables
-stay mutable and shared across every call to that closure (see the
-counter-closure example in the reference manual). Mutating "in place" means
-replacing that id's entry in the relevant heap threaded through evaluation,
-so every `Value` holding that same id observes the change — this is also
-why `VArray`/`VRecord` compare by that id (reference identity), not by
-their current contents, in `valuesEqual` below.
-
-`VNative` takes `State` because a native function may need heap access
-(e.g. any of the `Array.*` natives, which have to read/write `arrayHeap` to
-do anything at all) — see `NativeValue`'s own doc for how this threads
-through.
+{-| `Value`, `RuntimeError`, `NativeValue`, `Env`, `State` all live in
+`Zak.Runtime` now (imported above) — see that module's own doc for why.
+`Error` stays here: it's only ever the return type of `run`/`runExpr`/
+`runIncremental` below, never something a native module needs.
 -}
-type Value
-    = VString String
-    | VNumber Float
-    | VBool Bool
-    | VNil
-    | VArray Int
-    | VRecord Int
-    | VFunction (List String) Block Env
-    | VNative (State -> List Value -> Result RuntimeError ( Value, State ))
-
-
-type RuntimeError
-    = UndefinedName String
-    | AlreadyDefined String
-    | UndefinedField String
-    | NotARecord Value String
-    | NotAFunction Value
-    | WrongArgCount { expected : Int, got : Int }
-    | TypeError { expected : String, got : Value }
-    | DivisionByZero String
-    | IndexOutOfBounds { index : Float, length : Int }
-    | NotAnInteger { index : Float }
-    | EmptyArray
-
-
 type Error
     = SyntaxError Parser.Error
     | RuntimeError RuntimeError
-
-
-{-| Describes a native, as supplied to `run`/`runExpr`, before it's been
-seeded into the global scope. A `NativeFunction` becomes an ordinary
-`VNative`; a `NativeNamespace` becomes a `VRecord` — allocating a real heap
-cell for its fields — so a whole group of related natives (`Zak.Math`'s
-trig functions, say) can be exposed as one record (`Math.cos(1)`) instead
-of each living as its own separate global name. Namespaces can nest
-arbitrarily, though nothing needs more than one level yet.
-
-`NativeZakExpr` is for something expressible in Zak itself (e.g. `abs`,
-which needs no native code at all — see `Zak.Math`): its source is parsed
-and evaluated once, as a single self-contained expression (typically a
-function literal), during the same seeding pass as every other entry. This
-is what lets a namespace mix native and Zak-defined members and still end
-up as one atomically-built record — building `Math.abs` this way, as part
-of the same `NativeNamespace` as `Math.cos`, avoids ever needing to add a
-field to an already-built record after the fact (which the language
-deliberately disallows).
-
-`NativeConstant` is for a plain value that isn't callable at all — a
-number like `Math.pi`, say — seeded as-is, with no function-call machinery
-involved.
-
-A `NativeFunction` takes `State` (and returns an updated one), unlike a
-plain `VFunction` call, because a native written in Elm can't get at the
-heap any other way — `Zak.Math`'s natives ignore it and pass it straight
-through, but anything working with `Array`/`Record` internals (like the
-built-in `Array.*` natives just below) genuinely needs it.
--}
-type NativeValue
-    = NativeFunction (State -> List Value -> Result RuntimeError ( Value, State ))
-    | NativeNamespace (Dict String NativeValue)
-    | NativeZakExpr String
-    | NativeConstant Value
-
-
-{-| A scope: the heap id of its own frame, and (unless this is the
-outermost scope) the enclosing scope. This is an ordinary, immutable Elm
-value — only what's *inside* each frame (in the heap) is mutable; the chain
-of *which* frames are nested under which is fixed once a scope is entered.
-A closure captures this whole chain, which is what makes lexical scoping
-(as opposed to dynamic scoping) work: a `VFunction`'s body always resolves
-names against the scope active where it was *written*, never the caller's.
--}
-type Env
-    = Env Int (Maybe Env)
-
-
-type alias Heap =
-    Dict Int (Dict String Value)
-
-
-{-| The backing storage for every `VArray` — a separate heap from `Heap`
-above since an array cell holds an Elm `Array Value` (indexed by position),
-not a `Dict String Value` (indexed by field name) the way a frame/record
-cell does. Ids are still drawn from the same `nextId` counter as `Heap`, so
-an id always unambiguously means "look in `heap`" or "look in `arrayHeap`"
-depending on whether the `Value` holding it is a `VRecord` or a `VArray` —
-the two heaps never need to agree on what a given id means to each other.
--}
-type alias ArrayHeap =
-    Dict Int (Array Value)
-
-
-type alias State =
-    { heap : Heap
-    , arrayHeap : ArrayHeap
-    , nextId : Int
-    }
 
 
 {-| What a statement/block execution produced, besides an updated `State`:
@@ -183,7 +80,9 @@ type Signal
 {-| Parse and run a whole program, returning the value of its last `return`
 (or `VNil` if it never returns — same convention as a function body). The
 top-level script is itself a scope, one level under the primordial scope
-holding `natives` plus `true`/`false`/`nil`.
+holding `natives` plus `true`/`false`/`nil`. Unlike `runExpr`, this is a
+real program, so it gets `stdlibNatives` (`Math`/`String`/`print`/`type`)
+seeded automatically too — see `initialStateFull`.
 -}
 run : Dict String NativeValue -> String -> Result Error Value
 run natives source =
@@ -192,14 +91,19 @@ run natives source =
             Err (SyntaxError parserError)
 
         Ok program ->
-            execBlock globalEnv (initialState natives) program
+            execBlock globalEnv (initialStateFull natives) program
                 |> Result.map (\( signal, _ ) -> signalValue signal)
                 |> Result.mapError RuntimeError
 
 
 {-| Parse and evaluate a single expression — a lighter-weight entry point
 than `run`, useful whenever a whole program isn't needed (e.g. testing
-arithmetic, comparisons, or a call in isolation).
+arithmetic, comparisons, or a call in isolation). Deliberately bare:
+`Array`/`Record` are still seeded (see `initialState`), but `Math`/
+`String`/`print`/`type` are not — a single already-scoped expression
+doesn't need the same "real program" guarantee `run`/`initialWorld` do,
+and a caller that wants them here can still pass them in explicitly via
+`natives`.
 -}
 runExpr : Dict String NativeValue -> String -> Result Error Value
 runExpr natives source =
@@ -229,12 +133,17 @@ frame and never see each other's globals, even sharing the same `State`.
 `initialWorld` allocates the world frame once, up front, so
 `runIncremental` can run every script's statements *into that same frame*
 instead.
+
+Seeded with `initialStateFull`, same as `run` — not `initialState` — since
+`runIncremental` never reseeds natives itself (see its own doc): this is
+the only place a world loaded incrementally gets `Math`/`String`/`print`/
+`type` at all.
 -}
 initialWorld : Dict String NativeValue -> ( Env, State )
 initialWorld natives =
     let
         ( frameId, state1 ) =
-            allocCell (initialState natives)
+            allocCell (initialStateFull natives)
     in
     ( Env frameId (Just globalEnv), state1 )
 
@@ -273,20 +182,43 @@ globalEnv =
 {-| Seeds the global frame with `builtinNatives` merged with `natives`
 (resolving each `NativeNamespace` into a real heap-allocated `VRecord`, and
 each `NativeZakExpr` by parsing and evaluating it, along the way), plus
-`true`/`false`/`nil`. `natives` is whatever the embedding game (or
-`Zak.Stdlib`, for `Math`) chooses to wire up — merged in *after*
-`builtinNatives` so a caller can never shadow `Array`/`Record` this way
-(`Dict.union` prefers its first argument's keys), the same protection
-`true`/`false`/`nil` already get below. A *script* can still shadow
-`Array`/`Record` locally with its own `let`, same as any other global —
-this only stops a native-Elm-code caller from redefining what they mean
-for every script it runs.
+`true`/`false`/`nil`. `natives` is whatever the embedding game chooses to
+wire up — merged in *after* `builtinNatives` so a caller can never shadow
+`Array`/`Record` this way (`Dict.union` prefers its first argument's
+keys), the same protection `true`/`false`/`nil` already get below. A
+*script* can still shadow `Array`/`Record` locally with its own `let`,
+same as any other global — this only stops a native-Elm-code caller from
+redefining what they mean for every script it runs.
+
+Used directly by `runExpr`, which deliberately stops here (no
+`stdlibNatives`) — see `initialStateFull` for the version `run`/
+`initialWorld` use instead.
 -}
 initialState : Dict String NativeValue -> State
 initialState natives =
+    seedState (Dict.union builtinNatives natives)
+
+
+{-| Same as `initialState`, but also seeds `stdlibNatives`
+(`Math`/`String`/`print`/`type`) — everything `design/Zak Built-in
+Functions.md` documents, not just `Array`/`Record`. Used by `run` and
+`initialWorld` (and, through it, `runIncremental` — see that pair's own
+docs), which are meant to run a complete, real program rather than a
+single already-scoped expression. Precedence is `builtinNatives` over
+`stdlibNatives` over caller `natives`, same "nothing a caller passes in
+can shadow the guaranteed built-ins" rule `initialState` already
+enforces for `Array`/`Record`, just extended one tier further.
+-}
+initialStateFull : Dict String NativeValue -> State
+initialStateFull natives =
+    seedState (Dict.union builtinNatives (Dict.union stdlibNatives natives))
+
+
+seedState : Dict String NativeValue -> State
+seedState natives =
     let
         ( resolvedNatives, state1 ) =
-            resolveNatives { heap = Dict.empty, arrayHeap = Dict.empty, nextId = 1 } (Dict.union builtinNatives natives)
+            resolveNatives { heap = Dict.empty, arrayHeap = Dict.empty, nextId = 1 } natives
 
         globals =
             resolvedNatives
@@ -297,9 +229,28 @@ initialState natives =
     { state1 | heap = Dict.insert 0 globals state1.heap }
 
 
-{-| `Array`/`Record`, always present regardless of what `natives` supplies
-— see this module's own doc for why they live here rather than in
-`Zak.Stdlib` alongside `Math`.
+{-| `Math`/`String`/the bare globals (`print`/`type`) — everything
+`design/Zak Built-in Functions.md` documents beyond `Array`/`Record`.
+Unlike `builtinNatives` below, nothing about these needs to share
+implementation with any dedicated syntax, so there's no *technical*
+reason they couldn't live in a caller-supplied `natives` dict instead —
+they're unconditional here purely as a design choice about what a "real
+program" (`run`/`initialWorld`/`runIncremental`) should be able to
+assume, deliberately not extended to `runExpr` (see that function's own
+doc). Precedence mirrors `Zak.Math`/`Zak.Globals`/`Zak.String`'s own
+declaration order; the three don't share any keys, so the order doesn't
+actually matter today.
+-}
+stdlibNatives : Dict String NativeValue
+stdlibNatives =
+    Dict.union (Dict.union Math.natives Globals.natives) ZakString.natives
+
+
+{-| `Array`/`Record`, always present in *every* entry point — including
+`runExpr` — regardless of what `natives` supplies. Unlike `stdlibNatives`
+above, this one's unconditional-everywhere status is a real technical
+necessity, not a design choice: see this module's own top-of-file doc for
+why.
 
 Per `design/Zak Built-in Functions.md`'s "Array"/"Record" sections:
 `Array` is a small, evidence-backed set sourced from Elm's own real

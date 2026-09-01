@@ -26,10 +26,15 @@ can hold a reference to itself (`Array.push(a, a)`), so field-by-field
 printing risks looping forever on a cycle. Solving that safely is a real,
 separate problem — for now these get a fixed placeholder rather than
 attempting to print their contents.
+
+Exposes `natives`, merged in automatically by `Zak.Interpreter` (along
+with `Zak.Math`/`Zak.Globals`) for `run`/`initialWorld`/`runIncremental` —
+nothing needs to import or merge this by hand. `runExpr` is the one entry
+point that deliberately does *not* include it.
 -}
 
 import Dict exposing (Dict)
-import Zak.Interpreter exposing (NativeValue(..), RuntimeError(..), State, Value(..))
+import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
 
 
 natives : Dict String NativeValue

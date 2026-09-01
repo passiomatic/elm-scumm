@@ -29,14 +29,15 @@ breaks ties by always rounding *up* (toward positive infinity) — `round
 this exact behavior rather than reimplementing rounding some other way.
 
 Exposes `natives`, a single `"Math"` namespace entry — a fragment of the
-`Dict String NativeValue` meant to be merged with any other native-providing
-module (e.g. a future `Zak.Strings`, `Zak.Lists`, each contributing their
-own top-level namespace the same way) before being passed to
-`Zak.Interpreter.run`/`runExpr`.
+`Dict String NativeValue` `Zak.Interpreter` merges in automatically (along
+with `Zak.String`/`Zak.Globals`) for `run`/`initialWorld`/`runIncremental`.
+Nothing needs to import or merge this by hand — `runExpr` is the one
+entry point that deliberately does *not* include it (see
+`Zak.Interpreter`'s own module doc for why).
 -}
 
 import Dict exposing (Dict)
-import Zak.Interpreter exposing (NativeValue(..), RuntimeError(..), State, Value(..))
+import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
 
 
 natives : Dict String NativeValue

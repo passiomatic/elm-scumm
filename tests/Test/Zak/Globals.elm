@@ -1,16 +1,25 @@
 module Test.Zak.Globals exposing (suite)
 
+import Dict
 import Expect
 import Test exposing (Test, describe, test)
 import Zak.Globals as Globals
-import Zak.Interpreter as I exposing (Error(..), RuntimeError(..), Value(..))
+import Zak.Interpreter as I exposing (Error(..))
+import Zak.Runtime exposing (RuntimeError(..), Value(..))
 
 
+{-| The bare globals (`print`/`type`) are seeded by `Zak.Interpreter.run`
+itself now, automatically — no natives need passing in here at all.
+-}
 run : String -> Result Error Value
 run =
-    I.run Globals.natives
+    I.run Dict.empty
 
 
+{-| `runExpr` deliberately does *not* auto-include them (see
+`Zak.Interpreter`'s own doc) — so unlike `run` above, this still has to
+pass `Globals.natives` in by hand to exercise `print`/`type` here.
+-}
 runExpr : String -> Result Error Value
 runExpr =
     I.runExpr Globals.natives

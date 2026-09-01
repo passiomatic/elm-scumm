@@ -1,14 +1,19 @@
 module Test.Zak.Math exposing (suite)
 
+import Dict
 import Expect
 import Test exposing (Test, describe, test)
-import Zak.Interpreter as I exposing (Error(..), RuntimeError(..), Value(..))
-import Zak.Math as Math
+import Zak.Interpreter as I exposing (Error(..))
+import Zak.Runtime exposing (RuntimeError(..), Value(..))
 
 
+{-| `Math` is seeded by `Zak.Interpreter.run` itself now, automatically —
+no natives need passing in here at all. See `Zak.Interpreter`'s own doc
+for why `run` gets this and `runExpr` deliberately doesn't.
+-}
 run : String -> Result Error Value
 run =
-    I.run Math.natives
+    I.run Dict.empty
 
 
 {-| Compares the `Float` inside an `Ok (VNumber _)` result with a

@@ -1,16 +1,25 @@
 module Test.Zak.String exposing (suite)
 
+import Dict
 import Expect
 import Test exposing (Test, describe, test)
-import Zak.Interpreter as I exposing (Error(..), RuntimeError(..), Value(..))
+import Zak.Interpreter as I exposing (Error(..))
+import Zak.Runtime exposing (RuntimeError(..), Value(..))
 import Zak.String as ZakString
 
 
+{-| `String` is seeded by `Zak.Interpreter.run` itself now, automatically
+— no natives need passing in here at all.
+-}
 run : String -> Result Error Value
 run =
-    I.run ZakString.natives
+    I.run Dict.empty
 
 
+{-| `runExpr` deliberately does *not* auto-include `String` (see
+`Zak.Interpreter`'s own doc) — so unlike `run` above, this still has to
+pass `ZakString.natives` in by hand to exercise `String.from` here.
+-}
 runExpr : String -> Result Error Value
 runExpr =
     I.runExpr ZakString.natives

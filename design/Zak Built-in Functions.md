@@ -2,7 +2,7 @@
 
 All the functions follow the snake_case convention and when it makes sense they are grouped into a record, like `Math`, `Array` and so on.
 
-Everything on this page is always available, in every Zak program, regardless of what (if anything) the embedding game wires up itself — the same way `true`/`false`/`nil` always are. This is part of the language, not something a game opts into the way a game-specific function (a hypothetical `walk_to`, say) would be. (Implementation-wise: `Zak.Stdlib.run`/`runExpr`, not `Zak.Interpreter.run`/`runExpr` directly, is what guarantees this.)
+Everything on this page is always available in a real Zak program, regardless of what (if anything) the embedding game wires up itself — the same way `true`/`false`/`nil` always are. This is part of the language, not something a game opts into the way a game-specific function (a hypothetical `walk_to`, say) would be. (Implementation-wise: `Zak.Interpreter.run`/`initialWorld`/`runIncremental` guarantee this automatically. `Array`/`Record` are the one exception guaranteed everywhere, including `Zak.Interpreter.runExpr` — a real technical necessity, not a preference, since `.field`/`[index]` syntax shares their implementation. `runExpr`, meant for evaluating a single already-scoped expression rather than a full program, deliberately does *not* auto-include `Math`/`String`/`print`/`type` — a caller that wants them there can still pass them in explicitly.)
 
 ## Math
 

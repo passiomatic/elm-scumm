@@ -3,7 +3,8 @@ module Test.Zak.Interpreter exposing (suite)
 import Dict exposing (Dict)
 import Expect
 import Test exposing (Test, describe, test)
-import Zak.Interpreter as I exposing (Error(..), NativeValue(..), RuntimeError(..), Value(..))
+import Zak.Interpreter as I exposing (Error(..))
+import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), Value(..))
 
 
 {-| Table-driven positive/negative case runner (same convention as the
@@ -618,7 +619,7 @@ return counter_a()"""
                                     Ok ( VNumber (n * 2), state )
 
                                 _ ->
-                                    Err (I.TypeError { expected = "Number", got = VNil })
+                                    Err (TypeError { expected = "Number", got = VNil })
                     in
                     I.run natives "return double(21)"
                         |> Expect.equal (Ok (VNumber 42))
@@ -636,7 +637,7 @@ return counter_a()"""
                                                         Ok ( VNumber (n * 2), state )
 
                                                     _ ->
-                                                        Err (I.TypeError { expected = "Number", got = VNil })
+                                                        Err (TypeError { expected = "Number", got = VNil })
                                             )
                                         )
                                     )
@@ -661,7 +662,7 @@ return counter_a()"""
                                     (Dict.fromList
                                         [ ( "double", NativeFunction (\state args -> case args of
                                                 [ VNumber n ] -> Ok ( VNumber (n * 2), state )
-                                                _ -> Err (I.TypeError { expected = "Number", got = VNil })
+                                                _ -> Err (TypeError { expected = "Number", got = VNil })
                                             )
                                           )
                                         , ( "triple", NativeZakExpr "function(n): return n * 3 end" )
@@ -697,6 +698,35 @@ return counter_a()"""
                     in
                     I.run natives "return Array.length([1, 2, 3]) + Record.get(\"x\", { x = 1 })"
                         |> Expect.equal (Ok (VNumber 4))
+            , test "Math/String/print/type are also seeded by Interpreter.run itself, even with zero natives passed in — full coverage of each lives in Test.Zak.Math/Test.Zak.String/Test.Zak.Globals" <|
+                \_ ->
+                    I.run noNatives "print(String.from(Math.round(2.5)))\nreturn type(Math.pi)"
+                        |> Expect.equal (Ok (VString "number"))
+            , test "a caller cannot override Math/String/print/type either — same builtinNatives-over-stdlib-over-caller precedence" <|
+                \_ ->
+                    let
+                        natives =
+                            Dict.fromList
+                                [ ( "Math", NativeFunction (\state _ -> Ok ( VNumber 999, state )) )
+                                , ( "String", NativeFunction (\state _ -> Ok ( VNumber 999, state )) )
+                                , ( "print", NativeFunction (\state _ -> Ok ( VNumber 999, state )) )
+                                , ( "type", NativeFunction (\state _ -> Ok ( VNumber 999, state )) )
+                                ]
+                    in
+                    I.run natives "let s = String.from(Math.abs(-5))\nprint(s)\nreturn type(1) == \"number\" and s == \"5\""
+                        |> Expect.equal (Ok (VBool True))
+            , test "runExpr, unlike run, does NOT auto-include Math/String/print/type — the one deliberate asymmetry this design rests on" <|
+                \_ ->
+                    Expect.all
+                        [ \_ -> I.runExpr noNatives "Math.pi" |> Expect.equal (Err (RuntimeError (UndefinedName "Math")))
+                        , \_ -> I.runExpr noNatives "String.from(1)" |> Expect.equal (Err (RuntimeError (UndefinedName "String")))
+                        , \_ -> I.runExpr noNatives "print(\"hi\")" |> Expect.equal (Err (RuntimeError (UndefinedName "print")))
+                        , \_ -> I.runExpr noNatives "type(1)" |> Expect.equal (Err (RuntimeError (UndefinedName "type")))
+
+                        -- but Array/Record still are, since those are unconditional everywhere
+                        , \_ -> I.runExpr noNatives "Array.length([1])" |> Expect.equal (Ok (VNumber 1))
+                        ]
+                        ()
             ]
         , describe "runExpr: array equality is reference identity, not structural (Array.* natives themselves are tested in Test.Zak.Array)" <|
             [ test "two separately-built arrays with equal contents are not ==" <|
@@ -743,7 +773,7 @@ return counter_a()"""
             , test "for over a non-array" <|
                 \_ ->
                     I.run noNatives "for let x in { a = 1 }:\nend"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VRecord 4 })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VRecord 6 })))
             , test "reading a field that doesn't exist" <|
                 \_ ->
                     I.runExpr noNatives "{ x = 1 }.y"
@@ -782,14 +812,15 @@ return counter_a()"""
                         |> Expect.equal (Err (RuntimeError (NotAnInteger { index = 2.5 })))
             , test "[index] assignment on a non-array" <|
                 \_ ->
-                    -- id 4, not 1: builtinNatives's Array/Record namespaces
-                    -- each get a heap cell during initialState (ids 1, 2,
-                    -- alphabetical Dict.foldl order), before this script's
-                    -- own `let r` ever runs — id 0 is globals, id 3 is the
-                    -- top-level block's own frame, so r's record cell lands
-                    -- on 4
+                    -- id 6, not 1: run's four seeded NativeNamespaces
+                    -- (Array, Math, Record, String — print/type are plain
+                    -- functions, no cell) each get a heap cell during
+                    -- initialStateFull (ids 1-4, alphabetical Dict.foldl
+                    -- order), before this script's own `let r` ever runs —
+                    -- id 0 is globals, id 5 is the top-level block's own
+                    -- frame, so r's record cell lands on 6
                     I.run noNatives "let r = { x = 1 }\nr[0] = 99"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VRecord 4 })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VRecord 6 })))
             , test "calling a non-function" <|
                 \_ ->
                     I.runExpr noNatives "(1)(2)"

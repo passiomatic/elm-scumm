@@ -3,7 +3,8 @@ module Test.Zak.Record exposing (suite)
 import Dict
 import Expect
 import Test exposing (Test, describe, test)
-import Zak.Interpreter as I exposing (Error(..), RuntimeError(..), Value(..))
+import Zak.Interpreter as I exposing (Error(..))
+import Zak.Runtime exposing (RuntimeError(..), Value(..))
 
 
 {-| `Record` is seeded by `Zak.Interpreter` itself (see that module's own

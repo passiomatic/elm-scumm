@@ -78,22 +78,23 @@ type Signal
 
 
 {-| Parse and run a whole program, returning the value of its last `return`
-(or `VNil` if it never returns — same convention as a function body). The
-top-level script is itself a scope, one level under the primordial scope
-holding `natives` plus `true`/`false`/`nil`. Unlike `runExpr`, this is a
+(or `VNil` if it never returns — same convention as a function body).
+Literally `initialWorld` followed by one `runIncremental` call, discarding
+the trailing `State` — a single-shot program never needs to hand its
+`Env`/`State` back to the caller the way `runIncremental` does, since
+there's no "next script" to run against them. Unlike `runExpr`, this is a
 real program, so it gets `stdlibNatives` (`Math`/`String`/`print`/`type`)
-seeded automatically too — see `initialStateFull`.
+seeded automatically too — see `initialStateFull`, which `initialWorld`
+itself seeds with.
 -}
 run : Dict String NativeValue -> String -> Result Error Value
 run natives source =
-    case Parser.parseProgram source of
-        Err parserError ->
-            Err (SyntaxError parserError)
-
-        Ok program ->
-            execBlock globalEnv (initialStateFull natives) program
-                |> Result.map (\( signal, _ ) -> signalValue signal)
-                |> Result.mapError RuntimeError
+    let
+        ( env, state ) =
+            initialWorld natives
+    in
+    runIncremental env state source
+        |> Result.map Tuple.first
 
 
 {-| Parse and evaluate a single expression — a lighter-weight entry point
@@ -117,26 +118,26 @@ runExpr natives source =
                 |> Result.mapError RuntimeError
 
 
-{-| Bootstraps a persistent world scope for loading several scripts
-incrementally (one room/actor file at a time — see `design/Engine
-Implementation.md`'s "World loading") rather than running one
-self-contained program via `run`. Seeds a frame with `natives` exactly
-like `run` does, then allocates *one* additional frame chained under it —
-the "world" frame every loaded script's top-level `let`s will land in.
-Thread the returned `( Env, State )` through `runIncremental`, once per
-loaded file.
+{-| Bootstraps a persistent world scope: allocates one frame chained under
+`globalEnv` — the "world" frame every loaded script's top-level `let`s
+will land in — and returns it alongside the seeded `State`. Used for
+loading several scripts incrementally (one room/actor file at a time —
+see `design/Engine Implementation.md`'s "World loading"), threading the
+returned `( Env, State )` through `runIncremental` once per loaded file —
+and also by `run` itself, which is just one `initialWorld` call followed
+by one `runIncremental` call.
 
-This extra frame matters because `run` itself calls `execBlock globalEnv
-state program`, and `execBlock` always allocates a *fresh* child frame per
-call — so two independent `run`-shaped calls would each get their own new
-frame and never see each other's globals, even sharing the same `State`.
-`initialWorld` allocates the world frame once, up front, so
-`runIncremental` can run every script's statements *into that same frame*
-instead.
+Exposed (rather than kept private to `run`) because `runIncremental` is
+meant to be called more than once against the *same* frame — once per
+script, as scripts arrive over real time (e.g. HTTP fetches resolving one
+after another in a browser) — so the caller has to be the one holding
+`Env`/`State` between calls; the interpreter has no way to wait for "the
+next script" itself. `run` only ever needs one such call, so it never has
+to see `Env`/`State` at all — its own signature hides both.
 
-Seeded with `initialStateFull`, same as `run` — not `initialState` — since
-`runIncremental` never reseeds natives itself (see its own doc): this is
-the only place a world loaded incrementally gets `Math`/`String`/`print`/
+Seeded with `initialStateFull`, not `initialState`, since `runIncremental`
+never reseeds natives itself (see its own doc): this is the only place a
+world loaded incrementally (or via `run`) gets `Math`/`String`/`print`/
 `type` at all.
 -}
 initialWorld : Dict String NativeValue -> ( Env, State )

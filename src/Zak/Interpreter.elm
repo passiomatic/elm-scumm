@@ -9,7 +9,7 @@ module Zak.Interpreter exposing
     )
 
 {-| Evaluates a `Zak.AST` tree produced by `Zak.Parser`. Per
-`design/Zak Language Reference.md`'s own scope boundary, the only
+`design/Zak Language Implementation.md`'s own scope boundary, the only
 unconditional built-ins are `true`/`false`/`nil`, `Array`, and `Record` —
 everything else (`Math`, and any game-specific native like a hypothetical
 `walk_to`/`say_line`) is supplied by the caller as native functions passed
@@ -536,7 +536,7 @@ Squirrel (verified against `sqvm.cpp`'s `FOREACH_OP`, which indexes live),
 Ruby (`Array#each`'s own docs: "Allows the array to be modified during
 iteration"), Lua (`next`'s docs allow modifying/nil-ing existing slots
 mid-traversal), and Python's own list iterator. A deliberately revisitable
-choice, not a permanent one — see `design/Zak Language Reference.md`'s
+choice, not a permanent one — see `design/Zak Language Implementation.md`'s
 "for" section.
 
 Each pass gets a *fresh* frame holding just `loopVar` (mirroring how

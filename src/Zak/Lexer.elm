@@ -94,7 +94,7 @@ escapedChar quoteChar =
 EBNF `reserved-word` rule. These are the only names special-cased at the
 tokenizer level. `true`, `false`, and `nil` are deliberately **not** here —
 they're ordinary pre-bound values, not reserved words (see the "Identifiers
-and reserved words" section of `design/Zak Language Reference.md`).
+and reserved words" section of `design/Zak Language Implementation.md`).
 -}
 reservedWords : Set String
 reservedWords =
@@ -106,7 +106,7 @@ reservedWords =
 
 {-| A Zak identifier: starts with a letter, continues with letters, digits,
 or underscores, optionally ending in a single `?` or `!` (see "Identifiers
-and reserved words" in `design/Zak Language Reference.md` — `?` marks a
+and reserved words" in `design/Zak Language Implementation.md` — `?` marks a
 predicate by convention (e.g. `empty?`), `!` marks a function that mutates
 its argument in place (e.g. `push!`); nothing here checks or enforces
 either meaning). Cannot be one of the `reservedWords`.

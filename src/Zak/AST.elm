@@ -9,7 +9,7 @@ module Zak.AST exposing
     )
 
 {-| The abstract syntax tree for Zak, mirroring the EBNF grammar in
-`design/Zak Language Reference.md`. These are pure type definitions, no
+`design/Zak Language Implementation.md`. These are pure type definitions, no
 parsing or evaluation logic — that's `Zak.Parser`'s and (eventually)
 `Zak.Interpreter`'s job.
 -}

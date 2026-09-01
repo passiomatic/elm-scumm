@@ -76,7 +76,7 @@ matching Lua's `type`/Squirrel's `type` exactly (both verified against
 their real source, not assumed) — `"nil"`, `"number"`, `"string"`,
 `"bool"`, `"array"`, `"function"`, with one deliberate divergence from
 both: `"record"`, not `"table"`, since that's what Zak itself calls this
-type (see `design/Zak Language Reference.md`'s "Records" — Zak explicitly
+type (see `design/Zak Language Implementation.md`'s "Records" — Zak explicitly
 chose not to follow Lua/Squirrel's naming here all the way back at the
 start of this design). Lowercase throughout, even though Zak's own
 `TypeError` messages capitalize these same names ("expected Array, got

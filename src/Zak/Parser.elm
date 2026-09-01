@@ -12,7 +12,7 @@ module Zak.Parser exposing
 Interpreters" convention (<https://blog.tinyinterpreters.dev/posts/>):
 single-pass, directly over the raw string via `elm/parser` combinators, using
 `Zak.Lexer`'s lexeme primitives. Private functions mirror the grammar rules
-in `design/Zak Language Reference.md`'s EBNF appendix one-to-one; the
+in `design/Zak Language Implementation.md`'s EBNF appendix one-to-one; the
 exceptions are noted where they diverge.
 -}
 
@@ -284,7 +284,7 @@ exprToAssignTarget =
 
 -- EXPRESSIONS
 --
--- Follows the precedence table in `design/Zak Language Reference.md`
+-- Follows the precedence table in `design/Zak Language Implementation.md`
 -- directly, from loosest (`orExpr`) to tightest (`unaryExpr`). Each level
 -- calls the next-tighter level for its operands.
 

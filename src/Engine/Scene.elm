@@ -152,6 +152,33 @@ describes each as mutually exclusive rather than combinable:
   - `Spot` (`spot: 1`) — *"named walk-to positions actors are moved to
     programmatically"* (`Overview.md:90-92`), no rendering at all.
 
+**Which position-ish fields each kind actually carries, verified by
+cross-tabulating all 44 objects in `src/Game/Bank.json` against their
+real fields** (not assumed from the prose above alone):
+
+```
+Kind      position  usePosition  hotspot  useDirection
+Hotspot      x           x          x           x
+Trigger      x           x          x           x
+Prop         x           -          -           -
+Spot         x           -          -           x
+```
+
+Two things worth knowing before ever writing the decoder for this:
+
+  - **`Spot` is not position-only** — every one of the 15 `spot: 1`
+    objects also has `useDirection` (a spot is somewhere an actor gets
+    walked to and must face a particular way once there — the same
+    reason `Hotspot`/`Trigger` need a direction; `Prop`, which nothing
+    ever interacts with, needs none at all).
+  - **`Hotspot` and `Trigger` are field-shape-identical.** The *only*
+    thing distinguishing them in the JSON is the explicit `trigger: 1`
+    key itself — `ObjectKind` can't be inferred from which fields are
+    present for this one pair, only from checking that key directly.
+    (`Bank.json` has exactly one `trigger: 1` object, `triggerTest` — this
+    is a single data point, not a confirmed rule, if another room file
+    ever gets ported.)
+
 Explicitly **not** modeling a `door_verbs`-style capability flag here (see
 `design/Engine Implementation.md`'s "Verbs" section) — that turned out to
 be a one-time, construction-time convenience that pre-populates ordinary

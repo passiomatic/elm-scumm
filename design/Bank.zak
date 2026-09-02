@@ -20,7 +20,7 @@
 #
 # ----------------------------------------------------------------------------
 
-let Bank = define_room("Bank", {
+let Bank = define_scene("Bank", {
     music_pool = "town",
     ambient_sound = SoundId.ambient_inside,
     open = false,

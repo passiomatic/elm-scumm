@@ -70,4 +70,52 @@ suite =
                     I.run Dict.empty "return define_actor(\"Taylor\", { health = 100 })"
                         |> Expect.equal (Err (RuntimeError (UndefinedName "define_actor")))
             ]
+        , describe "define_scene (design/Engine Implementation.md's define_room, renamed to match Engine.Scene) -- currently a stub, exactly define_actor's shape" <|
+            [ test "stamps the given name onto the record as id" <|
+                \_ ->
+                    run "let s = define_scene(\"Bank\", { music_pool = \"town\" })\nreturn s.id"
+                        |> Expect.equal (Ok (VString "Bank"))
+            , test "every other field on the record passes through untouched" <|
+                \_ ->
+                    run "let s = define_scene(\"Bank\", { music_pool = \"town\" })\nreturn s.music_pool"
+                        |> Expect.equal (Ok (VString "town"))
+            , test "enter/exit hooks are preserved and callable, matching design/Bank.zak's own define_room(\"Bank\", { enter = function(self, from_door): ... end }) shape" <|
+                \_ ->
+                    run """
+                        let bank = define_scene("Bank", {
+                            enter = function(self, from_door):
+                                return self.music_pool
+                            end,
+                            music_pool = "town",
+                        })
+                        return bank.enter(bank, nil)
+                        """
+                        |> Expect.equal (Ok (VString "town"))
+            , test "a nested define_object-shaped field is NOT flattened yet -- the stub does no object-flattening at all, it's still just a plain field on the returned record" <|
+                \_ ->
+                    run """
+                        let bank = define_scene("Bank", {
+                            wall_clock = {
+                                name = "clock",
+                                verb_lookat = function(self):
+                                    return self.name
+                                end,
+                            },
+                        })
+                        return bank.wall_clock.verb_lookat(bank.wall_clock)
+                        """
+                        |> Expect.equal (Ok (VString "clock"))
+            , test "wrong argument count is an ordinary WrongArgCount, same as define_actor" <|
+                \_ ->
+                    run "return define_scene(\"Bank\")"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            , test "a non-record second argument is a NotARecord, same as define_actor -- nothing bespoke" <|
+                \_ ->
+                    run "return define_scene(\"Bank\", 1)"
+                        |> Expect.equal (Err (RuntimeError (NotARecord (VNumber 1) "id")))
+            , test "define_scene is not part of the language's own stdlib either" <|
+                \_ ->
+                    I.run Dict.empty "return define_scene(\"Bank\", { music_pool = \"town\" })"
+                        |> Expect.equal (Err (RuntimeError (UndefinedName "define_scene")))
+            ]
         ]

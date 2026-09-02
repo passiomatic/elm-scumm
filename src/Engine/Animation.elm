@@ -61,6 +61,42 @@ reshaping this session has applied to `Bank.json` repeatedly
 DeloresAnimation.json` was changed to the object shape instead, letting
 `offsets` reuse the one shared `Vec2` codec rather than a bespoke
 string parser.
+
+**What `triggers`/`flags` actually mean, for later study — traced
+through the real `engines/twp` source, not yet acted on here:**
+
+  - `Layer.triggers` is a per-frame array, aligned with `frames[i]`: as
+    playback advances to frame `i`, the real engine's `Anim::trigSound`
+    (`scenegraph.cpp:358-364`) checks `triggers[frameIndex]`, and if it's
+    a real string (not `null`), calls `Object::trig(name)`
+    (`object.cpp:250-266`), firing a sound/event tied to that exact
+    frame. Our own real values (`"step"`, `"kick_can"`) fit exactly —
+    footstep/foley sounds timed to a specific animation frame. Caveat:
+    `Object::trig`'s exact string-parsing convention (a `"@3"`-style
+    numeric-index form vs. a script-global-name lookup) is `engines/twp`'s
+    own implementation detail — not confirmed to be how DeloresDev's
+    original Dinky-based engine resolves the same strings, just that the
+    *mechanism* (a per-frame indexed trigger) is real and shared.
+  - `flags` is two different things under one name, and only one is
+    understood:
+      - On a top-level `Animation`, `flags` gets copied onto the actor as
+        `_animFlags` when that animation starts playing (`object.cpp:182`),
+        exposed to Squirrel scripts via a native `actorAnimationFlags`
+        (`actorlib.cpp:44-50`) — an opaque int a *game script* queries.
+        The engine itself never interprets a specific bit's meaning;
+        that's defined by game-specific scripts not present in this repo.
+      - On a `Layer` (our `head1`-`head6`, always `1`) — **no evidence
+        the engine ever reads it.** The real layer-visibility mechanism is
+        `Object::setHeadIndex` (`object.cpp:523-529`), driven purely by
+        *name* (`"head" + index`), shown/hidden via `showLayer`; it's
+        called from `Talking::onUpdate` (`motor.cpp`) during speech — a
+        viseme/lip-sync system (elapsed dialogue audio → a mouth-shape
+        letter A-H/X → `letterToIndex` maps it to 1-6 → `setHeadIndex`
+        swaps the visible head layer, synced to voice audio). Matches our
+        data exactly (always exactly `head1`..`head6`, the same 1-6 range
+        `letterToIndex` produces) — so `head1`-`head6` really are lip-sync
+        mouth shapes, but their `flags: 1` looks like inert authoring
+        metadata as far as the engine's own logic goes.
 -}
 
 import AltMath.Vector2 exposing (Vec2)

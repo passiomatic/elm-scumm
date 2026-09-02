@@ -1,6 +1,5 @@
 module Engine.Scene exposing
     ( BoundObject
-    , Bounds
     , LayerEntry
     , ObjectEntry
     , ObjectKind(..)
@@ -67,20 +66,19 @@ over:**
     both could share it, with alpha added since `SaveGame.elm`'s original
     version was RGB-only). `color1`/`color2` (once `lights` is tackled)
     can reuse the same codec.
-  - `roomBounds` is a corner pair (`{ min : Vec2, max : Vec2 }`, JSON
-    `{"min": {...}, "max": {...}}`). This does **not** match
-    `Geometry.Rect` (`{ position : Vec2, width : Float, height : Float }`)
-    — different shape _and_ different semantics, not just a naming
-    difference: turning one into the other needs a computed subtraction
-    (`width = maxX - minX`, etc.), not a straight field-for-field decode.
-    Introduced `Bounds` here instead of forcing a lossy/computed fit into
-    `Rect` — worth a deliberate decision later on whether `Scene` should
-    convert to `Rect` at some point, or whether `Rect` itself should grow
-    a corner-pair constructor. It's also genuinely not redundant with
-    `roomSize` — confirmed via `design/DeloresDev Engine Overview.md:99-100`,
-    whose transcribed example has `roomBounds` extent `320×240` against
-    `roomSize` `320×180` — so neither field can be derived from the other
-    and dropped.
+  - **Wiped:** `roomBounds` (the scene-level one — unrelated to
+    `ObjectEntry.hotspot`'s own rect, `Geometry.Rect` now, see the
+    "Resolved" bullet below) has been removed entirely — field, codec,
+    and `Bank.json` key. Not because it was redundant with `roomSize`:
+    a real room (`Bathroom.wimpy`,
+    checked directly, not just `Overview.md`'s transcription) has
+    `room_bounds` extent `320×240` against `room_size` `320×180` — genuinely
+    different numbers. Removed because `design/Engine Implementation.md`'s
+    "Cross-checking against a real, related engine" section found the
+    real `engines/twp` engine never parses `room_bounds` into `Room` at
+    all (zero matches anywhere in that engine's source) — camera bounds
+    come from `roomSize` alone. Kept-around-just-in-case geometry that a
+    real, related engine demonstrably never uses isn't worth the field.
   - `scaling` is a JSON array of `"scale@y"` strings (e.g. `"1.2@0"`,
     three breakpoints in `Bank.json`). `Engine.Scale` — already used by
     the existing `Room` type — is `{ minScale, minY, maxScale, maxY }`,
@@ -97,17 +95,31 @@ over:**
     level. Kept as a plain `String` (`Walkbox`); parsing it into real
     points is a separate, not-yet-written step, the same as `polygon`'s
     sibling issues above.
-  - **Resolved:** `roomSize`, and `roomBounds`' two corners, decode via
-    the same `AltMath.Vector2.Extra.codec` `SaveGame.elm`/`Geometry.elm`
-    already use for every other `Vec2` in this codebase — a JSON _object_
-    (`{"x": ..., "y": ...}`), not a `[x, y]` array. `Bank.json` was
-    changed to match (originally ported from `.wimpy`'s own `(x,y)`
-    tuple syntax as a 2-element array, per the earlier, now-superseded
-    conversion) specifically so no second, bespoke `Vec2` codec is
-    needed here — `Bounds` itself is now an ordinary `Codec.object`
-    composition too, not a hand-rolled one, for the same reason.
-    `objects[].position`/`usePosition`/`hotspot` were converted the same
-    way, for the same benefit, once `ObjectEntry` (below) needed them.
+  - **Resolved:** `roomSize` decodes via the same `AltMath.Vector2.Extra
+    .codec` `SaveGame.elm`/`Geometry.elm` already use for every other
+    `Vec2` in this codebase — a JSON _object_ (`{"x": ..., "y": ...}`),
+    not a `[x, y]` array. `Bank.json` was changed to match (originally
+    ported from `.wimpy`'s own `(x,y)` tuple syntax as a 2-element array,
+    per the earlier, now-superseded conversion). `objects[].position`/
+    `usePosition` were converted the same way, for the same benefit, once
+    `ObjectEntry` (below) needed them.
+  - **Resolved: `hotspot` decodes as `Geometry.Rect`, not a bespoke
+    corner-pair type.** `.wimpy`'s own `hotspot: ((minX,minY),(maxX,maxY))`
+    shape is a genuine reparametrization of `Rect`'s own `{position,
+    width, height}` — `position = min`, `width = maxX - minX`,
+    `height = maxY - minY` — not a lossy fit: checked all 14 real objects
+    with a `hotspot` in `Bank.json`, every one has `max >= min` on both
+    axes, so width/height always come out non-negative, and the
+    transform is fully invertible either way. `Bank.json` was changed to
+    the `{"position": ..., "width": ..., "height": ...}` shape directly
+    (computed via that same formula, via script, not by hand) so
+    `hotspot` reuses `Geometry.rectCodec` — the exact codec `Actor.hitBox`
+    already uses — rather than a second, bespoke `Bounds` type that used
+    to exist here just for this. `position` stays exactly as local-space/
+    object-relative as the old `min` corner already was — DeloresDev's
+    own docs confirm `hotspot` is "relative to `pos`," and this reshaping
+    doesn't touch that, only which two numbers alongside it express the
+    rect's extent.
     `objects[].usePosition2`/`useDirection2` (the small number of objects
     with a second interaction angle, e.g. `wallClock`) and `lights`' own
     `pos`/`clipping` are still `.wimpy`-style arrays, left unconverted —
@@ -149,6 +161,7 @@ import Engine.Animation as Animation exposing (Animation)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Helpers
 import Engine.Load as Load
+import Geometry exposing (Rect)
 import Json.Decode as Decode
 import Json.Encode as Encode
 import Zak.Runtime exposing (State, Value(..))
@@ -162,7 +175,6 @@ type alias Scene =
     , ambientLight : Color
     , layers : List LayerEntry
     , objects : List ObjectEntry
-    , roomBounds : Bounds
     , roomSize : Vec2
     , scaling : List String
     , walkboxes : List Walkbox
@@ -173,15 +185,6 @@ type alias LayerEntry =
     { name : String
     , parallax : Float
     , zOrder : Int
-    }
-
-
-{-| A room/scene's bounding corners — see this module's own doc for why
-this isn't `Geometry.Rect`.
--}
-type alias Bounds =
-    { min : Vec2
-    , max : Vec2
     }
 
 
@@ -222,9 +225,9 @@ instead (`"kind": "Prop"`, etc., decoded by `objectKindCodec`, below),
 the same `Codec.enum Codec.string [...]` reshaping `Engine.Direction.codec`
 already does — matching this module's own established pattern of
 reshaping `Bank.json` away from `.wimpy`'s raw syntax (`roomSize`/
-`roomBounds`/`objects[].position` got the same treatment, see this
-module's own doc above) rather than keeping a presence-based decoder
-just because that's how the source data looked.
+`objects[].position` got the same treatment, see this module's own doc
+above) rather than keeping a presence-based decoder just because that's
+how the source data looked.
 
 This is **not** a capability/flag system — an object is one of these four
 kinds, not some combination of them, matching how `Overview.md` itself
@@ -302,7 +305,7 @@ type alias ObjectEntry =
     , kind : ObjectKind
     , position : Vec2
     , usePosition : Maybe Vec2
-    , hotspot : Maybe Bounds
+    , hotspot : Maybe Rect
     , useDirection : Maybe Direction
     , animations : List Animation
     }
@@ -341,7 +344,6 @@ sceneCodec sheet =
         |> Codec.field "ambientLight" .ambientLight colorCodec
         |> Codec.field "layers" .layers (Codec.list layerCodec)
         |> Codec.field "objects" .objects (Codec.list (objectEntryCodec sheet))
-        |> Codec.field "roomBounds" .roomBounds boundsCodec
         |> Codec.field "roomSize" .roomSize Vector2.codec
         |> Codec.field "scaling" .scaling (Codec.list Codec.string)
         |> Codec.field "walkboxes" .walkboxes (Codec.list walkboxCodec)
@@ -362,14 +364,6 @@ layerCodec =
         |> Codec.field "name" .name Codec.string
         |> Codec.field "parallax" .parallax Codec.float
         |> Codec.field "zOrder" .zOrder Codec.int
-        |> Codec.buildObject
-
-
-boundsCodec : Codec Bounds
-boundsCodec =
-    Codec.object Bounds
-        |> Codec.field "min" .min Vector2.codec
-        |> Codec.field "max" .max Vector2.codec
         |> Codec.buildObject
 
 
@@ -408,7 +402,7 @@ objectEntryCodec sheet =
         |> Codec.field "kind" .kind objectKindCodec
         |> Codec.field "position" .position Vector2.codec
         |> Codec.optionalField "usePosition" .usePosition Vector2.codec
-        |> Codec.optionalField "hotspot" .hotspot boundsCodec
+        |> Codec.optionalField "hotspot" .hotspot Geometry.rectCodec
         |> Codec.optionalField "useDirection" .useDirection Direction.codec
         |> Codec.optionalField "animations" (Engine.Helpers.nonEmpty .animations) (Codec.list (Animation.animationCodec sheet))
         |> Codec.buildObject

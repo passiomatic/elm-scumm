@@ -8,7 +8,8 @@ import Engine.Animation exposing (Animation)
 import Engine.Direction exposing (Direction(..))
 import Engine.Helpers
 import Engine.Natives as Natives
-import Engine.Scene as Scene exposing (Bounds, LayerEntry, ObjectEntry, ObjectKind(..), Scene, Walkbox)
+import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene, Walkbox)
+import Geometry exposing (Rect)
 import Expect
 import Json.Decode
 import Test exposing (Test, describe, test)
@@ -55,7 +56,6 @@ sceneStub objects =
     , ambientLight = Color.rgba 0 0 0 0
     , layers = []
     , objects = objects
-    , roomBounds = Bounds (Vec2 0 0) (Vec2 1 1)
     , roomSize = Vec2 1 1
     , scaling = []
     , walkboxes = []
@@ -79,12 +79,11 @@ suite =
                             { "name": "near_foreground", "parallax": 1.35, "zOrder": -2 }
                         ],
                         "objects": [
-                            { "name": "wallClock", "kind": "Default", "hotspot": {"min": {"x": -14, "y": -12}, "max": {"x": 13, "y": 13}}, "position": {"x": 218, "y": 149}, "usePosition": {"x": -4, "y": -79}, "useDirection": "Back", "animations": [{"name": "closed", "frames": ["bank_clock3", "bank_clock2", "bank_clock1"]}, {"name": "open", "frames": ["bank_clock1", "bank_clock2", "bank_clock3"]}] },
+                            { "name": "wallClock", "kind": "Default", "hotspot": {"position": {"x": -14, "y": -12}, "width": 27, "height": 25}, "position": {"x": 218, "y": 149}, "usePosition": {"x": -4, "y": -79}, "useDirection": "Back", "animations": [{"name": "closed", "frames": ["bank_clock3", "bank_clock2", "bank_clock1"]}, {"name": "open", "frames": ["bank_clock1", "bank_clock2", "bank_clock3"]}] },
                             { "name": "bankRope", "kind": "Prop", "position": {"x": 271, "y": 120} },
-                            { "name": "triggerTest", "kind": "Trigger", "hotspot": {"min": {"x": 127, "y": -33}, "max": {"x": 234, "y": -15}}, "position": {"x": 160, "y": 90}, "usePosition": {"x": 185, "y": -30}, "useDirection": "Front" },
+                            { "name": "triggerTest", "kind": "Trigger", "hotspot": {"position": {"x": 127, "y": -33}, "width": 107, "height": 18}, "position": {"x": 160, "y": 90}, "usePosition": {"x": 185, "y": -30}, "useDirection": "Front" },
                             { "name": "bankTellerSpot", "kind": "Spot", "position": {"x": 306, "y": 84}, "useDirection": "Front" }
                         ],
-                        "roomBounds": {"min": {"x": 0, "y": 0}, "max": {"x": 624, "y": 180}},
                         "roomSize": {"x": 624, "y": 180},
                         "scaling": ["1.2@0", "1.0@58", ".85@78"],
                         "walkboxes": [
@@ -131,7 +130,7 @@ suite =
                                         Default
                                         (Vec2 218 149)
                                         (Just (Vec2 -4 -79))
-                                        (Just (Bounds (Vec2 -14 -12) (Vec2 13 13)))
+                                        (Just (Rect (Vec2 -14 -12) 27 25))
                                         (Just Back)
                                         [ Animation "Bank" "closed" Nothing Nothing [ "bank_clock3", "bank_clock2", "bank_clock1" ] []
                                         , Animation "Bank" "open" Nothing Nothing [ "bank_clock1", "bank_clock2", "bank_clock3" ] []
@@ -151,11 +150,6 @@ suite =
                         |> Result.map (.objects >> List.drop 3 >> List.head)
                         |> Expect.equal
                             (Ok (Just (ObjectEntry "bankTellerSpot" Spot (Vec2 306 84) Nothing Nothing (Just Front) [])))
-            , test "roomBounds decodes a {min, max} pair of Vec2 objects into Bounds, not Geometry.Rect" <|
-                \_ ->
-                    decode sample
-                        |> Result.map .roomBounds
-                        |> Expect.equal (Ok (Bounds (Vec2 0 0) (Vec2 624 180)))
             , test "roomSize decodes via the same AltMath.Vector2.Extra.codec used everywhere else, no bespoke Vec2 codec needed" <|
                 \_ ->
                     decode sample
@@ -184,7 +178,6 @@ suite =
                             "ambientLight": "#00000000",
                             "layers": [],
                             "objects": [],
-                            "roomBounds": {"min": {"x": 0, "y": 0}, "max": {"x": 1, "y": 1}},
                             "roomSize": {"x": 1, "y": 1},
                             "scaling": [],
                             "walkboxes": [],
@@ -194,7 +187,7 @@ suite =
                         |> Result.map .name
                         |> Expect.equal (Ok "Bank")
             ]
-        , describe "codec: decodes the real src/Game/Bank.json demo file, lights and all" <|
+        , describe "codec: decodes a real, trimmed slice of src/Game/Bank.json (BankFixture -- see its own doc), lights and all" <|
             [ test "decodes successfully despite lights being present and unhandled" <|
                 \_ ->
                     decode BankFixture.json
@@ -221,7 +214,7 @@ suite =
                                 , LayerEntry "hills" 0.75 1
                                 ]
                             )
-            , test "all 44 objects, by kind" <|
+            , test "the trimmed fixture's 5 real objects, by kind -- one of each ObjectKind, plus a second Default" <|
                 \_ ->
                     let
                         countByKind kind objects =
@@ -237,7 +230,7 @@ suite =
                                 , spot = countByKind Spot s.objects
                                 }
                             )
-                        |> Expect.equal (Ok { total = 44, default = 13, prop = 12, trigger = 1, spot = 18 })
+                        |> Expect.equal (Ok { total = 5, default = 2, prop = 1, trigger = 1, spot = 1 })
             , test "wallClock's real geometry, end to end from the actual demo file" <|
                 \_ ->
                     decode BankFixture.json
@@ -248,14 +241,14 @@ suite =
                                     Default
                                     (Vec2 218 149)
                                     (Just (Vec2 -4 -79))
-                                    (Just (Bounds (Vec2 -14 -12) (Vec2 13 13)))
+                                    (Just (Rect (Vec2 -14 -12) 27 25))
                                     (Just Back)
                                     [ Animation "Bank" "closed" Nothing Nothing [ "bank_clock3", "bank_clock2", "bank_clock1" ] []
                                     , Animation "Bank" "open" Nothing Nothing [ "bank_clock1", "bank_clock2", "bank_clock3" ] []
                                     ]
                                 ]
                             )
-            , test "18 of 44 objects have real animations, 28 animation entries total" <|
+            , test "3 of the trimmed fixture's 5 objects have real animations, 5 animation entries total" <|
                 \_ ->
                     decode BankFixture.json
                         |> Result.map
@@ -264,7 +257,7 @@ suite =
                                 , totalAnimationEntries = s.objects |> List.concatMap .animations |> List.length
                                 }
                             )
-                        |> Expect.equal (Ok { objectsWithAnimations = 18, totalAnimationEntries = 28 })
+                        |> Expect.equal (Ok { objectsWithAnimations = 3, totalAnimationEntries = 5 })
             , test "flyerHolder's \"gone\" animation has an explicit empty frame list, not dropped" <|
                 \_ ->
                     decode BankFixture.json
@@ -275,11 +268,11 @@ suite =
                                 >> List.map .name
                             )
                         |> Expect.equal (Ok [ "full", "gone" ])
-            , test "roomBounds/roomSize" <|
+            , test "roomSize" <|
                 \_ ->
                     decode BankFixture.json
-                        |> Result.map (\s -> ( s.roomBounds, s.roomSize ))
-                        |> Expect.equal (Ok ( Bounds (Vec2 0 0) (Vec2 624 180), Vec2 624 180 ))
+                        |> Result.map .roomSize
+                        |> Expect.equal (Ok (Vec2 624 180))
             , test "scaling: all three real breakpoints, none dropped" <|
                 \_ ->
                     decode BankFixture.json
@@ -294,7 +287,7 @@ suite =
         , describe "bind" <|
             let
                 wallClockGeometry =
-                    ObjectEntry "wallClock" Default (Vec2 218 149) (Just (Vec2 -4 -79)) (Just (Bounds (Vec2 -14 -12) (Vec2 13 13))) (Just Back) []
+                    ObjectEntry "wallClock" Default (Vec2 218 149) (Just (Vec2 -4 -79)) (Just (Rect (Vec2 -14 -12) 27 25)) (Just Back) []
 
                 bankTellerGeometry =
                     ObjectEntry "bankTeller" Default (Vec2 100 100) Nothing Nothing Nothing []

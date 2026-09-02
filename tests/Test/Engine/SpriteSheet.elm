@@ -7,6 +7,7 @@ import Expect
 import Json.Decode
 import Sprite exposing (Frame)
 import Test exposing (Test, describe, test)
+import Test.Engine.DeloresSpriteSheetFixture as DeloresSpriteSheetFixture
 import Test.Engine.SpriteSheetFixture as SpriteSheetFixture
 
 
@@ -94,5 +95,70 @@ suite =
                     decode SpriteSheetFixture.json
                         |> Result.map (SpriteSheet.frame "bank_clock3" >> (/=) Nothing)
                         |> Expect.equal (Ok True)
+            , test "resolveFrames: all 28 real frame names Bank.json's own object animations reference resolve cleanly, none missing" <|
+                \_ ->
+                    decode SpriteSheetFixture.json
+                        |> Result.map (\sheet -> SpriteSheet.resolveFrames sheet bankAnimationFrameNames |> List.all ((/=) Nothing))
+                        |> Expect.equal (Ok True)
+            ]
+        , describe "resolveFrames" <|
+            [ test "order and length are preserved, one Maybe per name, unknown names in the middle don't break the rest" <|
+                \_ ->
+                    decode """{"frames": {"a": {"frame": {"x":0,"y":0,"w":1,"h":1}}, "c": {"frame": {"x":2,"y":2,"w":1,"h":1}}}, "meta": {"image": "x.png"}}"""
+                        |> Result.map (\sheet -> SpriteSheet.resolveFrames sheet [ "a", "b", "c" ])
+                        |> Expect.equal (Ok [ Just (Frame 0 0 1 1), Nothing, Just (Frame 2 2 1 1) ])
+            , test "regression check: reproduces the same 6 real gaps once confirmed by cross-checking the full Animation/DeloresAnimation.json against the full SpriteSheets/Delores.json (DeloresSpriteSheetFixture is now a trimmed slice, not the full 414-frame file -- see its own doc)" <|
+                \_ ->
+                    decode DeloresSpriteSheetFixture.json
+                        |> Result.map
+                            (\sheet ->
+                                SpriteSheet.resolveFrames sheet deloresAnimationFrameNames
+                                    |> List.map2 Tuple.pair deloresAnimationFrameNames
+                                    |> List.filter (\( _, resolved ) -> resolved == Nothing)
+                                    |> List.map Tuple.first
+                            )
+                        |> Expect.equal
+                            (Ok
+                                [ "null"
+                                , "photo_rdout_body7"
+                                , "photo_rdout_body8"
+                                , "photo_rdin_body20"
+                                , "photo_rdin_body21"
+                                , "photo_rdin_body22"
+                                ]
+                            )
+            , test "\"null\" (a deliberate DeloresDev placeholder for \"no frame here\") resolves to Nothing, same as a real typo would -- no special-casing needed" <|
+                \_ ->
+                    decode DeloresSpriteSheetFixture.json
+                        |> Result.map (\sheet -> SpriteSheet.resolveFrames sheet [ "null" ])
+                        |> Expect.equal (Ok [ Nothing ])
+            , test "a real, present Delores frame name still resolves fine alongside the gaps" <|
+                \_ ->
+                    decode DeloresSpriteSheetFixture.json
+                        |> Result.map (\sheet -> SpriteSheet.resolveFrames sheet [ "bstand_head1" ] |> List.map ((/=) Nothing))
+                        |> Expect.equal (Ok [ True ])
             ]
         ]
+
+
+{-| The 28 real, unique frame names `src/Game/Bank.json`'s own
+`objects[].animations[].frames[]` reference (extracted via a script, not
+hand-typed) -- confirmed to cross-reference cleanly against
+`SpriteSheets/Bank.json` before `resolveFrames` was even written.
+-}
+bankAnimationFrameNames : List String
+bankAnimationFrameNames =
+    [ "animal_figurine", "astar_blue", "astar_cross1", "astar_white", "bank_clock1", "bank_clock2", "bank_clock3", "bank_rope", "chair", "desk", "desk_chair", "door_closed", "door_open", "door_opening1", "door_opening2", "fire_1", "fire_2", "fire_3", "fire_4", "flyer_holder_full", "guest_chair", "key", "phone_receiver_off", "phone_receiver_on", "strange_device", "teller", "trash_can_off", "trash_can_on" ]
+
+
+{-| The 6 real frame names confirmed missing from the *real, complete*
+`SpriteSheets/Delores.json` when this was first checked (via a script,
+not hand-typed), followed by one real, present name -- `DeloresSpriteSheet
+Fixture` is now a trimmed slice of that file (see its own doc), so this
+list is a fixed regression fixture at this point, not a live check
+against the full 419 real names `Animation/DeloresAnimation.json`
+references.
+-}
+deloresAnimationFrameNames : List String
+deloresAnimationFrameNames =
+    [ "null", "photo_rdout_body7", "photo_rdout_body8", "photo_rdin_body20", "photo_rdin_body21", "photo_rdin_body22", "bstand_head1" ]

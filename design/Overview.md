@@ -28,6 +28,9 @@ https://github.com/albertodemichelis/squirrel
 Lua:
 https://www.lua.org/manual/5.5/
 
+ScummVM has reverse-engineered Thimbelweed park:
+https://github.com/scummvm/scummvm/tree/master/engines/twp
+
 ## The final goal 
 
 Create a project, coupled with a mini game as demo/showcase, which renders the game in the browser, perhaps via SVG. The project will include a simple scripting language, called **Zak** (after Zak McKracken), to trigger game changes after user interaction. 

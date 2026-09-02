@@ -1,13 +1,17 @@
-module Engine.SpriteSheet exposing (SpriteSheet, codec, frame)
+module Engine.SpriteSheet exposing
+    ( SpriteSheet
+    , codec
+    , frame
+    )
 
 {-| A packed texture atlas — `SpriteSheets/<Name>.json`, paired with
 `SpriteSheets/<Name>.png` — decoded from the real, standard TexturePacker
-JSON-*hash* format (confirmed against real assets, `SpriteSheets/Bank.json`/
+JSON-_hash_ format (confirmed against real assets, `SpriteSheets/Bank.json`/
 `Delores.json`, and against `design/DeloresDev Engine Overview.md`'s own
 documented convention, lines 170-188/372-373: `frames{name:{frame:{x,y,w,h},
 sourceSize}}` plus a `meta` block naming the paired `.png`). This is the
 "frame name → pixel rect" half of DeloresDev's own art pipeline only —
-*not* the separate, layered "Actor animation rig" format
+_not_ the separate, layered "Actor animation rig" format
 (`Animation/<Name>Animation.json`, itself custom Wimpy/Dinky-ish text, not
 real JSON), which composites multiple named frames from a sheet like this
 one across layers (body/head-variants/blink) — that's a different,
@@ -35,6 +39,7 @@ not-yet-tackled piece, and no asset for it exists in this repo yet.
   - `meta.version`/`app`/`format`/`scale`/`smartupdate` — TexturePacker's
     own bookkeeping, no use for any of it here; only `meta.image` (which
     `.png` this atlas pairs with) is kept.
+
 -}
 
 import Codec exposing (Codec)

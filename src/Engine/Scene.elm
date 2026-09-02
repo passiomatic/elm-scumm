@@ -1,6 +1,16 @@
-module Engine.Scene exposing (Scene, LayerEntry, Bounds, Walkbox, ObjectKind(..), ObjectEntry, codec, BoundObject, bind)
+module Engine.Scene exposing
+    ( BoundObject
+    , Bounds
+    , LayerEntry
+    , ObjectEntry
+    , ObjectKind(..)
+    , Scene
+    , Walkbox
+    , bind
+    , codec
+    )
 
-{-| A scene's *geometry* — background, layers, room bounds, walkboxes —
+{-| A scene's _geometry_ — background, layers, room bounds, walkboxes —
 decoded from a `.wimpy`-derived JSON asset (see `design/Engine
 Implementation.md`'s "Geometry vs. behavior" split, and `src/Game/Bank.json`
 for a real, complete example ported from DeloresDev's own `Bank.wimpy`).
@@ -14,7 +24,7 @@ introducing a second, parallel `Json.Decode`-based style.
 
 **Deliberately omitted for now: `lights`, and most of `objects`.** `lights`
 is a real, substantial piece better tackled as its own follow-up. `objects`
-is now decoded (`ObjectEntry`, below) for its *geometry* only — position,
+is now decoded (`ObjectEntry`, below) for its _geometry_ only — position,
 hotspot, use-position/direction, kind — matching exactly what a scene-
 assembly step (merging this with a Zak-defined scene's own behavior
 records) needs. Per-object `animations`/frame lists and the handful of
@@ -38,7 +48,7 @@ over:**
   - `roomBounds` is a corner pair (`{ min : Vec2, max : Vec2 }`, JSON
     `{"min": {...}, "max": {...}}`). This does **not** match
     `Geometry.Rect` (`{ position : Vec2, width : Float, height : Float }`)
-    — different shape *and* different semantics, not just a naming
+    — different shape _and_ different semantics, not just a naming
     difference: turning one into the other needs a computed subtraction
     (`width = maxX - minX`, etc.), not a straight field-for-field decode.
     Introduced `Bounds` here instead of forcing a lossy/computed fit into
@@ -67,7 +77,7 @@ over:**
     sibling issues above.
   - **Resolved:** `roomSize`, and `roomBounds`' two corners, decode via
     the same `AltMath.Vector2.Extra.codec` `SaveGame.elm`/`Geometry.elm`
-    already use for every other `Vec2` in this codebase — a JSON *object*
+    already use for every other `Vec2` in this codebase — a JSON _object_
     (`{"x": ..., "y": ...}`), not a `[x, y]` array. `Bank.json` was
     changed to match (originally ported from `.wimpy`'s own `(x,y)`
     tuple syntax as a 2-element array, per the earlier, now-superseded
@@ -82,10 +92,10 @@ over:**
     nothing decodes them yet, so there was nothing to gain by converting
     them ahead of need.
   - **Resolved:** `objects[].kind` (`ObjectEntry`, below) is no longer
-    decoded from *presence* of `prop`/`spot`/`trigger` — `.wimpy`/`Bank.wimpy`
+    decoded from _presence_ of `prop`/`spot`/`trigger` — `.wimpy`/`Bank.wimpy`
     and the real `engines/twp` engine do encode it that way (see
     `ObjectKind`'s own doc for that evidence, still accurate about the
-    *source* format), but `Bank.json` was changed to encode `kind` as one
+    _source_ format), but `Bank.json` was changed to encode `kind` as one
     explicit field instead (`"kind": "Prop"`, etc.), the same
     `Codec.enum Codec.string [...]` pattern `Engine.Direction.codec`
     already uses — so `objectEntryCodec` is now an ordinary `Codec.object`
@@ -94,7 +104,7 @@ over:**
 `layers[].zOrder` (renamed here from `zsort`, matching both the JSON's
 own field name and `Engine.elm`'s existing `Actor.zOrder : Float`) is the
 one place a JSON key and an Elm field name were still deliberately kept
-in sync by renaming the *Elm* side, not just decoding under a different
+in sync by renaming the _Elm_ side, not just decoding under a different
 name — every other field above already had a matching camelCase JSON key
 to decode from directly.
 
@@ -105,6 +115,7 @@ module: it's scene-specific merge logic with nowhere else obvious to live,
 and this codebase already prefers fewer modules over one-function ones
 (see `Engine.Load`, which stays generic on purpose since it's shared by
 both actors and scenes).
+
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
@@ -160,7 +171,7 @@ type alias Walkbox =
 `ObjectEntry`, below. Grounded in
 `.wimpy`'s own real classification, not invented: `design/DeloresDev
 Engine Overview.md`'s synthesized data-model table names this exact set
-— *"Room object (hotspot/prop/spot/trigger)"* (`Overview.md:369`) — and
+— _"Room object (hotspot/prop/spot/trigger)"_ (`Overview.md:369`) — and
 `src/Game/Bank.wimpy`/`Bank.json` has real, concrete examples of each
 (`bankTellerSpot`/`jumpSpot` are `spot: 1`; `bankTeller`/`bankDesk`/
 `leatherChair` are `prop: 1`; most others are the default `Default` case).
@@ -178,7 +189,7 @@ against a real, related engine" section for the full citation and the
 important caveat that engine uses a different verb-selection UI than
 DeloresDev's.
 
-**This is evidence about the *source* format, not about our own
+**This is evidence about the _source_ format, not about our own
 `Bank.json` any more.** `.wimpy`/`Bank.wimpy`/`engines/twp` all really do
 encode this via presence of separate `prop`/`spot`/`trigger` keys — but
 `Bank.json` itself was changed to encode `kind` as one explicit field
@@ -201,24 +212,22 @@ describes each as mutually exclusive rather than combinable:
     a distinguishing feature of this one variant — named for what it
     structurally is (the fallback case when no `prop`/`spot`/`trigger` key
     is present), not for the field it happens to share with `Trigger`.
-  - `Prop` (`prop: 1`) — *"purely decorative (non-interactive) layered
-    art, no hotspot"* (`Overview.md:86`).
-  - `Trigger` (`trigger: 1`) — *"invisible zone objects used for
-    camera/logic triggers"* (`Overview.md:87-89`).
-  - `Spot` (`spot: 1`) — *"named walk-to positions actors are moved to
-    programmatically"* (`Overview.md:90-92`), no rendering at all.
+  - `Prop` (`prop: 1`) — _"purely decorative (non-interactive) layered
+    art, no hotspot"_ (`Overview.md:86`).
+  - `Trigger` (`trigger: 1`) — _"invisible zone objects used for
+    camera/logic triggers"_ (`Overview.md:87-89`).
+  - `Spot` (`spot: 1`) — _"named walk-to positions actors are moved to
+    programmatically"_ (`Overview.md:90-92`), no rendering at all.
 
 **Which position-ish fields each kind actually carries, verified by
 cross-tabulating all 44 objects in `src/Game/Bank.json` against their
 real fields** (not assumed from the prose above alone):
 
-```
-Kind      position  usePosition  hotspot  useDirection
-Default      x           x          x           x
-Trigger      x           x          x           x
-Prop         x           -          -           -
-Spot         x           -          -           x
-```
+    Kind      position  usePosition  hotspot  useDirection
+    Default      x           x          x           x
+    Trigger      x           x          x           x
+    Prop         x           -          -           -
+    Spot         x           -          -           x
 
 Two things worth knowing before ever writing the decoder for this:
 
@@ -229,7 +238,7 @@ Two things worth knowing before ever writing the decoder for this:
     ever interacts with, needs none at all).
   - **`Default` and `Trigger` are field-shape-identical** — same
     position/usePosition/hotspot/useDirection fields either way. The
-    *only* thing distinguishing them is `kind` itself, not any other
+    _only_ thing distinguishing them is `kind` itself, not any other
     field's presence (`Bank.json` has exactly one `Trigger` object,
     `triggerTest` — this is a single data point, not a confirmed rule, if
     another room file ever gets ported).
@@ -238,7 +247,8 @@ Explicitly **not** modeling a `door_verbs`-style capability flag here (see
 `design/Engine Implementation.md`'s "Verbs" section) — that turned out to
 be a one-time, construction-time convenience that pre-populates ordinary
 `verb_*` fields, not a persistent trait an object carries, so it doesn't
-belong in a *kind* classification like this one at all.
+belong in a _kind_ classification like this one at all.
+
 -}
 type ObjectKind
     = Default
@@ -247,11 +257,11 @@ type ObjectKind
     | Spot
 
 
-{-| One `objects[]` entry's *geometry* — everything a scene-assembly step
+{-| One `objects[]` entry's _geometry_ — everything a scene-assembly step
 (merging this against a Zak-defined scene's own behavior records by name)
 needs: `kind`, position, and the use-position/direction pair, when the
 `kind` has them (see `ObjectKind`'s own doc for exactly which kinds carry
-which of these, verified against real data). Deliberately not the *whole*
+which of these, verified against real data). Deliberately not the _whole_
 `objects[]` entry — `animations`/frame lists and everything else aren't
 decoded, on purpose (see this module's own doc).
 -}
@@ -320,7 +330,7 @@ unlike the earlier hand-built `Codec.build` this needed, every field here
 fits `Codec.field`/`Codec.optionalField` directly.
 `Codec.optionalField` (confirmed against the installed `elm-codec`
 source, not just assumed from its name) decodes a missing field to
-`Nothing` and *fails* if the field is present but malformed — unlike the
+`Nothing` and _fails_ if the field is present but malformed — unlike the
 deprecated `Codec.maybeField`, which silently swallows a malformed value
 into `Nothing` too. That's the right fit for `usePosition`/`hotspot`/
 `useDirection`, which are genuinely absent (not `null`) for the kinds
@@ -354,7 +364,7 @@ objectKindCodec =
 
 {-| One of a `define_scene`-returned record's own top-level object-shaped
 fields, matched against this `Scene`'s decoded `objects` geometry by name
-— see `bind`, below, for what "matched" means. Named for what it *is*:
+— see `bind`, below, for what "matched" means. Named for what it _is_:
 an object bound to Zak's side, via its own live `behavior : Value`.
 Deliberately **not** a real `Engine.ActorDef`/`Actor`: turning this into
 one needs a sprite/atlas loading pipeline (doesn't exist yet) and
@@ -396,6 +406,7 @@ with its own different verb UI (see this session's own "verify, don't
 assume" rule) — no equivalent has been found in DeloresDev's own docs, so
 it isn't assumed to carry over. Revisit if/when real DeloresDev evidence
 of an icon-driven inventory classification turns up.
+
 -}
 bind : Scene -> State -> Value -> Dict String BoundObject
 bind scene state sceneValue =

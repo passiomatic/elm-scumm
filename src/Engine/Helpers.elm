@@ -1,4 +1,7 @@
-module Engine.Helpers exposing (colorToString, stringToColor)
+module Engine.Helpers exposing
+    ( colorToString
+    , stringToColor
+    )
 
 {-| Shared hex-string `Color` conversions — extracted from `SaveGame.elm`'s
 own private `colorToString`/`stringToColor` (originally written just for
@@ -11,6 +14,7 @@ Encodes/decodes `avh4/elm-color`'s `Color` as a CSS-style hex string, using
 byte from the parsed integer) for the round trip — the same building blocks
 the original `SaveGame.elm` implementation used, just parameterized over a
 4th (alpha) byte.
+
 -}
 
 import Bitwise

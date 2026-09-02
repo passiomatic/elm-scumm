@@ -1,4 +1,8 @@
-module Engine.Load exposing (readField, actorId, fields)
+module Engine.Load exposing
+    ( actorId
+    , fields
+    , readField
+    )
 
 {-| Reads a Zak-defined value back out into plain Elm data, once a script
 has already finished running — the other half of `Engine.Natives`, and
@@ -22,7 +26,7 @@ Turning a harvested `Value` into a complete `ActorDef` means merging it
 with a separately-loaded geometry asset by id — a whole other piece of
 work (loading/parsing that asset at all) that doesn't exist yet. What's
 here is the one part of that merge that's actually ready: reading the
-*behavior* half back out reliably.
+_behavior_ half back out reliably.
 
 Currently just enough to prove the round-trip `define_actor` promises —
 `readField` (generic) and `actorId` (the one field anything needs so
@@ -30,6 +34,7 @@ far). More accessors (`String`/`Number`/`Bool`-typed reads, resolving a
 whole nested record) belong here too, added as something real actually
 needs them — matching how `Zak.Array`/`Zak.String` themselves grew, one
 evidenced case at a time, not speculatively.
+
 -}
 
 import Dict exposing (Dict)

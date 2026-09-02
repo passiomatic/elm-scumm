@@ -42,7 +42,7 @@ script calls.
 **`define_scene` is currently a stub, deliberately not yet doing the one
 thing that actually makes it different from `define_actor`.**
 `design/Engine Implementation.md`'s own "Nesting vs. the runtime model"
-section already decided that `define_scene` needs to *flatten* each
+section already decided that `define_scene` needs to _flatten_ each
 nested `define_object(...)` call in its record into its own entry, tagged
 with this scene's own id — that flattening isn't implemented here yet
 (`define_object` itself doesn't exist yet either). Right now
@@ -62,7 +62,7 @@ sitting in the room's own table and promotes each one to a real object
 after the fact, driven by structural presence (an `icon` field, a name
 matching the loaded geometry), the same way verb availability already is
 here. A nested record under a `define_scene` call might not need
-flattening *by* `define_scene` at all — the Elm-side loader could do the
+flattening _by_ `define_scene` at all — the Elm-side loader could do the
 same post-load promotion instead, once it exists.
 
 **Known, deliberately deferred gaps** (surfaced by actually trying to
@@ -80,6 +80,7 @@ just its committed example):
     touches `Actor.elm`/`Engine.elm`/`Editor.elm`/`Main.elm`/
     `SaveGame.elm`/`Verb.elm` (45 references total) — a real, separate
     change, not attempted here.
+
 -}
 
 import Dict exposing (Dict)

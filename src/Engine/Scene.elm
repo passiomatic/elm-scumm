@@ -136,6 +136,19 @@ Engine Overview.md`'s synthesized data-model table names this exact set
 (`bankTellerSpot`/`jumpSpot` are `spot: 1`; `bankTeller`/`bankDesk`/
 `leatherChair` are `prop: 1`; most others are the default `Hotspot` case).
 
+**Confirmed exactly, not just plausible, against the real, related
+ScummVM `engines/twp` engine** (a modern, open-source reimplementation of
+the actual Thimbleweed Park engine — same lineage as DeloresDev, per the
+user, using Squirrel directly rather than Dinky): `engines/twp/object.h`
+has `enum ObjectType { otNone, otProp, otSpot, otTrigger };`, populated by
+`engines/twp/room.cpp`'s `toObjectType`, which reads the identical
+`prop`/`spot`/`trigger` wimpy JSON keys used here. Byte-for-byte the same
+four-way split, from the actual engine source, not a documentation
+paraphrase — see `design/Engine Implementation.md`'s "Cross-checking
+against a real, related engine" section for the full citation and the
+important caveat that engine uses a different verb-selection UI than
+DeloresDev's.
+
 This is **not** a capability/flag system — an object is one of these four
 kinds, not some combination of them, matching how `Overview.md` itself
 describes each as mutually exclusive rather than combinable:

@@ -52,6 +52,19 @@ and all, un-flattened. Good enough to start loading a scene's top-level
 fields (`enter`/`exit`/whatever else) and to have something to design the
 flattening step against, not a finished implementation.
 
+**Whether flattening belongs in `define_scene` at all is now genuinely
+open**, not just unimplemented — see `design/Engine Implementation.md`'s
+"Cross-checking against a real, related engine" section: the real
+ScummVM `engines/twp` source (a modern reimplementation of the actual
+Thimbleweed Park engine) has no separate `defineObject` native at all —
+`defineRoom` loads geometry, then scans every key-value pair already
+sitting in the room's own table and promotes each one to a real object
+after the fact, driven by structural presence (an `icon` field, a name
+matching the loaded geometry), the same way verb availability already is
+here. A nested record under a `define_scene` call might not need
+flattening *by* `define_scene` at all — the Elm-side loader could do the
+same post-load promotion instead, once it exists.
+
 **Known, deliberately deferred gaps** (surfaced by actually trying to
 implement `define_actor` against `design/Bank.zak`'s real content, not
 just its committed example):

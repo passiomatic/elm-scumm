@@ -73,8 +73,8 @@ suite =
                 \_ ->
                     decode sample
                         |> Result.map (.objects >> List.map .kind)
-                        |> Expect.equal (Ok [ Hotspot, Prop, Trigger, Spot ])
-            , test "objects: a Hotspot entry carries every geometry field" <|
+                        |> Expect.equal (Ok [ Default, Prop, Trigger, Spot ])
+            , test "objects: a Default entry carries every geometry field" <|
                 \_ ->
                     decode sample
                         |> Result.map (.objects >> List.head)
@@ -82,7 +82,7 @@ suite =
                             (Ok
                                 (Just
                                     (ObjectEntry "wallClock"
-                                        Hotspot
+                                        Default
                                         (Vec2 218 149)
                                         (Just (Vec2 -4 -79))
                                         (Just (Bounds (Vec2 -14 -12) (Vec2 13 13)))
@@ -177,13 +177,13 @@ suite =
                         |> Result.map
                             (\s ->
                                 { total = List.length s.objects
-                                , hotspot = countByKind Hotspot s.objects
+                                , default = countByKind Default s.objects
                                 , prop = countByKind Prop s.objects
                                 , trigger = countByKind Trigger s.objects
                                 , spot = countByKind Spot s.objects
                                 }
                             )
-                        |> Expect.equal (Ok { total = 44, hotspot = 13, prop = 12, trigger = 1, spot = 18 })
+                        |> Expect.equal (Ok { total = 44, default = 13, prop = 12, trigger = 1, spot = 18 })
             , test "wallClock's real geometry, end to end from the actual demo file" <|
                 \_ ->
                     decode BankFixture.json
@@ -191,7 +191,7 @@ suite =
                         |> Expect.equal
                             (Ok
                                 [ ObjectEntry "wallClock"
-                                    Hotspot
+                                    Default
                                     (Vec2 218 149)
                                     (Just (Vec2 -4 -79))
                                     (Just (Bounds (Vec2 -14 -12) (Vec2 13 13)))

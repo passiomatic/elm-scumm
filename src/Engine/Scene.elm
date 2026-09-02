@@ -144,7 +144,7 @@ Engine Overview.md`'s synthesized data-model table names this exact set
 — *"Room object (hotspot/prop/spot/trigger)"* (`Overview.md:369`) — and
 `src/Game/Bank.wimpy`/`Bank.json` has real, concrete examples of each
 (`bankTellerSpot`/`jumpSpot` are `spot: 1`; `bankTeller`/`bankDesk`/
-`leatherChair` are `prop: 1`; most others are the default `Hotspot` case).
+`leatherChair` are `prop: 1`; most others are the default `Default` case).
 
 **Confirmed exactly, not just plausible, against the real, related
 ScummVM `engines/twp` engine** (a modern, open-source reimplementation of
@@ -163,11 +163,13 @@ This is **not** a capability/flag system — an object is one of these four
 kinds, not some combination of them, matching how `Overview.md` itself
 describes each as mutually exclusive rather than combinable:
 
-  - `Hotspot` — the default: has a real `hotspot` (clickable area) and is
+  - `Default` — the default: has a real `hotspot` (clickable area) and is
     fully interactive (verbs, animations). DeloresDev's own table names
-    this case "hotspot," not "interactive" — kept that name rather than
-    inventing a different one, per this session's own "verify, don't
-    assume" rule.
+    this case "hotspot," but that name is misleading here: `Trigger`
+    carries a `hotspot` field too (see the table below), so `hotspot` isn't
+    a distinguishing feature of this one variant — named for what it
+    structurally is (the fallback case when no `prop`/`spot`/`trigger` key
+    is present), not for the field it happens to share with `Trigger`.
   - `Prop` (`prop: 1`) — *"purely decorative (non-interactive) layered
     art, no hotspot"* (`Overview.md:86`).
   - `Trigger` (`trigger: 1`) — *"invisible zone objects used for
@@ -181,7 +183,7 @@ real fields** (not assumed from the prose above alone):
 
 ```
 Kind      position  usePosition  hotspot  useDirection
-Hotspot      x           x          x           x
+Default      x           x          x           x
 Trigger      x           x          x           x
 Prop         x           -          -           -
 Spot         x           -          -           x
@@ -192,9 +194,9 @@ Two things worth knowing before ever writing the decoder for this:
   - **`Spot` is not position-only** — every one of the 15 `spot: 1`
     objects also has `useDirection` (a spot is somewhere an actor gets
     walked to and must face a particular way once there — the same
-    reason `Hotspot`/`Trigger` need a direction; `Prop`, which nothing
+    reason `Default`/`Trigger` need a direction; `Prop`, which nothing
     ever interacts with, needs none at all).
-  - **`Hotspot` and `Trigger` are field-shape-identical.** The *only*
+  - **`Default` and `Trigger` are field-shape-identical.** The *only*
     thing distinguishing them in the JSON is the explicit `trigger: 1`
     key itself — `ObjectKind` can't be inferred from which fields are
     present for this one pair, only from checking that key directly.
@@ -209,7 +211,7 @@ be a one-time, construction-time convenience that pre-populates ordinary
 belong in a *kind* classification like this one at all.
 -}
 type ObjectKind
-    = Hotspot
+    = Default
     | Prop
     | Trigger
     | Spot
@@ -291,7 +293,7 @@ encodeObjectEntry entry =
         (List.filterMap identity
             [ Just ( "name", Encode.string entry.name )
             , case entry.kind of
-                Hotspot ->
+                Default ->
                     Nothing
 
                 Prop ->
@@ -339,7 +341,7 @@ objectKindDecoder =
                 Trigger
 
             else
-                Hotspot
+                Default
         )
         (keyPresentDecoder "prop")
         (keyPresentDecoder "spot")

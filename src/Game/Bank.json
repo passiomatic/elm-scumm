@@ -44,7 +44,7 @@
           0
         ]
       ],
-      "pos": [
+      "position": [
         64,
         113
       ]
@@ -66,7 +66,7 @@
           0
         ]
       ],
-      "pos": [
+      "position": [
         305,
         133
       ]
@@ -88,7 +88,7 @@
           0
         ]
       ],
-      "pos": [
+      "position": [
         449,
         127
       ]
@@ -110,7 +110,7 @@
           0
         ]
       ],
-      "pos": [
+      "position": [
         574,
         127
       ]
@@ -132,7 +132,7 @@
           0
         ]
       ],
-      "pos": [
+      "position": [
         417,
         92
       ]
@@ -172,11 +172,11 @@
           13
         ]
       ],
-      "pos": [
+      "position": [
         218,
         149
       ],
-      "usepos": [
+      "usePosition": [
         -4,
         -79
       ],
@@ -212,11 +212,11 @@
           11
         ]
       ],
-      "pos": [
+      "position": [
         219,
         122
       ],
-      "usepos": [
+      "usePosition": [
         -5,
         -52
       ],
@@ -240,11 +240,11 @@
           14
         ]
       ],
-      "pos": [
+      "position": [
         483,
         154
       ],
-      "usepos": [
+      "usePosition": [
         40,
         -85
       ],
@@ -265,7 +265,7 @@
           ]
         }
       ],
-      "pos": [
+      "position": [
         271,
         120
       ]
@@ -303,11 +303,11 @@
           60
         ]
       ],
-      "pos": [
+      "position": [
         16,
         108
       ],
-      "usepos": [
+      "usePosition": [
         5,
         -53
       ],
@@ -331,11 +331,11 @@
           24
         ]
       ],
-      "pos": [
+      "position": [
         132,
         149
       ],
-      "usepos": [
+      "usePosition": [
         5,
         -83
       ],
@@ -358,11 +358,11 @@
           8
         ]
       ],
-      "pos": [
+      "position": [
         360,
         138
       ],
-      "usepos": [
+      "usePosition": [
         0,
         -58
       ]
@@ -381,11 +381,11 @@
           74
         ]
       ],
-      "pos": [
+      "position": [
         218,
         84
       ],
-      "usepos": [
+      "usePosition": [
         1,
         -15
       ]
@@ -402,7 +402,7 @@
           ]
         }
       ],
-      "pos": [
+      "position": [
         317,
         116
       ]
@@ -411,7 +411,7 @@
       "name": "bankBankVaultDoor",
       "prop": 1,
       "zOrder": 95,
-      "pos": [
+      "position": [
         359,
         151
       ]
@@ -431,11 +431,11 @@
           -15
         ]
       ],
-      "pos": [
+      "position": [
         160,
         90
       ],
-      "usepos": [
+      "usePosition": [
         185,
         -30
       ]
@@ -444,7 +444,7 @@
       "name": "bankTellerSpot",
       "spot": 1,
       "usedir": "Front",
-      "pos": [
+      "position": [
         306,
         84
       ]
@@ -453,7 +453,7 @@
       "name": "bankManagerSpot",
       "spot": 1,
       "usedir": "Left",
-      "pos": [
+      "position": [
         541,
         63
       ]
@@ -480,11 +480,11 @@
           7
         ]
       ],
-      "pos": [
+      "position": [
         486,
         112
       ],
-      "usepos": [
+      "usePosition": [
         -12,
         -45
       ]
@@ -501,7 +501,7 @@
           ]
         }
       ],
-      "pos": [
+      "position": [
         522,
         72
       ]
@@ -534,11 +534,11 @@
           8
         ]
       ],
-      "pos": [
+      "position": [
         495,
         94
       ],
-      "usepos": [
+      "usePosition": [
         4,
         -44
       ]
@@ -559,7 +559,7 @@
           "frames": []
         }
       ],
-      "pos": [
+      "position": [
         455,
         81
       ]
@@ -576,7 +576,7 @@
           ]
         }
       ],
-      "pos": [
+      "position": [
         565,
         79
       ]
@@ -595,11 +595,11 @@
           38
         ]
       ],
-      "pos": [
+      "position": [
         504,
         85
       ],
-      "usepos": [
+      "usePosition": [
         -28,
         -17
       ]
@@ -608,7 +608,7 @@
       "name": "banktellerPanSpot",
       "spot": 1,
       "usedir": "Front",
-      "pos": [
+      "position": [
         418,
         59
       ]
@@ -617,7 +617,7 @@
       "name": "bankTellerTalkSpot",
       "spot": 1,
       "usedir": "Back",
-      "pos": [
+      "position": [
         296,
         73
       ]
@@ -626,7 +626,7 @@
       "name": "bankTellerSpot2",
       "spot": 1,
       "usedir": "Front",
-      "pos": [
+      "position": [
         366,
         82
       ]
@@ -635,7 +635,7 @@
       "name": "bankTelephoneManagerUseSpot",
       "spot": 1,
       "usedir": "Right",
-      "pos": [
+      "position": [
         553,
         54
       ]
@@ -644,7 +644,7 @@
       "name": "bankmanagerGiveSpot",
       "spot": 1,
       "usedir": "Right",
-      "pos": [
+      "position": [
         480,
         60
       ]
@@ -653,7 +653,7 @@
       "name": "bankDeskClipping",
       "prop": 1,
       "zOrder": 44,
-      "pos": [
+      "position": [
         530,
         73
       ]
@@ -680,11 +680,11 @@
           4
         ]
       ],
-      "pos": [
+      "position": [
         507,
         90
       ],
-      "usepos": [
+      "usePosition": [
         -23,
         -33
       ]
@@ -693,7 +693,7 @@
       "name": "jumpSpot",
       "spot": 1,
       "usedir": "Front",
-      "pos": [
+      "position": [
         327,
         52
       ]
@@ -724,11 +724,11 @@
           7
         ]
       ],
-      "pos": [
+      "position": [
         515,
         87
       ],
-      "usepos": [
+      "usePosition": [
         1,
         -37
       ]
@@ -749,7 +749,7 @@
           "frames": []
         }
       ],
-      "pos": [
+      "position": [
         455,
         86
       ]
@@ -758,7 +758,7 @@
       "name": "PeterSpot",
       "spot": 1,
       "usedir": "Left",
-      "pos": [
+      "position": [
         454,
         61
       ]
@@ -767,7 +767,7 @@
       "name": "ChuckieSpot",
       "spot": 1,
       "usedir": "Front",
-      "pos": [
+      "position": [
         394,
         72
       ]
@@ -776,7 +776,7 @@
       "name": "PeterTalkSpot",
       "spot": 1,
       "usedir": "Right",
-      "pos": [
+      "position": [
         401,
         60
       ]
@@ -785,7 +785,7 @@
       "name": "ChuckieTalkSpot",
       "spot": 1,
       "usedir": "Back",
-      "pos": [
+      "position": [
         386,
         59
       ]
@@ -794,7 +794,7 @@
       "name": "bankTellerPhotoSpot",
       "spot": 1,
       "usedir": "Back",
-      "pos": [
+      "position": [
         303,
         55
       ]
@@ -832,11 +832,11 @@
           -2
         ]
       ],
-      "pos": [
+      "position": [
         414,
         115
       ],
-      "usepos": [
+      "usePosition": [
         1,
         -38
       ],
@@ -865,7 +865,7 @@
           ]
         }
       ],
-      "pos": [
+      "position": [
         413,
         126
       ]
@@ -884,7 +884,7 @@
           ]
         }
       ],
-      "pos": [
+      "position": [
         9,
         142
       ]
@@ -903,7 +903,7 @@
           ]
         }
       ],
-      "pos": [
+      "position": [
         395,
         144
       ]
@@ -922,7 +922,7 @@
           ]
         }
       ],
-      "pos": [
+      "position": [
         383,
         152
       ]
@@ -931,7 +931,7 @@
       "name": "light1",
       "spot": 1,
       "usedir": "Front",
-      "pos": [
+      "position": [
         64,
         113
       ]
@@ -940,7 +940,7 @@
       "name": "light2",
       "spot": 1,
       "usedir": "Front",
-      "pos": [
+      "position": [
         305,
         133
       ]
@@ -949,7 +949,7 @@
       "name": "light3",
       "spot": 1,
       "usedir": "Front",
-      "pos": [
+      "position": [
         449,
         127
       ]
@@ -958,7 +958,7 @@
       "name": "light4",
       "spot": 1,
       "usedir": "Front",
-      "pos": [
+      "position": [
         574,
         127
       ]
@@ -967,7 +967,7 @@
       "name": "firelight",
       "spot": 1,
       "usedir": "Front",
-      "pos": [
+      "position": [
         417,
         92
       ]

@@ -1,4 +1,4 @@
-module Engine.Scene exposing (Scene, Layer, Bounds, Walkbox, codec)
+module Engine.Scene exposing (Scene, Layer, Bounds, Walkbox, ObjectKind(..), codec)
 
 {-| A scene's *geometry* — background, layers, room bounds, walkboxes —
 decoded from a `.wimpy`-derived JSON asset (see `design/Engine
@@ -16,6 +16,9 @@ introducing a second, parallel `Json.Decode`-based style.
 substantial pieces (objects especially — animations, hotspots, per-object
 metadata) better tackled as their own follow-up than folded into this
 first pass. Everything else in `src/Game/Bank.json` is decoded here.
+`ObjectKind` (below) is sketched — type only, not wired into `Scene`/
+`codec` yet — so the vocabulary for that follow-up is settled and
+grounded in real sources before anyone has to rediscover it.
 
 **Field-mapping issues found, reported rather than silently smoothed
 over:**
@@ -121,6 +124,45 @@ type alias Bounds =
 type alias Walkbox =
     { polygon : String
     }
+
+
+{-| What kind of thing one `objects[]` entry is — **sketched for future
+reference only**, not yet wired into `Scene`/`codec` (`objects` itself is
+still deliberately undecoded, see this module's own doc). Grounded in
+`.wimpy`'s own real classification, not invented: `design/DeloresDev
+Engine Overview.md`'s synthesized data-model table names this exact set
+— *"Room object (hotspot/prop/spot/trigger)"* (`Overview.md:369`) — and
+`src/Game/Bank.wimpy`/`Bank.json` has real, concrete examples of each
+(`bankTellerSpot`/`jumpSpot` are `spot: 1`; `bankTeller`/`bankDesk`/
+`leatherChair` are `prop: 1`; most others are the default `Hotspot` case).
+
+This is **not** a capability/flag system — an object is one of these four
+kinds, not some combination of them, matching how `Overview.md` itself
+describes each as mutually exclusive rather than combinable:
+
+  - `Hotspot` — the default: has a real `hotspot` (clickable area) and is
+    fully interactive (verbs, animations). DeloresDev's own table names
+    this case "hotspot," not "interactive" — kept that name rather than
+    inventing a different one, per this session's own "verify, don't
+    assume" rule.
+  - `Prop` (`prop: 1`) — *"purely decorative (non-interactive) layered
+    art, no hotspot"* (`Overview.md:86`).
+  - `Trigger` (`trigger: 1`) — *"invisible zone objects used for
+    camera/logic triggers"* (`Overview.md:87-89`).
+  - `Spot` (`spot: 1`) — *"named walk-to positions actors are moved to
+    programmatically"* (`Overview.md:90-92`), no rendering at all.
+
+Explicitly **not** modeling a `door_verbs`-style capability flag here (see
+`design/Engine Implementation.md`'s "Verbs" section) — that turned out to
+be a one-time, construction-time convenience that pre-populates ordinary
+`verb_*` fields, not a persistent trait an object carries, so it doesn't
+belong in a *kind* classification like this one at all.
+-}
+type ObjectKind
+    = Hotspot
+    | Prop
+    | Trigger
+    | Spot
 
 
 codec : Codec Scene

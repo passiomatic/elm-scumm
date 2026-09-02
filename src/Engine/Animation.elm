@@ -91,10 +91,13 @@ type alias Layer =
 
 
 {-| Reads the root `sheet` field once and copies it onto every decoded
-`Animation` (see this module's own doc for why); everything else about
-one `animations[]` entry fits ordinary `Codec.object` composition
-(`entryCodec`, below) since only `sheet` is genuinely file-level, not
-per-entry, in the real JSON.
+`Animation` (see this module's own doc for why). `animationCodec` (below)
+is parameterized by `sheet` rather than needing a second, `sheet`-less
+type to compose ordinarily: `Codec.object` accepts any function as its
+constructor, so partially applying `Animation sheet` (still missing its
+other 5 arguments) is itself a valid one — no intermediate type needed
+just to thread an external, non-per-entry value into an otherwise
+ordinary `Codec.object` composition.
 -}
 codec : Codec (List Animation)
 codec =
@@ -103,46 +106,23 @@ codec =
 
 decodeAnimations : Decode.Decoder (List Animation)
 decodeAnimations =
-    Decode.map2 (\sheet entries -> List.map (toAnimation sheet) entries)
-        (Decode.field "sheet" Decode.string)
-        (Decode.field "animations" (Decode.list (Codec.decoder entryCodec)))
+    Decode.field "sheet" Decode.string
+        |> Decode.andThen
+            (\sheet -> Decode.field "animations" (Decode.list (Codec.decoder (animationCodec sheet))))
 
 
 encodeAnimations : List Animation -> Encode.Value
 encodeAnimations animations =
     Encode.object
         [ ( "sheet", Encode.string (animations |> List.head |> Maybe.map .sheet |> Maybe.withDefault "") )
-        , ( "animations", Encode.list (toEntry >> Codec.encoder entryCodec) animations )
+        , ( "animations", Encode.list (\a -> Codec.encoder (animationCodec a.sheet) a) animations )
         ]
 
 
-toAnimation : String -> Entry -> Animation
-toAnimation sheet entry =
-    Animation sheet entry.name entry.fps entry.flags entry.frames entry.layers
-
-
-toEntry : Animation -> Entry
-toEntry animation =
-    Entry animation.name animation.fps animation.flags animation.frames animation.layers
-
-
-{-| One `animations[]` entry's own JSON shape, minus `sheet` (see this
-module's own doc — `sheet` is threaded in/out by `codec` above, not part
-of this per-entry object at all).
--}
-type alias Entry =
-    { name : String
-    , fps : Maybe Int
-    , flags : Maybe Int
-    , frames : List String
-    , layers : List Layer
-    }
-
-
-entryCodec : Codec Entry
-entryCodec =
+animationCodec : String -> Codec Animation
+animationCodec sheet =
     Codec.object
-        (\name fps flags frames layers -> Entry name fps flags (Maybe.withDefault [] frames) layers)
+        (\name fps flags frames layers -> Animation sheet name fps flags (Maybe.withDefault [] frames) layers)
         |> Codec.field "name" .name Codec.string
         |> Codec.optionalField "fps" .fps Codec.int
         |> Codec.optionalField "flags" .flags Codec.int

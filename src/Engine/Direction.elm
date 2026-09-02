@@ -1,4 +1,4 @@
-module Direction exposing
+module Engine.Direction exposing
     ( Direction(..)
     , codec
     , directions

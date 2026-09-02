@@ -1,4 +1,4 @@
-module Engine.Scene exposing (Scene, Layer, Bounds, Walkbox, ObjectKind(..), codec)
+module Engine.Scene exposing (Scene, LayerEntry, Bounds, Walkbox, ObjectKind(..), ObjectEntry, codec)
 
 {-| A scene's *geometry* — background, layers, room bounds, walkboxes —
 decoded from a `.wimpy`-derived JSON asset (see `design/Engine
@@ -12,13 +12,14 @@ matching this codebase's own established convention — see `SaveGame.elm`
 and `Geometry.rectCodec`/`AltMath.Vector2.Extra.codec` — rather than
 introducing a second, parallel `Json.Decode`-based style.
 
-**Deliberately omitted for now: `lights` and `objects`.** Both are real,
-substantial pieces (objects especially — animations, hotspots, per-object
-metadata) better tackled as their own follow-up than folded into this
-first pass. Everything else in `src/Game/Bank.json` is decoded here.
-`ObjectKind` (below) is sketched — type only, not wired into `Scene`/
-`codec` yet — so the vocabulary for that follow-up is settled and
-grounded in real sources before anyone has to rediscover it.
+**Deliberately omitted for now: `lights`, and most of `objects`.** `lights`
+is a real, substantial piece better tackled as its own follow-up. `objects`
+is now decoded (`ObjectEntry`, below) for its *geometry* only — position,
+hotspot, use-position/direction, kind — matching exactly what a scene-
+assembly step (merging this with a Zak-defined scene's own behavior
+records) needs. Per-object `animations`/frame lists and the handful of
+other object-level fields not listed in `ObjectEntry` are not decoded —
+narrower in scope than "everything `objects[]` has," on purpose.
 
 **Field-mapping issues found, reported rather than silently smoothed
 over:**
@@ -68,13 +69,19 @@ over:**
     conversion) specifically so no second, bespoke `Vec2` codec is
     needed here — `Bounds` itself is now an ordinary `Codec.object`
     composition too, not a hand-rolled one, for the same reason.
-    **`objects`/`lights` haven't been converted** (`pos`/`hotspot`/
-    `usepos`/`usepos2`/`clipping` there are still `.wimpy`-style
-    `[x, y]`/`[[x,y],[x,y]]` arrays) — they're not decoded by this module
-    at all yet, so it didn't seem right to convert data nothing reads;
-    whoever tackles `objects`/`lights` next will need to either convert
-    those too (for the same one-`Vec2`-codec benefit) or give them their
-    own array-based codec.
+    `objects[].position`/`usePosition`/`hotspot` were converted the same
+    way, for the same benefit, once `ObjectEntry` (below) needed them.
+    `objects[].usePosition2`/`useDirection2` (the small number of objects
+    with a second interaction angle, e.g. `wallClock`) and `lights`' own
+    `pos`/`clipping` are still `.wimpy`-style arrays, left unconverted —
+    nothing decodes them yet, so there was nothing to gain by converting
+    them ahead of need.
+  - `objects[].kind` (`ObjectEntry`, below) isn't decoded from one JSON
+    key — it's derived from *presence* of `prop`/`spot`/`trigger`
+    (`Bank.json` encodes these as `1`, not a real JSON boolean, matching
+    `.wimpy`'s own `prop: 1`), so `objectEntryCodec` is a hand-built
+    `Codec.build`, not an ordinary `Codec.object` field-for-field
+    composition — the one field here that doesn't fit that shape.
 
 `layers[].zOrder` (renamed here from `zsort`, matching both the JSON's
 own field name and `Engine.elm`'s existing `Actor.zOrder : Float`) is the
@@ -87,6 +94,9 @@ to decode from directly.
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
+import Engine.Direction as Direction exposing (Direction)
+import Json.Decode as Decode
+import Json.Encode as Encode
 
 
 type alias Scene =
@@ -95,7 +105,8 @@ type alias Scene =
     , sheet : String
     , roomScale : Int
     , ambientLight : String
-    , layers : List Layer
+    , layers : List LayerEntry
+    , objects : List ObjectEntry
     , roomBounds : Bounds
     , roomSize : Vec2
     , scaling : List String
@@ -103,7 +114,7 @@ type alias Scene =
     }
 
 
-type alias Layer =
+type alias LayerEntry =
     { name : String
     , parallax : Float
     , zOrder : Int
@@ -126,9 +137,8 @@ type alias Walkbox =
     }
 
 
-{-| What kind of thing one `objects[]` entry is — **sketched for future
-reference only**, not yet wired into `Scene`/`codec` (`objects` itself is
-still deliberately undecoded, see this module's own doc). Grounded in
+{-| What kind of thing one `objects[]` entry is — one field of
+`ObjectEntry`, below. Grounded in
 `.wimpy`'s own real classification, not invented: `design/DeloresDev
 Engine Overview.md`'s synthesized data-model table names this exact set
 — *"Room object (hotspot/prop/spot/trigger)"* (`Overview.md:369`) — and
@@ -205,6 +215,24 @@ type ObjectKind
     | Spot
 
 
+{-| One `objects[]` entry's *geometry* — everything a scene-assembly step
+(merging this against a Zak-defined scene's own behavior records by name)
+needs: `kind`, position, and the use-position/direction pair, when the
+`kind` has them (see `ObjectKind`'s own doc for exactly which kinds carry
+which of these, verified against real data). Deliberately not the *whole*
+`objects[]` entry — `animations`/frame lists and everything else aren't
+decoded, on purpose (see this module's own doc).
+-}
+type alias ObjectEntry =
+    { name : String
+    , kind : ObjectKind
+    , position : Vec2
+    , usePosition : Maybe Vec2
+    , hotspot : Maybe Bounds
+    , useDirection : Maybe Direction
+    }
+
+
 codec : Codec Scene
 codec =
     Codec.object Scene
@@ -214,6 +242,7 @@ codec =
         |> Codec.field "roomScale" .roomScale Codec.int
         |> Codec.field "ambientLight" .ambientLight Codec.string
         |> Codec.field "layers" .layers (Codec.list layerCodec)
+        |> Codec.field "objects" .objects (Codec.list objectEntryCodec)
         |> Codec.field "roomBounds" .roomBounds boundsCodec
         |> Codec.field "roomSize" .roomSize Vector2.codec
         |> Codec.field "scaling" .scaling (Codec.list Codec.string)
@@ -221,9 +250,9 @@ codec =
         |> Codec.buildObject
 
 
-layerCodec : Codec Layer
+layerCodec : Codec LayerEntry
 layerCodec =
-    Codec.object Layer
+    Codec.object LayerEntry
         |> Codec.field "name" .name Codec.string
         |> Codec.field "parallax" .parallax Codec.float
         |> Codec.field "zOrder" .zOrder Codec.int
@@ -243,3 +272,85 @@ walkboxCodec =
     Codec.object Walkbox
         |> Codec.field "polygon" .polygon Codec.string
         |> Codec.buildObject
+
+
+{-| Not an ordinary `Codec.object` composition — `kind` doesn't correspond
+to one JSON key, it's derived from *presence* of `prop`/`spot`/`trigger`
+(see this module's own doc) — so this is a hand-built `Codec.build`
+instead, reusing `Codec.decoder`/`Codec.encoder` on the sub-codecs
+(`Vector2.codec`, `boundsCodec`, `Direction.codec`) that do fit that shape.
+-}
+objectEntryCodec : Codec ObjectEntry
+objectEntryCodec =
+    Codec.build encodeObjectEntry decodeObjectEntry
+
+
+encodeObjectEntry : ObjectEntry -> Encode.Value
+encodeObjectEntry entry =
+    Encode.object
+        (List.filterMap identity
+            [ Just ( "name", Encode.string entry.name )
+            , case entry.kind of
+                Hotspot ->
+                    Nothing
+
+                Prop ->
+                    Just ( "prop", Encode.int 1 )
+
+                Trigger ->
+                    Just ( "trigger", Encode.int 1 )
+
+                Spot ->
+                    Just ( "spot", Encode.int 1 )
+            , Just ( "position", Codec.encoder Vector2.codec entry.position )
+            , Maybe.map (\v -> ( "usePosition", Codec.encoder Vector2.codec v )) entry.usePosition
+            , Maybe.map (\b -> ( "hotspot", Codec.encoder boundsCodec b )) entry.hotspot
+            , Maybe.map (\d -> ( "useDirection", Codec.encoder Direction.codec d )) entry.useDirection
+            ]
+        )
+
+
+decodeObjectEntry : Decode.Decoder ObjectEntry
+decodeObjectEntry =
+    Decode.map6 ObjectEntry
+        (Decode.field "name" Decode.string)
+        objectKindDecoder
+        (Decode.field "position" (Codec.decoder Vector2.codec))
+        (Decode.maybe (Decode.field "usePosition" (Codec.decoder Vector2.codec)))
+        (Decode.maybe (Decode.field "hotspot" (Codec.decoder boundsCodec)))
+        (Decode.maybe (Decode.field "useDirection" (Codec.decoder Direction.codec)))
+
+
+{-| `prop`/`spot`/`trigger` are presence-based, matching `.wimpy`'s own
+`prop: 1` encoding (a `1`, not a real JSON boolean) — checked in the same
+priority order the real `engines/twp/room.cpp`'s `toObjectType` uses.
+-}
+objectKindDecoder : Decode.Decoder ObjectKind
+objectKindDecoder =
+    Decode.map3
+        (\isProp isSpot isTrigger ->
+            if isProp then
+                Prop
+
+            else if isSpot then
+                Spot
+
+            else if isTrigger then
+                Trigger
+
+            else
+                Hotspot
+        )
+        (keyPresentDecoder "prop")
+        (keyPresentDecoder "spot")
+        (keyPresentDecoder "trigger")
+
+
+{-| True if `key` exists on the object at all, regardless of its value.
+-}
+keyPresentDecoder : String -> Decode.Decoder Bool
+keyPresentDecoder key =
+    Decode.oneOf
+        [ Decode.field key (Decode.succeed True)
+        , Decode.succeed False
+        ]

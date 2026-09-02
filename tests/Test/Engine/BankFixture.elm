@@ -58,7 +58,7 @@ json =
           0
         ]
       ],
-      "pos": [
+      "position": [
         64,
         113
       ]
@@ -80,7 +80,7 @@ json =
           0
         ]
       ],
-      "pos": [
+      "position": [
         305,
         133
       ]
@@ -102,7 +102,7 @@ json =
           0
         ]
       ],
-      "pos": [
+      "position": [
         449,
         127
       ]
@@ -124,7 +124,7 @@ json =
           0
         ]
       ],
-      "pos": [
+      "position": [
         574,
         127
       ]
@@ -146,7 +146,7 @@ json =
           0
         ]
       ],
-      "pos": [
+      "position": [
         417,
         92
       ]
@@ -155,7 +155,7 @@ json =
   "objects": [
     {
       "name": "wallClock",
-      "usedir": "Back",
+      "useDirection": "Back",
       "usedir2": "Back",
       "zOrder": 142,
       "animations": [
@@ -176,24 +176,24 @@ json =
           ]
         }
       ],
-      "hotspot": [
-        [
-          -14,
-          -12
-        ],
-        [
-          13,
-          13
-        ]
-      ],
-      "pos": [
-        218,
-        149
-      ],
-      "usepos": [
-        -4,
-        -79
-      ],
+      "hotspot": {
+        "min": {
+          "x": -14,
+          "y": -12
+        },
+        "max": {
+          "x": 13,
+          "y": 13
+        }
+      },
+      "position": {
+        "x": 218,
+        "y": 149
+      },
+      "usePosition": {
+        "x": -4,
+        "y": -79
+      },
       "usepos2": [
         9,
         -90
@@ -201,7 +201,7 @@ json =
     },
     {
       "name": "flyerHolder",
-      "usedir": "Back",
+      "useDirection": "Back",
       "usedir2": "Back",
       "zOrder": 118,
       "animations": [
@@ -216,24 +216,24 @@ json =
           "frames": []
         }
       ],
-      "hotspot": [
-        [
-          -9,
-          -10
-        ],
-        [
-          8,
-          11
-        ]
-      ],
-      "pos": [
-        219,
-        122
-      ],
-      "usepos": [
-        -5,
-        -52
-      ],
+      "hotspot": {
+        "min": {
+          "x": -9,
+          "y": -10
+        },
+        "max": {
+          "x": 8,
+          "y": 11
+        }
+      },
+      "position": {
+        "x": 219,
+        "y": 122
+      },
+      "usePosition": {
+        "x": -5,
+        "y": -52
+      },
       "usepos2": [
         8,
         -63
@@ -241,27 +241,27 @@ json =
     },
     {
       "name": "bankPainting",
-      "usedir": "Back",
+      "useDirection": "Back",
       "usedir2": "Back",
       "zOrder": 49,
-      "hotspot": [
-        [
-          -7,
-          -24
-        ],
-        [
-          71,
-          14
-        ]
-      ],
-      "pos": [
-        483,
-        154
-      ],
-      "usepos": [
-        40,
-        -85
-      ],
+      "hotspot": {
+        "min": {
+          "x": -7,
+          "y": -24
+        },
+        "max": {
+          "x": 71,
+          "y": 14
+        }
+      },
+      "position": {
+        "x": 483,
+        "y": 154
+      },
+      "usePosition": {
+        "x": 40,
+        "y": -85
+      },
       "usepos2": [
         40,
         -103
@@ -279,14 +279,14 @@ json =
           ]
         }
       ],
-      "pos": [
-        271,
-        120
-      ]
+      "position": {
+        "x": 271,
+        "y": 120
+      }
     },
     {
       "name": "frontDoor",
-      "usedir": "Left",
+      "useDirection": "Left",
       "usedir2": "Left",
       "zOrder": 168,
       "animations": [
@@ -307,24 +307,24 @@ json =
           ]
         }
       ],
-      "hotspot": [
-        [
-          -21,
-          -57
-        ],
-        [
-          20,
-          60
-        ]
-      ],
-      "pos": [
-        16,
-        108
-      ],
-      "usepos": [
-        5,
-        -53
-      ],
+      "hotspot": {
+        "min": {
+          "x": -21,
+          "y": -57
+        },
+        "max": {
+          "x": 20,
+          "y": 60
+        }
+      },
+      "position": {
+        "x": 16,
+        "y": 108
+      },
+      "usePosition": {
+        "x": 5,
+        "y": -53
+      },
       "usepos2": [
         55,
         -55
@@ -332,27 +332,27 @@ json =
     },
     {
       "name": "bankSign",
-      "usedir": "Back",
+      "useDirection": "Back",
       "usedir2": "Back",
       "zOrder": 88,
-      "hotspot": [
-        [
-          -25,
-          -26
-        ],
-        [
-          37,
-          24
-        ]
-      ],
-      "pos": [
-        132,
-        149
-      ],
-      "usepos": [
-        5,
-        -83
-      ],
+      "hotspot": {
+        "min": {
+          "x": -25,
+          "y": -26
+        },
+        "max": {
+          "x": 37,
+          "y": 24
+        }
+      },
+      "position": {
+        "x": 132,
+        "y": 149
+      },
+      "usePosition": {
+        "x": 5,
+        "y": -83
+      },
       "usepos2": [
         5,
         -95
@@ -360,49 +360,49 @@ json =
     },
     {
       "name": "bankKeySlot",
-      "usedir": "Back",
+      "useDirection": "Back",
       "zOrder": 99,
-      "hotspot": [
-        [
-          -8,
-          -8
-        ],
-        [
-          8,
-          8
-        ]
-      ],
-      "pos": [
-        360,
-        138
-      ],
-      "usepos": [
-        0,
-        -58
-      ]
+      "hotspot": {
+        "min": {
+          "x": -8,
+          "y": -8
+        },
+        "max": {
+          "x": 8,
+          "y": 8
+        }
+      },
+      "position": {
+        "x": 360,
+        "y": 138
+      },
+      "usePosition": {
+        "x": 0,
+        "y": -58
+      }
     },
     {
       "name": "clockGears",
-      "usedir": "Back",
+      "useDirection": "Back",
       "zOrder": 136,
-      "hotspot": [
-        [
-          -7,
-          59
-        ],
-        [
-          7,
-          74
-        ]
-      ],
-      "pos": [
-        218,
-        84
-      ],
-      "usepos": [
-        1,
-        -15
-      ]
+      "hotspot": {
+        "min": {
+          "x": -7,
+          "y": 59
+        },
+        "max": {
+          "x": 7,
+          "y": 74
+        }
+      },
+      "position": {
+        "x": 218,
+        "y": 84
+      },
+      "usePosition": {
+        "x": 1,
+        "y": -15
+      }
     },
     {
       "name": "bankTeller",
@@ -416,65 +416,65 @@ json =
           ]
         }
       ],
-      "pos": [
-        317,
-        116
-      ]
+      "position": {
+        "x": 317,
+        "y": 116
+      }
     },
     {
       "name": "bankBankVaultDoor",
       "prop": 1,
       "zOrder": 95,
-      "pos": [
-        359,
-        151
-      ]
+      "position": {
+        "x": 359,
+        "y": 151
+      }
     },
     {
       "name": "triggerTest",
       "trigger": 1,
-      "usedir": "Front",
+      "useDirection": "Front",
       "zOrder": 90,
-      "hotspot": [
-        [
-          127,
-          -33
-        ],
-        [
-          234,
-          -15
-        ]
-      ],
-      "pos": [
-        160,
-        90
-      ],
-      "usepos": [
-        185,
-        -30
-      ]
+      "hotspot": {
+        "min": {
+          "x": 127,
+          "y": -33
+        },
+        "max": {
+          "x": 234,
+          "y": -15
+        }
+      },
+      "position": {
+        "x": 160,
+        "y": 90
+      },
+      "usePosition": {
+        "x": 185,
+        "y": -30
+      }
     },
     {
       "name": "bankTellerSpot",
       "spot": 1,
-      "usedir": "Front",
-      "pos": [
-        306,
-        84
-      ]
+      "useDirection": "Front",
+      "position": {
+        "x": 306,
+        "y": 84
+      }
     },
     {
       "name": "bankManagerSpot",
       "spot": 1,
-      "usedir": "Left",
-      "pos": [
-        541,
-        63
-      ]
+      "useDirection": "Left",
+      "position": {
+        "x": 541,
+        "y": 63
+      }
     },
     {
       "name": "bankKey",
-      "usedir": "Back",
+      "useDirection": "Back",
       "zOrder": 82,
       "animations": [
         {
@@ -484,24 +484,24 @@ json =
           ]
         }
       ],
-      "hotspot": [
-        [
-          -4,
-          -5
-        ],
-        [
-          4,
-          7
-        ]
-      ],
-      "pos": [
-        486,
-        112
-      ],
-      "usepos": [
-        -12,
-        -45
-      ]
+      "hotspot": {
+        "min": {
+          "x": -4,
+          "y": -5
+        },
+        "max": {
+          "x": 4,
+          "y": 7
+        }
+      },
+      "position": {
+        "x": 486,
+        "y": 112
+      },
+      "usePosition": {
+        "x": -12,
+        "y": -45
+      }
     },
     {
       "name": "bankDesk",
@@ -515,14 +515,14 @@ json =
           ]
         }
       ],
-      "pos": [
-        522,
-        72
-      ]
+      "position": {
+        "x": 522,
+        "y": 72
+      }
     },
     {
       "name": "phone",
-      "usedir": "Back",
+      "useDirection": "Back",
       "zOrder": 66,
       "animations": [
         {
@@ -538,24 +538,24 @@ json =
           ]
         }
       ],
-      "hotspot": [
-        [
-          -7,
-          -7
-        ],
-        [
-          14,
-          8
-        ]
-      ],
-      "pos": [
-        495,
-        94
-      ],
-      "usepos": [
-        4,
-        -44
-      ]
+      "hotspot": {
+        "min": {
+          "x": -7,
+          "y": -7
+        },
+        "max": {
+          "x": 14,
+          "y": 8
+        }
+      },
+      "position": {
+        "x": 495,
+        "y": 94
+      },
+      "usePosition": {
+        "x": 4,
+        "y": -44
+      }
     },
     {
       "name": "guestChair",
@@ -573,10 +573,10 @@ json =
           "frames": []
         }
       ],
-      "pos": [
-        455,
-        81
-      ]
+      "position": {
+        "x": 455,
+        "y": 81
+      }
     },
     {
       "name": "bankManagerChair",
@@ -590,91 +590,91 @@ json =
           ]
         }
       ],
-      "pos": [
-        565,
-        79
-      ]
+      "position": {
+        "x": 565,
+        "y": 79
+      }
     },
     {
       "name": "bankKeyHolder",
-      "usedir": "Back",
+      "useDirection": "Back",
       "zOrder": 85,
-      "hotspot": [
-        [
-          -28,
-          31
-        ],
-        [
-          -6,
-          38
-        ]
-      ],
-      "pos": [
-        504,
-        85
-      ],
-      "usepos": [
-        -28,
-        -17
-      ]
+      "hotspot": {
+        "min": {
+          "x": -28,
+          "y": 31
+        },
+        "max": {
+          "x": -6,
+          "y": 38
+        }
+      },
+      "position": {
+        "x": 504,
+        "y": 85
+      },
+      "usePosition": {
+        "x": -28,
+        "y": -17
+      }
     },
     {
       "name": "banktellerPanSpot",
       "spot": 1,
-      "usedir": "Front",
-      "pos": [
-        418,
-        59
-      ]
+      "useDirection": "Front",
+      "position": {
+        "x": 418,
+        "y": 59
+      }
     },
     {
       "name": "bankTellerTalkSpot",
       "spot": 1,
-      "usedir": "Back",
-      "pos": [
-        296,
-        73
-      ]
+      "useDirection": "Back",
+      "position": {
+        "x": 296,
+        "y": 73
+      }
     },
     {
       "name": "bankTellerSpot2",
       "spot": 1,
-      "usedir": "Front",
-      "pos": [
-        366,
-        82
-      ]
+      "useDirection": "Front",
+      "position": {
+        "x": 366,
+        "y": 82
+      }
     },
     {
       "name": "bankTelephoneManagerUseSpot",
       "spot": 1,
-      "usedir": "Right",
-      "pos": [
-        553,
-        54
-      ]
+      "useDirection": "Right",
+      "position": {
+        "x": 553,
+        "y": 54
+      }
     },
     {
       "name": "bankmanagerGiveSpot",
       "spot": 1,
-      "usedir": "Right",
-      "pos": [
-        480,
-        60
-      ]
+      "useDirection": "Right",
+      "position": {
+        "x": 480,
+        "y": 60
+      }
     },
     {
       "name": "bankDeskClipping",
       "prop": 1,
       "zOrder": 44,
-      "pos": [
-        530,
-        73
-      ]
+      "position": {
+        "x": 530,
+        "y": 73
+      }
     },
     {
       "name": "bankAnimalFigurine",
-      "usedir": "Right",
+      "useDirection": "Right",
       "zOrder": 53,
       "animations": [
         {
@@ -684,37 +684,37 @@ json =
           ]
         }
       ],
-      "hotspot": [
-        [
-          -6,
-          -5
-        ],
-        [
-          6,
-          4
-        ]
-      ],
-      "pos": [
-        507,
-        90
-      ],
-      "usepos": [
-        -23,
-        -33
-      ]
+      "hotspot": {
+        "min": {
+          "x": -6,
+          "y": -5
+        },
+        "max": {
+          "x": 6,
+          "y": 4
+        }
+      },
+      "position": {
+        "x": 507,
+        "y": 90
+      },
+      "usePosition": {
+        "x": -23,
+        "y": -33
+      }
     },
     {
       "name": "jumpSpot",
       "spot": 1,
-      "usedir": "Front",
-      "pos": [
-        327,
-        52
-      ]
+      "useDirection": "Front",
+      "position": {
+        "x": 327,
+        "y": 52
+      }
     },
     {
       "name": "strangeDevice",
-      "usedir": "Back",
+      "useDirection": "Back",
       "zOrder": 59,
       "animations": [
         {
@@ -728,24 +728,24 @@ json =
           "frames": []
         }
       ],
-      "hotspot": [
-        [
-          -9,
-          -7
-        ],
-        [
-          10,
-          7
-        ]
-      ],
-      "pos": [
-        515,
-        87
-      ],
-      "usepos": [
-        1,
-        -37
-      ]
+      "hotspot": {
+        "min": {
+          "x": -9,
+          "y": -7
+        },
+        "max": {
+          "x": 10,
+          "y": 7
+        }
+      },
+      "position": {
+        "x": 515,
+        "y": 87
+      },
+      "usePosition": {
+        "x": 1,
+        "y": -37
+      }
     },
     {
       "name": "leatherChair",
@@ -763,59 +763,59 @@ json =
           "frames": []
         }
       ],
-      "pos": [
-        455,
-        86
-      ]
+      "position": {
+        "x": 455,
+        "y": 86
+      }
     },
     {
       "name": "PeterSpot",
       "spot": 1,
-      "usedir": "Left",
-      "pos": [
-        454,
-        61
-      ]
+      "useDirection": "Left",
+      "position": {
+        "x": 454,
+        "y": 61
+      }
     },
     {
       "name": "ChuckieSpot",
       "spot": 1,
-      "usedir": "Front",
-      "pos": [
-        394,
-        72
-      ]
+      "useDirection": "Front",
+      "position": {
+        "x": 394,
+        "y": 72
+      }
     },
     {
       "name": "PeterTalkSpot",
       "spot": 1,
-      "usedir": "Right",
-      "pos": [
-        401,
-        60
-      ]
+      "useDirection": "Right",
+      "position": {
+        "x": 401,
+        "y": 60
+      }
     },
     {
       "name": "ChuckieTalkSpot",
       "spot": 1,
-      "usedir": "Back",
-      "pos": [
-        386,
-        59
-      ]
+      "useDirection": "Back",
+      "position": {
+        "x": 386,
+        "y": 59
+      }
     },
     {
       "name": "bankTellerPhotoSpot",
       "spot": 1,
-      "usedir": "Back",
-      "pos": [
-        303,
-        55
-      ]
+      "useDirection": "Back",
+      "position": {
+        "x": 303,
+        "y": 55
+      }
     },
     {
       "name": "trashcan",
-      "usedir": "Back",
+      "useDirection": "Back",
       "usedir2": "Back",
       "zOrder": 91,
       "animations": [
@@ -836,24 +836,24 @@ json =
           ]
         }
       ],
-      "hotspot": [
-        [
-          -10,
-          -34
-        ],
-        [
-          12,
-          -2
-        ]
-      ],
-      "pos": [
-        414,
-        115
-      ],
-      "usepos": [
-        1,
-        -38
-      ],
+      "hotspot": {
+        "min": {
+          "x": -10,
+          "y": -34
+        },
+        "max": {
+          "x": 12,
+          "y": -2
+        }
+      },
+      "position": {
+        "x": 414,
+        "y": 115
+      },
+      "usePosition": {
+        "x": 1,
+        "y": -38
+      },
       "usepos2": [
         -5,
         -54
@@ -879,10 +879,10 @@ json =
           ]
         }
       ],
-      "pos": [
-        413,
-        126
-      ]
+      "position": {
+        "x": 413,
+        "y": 126
+      }
     },
     {
       "layer": 2,
@@ -898,10 +898,10 @@ json =
           ]
         }
       ],
-      "pos": [
-        9,
-        142
-      ]
+      "position": {
+        "x": 9,
+        "y": 142
+      }
     },
     {
       "layer": 2,
@@ -917,10 +917,10 @@ json =
           ]
         }
       ],
-      "pos": [
-        395,
-        144
-      ]
+      "position": {
+        "x": 395,
+        "y": 144
+      }
     },
     {
       "layer": 2,
@@ -936,55 +936,55 @@ json =
           ]
         }
       ],
-      "pos": [
-        383,
-        152
-      ]
+      "position": {
+        "x": 383,
+        "y": 152
+      }
     },
     {
       "name": "light1",
       "spot": 1,
-      "usedir": "Front",
-      "pos": [
-        64,
-        113
-      ]
+      "useDirection": "Front",
+      "position": {
+        "x": 64,
+        "y": 113
+      }
     },
     {
       "name": "light2",
       "spot": 1,
-      "usedir": "Front",
-      "pos": [
-        305,
-        133
-      ]
+      "useDirection": "Front",
+      "position": {
+        "x": 305,
+        "y": 133
+      }
     },
     {
       "name": "light3",
       "spot": 1,
-      "usedir": "Front",
-      "pos": [
-        449,
-        127
-      ]
+      "useDirection": "Front",
+      "position": {
+        "x": 449,
+        "y": 127
+      }
     },
     {
       "name": "light4",
       "spot": 1,
-      "usedir": "Front",
-      "pos": [
-        574,
-        127
-      ]
+      "useDirection": "Front",
+      "position": {
+        "x": 574,
+        "y": 127
+      }
     },
     {
       "name": "firelight",
       "spot": 1,
-      "usedir": "Front",
-      "pos": [
-        417,
-        92
-      ]
+      "useDirection": "Front",
+      "position": {
+        "x": 417,
+        "y": 92
+      }
     }
   ],
   "roomBounds": {

@@ -1,5 +1,6 @@
 module Test.Engine.Load exposing (suite)
 
+import Dict
 import Engine.Load as Load
 import Engine.Natives as Natives
 import Expect
@@ -71,5 +72,49 @@ suite =
                             runWorld "return define_actor(\"Taylor\", { health = 100 })"
                     in
                     Load.readField state value "mood" |> Expect.equal Nothing
+            ]
+        , describe "fields" <|
+            [ test "every top-level field on a define_scene-returned record, Bank.zak-style nested objects and all" <|
+                \_ ->
+                    let
+                        ( value, state ) =
+                            runWorld
+                                """
+                                return define_scene("Bank", {
+                                    music_pool = "bank_music",
+                                    wall_clock = { verb_lookat = function(self): return 1 end },
+                                    bank_teller = { verb_talk_to = function(self): return 2 end }
+                                })
+                                """
+                    in
+                    Load.fields state value
+                        |> Dict.keys
+                        |> Expect.equal [ "bank_teller", "id", "music_pool", "wall_clock" ]
+            , test "a nested object-shaped field reads back as its own VRecord, ready for Dict.get by name" <|
+                \_ ->
+                    let
+                        ( value, state ) =
+                            runWorld
+                                """
+                                return define_scene("Bank", {
+                                    wall_clock = { verb_lookat = function(self): return 1 end }
+                                })
+                                """
+                    in
+                    case Dict.get "wall_clock" (Load.fields state value) of
+                        Just (VRecord id) ->
+                            Load.fields state (VRecord id)
+                                |> Dict.keys
+                                |> Expect.equal [ "verb_lookat" ]
+
+                        other ->
+                            Expect.fail ("expected a VRecord, got " ++ Debug.toString other)
+            , test "Dict.empty for a value that isn't a record at all" <|
+                \_ ->
+                    let
+                        ( value, state ) =
+                            runWorld "return 1"
+                    in
+                    Load.fields state value |> Expect.equal Dict.empty
             ]
         ]

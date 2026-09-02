@@ -1,4 +1,4 @@
-module Engine.Load exposing (readField, actorId)
+module Engine.Load exposing (readField, actorId, fields)
 
 {-| Reads a Zak-defined value back out into plain Elm data, once a script
 has already finished running — the other half of `Engine.Natives`, and
@@ -32,7 +32,7 @@ needs them — matching how `Zak.Array`/`Zak.String` themselves grew, one
 evidenced case at a time, not speculatively.
 -}
 
-import Dict
+import Dict exposing (Dict)
 import Zak.Runtime exposing (State, Value(..))
 
 
@@ -64,3 +64,23 @@ actorId state value =
 
         _ ->
             Nothing
+
+
+{-| Every field on `value`, if `value` is a `VRecord` — `state.heap` is
+already keyed by record id, so this is just the cell itself, not a new
+traversal. `Dict.empty` for anything that isn't a `VRecord` (matching
+`readField`'s own convention: no field ever "exists" on a non-record).
+Needed by scene assembly (`design/Engine Implementation.md`'s
+"scene assembly" work) to enumerate a `define_scene`-returned record's own
+nested object entries by name, something `readField` can't do since it
+only reads one already-known field name at a time.
+-}
+fields : State -> Value -> Dict String Value
+fields state value =
+    case value of
+        VRecord id ->
+            Dict.get id state.heap
+                |> Maybe.withDefault Dict.empty
+
+        _ ->
+            Dict.empty

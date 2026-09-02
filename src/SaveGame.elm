@@ -6,14 +6,13 @@ module SaveGame exposing (SaveGame, codec, restore, toString)
 import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
-import Bitwise
 import Codec exposing (Codec, Error, Value)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorDef, ActorId, Balloon(..), Movement(..), Room, RoomId, Verb(..))
+import Engine.Helpers
 import Geometry exposing (Rect)
-import Hex
 import List.Zipper as Zipper exposing (Zipper)
 import Verb
 
@@ -184,50 +183,5 @@ actorCodec =
         |> Codec.field "interactive" .interactive Codec.bool
         |> Codec.field "defaultVerb" .defaultVerb Verb.codec
         |> Codec.field "roomId" .roomId (Codec.maybe Codec.string)
-        |> Codec.field "textColor" .textColor (Codec.map stringToColor colorToString Codec.string)
-        |> Codec.buildObject
-
-
-colorToString : Color -> String
-colorToString value =
-    let
-        floatTo256 f =
-            if f >= 1 then
-                255
-
-            else
-                floor (f * 256)
-
-        converter =
-            floatTo256 >> Hex.toString >> String.padLeft 2 '0'
-
-        rgba =
-            Color.toRgba value
-    in
-    "#"
-        ++ converter rgba.red
-        ++ converter rgba.green
-        ++ converter rgba.blue
-
-
-stringToColor : String -> Color
-stringToColor value =
-    let
-        rgb =
-            value
-                |> String.dropLeft 1
-                |> Hex.fromString
-                |> Result.withDefault 0
-
-        r =
-            Bitwise.shiftRightBy 16 rgb
-                |> Bitwise.and 0xFF
-
-        g =
-            Bitwise.shiftRightBy 8 rgb
-                |> Bitwise.and 0xFF
-
-        b =
-            Bitwise.and 0xFF rgb
-    in
-    Color.rgb255 r g b 
+        |> Codec.field "textColor" .textColor (Codec.map Engine.Helpers.stringToColor Engine.Helpers.colorToString Codec.string)
+        |> Codec.buildObject 

@@ -1,0 +1,78 @@
+module Engine.Helpers exposing (colorToString, stringToColor)
+
+{-| Shared hex-string `Color` conversions — extracted from `SaveGame.elm`'s
+own private `colorToString`/`stringToColor` (originally written just for
+`Actor.textColor`) since `Engine.Scene.ambientLight` needs the exact same
+kind of round-trip, and duplicating the logic per-caller wasn't worth it.
+`SaveGame.elm` now calls these too, instead of keeping its own copy.
+
+Encodes/decodes `avh4/elm-color`'s `Color` as a CSS-style hex string, using
+`rtfeldman/elm-hex` (byte <-> hex-digit-pair) and `Bitwise` (extracting each
+byte from the parsed integer) for the round trip — the same building blocks
+the original `SaveGame.elm` implementation used, just parameterized over a
+4th (alpha) byte.
+-}
+
+import Bitwise
+import Color exposing (Color)
+import Hex
+
+
+{-| Always encodes all four channels, `#rrggbbaa` — even fully-opaque
+colors get an explicit `ff`, so encoding has one canonical shape rather
+than conditionally omitting alpha. `stringToColor` is the lenient side of
+this pair: it accepts the shorter `#rrggbb` form too, for values that
+predate alpha (e.g. `Bank.json`'s `ambientLight`, ported from DeloresDev's
+own alpha-less-in-practice color strings).
+-}
+colorToString : Color -> String
+colorToString value =
+    let
+        byteToHex f =
+            (if f >= 1 then
+                255
+
+             else
+                floor (f * 256)
+            )
+                |> Hex.toString
+                |> String.padLeft 2 '0'
+
+        rgba =
+            Color.toRgba value
+    in
+    "#"
+        ++ byteToHex rgba.red
+        ++ byteToHex rgba.green
+        ++ byteToHex rgba.blue
+        ++ byteToHex rgba.alpha
+
+
+{-| Accepts both `#rrggbb` and `#rrggbbaa` (a leading `#` is required
+either way) — alpha defaults to fully opaque (`1.0`) when the shorter,
+6-digit form is given. An unparseable string (wrong length, non-hex
+characters) decodes to black, matching the original `SaveGame.elm`
+behavior (`Result.withDefault 0`) rather than failing outright — needed
+anyway since this is meant to be used as the total `String -> Color` half
+of a `Codec.map` pair, which has no failure path of its own.
+-}
+stringToColor : String -> Color
+stringToColor value =
+    let
+        hexDigits =
+            String.dropLeft 1 value
+
+        parsed =
+            Hex.fromString hexDigits |> Result.withDefault 0
+
+        byteAt shift =
+            Bitwise.shiftRightBy shift parsed
+                |> Bitwise.and 0xFF
+                |> toFloat
+                |> (\b -> b / 255)
+    in
+    if String.length hexDigits == 8 then
+        Color.rgba (byteAt 24) (byteAt 16) (byteAt 8) (byteAt 0)
+
+    else
+        Color.rgba (byteAt 16) (byteAt 8) (byteAt 0) 1.0

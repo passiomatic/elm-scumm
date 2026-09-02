@@ -12,7 +12,7 @@ must not break decoding, exactly like a real fetched file will have them.
 json : String
 json =
     """{
-    "ambientLight": "{0.631373,0.537255,0.576471,1}",
+    "ambientLight": "#a18993ff",
     "background": "background",
     "name": "Bank",
     "roomScale": 4,

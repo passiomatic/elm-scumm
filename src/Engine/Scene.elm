@@ -24,12 +24,17 @@ narrower in scope than "everything `objects[]` has," on purpose.
 **Field-mapping issues found, reported rather than silently smoothed
 over:**
 
-  - `ambientLight` (and, once `lights` is tackled, `color1`/`color2`)
-    is a string like `"{0.631373,0.537255,0.576471,1}"` — DeloresDev's own
-    color encoding, not a standard CSS/hex form `avh4/elm-color`'s `Color`
-    understands directly. Kept as a plain `String` here; parsing it into
-    a real `Color` is a separate, not-yet-written step (split on `,`
-    inside the braces, parse four floats, `Color.fromRgba`).
+  - **Resolved:** `ambientLight` is a real `Color`, not a string.
+    DeloresDev's own encoding (`"{0.631373,0.537255,0.576471,1}"`) isn't a
+    standard CSS/hex form `avh4/elm-color`'s `Color` understands directly,
+    so — the same reshaping this module's other "Resolved" bullets already
+    describe — `Bank.json` was changed to use `#rrggbbaa` hex instead
+    (`"#a18993ff"`), decoded via `Engine.Helpers.stringToColor`/
+    `colorToString`, the same hex codec `SaveGame.elm`'s `Actor.textColor`
+    already used (extracted there into `Engine.Helpers` specifically so
+    both could share it, with alpha added since `SaveGame.elm`'s original
+    version was RGB-only). `color1`/`color2` (once `lights` is tackled)
+    can reuse the same codec.
   - `roomBounds` is a corner pair (`{ min : Vec2, max : Vec2 }`, JSON
     `{"min": {...}, "max": {...}}`). This does **not** match
     `Geometry.Rect` (`{ position : Vec2, width : Float, height : Float }`)
@@ -105,8 +110,10 @@ both actors and scenes).
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
+import Color exposing (Color)
 import Dict exposing (Dict)
 import Engine.Direction as Direction exposing (Direction)
+import Engine.Helpers
 import Engine.Load as Load
 import Zak.Runtime exposing (State, Value(..))
 
@@ -116,7 +123,7 @@ type alias Scene =
     , background : String
     , sheet : String
     , roomScale : Int
-    , ambientLight : String
+    , ambientLight : Color
     , layers : List LayerEntry
     , objects : List ObjectEntry
     , roomBounds : Bounds
@@ -265,7 +272,7 @@ codec =
         |> Codec.field "background" .background Codec.string
         |> Codec.field "sheet" .sheet Codec.string
         |> Codec.field "roomScale" .roomScale Codec.int
-        |> Codec.field "ambientLight" .ambientLight Codec.string
+        |> Codec.field "ambientLight" .ambientLight colorCodec
         |> Codec.field "layers" .layers (Codec.list layerCodec)
         |> Codec.field "objects" .objects (Codec.list objectEntryCodec)
         |> Codec.field "roomBounds" .roomBounds boundsCodec
@@ -273,6 +280,14 @@ codec =
         |> Codec.field "scaling" .scaling (Codec.list Codec.string)
         |> Codec.field "walkboxes" .walkboxes (Codec.list walkboxCodec)
         |> Codec.buildObject
+
+
+{-| `#rrggbb`/`#rrggbbaa` hex, via `Engine.Helpers` — the same codec
+`SaveGame.elm`'s `Actor.textColor` uses.
+-}
+colorCodec : Codec Color
+colorCodec =
+    Codec.map Engine.Helpers.stringToColor Engine.Helpers.colorToString Codec.string
 
 
 layerCodec : Codec LayerEntry

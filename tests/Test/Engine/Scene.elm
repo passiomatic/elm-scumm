@@ -2,8 +2,10 @@ module Test.Engine.Scene exposing (suite)
 
 import AltMath.Vector2 exposing (Vec2)
 import Codec
+import Color
 import Dict
 import Engine.Direction exposing (Direction(..))
+import Engine.Helpers
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Bounds, LayerEntry, ObjectEntry, ObjectKind(..), Scene, Walkbox)
 import Expect
@@ -49,7 +51,7 @@ sceneStub objects =
     , background = "background"
     , sheet = "Bank"
     , roomScale = 4
-    , ambientLight = "{0,0,0,0}"
+    , ambientLight = Color.rgba 0 0 0 0
     , layers = []
     , objects = objects
     , roomBounds = Bounds (Vec2 0 0) (Vec2 1 1)
@@ -71,7 +73,7 @@ suite =
                         "background": "background",
                         "sheet": "Bank",
                         "roomScale": 4,
-                        "ambientLight": "{0.631373,0.537255,0.576471,1}",
+                        "ambientLight": "#a18993ff",
                         "layers": [
                             { "name": "near_foreground", "parallax": 1.35, "zOrder": -2 }
                         ],
@@ -104,7 +106,7 @@ suite =
                                 , background = "background"
                                 , sheet = "Bank"
                                 , roomScale = 4
-                                , ambientLight = "{0.631373,0.537255,0.576471,1}"
+                                , ambientLight = Engine.Helpers.stringToColor "#a18993ff"
                                 }
                             )
             , test "layers" <|
@@ -175,7 +177,7 @@ suite =
                             "background": "background",
                             "sheet": "Bank",
                             "roomScale": 4,
-                            "ambientLight": "{0,0,0,0}",
+                            "ambientLight": "#00000000",
                             "layers": [],
                             "objects": [],
                             "roomBounds": {"min": {"x": 0, "y": 0}, "max": {"x": 1, "y": 1}},
@@ -198,6 +200,11 @@ suite =
                     decode BankFixture.json
                         |> Result.map (\s -> { name = s.name, background = s.background, sheet = s.sheet, roomScale = s.roomScale })
                         |> Expect.equal (Ok { name = "Bank", background = "background", sheet = "Bank", roomScale = 4 })
+            , test "ambientLight decodes the real file's #rrggbbaa hex into a real Color" <|
+                \_ ->
+                    decode BankFixture.json
+                        |> Result.map .ambientLight
+                        |> Expect.equal (Ok (Engine.Helpers.stringToColor "#a18993ff"))
             , test "all four layers, in file order" <|
                 \_ ->
                     decode BankFixture.json

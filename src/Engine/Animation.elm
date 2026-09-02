@@ -1,4 +1,4 @@
-module Engine.Animation exposing (Animation, Layer, codec)
+module Engine.Animation exposing (Animation, Layer, animationCodec, codec)
 
 {-| DeloresDev's real "Actor animation rig" format — `Animation/<Name>.json`
 (confirmed against the real, complete `Animation/DeloresAnimation.json`,
@@ -33,14 +33,39 @@ layer (checked: 0 of several hundred), so `Layer` stays its own,
 separate, non-recursive type — real-engine precedent for deeper nesting
 noted here, not built against, since nothing evidences a need for it yet.
 
-**`frames`/`offsets`/`triggers` are plain lists (default `[]`), not
-`Maybe (List a)`** — checked against the same `engines/twp` struct: all
-three are ordinary default-constructed arrays in the real C++ (`Common
-::StringArray frames;`, no `Optional`/nullable wrapper there either), so
-"absent" and "empty" aren't meant to be distinguished. `fps`/`flags` stay
-`Maybe Int` though — those really are sentinel-default primitives in the
-C++ (`float fps = 0.f; int flags = 0;`), and inventing a specific default
-number in Elm without evidence of what it should mean would be guessing.
+**`frames`/`layers`/`offsets`/`triggers` are plain lists (default `[]`),
+not `Maybe (List a)`** — checked against the same `engines/twp` struct:
+all are ordinary default-constructed arrays in the real C++ (`Common
+::StringArray frames; Common::Array<ObjectAnimation> layers;`, no
+`Optional`/nullable wrapper there either), so "absent" and "empty" aren't
+meant to be distinguished. `Animation.layers` being optional (not just
+`frames`) is what lets a flat, non-layered animation and a layered rig
+animation share this one type at all: the real struct has `frames` and
+`layers` side by side on the very same node — a flat animation just
+populates `frames` and leaves `layers` empty, a rig animation the
+reverse — `Animation` mirrors that directly, no separate "flat" type
+needed. `fps`/`flags` stay `Maybe Int` though — those really are
+sentinel-default primitives in the C++ (`float fps = 0.f; int flags =
+0;`), and inventing a specific default number in Elm without evidence of
+what it should mean would be guessing.
+
+**Reused by `Engine.Scene` for `Bank.json`'s own `objects[].animations`**
+— those are always flat (`{"name": "closed", "frames": [...]}`, no
+`"layers"` key at all in any of the 28 real entries checked), fitting
+`Animation`'s `frames`-without-`layers` shape exactly, with `Engine
+.Scene.Scene.sheet` denormalized onto each one the same way `codec`
+already denormalizes this module's own root `sheet`. **A real loss worth
+keeping a trace of**: `Bank.json`'s own per-object animation entries also
+have `loop`/`layer` keys (`loop: 1` once, on `trashcanFire`'s `"fire"`
+animation; `layer: 2` three times, all on debug `astar_*` pathfinding
+markers) — neither has a field on `Animation` to land in at all (this
+module's own `loop`/`frameIndex` gap, below, is about a *different* file
+entirely). Reusing `Animation` here means both are silently dropped on
+decode, same as any other unrecognized JSON key — not deferred-with-a-
+flag like `SpriteSheet`'s `rotated`, genuinely inexpressible without
+adding fields `Animation` doesn't otherwise need. Accepted deliberately
+given how thin that evidence already was (1 and 3 occurrences out of 28
+entries) — revisit if either turns out to matter later.
 
 **Also found while checking the real data, independent of the flattening
 question**: a top-level animation entry can carry `flags` too (e.g.
@@ -102,6 +127,7 @@ through the real `engines/twp` source, not yet acted on here:**
 import AltMath.Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
+import Engine.Helpers
 import Json.Decode as Decode
 import Json.Encode as Encode
 
@@ -158,12 +184,12 @@ encodeAnimations animations =
 animationCodec : String -> Codec Animation
 animationCodec sheet =
     Codec.object
-        (\name fps flags frames layers -> Animation sheet name fps flags (Maybe.withDefault [] frames) layers)
+        (\name fps flags frames layers -> Animation sheet name fps flags (Maybe.withDefault [] frames) (Maybe.withDefault [] layers))
         |> Codec.field "name" .name Codec.string
         |> Codec.optionalField "fps" .fps Codec.int
         |> Codec.optionalField "flags" .flags Codec.int
-        |> Codec.optionalField "frames" (nonEmpty .frames) (Codec.list Codec.string)
-        |> Codec.field "layers" .layers (Codec.list layerCodec)
+        |> Codec.optionalField "frames" (Engine.Helpers.nonEmpty .frames) (Codec.list Codec.string)
+        |> Codec.optionalField "layers" (Engine.Helpers.nonEmpty .layers) (Codec.list layerCodec)
         |> Codec.buildObject
 
 
@@ -176,22 +202,7 @@ layerCodec =
         |> Codec.field "name" .name Codec.string
         |> Codec.optionalField "flags" .flags Codec.int
         |> Codec.optionalField "fps" .fps Codec.int
-        |> Codec.optionalField "frames" (nonEmpty .frames) (Codec.list Codec.string)
-        |> Codec.optionalField "offsets" (nonEmpty .offsets) (Codec.list Vector2.codec)
-        |> Codec.optionalField "triggers" (nonEmpty .triggers) (Codec.list (Codec.nullable Codec.string))
+        |> Codec.optionalField "frames" (Engine.Helpers.nonEmpty .frames) (Codec.list Codec.string)
+        |> Codec.optionalField "offsets" (Engine.Helpers.nonEmpty .offsets) (Codec.list Vector2.codec)
+        |> Codec.optionalField "triggers" (Engine.Helpers.nonEmpty .triggers) (Codec.list (Codec.nullable Codec.string))
         |> Codec.buildObject
-
-
-{-| `Nothing` for an empty list, so `Codec.optionalField` omits the JSON
-key entirely rather than writing e.g. `"frames": []` -- matching the
-real `engines/twp` struct's own treatment of absent-vs-empty as the same
-thing for these fields (see this module's own doc).
--}
-nonEmpty : (a -> List b) -> a -> Maybe (List b)
-nonEmpty get value =
-    case get value of
-        [] ->
-            Nothing
-
-        list ->
-            Just list

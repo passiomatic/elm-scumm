@@ -24,12 +24,34 @@ introducing a second, parallel `Json.Decode`-based style.
 
 **Deliberately omitted for now: `lights`, and most of `objects`.** `lights`
 is a real, substantial piece better tackled as its own follow-up. `objects`
-is now decoded (`ObjectEntry`, below) for its _geometry_ only — position,
-hotspot, use-position/direction, kind — matching exactly what a scene-
-assembly step (merging this with a Zak-defined scene's own behavior
-records) needs. Per-object `animations`/frame lists and the handful of
-other object-level fields not listed in `ObjectEntry` are not decoded —
-narrower in scope than "everything `objects[]` has," on purpose.
+is now decoded (`ObjectEntry`, below) for its _geometry_ and its
+`animations`, matching exactly what a scene-assembly step (merging this
+with a Zak-defined scene's own behavior records) needs. A handful of
+other object-level fields not listed in `ObjectEntry` still aren't
+decoded — narrower in scope than "everything `objects[]` has," on
+purpose.
+
+**`objects[].animations` reuses `Engine.Animation.Animation`/`animationCodec`
+directly, rather than a smaller, bespoke type just for this.** Bank.json's
+own per-object animations are always flat (`{"name": "closed", "frames":
+[...]}`, no `"layers"` key in any of the 28 real entries checked), which
+fits `Animation`'s own `frames`-without-`layers` shape exactly — the same
+real `engines/twp` struct evidence (`Animation`'s own doc) that a flat
+animation and a layered rig animation are the same underlying shape,
+just with `layers` left empty. `Scene.sheet` is denormalized onto each
+one, the same way `Animation`'s own file-level `sheet` already gets
+denormalized onto its entries — which is why `codec`, below, has to read
+`sheet` before it can decode `objects` at all, rather than being one flat
+`Codec.object` pipeline.
+
+**A real loss, worth keeping a trace of**: `Bank.json`'s own per-object
+animation entries also have `loop`/`layer` keys (`loop: 1` once, on
+`trashcanFire`'s `"fire"` animation; `layer: 2` three times, all on debug
+`astar_*` pathfinding markers) — neither has a field on `Animation` to
+land in, so reusing it means both are silently dropped on decode, the
+same as any unrecognized JSON key. Accepted deliberately, given how thin
+that evidence already was (1 and 3 occurrences out of 28 entries) — see
+`Engine.Animation`'s own doc for the fuller writeup of this same trade.
 
 **Field-mapping issues found, reported rather than silently smoothed
 over:**
@@ -123,9 +145,12 @@ import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
 import Color exposing (Color)
 import Dict exposing (Dict)
+import Engine.Animation as Animation exposing (Animation)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Helpers
 import Engine.Load as Load
+import Json.Decode as Decode
+import Json.Encode as Encode
 import Zak.Runtime exposing (State, Value(..))
 
 
@@ -257,13 +282,20 @@ type ObjectKind
     | Spot
 
 
-{-| One `objects[]` entry's _geometry_ — everything a scene-assembly step
-(merging this against a Zak-defined scene's own behavior records by name)
-needs: `kind`, position, and the use-position/direction pair, when the
-`kind` has them (see `ObjectKind`'s own doc for exactly which kinds carry
-which of these, verified against real data). Deliberately not the _whole_
-`objects[]` entry — `animations`/frame lists and everything else aren't
-decoded, on purpose (see this module's own doc).
+{-| One `objects[]` entry's _geometry_, plus its animations — everything a
+scene-assembly step (merging this against a Zak-defined scene's own
+behavior records by name) needs: `kind`, position, and the use-position/
+direction pair, when the `kind` has them (see `ObjectKind`'s own doc for
+exactly which kinds carry which of these, verified against real data).
+Deliberately not the _whole_ `objects[]` entry — a handful of other
+object-level fields aren't decoded, on purpose (see this module's own
+doc).
+
+**`animations` reuses `Engine.Animation.Animation` directly, rather than
+a smaller, bespoke type** — see this module's own doc for why that's a
+real fit (not a stretch) and what's lost by reusing it (`loop`/`layer`,
+real keys on some real entries here, silently dropped since `Animation`
+has no fields for either).
 -}
 type alias ObjectEntry =
     { name : String
@@ -272,11 +304,35 @@ type alias ObjectEntry =
     , usePosition : Maybe Vec2
     , hotspot : Maybe Bounds
     , useDirection : Maybe Direction
+    , animations : List Animation
     }
 
 
+{-| Has to read `sheet` before it can decode `objects` at all — each
+`ObjectEntry.animations` entry needs `sheet` denormalized onto it (see
+`ObjectEntry`'s own doc), the same "read this one field first, thread it
+into a nested codec" shape `Engine.Animation.codec` already uses for
+itself. Every other field is an ordinary `Codec.object` composition
+(`sceneCodec`, below) once `sheet` is known.
+-}
 codec : Codec Scene
 codec =
+    Codec.build encodeScene decodeScene
+
+
+decodeScene : Decode.Decoder Scene
+decodeScene =
+    Decode.field "sheet" Decode.string
+        |> Decode.andThen (\sheet -> Codec.decoder (sceneCodec sheet))
+
+
+encodeScene : Scene -> Encode.Value
+encodeScene scene =
+    Codec.encoder (sceneCodec scene.sheet) scene
+
+
+sceneCodec : String -> Codec Scene
+sceneCodec sheet =
     Codec.object Scene
         |> Codec.field "name" .name Codec.string
         |> Codec.field "background" .background Codec.string
@@ -284,7 +340,7 @@ codec =
         |> Codec.field "roomScale" .roomScale Codec.int
         |> Codec.field "ambientLight" .ambientLight colorCodec
         |> Codec.field "layers" .layers (Codec.list layerCodec)
-        |> Codec.field "objects" .objects (Codec.list objectEntryCodec)
+        |> Codec.field "objects" .objects (Codec.list (objectEntryCodec sheet))
         |> Codec.field "roomBounds" .roomBounds boundsCodec
         |> Codec.field "roomSize" .roomSize Vector2.codec
         |> Codec.field "scaling" .scaling (Codec.list Codec.string)
@@ -324,10 +380,9 @@ walkboxCodec =
         |> Codec.buildObject
 
 
-{-| An ordinary `Codec.object` composition — `kind` is now one explicit
+{-| Still an ordinary `Codec.object` composition — `kind` is one explicit
 JSON field (see this module's own doc and `objectKindCodec`, below), so
-unlike the earlier hand-built `Codec.build` this needed, every field here
-fits `Codec.field`/`Codec.optionalField` directly.
+every field here fits `Codec.field`/`Codec.optionalField` directly.
 `Codec.optionalField` (confirmed against the installed `elm-codec`
 source, not just assumed from its name) decodes a missing field to
 `Nothing` and _fails_ if the field is present but malformed — unlike the
@@ -335,16 +390,27 @@ deprecated `Codec.maybeField`, which silently swallows a malformed value
 into `Nothing` too. That's the right fit for `usePosition`/`hotspot`/
 `useDirection`, which are genuinely absent (not `null`) for the kinds
 that don't carry them.
+
+Parameterized by `sheet` (denormalized onto each `animations` entry) for
+the same reason `Engine.Animation.animationCodec` is — a lambda
+constructor instead of `ObjectEntry` directly, only because
+`Codec.optionalField`'s own `Maybe (List Animation)` needs unwrapping to
+`animations`' real, always-a-list type via `Maybe.withDefault []`, not
+because of the `sheet` parameter itself.
 -}
-objectEntryCodec : Codec ObjectEntry
-objectEntryCodec =
-    Codec.object ObjectEntry
+objectEntryCodec : String -> Codec ObjectEntry
+objectEntryCodec sheet =
+    Codec.object
+        (\name kind position usePosition hotspot useDirection animations ->
+            ObjectEntry name kind position usePosition hotspot useDirection (Maybe.withDefault [] animations)
+        )
         |> Codec.field "name" .name Codec.string
         |> Codec.field "kind" .kind objectKindCodec
         |> Codec.field "position" .position Vector2.codec
         |> Codec.optionalField "usePosition" .usePosition Vector2.codec
         |> Codec.optionalField "hotspot" .hotspot boundsCodec
         |> Codec.optionalField "useDirection" .useDirection Direction.codec
+        |> Codec.optionalField "animations" (Engine.Helpers.nonEmpty .animations) (Codec.list (Animation.animationCodec sheet))
         |> Codec.buildObject
 
 

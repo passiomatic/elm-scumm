@@ -4,6 +4,7 @@ import AltMath.Vector2 exposing (Vec2)
 import Codec
 import Color
 import Dict
+import Engine.Animation exposing (Animation)
 import Engine.Direction exposing (Direction(..))
 import Engine.Helpers
 import Engine.Natives as Natives
@@ -78,7 +79,7 @@ suite =
                             { "name": "near_foreground", "parallax": 1.35, "zOrder": -2 }
                         ],
                         "objects": [
-                            { "name": "wallClock", "kind": "Default", "hotspot": {"min": {"x": -14, "y": -12}, "max": {"x": 13, "y": 13}}, "position": {"x": 218, "y": 149}, "usePosition": {"x": -4, "y": -79}, "useDirection": "Back" },
+                            { "name": "wallClock", "kind": "Default", "hotspot": {"min": {"x": -14, "y": -12}, "max": {"x": 13, "y": 13}}, "position": {"x": 218, "y": 149}, "usePosition": {"x": -4, "y": -79}, "useDirection": "Back", "animations": [{"name": "closed", "frames": ["bank_clock3", "bank_clock2", "bank_clock1"]}, {"name": "open", "frames": ["bank_clock1", "bank_clock2", "bank_clock3"]}] },
                             { "name": "bankRope", "kind": "Prop", "position": {"x": 271, "y": 120} },
                             { "name": "triggerTest", "kind": "Trigger", "hotspot": {"min": {"x": 127, "y": -33}, "max": {"x": 234, "y": -15}}, "position": {"x": 160, "y": 90}, "usePosition": {"x": 185, "y": -30}, "useDirection": "Front" },
                             { "name": "bankTellerSpot", "kind": "Spot", "position": {"x": 306, "y": 84}, "useDirection": "Front" }
@@ -132,6 +133,9 @@ suite =
                                         (Just (Vec2 -4 -79))
                                         (Just (Bounds (Vec2 -14 -12) (Vec2 13 13)))
                                         (Just Back)
+                                        [ Animation "Bank" "closed" Nothing Nothing [ "bank_clock3", "bank_clock2", "bank_clock1" ] []
+                                        , Animation "Bank" "open" Nothing Nothing [ "bank_clock1", "bank_clock2", "bank_clock3" ] []
+                                        ]
                                     )
                                 )
                             )
@@ -140,13 +144,13 @@ suite =
                     decode sample
                         |> Result.map (.objects >> List.drop 1 >> List.head)
                         |> Expect.equal
-                            (Ok (Just (ObjectEntry "bankRope" Prop (Vec2 271 120) Nothing Nothing Nothing)))
+                            (Ok (Just (ObjectEntry "bankRope" Prop (Vec2 271 120) Nothing Nothing Nothing [])))
             , test "objects: a Spot entry has useDirection but no usePosition/hotspot -- not \"position-only\"" <|
                 \_ ->
                     decode sample
                         |> Result.map (.objects >> List.drop 3 >> List.head)
                         |> Expect.equal
-                            (Ok (Just (ObjectEntry "bankTellerSpot" Spot (Vec2 306 84) Nothing Nothing (Just Front))))
+                            (Ok (Just (ObjectEntry "bankTellerSpot" Spot (Vec2 306 84) Nothing Nothing (Just Front) [])))
             , test "roomBounds decodes a {min, max} pair of Vec2 objects into Bounds, not Geometry.Rect" <|
                 \_ ->
                     decode sample
@@ -246,8 +250,31 @@ suite =
                                     (Just (Vec2 -4 -79))
                                     (Just (Bounds (Vec2 -14 -12) (Vec2 13 13)))
                                     (Just Back)
+                                    [ Animation "Bank" "closed" Nothing Nothing [ "bank_clock3", "bank_clock2", "bank_clock1" ] []
+                                    , Animation "Bank" "open" Nothing Nothing [ "bank_clock1", "bank_clock2", "bank_clock3" ] []
+                                    ]
                                 ]
                             )
+            , test "18 of 44 objects have real animations, 28 animation entries total" <|
+                \_ ->
+                    decode BankFixture.json
+                        |> Result.map
+                            (\s ->
+                                { objectsWithAnimations = s.objects |> List.filter (\o -> not (List.isEmpty o.animations)) |> List.length
+                                , totalAnimationEntries = s.objects |> List.concatMap .animations |> List.length
+                                }
+                            )
+                        |> Expect.equal (Ok { objectsWithAnimations = 18, totalAnimationEntries = 28 })
+            , test "flyerHolder's \"gone\" animation has an explicit empty frame list, not dropped" <|
+                \_ ->
+                    decode BankFixture.json
+                        |> Result.map
+                            (.objects
+                                >> List.filter (\o -> o.name == "flyerHolder")
+                                >> List.concatMap .animations
+                                >> List.map .name
+                            )
+                        |> Expect.equal (Ok [ "full", "gone" ])
             , test "roomBounds/roomSize" <|
                 \_ ->
                     decode BankFixture.json
@@ -267,10 +294,10 @@ suite =
         , describe "bind" <|
             let
                 wallClockGeometry =
-                    ObjectEntry "wallClock" Default (Vec2 218 149) (Just (Vec2 -4 -79)) (Just (Bounds (Vec2 -14 -12) (Vec2 13 13))) (Just Back)
+                    ObjectEntry "wallClock" Default (Vec2 218 149) (Just (Vec2 -4 -79)) (Just (Bounds (Vec2 -14 -12) (Vec2 13 13))) (Just Back) []
 
                 bankTellerGeometry =
-                    ObjectEntry "bankTeller" Default (Vec2 100 100) Nothing Nothing Nothing
+                    ObjectEntry "bankTeller" Default (Vec2 100 100) Nothing Nothing Nothing []
 
                 scene =
                     sceneStub [ wallClockGeometry, bankTellerGeometry ]

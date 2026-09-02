@@ -1,5 +1,6 @@
 module Engine.Helpers exposing
     ( colorToString
+    , nonEmpty
     , stringToColor
     )
 
@@ -80,3 +81,19 @@ stringToColor value =
 
     else
         Color.rgba (byteAt 16) (byteAt 8) (byteAt 0) 1.0
+
+
+{-| `Nothing` for an empty list -- pairs with `Codec.optionalField` so an
+empty list and an absent JSON key decode/encode the same way, rather than
+writing e.g. `"frames": []` explicitly. Shared by `Engine.Animation` and
+`Engine.Scene`, both of which decode several fields with this exact
+"absent means empty, not an error" shape.
+-}
+nonEmpty : (a -> List b) -> a -> Maybe (List b)
+nonEmpty get value =
+    case get value of
+        [] ->
+            Nothing
+
+        list ->
+            Just list

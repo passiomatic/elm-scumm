@@ -2,18 +2,61 @@ module Test.Engine.Scene exposing (suite)
 
 import AltMath.Vector2 exposing (Vec2)
 import Codec
+import Dict
 import Engine.Direction exposing (Direction(..))
+import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Bounds, LayerEntry, ObjectEntry, ObjectKind(..), Scene, Walkbox)
 import Expect
 import Json.Decode
 import Test exposing (Test, describe, test)
 import Test.Engine.BankFixture as BankFixture
+import Zak.Interpreter as I
+import Zak.Runtime exposing (State, Value)
 
 
 decode : String -> Result String Scene
 decode input =
     Codec.decodeString Scene.codec input
         |> Result.mapError Json.Decode.errorToString
+
+
+{-| Runs `source` against a fresh world seeded with `Engine.Natives.natives`
+— the same helper `Test.Engine.Load` uses, needed here too since
+`Scene.assemble` reads a `define_scene`-returned `( Value, State )` pair,
+not a decoded JSON string.
+-}
+runWorld : String -> ( Value, State )
+runWorld source =
+    let
+        ( env, state1 ) =
+            I.initialWorld Natives.natives
+    in
+    case I.runIncremental env state1 source of
+        Ok result ->
+            result
+
+        Err err ->
+            Debug.todo ("test script failed to run: " ++ Debug.toString err)
+
+
+{-| A minimal `Scene` with only `objects` set to something interesting —
+every other field is a throwaway placeholder, since `assemble` never
+reads them.
+-}
+sceneStub : List ObjectEntry -> Scene
+sceneStub objects =
+    { name = "Bank"
+    , background = "background"
+    , sheet = "Bank"
+    , roomScale = 4
+    , ambientLight = "{0,0,0,0}"
+    , layers = []
+    , objects = objects
+    , roomBounds = Bounds (Vec2 0 0) (Vec2 1 1)
+    , roomSize = Vec2 1 1
+    , scaling = []
+    , walkboxes = []
+    }
 
 
 suite : Test
@@ -213,5 +256,52 @@ suite =
                     decode BankFixture.json
                         |> Result.map (.walkboxes >> List.length)
                         |> Expect.equal (Ok 3)
+            ]
+        , describe "assemble" <|
+            let
+                wallClockGeometry =
+                    ObjectEntry "wallClock" Default (Vec2 218 149) (Just (Vec2 -4 -79)) (Just (Bounds (Vec2 -14 -12) (Vec2 13 13))) (Just Back)
+
+                bankTellerGeometry =
+                    ObjectEntry "bankTeller" Default (Vec2 100 100) Nothing Nothing Nothing
+
+                scene =
+                    sceneStub [ wallClockGeometry, bankTellerGeometry ]
+
+                ( sceneValue, state ) =
+                    runWorld
+                        """
+                        return define_scene("Bank", {
+                            music_pool = "bank_music",
+                            wallClock = { verb_lookat = function(self): return 1 end },
+                            ghostProp = { foo = 1 }
+                        })
+                        """
+
+                assembled =
+                    Scene.assemble scene state sceneValue
+            in
+            [ test "a Zak-declared field matching a wimpy object by name gets its real geometry attached" <|
+                \_ ->
+                    Dict.get "wallClock" assembled
+                        |> Maybe.map .geometry
+                        |> Expect.equal (Just (Just wallClockGeometry))
+            , test "a wimpy-only object never declared in the script produces no entry at all" <|
+                \_ ->
+                    Dict.get "bankTeller" assembled
+                        |> Expect.equal Nothing
+            , test "a Zak-declared field with no wimpy match still produces an entry, with no geometry -- not silently dropped" <|
+                \_ ->
+                    Dict.get "ghostProp" assembled
+                        |> Maybe.map .geometry
+                        |> Expect.equal (Just Nothing)
+            , test "a plain scalar/function field is scene-level behavior, not an object -- left alone" <|
+                \_ ->
+                    Dict.get "music_pool" assembled
+                        |> Expect.equal Nothing
+            , test "the id field define_scene stamps on every record isn't treated as an object either" <|
+                \_ ->
+                    Dict.get "id" assembled
+                        |> Expect.equal Nothing
             ]
         ]

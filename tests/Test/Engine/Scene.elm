@@ -76,10 +76,10 @@ suite =
                             { "name": "near_foreground", "parallax": 1.35, "zOrder": -2 }
                         ],
                         "objects": [
-                            { "name": "wallClock", "hotspot": {"min": {"x": -14, "y": -12}, "max": {"x": 13, "y": 13}}, "position": {"x": 218, "y": 149}, "usePosition": {"x": -4, "y": -79}, "useDirection": "Back" },
-                            { "name": "bankRope", "prop": 1, "position": {"x": 271, "y": 120} },
-                            { "name": "triggerTest", "trigger": 1, "hotspot": {"min": {"x": 127, "y": -33}, "max": {"x": 234, "y": -15}}, "position": {"x": 160, "y": 90}, "usePosition": {"x": 185, "y": -30}, "useDirection": "Front" },
-                            { "name": "bankTellerSpot", "spot": 1, "position": {"x": 306, "y": 84}, "useDirection": "Front" }
+                            { "name": "wallClock", "kind": "Default", "hotspot": {"min": {"x": -14, "y": -12}, "max": {"x": 13, "y": 13}}, "position": {"x": 218, "y": 149}, "usePosition": {"x": -4, "y": -79}, "useDirection": "Back" },
+                            { "name": "bankRope", "kind": "Prop", "position": {"x": 271, "y": 120} },
+                            { "name": "triggerTest", "kind": "Trigger", "hotspot": {"min": {"x": 127, "y": -33}, "max": {"x": 234, "y": -15}}, "position": {"x": 160, "y": 90}, "usePosition": {"x": 185, "y": -30}, "useDirection": "Front" },
+                            { "name": "bankTellerSpot", "kind": "Spot", "position": {"x": 306, "y": 84}, "useDirection": "Front" }
                         ],
                         "roomBounds": {"min": {"x": 0, "y": 0}, "max": {"x": 624, "y": 180}},
                         "roomSize": {"x": 624, "y": 180},

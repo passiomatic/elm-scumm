@@ -76,12 +76,15 @@ over:**
     `pos`/`clipping` are still `.wimpy`-style arrays, left unconverted —
     nothing decodes them yet, so there was nothing to gain by converting
     them ahead of need.
-  - `objects[].kind` (`ObjectEntry`, below) isn't decoded from one JSON
-    key — it's derived from *presence* of `prop`/`spot`/`trigger`
-    (`Bank.json` encodes these as `1`, not a real JSON boolean, matching
-    `.wimpy`'s own `prop: 1`), so `objectEntryCodec` is a hand-built
-    `Codec.build`, not an ordinary `Codec.object` field-for-field
-    composition — the one field here that doesn't fit that shape.
+  - **Resolved:** `objects[].kind` (`ObjectEntry`, below) is no longer
+    decoded from *presence* of `prop`/`spot`/`trigger` — `.wimpy`/`Bank.wimpy`
+    and the real `engines/twp` engine do encode it that way (see
+    `ObjectKind`'s own doc for that evidence, still accurate about the
+    *source* format), but `Bank.json` was changed to encode `kind` as one
+    explicit field instead (`"kind": "Prop"`, etc.), the same
+    `Codec.enum Codec.string [...]` pattern `Engine.Direction.codec`
+    already uses — so `objectEntryCodec` is now an ordinary `Codec.object`
+    composition too, no hand-built `Codec.build` needed.
 
 `layers[].zOrder` (renamed here from `zsort`, matching both the JSON's
 own field name and `Engine.elm`'s existing `Actor.zOrder : Float`) is the
@@ -105,8 +108,6 @@ import Codec exposing (Codec)
 import Dict exposing (Dict)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Load as Load
-import Json.Decode as Decode
-import Json.Encode as Encode
 import Zak.Runtime exposing (State, Value(..))
 
 
@@ -170,6 +171,18 @@ against a real, related engine" section for the full citation and the
 important caveat that engine uses a different verb-selection UI than
 DeloresDev's.
 
+**This is evidence about the *source* format, not about our own
+`Bank.json` any more.** `.wimpy`/`Bank.wimpy`/`engines/twp` all really do
+encode this via presence of separate `prop`/`spot`/`trigger` keys — but
+`Bank.json` itself was changed to encode `kind` as one explicit field
+instead (`"kind": "Prop"`, etc., decoded by `objectKindCodec`, below),
+the same `Codec.enum Codec.string [...]` reshaping `Engine.Direction.codec`
+already does — matching this module's own established pattern of
+reshaping `Bank.json` away from `.wimpy`'s raw syntax (`roomSize`/
+`roomBounds`/`objects[].position` got the same treatment, see this
+module's own doc above) rather than keeping a presence-based decoder
+just because that's how the source data looked.
+
 This is **not** a capability/flag system — an object is one of these four
 kinds, not some combination of them, matching how `Overview.md` itself
 describes each as mutually exclusive rather than combinable:
@@ -207,13 +220,12 @@ Two things worth knowing before ever writing the decoder for this:
     walked to and must face a particular way once there — the same
     reason `Default`/`Trigger` need a direction; `Prop`, which nothing
     ever interacts with, needs none at all).
-  - **`Default` and `Trigger` are field-shape-identical.** The *only*
-    thing distinguishing them in the JSON is the explicit `trigger: 1`
-    key itself — `ObjectKind` can't be inferred from which fields are
-    present for this one pair, only from checking that key directly.
-    (`Bank.json` has exactly one `trigger: 1` object, `triggerTest` — this
-    is a single data point, not a confirmed rule, if another room file
-    ever gets ported.)
+  - **`Default` and `Trigger` are field-shape-identical** — same
+    position/usePosition/hotspot/useDirection fields either way. The
+    *only* thing distinguishing them is `kind` itself, not any other
+    field's presence (`Bank.json` has exactly one `Trigger` object,
+    `triggerTest` — this is a single data point, not a confirmed rule, if
+    another room file ever gets ported).
 
 Explicitly **not** modeling a `door_verbs`-style capability flag here (see
 `design/Engine Implementation.md`'s "Verbs" section) — that turned out to
@@ -287,85 +299,41 @@ walkboxCodec =
         |> Codec.buildObject
 
 
-{-| Not an ordinary `Codec.object` composition — `kind` doesn't correspond
-to one JSON key, it's derived from *presence* of `prop`/`spot`/`trigger`
-(see this module's own doc) — so this is a hand-built `Codec.build`
-instead, reusing `Codec.decoder`/`Codec.encoder` on the sub-codecs
-(`Vector2.codec`, `boundsCodec`, `Direction.codec`) that do fit that shape.
+{-| An ordinary `Codec.object` composition — `kind` is now one explicit
+JSON field (see this module's own doc and `objectKindCodec`, below), so
+unlike the earlier hand-built `Codec.build` this needed, every field here
+fits `Codec.field`/`Codec.optionalField` directly.
+`Codec.optionalField` (confirmed against the installed `elm-codec`
+source, not just assumed from its name) decodes a missing field to
+`Nothing` and *fails* if the field is present but malformed — unlike the
+deprecated `Codec.maybeField`, which silently swallows a malformed value
+into `Nothing` too. That's the right fit for `usePosition`/`hotspot`/
+`useDirection`, which are genuinely absent (not `null`) for the kinds
+that don't carry them.
 -}
 objectEntryCodec : Codec ObjectEntry
 objectEntryCodec =
-    Codec.build encodeObjectEntry decodeObjectEntry
+    Codec.object ObjectEntry
+        |> Codec.field "name" .name Codec.string
+        |> Codec.field "kind" .kind objectKindCodec
+        |> Codec.field "position" .position Vector2.codec
+        |> Codec.optionalField "usePosition" .usePosition Vector2.codec
+        |> Codec.optionalField "hotspot" .hotspot boundsCodec
+        |> Codec.optionalField "useDirection" .useDirection Direction.codec
+        |> Codec.buildObject
 
 
-encodeObjectEntry : ObjectEntry -> Encode.Value
-encodeObjectEntry entry =
-    Encode.object
-        (List.filterMap identity
-            [ Just ( "name", Encode.string entry.name )
-            , case entry.kind of
-                Default ->
-                    Nothing
-
-                Prop ->
-                    Just ( "prop", Encode.int 1 )
-
-                Trigger ->
-                    Just ( "trigger", Encode.int 1 )
-
-                Spot ->
-                    Just ( "spot", Encode.int 1 )
-            , Just ( "position", Codec.encoder Vector2.codec entry.position )
-            , Maybe.map (\v -> ( "usePosition", Codec.encoder Vector2.codec v )) entry.usePosition
-            , Maybe.map (\b -> ( "hotspot", Codec.encoder boundsCodec b )) entry.hotspot
-            , Maybe.map (\d -> ( "useDirection", Codec.encoder Direction.codec d )) entry.useDirection
-            ]
-        )
-
-
-decodeObjectEntry : Decode.Decoder ObjectEntry
-decodeObjectEntry =
-    Decode.map6 ObjectEntry
-        (Decode.field "name" Decode.string)
-        objectKindDecoder
-        (Decode.field "position" (Codec.decoder Vector2.codec))
-        (Decode.maybe (Decode.field "usePosition" (Codec.decoder Vector2.codec)))
-        (Decode.maybe (Decode.field "hotspot" (Codec.decoder boundsCodec)))
-        (Decode.maybe (Decode.field "useDirection" (Codec.decoder Direction.codec)))
-
-
-{-| `prop`/`spot`/`trigger` are presence-based, matching `.wimpy`'s own
-`prop: 1` encoding (a `1`, not a real JSON boolean) — checked in the same
-priority order the real `engines/twp/room.cpp`'s `toObjectType` uses.
+{-| `"Default"`/`"Prop"`/`"Trigger"`/`"Spot"`, matching each constructor's
+own name — the same `Codec.enum Codec.string [...]` pattern
+`Engine.Direction.codec` already uses, not a bespoke encoding.
 -}
-objectKindDecoder : Decode.Decoder ObjectKind
-objectKindDecoder =
-    Decode.map3
-        (\isProp isSpot isTrigger ->
-            if isProp then
-                Prop
-
-            else if isSpot then
-                Spot
-
-            else if isTrigger then
-                Trigger
-
-            else
-                Default
-        )
-        (keyPresentDecoder "prop")
-        (keyPresentDecoder "spot")
-        (keyPresentDecoder "trigger")
-
-
-{-| True if `key` exists on the object at all, regardless of its value.
--}
-keyPresentDecoder : String -> Decode.Decoder Bool
-keyPresentDecoder key =
-    Decode.oneOf
-        [ Decode.field key (Decode.succeed True)
-        , Decode.succeed False
+objectKindCodec : Codec ObjectKind
+objectKindCodec =
+    Codec.enum Codec.string
+        [ ( "Default", Default )
+        , ( "Prop", Prop )
+        , ( "Trigger", Trigger )
+        , ( "Spot", Spot )
         ]
 
 

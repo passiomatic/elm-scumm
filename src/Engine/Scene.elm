@@ -412,12 +412,12 @@ bind : Scene -> State -> Value -> Dict String BoundObject
 bind scene state sceneValue =
     Load.fields state sceneValue
         |> Dict.toList
-        |> List.filterMap (bindEntry scene)
+        |> List.filterMap (bindObject scene)
         |> Dict.fromList
 
 
-bindEntry : Scene -> ( String, Value ) -> Maybe ( String, BoundObject )
-bindEntry scene ( name, value ) =
+bindObject : Scene -> ( String, Value ) -> Maybe ( String, BoundObject )
+bindObject scene ( name, value ) =
     case value of
         VRecord _ ->
             Just

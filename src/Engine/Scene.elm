@@ -1,4 +1,4 @@
-module Engine.Scene exposing (Scene, LayerEntry, Bounds, Walkbox, ObjectKind(..), ObjectEntry, codec, AssembledObject, assemble)
+module Engine.Scene exposing (Scene, LayerEntry, Bounds, Walkbox, ObjectKind(..), ObjectEntry, codec, BoundObject, bind)
 
 {-| A scene's *geometry* — background, layers, room bounds, walkboxes —
 decoded from a `.wimpy`-derived JSON asset (see `design/Engine
@@ -98,7 +98,7 @@ in sync by renaming the *Elm* side, not just decoding under a different
 name — every other field above already had a matching camelCase JSON key
 to decode from directly.
 
-**`AssembledObject`/`assemble`, at the bottom of this module, merge this
+**`BoundObject`/`bind`, at the bottom of this module, merge this
 `Scene`'s geometry with a `define_scene`-returned record's own Zak
 fields** — kept here rather than in a separate `Engine.Scene.Assembly`
 module: it's scene-specific merge logic with nowhere else obvious to live,
@@ -354,15 +354,17 @@ objectKindCodec =
 
 {-| One of a `define_scene`-returned record's own top-level object-shaped
 fields, matched against this `Scene`'s decoded `objects` geometry by name
-— see `assemble`, below, for what "matched" means. Deliberately **not** a
-real `Engine.ActorDef`/`Actor`: turning this into one needs a sprite/atlas
-loading pipeline (doesn't exist yet) and `pendingChanges` (still only
-designed, not implemented) to call a Zak verb from an Elm `Script` closure
-— see `design/Engine Implementation.md`'s open points. `behavior` stays
-the raw Zak `Value`; read specific fields from it later via
-`Engine.Load.readField`/`fields`, once verb-calling exists.
+— see `bind`, below, for what "matched" means. Named for what it *is*:
+an object bound to Zak's side, via its own live `behavior : Value`.
+Deliberately **not** a real `Engine.ActorDef`/`Actor`: turning this into
+one needs a sprite/atlas loading pipeline (doesn't exist yet) and
+`pendingChanges` (still only designed, not implemented) to call a Zak
+verb from an Elm `Script` closure — see `design/Engine Implementation.md`'s
+open points. `behavior` stays the raw Zak `Value`; read specific fields
+from it later via `Engine.Load.readField`/`fields`, once verb-calling
+exists.
 -}
-type alias AssembledObject =
+type alias BoundObject =
     { name : String
     , geometry : Maybe ObjectEntry
     , behavior : Value
@@ -378,7 +380,7 @@ requiring a separate `define_object` call: every top-level field on
 `sceneValue` that is itself a nested record (a `VRecord` — plain
 scalar/function fields like `music_pool`/`enter` are scene-level
 behavior, not objects, and are left alone here) becomes one
-`AssembledObject`:
+`BoundObject`:
 
   - a field whose name matches one of this `Scene`'s own `objects` gets
     that entry's geometry attached (`geometry = Just ...`);
@@ -395,16 +397,16 @@ assume" rule) — no equivalent has been found in DeloresDev's own docs, so
 it isn't assumed to carry over. Revisit if/when real DeloresDev evidence
 of an icon-driven inventory classification turns up.
 -}
-assemble : Scene -> State -> Value -> Dict String AssembledObject
-assemble scene state sceneValue =
+bind : Scene -> State -> Value -> Dict String BoundObject
+bind scene state sceneValue =
     Load.fields state sceneValue
         |> Dict.toList
-        |> List.filterMap (assembleEntry scene)
+        |> List.filterMap (bindEntry scene)
         |> Dict.fromList
 
 
-assembleEntry : Scene -> ( String, Value ) -> Maybe ( String, AssembledObject )
-assembleEntry scene ( name, value ) =
+bindEntry : Scene -> ( String, Value ) -> Maybe ( String, BoundObject )
+bindEntry scene ( name, value ) =
     case value of
         VRecord _ ->
             Just

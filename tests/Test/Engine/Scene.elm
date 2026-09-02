@@ -24,7 +24,7 @@ decode input =
 
 {-| Runs `source` against a fresh world seeded with `Engine.Natives.natives`
 — the same helper `Test.Engine.Load` uses, needed here too since
-`Scene.assemble` reads a `define_scene`-returned `( Value, State )` pair,
+`Scene.bind` reads a `define_scene`-returned `( Value, State )` pair,
 not a decoded JSON string.
 -}
 runWorld : String -> ( Value, State )
@@ -42,7 +42,7 @@ runWorld source =
 
 
 {-| A minimal `Scene` with only `objects` set to something interesting —
-every other field is a throwaway placeholder, since `assemble` never
+every other field is a throwaway placeholder, since `bind` never
 reads them.
 -}
 sceneStub : List ObjectEntry -> Scene
@@ -264,7 +264,7 @@ suite =
                         |> Result.map (.walkboxes >> List.length)
                         |> Expect.equal (Ok 3)
             ]
-        , describe "assemble" <|
+        , describe "bind" <|
             let
                 wallClockGeometry =
                     ObjectEntry "wallClock" Default (Vec2 218 149) (Just (Vec2 -4 -79)) (Just (Bounds (Vec2 -14 -12) (Vec2 13 13))) (Just Back)
@@ -285,30 +285,30 @@ suite =
                         })
                         """
 
-                assembled =
-                    Scene.assemble scene state sceneValue
+                bound =
+                    Scene.bind scene state sceneValue
             in
             [ test "a Zak-declared field matching a wimpy object by name gets its real geometry attached" <|
                 \_ ->
-                    Dict.get "wallClock" assembled
+                    Dict.get "wallClock" bound
                         |> Maybe.map .geometry
                         |> Expect.equal (Just (Just wallClockGeometry))
             , test "a wimpy-only object never declared in the script produces no entry at all" <|
                 \_ ->
-                    Dict.get "bankTeller" assembled
+                    Dict.get "bankTeller" bound
                         |> Expect.equal Nothing
             , test "a Zak-declared field with no wimpy match still produces an entry, with no geometry -- not silently dropped" <|
                 \_ ->
-                    Dict.get "ghostProp" assembled
+                    Dict.get "ghostProp" bound
                         |> Maybe.map .geometry
                         |> Expect.equal (Just Nothing)
             , test "a plain scalar/function field is scene-level behavior, not an object -- left alone" <|
                 \_ ->
-                    Dict.get "music_pool" assembled
+                    Dict.get "music_pool" bound
                         |> Expect.equal Nothing
             , test "the id field define_scene stamps on every record isn't treated as an object either" <|
                 \_ ->
-                    Dict.get "id" assembled
+                    Dict.get "id" bound
                         |> Expect.equal Nothing
             ]
         ]

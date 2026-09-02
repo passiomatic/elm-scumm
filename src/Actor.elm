@@ -2,21 +2,15 @@ module Actor exposing
     ( absHitBox
     , absPivot
     , absUsePosition
-    , addTag
-    , decreaseStat
     , dimensions
     , findAt
     , fromDef
     , get
     , getSafe
-    , hasTag
     , heroId
-    , increaseStat
     , isCloseTo
-    , link
     , placeIntoRoom
     , removeFromRoom
-    , removeTag
     , render
     , renderBalloon
     , runScript
@@ -28,7 +22,6 @@ module Actor exposing
     , setDirection
     , setHitBox
     , setInteractive
-    , setLink
     , setLookAtScript
     , setName
     , setOpenScript
@@ -37,7 +30,6 @@ module Actor exposing
     , setPosition
     , setRoom
     , setSprites
-    , setStat
     , setTalkScript
     , setUseDirection
     , setUsePosition
@@ -45,7 +37,6 @@ module Actor exposing
     , setVisible
     , setWalkScript
     , spriteIndex
-    , stat
     , update
     , walkTo
     )
@@ -68,7 +59,6 @@ import Html as H exposing (..)
 import Html.Attributes as A
 import List.Zipper as Zipper exposing (Zipper)
 import Room
-import Set exposing (Set)
 import Sprite exposing (Atlas(..), Sprite(..))
 import Time exposing (Posix)
 
@@ -239,9 +229,6 @@ make id name =
     , hitBox = Geometry.rectZero
     , usePosition = Vector2.zero
     , useDirection = East
-    , tags = Set.empty
-    , stats = Dict.empty
-    , links = Dict.empty
     , visible = True
     , interactive = True
     , defaultVerb = Look
@@ -272,9 +259,6 @@ fromDef def =
     , hitBox = Geometry.rectZero
     , usePosition = Vector2.zero
     , useDirection = East
-    , tags = Set.empty
-    , stats = Dict.empty
-    , links = Dict.empty
     , visible = True
     , interactive = True
     , defaultVerb = Look
@@ -301,18 +285,7 @@ defaultScripts =
         , use = \_ _ -> [ say "It doesn't seem to work." ]
         , useWith = \_ _ _ -> [ say "Nice try." ]
         , talkTo = \_ _ -> []
-        , pickUp =
-            \target _ ->
-                if hasTag "item" target then
-                    [ say "Uhm, this might be useful later."
-
-                    -- , wait 0.6
-                    , ActorPickUp target.id
-                    ]
-
-                else
-                    [ say "I cannot pick that up."
-                    ]
+        , pickUp = \_ _ -> [ say "I cannot pick that up." ]
         , open = \_ _ -> [ say "It doesn't seem to open." ]
         , close = \_ _ -> [ say "I cannot close that." ]
         }
@@ -351,92 +324,6 @@ setPickUpScript fn (Script script) =
 setTalkScript : (Actor -> ScriptContext -> List WorldChange) -> Script -> Script
 setTalkScript fn (Script script) =
     Script { script | talkTo = fn }
-
-
-
--- TAGS
-
-
-{-| Add a tag to an actor.
--}
-addTag : String -> Actor -> Actor
-addTag value actor =
-    { actor | tags = Set.insert value actor.tags }
-
-
-{-| Remove an tag from an actor. If the tag is not found, no changes are made.
--}
-removeTag : String -> Actor -> Actor
-removeTag value actor =
-    { actor | tags = Set.remove value actor.tags }
-
-
-{-| Check if the actor has the given tag.
--}
-hasTag : String -> Actor -> Bool
-hasTag value actor =
-    Set.member value actor.tags
-
-
-
--- LINKS
-
-
-{-| Add a link to an actor. The key is the type of relationship, and the value is intended to be the id of another actor.
--}
-setLink : String -> ActorId -> Actor -> Actor
-setLink key value actor =
-    { actor | links = Dict.insert key value actor.links }
-
-
-{-| Get a given link. If link isn't set an empty string will be returned.
--}
-link : String -> Actor -> Maybe ActorId
-link key actor =
-    Dict.get key actor.links
-
-
-
--- STAT
-
-
-{-| Add a stat to an actor. A stat is a key and a integer value on any scale you like.
--}
-setStat : String -> Int -> Actor -> Actor
-setStat key value actor =
-    { actor | stats = Dict.insert key value actor.stats }
-
-
-{-| Get a given stat. If stat isn't set 0 will be returned.
--}
-stat : String -> Actor -> Int
-stat key actor =
-    Dict.get key actor.stats
-        |> Maybe.withDefault 0
-
-
-{-| If the specified stat has not been set, this will assume it was 0, and adjust from there.
--}
-increaseStat : String -> Int -> Actor -> Actor
-increaseStat key delta actor =
-    let
-        current =
-            Dict.get key actor.stats
-                |> Maybe.withDefault 0
-    in
-    { actor | stats = Dict.insert key (current + delta) actor.stats }
-
-
-{-| If the specified stat has not been set, this will assume it was 0, and adjust from there.
--}
-decreaseStat : String -> Int -> Actor -> Actor
-decreaseStat key delta actor =
-    let
-        current =
-            Dict.get key actor.stats
-                |> Maybe.withDefault 0
-    in
-    { actor | stats = Dict.insert key (current - delta) actor.stats }
 
 
 

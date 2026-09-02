@@ -18,17 +18,15 @@ import AltMath.Vector2.Extra as Vector2
 import Color
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Engine exposing (Actor, ActorId, Links, Room, RoomId, Tags, Verb, WorldChange(..))
+import Engine exposing (Actor, ActorId, Room, Verb, WorldChange(..))
 import Fx exposing (Fx)
 import Geometry exposing (Rect)
 import Html as H exposing (Html)
 import Html.Attributes as A exposing (..)
-import Html.Entity as Entity
 import Html.Events as E
 import Html.Keyed as Keyed
 import List.Zipper as Zipper exposing (Zipper)
 import Phosphor
-import Set exposing (Set)
 import Verb
 
 
@@ -337,8 +335,6 @@ actorView actor rooms =
                         ]
                     ]
               ]
-            , tagsView actor.tags
-            , linksView actor.links
             ]
         )
 
@@ -444,8 +440,6 @@ editActorView actor rooms config =
                         ]
                     ]
               ]
-            , tagsView actor.tags
-            , linksView actor.links
             ]
         )
 
@@ -540,47 +534,6 @@ roomView room =
             , H.td [] [ H.text room.artworkUrl ]
             ]
         ]
-
-
-tagsView : Tags -> List (Html msg)
-tagsView tags =
-    if Set.isEmpty tags then
-        [ H.text "" ]
-
-    else
-        H.tr []
-            [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Tags" ]
-            ]
-            :: (tags
-                    |> Set.toList
-                    |> List.map
-                        (\tag ->
-                            H.tr []
-                                [ H.td [ A.colspan 2, A.class "text-info" ] [ H.text ("#" ++ tag) ]
-                                ]
-                        )
-               )
-
-
-linksView : Links -> List (Html msg)
-linksView links =
-    if Dict.isEmpty links then
-        [ H.text "" ]
-
-    else
-        H.tr []
-            [ H.th [ A.colspan 2, A.class "text-bold" ] [ H.text "Links" ]
-            ]
-            :: (links
-                    |> Dict.map
-                        (\link id ->
-                            H.tr []
-                                [ H.td [ A.colspan 2, A.class "text-info" ] [ H.text (link ++ Entity.doubleRightArrow ++ id) ]
-                                ]
-                        )
-                    |> Dict.toList
-                    |> List.map Tuple.second
-               )
 
 
 

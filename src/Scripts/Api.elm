@@ -77,7 +77,7 @@ itemScript =
         , talkTo = \_ _ -> []
         , pickUp =
             \item _ ->
-                if hasTag "item" item && not (inInventory item) then
+                if not (inInventory item) then
                     [ heroSay "Uhm, this might be useful later."
                     , wait 0.4
                     , heroPickUp item
@@ -133,16 +133,6 @@ heroSayNoWait text =
     ActorSay Actor.heroId text False
 
 
-heroExitRoomViaDoor : Actor -> WorldChange
-heroExitRoomViaDoor door =
-    case Actor.link "exitTo" door of
-        Just otherDoorId ->
-            ChangeRoom Actor.heroId otherDoorId
-
-        Nothing ->
-            error ("Door " ++ door.id ++ " doesn't have an 'exitTo' link.")
-
-
 {-| Make hero to pick up the given item.
 -}
 heroPickUp : Actor -> WorldChange
@@ -178,24 +168,6 @@ sayNoWait : String -> ActorId -> WorldChange
 sayNoWait text actorId =
     ActorSay actorId text False
 
-
-
--- TAGS
-
-
-hasTag : String -> Actor -> Bool
-hasTag value actor =
-    Actor.hasTag value actor
-
-
-addTag : String -> Actor -> WorldChange
-addTag tag actor =
-    ActorTagUpdate actor.id (Actor.addTag tag)
-
-
-removeTag : String -> Actor -> WorldChange
-removeTag tag actor =
-    ActorTagUpdate actor.id (Actor.removeTag tag)
 
 
 

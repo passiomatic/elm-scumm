@@ -11,7 +11,7 @@ import Codec exposing (Codec, Error, Value)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Engine exposing (Actor, ActorDef, ActorId, Balloon(..), Links, Movement(..), Room, RoomId, Stats, Tags, Verb(..))
+import Engine exposing (Actor, ActorDef, ActorId, Balloon(..), Movement(..), Room, RoomId, Verb(..))
 import Geometry exposing (Rect)
 import Hex
 import List.Zipper as Zipper exposing (Zipper)
@@ -47,9 +47,6 @@ type alias ActorState =
     , allowsScaling : Bool
     , direction : Direction
     , description : String
-    , tags : Tags
-    , links : Links
-    , stats : Stats
     , hitBox : Rect
     , usePosition : Vec2
     , useDirection : Direction
@@ -71,9 +68,6 @@ fromActor id actor =
     , allowsScaling = actor.allowsScaling
     , direction = actor.direction
     , description = actor.description
-    , tags = actor.tags
-    , links = actor.links
-    , stats = actor.stats
     , hitBox = actor.hitBox
     , usePosition = actor.usePosition
     , useDirection = actor.useDirection
@@ -107,9 +101,6 @@ toActor id state def =
     , hitBox = state.hitBox
     , usePosition = state.usePosition
     , useDirection = state.useDirection
-    , tags = state.tags
-    , stats = state.stats
-    , links = state.links
     , visible = state.visible
     , interactive = state.interactive
     , defaultVerb = state.defaultVerb
@@ -186,9 +177,6 @@ actorCodec =
         |> Codec.field "allowsScaling" .allowsScaling Codec.bool
         |> Codec.field "direction" .direction Direction.codec
         |> Codec.field "description" .description Codec.string
-        |> Codec.field "tags" .tags (Codec.set Codec.string)
-        |> Codec.field "links" .links (Codec.dict Codec.string)
-        |> Codec.field "stats" .stats (Codec.dict Codec.int)
         |> Codec.field "hitBox" .hitBox Geometry.rectCodec
         |> Codec.field "usePosition" .usePosition Vector2.codec
         |> Codec.field "useDirection" .useDirection Direction.codec

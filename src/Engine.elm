@@ -4,7 +4,6 @@ module Engine exposing
     , ActorId
     , Balloon(..)
     , BalloonData
-    , Links
     , Movement(..)
     , Room
     , RoomId
@@ -12,8 +11,6 @@ module Engine exposing
     , Script(..)
     , ScriptContext
     , SignalId
-    , Stats
-    , Tags
     , Verb(..)
     , WorldChange(..)
     , actorsInRoom
@@ -68,9 +65,6 @@ type alias Actor =
     , allowsScaling : Bool
     , direction : Direction
     , description : String
-    , tags : Tags
-    , links : Links
-    , stats : Stats
     , hitBox : Rect
     , usePosition : Vec2
     , useDirection : Direction
@@ -141,34 +135,11 @@ type alias ActorDef =
     , script : Script
     }
 
-
-{-| "Tags" on an actor.
-
-E.g.: "item", "edible", "poisonous", "SmithFamily", etc.
-
--}
-type alias Tags =
-    Set String
-
-
-{-| "Links" on an actor.
-
-E.g.: "locatedIn", "knows", "suspects", etc.
-
--}
-type alias Links =
-    Dict String ActorId
-
-
-{-| "Stats" on an actor.
-
-Examples: "health", "honor", "plotProgression", etc.
-
--}
-type alias Stats =
-    Dict String Int
-
-
+-- type Capability
+--     = CanInteract
+--     | CanWalk
+--     | CanPickUp
+--     | CanTalk
 
 -- ROOM
 

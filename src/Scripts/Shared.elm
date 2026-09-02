@@ -20,38 +20,25 @@ doorClosed =
     0
 
 
+{-| **Broken by the removal of `Actor.tags`/`links`/`stats`** — this used to
+track a door's open/closed state via an "open" tag, and its room-to-room
+destination via an "exitTo" link, neither of which has a replacement yet
+(per the "everything game-specific lives in Zak records" direction). Every
+handler below reports that gap via `ScriptError` instead of silently
+guessing at new behavior.
+-}
 doorScript : Script
 doorScript =
     itemScript
         |> onWalk
             (\door _ ->
-                if hasTag "open" door then
-                    [ heroExitRoomViaDoor door ]
-
-                else
-                    []
+                [ error ("Door " ++ door.id ++ ": open/closed state and room-to-room link have no home since Actor.tags/links were removed.") ]
             )
         |> onOpen
             (\door _ ->
-                if hasTag "open" door then
-                    [ heroSay "It is already open."
-                    ]
-
-                else
-                    [ addTag "open" door
-                    , wait 0.6
-                    , setSpriteIndex doorOpen door
-                    ]
+                [ error ("Door " ++ door.id ++ ": open/closed state has no home since Actor.tags was removed.") ]
             )
         |> onClose
             (\door _ ->
-                if not (hasTag "open" door) then
-                    [ heroSay "It is already closed."
-                    ]
-
-                else
-                    [ removeTag "open" door
-                    , wait 0.6
-                    , setSpriteIndex doorClosed door
-                    ]
+                [ error ("Door " ++ door.id ++ ": open/closed state has no home since Actor.tags was removed.") ]
             )

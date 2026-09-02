@@ -141,7 +141,7 @@
   "objects": [
     {
       "name": "wallClock",
-      "usedir": "Back",
+      "useDirection": "Back",
       "usedir2": "Back",
       "zOrder": 142,
       "animations": [
@@ -187,7 +187,7 @@
     },
     {
       "name": "flyerHolder",
-      "usedir": "Back",
+      "useDirection": "Back",
       "usedir2": "Back",
       "zOrder": 118,
       "animations": [
@@ -227,7 +227,7 @@
     },
     {
       "name": "bankPainting",
-      "usedir": "Back",
+      "useDirection": "Back",
       "usedir2": "Back",
       "zOrder": 49,
       "hotspot": [
@@ -272,7 +272,7 @@
     },
     {
       "name": "frontDoor",
-      "usedir": "Left",
+      "useDirection": "Left",
       "usedir2": "Left",
       "zOrder": 168,
       "animations": [
@@ -318,7 +318,7 @@
     },
     {
       "name": "bankSign",
-      "usedir": "Back",
+      "useDirection": "Back",
       "usedir2": "Back",
       "zOrder": 88,
       "hotspot": [
@@ -346,7 +346,7 @@
     },
     {
       "name": "bankKeySlot",
-      "usedir": "Back",
+      "useDirection": "Back",
       "zOrder": 99,
       "hotspot": [
         [
@@ -369,7 +369,7 @@
     },
     {
       "name": "clockGears",
-      "usedir": "Back",
+      "useDirection": "Back",
       "zOrder": 136,
       "hotspot": [
         [
@@ -419,7 +419,7 @@
     {
       "name": "triggerTest",
       "trigger": 1,
-      "usedir": "Front",
+      "useDirection": "Front",
       "zOrder": 90,
       "hotspot": [
         [
@@ -443,7 +443,7 @@
     {
       "name": "bankTellerSpot",
       "spot": 1,
-      "usedir": "Front",
+      "useDirection": "Front",
       "position": [
         306,
         84
@@ -452,7 +452,7 @@
     {
       "name": "bankManagerSpot",
       "spot": 1,
-      "usedir": "Left",
+      "useDirection": "Left",
       "position": [
         541,
         63
@@ -460,7 +460,7 @@
     },
     {
       "name": "bankKey",
-      "usedir": "Back",
+      "useDirection": "Back",
       "zOrder": 82,
       "animations": [
         {
@@ -508,7 +508,7 @@
     },
     {
       "name": "phone",
-      "usedir": "Back",
+      "useDirection": "Back",
       "zOrder": 66,
       "animations": [
         {
@@ -583,7 +583,7 @@
     },
     {
       "name": "bankKeyHolder",
-      "usedir": "Back",
+      "useDirection": "Back",
       "zOrder": 85,
       "hotspot": [
         [
@@ -607,7 +607,7 @@
     {
       "name": "banktellerPanSpot",
       "spot": 1,
-      "usedir": "Front",
+      "useDirection": "Front",
       "position": [
         418,
         59
@@ -616,7 +616,7 @@
     {
       "name": "bankTellerTalkSpot",
       "spot": 1,
-      "usedir": "Back",
+      "useDirection": "Back",
       "position": [
         296,
         73
@@ -625,7 +625,7 @@
     {
       "name": "bankTellerSpot2",
       "spot": 1,
-      "usedir": "Front",
+      "useDirection": "Front",
       "position": [
         366,
         82
@@ -634,7 +634,7 @@
     {
       "name": "bankTelephoneManagerUseSpot",
       "spot": 1,
-      "usedir": "Right",
+      "useDirection": "Right",
       "position": [
         553,
         54
@@ -643,7 +643,7 @@
     {
       "name": "bankmanagerGiveSpot",
       "spot": 1,
-      "usedir": "Right",
+      "useDirection": "Right",
       "position": [
         480,
         60
@@ -660,7 +660,7 @@
     },
     {
       "name": "bankAnimalFigurine",
-      "usedir": "Right",
+      "useDirection": "Right",
       "zOrder": 53,
       "animations": [
         {
@@ -692,7 +692,7 @@
     {
       "name": "jumpSpot",
       "spot": 1,
-      "usedir": "Front",
+      "useDirection": "Front",
       "position": [
         327,
         52
@@ -700,7 +700,7 @@
     },
     {
       "name": "strangeDevice",
-      "usedir": "Back",
+      "useDirection": "Back",
       "zOrder": 59,
       "animations": [
         {
@@ -757,7 +757,7 @@
     {
       "name": "PeterSpot",
       "spot": 1,
-      "usedir": "Left",
+      "useDirection": "Left",
       "position": [
         454,
         61
@@ -766,7 +766,7 @@
     {
       "name": "ChuckieSpot",
       "spot": 1,
-      "usedir": "Front",
+      "useDirection": "Front",
       "position": [
         394,
         72
@@ -775,7 +775,7 @@
     {
       "name": "PeterTalkSpot",
       "spot": 1,
-      "usedir": "Right",
+      "useDirection": "Right",
       "position": [
         401,
         60
@@ -784,7 +784,7 @@
     {
       "name": "ChuckieTalkSpot",
       "spot": 1,
-      "usedir": "Back",
+      "useDirection": "Back",
       "position": [
         386,
         59
@@ -793,7 +793,7 @@
     {
       "name": "bankTellerPhotoSpot",
       "spot": 1,
-      "usedir": "Back",
+      "useDirection": "Back",
       "position": [
         303,
         55
@@ -801,7 +801,7 @@
     },
     {
       "name": "trashcan",
-      "usedir": "Back",
+      "useDirection": "Back",
       "usedir2": "Back",
       "zOrder": 91,
       "animations": [
@@ -930,7 +930,7 @@
     {
       "name": "light1",
       "spot": 1,
-      "usedir": "Front",
+      "useDirection": "Front",
       "position": [
         64,
         113
@@ -939,7 +939,7 @@
     {
       "name": "light2",
       "spot": 1,
-      "usedir": "Front",
+      "useDirection": "Front",
       "position": [
         305,
         133
@@ -948,7 +948,7 @@
     {
       "name": "light3",
       "spot": 1,
-      "usedir": "Front",
+      "useDirection": "Front",
       "position": [
         449,
         127
@@ -957,7 +957,7 @@
     {
       "name": "light4",
       "spot": 1,
-      "usedir": "Front",
+      "useDirection": "Front",
       "position": [
         574,
         127
@@ -966,7 +966,7 @@
     {
       "name": "firelight",
       "spot": 1,
-      "usedir": "Front",
+      "useDirection": "Front",
       "position": [
         417,
         92

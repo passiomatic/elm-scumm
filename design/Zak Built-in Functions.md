@@ -87,6 +87,16 @@ Dot syntax (`record.field`, `record.field = value`) already covers reading and w
 | `Record.set(name, value, record)` | Sets the field named `name` to `value`, creating it if it doesn't already exist. | mutates `record`; returns `record` |
 | `Record.member?(name, record)` | True if `record` has a field named `name`. The only way to test for a field's presence without risking the error `get`/dot access would raise for a missing one. | read-only |
 
+```
+let r = { x = 1 }
+Record.get("x", r)              -- 1
+Record.set("x", 99, r)          -- r is now { x = 99 }
+Record.set("y", 2, r)           -- r is now { x = 99, y = 2 }
+Record.member?("y", r)          -- true
+Record.member?("z", r)          -- false
+Record.get_default("z", 0, r)   -- 0 (no "z" field, so the default)
+```
+
 ## Global functions
 
 Unlike everything else on this page, these aren't grouped into a namespace — they're bare globals, `print(value)`/`type(value)`, not `Something.print(value)`. Neither belongs to any particular category the way `Math`/`Array`/`Record`/`String` do, and every language Zak already draws from that has an equivalent of either exposes it as a bare global too (Squirrel, Python, Ruby, Lua for `print`; Squirrel and Lua, verified against their real source, for `type`). More functions will likely join this group over time as they turn out not to fit any namespace either.
@@ -111,11 +121,29 @@ end
 
 ## String
 
-A namespace for string-related functions — `from` is the seed of it, not the whole of it; real string *manipulation* (length, slice, split, contains, ...) will land here as scripts actually need it, the same "small, evidence-backed core, extended later" path `Array`'s own build-out already followed. Nothing beyond `from` exists yet.
+A namespace for string-related functions. `from` was the seed of it; `length`, `empty?`, `reverse`, `replace`, and `append` are its first real *manipulation* functions — Zak's counterparts to Elm's `String.length`/`String.isEmpty`/`String.reverse`/`String.replace`/`String.append` — added the same "small, evidence-backed core, extended later" way `Array`'s own build-out already followed.
+
+Every function below is pure, with no mutating form and no `!` suffix for any of them — not a per-function naming choice, but because a `String` has no identity to mutate in the first place: unlike `Array`/`Record`, a `String` value carries its own contents directly rather than referencing a shared, mutable heap cell (see "Strings" in the language reference). The mutate-vs-derive question "Arrays" describes simply doesn't arise here.
 
 | Function | Description | Mutation / return |
 |---|---|---|
 | `String.from(value)` | `value`'s display string. Accepts any type — there's a representation for every one, so the only possible error is calling it with the wrong number of arguments. | read-only |
+| `String.length(string)` | Number of characters in `string`. Counts UTF-16 code units, not user-perceived characters: an astral-plane character (most emoji) is stored as a surrogate pair and counts as 2 — inherited directly from Elm's own `String.length`, not adjusted for here. | read-only |
+| `String.empty?(string)` | True if `string` has no characters. Naming matches `Array.empty?` exactly — no `is_`/`has_` prefix. | read-only |
+| `String.reverse(string)` | `string`, reversed. Inherited directly from Elm's own `String.reverse`: surrogate-pair aware (an emoji reverses as one whole unit, not two swapped halves), but not grapheme-cluster aware (a base character plus a separate combining-diacritic code point can still come back scrambled). | pure; returns a new string |
+| `String.replace(needle, replacement, string)` | `string`, with every occurrence of `needle` swapped for `replacement`. Argument order matches `Array.get_default`/`Record.get_default`: operands first, the string being operated on last. | pure; returns a new string |
+| `String.append(a, b)` | `a`, with `b` appended. A callable spelling of `a ++ b` — its main reason to exist is that Zak operators aren't reified as callable values, so this is the one way to pass string-concatenation as a function argument, e.g. `Array.foldr(String.append, "", list_of_strings)` (note: `foldr`, not `foldl` — `foldl`'s `fn(element, accumulator)` order builds the result backwards). | pure; returns a new string |
+
+An empty `needle` in `String.replace` is deliberately **not** a special case: `String.replace("", "-", "abc")` returns `"a-b-c"`, inserting `replacement` between every character, exactly matching Elm's own `String.replace` (built from `join after (split before string)`, and from JS's own `"abc".split("")` underneath that). Surprising on first read, but this is a real, deterministic value, not a corrupted or undefined one — unlike a zero divisor or an empty-array `pop`, which *are* hard errors — so it stays in the same "inherited from Elm, documented rather than guarded against" bucket as `Math.round`'s tie-breaking or `Array.range`'s `lo > hi` case, rather than the "hard error on a degenerate input" bucket those two are in.
+
+```
+String.length("hello")               -- 5
+String.empty?("")                    -- true
+String.reverse("hello")              -- "olleh"
+String.replace("a", "o", "banana")   -- "bonono"
+String.replace("", "-", "abc")       -- "a-b-c" (a replacement between every character, not one at each end)
+String.append("foo", "bar")          -- "foobar", same as "foo" ++ "bar"
+```
 
 `++` (string concatenation) is deliberately strict: both sides must already be a `String`, no coercion, matching every other operator/native in the language (`Math` functions, `Array.get`'s bounds check, `print` itself). `String.from` is the explicit conversion step that makes building a message out of literal text and a computed value possible without weakening that strictness:
 
@@ -137,13 +165,3 @@ Per-type behavior:
 That last row is a deliberate scope limit, not an oversight: a Zak array or record can hold a reference to itself (`Array.push(a, a)`), so a naive recursive printer risks looping forever on a cycle. Solving that safely is a real, separate problem, left for whenever a script actually needs deep printing rather than being solved prematurely as a side effect of this.
 
 Unlike `print`, `String.from` needs no `Debug.*` stand-in and no side-effect channel at all — converting a `Value` to a `String` is pure, so it's a plain, permanent, hand-written formatter, safe under `elm make --optimize` from the start.
-
-```
-let r = { x = 1 }
-Record.get("x", r)              -- 1
-Record.set("x", 99, r)          -- r is now { x = 99 }
-Record.set("y", 2, r)           -- r is now { x = 99, y = 2 }
-Record.member?("y", r)          -- true
-Record.member?("z", r)          -- false
-Record.get_default("z", 0, r)   -- 0 (no "z" field, so the default)
-```

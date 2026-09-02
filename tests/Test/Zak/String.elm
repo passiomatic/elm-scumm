@@ -27,7 +27,7 @@ runExpr =
 
 suite : Test
 suite =
-    describe "Zak.String"
+    describe "Zak.String (from, length, empty?, reverse, replace, append)"
         [ describe "from (accepts any value — the only possible error is arity)" <|
             [ test "a string comes back unquoted, unchanged" <|
                 \_ -> runExpr "String.from(\"hi\")" |> Expect.equal (Ok (VString "hi"))
@@ -60,6 +60,103 @@ suite =
                 \_ ->
                     run "let shots = 99\nreturn \"I have \" ++ String.from(shots) ++ \" shots left\""
                         |> Expect.equal (Ok (VString "I have 99 shots left"))
+            ]
+        , describe "length" <|
+            [ test "of an empty string" <|
+                \_ -> runExpr "String.length(\"\")" |> Expect.equal (Ok (VNumber 0))
+            , test "of a non-empty string" <|
+                \_ -> runExpr "String.length(\"hello\")" |> Expect.equal (Ok (VNumber 5))
+            , test "wrong argument type" <|
+                \_ ->
+                    runExpr "String.length(1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
+            , test "wrong argument count" <|
+                \_ ->
+                    runExpr "String.length(\"a\", \"b\")"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
+            ]
+        , describe "empty? (predicate — no is_/has_ prefix, matching Array.empty? exactly)" <|
+            [ test "true for an empty string" <|
+                \_ -> runExpr "String.empty?(\"\")" |> Expect.equal (Ok (VBool True))
+            , test "false for a non-empty string" <|
+                \_ -> runExpr "String.empty?(\"a\")" |> Expect.equal (Ok (VBool False))
+            , test "wrong argument type" <|
+                \_ ->
+                    runExpr "String.empty?(1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
+            , test "wrong argument count" <|
+                \_ ->
+                    runExpr "String.empty?(\"a\", \"b\")"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
+            ]
+        , describe "reverse (pure — String has no identity to mutate, so there's no mutating form to choose between)" <|
+            [ test "reverses a simple string" <|
+                \_ -> runExpr "String.reverse(\"hello\")" |> Expect.equal (Ok (VString "olleh"))
+            , test "the empty string reverses to itself" <|
+                \_ -> runExpr "String.reverse(\"\")" |> Expect.equal (Ok (VString ""))
+            , test "does not mutate — a plain VString has nothing to mutate in the first place" <|
+                \_ ->
+                    run "let a = \"hello\"\nlet b = String.reverse(a)\nreturn a"
+                        |> Expect.equal (Ok (VString "hello"))
+            , test "wrong argument type" <|
+                \_ ->
+                    runExpr "String.reverse(1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
+            , test "wrong argument count" <|
+                \_ ->
+                    runExpr "String.reverse(\"a\", \"b\")"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
+            ]
+        , describe "replace (needle, replacement, string — operands first, subject last, matching Array.get_default/Record.get_default)" <|
+            [ test "replaces every occurrence, not just the first" <|
+                \_ -> runExpr "String.replace(\"a\", \"o\", \"banana\")" |> Expect.equal (Ok (VString "bonono"))
+            , test "no occurrence at all leaves the string unchanged" <|
+                \_ -> runExpr "String.replace(\"z\", \"o\", \"banana\")" |> Expect.equal (Ok (VString "banana"))
+            , test "an empty needle inserts replacement between every character — mirrors Elm's String.replace verbatim, not guarded against" <|
+                \_ -> runExpr "String.replace(\"\", \"-\", \"abc\")" |> Expect.equal (Ok (VString "a-b-c"))
+            , test "wrong first argument type" <|
+                \_ ->
+                    runExpr "String.replace(1, \"o\", \"banana\")"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
+            , test "wrong second argument type" <|
+                \_ ->
+                    runExpr "String.replace(\"a\", 1, \"banana\")"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
+            , test "wrong third argument type" <|
+                \_ ->
+                    runExpr "String.replace(\"a\", \"o\", 1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
+            , test "wrong argument count" <|
+                \_ ->
+                    runExpr "String.replace(\"a\", \"o\")"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
+            ]
+        , describe "append (a callable spelling of ++, mainly useful as a first-class function value)" <|
+            [ test "concatenates two strings, same as ++" <|
+                \_ -> runExpr "String.append(\"foo\", \"bar\")" |> Expect.equal (Ok (VString "foobar"))
+            , test "either side empty" <|
+                \_ ->
+                    Expect.all
+                        [ \_ -> runExpr "String.append(\"\", \"bar\")" |> Expect.equal (Ok (VString "bar"))
+                        , \_ -> runExpr "String.append(\"foo\", \"\")" |> Expect.equal (Ok (VString "foo"))
+                        ]
+                        ()
+            , test "usable as a first-class function value via Array.foldr (not foldl — see the source doc comment)" <|
+                \_ ->
+                    run "return Array.foldr(String.append, \"\", [\"a\", \"b\", \"c\"])"
+                        |> Expect.equal (Ok (VString "abc"))
+            , test "wrong first argument type" <|
+                \_ ->
+                    runExpr "String.append(1, \"bar\")"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
+            , test "wrong second argument type" <|
+                \_ ->
+                    runExpr "String.append(\"foo\", 1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
+            , test "wrong argument count" <|
+                \_ ->
+                    runExpr "String.append(\"foo\")"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             ]
         , test "a script can still shadow String itself with its own let, same as any other global" <|
             \_ ->

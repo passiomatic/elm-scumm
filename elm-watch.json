@@ -11,6 +11,12 @@
                 "src/Tools/AnimationStudio.elm"
             ],
             "output": "build/animation-studio.js"
+        },
+        "SceneStudio": {
+            "inputs": [
+                "src/Tools/SceneStudio.elm"
+            ],
+            "output": "build/scene-studio.js"
         }
     },
     "serve": "."

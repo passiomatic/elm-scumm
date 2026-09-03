@@ -1,0 +1,321 @@
+module Tools.SceneStudio exposing (main)
+
+{-| A small standalone viewer for a `Scene` and its declared `objects` —
+separate from the actual game (`Main.elm`), the same way `AnimationStudio`
+is. This first pass only loads and renders the scene's `background` and
+its parallax `layers` — no objects, no walkboxes, no picker (there's
+only one real `Scene` asset, `src/Game/Bank.json`, so nothing to pick
+from yet).
+
+Run via
+
+    npm run scene
+
+then open `scene-studio.html` at whatever origin `elm-watch` prints (it
+picks a free port each run, so there's no fixed URL to hardcode here).
+
+**Reuses `Engine.Scene`'s `Scene`/`codec` and `Engine.SpriteSheet`'s
+`SpriteSheet`/`frame`/`FrameGeometry` directly, the same way
+`AnimationStudio` reuses them for `Animation` playback** — a scene's
+`background` and each `layers[].name` are just more named frames in the
+room's own atlas (confirmed: `"background"`, `"sky"`, `"hills"`,
+`"foreground"`, `"near_foreground"` are all real frames in
+`SpriteSheets/Bank.json`, the same atlas the room's 44 objects' own
+sprites live in) — so the exact same crop-via-`background-position`
+technique already proved out for animation frames applies unchanged
+here, with no new rendering primitive and no risk of the two tools'
+geometry math drifting apart.
+
+**The background is itself just another parallax layer, not a special
+case** — confirmed against the real, related `engines/twp` reimplementation
+(`engines/twp/room.cpp`, the room-parsing function): it constructs a
+`Layer` for `background` with `parallax = (1, 1)` and `zsort = 0` *before*
+parsing the JSON's own `layers[]` array, then pushes every real layer
+into that same list. That's exactly why `Bank.json`'s own 4 real layers
+use `zOrder` `-2, -1, 1, 2` and never `0` — `0` is already taken, by the
+background. This module models that the same way: `scene.background`
+becomes a synthetic `LayerEntry` (`parallax = 1`, `zOrder = 0`) unified
+into one list with `scene.layers` before rendering, rather than being
+drawn through separate code.
+
+**Each layer's on-screen position is `-cameraX * layer.parallax`,
+confirmed against `engines/twp/scenegraph.cpp`'s `ParallaxNode::getTrsf`**
+(`translate = -cameraPos * parallax`, per axis) — a layer with
+`parallax = 1` moves in lockstep with the camera (the background always
+does, since its own parallax is fixed at 1), one with `parallax < 1`
+lags behind it (appears farther away), one with `parallax > 1` overtakes
+it (appears closer). **There's no real camera yet** (no actor to follow,
+no room-to-room transition here) — `cameraX` is a fixed `0` for now, so
+every layer renders at its own native, unshifted position; the
+multiplication is still wired up for real so plugging in a moving
+camera later is a one-line change, not a rewrite.
+
+**A layer's frame is positioned at its own `offset`, measured from the
+room's own top-left origin — not centered, confirmed by the same
+`scenegraph.cpp`** (`ParallaxNode::drawCore`, `x + frame.spriteSourceSize.left`
+starting from `x = 0`): a layer's untrimmed source canvas anchors flush
+to the room's `(0, 0)`, the same as the background, so a layer wider
+than `roomSize` (all 4 real ones are — e.g. `near_foreground` is 732px
+against a 624px room) simply overflows past the room's own bounds at
+`cameraX = 0`, clipped by the room stage's own `overflow: hidden`,
+exactly like it would in the real engine once `cameraX` starts moving
+and reveals the rest.
+
+**Two things the real engine models that aren't ported here, both
+because no real data in this codebase needs them yet:**
+
+  - `engines/twp` lets `parallax` be a 2D vector (`Math::Vector2d`, an
+    x/y pair) and a layer's `background`/`name` be *several* frame names
+    tiled left-to-right (`x += frame.frame.width()` per name). `Engine.Scene
+    .LayerEntry` only has a single `Float` `parallax` and a single
+    `String` `name` already — a simplification made when that module was
+    written, not something introduced here — and every real layer in
+    `Bank.json` (checked: all 4) only ever has one of each, so there's
+    nothing to tile yet.
+  - `engines/twp` computes each sprite's Y position with a height-flip
+    (`sourceSize.y - spriteSourceSize.height - spriteSourceSize.top`),
+    because that engine's own scenegraph uses Y-up world coordinates.
+    This codebase's already-established convention (`Engine.SpriteSheet`,
+    `AnimationStudio`'s own `viewLayer`) is plain top-left/Y-down,
+    matching CSS directly — so `offset.y` is used as-is here, no flip;
+    porting the flip would be reintroducing a mismatch this codebase
+    doesn't have anywhere else, not fixing one.
+
+-}
+
+import Browser
+import Codec
+import Engine.Scene as Scene exposing (LayerEntry, Scene)
+import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
+import Html exposing (Html, div, text)
+import Html.Attributes exposing (style)
+import Http
+
+
+{-| No real camera yet — see this module's own doc for why this is a
+fixed `0` rather than missing entirely.
+-}
+cameraX : Float
+cameraX =
+    0
+
+
+main : Program () Model Msg
+main =
+    Browser.element
+        { init = init
+        , update = update
+        , view = view
+        , subscriptions = subscriptions
+        }
+
+
+type Load a
+    = Loading
+    | Loaded a
+    | Failed String
+
+
+type alias Model =
+    { scene : Load Scene
+    , spriteSheet : Load SpriteSheet
+    }
+
+
+type Msg
+    = GotScene (Result Http.Error Scene)
+    | GotSpriteSheet (Result Http.Error SpriteSheet)
+
+
+init : () -> ( Model, Cmd Msg )
+init _ =
+    ( { scene = Loading, spriteSheet = Loading }
+    , Cmd.batch
+        [ Http.get
+            { url = "./src/Game/Bank.json"
+            , expect = Http.expectJson GotScene (Codec.decoder Scene.codec)
+            }
+        , Http.get
+            { url = "./SpriteSheets/Bank.json"
+            , expect = Http.expectJson GotSpriteSheet (Codec.decoder SpriteSheet.codec)
+            }
+        ]
+    )
+
+
+update : Msg -> Model -> ( Model, Cmd Msg )
+update msg model =
+    case msg of
+        GotScene (Ok scene) ->
+            ( { model | scene = Loaded scene }, Cmd.none )
+
+        GotScene (Err err) ->
+            ( { model | scene = Failed (httpErrorToString err) }, Cmd.none )
+
+        GotSpriteSheet (Ok sheet) ->
+            ( { model | spriteSheet = Loaded sheet }, Cmd.none )
+
+        GotSpriteSheet (Err err) ->
+            ( { model | spriteSheet = Failed (httpErrorToString err) }, Cmd.none )
+
+
+subscriptions : Model -> Sub Msg
+subscriptions _ =
+    Sub.none
+
+
+httpErrorToString : Http.Error -> String
+httpErrorToString error =
+    case error of
+        Http.BadUrl url ->
+            "Bad URL: " ++ url
+
+        Http.Timeout ->
+            "The request timed out"
+
+        Http.NetworkError ->
+            "Network error -- is this being served over http (npm run scene), not opened as a file?"
+
+        Http.BadStatus code ->
+            "Server responded with status " ++ String.fromInt code
+
+        Http.BadBody message ->
+            "Couldn't decode the response: " ++ message
+
+
+
+-- VIEW
+
+
+view : Model -> Html Msg
+view model =
+    div
+        [ -- Same three semantic font-size variables as `AnimationStudio`,
+          -- so both tools' text sizing can be retuned the same way.
+          style "--text-sm" "0.75rem"
+        , style "--text-base" "1rem"
+        , style "--text-lg" "1.25rem"
+        , style "font-family" "-apple-system, sans-serif"
+        , style "display" "flex"
+        , style "height" "100vh"
+        , style "background" "#1e1e1e"
+        ]
+        [ div
+            [ style "margin" "auto"
+            ]
+            [ case ( model.scene, model.spriteSheet ) of
+                ( Loaded scene, Loaded sheet ) ->
+                    viewScene scene sheet
+
+                ( Failed err, _ ) ->
+                    viewMessage ("Couldn't load scene: " ++ err)
+
+                ( _, Failed err ) ->
+                    viewMessage ("Couldn't load sprite sheet: " ++ err)
+
+                _ ->
+                    viewMessage "Loading…"
+            ]
+        ]
+
+
+viewMessage : String -> Html msg
+viewMessage message =
+    div
+        [ style "font-size" "var(--text-base)"
+        , style "color" "#ccc"
+        ]
+        [ text message ]
+
+
+{-| The room stage, at native pixel size (`roomSize`, unscaled) with
+`overflow: hidden` -- clipping any layer wider than the room itself the
+same way the real engine's own camera bounds would -- then magnified by
+`roomScale` via `transform: scale(...)`, the same "outer wrapper sized
+to the *scaled* footprint, inner content unscaled" technique
+`AnimationStudio`'s `viewCharacter` already uses, for the same reason:
+`transform` doesn't affect layout/box size, so the flex-centering parent
+needs the true on-screen footprint given explicitly.
+-}
+viewScene : Scene -> SpriteSheet -> Html msg
+viewScene scene sheet =
+    let
+        roomScale : Float
+        roomScale =
+            toFloat scene.roomScale
+
+        imageUrl : String
+        imageUrl =
+            "./SpriteSheets/" ++ sheet.image
+
+        -- The background is just another layer -- see this module's own
+        -- doc for why `parallax = 1`/`zOrder = 0` is the real engine's
+        -- own convention, not an arbitrary choice.
+        allLayers : List LayerEntry
+        allLayers =
+            LayerEntry scene.background 1 0
+                :: scene.layers
+                |> List.sortBy .zOrder
+    in
+    div
+        [ style "width" (px (scene.roomSize.x * roomScale))
+        , style "height" (px (scene.roomSize.y * roomScale))
+        ]
+        [ div
+            [ style "position" "relative"
+            , style "width" (px scene.roomSize.x)
+            , style "height" (px scene.roomSize.y)
+            , style "overflow" "hidden"
+            , style "transform" ("scale(" ++ String.fromFloat roomScale ++ ")")
+            , style "transform-origin" "top left"
+            , style "image-rendering" "pixelated"
+            ]
+            (List.map (viewParallaxLayer imageUrl sheet) allLayers)
+        ]
+
+
+{-| One layer (or the background, see `viewScene`), positioned at its
+own frame `offset` from the room's origin and shifted by
+`-cameraX * parallax` -- see this module's own doc for both formulas.
+-}
+viewParallaxLayer : String -> SpriteSheet -> LayerEntry -> Html msg
+viewParallaxLayer imageUrl sheet layer =
+    case SpriteSheet.frame layer.name sheet of
+        Nothing ->
+            text ""
+
+        Just geometry ->
+            div
+                [ style "position" "absolute"
+                , style "left" "0"
+                , style "top" "0"
+                , style "z-index" (String.fromInt layer.zOrder)
+                , style "transform" ("translateX(" ++ px (-cameraX * layer.parallax) ++ ")")
+                ]
+                [ viewFrame imageUrl geometry ]
+
+
+{-| A named frame cropped from the atlas image via plain CSS
+`background-position`, positioned at `offset` -- identical to
+`AnimationStudio`'s own `viewLayer`, kept as its own small copy here
+rather than shared, since the two tools' view code has no other reason
+to depend on each other.
+-}
+viewFrame : String -> FrameGeometry -> Html msg
+viewFrame imageUrl geometry =
+    div
+        [ style "position" "absolute"
+        , style "left" (px geometry.offset.x)
+        , style "top" (px geometry.offset.y)
+        , style "width" (px geometry.frame.width)
+        , style "height" (px geometry.frame.height)
+        , style "background-image" ("url(\"" ++ imageUrl ++ "\")")
+        , style "background-repeat" "no-repeat"
+        , style "background-position" (px -geometry.frame.x ++ " " ++ px -geometry.frame.y)
+        ]
+        []
+
+
+px : Float -> String
+px value =
+    String.fromFloat value ++ "px"

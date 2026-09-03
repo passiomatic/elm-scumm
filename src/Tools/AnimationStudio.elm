@@ -3,65 +3,73 @@ module Tools.AnimationStudio exposing (main)
 {-| A small standalone viewer for DeloresDev's real animation assets —
 separate from the actual game (`Main.elm`), the same way `ZakRunner` is.
 Loads the real `Animation/DeloresAnimation.json` rig and the real
-`SpriteSheets/Delores.json` atlas over HTTP, and renders one hardcoded
-animation's first frame using CSS alone (`background-position` cropping
-a `<div>` against the real `SpriteSheets/Delores.png`) — no WebGL, no
-`elm-canvas`, deliberately, to see whether CSS clipping is good enough on
-its own before reaching for either.
+`SpriteSheets/Delores.json` atlas over HTTP, and renders the picked
+animation using CSS alone (`background-position` cropping a `<div>`
+against the real `SpriteSheets/Delores.png`) — no WebGL, no `elm-canvas`,
+deliberately, since CSS clipping alone already proved out fine against
+real trimmed art (confirmed live, screenshotted, with `"stand_front"`,
+before this picker/playback pass existed).
 
 Needs an HTTP origin, not `file://` — unlike `ZakRunner` (pure `elm make
-→ open html`, no I/O at all), this fetches real files, so run it via the
-same dev server `Main.elm` already uses:
+→ open html`, no I/O at all), this fetches real files, so run it via
 
-    npm run dev
+    npm run animation
 
 then open `animation-studio.html` at whatever origin `elm-watch` prints
 (it picks a free port each run, so there's no fixed URL to hardcode here).
 
-**Scoped deliberately narrow for this first pass** — no animation picker
-(`design/Engine Implementation.md`'s "Open points" territory, not this
-tool's job yet), no frame-by-frame playback, no timeline/layer-lanes
-panel (all explicitly later work). Hardcodes `"stand_front"`, a real,
-static idle pose (confirmed: every one of its 12 layers has exactly one
-frame — nothing to animate yet either, which is fine, since proving CSS
-cropping against real trimmed art is the actual goal here, not motion).
+**Layout**: a toolbar (animation picker far left, play/stop far right),
+a composited character preview, and a scrollable layer list below it —
+one row per layer, each a strip of small per-frame thumbnails with the
+current (playing) frame highlighted. Defaults to `"stand_front"` on load,
+same as the first pass.
 
-**Renders only two of `stand_front`'s 12 layers: `body` and `head1`.**
-Not an arbitrary trim — `head1`..`head6` are mutually-exclusive lip-sync
+**Renders only two layers in the composited preview: `body` and
+`head1`** (out of however many the picked animation actually has) — not
+an arbitrary trim, `head1`..`head6` are mutually-exclusive lip-sync
 mouth-shape alternatives (confirmed against the real `engines/twp`
 source, see `Engine.Animation`'s own doc), so showing all six stacked
-would look broken, not simplified. `head1` specifically is the same
+would look broken, not simplified; `head1` specifically is the same
 default the real engine itself uses (`Object::setHeadIndex(1)`, confirmed
 at `engines/twp/motor.cpp:555`/`object.cpp:550`), not a guess. Every
 other layer (`eyes_left`/`eyes_right`/`blink`/both hats) is an optional
-overlay or alternation, not part of a base standing pose, so left out
-entirely for now. Confirmed `body`/`head1` share the exact same
-`sourceSize` (`64×100`) in the real atlas — real evidence the two are
-authored against one shared per-character canvas, which is what makes
-overlaying them at a common origin correct rather than a lucky guess.
-Compositing the general case (arbitrary layers, head-swapping, hats) is
-real, separate work for later, alongside the layer-lanes timeline it
-naturally belongs with.
+overlay or alternation, so left out of the *composited* preview — they
+still show up in the layer list below, just not stacked into one
+character. Compositing the general case (head-swapping, hats,
+lip-syncing to a `blink`/`eyes_*` layer) is real, separate work.
+
+**Playback is one shared frame counter, not truly per-layer.** Different
+layers can have different frame counts (a `body` walk cycle might have 9
+frames, a `head1` alternative just 1) — advancing one counter and
+wrapping each layer's own frame list independently (`modBy (length of
+its own frames)`) keeps everything synchronized without needing a
+separate clock per layer. The rate itself comes from the picked
+animation's own `fps` when set, else a default — real per-*layer* `fps`
+overrides (`Engine.Animation.Layer.fps`, genuinely present on some real
+layers) are **not** respected yet, a deliberate simplification, not an
+oversight.
 -}
 
 import Browser
 import Codec
-import Engine.Animation as Animation exposing (Animation)
+import Engine.Animation as Animation exposing (Animation, Layer)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
-import Html exposing (Html, div, text)
-import Html.Attributes exposing (style)
+import Html exposing (Html, div, option, select, text)
+import Html.Attributes exposing (selected, style, value)
+import Html.Events exposing (onClick, onInput)
 import Http
+import Time
 
 
-{-| The one animation this first pass hardcodes — see this module's own
-doc for why `"stand_front"` and not a picker.
+{-| The animation picked on load, before the user touches the picker.
 -}
 defaultAnimationName : String
 defaultAnimationName =
     "stand_front"
 
 
-{-| The two layers rendered for now — see this module's own doc.
+{-| The two layers rendered in the *composited* preview — see this
+module's own doc for why.
 -}
 bodyLayerName : String
 bodyLayerName =
@@ -73,16 +81,41 @@ defaultHeadLayerName =
     "head1"
 
 
-{-| How large to draw the composited character on screen, relative to its
-real, native pixel size (Delores's own sprites are tiny — a `64×100`
-canvas — too small to inspect at 1:1). Applied as one CSS `transform:
-scale(...)` on the whole composited stack, not baked into each layer's
-own coordinates, so every layer's real `frame`/`offset` values stay in
-plain, native pixel units and nothing needs multiplying by hand.
+{-| The zoom levels offered in the picker, and which one is selected on
+load — Delores's own sprites are tiny (a `64×100` canvas for
+`stand_front`), too small to inspect at native size, so 100% isn't the
+default. `zoom` (the picked factor) is applied to the composited
+character exactly the way the old hardcoded `displayScale` constant used
+to be: one CSS `transform: scale(...)` on the whole composited stack, so
+every layer's real `frame`/`offset` values stay in plain, native pixel
+units and nothing needs multiplying by hand.
 -}
-displayScale : Float
-displayScale =
-    6
+zoomLevels : List Float
+zoomLevels =
+    [ 0.5, 1, 2, 4 ]
+
+
+defaultZoom : Float
+defaultZoom =
+    2
+
+
+{-| Every per-frame thumbnail in the layer list is this size on screen,
+regardless of the real frame's own (varying) native size — see
+`viewThumbnail`'s own doc for how that's done without distorting it.
+-}
+thumbnailSize : Float
+thumbnailSize =
+    32
+
+
+{-| Playback rate when the picked animation itself doesn't set `fps` —
+see this module's own doc for why per-layer `fps` isn't respected yet
+either.
+-}
+defaultFps : Float
+defaultFps =
+    8
 
 
 main : Program () Model Msg
@@ -91,7 +124,7 @@ main =
         { init = init
         , update = update
         , view = view
-        , subscriptions = \_ -> Sub.none
+        , subscriptions = subscriptions
         }
 
 
@@ -102,19 +135,33 @@ type Load a
 
 
 type alias Model =
-    { animation : Load Animation
+    { rig : Load (List Animation)
     , spriteSheet : Load SpriteSheet
+    , selectedAnimationName : String
+    , frameIndex : Int
+    , playing : Bool
+    , zoom : Float
     }
 
 
 type Msg
     = GotAnimationRig (Result Http.Error (List Animation))
     | GotSpriteSheet (Result Http.Error SpriteSheet)
+    | PickedAnimation String
+    | PickedZoom Float
+    | ClickedPlayStop
+    | Tick
 
 
 init : () -> ( Model, Cmd Msg )
 init _ =
-    ( { animation = Loading, spriteSheet = Loading }
+    ( { rig = Loading
+      , spriteSheet = Loading
+      , selectedAnimationName = defaultAnimationName
+      , frameIndex = 0
+      , playing = False
+      , zoom = defaultZoom
+      }
     , Cmd.batch
         [ Http.get
             { url = "./Animation/DeloresAnimation.json"
@@ -132,10 +179,10 @@ update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
         GotAnimationRig (Ok animations) ->
-            ( { model | animation = fromResult (findAnimation defaultAnimationName animations) }, Cmd.none )
+            ( { model | rig = Loaded animations }, Cmd.none )
 
         GotAnimationRig (Err err) ->
-            ( { model | animation = Failed (httpErrorToString err) }, Cmd.none )
+            ( { model | rig = Failed (httpErrorToString err) }, Cmd.none )
 
         GotSpriteSheet (Ok sheet) ->
             ( { model | spriteSheet = Loaded sheet }, Cmd.none )
@@ -143,23 +190,51 @@ update msg model =
         GotSpriteSheet (Err err) ->
             ( { model | spriteSheet = Failed (httpErrorToString err) }, Cmd.none )
 
+        PickedAnimation name ->
+            ( { model | selectedAnimationName = name, frameIndex = 0 }, Cmd.none )
 
-fromResult : Result String a -> Load a
-fromResult result =
-    case result of
-        Ok value ->
-            Loaded value
+        PickedZoom zoom ->
+            ( { model | zoom = zoom }, Cmd.none )
 
-        Err message ->
-            Failed message
+        ClickedPlayStop ->
+            ( { model | playing = not model.playing }, Cmd.none )
+
+        Tick ->
+            ( { model | frameIndex = model.frameIndex + 1 }, Cmd.none )
 
 
-findAnimation : String -> List Animation -> Result String Animation
+subscriptions : Model -> Sub Msg
+subscriptions model =
+    if model.playing then
+        case ( model.rig, selectedAnimation model ) of
+            ( Loaded _, Just animation ) ->
+                Time.every (1000 / animationFps animation) (\_ -> Tick)
+
+            _ ->
+                Sub.none
+
+    else
+        Sub.none
+
+
+selectedAnimation : Model -> Maybe Animation
+selectedAnimation model =
+    case model.rig of
+        Loaded animations ->
+            findAnimation model.selectedAnimationName animations
+
+        _ ->
+            Nothing
+
+
+findAnimation : String -> List Animation -> Maybe Animation
 findAnimation name animations =
-    animations
-        |> List.filter (\a -> a.name == name)
-        |> List.head
-        |> Result.fromMaybe ("Animation \"" ++ name ++ "\" wasn't found in the loaded rig")
+    animations |> List.filter (\a -> a.name == name) |> List.head
+
+
+animationFps : Animation -> Float
+animationFps animation =
+    animation.fps |> Maybe.map toFloat |> Maybe.withDefault defaultFps
 
 
 httpErrorToString : Http.Error -> String
@@ -172,7 +247,7 @@ httpErrorToString error =
             "The request timed out"
 
         Http.NetworkError ->
-            "Network error -- is this being served over http (npm run dev), not opened as a file?"
+            "Network error -- is this being served over http (npm run animation), not opened as a file?"
 
         Http.BadStatus code ->
             "Server responded with status " ++ String.fromInt code
@@ -193,36 +268,117 @@ view model =
         , style "flex-direction" "column"
         , style "height" "100vh"
         ]
-        [ div
-            [ style "padding" "12px 16px"
-            , style "border-bottom" "1px solid #ccc"
-            , style "font-size" "14px"
-            , style "font-weight" "600"
-            ]
-            [ text ("Animation Studio — " ++ defaultAnimationName) ]
+        [ viewToolbar model
         , div
             [ style "flex" "1"
             , style "display" "flex"
-            , style "align-items" "center"
-            , style "justify-content" "center"
-            , style "background" "#2b2b2b"
+            , style "flex-direction" "column"
             , style "min-height" "0"
             ]
-            [ viewStage model ]
+            [ viewStageArea model
+            , viewLayerListArea model
+            ]
         ]
+
+
+viewToolbar : Model -> Html Msg
+viewToolbar model =
+    div
+        [ style "display" "flex"
+        , style "align-items" "center"
+        , style "justify-content" "space-between"
+        , style "padding" "10px 16px"
+        , style "border-bottom" "1px solid #ccc"
+        , style "font-size" "13px"
+        ]
+        [ div [ style "display" "flex", style "align-items" "center", style "gap" "8px" ]
+            [ viewAnimationPicker model
+            , viewZoomPicker model
+            ]
+        , Html.button [ onClick ClickedPlayStop, style "padding" "6px 16px", style "font-size" "13px" ]
+            [ text
+                (if model.playing then
+                    "Stop"
+
+                 else
+                    "Play"
+                )
+            ]
+        ]
+
+
+viewAnimationPicker : Model -> Html Msg
+viewAnimationPicker model =
+    case model.rig of
+        Loaded animations ->
+            select [ onInput PickedAnimation, style "font-size" "13px", style "padding" "4px" ]
+                (animations
+                    |> List.map .name
+                    |> List.sort
+                    |> List.map
+                        (\name ->
+                            option [ value name, selected (name == model.selectedAnimationName) ] [ text name ]
+                        )
+                )
+
+        Loading ->
+            text "Loading animations…"
+
+        Failed err ->
+            text ("Couldn't load animations: " ++ err)
+
+
+{-| The value of each `<option>` is the zoom factor itself, formatted as
+a plain float string (e.g. `"2"`) -- parsed back with `String.toFloat` on
+`onInput`, defaulting to the current zoom in the (should-never-happen)
+case a value doesn't parse, since every option here comes from
+`zoomLevels` itself.
+-}
+viewZoomPicker : Model -> Html Msg
+viewZoomPicker model =
+    select
+        [ onInput (\raw -> PickedZoom (String.toFloat raw |> Maybe.withDefault model.zoom))
+        , style "font-size" "13px"
+        , style "padding" "4px"
+        ]
+        (zoomLevels
+            |> List.map
+                (\zoom ->
+                    option
+                        [ value (String.fromFloat zoom), selected (zoom == model.zoom) ]
+                        [ text (String.fromInt (round (zoom * 100)) ++ "%") ]
+                )
+        )
+
+
+viewStageArea : Model -> Html Msg
+viewStageArea model =
+    div
+        [ style "flex" "0 0 320px"
+        , style "display" "flex"
+        , style "align-items" "center"
+        , style "justify-content" "center"
+        , style "background" "#2b2b2b"
+        ]
+        [ viewStage model ]
 
 
 viewStage : Model -> Html Msg
 viewStage model =
-    case ( model.animation, model.spriteSheet ) of
+    case ( model.rig, model.spriteSheet ) of
         ( Failed err, _ ) ->
             viewMessage ("Couldn't load the animation rig: " ++ err)
 
         ( _, Failed err ) ->
             viewMessage ("Couldn't load the sprite sheet: " ++ err)
 
-        ( Loaded animation, Loaded sheet ) ->
-            viewCharacter sheet animation
+        ( Loaded _, Loaded sheet ) ->
+            case selectedAnimation model of
+                Just animation ->
+                    viewCharacter sheet animation model.frameIndex model.zoom
+
+                Nothing ->
+                    viewMessage ("Animation \"" ++ model.selectedAnimationName ++ "\" wasn't found in the loaded rig")
 
         _ ->
             viewMessage "Loading…"
@@ -233,20 +389,19 @@ viewMessage message =
     div [ style "color" "#eee", style "font-size" "14px" ] [ text message ]
 
 
-{-| Composites `bodyLayerName`/`defaultHeadLayerName`'s current (first,
-for now) frame into one on-screen character — see this module's own doc
-for why just these two layers, and why overlaying them at a shared
-origin is correct here specifically.
+{-| Composites `bodyLayerName`/`defaultHeadLayerName`'s current frame
+into one on-screen character — see this module's own doc for why just
+these two layers, and why overlaying them at a shared origin is correct.
 -}
-viewCharacter : SpriteSheet -> Animation -> Html msg
-viewCharacter sheet animation =
+viewCharacter : SpriteSheet -> Animation -> Int -> Float -> Html msg
+viewCharacter sheet animation frameIndex zoom =
     let
         layerGeometry : String -> Maybe FrameGeometry
         layerGeometry layerName =
             animation.layers
                 |> List.filter (\layer -> layer.name == layerName)
                 |> List.head
-                |> Maybe.andThen (.frames >> List.head)
+                |> Maybe.andThen (currentFrameName frameIndex)
                 |> Maybe.andThen (\frameName -> SpriteSheet.frame frameName sheet)
     in
     case layerGeometry bodyLayerName of
@@ -272,19 +427,34 @@ viewCharacter sheet animation =
                 -- and the visible, scaled result ends up looking
                 -- off-center (confirmed: exactly what happened before this
                 -- wrapper existed).
-                [ style "width" (px (bodyGeometry.sourceSize.x * displayScale))
-                , style "height" (px (bodyGeometry.sourceSize.y * displayScale))
+                [ style "width" (px (bodyGeometry.sourceSize.x * zoom))
+                , style "height" (px (bodyGeometry.sourceSize.y * zoom))
                 ]
                 [ div
                     [ style "position" "relative"
                     , style "width" (px bodyGeometry.sourceSize.x)
                     , style "height" (px bodyGeometry.sourceSize.y)
-                    , style "transform" ("scale(" ++ String.fromFloat displayScale ++ ")")
+                    , style "transform" ("scale(" ++ String.fromFloat zoom ++ ")")
                     , style "transform-origin" "top left"
                     , style "image-rendering" "pixelated"
                     ]
                     (List.map (viewLayer ("./SpriteSheets/" ++ sheet.image)) layers)
                 ]
+
+
+{-| The frame name a layer is currently showing — `frameIndex` wraps
+around that *specific* layer's own frame count (see this module's own
+doc for why one shared counter still works with mismatched lengths).
+`Nothing` for a layer with no frames at all.
+-}
+currentFrameName : Int -> Layer -> Maybe String
+currentFrameName frameIndex layer =
+    case layer.frames of
+        [] ->
+            Nothing
+
+        frames ->
+            frames |> List.drop (modBy (List.length frames) frameIndex) |> List.head
 
 
 {-| One layer's current frame, cropped from the atlas image via plain CSS
@@ -306,6 +476,109 @@ viewLayer imageUrl geometry =
         , style "background-position" (px -geometry.frame.x ++ " " ++ px -geometry.frame.y)
         ]
         []
+
+
+
+-- LAYER LIST
+
+
+viewLayerListArea : Model -> Html msg
+viewLayerListArea model =
+    div
+        [ style "flex" "1"
+        , style "overflow-y" "auto"
+        , style "background" "#1e1e1e"
+        ]
+        [ case ( model.spriteSheet, selectedAnimation model ) of
+            ( Loaded sheet, Just animation ) ->
+                div [] (List.map (viewLayerRow sheet model.frameIndex) animation.layers)
+
+            _ ->
+                text ""
+        ]
+
+
+viewLayerRow : SpriteSheet -> Int -> Layer -> Html msg
+viewLayerRow sheet frameIndex layer =
+    div
+        [ style "display" "flex"
+        , style "align-items" "center"
+        , style "gap" "8px"
+        , style "padding" "6px 12px"
+        , style "border-bottom" "1px solid #333"
+        ]
+        [ div
+            [ style "width" "90px"
+            , style "flex" "0 0 90px"
+            , style "color" "#ddd"
+            , style "font-size" "12px"
+            , style "white-space" "nowrap"
+            , style "overflow" "hidden"
+            , style "text-overflow" "ellipsis"
+            ]
+            [ text layer.name ]
+        , div
+            [ style "display" "flex"
+            , style "gap" "4px"
+            , style "overflow-x" "auto"
+            ]
+            (layer.frames
+                |> List.indexedMap
+                    (\index frameName ->
+                        viewThumbnail sheet (index == modBy (List.length layer.frames) frameIndex) frameName
+                    )
+            )
+        ]
+
+
+{-| One frame's thumbnail, always `thumbnailSize`-square on screen
+regardless of the real frame's own (varying) native size. Unlike
+`viewLayer`, this ignores `offset`/`sourceSize` entirely — a thumbnail's
+job is "what does this frame look like," not "where does it align to
+its siblings" — and scales from its own *center* (CSS's own default
+`transform-origin`), not `viewCharacter`'s "top left", since here the
+one frame being shown is already centered by the flex row around it;
+centered scaling keeps it centered, corner-scaling wouldn't.
+-}
+viewThumbnail : SpriteSheet -> Bool -> String -> Html msg
+viewThumbnail sheet isCurrent frameName =
+    div
+        [ style "flex" ("0 0 " ++ px thumbnailSize)
+        , style "width" (px thumbnailSize)
+        , style "height" (px thumbnailSize)
+        , style "display" "flex"
+        , style "align-items" "center"
+        , style "justify-content" "center"
+        , style "overflow" "hidden"
+        , style "background" "#111"
+        , style "border"
+            (if isCurrent then
+                "2px solid #4af"
+
+             else
+                "1px solid #333"
+            )
+        ]
+        [ case SpriteSheet.frame frameName sheet of
+            Nothing ->
+                text ""
+
+            Just geometry ->
+                let
+                    scale =
+                        min (thumbnailSize / geometry.frame.width) (thumbnailSize / geometry.frame.height)
+                in
+                div
+                    [ style "width" (px geometry.frame.width)
+                    , style "height" (px geometry.frame.height)
+                    , style "transform" ("scale(" ++ String.fromFloat scale ++ ")")
+                    , style "background-image" ("url(\"./SpriteSheets/" ++ sheet.image ++ "\")")
+                    , style "background-repeat" "no-repeat"
+                    , style "background-position" (px -geometry.frame.x ++ " " ++ px -geometry.frame.y)
+                    , style "image-rendering" "pixelated"
+                    ]
+                    []
+        ]
 
 
 px : Float -> String

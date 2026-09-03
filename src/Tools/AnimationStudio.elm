@@ -51,6 +51,7 @@ oversight.
 -}
 
 import Browser
+import Browser.Events
 import Codec
 import Engine.Animation as Animation exposing (Animation, Layer)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
@@ -58,6 +59,7 @@ import Html exposing (Html, div, option, select, text)
 import Html.Attributes exposing (checked, selected, style, type_, value)
 import Html.Events exposing (onCheck, onClick, onInput)
 import Http
+import Json.Decode as Decode
 import Phosphor
 import Time
 
@@ -233,16 +235,45 @@ update msg model =
 
 subscriptions : Model -> Sub Msg
 subscriptions model =
-    if model.playing then
-        case ( model.rig, selectedAnimation model ) of
-            ( Loaded _, Just animation ) ->
-                Time.every (1000 / animationFps animation) (\_ -> Tick)
+    Sub.batch
+        [ if model.playing then
+            case ( model.rig, selectedAnimation model ) of
+                ( Loaded _, Just animation ) ->
+                    Time.every (1000 / animationFps animation) (\_ -> Tick)
 
-            _ ->
-                Sub.none
+                _ ->
+                    Sub.none
 
-    else
-        Sub.none
+          else
+            Sub.none
+        , Browser.Events.onKeyDown playStopShortcutDecoder
+        ]
+
+
+{-| Spacebar toggles Play/Stop, the conventional shortcut for this kind
+of control (media players etc.) -- guarded so it doesn't fire when an
+`<input>`/`<select>`/`<button>` already has keyboard focus, since space
+is *also* each of those elements' own native "activate me" key.
+Without the guard: pressing space to tick the Loop checkbox would
+silently *also* toggle playback, and pressing space right after
+clicking the Play/Stop button itself (which focuses it) would
+double-toggle -- once from the browser's own native
+space-activates-the-focused-button behavior, once again from this
+global shortcut.
+-}
+playStopShortcutDecoder : Decode.Decoder Msg
+playStopShortcutDecoder =
+    Decode.map2 Tuple.pair
+        (Decode.field "code" Decode.string)
+        (Decode.at [ "target", "tagName" ] Decode.string)
+        |> Decode.andThen
+            (\( code, targetTagName ) ->
+                if code == "Space" && not (List.member targetTagName [ "INPUT", "SELECT", "BUTTON" ]) then
+                    Decode.succeed ClickedPlayStop
+
+                else
+                    Decode.fail "not the global play/stop shortcut"
+            )
 
 
 selectedAnimation : Model -> Maybe Animation

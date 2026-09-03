@@ -64,13 +64,13 @@ let Bank = define_scene("Bank", {
         end
 
         let star_offset = 114
-        for let i in Array.range(1, 2):
+        for i in Array.range(1, 2):
             let star = Record.get("star" ++ String.from(i), self)
             object_offset(star, point(star_offset, 0))
             # obj, fade_range1, fade_range2, alpha_range1, alpha_range2
             twinkle_star(star, 0.01, 0.1, random(0, 0.3), random(0.6, 1))
         end
-        for let i in Array.range(1, 1):
+        for i in Array.range(1, 1):
             let star = Record.get("starB" ++ String.from(i), self)
             object_offset(star, point(star_offset, 0))
             # obj, fade_range1, fade_range2, alpha_range1, alpha_range2

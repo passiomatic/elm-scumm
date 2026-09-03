@@ -253,24 +253,24 @@ let b = 2"""
                 ]
         , describe "statement: for" <|
             List.map (testValue P.parseProgram)
-                [ ( "for let x in [1, 2, 3]:\n    let y = x\nend"
+                [ ( "for x in [1, 2, 3]:\n    let y = x\nend"
                   , Just [ For "x" (ArrayLiteral [ NumberLiteral 1, NumberLiteral 2, NumberLiteral 3 ]) [ Let "y" (Name "x") ] ]
                   )
-                , ( "for let x in items:\nend", Just [ For "x" (Name "items") [] ] )
+                , ( "for x in items:\nend", Just [ For "x" (Name "items") [] ] )
 
                 -- a for body is a loop body too, same as while's
-                , ( "for let x in items:\n    break\nend", Just [ For "x" (Name "items") [ Break ] ] )
-                , ( "for let x in items:\n    continue\nend", Just [ For "x" (Name "items") [ Continue ] ] )
+                , ( "for x in items:\n    break\nend", Just [ For "x" (Name "items") [ Break ] ] )
+                , ( "for x in items:\n    continue\nend", Just [ For "x" (Name "items") [ Continue ] ] )
 
                 -- "for"/"in" are reserved, can't be used as identifiers
                 , ( "let for = 1", Nothing )
                 , ( "let in = 1", Nothing )
 
-                -- "let" is mandatory, not optional — no bare
-                -- "for x in ..." form, unlike JavaScript's for...of, which
-                -- allows both a declaration and a bare existing-variable
-                -- target (see the language reference's "for" section)
-                , ( "for x in items:\nend", Nothing )
+                -- "let" is no longer accepted here at all — removed
+                -- (see the language reference's "for" section for why it
+                -- was never actually doing disambiguating work the way it
+                -- does in a `let x = ...` statement)
+                , ( "for let x in items:\nend", Nothing )
                 ]
         , describe "statement: break/continue — valid only lexically inside a while/for body" <|
             List.map (testValue P.parseProgram)
@@ -295,10 +295,10 @@ let b = 2"""
                 , ( "while true:\n    let f = function():\n        break\n    end\nend", Nothing )
 
                 -- for establishes loop context exactly the same way while does
-                , ( "for let x in items:\n    if true:\n        continue\n    end\nend"
+                , ( "for x in items:\n    if true:\n        continue\n    end\nend"
                   , Just [ For "x" (Name "items") [ If (Name "true") [ Continue ] Nothing ] ]
                   )
-                , ( "for let x in items:\n    let f = function():\n        break\n    end\nend", Nothing )
+                , ( "for x in items:\n    let f = function():\n        break\n    end\nend", Nothing )
                 ]
         , describe "statement: return" <|
             List.map (testValue P.parseProgram)

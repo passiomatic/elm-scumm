@@ -155,15 +155,20 @@ whileStmt =
         |. L.keyword "end"
 
 
-{-| `for let el in collection: ... end` — the `let` is mandatory, not
-optional: it's there specifically to mark that `el` is a fresh binding each
-iteration, not a reuse of some existing name, the same signal `let` already
-carries everywhere else in the language. There's no bare `for el in ...`
-form without it — unlike JavaScript's `for...of`, which allows both a
-declaration (`for (const x of arr)`, fresh per iteration) and a bare
-existing-variable target (`for (x of arr)`, reused/reassigned) — Zak's
-"zero, one, or infinity" design goal favors exactly one behavior here, not
-two forms that differ only by a keyword someone could forget.
+{-| `for el in collection: ... end` — no `let`, unlike an earlier version
+of this grammar. `let` elsewhere in the language earns its keep
+disambiguating two competing forms that share the same `name = expr`
+shape: `let x = ...` (a new binding) vs. bare `x = ...` (reassigning an
+existing one). `for`'s loop variable was never actually in that
+situation — there's no second, "reuse an existing name" form of `for`
+for a keyword to disambiguate against, the same reason a function's own
+parameters (`function(a, b): ... end`) never needed `let` either: a
+fresh per-call binding with no competing form isn't the thing `let`
+exists to mark. Zak's own function parameters already establish this
+precedent; Lua's `for i, v in ipairs(t) do` and Squirrel's `foreach (i, v
+in arr)` establish it externally too — neither needs a declaration
+keyword for their loop variables, confirmed by actually running both,
+not assumed.
 
 Like `whileStmt`, its own body always parses with `insideLoop = True`
 regardless of the caller's value, since entering a `for` starts a new loop
@@ -173,7 +178,6 @@ forStmt : Parser Statement
 forStmt =
     P.succeed For
         |. L.keyword "for"
-        |. L.keyword "let"
         |= L.identifier
         |. L.keyword "in"
         |= P.lazy (\_ -> expr)

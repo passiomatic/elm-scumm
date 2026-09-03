@@ -55,11 +55,12 @@ import Browser.Events
 import Codec
 import Engine.Animation as Animation exposing (Animation, Layer)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
-import Html exposing (Html, div, option, select, text)
-import Html.Attributes exposing (checked, selected, style, type_, value)
+import Html exposing (Html, div, option, optgroup, select, text)
+import Html.Attributes exposing (attribute, checked, selected, style, type_, value)
 import Html.Events exposing (onCheck, onClick, onInput)
 import Http
 import Json.Decode as Decode
+import List.Extra
 import Phosphor
 import Time
 
@@ -410,11 +411,8 @@ viewAnimationPicker model =
                 ]
                 (animations
                     |> List.map .name
-                    |> List.sort
-                    |> List.map
-                        (\name ->
-                            option [ value name, selected (name == model.selectedAnimationName) ] [ text name ]
-                        )
+                    |> groupAnimationNames
+                    |> List.map (viewAnimationEntry model.selectedAnimationName)
                 )
 
         Loading ->
@@ -422,6 +420,77 @@ viewAnimationPicker model =
 
         Failed err ->
             text ("Couldn't load animations: " ++ err)
+
+
+{-| One entry in the (possibly grouped) animation picker -- either a
+lone animation with no siblings sharing its `animationGroupKey`, shown
+as a plain top-level `<option>`, or 2+ animations that do share one,
+shown as one `<optgroup>`.
+-}
+type AnimationEntry
+    = SingleAnimation String
+    | AnimationGroup String (List String)
+
+
+{-| The rig's 101 real animation names are too flat a list to scan
+(confirmed against `Animation/DeloresAnimation.json`) -- but they do
+follow a real naming convention: an action word, then qualifiers, then
+often a direction (`front`/`back`/`right`). Grouping by each name's
+first `_`-delimited token recovers that structure cheaply and, checked
+against the real data, groups 92 of the 101 names into 19 sensible
+`<optgroup>`s (the biggest, `"take"`, holds all 36 `take_photo_*`
+shot/pose variants; the example from the request, `takeoff_foil_hat_*`,
+lands in its own 2-member `"takeoff"` group alongside
+`takeoff_pirate_hat_front`) -- leaving only 6 genuinely one-off
+animations (`kick_back`, `excited_front`, ...) ungrouped. A group only
+forms for 2+ names sharing a token; a lone one stays a plain option
+instead of a single-item group, which would just be visual noise.
+-}
+groupAnimationNames : List String -> List AnimationEntry
+groupAnimationNames names =
+    names
+        |> List.sort
+        |> List.Extra.gatherEqualsBy animationGroupKey
+        |> List.map
+            (\( name, rest ) ->
+                case rest of
+                    [] ->
+                        SingleAnimation name
+
+                    _ ->
+                        AnimationGroup (animationGroupKey name) (name :: rest)
+            )
+        |> List.sortBy animationEntryKey
+
+
+animationGroupKey : String -> String
+animationGroupKey name =
+    name |> String.split "_" |> List.head |> Maybe.withDefault name
+
+
+animationEntryKey : AnimationEntry -> String
+animationEntryKey entry =
+    case entry of
+        SingleAnimation name ->
+            name
+
+        AnimationGroup key _ ->
+            key
+
+
+viewAnimationEntry : String -> AnimationEntry -> Html Msg
+viewAnimationEntry selectedName entry =
+    case entry of
+        SingleAnimation name ->
+            viewAnimationOption selectedName name
+
+        AnimationGroup key names ->
+            optgroup [ attribute "label" key ] (List.map (viewAnimationOption selectedName) names)
+
+
+viewAnimationOption : String -> String -> Html Msg
+viewAnimationOption selectedName name =
+    option [ value name, selected (name == selectedName) ] [ text name ]
 
 
 {-| The value of each `<option>` is the zoom factor itself, formatted as

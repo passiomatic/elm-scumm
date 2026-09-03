@@ -1,4 +1,4 @@
-module ZakRunner exposing (main, examples, renderValue)
+module Tools.ZakRunner exposing (main)
 
 {-| A small standalone tool for writing and running Zak programs, separate
 from the actual game (`Main.elm`). A row of example buttons, a textarea for
@@ -8,7 +8,7 @@ Build/run it on its own, e.g.:
 
     elm reactor
 
-then open `src/ZakRunner.elm`, or `elm make src/ZakRunner.elm --output=zak-runner.html`.
+then open `src/Tools/ZakRunner.elm`, or `elm make src/Tools/ZakRunner.elm --output=zak-runner.html` (or just `npm run zak`).
 -}
 
 import Array

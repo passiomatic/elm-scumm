@@ -263,7 +263,16 @@ httpErrorToString error =
 view : Model -> Html Msg
 view model =
     div
-        [ style "font-family" "-apple-system, sans-serif"
+        [ -- Three semantic font-size variables (`rem`-based, so they
+          -- respect the browser/user's own base font-size instead of a
+          -- fixed pixel value) declared once here and consumed via
+          -- `var(...)` everywhere below, so retuning text sizes across
+          -- the whole tool is a one-line change instead of hunting down
+          -- every `style "font-size"` call.
+          style "--text-sm" "0.75rem"
+        , style "--text-base" "1rem"
+        , style "--text-lg" "1.25rem"
+        , style "font-family" "-apple-system, sans-serif"
         , style "display" "flex"
         , style "flex-direction" "column"
         , style "height" "100vh"
@@ -276,6 +285,7 @@ view model =
             , style "min-height" "0"
             ]
             [ viewStageArea model
+            , viewAnimationInfo model
             , viewLayerListArea model
             ]
         ]
@@ -287,15 +297,15 @@ viewToolbar model =
         [ style "display" "flex"
         , style "align-items" "center"
         , style "justify-content" "space-between"
-        , style "padding" "10px 16px"
+        , style "padding" "0.625rem 1rem"
         , style "border-bottom" "1px solid #ccc"
-        , style "font-size" "13px"
+        , style "font-size" "var(--text-sm)"
         ]
-        [ div [ style "display" "flex", style "align-items" "center", style "gap" "8px" ]
+        [ div [ style "display" "flex", style "align-items" "center", style "gap" "0.5rem" ]
             [ viewAnimationPicker model
             , viewZoomPicker model
             ]
-        , Html.button [ onClick ClickedPlayStop, style "padding" "6px 16px", style "font-size" "13px" ]
+        , Html.button [ onClick ClickedPlayStop, style "padding" "0.375rem 1rem", style "font-size" "var(--text-sm)" ]
             [ text
                 (if model.playing then
                     "Stop"
@@ -311,7 +321,7 @@ viewAnimationPicker : Model -> Html Msg
 viewAnimationPicker model =
     case model.rig of
         Loaded animations ->
-            select [ onInput PickedAnimation, style "font-size" "13px", style "padding" "4px" ]
+            select [ onInput PickedAnimation, style "font-size" "var(--text-sm)", style "padding" "0.25rem" ]
                 (animations
                     |> List.map .name
                     |> List.sort
@@ -338,8 +348,8 @@ viewZoomPicker : Model -> Html Msg
 viewZoomPicker model =
     select
         [ onInput (\raw -> PickedZoom (String.toFloat raw |> Maybe.withDefault model.zoom))
-        , style "font-size" "13px"
-        , style "padding" "4px"
+        , style "font-size" "var(--text-sm)"
+        , style "padding" "0.25rem"
         ]
         (zoomLevels
             |> List.map
@@ -386,7 +396,7 @@ viewStage model =
 
 viewMessage : String -> Html msg
 viewMessage message =
-    div [ style "color" "#eee", style "font-size" "14px" ] [ text message ]
+    div [ style "color" "#eee", style "font-size" "var(--text-base)" ] [ text message ]
 
 
 {-| Composites `bodyLayerName`/`defaultHeadLayerName`'s current frame
@@ -429,6 +439,7 @@ viewCharacter sheet animation frameIndex zoom =
                 -- wrapper existed).
                 [ style "width" (px (bodyGeometry.sourceSize.x * zoom))
                 , style "height" (px (bodyGeometry.sourceSize.y * zoom))
+                , style "border" "4px solid lightgray"
                 ]
                 [ div
                     [ style "position" "relative"
@@ -478,6 +489,51 @@ viewLayer imageUrl geometry =
         []
 
 
+{-| One line of at-a-glance facts about the picked animation, right above
+the layer list: its own `fps` (only shown when the data actually sets
+one — this is about what the animation *declares*, not what `animationFps`
+falls back to for playback), and how many frames the *longest* layer
+has (not every layer's own count — layers commonly differ, see this
+module's own doc on shared-counter playback — but the longest one is
+what determines how long a full loop actually takes to play through).
+-}
+viewAnimationInfo : Model -> Html msg
+viewAnimationInfo model =
+    case selectedAnimation model of
+        Nothing ->
+            text ""
+
+        Just animation ->
+            div
+                [ style "padding" "0.5rem 1rem"
+                , style "font-size" "var(--text-base)"
+                , style "text-align" "left"
+                , style "color" "#ccc"
+                , style "background" "#252525"
+                , style "border-bottom" "1px solid #333"
+                ]
+                [ text (animationInfoText animation) ]
+
+
+animationInfoText : Animation -> String
+animationInfoText animation =
+    let
+        longestLayerFrameCount : Int
+        longestLayerFrameCount =
+            animation.layers
+                |> List.map (.frames >> List.length)
+                |> List.maximum
+                |> Maybe.withDefault 0
+
+        fpsText : Maybe String
+        fpsText =
+            animation.fps |> Maybe.map (\fps -> String.fromInt fps ++ " fps")
+    in
+    [ fpsText, Just (String.fromInt longestLayerFrameCount ++ " frames (longest layer)") ]
+        |> List.filterMap identity
+        |> String.join "  ·  "
+
+
 
 -- LAYER LIST
 
@@ -503,15 +559,15 @@ viewLayerRow sheet frameIndex layer =
     div
         [ style "display" "flex"
         , style "align-items" "center"
-        , style "gap" "8px"
-        , style "padding" "6px 12px"
+        , style "gap" "0.5rem"
+        , style "padding" "0.375rem 0.75rem"
         , style "border-bottom" "1px solid #333"
         ]
         [ div
             [ style "width" "90px"
             , style "flex" "0 0 90px"
             , style "color" "#ddd"
-            , style "font-size" "12px"
+            , style "font-size" "var(--text-sm)"
             , style "white-space" "nowrap"
             , style "overflow" "hidden"
             , style "text-overflow" "ellipsis"
@@ -519,7 +575,7 @@ viewLayerRow sheet frameIndex layer =
             [ text layer.name ]
         , div
             [ style "display" "flex"
-            , style "gap" "4px"
+            , style "gap" "0.25rem"
             , style "overflow-x" "auto"
             ]
             (layer.frames

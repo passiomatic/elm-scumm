@@ -6,13 +6,14 @@ Scripts are plain text, parsed once at startup, and evaluated at runtime — the
 
 This manual describes the language itself: its types, operators, bindings, and control flow. Game-specific concepts (scenes, actors, verbs, built-in game functions) only show up here as flavor for examples — they are not part of the language proper.
 
-## Design goals
+## Design guidelines
 
 Zak language aims to stay small and focused on its task: script game logic, being embeddable in Elm, and leverage its standard library as much as possible.
 
 These goals dictate a few design decisions:
 * When possible prefer a built-in function in place of an yet-another-operator or some exotic special syntax.
 * Follow the rule "zero, one or infinity", That is, either forbid a thing, allow exactly _one_ occurence, or allow unlimited occurences.
+* Follow the Zen of Python: "Explicit is better than implicit"
 * Avoid surprising behavior: if a construct/approach/sematics is widely used in other languages follow the same behavior in Zak as well.
 * Avoid operators proliferation: non-obvious operators may save a few keystrokes while coding but they need to be documented accurately and kept in mind constantly.
 * Avoid to create a special syntax to cover an obscure corner case.

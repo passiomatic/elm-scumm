@@ -2,10 +2,9 @@ module Tools.SceneStudio exposing (main)
 
 {-| A small standalone viewer for a `Scene` and its declared `objects` —
 separate from the actual game (`Main.elm`), the same way `AnimationStudio`
-is. This first pass only loads and renders the scene's `background` and
-its parallax `layers` — no objects, no walkboxes, no picker (there's
-only one real `Scene` asset, `src/Game/Bank.json`, so nothing to pick
-from yet).
+is. Renders the scene's `background`, its parallax `layers`, and now its
+`objects` too -- no walkboxes yet, no picker (there's only one real
+`Scene` asset, `src/Game/Bank.json`, so nothing to pick from yet).
 
 Run via
 
@@ -81,11 +80,46 @@ because no real data in this codebase needs them yet:**
     porting the flip would be reintroducing a mismatch this codebase
     doesn't have anywhere else, not fixing one.
 
+**Objects are anchored at their sprite's *center*, not their top-left —
+confirmed against `engines/twp/scenegraph.cpp`'s `Anim::drawCore`**:
+`left = spriteSourceSize.left - sourceSize.x / 2`, `top =
+spriteSourceSize.top - sourceSize.y / 2`, i.e. the object's *untrimmed*
+canvas is centered on `position`, then the trimmed frame's own `offset`
+shifts it from there — the same nested "canvas, then trim" shape
+`viewParallaxLayer`/`viewFrame` already use, just anchored at the
+canvas's center instead of its top-left. This also matches this
+codebase's own real data, independent of the engine source: `wallClock`'s
+`hotspot` (`position: {x: -14, y: -12}, width: 27, height: 25`, i.e.
+roughly `-14..13` by `-12..13`, straddling zero on both axes) only makes
+sense as "roughly centered on the object's own anchor" against its real
+`32×32` sprite — not as an offset from a top-left- or bottom-anchored
+point.
+
+**Only `Default` and `Prop` objects actually render a sprite here.**
+`Trigger` is _"invisible... used for camera/logic triggers"_ and `Spot`
+is _"no rendering at all"_ (both per `ObjectKind`'s own doc) — and, not
+by coincidence, `zOrder` (needed to know *where* in the stack to draw)
+is present on every real `Default`/`Prop`/`Trigger` object and absent on
+every real `Spot` (see `Engine.Scene`'s own doc for the exact count),
+so gating on "has a `zOrder`" and "has a first frame to show" already
+excludes exactly the kinds that shouldn't render, without needing to
+match on `kind` separately.
+
+**Which animation, and which frame of it, for a static (non-playing)
+preview like this**: the object's own *first* `animations` entry, and
+that animation's own *first* frame — a deliberately simple "what does
+this object look like at rest" default, not a simulation of Zak's own
+runtime state (open/closed, lit/unlit, ...), which lives in the script
+layer this tool doesn't load. An object with zero `animations` (13 of
+the 44 real ones, e.g. `bankPainting`/`bankSign` — likely baked directly
+into the `background` art itself, needing no separate sprite) simply
+renders nothing extra here, correctly.
+
 -}
 
 import Browser
 import Codec
-import Engine.Scene as Scene exposing (LayerEntry, Scene)
+import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Html exposing (Html, div, text)
 import Html.Attributes exposing (style)
@@ -270,7 +304,9 @@ viewScene scene sheet =
             , style "transform-origin" "top left"
             , style "image-rendering" "pixelated"
             ]
-            (List.map (viewParallaxLayer imageUrl sheet) allLayers)
+            (List.map (viewParallaxLayer imageUrl sheet) allLayers
+                ++ List.map (viewObject imageUrl sheet) scene.objects
+            )
         ]
 
 
@@ -293,6 +329,45 @@ viewParallaxLayer imageUrl sheet layer =
                 , style "transform" ("translateX(" ++ px (-cameraX * layer.parallax) ++ ")")
                 ]
                 [ viewFrame imageUrl geometry ]
+
+
+{-| One object, if it has anything to show -- see this module's own doc
+for why only `Default`/`Prop` objects with a first frame to resolve
+render anything at all, and why `position` anchors the sprite's
+*center* rather than its top-left.
+-}
+viewObject : String -> SpriteSheet -> ObjectEntry -> Html msg
+viewObject imageUrl sheet object =
+    case renderableFrame sheet object of
+        Nothing ->
+            text ""
+
+        Just ( zOrder, geometry ) ->
+            div
+                [ style "position" "absolute"
+                , style "left" (px (object.position.x - geometry.sourceSize.x / 2))
+                , style "top" (px (object.position.y - geometry.sourceSize.y / 2))
+                , style "z-index" (String.fromInt zOrder)
+                ]
+                [ viewFrame imageUrl geometry ]
+
+
+{-| An object's `zOrder` and its first animation's first frame's
+geometry, only when every step actually resolves to something real:
+gates out `Trigger`/`Spot` (no `zOrder`, see this module's own doc),
+objects with no `animations` at all (nothing to show), and any
+animation with an empty `frames` list or a frame name the sheet doesn't
+actually have (both real, if rare, possibilities -- see
+`Engine.SpriteSheet.resolveFrames`'s own doc).
+-}
+renderableFrame : SpriteSheet -> ObjectEntry -> Maybe ( Int, FrameGeometry )
+renderableFrame sheet object =
+    case ( object.zOrder, List.head object.animations |> Maybe.andThen (.frames >> List.head) ) of
+        ( Just zOrder, Just frameName ) ->
+            SpriteSheet.frame frameName sheet |> Maybe.map (\geometry -> ( zOrder, geometry ))
+
+        _ ->
+            Nothing
 
 
 {-| A named frame cropped from the atlas image via plain CSS

@@ -251,11 +251,11 @@ describes each as mutually exclusive rather than combinable:
 cross-tabulating all 44 objects in `src/Game/Bank.json` against their
 real fields** (not assumed from the prose above alone):
 
-    Kind      position  usePosition  hotspot  useDirection
-    Default      x           x          x           x
-    Trigger      x           x          x           x
-    Prop         x           -          -           -
-    Spot         x           -          -           x
+    Kind      position  usePosition  hotspot  useDirection  zOrder
+    Default      x           x          x           x           x
+    Trigger      x           x          x           x           x
+    Prop         x           -          -           -           x
+    Spot         x           -          -           x           -
 
 Two things worth knowing before ever writing the decoder for this:
 
@@ -270,6 +270,14 @@ Two things worth knowing before ever writing the decoder for this:
     field's presence (`Bank.json` has exactly one `Trigger` object,
     `triggerTest` — this is a single data point, not a confirmed rule, if
     another room file ever gets ported).
+  - **`zOrder` tracks render-ability, not the position-ish split above**:
+    every one of the 26 `Default`/`Trigger`/`Prop` objects has it (13/13,
+    1/1, 12/12), and none of the 18 `Spot` objects do — consistent with
+    `Spot`'s own doc, below, that a spot has _"no rendering at all"_ and
+    so has nothing to depth-sort against the room's `background`/`layers`
+    (whose own `LayerEntry.zOrder`, above, shares the same integer space
+    and CSS-`z-index`-shaped intent — `SceneStudio` stacks objects and
+    layers together using both).
 
 Explicitly **not** modeling a `door_verbs`-style capability flag here (see
 `design/Engine Implementation.md`'s "Verbs" section) — that turned out to
@@ -287,12 +295,13 @@ type ObjectKind
 
 {-| One `objects[]` entry's _geometry_, plus its animations — everything a
 scene-assembly step (merging this against a Zak-defined scene's own
-behavior records by name) needs: `kind`, position, and the use-position/
-direction pair, when the `kind` has them (see `ObjectKind`'s own doc for
-exactly which kinds carry which of these, verified against real data).
-Deliberately not the _whole_ `objects[]` entry — a handful of other
-object-level fields aren't decoded, on purpose (see this module's own
-doc).
+behavior records by name) needs: `kind`, position, the use-position/
+direction pair, and `zOrder` (for depth-sorting against `Scene.layers`'
+own `LayerEntry.zOrder`), each present exactly when the `kind` has them
+(see `ObjectKind`'s own doc for exactly which kinds carry which of
+these, verified against real data). Deliberately not the _whole_
+`objects[]` entry — a handful of other object-level fields aren't
+decoded, on purpose (see this module's own doc).
 
 **`animations` reuses `Engine.Animation.Animation` directly, rather than
 a smaller, bespoke type** — see this module's own doc for why that's a
@@ -307,6 +316,7 @@ type alias ObjectEntry =
     , usePosition : Maybe Vec2
     , hotspot : Maybe Rect
     , useDirection : Maybe Direction
+    , zOrder : Maybe Int
     , animations : List Animation
     }
 
@@ -395,8 +405,8 @@ because of the `sheet` parameter itself.
 objectEntryCodec : String -> Codec ObjectEntry
 objectEntryCodec sheet =
     Codec.object
-        (\name kind position usePosition hotspot useDirection animations ->
-            ObjectEntry name kind position usePosition hotspot useDirection (Maybe.withDefault [] animations)
+        (\name kind position usePosition hotspot useDirection zOrder animations ->
+            ObjectEntry name kind position usePosition hotspot useDirection zOrder (Maybe.withDefault [] animations)
         )
         |> Codec.field "name" .name Codec.string
         |> Codec.field "kind" .kind objectKindCodec
@@ -404,6 +414,7 @@ objectEntryCodec sheet =
         |> Codec.optionalField "usePosition" .usePosition Vector2.codec
         |> Codec.optionalField "hotspot" .hotspot Geometry.rectCodec
         |> Codec.optionalField "useDirection" .useDirection Direction.codec
+        |> Codec.optionalField "zOrder" .zOrder Codec.int
         |> Codec.optionalField "animations" (Engine.Helpers.nonEmpty .animations) (Codec.list (Animation.animationCodec sheet))
         |> Codec.buildObject
 

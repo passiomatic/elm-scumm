@@ -79,9 +79,9 @@ suite =
                             { "name": "near_foreground", "parallax": 1.35, "zOrder": -2 }
                         ],
                         "objects": [
-                            { "name": "wallClock", "kind": "Default", "hotspot": {"position": {"x": -14, "y": -12}, "width": 27, "height": 25}, "position": {"x": 218, "y": 149}, "usePosition": {"x": -4, "y": -79}, "useDirection": "Back", "animations": [{"name": "closed", "frames": ["bank_clock3", "bank_clock2", "bank_clock1"]}, {"name": "open", "frames": ["bank_clock1", "bank_clock2", "bank_clock3"]}] },
-                            { "name": "bankRope", "kind": "Prop", "position": {"x": 271, "y": 120} },
-                            { "name": "triggerTest", "kind": "Trigger", "hotspot": {"position": {"x": 127, "y": -33}, "width": 107, "height": 18}, "position": {"x": 160, "y": 90}, "usePosition": {"x": 185, "y": -30}, "useDirection": "Front" },
+                            { "name": "wallClock", "kind": "Default", "hotspot": {"position": {"x": -14, "y": -12}, "width": 27, "height": 25}, "position": {"x": 218, "y": 149}, "usePosition": {"x": -4, "y": -79}, "useDirection": "Back", "zOrder": 142, "animations": [{"name": "closed", "frames": ["bank_clock3", "bank_clock2", "bank_clock1"]}, {"name": "open", "frames": ["bank_clock1", "bank_clock2", "bank_clock3"]}] },
+                            { "name": "bankRope", "kind": "Prop", "position": {"x": 271, "y": 120}, "zOrder": 62 },
+                            { "name": "triggerTest", "kind": "Trigger", "hotspot": {"position": {"x": 127, "y": -33}, "width": 107, "height": 18}, "position": {"x": 160, "y": 90}, "usePosition": {"x": 185, "y": -30}, "useDirection": "Front", "zOrder": 90 },
                             { "name": "bankTellerSpot", "kind": "Spot", "position": {"x": 306, "y": 84}, "useDirection": "Front" }
                         ],
                         "roomSize": {"x": 624, "y": 180},
@@ -132,6 +132,7 @@ suite =
                                         (Just (Vec2 -4 -79))
                                         (Just (Rect (Vec2 -14 -12) 27 25))
                                         (Just Back)
+                                        (Just 142)
                                         [ Animation "Bank" "closed" Nothing Nothing [ "bank_clock3", "bank_clock2", "bank_clock1" ] []
                                         , Animation "Bank" "open" Nothing Nothing [ "bank_clock1", "bank_clock2", "bank_clock3" ] []
                                         ]
@@ -143,13 +144,13 @@ suite =
                     decode sample
                         |> Result.map (.objects >> List.drop 1 >> List.head)
                         |> Expect.equal
-                            (Ok (Just (ObjectEntry "bankRope" Prop (Vec2 271 120) Nothing Nothing Nothing [])))
-            , test "objects: a Spot entry has useDirection but no usePosition/hotspot -- not \"position-only\"" <|
+                            (Ok (Just (ObjectEntry "bankRope" Prop (Vec2 271 120) Nothing Nothing Nothing (Just 62) [])))
+            , test "objects: a Spot entry has useDirection but no usePosition/hotspot -- not \"position-only\", and no zOrder either, matching Spot's own \"no rendering at all\"" <|
                 \_ ->
                     decode sample
                         |> Result.map (.objects >> List.drop 3 >> List.head)
                         |> Expect.equal
-                            (Ok (Just (ObjectEntry "bankTellerSpot" Spot (Vec2 306 84) Nothing Nothing (Just Front) [])))
+                            (Ok (Just (ObjectEntry "bankTellerSpot" Spot (Vec2 306 84) Nothing Nothing (Just Front) Nothing [])))
             , test "roomSize decodes via the same AltMath.Vector2.Extra.codec used everywhere else, no bespoke Vec2 codec needed" <|
                 \_ ->
                     decode sample
@@ -243,6 +244,7 @@ suite =
                                     (Just (Vec2 -4 -79))
                                     (Just (Rect (Vec2 -14 -12) 27 25))
                                     (Just Back)
+                                    (Just 142)
                                     [ Animation "Bank" "closed" Nothing Nothing [ "bank_clock3", "bank_clock2", "bank_clock1" ] []
                                     , Animation "Bank" "open" Nothing Nothing [ "bank_clock1", "bank_clock2", "bank_clock3" ] []
                                     ]
@@ -287,10 +289,10 @@ suite =
         , describe "bind" <|
             let
                 wallClockGeometry =
-                    ObjectEntry "wallClock" Default (Vec2 218 149) (Just (Vec2 -4 -79)) (Just (Rect (Vec2 -14 -12) 27 25)) (Just Back) []
+                    ObjectEntry "wallClock" Default (Vec2 218 149) (Just (Vec2 -4 -79)) (Just (Rect (Vec2 -14 -12) 27 25)) (Just Back) (Just 142) []
 
                 bankTellerGeometry =
-                    ObjectEntry "bankTeller" Default (Vec2 100 100) Nothing Nothing Nothing []
+                    ObjectEntry "bankTeller" Default (Vec2 100 100) Nothing Nothing Nothing Nothing []
 
                 scene =
                     sceneStub [ wallClockGeometry, bankTellerGeometry ]

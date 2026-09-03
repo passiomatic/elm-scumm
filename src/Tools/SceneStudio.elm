@@ -305,9 +305,11 @@ viewScene scene sheet =
             , style "image-rendering" "pixelated"
             ]
             (List.map (viewParallaxLayer imageUrl sheet) allLayers
-                ++ List.map (viewObject imageUrl sheet) scene.objects
+                ++ List.map (viewObject scene.roomSize.y imageUrl sheet) scene.objects
             )
         ]
+
+
 
 
 {-| One layer (or the background, see `viewScene`), positioned at its
@@ -325,7 +327,7 @@ viewParallaxLayer imageUrl sheet layer =
                 [ style "position" "absolute"
                 , style "left" "0"
                 , style "top" "0"
-                , style "z-index" (String.fromInt layer.zOrder)
+                , style "z-index" (zIndexFor layer.zOrder)
                 , style "transform" ("translateX(" ++ px (-cameraX * layer.parallax) ++ ")")
                 ]
                 [ viewFrame imageUrl geometry ]
@@ -336,8 +338,8 @@ for why only `Default`/`Prop` objects with a first frame to resolve
 render anything at all, and why `position` anchors the sprite's
 *center* rather than its top-left.
 -}
-viewObject : String -> SpriteSheet -> ObjectEntry -> Html msg
-viewObject imageUrl sheet object =
+viewObject : Float -> String -> SpriteSheet -> ObjectEntry -> Html msg
+viewObject roomHeight imageUrl sheet object =
     case renderableFrame sheet object of
         Nothing ->
             text ""
@@ -346,10 +348,60 @@ viewObject imageUrl sheet object =
             div
                 [ style "position" "absolute"
                 , style "left" (px (object.position.x - geometry.sourceSize.x / 2))
-                , style "top" (px (object.position.y - geometry.sourceSize.y / 2))
+                , style "top" (px (objectPositionY roomHeight object - geometry.sourceSize.y / 2))
                 , style "z-index" (String.fromInt zOrder)
                 ]
                 [ viewFrame imageUrl geometry ]
+
+
+{-| `position.y` measures height *above the floor*, not distance down
+from the ceiling -- confirmed directly against the real Wimpy editor,
+not guessed: selecting `wallClock` there draws its `hotspot` rectangle
+correctly high up on the wall around the clock face, while its (quite
+different) `usePosition`/`usePosition2` markers land on the floor in
+front of it. Plugging `wallClock`'s real numbers
+(`position.y = 149`, `hotspot.position.y = -12`, `hotspot.height = 25`)
+through as-authored floor-up coordinates and flipping only at the very
+end (`roomHeight - worldY`) lands the hotspot box at CSS `y = 18..43`
+out of a `180`-tall room -- 10-24% down from the ceiling, exactly where
+Wimpy draws it. `Engine.Scene`'s own doc says the coordinate system is
+top-left/Y-down, and that's still right for `background`/`layers`
+(confirmed independently, by matching real atlas crop rects pixel for
+pixel) -- it just isn't the convention `objects[].position` itself
+uses. `offset`/`sourceSize` (a frame's own trim geometry within its
+atlas canvas) stay plain image-space Y-down throughout, unaffected by
+any of this -- only the *anchor* (`position`) needs flipping, so the
+existing center-anchor math downstream is otherwise untouched.
+-}
+objectPositionY : Float -> ObjectEntry -> Float
+objectPositionY roomHeight object =
+    roomHeight - object.position.y
+
+
+{-| `layers[].zOrder` runs the *opposite* way CSS `z-index` does —
+confirmed directly against the real Wimpy editor (not `engines/twp`,
+which was the wrong place to look for this): `layers` with a *lower*
+`zOrder` (`near_foreground`/`foreground`, `-2`/`-1`) sit closer to the
+camera, in front of everything with a higher one, while `sky`
+(`zOrder = 2`, the highest of the four) sits farthest away and ends up
+fully hidden behind `background` (`zOrder = 0`). So "closer to camera"
+(lower `zOrder`) has to become a *higher* CSS `z-index` — negating is
+the simplest mapping that flips the order while leaving relative
+comparisons (all `z-index` ever needs) intact.
+
+**Objects' own `zOrder` is *not* negated the same way** (see
+`viewObject`) -- every real object's `zOrder` is a much larger positive
+number (`44`-`168`) than any real layer's (`-2`..`2`), so left as-is it
+already sorts above the whole (negated) layer stack, exactly matching
+Wimpy showing `wallClock`/`bankRope` rendered on top of the furnished
+`background`. Negating objects too was an earlier mistake here: it sent
+every object's z-index deeply negative (`wallClock` to `-142`), hiding
+all of them behind `background`'s `z-index: 0` -- confirmed live, this
+is exactly what made them silently disappear.
+-}
+zIndexFor : Int -> String
+zIndexFor zOrder =
+    String.fromInt -zOrder
 
 
 {-| An object's `zOrder` and its first animation's first frame's

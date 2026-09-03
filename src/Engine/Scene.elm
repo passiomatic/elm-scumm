@@ -275,9 +275,12 @@ Two things worth knowing before ever writing the decoder for this:
     1/1, 12/12), and none of the 18 `Spot` objects do — consistent with
     `Spot`'s own doc, below, that a spot has _"no rendering at all"_ and
     so has nothing to depth-sort against the room's `background`/`layers`
-    (whose own `LayerEntry.zOrder`, above, shares the same integer space
-    and CSS-`z-index`-shaped intent — `SceneStudio` stacks objects and
-    layers together using both).
+    (whose own `LayerEntry.zOrder`, above, is a depth-sort value too, but
+    on a different numeric convention — confirmed live, not assumed:
+    real object `zOrder`s are large positives (`44`-`168`), real layer
+    `zOrder`s are small and can be negative (`-2`..`2`), and `SceneStudio`
+    needs a *different* CSS-`z-index` mapping for each, not one shared
+    formula — see its own `viewObject`/`zIndexFor` doc for why).
 
 Explicitly **not** modeling a `door_verbs`-style capability flag here (see
 `design/Engine Implementation.md`'s "Verbs" section) — that turned out to

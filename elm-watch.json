@@ -5,6 +5,12 @@
                 "src/Main.elm"
             ],
             "output": "build/app.js"
+        },
+        "AnimationStudio": {
+            "inputs": [
+                "src/Tools/AnimationStudio.elm"
+            ],
+            "output": "build/animation-studio.js"
         }
     },
     "serve": "."

@@ -2,7 +2,7 @@
   "scripts": {
     "dev": "elm-watch hot",
     "test": "elm-test",
-    "zak": "elm make src/ZakRunner.elm --output=build/zak-runner.html && open build/zak-runner.html"
+    "zak": "elm make src/Tools/ZakRunner.elm --output=build/zak-runner.html && open build/zak-runner.html"
   },
   "devDependencies": {
     "elm-test": "^0.19.2-1",

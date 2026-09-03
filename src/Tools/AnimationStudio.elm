@@ -150,6 +150,7 @@ type Msg
     | PickedAnimation String
     | PickedZoom Float
     | ClickedPlayStop
+    | PickedFrame Int
     | Tick
 
 
@@ -198,6 +199,9 @@ update msg model =
 
         ClickedPlayStop ->
             ( { model | playing = not model.playing }, Cmd.none )
+
+        PickedFrame index ->
+            ( { model | frameIndex = index }, Cmd.none )
 
         Tick ->
             ( { model | frameIndex = model.frameIndex + 1 }, Cmd.none )
@@ -538,7 +542,7 @@ animationInfoText animation =
 -- LAYER LIST
 
 
-viewLayerListArea : Model -> Html msg
+viewLayerListArea : Model -> Html Msg
 viewLayerListArea model =
     div
         [ style "flex" "1"
@@ -554,7 +558,7 @@ viewLayerListArea model =
         ]
 
 
-viewLayerRow : SpriteSheet -> Int -> Layer -> Html msg
+viewLayerRow : SpriteSheet -> Int -> Layer -> Html Msg
 viewLayerRow sheet frameIndex layer =
     div
         [ style "display" "flex"
@@ -581,7 +585,7 @@ viewLayerRow sheet frameIndex layer =
             (layer.frames
                 |> List.indexedMap
                     (\index frameName ->
-                        viewThumbnail sheet (index == modBy (List.length layer.frames) frameIndex) frameName
+                        viewThumbnail sheet (index == modBy (List.length layer.frames) frameIndex) index frameName
                     )
             )
         ]
@@ -595,11 +599,20 @@ its siblings" — and scales from its own *center* (CSS's own default
 `transform-origin`), not `viewCharacter`'s "top left", since here the
 one frame being shown is already centered by the flex row around it;
 centered scaling keeps it centered, corner-scaling wouldn't.
+
+A real `<button>` (not a `div` with an `onClick`), so it's keyboard-
+reachable and clicking it is a real interaction, not just a visual
+affordance — clicking jumps the shared `frameIndex` straight to this
+frame's own index, so the next `Play` press continues from exactly
+there. The button's native chrome (background/border/font) is reset via
+inline styles the same way every other element here is styled, so it
+looks identical to the plain `div` this used to be.
 -}
-viewThumbnail : SpriteSheet -> Bool -> String -> Html msg
-viewThumbnail sheet isCurrent frameName =
-    div
-        [ style "flex" ("0 0 " ++ px thumbnailSize)
+viewThumbnail : SpriteSheet -> Bool -> Int -> String -> Html Msg
+viewThumbnail sheet isCurrent index frameName =
+    Html.button
+        [ onClick (PickedFrame index)
+        , style "flex" ("0 0 " ++ px thumbnailSize)
         , style "width" (px thumbnailSize)
         , style "height" (px thumbnailSize)
         , style "display" "flex"
@@ -607,6 +620,11 @@ viewThumbnail sheet isCurrent frameName =
         , style "justify-content" "center"
         , style "overflow" "hidden"
         , style "background" "#111"
+        , style "padding" "0"
+        , style "margin" "0"
+        , style "font" "inherit"
+        , style "color" "inherit"
+        , style "cursor" "pointer"
         , style "border"
             (if isCurrent then
                 "2px solid #4af"

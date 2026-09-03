@@ -1,8 +1,9 @@
 module Test.Engine.SpriteSheet exposing (suite)
 
+import AltMath.Vector2 exposing (Vec2)
 import Codec
 import Dict
-import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
+import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Expect
 import Json.Decode
 import Sprite exposing (Frame)
@@ -60,11 +61,16 @@ suite =
                     decode sample
                         |> Result.map .image
                         |> Expect.equal (Ok "Bathroom.png")
-            , test "each frame's nested \"frame\" rect decodes into Sprite.Frame, w/h renamed to width/height" <|
+            , test "each frame's nested \"frame\" rect decodes into Sprite.Frame, w/h renamed to width/height, for an untrimmed frame" <|
                 \_ ->
                     decode sample
                         |> Result.andThen (\sheet -> SpriteSheet.frame "door_closed" sheet |> Result.fromMaybe "missing")
-                        |> Expect.equal (Ok (Frame 3 1475 40 82))
+                        |> Expect.equal (Ok (FrameGeometry (Frame 3 1475 40 82) (Vec2 0 0) (Vec2 40 82)))
+            , test "a trimmed frame's offset/sourceSize decode too, not just its packed rect" <|
+                \_ ->
+                    decode sample
+                        |> Result.andThen (\sheet -> SpriteSheet.frame "door_open" sheet |> Result.fromMaybe "missing")
+                        |> Expect.equal (Ok (FrameGeometry (Frame 44 1475 40 82) (Vec2 2 1) (Vec2 44 84)))
             , test "an unknown frame name isn't present" <|
                 \_ ->
                     decode sample
@@ -85,11 +91,11 @@ suite =
                     decode SpriteSheetFixture.json
                         |> Result.map (.frames >> Dict.size)
                         |> Expect.equal (Ok 37)
-            , test "bank_clock1's real, trimmed frame rect -- the packed rect only, not sourceSize" <|
+            , test "bank_clock1's real, trimmed frame -- packed rect, offset, and untrimmed sourceSize all decode" <|
                 \_ ->
                     decode SpriteSheetFixture.json
                         |> Result.andThen (\sheet -> SpriteSheet.frame "bank_clock1" sheet |> Result.fromMaybe "missing")
-                        |> Expect.equal (Ok (Frame 1492 209 28 29))
+                        |> Expect.equal (Ok (FrameGeometry (Frame 1492 209 28 29) (Vec2 3 1) (Vec2 32 32)))
             , test "the frame name Bank.json's wallClock animations actually reference is present" <|
                 \_ ->
                     decode SpriteSheetFixture.json
@@ -104,9 +110,15 @@ suite =
         , describe "resolveFrames" <|
             [ test "order and length are preserved, one Maybe per name, unknown names in the middle don't break the rest" <|
                 \_ ->
-                    decode """{"frames": {"a": {"frame": {"x":0,"y":0,"w":1,"h":1}}, "c": {"frame": {"x":2,"y":2,"w":1,"h":1}}}, "meta": {"image": "x.png"}}"""
+                    decode """{"frames": {"a": {"frame": {"x":0,"y":0,"w":1,"h":1}, "spriteSourceSize": {"x":0,"y":0,"w":1,"h":1}, "sourceSize": {"w":1,"h":1}}, "c": {"frame": {"x":2,"y":2,"w":1,"h":1}, "spriteSourceSize": {"x":0,"y":0,"w":1,"h":1}, "sourceSize": {"w":1,"h":1}}}, "meta": {"image": "x.png"}}"""
                         |> Result.map (\sheet -> SpriteSheet.resolveFrames sheet [ "a", "b", "c" ])
-                        |> Expect.equal (Ok [ Just (Frame 0 0 1 1), Nothing, Just (Frame 2 2 1 1) ])
+                        |> Expect.equal
+                            (Ok
+                                [ Just (FrameGeometry (Frame 0 0 1 1) (Vec2 0 0) (Vec2 1 1))
+                                , Nothing
+                                , Just (FrameGeometry (Frame 2 2 1 1) (Vec2 0 0) (Vec2 1 1))
+                                ]
+                            )
             , test "regression check: reproduces the same 6 real gaps once confirmed by cross-checking the full Animation/DeloresAnimation.json against the full SpriteSheets/Delores.json (DeloresSpriteSheetFixture is now a trimmed slice, not the full 414-frame file -- see its own doc)" <|
                 \_ ->
                     decode DeloresSpriteSheetFixture.json

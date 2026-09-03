@@ -1,5 +1,6 @@
 module Engine.SpriteSheet exposing
-    ( SpriteSheet
+    ( FrameGeometry
+    , SpriteSheet
     , codec
     , frame
     , resolveFrames
@@ -19,31 +20,35 @@ multiple named frames from a sheet like this one across layers
 names against a sheet like this one is exactly what `resolveFrames`,
 below, is for.
 
-**Deliberately not decoded, reported rather than silently smoothed over:**
+**Resolved: `spriteSourceSize`/`sourceSize` decode too, not just `frame`
+— needed once a real viewer actually has to render trimmed art
+pixel-accurately** (`Tools/AnimationStudio`). See `FrameGeometry`'s own doc
+for the shape and why no branching on `trimmed` is needed at all.
+
+**Still deliberately not decoded:**
 
   - `rotated` — real in the TexturePacker format (a 90°-rotated pack), but
     `false` for every frame in both real files checked (`Bank.json`: 0/37,
     `Delores.json`: 0/414) — no evidence yet that anything in this
     pipeline actually produces a rotated frame, so left unhandled rather
     than guessed at.
-  - `trimmed`/`spriteSourceSize`/`sourceSize` — **not** a rare case:
-    `trimmed` is `true` for the large majority of real frames (20/37 in
-    `Bank.json`, 408/414 in `Delores.json`) — TexturePacker crops
-    transparent padding by default, and a trimmed frame's packed rect is
-    smaller than, and offset within, its original `sourceSize`. Ignoring
-    this will shift where a sprite visually sits relative to its
-    intended pivot once real trimmed art is actually rendered. Left
-    undecoded here anyway, on purpose: `Sprite.render`'s own
-    `renderHelp` doesn't account for a trim offset either today, so
-    decoding these fields now would have nothing to consume them yet —
-    revisit both together when sprite rendering actually needs to be
-    pixel-accurate against real (trimmed) art.
+  - `trimmed` itself — the boolean flag is redundant once `offset`/
+    `sourceSize` are decoded uniformly (see `FrameGeometry`'s own doc): an
+    untrimmed frame is just the degenerate case (`offset = (0,0)`,
+    `sourceSize` equal to `frame`'s own width/height), confirmed for
+    every untrimmed frame in both real files (checked, 0 exceptions).
+  - `spriteSourceSize.w`/`.h` — always exactly equal to `frame`'s own
+    `w`/`h` in both real files checked (451/451 frames, 0 exceptions),
+    so storing them again would be pure duplication; only `.x`/`.y`
+    (the trim offset) are kept.
   - `meta.version`/`app`/`format`/`scale`/`smartupdate` — TexturePacker's
     own bookkeeping, no use for any of it here; only `meta.image` (which
     `.png` this atlas pairs with) is kept.
 
 -}
 
+import AltMath.Vector2 exposing (Vec2)
+import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
 import Dict exposing (Dict)
 import Sprite exposing (Frame)
@@ -51,21 +56,45 @@ import Sprite exposing (Frame)
 
 type alias SpriteSheet =
     { image : String
-    , frames : Dict String Frame
+    , frames : Dict String FrameGeometry
     }
 
 
-{-| The pixel rect for a named frame, if this sheet has one — e.g.
-`frame "bank_clock1" sheet`, matching a `Bank.json` object's own
-`animations[].frames[]` string entries (once those are decoded).
+{-| One atlas frame's full geometry — `frame` is the packed rect to crop
+from the atlas image (unchanged, `Sprite.Frame`); `offset`
+(TexturePacker's own `spriteSourceSize.x`/`.y`) is where that trimmed
+content sits within the sprite's original, untrimmed `sourceSize` canvas.
+To render a frame positioned correctly relative to its siblings — so a
+heavily-trimmed frame doesn't visually jump relative to a less-trimmed
+one — draw `frame` at `offset` inside a canvas sized to `sourceSize`, not
+at `(0,0)` inside a canvas sized to `frame`'s own width/height.
+
+This formula needs no special-casing for whether TexturePacker actually
+trimmed a given frame: checked every untrimmed frame in both real files
+(`Bank.json`/`Delores.json`, 0 exceptions) and `offset` is always `(0,0)`
+with `sourceSize` exactly equal to `frame`'s own width/height there too —
+the same "draw `frame` at `offset` inside `sourceSize`" recipe already
+gives the right (identity) answer, which is why `trimmed` itself doesn't
+need decoding at all.
 -}
-frame : String -> SpriteSheet -> Maybe Frame
+type alias FrameGeometry =
+    { frame : Frame
+    , offset : Vec2
+    , sourceSize : Vec2
+    }
+
+
+{-| The full geometry for a named frame, if this sheet has one — e.g.
+`frame "bank_clock1" sheet`, matching a `Bank.json` object's own
+`animations[].frames[]` string entries.
+-}
+frame : String -> SpriteSheet -> Maybe FrameGeometry
 frame name sheet =
     Dict.get name sheet.frames
 
 
 {-| `frame` for a whole `Engine.Animation.Animation`/`Layer`'s `frames`
-list at once — same order, same length, one `Maybe Frame` per name.
+list at once — same order, same length, one `Maybe FrameGeometry` per name.
 Deliberately lenient, not a `Result` that fails on the first miss:
 cross-checking every real frame name both real animation assets
 reference against their real sheets showed this genuinely needs to
@@ -83,7 +112,7 @@ simply not a key in any real sheet, so it naturally resolves to
 any other gap; a caller decides how to render (or skip) a `Nothing`
 frame, rather than one bad name failing an entire animation.
 -}
-resolveFrames : SpriteSheet -> List String -> List (Maybe Frame)
+resolveFrames : SpriteSheet -> List String -> List (Maybe FrameGeometry)
 resolveFrames sheet names =
     List.map (\name -> frame name sheet) names
 
@@ -92,7 +121,7 @@ codec : Codec SpriteSheet
 codec =
     Codec.object (\meta frames -> SpriteSheet meta.image frames)
         |> Codec.field "meta" (\sheet -> { image = sheet.image }) metaCodec
-        |> Codec.field "frames" .frames (Codec.dict frameEntryCodec)
+        |> Codec.field "frames" .frames (Codec.dict frameGeometryCodec)
         |> Codec.buildObject
 
 
@@ -107,15 +136,18 @@ metaCodec =
         |> Codec.buildObject
 
 
-{-| One `frames{}` entry is `{"frame": {x,y,w,h}, "rotated": ..., ...}` —
-only the nested `"frame"` rect is kept (see this module's own doc for
-what's dropped and why), so the outer object collapses straight down to
-`Frame` itself rather than a wrapper record.
+{-| `spriteSourceSize` decodes via the same `{"x":..,"y":..}`-shaped
+`AltMath.Vector2.Extra.codec` used everywhere else in this codebase —
+its own `w`/`h` keys are simply never asked for (see this module's own
+doc for why they'd be redundant anyway), which is enough for an ordinary
+codec to ignore them, the same as any other unrecognized JSON key.
 -}
-frameEntryCodec : Codec Frame
-frameEntryCodec =
-    Codec.object identity
-        |> Codec.field "frame" identity frameRectCodec
+frameGeometryCodec : Codec FrameGeometry
+frameGeometryCodec =
+    Codec.object FrameGeometry
+        |> Codec.field "frame" .frame frameRectCodec
+        |> Codec.field "spriteSourceSize" .offset Vector2.codec
+        |> Codec.field "sourceSize" .sourceSize sourceSizeCodec
         |> Codec.buildObject
 
 
@@ -130,4 +162,16 @@ frameRectCodec =
         |> Codec.field "y" .y Codec.float
         |> Codec.field "w" .width Codec.float
         |> Codec.field "h" .height Codec.float
+        |> Codec.buildObject
+
+
+{-| `sourceSize` is `{"w": ..., "h": ...}`, no `x`/`y` at all — a plain
+`w`/`h`-to-`Vec2` rename, the same shape `frameRectCodec` already needs
+for `Frame`'s own `width`/`height`.
+-}
+sourceSizeCodec : Codec Vec2
+sourceSizeCodec =
+    Codec.object Vec2
+        |> Codec.field "w" .x Codec.float
+        |> Codec.field "h" .y Codec.float
         |> Codec.buildObject

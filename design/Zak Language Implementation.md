@@ -609,14 +609,6 @@ To sanity-check the language against something real rather than hypothetical, `d
 
 **No multi-line array/record literals, calls, or parameter lists.** Found later than the rest of this list — this file was ported and reviewed by inspection, not actually run through the real parser at the time, and the gap slipped through. Every multi-field `define_object`/`define_room` call in this file spans several lines, one field per line — the only readable way to write one — but the parser rejected all of it: a newline was significant *only* as the statement separator, everywhere, including inside an unclosed `(`/`[`/`{`, where the only thing it could mean is more whitespace. **Resolved:** see "Newlines inside brackets" under "Blocks" above — a newline (and blank lines/comments) inside brackets specifically is now insignificant, the same way it already was at a block's own edges.
 
-### What held up
-
-* **`Array.range` + `for let ... in ...`** turned out to be an exact, clean replacement for Dinky's C-style counting loop (`for (local i=1; i<=2; i+=1)`), confirming `Array.range`'s inclusive-both-ends semantics were the right call for this.
-* **`Record.get("star" ++ String.from(i), self)`** cleanly replaced `this["star"+i]` — `Record.get` and `String.from` working together exactly as designed for a computed field name.
-* **Squirrel's `<-`** (its new-slot operator, needed since the target field doesn't exist yet) needed no special syntax at all in Zak: plain `self.soundid = ...` already creates the field if it's missing, per "Records"' own targeted-edit-mutates rule.
-* **Dinky's `@{ ... }`** callback sugar mapped directly onto Zak's existing function-literal-as-argument (already used throughout `Array.map`/`Array.filter`/etc.) — no gap at all.
-* **Explicit `self`**, already a deliberate design decision (see `design/Overview.md`), worked throughout — but writing a real file made its actual cost visible in a way an isolated example doesn't: nearly every function field needs `self` as a parameter, and every same-object verb-to-verb call (`self.verb_lookat(self)`) has to pass it again by hand. Not a defect — a real, felt cost of an already-settled call, worth recording rather than only discovering it the first time it's used at scale.
-
 ### Smaller, stdlib-level notes, not language gaps
 
 * No `Math.random`-equivalent exists yet; the port treated `random(min, max)` as a pretend game-provided function, though it might belong in `Math` instead.

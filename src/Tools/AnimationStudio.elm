@@ -55,8 +55,8 @@ import Codec
 import Engine.Animation as Animation exposing (Animation, Layer)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Html exposing (Html, div, option, select, text)
-import Html.Attributes exposing (selected, style, value)
-import Html.Events exposing (onClick, onInput)
+import Html.Attributes exposing (checked, selected, style, type_, value)
+import Html.Events exposing (onCheck, onClick, onInput)
 import Http
 import Phosphor
 import Time
@@ -141,6 +141,7 @@ type alias Model =
     , selectedAnimationName : String
     , frameIndex : Int
     , playing : Bool
+    , looping : Bool
     , zoom : Float
     }
 
@@ -151,6 +152,7 @@ type Msg
     | PickedAnimation String
     | PickedZoom Float
     | ClickedPlayStop
+    | ToggledLoop Bool
     | PickedFrame Int
     | Tick
 
@@ -162,6 +164,7 @@ init _ =
       , selectedAnimationName = defaultAnimationName
       , frameIndex = 0
       , playing = False
+      , looping = False
       , zoom = defaultZoom
       }
     , Cmd.batch
@@ -201,11 +204,31 @@ update msg model =
         ClickedPlayStop ->
             ( { model | playing = not model.playing }, Cmd.none )
 
+        ToggledLoop looping ->
+            ( { model | looping = looping }, Cmd.none )
+
         PickedFrame index ->
             ( { model | frameIndex = index }, Cmd.none )
 
         Tick ->
-            ( { model | frameIndex = model.frameIndex + 1 }, Cmd.none )
+            case selectedAnimation model of
+                Nothing ->
+                    ( model, Cmd.none )
+
+                Just animation ->
+                    let
+                        nextIndex : Int
+                        nextIndex =
+                            model.frameIndex + 1
+                    in
+                    if not model.looping && nextIndex >= longestLayerFrameCount animation then
+                        -- Reached the end of the longest layer's frames with
+                        -- looping off — stop right there, holding on the
+                        -- last frame, instead of wrapping back to the start.
+                        ( { model | playing = False }, Cmd.none )
+
+                    else
+                        ( { model | frameIndex = nextIndex }, Cmd.none )
 
 
 subscriptions : Model -> Sub Msg
@@ -310,23 +333,35 @@ viewToolbar model =
             [ viewAnimationPicker model
             , viewZoomPicker model
             ]
-        , Html.button
-            [ onClick ClickedPlayStop
-            , style "display" "flex"
-            , style "align-items" "center"
-            , style "gap" "0.375rem"
-            , style "padding" "0.5rem"
-            , style "font-size" "var(--text-base)"
-            , style "border" "1px solid #ccc"
-            , style "border-radius" "0.25rem"
-            , style "background" "white"
-            ]
-            (if model.playing then
-                [ Phosphor.stop Phosphor.Regular |> Phosphor.toHtml [], text "Stop" ]
+        , div [ style "display" "flex", style "align-items" "center", style "gap" "0.75rem" ]
+            [ Html.label
+                [ style "display" "flex"
+                , style "align-items" "center"
+                , style "gap" "0.25rem"
+                , style "font-size" "var(--text-base)"
+                ]
+                [ Html.input [ type_ "checkbox", checked model.looping, onCheck ToggledLoop ] []
+                , Phosphor.repeat Phosphor.Regular |> Phosphor.toHtml []
+                , text "Loop"
+                ]
+            , Html.button
+                [ onClick ClickedPlayStop
+                , style "display" "flex"
+                , style "align-items" "center"
+                , style "gap" "0.375rem"
+                , style "padding" "0.5rem"
+                , style "font-size" "var(--text-base)"
+                , style "border" "1px solid #ccc"
+                , style "border-radius" "0.25rem"
+                , style "background" "white"
+                ]
+                (if model.playing then
+                    [ Phosphor.stop Phosphor.Regular |> Phosphor.toHtml [], text "Stop" ]
 
-             else
-                [ Phosphor.play Phosphor.Regular |> Phosphor.toHtml [], text "Play" ]
-            )
+                 else
+                    [ Phosphor.play Phosphor.Regular |> Phosphor.toHtml [], text "Play" ]
+                )
+            ]
         ]
 
 
@@ -515,10 +550,7 @@ viewLayer imageUrl geometry =
 {-| One line of at-a-glance facts about the picked animation, right above
 the layer list: its own `fps` (only shown when the data actually sets
 one — this is about what the animation *declares*, not what `animationFps`
-falls back to for playback), and how many frames the *longest* layer
-has (not every layer's own count — layers commonly differ, see this
-module's own doc on shared-counter playback — but the longest one is
-what determines how long a full loop actually takes to play through).
+falls back to for playback), and `longestLayerFrameCount`.
 -}
 viewAnimationInfo : Model -> Html msg
 viewAnimationInfo model =
@@ -541,20 +573,27 @@ viewAnimationInfo model =
 animationInfoText : Animation -> String
 animationInfoText animation =
     let
-        longestLayerFrameCount : Int
-        longestLayerFrameCount =
-            animation.layers
-                |> List.map (.frames >> List.length)
-                |> List.maximum
-                |> Maybe.withDefault 0
-
         fpsText : Maybe String
         fpsText =
             animation.fps |> Maybe.map (\fps -> String.fromInt fps ++ " fps")
     in
-    [ fpsText, Just (String.fromInt longestLayerFrameCount ++ " frames (longest layer)") ]
+    [ fpsText, Just (String.fromInt (longestLayerFrameCount animation) ++ " frames (longest layer)") ]
         |> List.filterMap identity
         |> String.join "  ·  "
+
+
+{-| How many frames the *longest* layer of an animation has — not every
+layer's own count, since layers commonly differ (see this module's own
+doc on shared-counter playback), but the longest one is what determines
+how long a full, non-looping play-through actually takes (see `Tick`'s
+own handling of `looping`).
+-}
+longestLayerFrameCount : Animation -> Int
+longestLayerFrameCount animation =
+    animation.layers
+        |> List.map (.frames >> List.length)
+        |> List.maximum
+        |> Maybe.withDefault 0
 
 
 

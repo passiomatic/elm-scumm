@@ -58,6 +58,7 @@ import Html exposing (Html, div, option, select, text)
 import Html.Attributes exposing (selected, style, value)
 import Html.Events exposing (onClick, onInput)
 import Http
+import Phosphor
 import Time
 
 
@@ -309,15 +310,23 @@ viewToolbar model =
             [ viewAnimationPicker model
             , viewZoomPicker model
             ]
-        , Html.button [ onClick ClickedPlayStop, style "padding" "0.375rem 1rem", style "font-size" "var(--text-sm)" ]
-            [ text
-                (if model.playing then
-                    "Stop"
-
-                 else
-                    "Play"
-                )
+        , Html.button
+            [ onClick ClickedPlayStop
+            , style "display" "flex"
+            , style "align-items" "center"
+            , style "gap" "0.375rem"
+            , style "padding" "0.5rem"
+            , style "font-size" "var(--text-base)"
+            , style "border" "1px solid #ccc"
+            , style "border-radius" "0.25rem"
+            , style "background" "white"
             ]
+            (if model.playing then
+                [ Phosphor.stop Phosphor.Regular |> Phosphor.toHtml [], text "Stop" ]
+
+             else
+                [ Phosphor.play Phosphor.Regular |> Phosphor.toHtml [], text "Play" ]
+            )
         ]
 
 
@@ -325,7 +334,14 @@ viewAnimationPicker : Model -> Html Msg
 viewAnimationPicker model =
     case model.rig of
         Loaded animations ->
-            select [ onInput PickedAnimation, style "font-size" "var(--text-sm)", style "padding" "0.25rem" ]
+            select
+                [ onInput PickedAnimation
+                , style "font-size" "var(--text-base)"
+                , style "padding" "0.5rem"
+                , style "border" "1px solid #ccc"
+                , style "border-radius" "0.25rem"
+                , style "background" "white"
+                ]
                 (animations
                     |> List.map .name
                     |> List.sort
@@ -352,8 +368,11 @@ viewZoomPicker : Model -> Html Msg
 viewZoomPicker model =
     select
         [ onInput (\raw -> PickedZoom (String.toFloat raw |> Maybe.withDefault model.zoom))
-        , style "font-size" "var(--text-sm)"
-        , style "padding" "0.25rem"
+        , style "font-size" "var(--text-base)"
+        , style "padding" "0.5rem"
+        , style "border" "1px solid #ccc"
+        , style "border-radius" "0.25rem"
+        , style "background" "white"
         ]
         (zoomLevels
             |> List.map

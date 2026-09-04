@@ -133,11 +133,13 @@ import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), 
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Geometry exposing (Rect)
 import Html exposing (Html, div, option, select, text)
-import Html.Attributes exposing (id, selected, style, value)
-import Html.Events exposing (onClick, onInput)
+import Html.Attributes exposing (checked, id, selected, style, type_, value)
+import Html.Events exposing (on, onCheck, onInput)
 import Http
+import Json.Decode as Decode
 import List.Extra
 import Phosphor
+import Set exposing (Set)
 import Svg
 import Svg.Attributes as SvgAttr
 import Task
@@ -157,6 +159,20 @@ scroll position via `Browser.Dom` (see `centerCameraCmd`).
 sceneViewportId : String
 sceneViewportId =
     "scene-viewport"
+
+
+{-| The *scaled* room content div's own DOM id (the one with `transform:
+scale(zoom)`, nested inside `sceneViewportId`) -- needed to convert a
+click's raw `clientX`/`clientY` into room-space coordinates (see
+`ClickedScene`'s own handling): `Browser.Dom.getElement`'s returned
+rect is this element's actual on-screen position, already reflecting
+both the current scroll offset and the CSS scale, so
+`(clientX - element.x) / zoom` lands exactly in the same unscaled
+room-pixel space every object's own geometry is already expressed in.
+-}
+sceneStageId : String
+sceneStageId =
+    "scene-stage"
 
 
 main : Program () Model Msg
@@ -180,6 +196,7 @@ type alias Model =
     , spriteSheet : Load SpriteSheet
     , zoom : Float
     , selectedObjectName : Maybe String
+    , hiddenLayerZOrders : Set Int
     }
 
 
@@ -188,7 +205,9 @@ type Msg
     | GotSpriteSheet (Result Http.Error SpriteSheet)
     | PickedZoom Float
     | CenteredCamera (Result Dom.Error ())
-    | SelectedObject String
+    | ClickedScene Float Float
+    | GotSceneElement Float Float (Result Dom.Error Dom.Element)
+    | ToggledLayerVisibility Int Bool
 
 
 {-| The fixed zoom options offered alongside the scene's own `roomScale`
@@ -203,7 +222,7 @@ zoomLevels =
 
 init : () -> ( Model, Cmd Msg )
 init _ =
-    ( { scene = Loading, spriteSheet = Loading, zoom = 1, selectedObjectName = Nothing }
+    ( { scene = Loading, spriteSheet = Loading, zoom = 1, selectedObjectName = Nothing, hiddenLayerZOrders = Set.empty }
     , Cmd.batch
         [ Http.get
             { url = "./src/Game/AStreet.json"
@@ -246,8 +265,40 @@ update msg model =
         CenteredCamera _ ->
             ( model, Cmd.none )
 
-        SelectedObject name ->
-            ( { model | selectedObjectName = Just name }, Cmd.none )
+        ClickedScene clientX clientY ->
+            ( model, Dom.getElement sceneStageId |> Task.attempt (GotSceneElement clientX clientY) )
+
+        GotSceneElement clientX clientY (Ok element) ->
+            case ( model.scene, model.spriteSheet ) of
+                ( Loaded scene, Loaded sheet ) ->
+                    let
+                        roomX : Float
+                        roomX =
+                            (clientX - element.element.x) / model.zoom
+
+                        roomY : Float
+                        roomY =
+                            (clientY - element.element.y) / model.zoom
+                    in
+                    ( { model | selectedObjectName = smallestObjectAt roomX roomY scene sheet }, Cmd.none )
+
+                _ ->
+                    ( model, Cmd.none )
+
+        GotSceneElement _ _ (Err _) ->
+            ( model, Cmd.none )
+
+        ToggledLayerVisibility zOrder isVisible ->
+            ( { model
+                | hiddenLayerZOrders =
+                    if isVisible then
+                        Set.remove zOrder model.hiddenLayerZOrders
+
+                    else
+                        Set.insert zOrder model.hiddenLayerZOrders
+              }
+            , Cmd.none
+            )
 
 
 {-| Fires exactly once, right when the *second* of `scene`/`spriteSheet`
@@ -367,7 +418,7 @@ view model =
                 ]
                 [ case ( model.scene, model.spriteSheet ) of
                     ( Loaded scene, Loaded sheet ) ->
-                        viewScene model.zoom model.selectedObjectName scene sheet
+                        viewScene model.zoom model.selectedObjectName model.hiddenLayerZOrders scene sheet
 
                     ( Failed err, _ ) ->
                         viewMessage ("Couldn't load scene: " ++ err)
@@ -470,7 +521,7 @@ all live-runtime-actor or Zak-script-layer concepts `ObjectEntry`
 simply doesn't carry, so they're not ported here at all, rather than
 shown blank.
 -}
-viewInspector : Model -> Html msg
+viewInspector : Model -> Html Msg
 viewInspector model =
     div
         [ style "flex" "0 0 280px"
@@ -489,7 +540,73 @@ viewInspector model =
                     , style "color" "#888"
                     ]
                     [ text "No object selected -- click one in the scene." ]
+        , case model.scene of
+            Loaded scene ->
+                viewLayersSection model.hiddenLayerZOrders scene
+
+            _ ->
+                text ""
         ]
+
+
+{-| Every layer in the scene (background included, see `allSceneLayers`),
+each with a checkbox to hide/show just that layer's own graphics --
+purely a display filter applied in `viewScene`, not tied to any
+object (per current data model, layers don't carry a list of objects
+of their own -- see this module's own doc).
+-}
+viewLayersSection : Set Int -> Scene -> Html Msg
+viewLayersSection hiddenLayerZOrders scene =
+    div [ style "padding" "1rem", style "border-top" "1px solid #eee" ]
+        [ Html.h2
+            [ style "font-size" "var(--text-lg)"
+            , style "margin" "0 0 0.5rem 0"
+            , style "text-transform" "uppercase"
+            ]
+            [ text "Layers" ]
+        , div [] (List.map (viewLayerRow hiddenLayerZOrders) (allSceneLayers scene))
+        ]
+
+
+viewLayerRow : Set Int -> LayerEntry -> Html Msg
+viewLayerRow hiddenLayerZOrders layer =
+    Html.label
+        [ style "display" "flex"
+        , style "align-items" "center"
+        , style "gap" "0.5rem"
+        , style "padding" "0.5rem 0"
+        , style "font-size" "var(--text-sm)"
+        , style "cursor" "pointer"
+        , style "border-bottom" "1px solid #eee"
+        ]
+        [ Html.input
+            [ type_ "checkbox"
+            , checked (not (Set.member layer.zOrder hiddenLayerZOrders))
+            , onCheck (ToggledLayerVisibility layer.zOrder)
+            ]
+            []
+        , Html.span
+            [ style "min-width" "0"
+            , style "white-space" "nowrap"
+            , style "overflow" "hidden"
+            , style "text-overflow" "ellipsis"
+            ]
+            [ text (layerLabel layer) ]
+        ]
+
+
+{-| The synthetic background entry (see `allSceneLayers`) always has
+`zOrder = 0` and reuses the scene's own `background` frame names as
+its `name` -- labelled "Background" instead of joining those names,
+which would otherwise duplicate what the stage already shows.
+-}
+layerLabel : LayerEntry -> String
+layerLabel layer =
+    if layer.zOrder == 0 then
+        "Background"
+
+    else
+        String.join ", " layer.name
 
 
 {-| The currently-selected object's full data, looked up by name in
@@ -511,8 +628,9 @@ viewObjectFields : ObjectEntry -> Html msg
 viewObjectFields object =
     div [ style "padding" "1rem" ]
         [ Html.h2
-            [ style "font-size" "var(--text-base)"
+            [ style "font-size" "var(--text-lg)"
             , style "margin" "0 0 0.5rem 0"
+            , style "text-transform" "uppercase"            
             ]
             [ text "Object" ]
         , Html.table [ style "width" "100%", style "border-collapse" "collapse" ]
@@ -534,7 +652,7 @@ viewFieldRow ( label, value ) =
     Html.tr [ style "border-bottom" "1px solid #eee" ]
         [ Html.th
             [ style "text-align" "left"
-            , style "padding" "0.5rem 0.5rem 0.375rem 0"
+            , style "padding" "0.5rem 0"
             , style "font-size" "var(--text-sm)"
             , style "font-weight" "normal"
             , style "color" "#888"
@@ -598,40 +716,54 @@ technique `AnimationStudio`'s `viewCharacter` already uses, for the
 same reason: `transform` doesn't affect layout/box size, so the
 scrollable parent needs the true on-screen footprint given explicitly.
 -}
-viewScene : Float -> Maybe String -> Scene -> SpriteSheet -> Html Msg
-viewScene zoom selectedObjectName scene sheet =
+viewScene : Float -> Maybe String -> Set Int -> Scene -> SpriteSheet -> Html Msg
+viewScene zoom selectedObjectName hiddenLayerZOrders scene sheet =
     let
         imageUrl : String
         imageUrl =
             "./SpriteSheets/" ++ sheet.image
 
-        -- The background is just another layer -- see this module's own
-        -- doc for why `parallax = 1`/`zOrder = 0` is the real engine's
-        -- own convention, not an arbitrary choice.
-        allLayers : List LayerEntry
-        allLayers =
-            LayerEntry scene.background 1 0
-                :: scene.layers
-                |> List.sortBy .zOrder
+        visibleLayers : List LayerEntry
+        visibleLayers =
+            allSceneLayers scene
+                |> List.filter (\layer -> not (Set.member layer.zOrder hiddenLayerZOrders))
     in
     div
         [ style "width" (px (scene.roomSize.x * zoom))
         , style "height" (px (scene.roomSize.y * zoom))
         ]
         [ div
-            [ style "position" "relative"
+            [ id sceneStageId
+            , style "position" "relative"
             , style "width" (px scene.roomSize.x)
             , style "height" (px scene.roomSize.y)
             , style "overflow" "hidden"
             , style "transform" ("scale(" ++ String.fromFloat zoom ++ ")")
             , style "transform-origin" "top left"
             , style "image-rendering" "pixelated"
+            , on "click" (Decode.map2 ClickedScene (Decode.field "clientX" Decode.float) (Decode.field "clientY" Decode.float))
             ]
-            (List.map (viewParallaxLayer imageUrl sheet) allLayers
+            (List.map (viewParallaxLayer imageUrl sheet) visibleLayers
                 ++ List.map (viewObject scene.roomSize.y selectedObjectName imageUrl sheet) scene.objects
                 ++ List.concatMap (viewObjectMarkers scene.roomSize.y) scene.objects
             )
         ]
+
+
+{-| Every layer a scene renders, background included, in back-to-front
+draw order -- the background is just another layer (see this module's
+own doc for why `parallax = 1`/`zOrder = 0` is the real engine's own
+convention, not an arbitrary choice), always first here before
+sorting since it's always the back-most. Shared between `viewScene`
+(which may further filter this down by `hiddenLayerZOrders`) and the
+inspector's own layer list (`viewLayersSection`), which shows every
+layer regardless of visibility.
+-}
+allSceneLayers : Scene -> List LayerEntry
+allSceneLayers scene =
+    LayerEntry scene.background 1 0
+        :: scene.layers
+        |> List.sortBy .zOrder
 
 
 
@@ -687,17 +819,13 @@ viewTiles imageUrl sheet names =
 {-| One object, if it has anything to show -- see this module's own doc
 for why only `Default`/`Prop` objects with a first frame to resolve
 render anything at all, and why `position` anchors the sprite's
-*center* rather than its top-left. Clickable -- left-clicking it fires
-`SelectedObject`, replacing whichever object was selected before (only
-one at a time; see `Model.selectedObjectName`) -- and outlined in cyan
-when it's the currently-selected one. `outline` rather than `border`
-deliberately: it doesn't add to the box's own size/position the way a
-border would, so the selection highlight can't ever nudge this
-object's real, already-verified geometry.
-
-Only objects that render a sprite are clickable this way -- `Trigger`/
-`Spot` (no sprite, per this module's own doc) have no visible area to
-click yet, so selecting one isn't wired up here.
+*center* rather than its top-left. Outlined in cyan when it's the
+currently-selected one -- selection itself is resolved elsewhere (see
+`smallestObjectAt`'s own doc for why this div has no `onClick` of its
+own). `outline` rather than `border` deliberately: it doesn't add to
+the box's own size/position the way a border would, so the selection
+highlight can't ever nudge this object's real, already-verified
+geometry.
 -}
 viewObject : Float -> Maybe String -> String -> SpriteSheet -> ObjectEntry -> Html Msg
 viewObject roomHeight selectedObjectName imageUrl sheet object =
@@ -721,7 +849,6 @@ viewObject roomHeight selectedObjectName imageUrl sheet object =
                          else
                             "none"
                         )
-                    , onClick (SelectedObject object.name)
                     ]
                     imageUrl
                     geometry
@@ -953,6 +1080,70 @@ renderableFrame sheet object =
 
         _ ->
             Nothing
+
+
+{-| Which object a click lands on, if any -- picking the *smallest*
+(by area) of every object whose own rendered bounding box contains the
+point, rather than whichever one the browser's own DOM hit-testing
+would have picked (the topmost by `z-index`, i.e. `zOrder`).
+
+That's a deliberate fix, not the original design: `viewObject` used to
+carry its own `onClick`, relying on the browser to decide which
+element a click actually lands on -- but a big prop's sprite frequently
+has plenty of fully-transparent space *within* its own rectangular
+bounding box (the box is never trimmed tighter than the visible pixels
+warrant, but it's still a rectangle, not the sprite's real silhouette),
+and that whole box intercepts clicks regardless, even where nothing is
+actually drawn. A big `zOrder` prop sitting in front of a small object
+would then always win, even when the click was clearly meant for the
+smaller one underneath. Resolving hit-testing here instead -- against
+the same geometry every object is already drawn from, entirely
+independent of DOM stacking order -- sidesteps that: the *smaller*
+candidate wins, on the reasoning that a small object fully containing
+the point is a more specific, more likely-intended target than a big
+one that merely happens to also span that area.
+
+Still not pixel-perfect (a small but mostly-transparent object can
+still beat a big, fully-opaque one at that exact pixel) -- true
+per-pixel alpha hit-testing would need loading the atlas into a canvas,
+a real, separate feature. This is the cheaper fix that directly
+addresses the reported problem.
+-}
+smallestObjectAt : Float -> Float -> Scene -> SpriteSheet -> Maybe String
+smallestObjectAt roomX roomY scene sheet =
+    scene.objects
+        |> List.filterMap (objectHitRect scene.roomSize.y sheet)
+        |> List.filter (\rect -> hitRectContains rect roomX roomY)
+        |> List.Extra.minimumBy (\rect -> rect.width * rect.height)
+        |> Maybe.map .name
+
+
+{-| An object's real, on-screen bounding box in room-space pixels --
+`object.position`'s own anchor (see `viewObject`'s own doc for why it's
+the *center* of `sourceSize`), shifted by the resolved frame's trim
+`offset`, sized to the trimmed `frame` itself. The same geometry
+`viewObject` draws from, computed independently here rather than
+shared with it, since the view's own nested "canvas, then trim" divs
+exist for rendering reasons that don't need to constrain how this
+number gets computed.
+-}
+objectHitRect : Float -> SpriteSheet -> ObjectEntry -> Maybe { name : String, left : Float, top : Float, width : Float, height : Float }
+objectHitRect roomHeight sheet object =
+    renderableFrame sheet object
+        |> Maybe.map
+            (\( _, geometry ) ->
+                { name = object.name
+                , left = object.position.x - geometry.sourceSize.x / 2 + geometry.offset.x
+                , top = objectPositionY roomHeight object - geometry.sourceSize.y / 2 + geometry.offset.y
+                , width = geometry.frame.width
+                , height = geometry.frame.height
+                }
+            )
+
+
+hitRectContains : { a | left : Float, top : Float, width : Float, height : Float } -> Float -> Float -> Bool
+hitRectContains rect x y =
+    x >= rect.left && x <= rect.left + rect.width && y >= rect.top && y <= rect.top + rect.height
 
 
 {-| A named frame cropped from the atlas image via plain CSS

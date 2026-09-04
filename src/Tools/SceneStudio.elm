@@ -124,16 +124,17 @@ renders nothing extra here, correctly.
 -}
 
 import AltMath.Vector2 exposing (Vec2)
+import AltMath.Vector2.Extra as Vector2
 import Browser
 import Browser.Dom as Dom
 import Codec
-import Engine.Direction exposing (Direction(..))
+import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Geometry exposing (Rect)
 import Html exposing (Html, div, option, select, text)
 import Html.Attributes exposing (id, selected, style, value)
-import Html.Events exposing (onInput)
+import Html.Events exposing (onClick, onInput)
 import Http
 import List.Extra
 import Phosphor
@@ -178,6 +179,7 @@ type alias Model =
     { scene : Load Scene
     , spriteSheet : Load SpriteSheet
     , zoom : Float
+    , selectedObjectName : Maybe String
     }
 
 
@@ -186,6 +188,7 @@ type Msg
     | GotSpriteSheet (Result Http.Error SpriteSheet)
     | PickedZoom Float
     | CenteredCamera (Result Dom.Error ())
+    | SelectedObject String
 
 
 {-| The fixed zoom options offered alongside the scene's own `roomScale`
@@ -200,7 +203,7 @@ zoomLevels =
 
 init : () -> ( Model, Cmd Msg )
 init _ =
-    ( { scene = Loading, spriteSheet = Loading, zoom = 1 }
+    ( { scene = Loading, spriteSheet = Loading, zoom = 1, selectedObjectName = Nothing }
     , Cmd.batch
         [ Http.get
             { url = "./src/Game/AStreet.json"
@@ -242,6 +245,9 @@ update msg model =
 
         CenteredCamera _ ->
             ( model, Cmd.none )
+
+        SelectedObject name ->
+            ( { model | selectedObjectName = Just name }, Cmd.none )
 
 
 {-| Fires exactly once, right when the *second* of `scene`/`spriteSheet`
@@ -323,50 +329,57 @@ view model =
         , style "--text-lg" "1.25rem"
         , style "font-family" "-apple-system, sans-serif"
         , style "display" "flex"
-        , style "flex-direction" "column"
         , style "height" "100vh"
         ]
-        [ viewToolbar model
-        , div
-            [ -- The room is almost always wider (and can be taller) than
-              -- the browser window at `zoom`, so this is a real scrollable
-              -- viewport onto it, not just a layout box -- `id` lets
-              -- `centerCameraCmd` read/set its scroll position once
-              -- loading (or a zoom change) finishes, landing on the
-              -- room's middle instead of its left edge (see that
-              -- function's own doc). `centerCameraCmd` only has scroll
-              -- room to work with when the (scaled) room is actually
-              -- bigger than this viewport, though -- at a small enough
-              -- `zoom` the whole room fits, and without help it would
-              -- just sit pinned at this container's own top-left flow
-              -- position instead of the middle of the leftover space.
-              -- `display: flex` + centered `align-items`/
-              -- `justify-content` covers that case directly, and doesn't
-              -- fight `centerCameraCmd`'s own scroll-position centering
-              -- for the overflowing case -- confirmed live, scrolling
-              -- still reaches every edge of an oversized, flex-centered
-              -- room.
-              id sceneViewportId
-            , style "flex" "1"
+        [ div
+            [ style "flex" "1"
+            , style "min-width" "0"
             , style "display" "flex"
-            , style "align-items" "center"
-            , style "justify-content" "center"
-            , style "overflow" "auto"
-            , style "background" "#1e1e1e"
+            , style "flex-direction" "column"
             ]
-            [ case ( model.scene, model.spriteSheet ) of
-                ( Loaded scene, Loaded sheet ) ->
-                    viewScene model.zoom scene sheet
+            [ viewToolbar model
+            , div
+                [ -- The room is almost always wider (and can be taller) than
+                  -- the browser window at `zoom`, so this is a real scrollable
+                  -- viewport onto it, not just a layout box -- `id` lets
+                  -- `centerCameraCmd` read/set its scroll position once
+                  -- loading (or a zoom change) finishes, landing on the
+                  -- room's middle instead of its left edge (see that
+                  -- function's own doc). `centerCameraCmd` only has scroll
+                  -- room to work with when the (scaled) room is actually
+                  -- bigger than this viewport, though -- at a small enough
+                  -- `zoom` the whole room fits, and without help it would
+                  -- just sit pinned at this container's own top-left flow
+                  -- position instead of the middle of the leftover space.
+                  -- `display: flex` + centered `align-items`/
+                  -- `justify-content` covers that case directly, and doesn't
+                  -- fight `centerCameraCmd`'s own scroll-position centering
+                  -- for the overflowing case -- confirmed live, scrolling
+                  -- still reaches every edge of an oversized, flex-centered
+                  -- room.
+                  id sceneViewportId
+                , style "flex" "1"
+                , style "display" "flex"
+                , style "align-items" "center"
+                , style "justify-content" "center"
+                , style "overflow" "auto"
+                , style "background" "#1e1e1e"
+                ]
+                [ case ( model.scene, model.spriteSheet ) of
+                    ( Loaded scene, Loaded sheet ) ->
+                        viewScene model.zoom model.selectedObjectName scene sheet
 
-                ( Failed err, _ ) ->
-                    viewMessage ("Couldn't load scene: " ++ err)
+                    ( Failed err, _ ) ->
+                        viewMessage ("Couldn't load scene: " ++ err)
 
-                ( _, Failed err ) ->
-                    viewMessage ("Couldn't load sprite sheet: " ++ err)
+                    ( _, Failed err ) ->
+                        viewMessage ("Couldn't load sprite sheet: " ++ err)
 
-                _ ->
-                    viewMessage "Loading…"
+                    _ ->
+                        viewMessage "Loading…"
+                ]
             ]
+        , viewInspector model
         ]
 
 
@@ -443,6 +456,138 @@ viewMessage message =
         [ text message ]
 
 
+{-| A right-hand sidebar showing the currently-selected object's
+geometry -- attached to the page's own right edge (a sibling of the
+toolbar+stage column in `view`, not nested inside the stage area),
+spanning the full page height, the same "Inspector" idea `Editor.elm`
+already has for the live game, but only the fields that still mean
+something here (see the field-by-field comparison from the earlier
+report): `Id`/`Kind`/`Position`/`zOrder`/`Hotspot`/`Use Position`/
+`Use Direction` -- `Editor`'s own `Pivot`, `Allow Scaling`, current
+`Direction`, `Sprite Index`, and every "Game Logic" row (`Description`,
+`Text Color`, `Default Verb`, `Visible?`, `Interactive?`, `Room`) are
+all live-runtime-actor or Zak-script-layer concepts `ObjectEntry`
+simply doesn't carry, so they're not ported here at all, rather than
+shown blank.
+-}
+viewInspector : Model -> Html msg
+viewInspector model =
+    div
+        [ style "flex" "0 0 280px"
+        , style "border-left" "1px solid #ccc"
+        , style "background" "white"
+        , style "overflow-y" "auto"
+        ]
+        [ case selectedObject model of
+            Just object ->
+                viewObjectFields object
+
+            Nothing ->
+                div
+                    [ style "padding" "1rem"
+                    , style "font-size" "var(--text-base)"
+                    , style "color" "#888"
+                    ]
+                    [ text "No object selected -- click one in the scene." ]
+        ]
+
+
+{-| The currently-selected object's full data, looked up by name in
+the loaded `Scene` -- `Model.selectedObjectName` only keeps the name
+(set by `viewObject`'s own `onClick`), not a copy of the object itself,
+so there's exactly one source of truth for its data.
+-}
+selectedObject : Model -> Maybe ObjectEntry
+selectedObject model =
+    case ( model.scene, model.selectedObjectName ) of
+        ( Loaded scene, Just objectName ) ->
+            scene.objects |> List.filter (\object -> object.name == objectName) |> List.head
+
+        _ ->
+            Nothing
+
+
+viewObjectFields : ObjectEntry -> Html msg
+viewObjectFields object =
+    div [ style "padding" "1rem" ]
+        [ Html.h2
+            [ style "font-size" "var(--text-base)"
+            , style "margin" "0 0 0.5rem 0"
+            ]
+            [ text "Object" ]
+        , Html.table [ style "width" "100%", style "border-collapse" "collapse" ]
+            (List.map viewFieldRow
+                [ ( "Id", object.name )
+                , ( "Kind", objectKindLabel object.kind )
+                , ( "Position", Vector2.toString object.position )
+                , ( "zOrder", maybeFieldText String.fromInt object.zOrder )
+                , ( "Hotspot", maybeFieldText rectText object.hotspot )
+                , ( "Use Position", maybeFieldText Vector2.toString object.usePosition )
+                , ( "Use Direction", maybeFieldText Direction.name object.useDirection )
+                ]
+            )
+        ]
+
+
+viewFieldRow : ( String, String ) -> Html msg
+viewFieldRow ( label, value ) =
+    Html.tr [ style "border-bottom" "1px solid #eee" ]
+        [ Html.th
+            [ style "text-align" "left"
+            , style "padding" "0.375rem 0.5rem 0.375rem 0"
+            , style "font-size" "var(--text-sm)"
+            , style "font-weight" "normal"
+            , style "color" "#888"
+            , style "white-space" "nowrap"
+            , style "vertical-align" "top"
+            ]
+            [ text label ]
+        , Html.td
+            [ style "padding" "0.375rem 0"
+            , style "font-size" "var(--text-sm)"
+            , style "text-align" "right"
+            , style "word-break" "break-word"
+            ]
+            [ text value ]
+        ]
+
+
+objectKindLabel : ObjectKind -> String
+objectKindLabel kind =
+    case kind of
+        Default ->
+            "Default"
+
+        Prop ->
+            "Prop"
+
+        Trigger ->
+            "Trigger"
+
+        Spot ->
+            "Spot"
+
+
+maybeFieldText : (a -> String) -> Maybe a -> String
+maybeFieldText toText maybeValue =
+    maybeValue |> Maybe.map toText |> Maybe.withDefault "—"
+
+
+{-| Matches `Editor.elm`'s own `rectView` format exactly (`x;y
+WwidthHheight`) -- no reason to invent a different one for the same
+kind of value.
+-}
+rectText : Rect -> String
+rectText rect =
+    String.fromFloat rect.position.x
+        ++ ";"
+        ++ String.fromFloat rect.position.y
+        ++ " W"
+        ++ String.fromFloat rect.width
+        ++ " H"
+        ++ String.fromFloat rect.height
+
+
 {-| The room stage, at native pixel size (`roomSize`, unscaled) with
 `overflow: hidden` -- clipping any layer wider than the room itself the
 same way the real engine's own camera bounds would -- then magnified by
@@ -453,8 +598,8 @@ technique `AnimationStudio`'s `viewCharacter` already uses, for the
 same reason: `transform` doesn't affect layout/box size, so the
 scrollable parent needs the true on-screen footprint given explicitly.
 -}
-viewScene : Float -> Scene -> SpriteSheet -> Html msg
-viewScene zoom scene sheet =
+viewScene : Float -> Maybe String -> Scene -> SpriteSheet -> Html Msg
+viewScene zoom selectedObjectName scene sheet =
     let
         imageUrl : String
         imageUrl =
@@ -483,7 +628,7 @@ viewScene zoom scene sheet =
             , style "image-rendering" "pixelated"
             ]
             (List.map (viewParallaxLayer imageUrl sheet) allLayers
-                ++ List.map (viewObject scene.roomSize.y imageUrl sheet) scene.objects
+                ++ List.map (viewObject scene.roomSize.y selectedObjectName imageUrl sheet) scene.objects
                 ++ List.concatMap (viewObjectMarkers scene.roomSize.y) scene.objects
             )
         ]
@@ -532,7 +677,7 @@ viewTiles imageUrl sheet names =
                                 , style "left" (px tileX)
                                 , style "top" "0"
                                 ]
-                                [ viewFrame imageUrl geometry ]
+                                [ viewFrame [] imageUrl geometry ]
                            ]
                     )
     in
@@ -542,10 +687,20 @@ viewTiles imageUrl sheet names =
 {-| One object, if it has anything to show -- see this module's own doc
 for why only `Default`/`Prop` objects with a first frame to resolve
 render anything at all, and why `position` anchors the sprite's
-*center* rather than its top-left.
+*center* rather than its top-left. Clickable -- left-clicking it fires
+`SelectedObject`, replacing whichever object was selected before (only
+one at a time; see `Model.selectedObjectName`) -- and outlined in cyan
+when it's the currently-selected one. `outline` rather than `border`
+deliberately: it doesn't add to the box's own size/position the way a
+border would, so the selection highlight can't ever nudge this
+object's real, already-verified geometry.
+
+Only objects that render a sprite are clickable this way -- `Trigger`/
+`Spot` (no sprite, per this module's own doc) have no visible area to
+click yet, so selecting one isn't wired up here.
 -}
-viewObject : Float -> String -> SpriteSheet -> ObjectEntry -> Html msg
-viewObject roomHeight imageUrl sheet object =
+viewObject : Float -> Maybe String -> String -> SpriteSheet -> ObjectEntry -> Html Msg
+viewObject roomHeight selectedObjectName imageUrl sheet object =
     case renderableFrame sheet object of
         Nothing ->
             text ""
@@ -557,7 +712,20 @@ viewObject roomHeight imageUrl sheet object =
                 , style "top" (px (objectPositionY roomHeight object - geometry.sourceSize.y / 2))
                 , style "z-index" (String.fromInt zOrder)
                 ]
-                [ viewFrame imageUrl geometry ]
+                [ viewFrame
+                    [ style "cursor" "pointer"
+                    , style "outline"
+                        (if selectedObjectName == Just object.name then
+                            "2px solid cyan"
+
+                         else
+                            "none"
+                        )
+                    , onClick (SelectedObject object.name)
+                    ]
+                    imageUrl
+                    geometry
+                ]
 
 
 {-| `position.y` measures height *above the floor*, not distance down
@@ -792,19 +960,33 @@ renderableFrame sheet object =
 `AnimationStudio`'s own `viewLayer`, kept as its own small copy here
 rather than shared, since the two tools' view code has no other reason
 to depend on each other.
+
+`extraAttrs` lets `viewObject` attach `onClick`/`cursor`/`outline`
+directly to *this* div rather than the canvas-anchor wrapper around it
+-- that wrapper only ever gets a real on-screen size from its own
+`width`/`height` styles, and (confirmed live, the hard way) a
+`position: absolute` child never contributes to its parent's size, so
+attaching click/outline to the wrapper instead produced a real bug: the
+click still worked (events bubble regardless of the target's box size),
+but the outline traced an invisible 0x0 box instead of the visible
+sprite. This div (unlike that wrapper) already has its own real
+`width`/`height`, so anything attached here traces the actual, visible
+frame correctly.
 -}
-viewFrame : String -> FrameGeometry -> Html msg
-viewFrame imageUrl geometry =
+viewFrame : List (Html.Attribute msg) -> String -> FrameGeometry -> Html msg
+viewFrame extraAttrs imageUrl geometry =
     div
-        [ style "position" "absolute"
-        , style "left" (px geometry.offset.x)
-        , style "top" (px geometry.offset.y)
-        , style "width" (px geometry.frame.width)
-        , style "height" (px geometry.frame.height)
-        , style "background-image" ("url(\"" ++ imageUrl ++ "\")")
-        , style "background-repeat" "no-repeat"
-        , style "background-position" (px -geometry.frame.x ++ " " ++ px -geometry.frame.y)
-        ]
+        ([ style "position" "absolute"
+         , style "left" (px geometry.offset.x)
+         , style "top" (px geometry.offset.y)
+         , style "width" (px geometry.frame.width)
+         , style "height" (px geometry.frame.height)
+         , style "background-image" ("url(\"" ++ imageUrl ++ "\")")
+         , style "background-repeat" "no-repeat"
+         , style "background-position" (px -geometry.frame.x ++ " " ++ px -geometry.frame.y)
+         ]
+            ++ extraAttrs
+        )
         []
 
 

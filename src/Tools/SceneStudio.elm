@@ -653,9 +653,9 @@ viewInspector model =
 
             Nothing ->
                 div
-                    [ style "padding" "1rem"
+                    [ style "padding" "0.5rem"
                     , style "font-size" "var(--text-base)"
-                    , style "color" "#888"
+                    , style "color" "#666"
                     ]
                     [ text "No object selected -- pick one below, or click one in the scene." ]
         , case model.scene of
@@ -688,11 +688,12 @@ viewObjectsSection filterText selectedObjectName scene =
         matchesFilter object =
             String.contains (String.toLower filterText) (String.toLower object.name)
     in
-    div [ style "padding" "1rem", style "border-bottom" "1px solid #eee" ]
+    div [ style "padding" "0.75rem" ]
         [ Html.h2
             [ style "font-size" "var(--text-lg)"
-            , style "margin" "0 0 0.5rem 0"
+            , style "margin" "0 0 1rem 0"
             , style "text-transform" "uppercase"
+            , style "color" "#666"
             ]
             [ text "Objects" ]
         , Html.input
@@ -754,27 +755,28 @@ of their own -- see this module's own doc).
 -}
 viewLayersSection : Set Int -> Scene -> Html Msg
 viewLayersSection hiddenLayerZOrders scene =
-    div [ style "padding" "1rem", style "border-top" "1px solid #eee" ]
+    div [ style "padding" "0.75rem" ]
         [ Html.h2
             [ style "font-size" "var(--text-lg)"
-            , style "margin" "0 0 0.5rem 0"
+            , style "margin" "0 0 1rem 0"
             , style "text-transform" "uppercase"
+            , style "color" "#666"            
             ]
             [ text "Layers" ]
-        , div [] (List.map (viewLayerRow hiddenLayerZOrders) (allSceneLayers scene))
+        , div [] (allSceneLayers scene |> List.indexedMap (viewLayerRow hiddenLayerZOrders))
         ]
 
 
-viewLayerRow : Set Int -> LayerEntry -> Html Msg
-viewLayerRow hiddenLayerZOrders layer =
+viewLayerRow : Set Int -> Int -> LayerEntry -> Html Msg
+viewLayerRow hiddenLayerZOrders index layer =
     Html.label
         [ style "display" "flex"
         , style "align-items" "center"
         , style "gap" "0.5rem"
-        , style "padding" "0.5rem 0"
+        , style "padding" "0.5rem"
         , style "font-size" "var(--text-sm)"
         , style "cursor" "pointer"
-        , style "border-bottom" "1px solid #eee"
+        , style "background" (zebraBackground index)
         ]
         [ Html.input
             [ type_ "checkbox"
@@ -823,61 +825,71 @@ selectedObject model =
 
 viewObjectFields : ObjectEntry -> Html Msg
 viewObjectFields object =
-    div [ style "padding" "1rem" ]
+    div [ style "padding" "0.75rem" ]
         [ Html.h2
             [ style "font-size" "var(--text-lg)"
-            , style "margin" "0 0 0.5rem 0"
+            , style "margin" "0 0 1rem 0"
             , style "text-transform" "uppercase"
+            , style "color" "#666"            
             ]
             [ text "Properties" ]
         , Html.table [ style "width" "100%", style "border-collapse" "collapse" ]
-            (List.map viewFieldRow
-                [ ( "Id", object.name )
-                , ( "Kind", objectKindLabel object.kind )
-                ]
-                ++ [ viewFieldRowWithContent "Position" (viewPositionFields object.position) ]
-                ++ List.map viewFieldRow
-                    [ ( "zOrder", maybeFieldText String.fromInt object.zOrder )
-                    , ( "Hotspot", maybeFieldText rectText object.hotspot )
-                    ]
-                ++ [ viewFieldRowWithContent "Use Position" (viewUsePositionFields object.usePosition)
-                   , viewFieldRowWithContent "Use Direction" (viewUseDirectionField object.useDirection)
-                   ]
+            ([ ( "Id", text object.name )
+             , ( "Kind", text (objectKindLabel object.kind) )
+             , ( "Position", viewPositionFields object.position )
+             , ( "zOrder", text (maybeFieldText String.fromInt object.zOrder) )
+             , ( "Hotspot", text (maybeFieldText rectText object.hotspot) )
+             , ( "Use Position", viewUsePositionFields object.usePosition )
+             , ( "Use Direction", viewUseDirectionField object.useDirection )
+             ]
+                |> List.indexedMap viewFieldRow
             )
         ]
 
 
-viewFieldRow : ( String, String ) -> Html msg
-viewFieldRow ( label, value ) =
-    viewFieldRowWithContent label (text value)
-
-
-{-| Like `viewFieldRow`, but the value cell holds arbitrary `Html`
-rather than plain text -- what `viewObjectFields` uses for "Use
-Position"/"Use Direction", the two fields that are actually editable
-(a pair of number inputs, a `<select>`) rather than a read-only string.
+{-| The value cell holds arbitrary `Html`, not just plain text --
+`viewObjectFields` passes `text someString` for the read-only fields
+and the actual editable widget (a pair of number inputs, a `<select>`)
+for "Position"/"Use Position"/"Use Direction". Alternates a pure white
+background with a transparent one by row `index` (see `zebraBackground`)
+rather than a per-row `border-bottom` divider -- the sidebar's own
+background (`#eee`, see `viewInspector`) shows through on the
+transparent rows, so the stripe is still visible without a hard line.
 -}
-viewFieldRowWithContent : String -> Html msg -> Html msg
-viewFieldRowWithContent label content =
-    Html.tr [ style "border-bottom" "1px solid #eee" ]
+viewFieldRow : Int -> ( String, Html Msg ) -> Html Msg
+viewFieldRow index ( label, content ) =
+    Html.tr [ style "background" (zebraBackground index) ]
         [ Html.th
             [ style "text-align" "left"
-            , style "padding" "0.5rem 0"
+            , style "padding" "0.5rem"
             , style "font-size" "var(--text-sm)"
             , style "font-weight" "normal"
-            , style "color" "#888"
+            , style "color" "#666"
             , style "white-space" "nowrap"
             , style "vertical-align" "middle"
             ]
             [ text label ]
         , Html.td
-            [ style "padding" "0.5rem 0"
+            [ style "padding" "0.5rem"
             , style "font-size" "var(--text-sm)"
             , style "text-align" "right"
             , style "word-break" "break-word"
             ]
             [ content ]
         ]
+
+
+{-| Pure white on even rows, transparent on odd ones -- shared by
+`viewFieldRow` (the Properties table) and `viewLayerRow` (the Layers
+list) for one consistent zebra-striping rule.
+-}
+zebraBackground : Int -> String
+zebraBackground index =
+    if modBy 2 index == 0 then
+        "white"
+
+    else
+        "transparent"
 
 
 {-| A `<select>` covering every real `Direction`, plus a "—" option for

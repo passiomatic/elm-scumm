@@ -596,6 +596,7 @@ viewObjectsSection filterText selectedObjectName scene =
             , Html.Attributes.placeholder "Filter…"
             , Html.Attributes.value filterText
             , onInput ChangedObjectFilter
+            , type_ "search"
             , style "width" "100%"
             , style "box-sizing" "border-box"
             , style "font-size" "var(--text-sm)"
@@ -819,6 +820,19 @@ viewScene zoom selectedObjectName hiddenLayerZOrders scene sheet =
         visibleLayers =
             allSceneLayers scene
                 |> List.filter (\layer -> not (Set.member layer.zOrder hiddenLayerZOrders))
+
+        -- Markers (hotspot/usePosition/useDirection) only for the
+        -- currently-selected object, if any -- not every object at once.
+        -- With ~120 real objects in a scene like `AStreet`, drawing all of
+        -- them unconditionally buried the room in overlapping crosshairs;
+        -- scoping to the selection is also the more useful default now
+        -- that the Objects list (`viewObjectsSection`) makes picking any
+        -- one of them, by name, cheap.
+        selectedMarkers : List (Html msg)
+        selectedMarkers =
+            scene.objects
+                |> List.filter (\object -> Just object.name == selectedObjectName)
+                |> List.concatMap (viewObjectMarkers scene.roomSize.y)
     in
     div
         [ style "width" (px (scene.roomSize.x * zoom))
@@ -837,7 +851,7 @@ viewScene zoom selectedObjectName hiddenLayerZOrders scene sheet =
             ]
             (List.map (viewParallaxLayer imageUrl sheet) visibleLayers
                 ++ List.map (viewObject scene.roomSize.y selectedObjectName imageUrl sheet) scene.objects
-                ++ List.concatMap (viewObjectMarkers scene.roomSize.y) scene.objects
+                ++ selectedMarkers
             )
         ]
 

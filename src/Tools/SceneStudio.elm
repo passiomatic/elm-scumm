@@ -534,7 +534,7 @@ viewFieldRow ( label, value ) =
     Html.tr [ style "border-bottom" "1px solid #eee" ]
         [ Html.th
             [ style "text-align" "left"
-            , style "padding" "0.375rem 0.5rem 0.375rem 0"
+            , style "padding" "0.5rem 0.5rem 0.375rem 0"
             , style "font-size" "var(--text-sm)"
             , style "font-weight" "normal"
             , style "color" "#888"
@@ -543,7 +543,7 @@ viewFieldRow ( label, value ) =
             ]
             [ text label ]
         , Html.td
-            [ style "padding" "0.375rem 0"
+            [ style "padding" "0.5rem 0"
             , style "font-size" "var(--text-sm)"
             , style "text-align" "right"
             , style "word-break" "break-word"

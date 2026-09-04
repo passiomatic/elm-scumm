@@ -50,7 +50,7 @@ reads them.
 sceneStub : List ObjectEntry -> Scene
 sceneStub objects =
     { name = "Bank"
-    , background = "background"
+    , background = [ "background" ]
     , sheet = "Bank"
     , roomScale = 4
     , ambientLight = Color.rgba 0 0 0 0
@@ -71,12 +71,12 @@ suite =
                     """
                     {
                         "name": "Bank",
-                        "background": "background",
+                        "background": ["background"],
                         "sheet": "Bank",
                         "roomScale": 4,
                         "ambientLight": "#a18993ff",
                         "layers": [
-                            { "name": "near_foreground", "parallax": 1.35, "zOrder": -2 }
+                            { "name": ["near_foreground"], "parallax": 1.35, "zOrder": -2 }
                         ],
                         "objects": [
                             { "name": "wallClock", "kind": "Default", "hotspot": {"position": {"x": -14, "y": -12}, "width": 27, "height": 25}, "position": {"x": 218, "y": 149}, "usePosition": {"x": -4, "y": -79}, "useDirection": "Back", "zOrder": 142, "animations": [{"name": "closed", "frames": ["bank_clock3", "bank_clock2", "bank_clock1"]}, {"name": "open", "frames": ["bank_clock1", "bank_clock2", "bank_clock3"]}] },
@@ -103,7 +103,7 @@ suite =
                         |> Expect.equal
                             (Ok
                                 { name = "Bank"
-                                , background = "background"
+                                , background = [ "background" ]
                                 , sheet = "Bank"
                                 , roomScale = 4
                                 , ambientLight = Engine.Helpers.stringToColor "#a18993ff"
@@ -113,7 +113,7 @@ suite =
                 \_ ->
                     decode sample
                         |> Result.map .layers
-                        |> Expect.equal (Ok [ LayerEntry "near_foreground" 1.35 -2 ])
+                        |> Expect.equal (Ok [ LayerEntry [ "near_foreground" ] 1.35 -2 ])
             , test "objects: kind is derived from prop/trigger/spot presence, not decoded from one JSON key" <|
                 \_ ->
                     decode sample
@@ -173,7 +173,7 @@ suite =
                     decode """
                         {
                             "name": "Bank",
-                            "background": "background",
+                            "background": ["background"],
                             "sheet": "Bank",
                             "roomScale": 4,
                             "ambientLight": "#00000000",
@@ -197,7 +197,7 @@ suite =
                 \_ ->
                     decode BankFixture.json
                         |> Result.map (\s -> { name = s.name, background = s.background, sheet = s.sheet, roomScale = s.roomScale })
-                        |> Expect.equal (Ok { name = "Bank", background = "background", sheet = "Bank", roomScale = 4 })
+                        |> Expect.equal (Ok { name = "Bank", background = [ "background" ], sheet = "Bank", roomScale = 4 })
             , test "ambientLight decodes the real file's #rrggbbaa hex into a real Color" <|
                 \_ ->
                     decode BankFixture.json
@@ -209,10 +209,10 @@ suite =
                         |> Result.map .layers
                         |> Expect.equal
                             (Ok
-                                [ LayerEntry "near_foreground" 1.35 -2
-                                , LayerEntry "foreground" 1.2 -1
-                                , LayerEntry "sky" 0.25 2
-                                , LayerEntry "hills" 0.75 1
+                                [ LayerEntry [ "near_foreground" ] 1.35 -2
+                                , LayerEntry [ "foreground" ] 1.2 -1
+                                , LayerEntry [ "sky" ] 0.25 2
+                                , LayerEntry [ "hills" ] 0.75 1
                                 ]
                             )
             , test "the trimmed fixture's 5 real objects, by kind -- one of each ObjectKind, plus a second Default" <|

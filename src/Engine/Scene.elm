@@ -169,7 +169,7 @@ import Zak.Runtime exposing (State, Value(..))
 
 type alias Scene =
     { name : String
-    , background : String
+    , background : List String
     , sheet : String
     , roomScale : Int
     , ambientLight : Color
@@ -181,8 +181,22 @@ type alias Scene =
     }
 
 
+{-| `background`/`name` are lists, not a single frame name, because a
+background or layer can genuinely be *several* frame names tiled
+edge-to-edge into one wider image — confirmed against real data, not
+speculative: `src/Game/AStreet.wimpy`'s own `background` is
+`["background_left", "background_right"]`, and its `foreground` layer
+is `["foreground_left", "foreground_right"]` too. Checked directly in
+`SpriteSheets/AStreet.json`: `background_left`'s `sourceSize.width` is
+`2000`, `background_right`'s is `600` — summing to exactly `2600`,
+`AStreet.wimpy`'s own `room_size.x`. `Bank.json` never needed more than
+one frame per layer, so it was converted the same way (`"background"`
+→ `["background"]`, etc.) to keep one uniform `List String` shape
+rather than a codec that has to accept either a bare string or an
+array.
+-}
 type alias LayerEntry =
-    { name : String
+    { name : List String
     , parallax : Float
     , zOrder : Int
     }
@@ -351,7 +365,7 @@ sceneCodec : String -> Codec Scene
 sceneCodec sheet =
     Codec.object Scene
         |> Codec.field "name" .name Codec.string
-        |> Codec.field "background" .background Codec.string
+        |> Codec.field "background" .background (Codec.list Codec.string)
         |> Codec.field "sheet" .sheet Codec.string
         |> Codec.field "roomScale" .roomScale Codec.int
         |> Codec.field "ambientLight" .ambientLight colorCodec
@@ -374,7 +388,7 @@ colorCodec =
 layerCodec : Codec LayerEntry
 layerCodec =
     Codec.object LayerEntry
-        |> Codec.field "name" .name Codec.string
+        |> Codec.field "name" .name (Codec.list Codec.string)
         |> Codec.field "parallax" .parallax Codec.float
         |> Codec.field "zOrder" .zOrder Codec.int
         |> Codec.buildObject

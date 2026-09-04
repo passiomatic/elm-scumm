@@ -2,9 +2,10 @@ module Tools.SceneStudio exposing (main)
 
 {-| A small standalone viewer for a `Scene` and its declared `objects` —
 separate from the actual game (`Main.elm`), the same way `AnimationStudio`
-is. Renders the scene's `background`, its parallax `layers`, and now its
-`objects` too -- no walkboxes yet, no picker (there's only one real
-`Scene` asset, `src/Game/Bank.json`, so nothing to pick from yet).
+is. Renders the scene's `background`, its parallax `layers`, and its
+`objects` -- no walkboxes yet, no picker (loads `src/Game/AStreet.json`
+directly; swapping which scene loads is still a one-line URL change,
+same as it was for `Bank.json` before it).
 
 Run via
 
@@ -60,25 +61,26 @@ against a 624px room) simply overflows past the room's own bounds at
 exactly like it would in the real engine once `cameraX` starts moving
 and reveals the rest.
 
-**Two things the real engine models that aren't ported here, both
-because no real data in this codebase needs them yet:**
+**A `background`/layer `name` can be *several* frame names, tiled
+left-to-right into one wider image — a real need, confirmed against
+`src/Game/AStreet.wimpy` itself, not a hypothetical.** `AStreet`'s own
+`background` is `["background_left", "background_right"]`, and its
+`foreground` layer is `["foreground_left", "foreground_right"]` too
+(`Bank.json` never needed more than one frame per layer, but
+`Engine.Scene.LayerEntry.name`/`Scene.background` are both `List
+String` regardless, so this module doesn't special-case the
+single-frame case at all). Each tile's *untrimmed* canvas
+(`sourceSize`) sits edge-to-edge with the next one — confirmed by real
+numbers, not assumed: `background_left`'s `sourceSize.width` is `2000`,
+`background_right`'s is `600`, summing to exactly `2600`,
+`AStreet.wimpy`'s own `room_size.x`. So tile *N*'s canvas starts at the
+sum of every earlier tile's own `sourceSize.width`; the trimmed frame
+within each tile still sits at its own `offset`, exactly like the
+single-tile case already worked.
 
-  - `engines/twp` lets `parallax` be a 2D vector (`Math::Vector2d`, an
-    x/y pair) and a layer's `background`/`name` be *several* frame names
-    tiled left-to-right (`x += frame.frame.width()` per name). `Engine.Scene
-    .LayerEntry` only has a single `Float` `parallax` and a single
-    `String` `name` already — a simplification made when that module was
-    written, not something introduced here — and every real layer in
-    `Bank.json` (checked: all 4) only ever has one of each, so there's
-    nothing to tile yet.
-  - `engines/twp` computes each sprite's Y position with a height-flip
-    (`sourceSize.y - spriteSourceSize.height - spriteSourceSize.top`),
-    because that engine's own scenegraph uses Y-up world coordinates.
-    This codebase's already-established convention (`Engine.SpriteSheet`,
-    `AnimationStudio`'s own `viewLayer`) is plain top-left/Y-down,
-    matching CSS directly — so `offset.y` is used as-is here, no flip;
-    porting the flip would be reintroducing a mismatch this codebase
-    doesn't have anywhere else, not fixing one.
+`LayerEntry.parallax` staying a single `Float` (rather than a 2D
+vector) is still fine — no real data here (`Bank.json` or
+`AStreet.wimpy`) ever sets a distinct vertical parallax rate.
 
 **Objects are anchored at their sprite's *center*, not their top-left —
 confirmed against `engines/twp/scenegraph.cpp`'s `Anim::drawCore`**:
@@ -177,11 +179,11 @@ init _ =
     ( { scene = Loading, spriteSheet = Loading }
     , Cmd.batch
         [ Http.get
-            { url = "./src/Game/Bank.json"
+            { url = "./src/Game/AStreet.json"
             , expect = Http.expectJson GotScene (Codec.decoder Scene.codec)
             }
         , Http.get
-            { url = "./SpriteSheets/Bank.json"
+            { url = "./SpriteSheets/AStreet.json"
             , expect = Http.expectJson GotSpriteSheet (Codec.decoder SpriteSheet.codec)
             }
         ]
@@ -380,25 +382,52 @@ viewScene scene sheet =
 
 
 
-{-| One layer (or the background, see `viewScene`), positioned at its
-own frame `offset` from the room's origin and shifted by
-`-cameraX * parallax` -- see this module's own doc for both formulas.
+{-| One layer (or the background, see `viewScene`) -- its (possibly
+several, see this module's own doc) tiles laid out left-to-right from
+the room's origin, shifted as a whole by `-cameraX * parallax`.
 -}
 viewParallaxLayer : String -> SpriteSheet -> LayerEntry -> Html msg
 viewParallaxLayer imageUrl sheet layer =
-    case SpriteSheet.frame layer.name sheet of
-        Nothing ->
-            text ""
+    div
+        [ style "position" "absolute"
+        , style "left" "0"
+        , style "top" "0"
+        , style "z-index" (zIndexFor layer.zOrder)
+        , style "transform" ("translateX(" ++ px (-cameraX * layer.parallax) ++ ")")
+        ]
+        (viewTiles imageUrl sheet layer.name)
 
-        Just geometry ->
-            div
-                [ style "position" "absolute"
-                , style "left" "0"
-                , style "top" "0"
-                , style "z-index" (zIndexFor layer.zOrder)
-                , style "transform" ("translateX(" ++ px (-cameraX * layer.parallax) ++ ")")
-                ]
-                [ viewFrame imageUrl geometry ]
+
+{-| Lays out a layer's frame names left-to-right: tile *N*'s canvas
+starts at the sum of every earlier tile's own `sourceSize.width` --
+see this module's own doc for why that's the right accumulation basis
+(not the possibly-trimmed `frame`'s own width). A name that doesn't
+resolve to a real frame is skipped rather than breaking the whole
+layer's layout, the same leniency `Engine.SpriteSheet.resolveFrames`
+already documents for animation frame lists.
+-}
+viewTiles : String -> SpriteSheet -> List String -> List (Html msg)
+viewTiles imageUrl sheet names =
+    let
+        step : String -> ( Float, List (Html msg) ) -> ( Float, List (Html msg) )
+        step name ( tileX, tiles ) =
+            case SpriteSheet.frame name sheet of
+                Nothing ->
+                    ( tileX, tiles )
+
+                Just geometry ->
+                    ( tileX + geometry.sourceSize.x
+                    , tiles
+                        ++ [ div
+                                [ style "position" "absolute"
+                                , style "left" (px tileX)
+                                , style "top" "0"
+                                ]
+                                [ viewFrame imageUrl geometry ]
+                           ]
+                    )
+    in
+    List.foldl step ( 0, [] ) names |> Tuple.second
 
 
 {-| One object, if it has anything to show -- see this module's own doc

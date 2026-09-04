@@ -587,8 +587,9 @@ viewObjectsSection filterText selectedObjectName scene =
     in
     div [ style "padding" "1rem", style "border-bottom" "1px solid #eee" ]
         [ Html.h2
-            [ style "font-size" "var(--text-base)"
+            [ style "font-size" "var(--text-lg)"
             , style "margin" "0 0 0.5rem 0"
+            , style "text-transform" "uppercase"
             ]
             [ text "Objects" ]
         , Html.input

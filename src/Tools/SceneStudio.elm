@@ -118,12 +118,14 @@ renders nothing extra here, correctly.
 -}
 
 import Browser
+import Browser.Dom as Dom
 import Codec
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Html exposing (Html, div, text)
-import Html.Attributes exposing (style)
+import Html.Attributes exposing (id, style)
 import Http
+import Task
 
 
 {-| No real camera yet — see this module's own doc for why this is a
@@ -132,6 +134,14 @@ fixed `0` rather than missing entirely.
 cameraX : Float
 cameraX =
     0
+
+
+{-| The scrollable room stage's own DOM id -- needed to read/set its
+scroll position via `Browser.Dom` (see `centerCameraCmd`).
+-}
+sceneViewportId : String
+sceneViewportId =
+    "scene-viewport"
 
 
 main : Program () Model Msg
@@ -159,6 +169,7 @@ type alias Model =
 type Msg
     = GotScene (Result Http.Error Scene)
     | GotSpriteSheet (Result Http.Error SpriteSheet)
+    | CenteredCamera (Result Dom.Error ())
 
 
 init : () -> ( Model, Cmd Msg )
@@ -181,16 +192,68 @@ update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
         GotScene (Ok scene) ->
-            ( { model | scene = Loaded scene }, Cmd.none )
+            let
+                newModel =
+                    { model | scene = Loaded scene }
+            in
+            ( newModel, centerCameraCmdWhenReady newModel )
 
         GotScene (Err err) ->
             ( { model | scene = Failed (httpErrorToString err) }, Cmd.none )
 
         GotSpriteSheet (Ok sheet) ->
-            ( { model | spriteSheet = Loaded sheet }, Cmd.none )
+            let
+                newModel =
+                    { model | spriteSheet = Loaded sheet }
+            in
+            ( newModel, centerCameraCmdWhenReady newModel )
 
         GotSpriteSheet (Err err) ->
             ( { model | spriteSheet = Failed (httpErrorToString err) }, Cmd.none )
+
+        CenteredCamera _ ->
+            ( model, Cmd.none )
+
+
+{-| Fires exactly once, right when the *second* of `scene`/`spriteSheet`
+finishes loading (whichever one that is) -- see `centerCameraCmd`'s own
+doc for what it actually does and why.
+-}
+centerCameraCmdWhenReady : Model -> Cmd Msg
+centerCameraCmdWhenReady model =
+    case ( model.scene, model.spriteSheet ) of
+        ( Loaded _, Loaded _ ) ->
+            centerCameraCmd
+
+        _ ->
+            Cmd.none
+
+
+{-| Scrolls the room stage so its *middle* is what's initially visible,
+matching Wimpy's own default camera framing (confirmed against its
+screenshots this session -- centered on the vault, not showing either
+edge of the room) rather than this tool's own previous default of
+showing the room's left edge first (an accident of DOM/scroll order,
+not a deliberate choice). Reads the stage's actual rendered size
+(`scene`, `Browser.Dom`'s name for a scrollable element's full content
+size) and its own visible viewport size, then scrolls to
+`(content - viewport) / 2` on each axis -- ordinary scrollbar-centering
+math, nothing scene-specific. Only fires once, right as loading
+finishes (see `centerCameraCmdWhenReady`); if the browser window is
+resized afterward, the scroll position doesn't re-center -- matching
+that this is a one-time initial framing, not a feature that tracks the
+viewport continuously.
+-}
+centerCameraCmd : Cmd Msg
+centerCameraCmd =
+    Dom.getViewportOf sceneViewportId
+        |> Task.andThen
+            (\{ scene, viewport } ->
+                Dom.setViewportOf sceneViewportId
+                    (max 0 ((scene.width - viewport.width) / 2))
+                    (max 0 ((scene.height - viewport.height) / 2))
+            )
+        |> Task.attempt CenteredCamera
 
 
 subscriptions : Model -> Sub Msg
@@ -230,33 +293,38 @@ view model =
         , style "--text-base" "1rem"
         , style "--text-lg" "1.25rem"
         , style "font-family" "-apple-system, sans-serif"
-        , style "display" "flex"
+
+        -- The room is almost always wider (and can be taller) than the
+        -- browser window at `roomScale`, so this is a real scrollable
+        -- viewport onto it, not just a layout box -- `id` lets
+        -- `centerCameraCmd` read/set its scroll position once loading
+        -- finishes, landing on the room's middle instead of its left
+        -- edge (see that function's own doc).
+        , id sceneViewportId
         , style "height" "100vh"
+        , style "overflow" "auto"
         , style "background" "#1e1e1e"
         ]
-        [ div
-            [ style "margin" "auto"
-            ]
-            [ case ( model.scene, model.spriteSheet ) of
-                ( Loaded scene, Loaded sheet ) ->
-                    viewScene scene sheet
+        [ case ( model.scene, model.spriteSheet ) of
+            ( Loaded scene, Loaded sheet ) ->
+                viewScene scene sheet
 
-                ( Failed err, _ ) ->
-                    viewMessage ("Couldn't load scene: " ++ err)
+            ( Failed err, _ ) ->
+                viewMessage ("Couldn't load scene: " ++ err)
 
-                ( _, Failed err ) ->
-                    viewMessage ("Couldn't load sprite sheet: " ++ err)
+            ( _, Failed err ) ->
+                viewMessage ("Couldn't load sprite sheet: " ++ err)
 
-                _ ->
-                    viewMessage "Loading…"
-            ]
+            _ ->
+                viewMessage "Loading…"
         ]
 
 
 viewMessage : String -> Html msg
 viewMessage message =
     div
-        [ style "font-size" "var(--text-base)"
+        [ style "padding" "1rem"
+        , style "font-size" "var(--text-base)"
         , style "color" "#ccc"
         ]
         [ text message ]

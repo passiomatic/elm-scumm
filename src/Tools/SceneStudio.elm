@@ -3,9 +3,13 @@ module Tools.SceneStudio exposing (main)
 {-| A small standalone viewer for a `Scene` and its declared `objects` —
 separate from the actual game (`Main.elm`), the same way `AnimationStudio`
 is. Renders the scene's `background`, its parallax `layers`, and its
-`objects` -- no walkboxes yet, no picker (loads `src/Game/AStreet.json`
-directly; swapping which scene loads is still a one-line URL change,
-same as it was for `Bank.json` before it).
+`objects` -- no walkboxes yet, no *scene* picker (loads
+`src/Game/AStreet.json` directly; swapping which scene loads is still a
+one-line URL change, same as it was for `Bank.json` before it). There is
+a zoom picker, though (`viewToolbar`/`viewZoomPicker`, styled just like
+`AnimationStudio`'s own) -- room art renders at its own native
+`roomScale` by default, often too large to see the whole room at once,
+so the picker lets you zoom back out.
 
 Run via
 
@@ -124,9 +128,12 @@ import Browser.Dom as Dom
 import Codec
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
-import Html exposing (Html, div, text)
-import Html.Attributes exposing (id, style)
+import Html exposing (Html, div, option, select, text)
+import Html.Attributes exposing (id, selected, style, value)
+import Html.Events exposing (onInput)
 import Http
+import List.Extra
+import Phosphor
 import Task
 
 
@@ -165,18 +172,30 @@ type Load a
 type alias Model =
     { scene : Load Scene
     , spriteSheet : Load SpriteSheet
+    , zoom : Float
     }
 
 
 type Msg
     = GotScene (Result Http.Error Scene)
     | GotSpriteSheet (Result Http.Error SpriteSheet)
+    | PickedZoom Float
     | CenteredCamera (Result Dom.Error ())
+
+
+{-| The fixed zoom options offered alongside the scene's own `roomScale`
+(added to this list dynamically, see `viewZoomPicker`) — same
+`50%`/`100%`/`200%` reference points `AnimationStudio`'s own
+`zoomLevels` offers.
+-}
+zoomLevels : List Float
+zoomLevels =
+    [ 0.5, 1, 2 ]
 
 
 init : () -> ( Model, Cmd Msg )
 init _ =
-    ( { scene = Loading, spriteSheet = Loading }
+    ( { scene = Loading, spriteSheet = Loading, zoom = 1 }
     , Cmd.batch
         [ Http.get
             { url = "./src/Game/AStreet.json"
@@ -196,12 +215,15 @@ update msg model =
         GotScene (Ok scene) ->
             let
                 newModel =
-                    { model | scene = Loaded scene }
+                    { model | scene = Loaded scene, zoom = toFloat scene.roomScale }
             in
             ( newModel, centerCameraCmdWhenReady newModel )
 
         GotScene (Err err) ->
             ( { model | scene = Failed (httpErrorToString err) }, Cmd.none )
+
+        PickedZoom zoom ->
+            ( { model | zoom = zoom }, centerCameraCmd )
 
         GotSpriteSheet (Ok sheet) ->
             let
@@ -295,31 +317,115 @@ view model =
         , style "--text-base" "1rem"
         , style "--text-lg" "1.25rem"
         , style "font-family" "-apple-system, sans-serif"
-
-        -- The room is almost always wider (and can be taller) than the
-        -- browser window at `roomScale`, so this is a real scrollable
-        -- viewport onto it, not just a layout box -- `id` lets
-        -- `centerCameraCmd` read/set its scroll position once loading
-        -- finishes, landing on the room's middle instead of its left
-        -- edge (see that function's own doc).
-        , id sceneViewportId
+        , style "display" "flex"
+        , style "flex-direction" "column"
         , style "height" "100vh"
-        , style "overflow" "auto"
-        , style "background" "#1e1e1e"
         ]
-        [ case ( model.scene, model.spriteSheet ) of
-            ( Loaded scene, Loaded sheet ) ->
-                viewScene scene sheet
+        [ viewToolbar model
+        , div
+            [ -- The room is almost always wider (and can be taller) than
+              -- the browser window at `zoom`, so this is a real scrollable
+              -- viewport onto it, not just a layout box -- `id` lets
+              -- `centerCameraCmd` read/set its scroll position once
+              -- loading (or a zoom change) finishes, landing on the
+              -- room's middle instead of its left edge (see that
+              -- function's own doc). `centerCameraCmd` only has scroll
+              -- room to work with when the (scaled) room is actually
+              -- bigger than this viewport, though -- at a small enough
+              -- `zoom` the whole room fits, and without help it would
+              -- just sit pinned at this container's own top-left flow
+              -- position instead of the middle of the leftover space.
+              -- `display: flex` + centered `align-items`/
+              -- `justify-content` covers that case directly, and doesn't
+              -- fight `centerCameraCmd`'s own scroll-position centering
+              -- for the overflowing case -- confirmed live, scrolling
+              -- still reaches every edge of an oversized, flex-centered
+              -- room.
+              id sceneViewportId
+            , style "flex" "1"
+            , style "display" "flex"
+            , style "align-items" "center"
+            , style "justify-content" "center"
+            , style "overflow" "auto"
+            , style "background" "#1e1e1e"
+            ]
+            [ case ( model.scene, model.spriteSheet ) of
+                ( Loaded scene, Loaded sheet ) ->
+                    viewScene model.zoom scene sheet
 
-            ( Failed err, _ ) ->
-                viewMessage ("Couldn't load scene: " ++ err)
+                ( Failed err, _ ) ->
+                    viewMessage ("Couldn't load scene: " ++ err)
 
-            ( _, Failed err ) ->
-                viewMessage ("Couldn't load sprite sheet: " ++ err)
+                ( _, Failed err ) ->
+                    viewMessage ("Couldn't load sprite sheet: " ++ err)
 
-            _ ->
-                viewMessage "Loading…"
+                _ ->
+                    viewMessage "Loading…"
+            ]
         ]
+
+
+viewToolbar : Model -> Html Msg
+viewToolbar model =
+    div
+        [ style "display" "flex"
+        , style "align-items" "center"
+        , style "padding" "0.625rem 1rem"
+        , style "border-bottom" "1px solid #ccc"
+        , style "font-size" "var(--text-sm)"
+        ]
+        [ Html.label
+            [ style "display" "flex"
+            , style "align-items" "center"
+            , style "gap" "0.25rem"
+            , style "font-size" "var(--text-base)"
+            ]
+            [ Phosphor.magnifyingGlassPlus Phosphor.Regular |> Phosphor.toHtml []
+            , text "Zoom "
+            , viewZoomPicker model
+            ]
+        ]
+
+
+{-| Defaults to the scene's own `roomScale` (see `update`'s `GotScene`
+handling) -- room art is native-pixel-tiny, so its own scale is usually
+the most useful starting point, same reasoning `AnimationStudio`'s own
+zoom picker doc already gives for defaulting away from 100%. The fixed
+`zoomLevels` (`50%`/`100%`/`200%`) are offered *alongside* that native
+value (via `List.Extra.unique`, guarding the rare case they coincide)
+specifically so the user can zoom back out when `roomScale` itself
+makes the room too big to see all at once -- the actual point of this
+picker.
+-}
+viewZoomPicker : Model -> Html Msg
+viewZoomPicker model =
+    case model.scene of
+        Loaded scene ->
+            select
+                [ onInput (\raw -> PickedZoom (String.toFloat raw |> Maybe.withDefault model.zoom))
+                , style "font-size" "var(--text-base)"
+                , style "padding" "0.5rem"
+                , style "border" "1px solid #ccc"
+                , style "border-radius" "0.25rem"
+                , style "background" "white"
+                ]
+                (toFloat scene.roomScale
+                    :: zoomLevels
+                    |> List.Extra.unique
+                    |> List.sort
+                    |> List.map
+                        (\level ->
+                            option
+                                [ value (String.fromFloat level), selected (level == model.zoom) ]
+                                [ text (String.fromInt (round (level * 100)) ++ "%") ]
+                        )
+                )
+
+        Loading ->
+            text ""
+
+        Failed _ ->
+            text ""
 
 
 viewMessage : String -> Html msg
@@ -335,19 +441,16 @@ viewMessage message =
 {-| The room stage, at native pixel size (`roomSize`, unscaled) with
 `overflow: hidden` -- clipping any layer wider than the room itself the
 same way the real engine's own camera bounds would -- then magnified by
-`roomScale` via `transform: scale(...)`, the same "outer wrapper sized
-to the *scaled* footprint, inner content unscaled" technique
-`AnimationStudio`'s `viewCharacter` already uses, for the same reason:
-`transform` doesn't affect layout/box size, so the flex-centering parent
-needs the true on-screen footprint given explicitly.
+the current `zoom` (from `Model`, defaulting to `roomScale`, see
+`viewZoomPicker`'s own doc) via `transform: scale(...)`, the same
+"outer wrapper sized to the *scaled* footprint, inner content unscaled"
+technique `AnimationStudio`'s `viewCharacter` already uses, for the
+same reason: `transform` doesn't affect layout/box size, so the
+scrollable parent needs the true on-screen footprint given explicitly.
 -}
-viewScene : Scene -> SpriteSheet -> Html msg
-viewScene scene sheet =
+viewScene : Float -> Scene -> SpriteSheet -> Html msg
+viewScene zoom scene sheet =
     let
-        roomScale : Float
-        roomScale =
-            toFloat scene.roomScale
-
         imageUrl : String
         imageUrl =
             "./SpriteSheets/" ++ sheet.image
@@ -362,15 +465,15 @@ viewScene scene sheet =
                 |> List.sortBy .zOrder
     in
     div
-        [ style "width" (px (scene.roomSize.x * roomScale))
-        , style "height" (px (scene.roomSize.y * roomScale))
+        [ style "width" (px (scene.roomSize.x * zoom))
+        , style "height" (px (scene.roomSize.y * zoom))
         ]
         [ div
             [ style "position" "relative"
             , style "width" (px scene.roomSize.x)
             , style "height" (px scene.roomSize.y)
             , style "overflow" "hidden"
-            , style "transform" ("scale(" ++ String.fromFloat roomScale ++ ")")
+            , style "transform" ("scale(" ++ String.fromFloat zoom ++ ")")
             , style "transform-origin" "top left"
             , style "image-rendering" "pixelated"
             ]

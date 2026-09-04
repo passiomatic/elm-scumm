@@ -363,7 +363,16 @@ viewToolbar model =
         ]
         [ div [ style "display" "flex", style "align-items" "center", style "gap" "0.5rem" ]
             [ viewAnimationPicker model
-            , viewZoomPicker model
+            , Html.label
+                [ style "display" "flex"
+                , style "align-items" "center"
+                , style "gap" "0.25rem"
+                , style "font-size" "var(--text-base)"
+                ]
+                [ Phosphor.magnifyingGlassPlus Phosphor.Regular |> Phosphor.toHtml []
+                , text "Zoom "
+                , viewZoomPicker model
+                ]
             ]
         , div [ style "display" "flex", style "align-items" "center", style "gap" "0.75rem" ]
             [ Html.label

@@ -124,7 +124,6 @@ renders nothing extra here, correctly.
 -}
 
 import AltMath.Vector2 exposing (Vec2)
-import AltMath.Vector2.Extra as Vector2
 import Browser
 import Browser.Dom as Dom
 import Codec
@@ -211,6 +210,11 @@ type Msg
     | ToggledLayerVisibility Int Bool
     | PickedObjectName String
     | ChangedObjectFilter String
+    | ChangedUseDirection String
+    | ChangedUsePositionX String
+    | ChangedUsePositionY String
+    | ChangedPositionX String
+    | ChangedPositionY String
 
 
 {-| The fixed zoom options offered alongside the scene's own `roomScale`
@@ -308,6 +312,104 @@ update msg model =
 
         ChangedObjectFilter filter ->
             ( { model | objectFilter = filter }, Cmd.none )
+
+        ChangedUseDirection raw ->
+            ( updateSelectedObject model
+                (\object ->
+                    { object
+                        | useDirection =
+                            Direction.directions |> List.Extra.find (\direction -> Direction.name direction == raw)
+                    }
+                )
+            , Cmd.none
+            )
+
+        ChangedUsePositionX raw ->
+            case String.toFloat raw of
+                Just x ->
+                    ( updateSelectedObject model
+                        (\object -> { object | usePosition = Maybe.map (\v -> { v | x = x }) object.usePosition })
+                    , Cmd.none
+                    )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        ChangedUsePositionY raw ->
+            case String.toFloat raw of
+                Just y ->
+                    ( updateSelectedObject model
+                        (\object -> { object | usePosition = Maybe.map (\v -> { v | y = y }) object.usePosition })
+                    , Cmd.none
+                    )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        ChangedPositionX raw ->
+            case String.toFloat raw of
+                Just x ->
+                    ( updateSelectedObject model
+                        (\object ->
+                            let
+                                position =
+                                    object.position
+                            in
+                            { object | position = { position | x = x } }
+                        )
+                    , Cmd.none
+                    )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        ChangedPositionY raw ->
+            case String.toFloat raw of
+                Just y ->
+                    ( updateSelectedObject model
+                        (\object ->
+                            let
+                                position =
+                                    object.position
+                            in
+                            { object | position = { position | y = y } }
+                        )
+                    , Cmd.none
+                    )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+
+{-| Applies `updateFn` to the currently-selected object only, by name,
+inside `model.scene`'s own `objects` list -- a no-op when nothing's
+selected or the scene hasn't loaded yet. Session-only: there's no save
+path back to the on-disk JSON here, so an edit lives only in this
+`Model` until the page reloads.
+-}
+updateSelectedObject : Model -> (ObjectEntry -> ObjectEntry) -> Model
+updateSelectedObject model updateFn =
+    case model.scene of
+        Loaded scene ->
+            { model
+                | scene =
+                    Loaded
+                        { scene
+                            | objects =
+                                List.map
+                                    (\object ->
+                                        if Just object.name == model.selectedObjectName then
+                                            updateFn object
+
+                                        else
+                                            object
+                                    )
+                                    scene.objects
+                        }
+            }
+
+        _ ->
+            model
 
 
 {-| Fires exactly once, right when the *second* of `scene`/`spriteSheet`
@@ -450,6 +552,7 @@ viewToolbar model =
         , style "align-items" "center"
         , style "padding" "0.625rem 1rem"
         , style "border-bottom" "1px solid #ccc"
+        , style "background" "#eee"
         , style "font-size" "var(--text-sm)"
         ]
         [ Html.label
@@ -533,9 +636,9 @@ shown blank.
 viewInspector : Model -> Html Msg
 viewInspector model =
     div
-        [ style "flex" "0 0 280px"
+        [ style "flex" "0 0 20rem"
         , style "border-left" "1px solid #ccc"
-        , style "background" "white"
+        , style "background" "#eee"
         , style "overflow-y" "auto"
         ]
         [ case model.scene of
@@ -718,31 +821,44 @@ selectedObject model =
             Nothing
 
 
-viewObjectFields : ObjectEntry -> Html msg
+viewObjectFields : ObjectEntry -> Html Msg
 viewObjectFields object =
     div [ style "padding" "1rem" ]
         [ Html.h2
             [ style "font-size" "var(--text-lg)"
             , style "margin" "0 0 0.5rem 0"
-            , style "text-transform" "uppercase"            
+            , style "text-transform" "uppercase"
             ]
             [ text "Properties" ]
         , Html.table [ style "width" "100%", style "border-collapse" "collapse" ]
             (List.map viewFieldRow
                 [ ( "Id", object.name )
                 , ( "Kind", objectKindLabel object.kind )
-                , ( "Position", Vector2.toString object.position )
-                , ( "zOrder", maybeFieldText String.fromInt object.zOrder )
-                , ( "Hotspot", maybeFieldText rectText object.hotspot )
-                , ( "Use Position", maybeFieldText Vector2.toString object.usePosition )
-                , ( "Use Direction", maybeFieldText Direction.name object.useDirection )
                 ]
+                ++ [ viewFieldRowWithContent "Position" (viewPositionFields object.position) ]
+                ++ List.map viewFieldRow
+                    [ ( "zOrder", maybeFieldText String.fromInt object.zOrder )
+                    , ( "Hotspot", maybeFieldText rectText object.hotspot )
+                    ]
+                ++ [ viewFieldRowWithContent "Use Position" (viewUsePositionFields object.usePosition)
+                   , viewFieldRowWithContent "Use Direction" (viewUseDirectionField object.useDirection)
+                   ]
             )
         ]
 
 
 viewFieldRow : ( String, String ) -> Html msg
 viewFieldRow ( label, value ) =
+    viewFieldRowWithContent label (text value)
+
+
+{-| Like `viewFieldRow`, but the value cell holds arbitrary `Html`
+rather than plain text -- what `viewObjectFields` uses for "Use
+Position"/"Use Direction", the two fields that are actually editable
+(a pair of number inputs, a `<select>`) rather than a read-only string.
+-}
+viewFieldRowWithContent : String -> Html msg -> Html msg
+viewFieldRowWithContent label content =
     Html.tr [ style "border-bottom" "1px solid #eee" ]
         [ Html.th
             [ style "text-align" "left"
@@ -751,7 +867,7 @@ viewFieldRow ( label, value ) =
             , style "font-weight" "normal"
             , style "color" "#888"
             , style "white-space" "nowrap"
-            , style "vertical-align" "top"
+            , style "vertical-align" "middle"
             ]
             [ text label ]
         , Html.td
@@ -760,8 +876,87 @@ viewFieldRow ( label, value ) =
             , style "text-align" "right"
             , style "word-break" "break-word"
             ]
-            [ text value ]
+            [ content ]
         ]
+
+
+{-| A `<select>` covering every real `Direction`, plus a "—" option for
+`Nothing` (not every object has a `useDirection` at all) -- mirrors
+`viewZoomPicker`'s own shape (`Direction.name`/`Direction.directions`
+stand in for the zoom-level list there).
+-}
+viewUseDirectionField : Maybe Direction -> Html Msg
+viewUseDirectionField useDirection =
+    select
+        [ onInput ChangedUseDirection
+        , style "font-size" "var(--text-sm)"
+        , style "padding" "0.25rem"
+        , style "border" "1px solid #ccc"
+        , style "border-radius" "0.25rem"
+        ]
+        (option [ value "", selected (useDirection == Nothing) ] [ text "—" ]
+            :: List.map
+                (\direction ->
+                    option
+                        [ value (Direction.name direction), selected (useDirection == Just direction) ]
+                        [ text (Direction.name direction) ]
+                )
+                Direction.directions
+        )
+
+
+{-| `position` is never optional (every object has one), so unlike
+`viewUsePositionFields` there's no absent case to gate on -- always a
+pair of editable number fields.
+-}
+viewPositionFields : Vec2 -> Html Msg
+viewPositionFields position =
+    div [ style "display" "flex", style "gap" "0.25rem", style "justify-content" "flex-end" ]
+        [ viewNumberField position.x ChangedPositionX
+        , viewNumberField position.y ChangedPositionY
+        ]
+
+
+{-| Only rendered as editable fields when the object already has a
+`usePosition` -- deliberately not offered as a way to invent one from
+scratch on an object that doesn't (that reads more like adding a new
+property than editing an existing one), so an absent `usePosition`
+still just shows "—", same as before.
+-}
+viewUsePositionFields : Maybe Vec2 -> Html Msg
+viewUsePositionFields usePosition =
+    case usePosition of
+        Nothing ->
+            text "—"
+
+        Just position ->
+            div [ style "display" "flex", style "gap" "0.25rem", style "justify-content" "flex-end" ]
+                [ viewNumberField position.x ChangedUsePositionX
+                , viewNumberField position.y ChangedUsePositionY
+                ]
+
+
+{-| `type="number"` rather than plain text so an in-progress, not-yet-
+valid keystroke (a lone "-", a trailing ".") is the browser's own
+problem to hold onto, not this module's -- `onInput` only reaches
+`update` at all once the string parses as a `Float` (see
+`ChangedUsePositionX`/`Y`), so a still-invalid intermediate value is
+simply not committed yet, rather than being rejected in a way that
+fights the user's typing.
+-}
+viewNumberField : Float -> (String -> Msg) -> Html Msg
+viewNumberField currentValue toMsg =
+    Html.input
+        [ type_ "number"
+        , value (String.fromFloat currentValue)
+        , onInput toMsg
+        , style "width" "6ch"
+        , style "font-size" "var(--text-sm)"
+        , style "padding" "0.25rem"
+        , style "border" "1px solid #ccc"
+        , style "border-radius" "0.25rem"
+        ]
+        []
 
 
 objectKindLabel : ObjectKind -> String

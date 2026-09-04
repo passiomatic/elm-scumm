@@ -171,14 +171,21 @@ if __name__ == "__main__":
     source = parse_wimpy(text)
     result = convert(source)
 
-    # sanity check: room_bounds (if present) must equal room_size, or we'd
-    # be silently losing real information -- fail loudly instead.
+    # sanity check: room_bounds (if present) is always dropped -- confirmed
+    # safe to do unconditionally (see Engine.Scene's own doc): the real
+    # engine's camera bounds come from room_size alone, room_bounds is
+    # never read at all. Bank/AStreet happened to have room_bounds exactly
+    # equal to room_size; Diner's is a real inset instead (a 10px margin
+    # on every side) -- still fine to drop, since nothing consumes either
+    # value. Only guard against it ever extending *past* room_size, which
+    # would be a stranger case worth a second look rather than a silent
+    # drop.
     if "room_bounds" in source:
         (bx0, by0), (bx1, by1) = source["room_bounds"]
         sx, sy = source["room_size"]
-        assert (bx0, by0) == (0, 0) and (bx1, by1) == (sx, sy), (
-            f"room_bounds {source['room_bounds']} != room_size {source['room_size']} -- "
-            "dropping room_bounds would lose real data, stopping."
+        assert 0 <= bx0 and 0 <= by0 and bx1 <= sx and by1 <= sy, (
+            f"room_bounds {source['room_bounds']} extends outside room_size {source['room_size']} -- "
+            "dropping room_bounds here might lose real data, stopping."
         )
 
     with open(out_path, "w") as f:

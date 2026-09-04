@@ -971,6 +971,12 @@ viewLayerRow hiddenLayerZOrders index layer =
             , style "text-overflow" "ellipsis"
             ]
             [ text (layerLabel layer) ]
+        , Html.span
+            [ style "margin-left" "auto"
+            , style "color" "#888"
+            , style "font-size" "var(--text-sm)"
+            ]
+            [ text (String.fromInt layer.zOrder) ]
         ]
 
 
@@ -1330,7 +1336,7 @@ viewObject roomHeight selectedObjectName imageUrl sheet object =
                 [ style "position" "absolute"
                 , style "left" (px (object.position.x - geometry.sourceSize.x / 2))
                 , style "top" (px (objectPositionY roomHeight object - geometry.sourceSize.y / 2))
-                , style "z-index" (String.fromInt zOrder)
+                , style "z-index" (objectZIndexFor zOrder)
                 ]
                 [ viewFrame
                     [ style "cursor" "pointer"
@@ -1531,31 +1537,73 @@ directionRotation direction =
             270
 
 
-{-| `layers[].zOrder` runs the _opposite_ way CSS `z-index` does —
+{-| **The whole scene -- layers and objects alike -- sits on one shared
+depth scale where a _lower_ `zOrder` always means closer to camera**,
 confirmed directly against the real Wimpy editor (not `engines/twp`,
-which was the wrong place to look for this): `layers` with a _lower_
-`zOrder` (`near_foreground`/`foreground`, `-2`/`-1`) sit closer to the
-camera, in front of everything with a higher one, while `sky`
-(`zOrder = 2`, the highest of the four) sits farthest away and ends up
-fully hidden behind `background` (`zOrder = 0`). So "closer to camera"
-(lower `zOrder`) has to become a _higher_ CSS `z-index` — negating is
-the simplest mapping that flips the order while leaving relative
-comparisons (all `z-index` ever needs) intact.
+which was the wrong place to look for this) and, for objects
+specifically, against real gameplay footage (see `objectZIndexFor`'s
+own doc). `layers` only ever use five fixed slots on that scale
+(`-2`/`-1` foreground, `0` background, `1`/`2` hills/sky) while
+`objects` use a much larger, densely-packed positive range (`44`-`191`
+across the three real scenes converted so far) for fine-grained
+relative depth among themselves and the room's own furniture -- two
+very different-looking ranges, but the same direction throughout.
 
-**Objects' own `zOrder` is _not_ negated the same way** (see
-`viewObject`) -- every real object's `zOrder` is a much larger positive
-number (`44`-`168`) than any real layer's (`-2`..`2`), so left as-is it
-already sorts above the whole (negated) layer stack, exactly matching
-Wimpy showing `wallClock`/`bankRope` rendered on top of the furnished
-`background`. Negating objects too was an earlier mistake here: it sent
-every object's z-index deeply negative (`wallClock` to `-142`), hiding
-all of them behind `background`'s `z-index: 0` -- confirmed live, this
-is exactly what made them silently disappear.
-
+CSS `z-index` runs the _opposite_ way (_higher_ paints on top), so
+every `zOrder` gets negated before becoming a `z-index` -- this
+function handles that for layers; `objectZIndexFor` (nearby) does the
+equivalent for objects, offset so the two ranges interleave correctly
+rather than colliding: layers land in `-2..2`, objects in roughly
+`809..956` (`1000 - zOrder`, see that function's own doc), comfortably
+between `background`/`hills`/`sky`'s low end and `near_foreground`/
+`mid_foreground`'s deliberately huge high end (`10000 - zOrder`, only
+ever `-1`/`-2` in practice) -- confirmed live: `near_foreground`'s own
+pillar sprite in `Diner` correctly hides the `radio` object standing
+behind it, which a plain `-zOrder` (giving just `1`/`2`) was too small
+to ever achieve against any real object's `44`+.
 -}
 zIndexFor : Int -> String
 zIndexFor zOrder =
-    String.fromInt -zOrder
+    if zOrder < 0 then
+        -- Foreground layers only ever use -1/-2 (see this module's own
+        -- doc on the real, fixed five-slot layer range) -- offsetting
+        -- by a constant well above any real object zOrder keeps
+        -- `near_foreground` (-2) in front of `mid_foreground` (-1),
+        -- and both safely in front of every object.
+        String.fromInt (10000 - zOrder)
+
+    else
+        String.fromInt -zOrder
+
+
+{-| **Objects negate their own `zOrder` too, offset to land strictly
+between the background-side and foreground-side layers** -- confirmed
+against real, visible evidence in `Diner`: its four `hotDog*` objects
+(`zOrder` `61`-`64`) sit on the grill *inside* the `kitchen` order
+window (`kitchen`'s own `zOrder = 74`) -- real gameplay footage shows
+them clearly cooking and visible through that window, not hidden behind
+its backdrop, which only holds if the smaller-`zOrder` `hotDog*` render
+_in front of_ the larger-`zOrder` `kitchen`, the same "lower is closer"
+direction `zIndexFor` already established for layers.
+
+Leaving objects un-negated (an earlier version of this code) happened
+to look right for the one pair checked at the time (`wallClock`/
+`bankRope` sitting above `background`) purely because that pair never
+overlapped with a higher-`zOrder` object needing to occlude a
+lower-`zOrder` one -- `Diner`'s tightly-clustered counter/kitchen/lamp
+objects finally exposed it. Plain negation alone would send every
+object deeply negative (`-44` to `-191`), hiding all of them behind
+`background`'s `z-index: 0` -- the exact failure that motivated leaving
+objects un-negated in the first place. Offsetting by a constant safely
+above the largest real object `zOrder` (`191` in `AStreet`) and safely
+below `near_foreground`/`mid_foreground`'s own huge offset (`10000`+)
+fixes both problems at once: `1000 - zOrder` keeps every object above
+`background`/`hills`/`sky`, below both foreground layers, and correctly
+ordered against each other.
+-}
+objectZIndexFor : Int -> String
+objectZIndexFor zOrder =
+    String.fromInt (1000 - zOrder)
 
 
 {-| An object's `zOrder` and its first animation's first frame's

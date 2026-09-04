@@ -123,17 +123,22 @@ renders nothing extra here, correctly.
 
 -}
 
+import AltMath.Vector2 exposing (Vec2)
 import Browser
 import Browser.Dom as Dom
 import Codec
+import Engine.Direction exposing (Direction(..))
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
+import Geometry exposing (Rect)
 import Html exposing (Html, div, option, select, text)
 import Html.Attributes exposing (id, selected, style, value)
 import Html.Events exposing (onInput)
 import Http
 import List.Extra
 import Phosphor
+import Svg
+import Svg.Attributes as SvgAttr
 import Task
 
 
@@ -479,6 +484,7 @@ viewScene zoom scene sheet =
             ]
             (List.map (viewParallaxLayer imageUrl sheet) allLayers
                 ++ List.map (viewObject scene.roomSize.y imageUrl sheet) scene.objects
+                ++ List.concatMap (viewObjectMarkers scene.roomSize.y) scene.objects
             )
         ]
 
@@ -576,6 +582,165 @@ existing center-anchor math downstream is otherwise untouched.
 objectPositionY : Float -> ObjectEntry -> Float
 objectPositionY roomHeight object =
     roomHeight - object.position.y
+
+
+{-| A local, floor-up Y offset (`hotspot.position.y`, `usePosition.y`,
+...) converted straight to CSS -- built on `objectPositionY` exactly
+the way that function's own doc derives the hotspot example
+(`objectPositionY roomHeight object` *is* "where local `y = 0` lands in
+CSS terms", so subtracting any other local `y` from it gives that
+point's own CSS position, the same arithmetic either way).
+-}
+localYToCssY : Float -> ObjectEntry -> Float -> Float
+localYToCssY roomHeight object localY =
+    objectPositionY roomHeight object - localY
+
+
+{-| Debug overlays mirroring what the real Wimpy editor shows when an
+object is selected: a yellow `hotspot` outline and one combined red
+`usePosition`/`useDirection` marker -- a crosshair, with (when there's
+a direction to show) a small triangular arrowhead grafted onto the tip
+of whichever arm that direction points along, e.g. `Back`:
+
+      ^
+      |
+    -─┬-
+      |
+
+rather than a separate icon overlapping the crosshair -- which is
+exactly the "messy when they overlap" problem this replaces (see this
+same function's own earlier, since-reverted attempt). Always shown for
+now -- kept as small, separately-callable pieces (`viewHotspotMarker`,
+`viewUsePositionMarker`) specifically so gating each one behind its own
+on/off toggle later is a small, local change, not a restructure.
+-}
+viewObjectMarkers : Float -> ObjectEntry -> List (Html msg)
+viewObjectMarkers roomHeight object =
+    (object.hotspot
+        |> Maybe.map (viewHotspotMarker roomHeight object >> List.singleton)
+        |> Maybe.withDefault []
+    )
+        ++ viewUsePositionMarker roomHeight object
+
+
+{-| `hotspot`'s local rect, positioned via the same "add the local
+offset, flip only the Y" arithmetic `viewObject`'s own doc already
+established -- `box-sizing: border-box` (unlike `AnimationStudio`'s
+composited-character border) is the right choice here specifically
+*because* this rect's whole job is to mark an exact, already-known
+boundary, not surround separately-sized content, so the border has to
+draw *inside* `width`/`height`, not add to them.
+-}
+viewHotspotMarker : Float -> ObjectEntry -> Rect -> Html msg
+viewHotspotMarker roomHeight object hotspot =
+    div
+        [ style "position" "absolute"
+        , style "left" (px (object.position.x + hotspot.position.x))
+        , style "top" (px (localYToCssY roomHeight object (hotspot.position.y + hotspot.height)))
+        , style "width" (px hotspot.width)
+        , style "height" (px hotspot.height)
+        , style "box-sizing" "border-box"
+        , style "border" "1px solid yellow"
+        , style "z-index" "999999"
+        , style "pointer-events" "none"
+        ]
+        []
+
+
+{-| The crosshair/arrowhead icon's own on-screen size (room pixels,
+same as every other marker here, so it scales naturally with `zoom`
+alongside the objects it annotates) -- also its SVG `viewBox` size
+1-for-1, so every coordinate inside `viewUsePositionIcon` is already in
+room pixels, no separate scale factor to track.
+-}
+crosshairIconSize : Float
+crosshairIconSize =
+    16
+
+
+{-| Nothing to show at all when an object has *neither* `usePosition`
+nor `useDirection` (every real `Prop`) -- otherwise one crosshair icon,
+anchored at `usePosition` when there is one, or (true of every real
+`Spot`, which is nothing *but* a walk-to position + facing, confirmed
+against `Engine.Scene`'s own field-shape table) at the object's own
+position instead, the only sensible reference point left.
+-}
+viewUsePositionMarker : Float -> ObjectEntry -> List (Html msg)
+viewUsePositionMarker roomHeight object =
+    case ( object.usePosition, object.useDirection ) of
+        ( Nothing, Nothing ) ->
+            []
+
+        ( maybeUsePosition, direction ) ->
+            let
+                ( x, y ) =
+                    case maybeUsePosition of
+                        Just usePosition ->
+                            usePositionCss roomHeight object usePosition
+
+                        Nothing ->
+                            ( object.position.x, objectPositionY roomHeight object )
+            in
+            [ viewUsePositionIcon x y direction ]
+
+
+usePositionCss : Float -> ObjectEntry -> Vec2 -> ( Float, Float )
+usePositionCss roomHeight object usePosition =
+    ( object.position.x + usePosition.x, localYToCssY roomHeight object usePosition.y )
+
+
+{-| One crosshair, drawn once as plain SVG lines (a horizontal arm, a
+vertical arm) plus one arrowhead triangle fixed to the *top* of the
+vertical arm -- then the whole icon is rotated as a single rigid shape
+to point that arrowhead the right way, rather than deciding
+per-direction which of four arms gets its own separately-positioned
+arrowhead (an earlier version of this did exactly that, and the
+crosshair's own arms and the arrowhead ended up overlapping messily
+right where they met). `Back` needs no rotation (arrow already points
+up); `Right`/`Front`/`Left` are `90`/`180`/`270` degrees clockwise from
+there -- matching the real Wimpy editor's own on-canvas convention
+(confirmed live: selecting `wallClock`, whose `useDirection` is `Back`,
+shows an upward-pointing indicator at its use position). No `direction`
+at all (no real data has a `usePosition` without one, but nothing rules
+it out) just omits the arrowhead, leaving a plain crosshair.
+-}
+viewUsePositionIcon : Float -> Float -> Maybe Direction -> Html msg
+viewUsePositionIcon x y direction =
+    Svg.svg
+        [ SvgAttr.viewBox ("0 0 " ++ String.fromFloat crosshairIconSize ++ " " ++ String.fromFloat crosshairIconSize)
+        , SvgAttr.width (String.fromFloat crosshairIconSize)
+        , SvgAttr.height (String.fromFloat crosshairIconSize)
+        , style "position" "absolute"
+        , style "left" (px (x - crosshairIconSize / 2))
+        , style "top" (px (y - crosshairIconSize / 2))
+        , style "transform" ("rotate(" ++ String.fromFloat (Maybe.withDefault 0 (Maybe.map directionRotation direction)) ++ "deg)")
+        , style "z-index" "999999"
+        , style "pointer-events" "none"
+        ]
+        (Svg.line [ SvgAttr.x1 "1", SvgAttr.y1 "8", SvgAttr.x2 "15", SvgAttr.y2 "8", SvgAttr.stroke "red", SvgAttr.strokeWidth "1.5" ] []
+            :: Svg.line [ SvgAttr.x1 "8", SvgAttr.y1 "15", SvgAttr.x2 "8", SvgAttr.y2 "1", SvgAttr.stroke "red", SvgAttr.strokeWidth "1.5" ] []
+            :: (direction
+                    |> Maybe.map (\_ -> Svg.polygon [ SvgAttr.points "8,1 5,5.5 11,5.5", SvgAttr.fill "red" ] [])
+                    |> Maybe.map List.singleton
+                    |> Maybe.withDefault []
+               )
+        )
+
+
+directionRotation : Direction -> Float
+directionRotation direction =
+    case direction of
+        Back ->
+            0
+
+        Right ->
+            90
+
+        Front ->
+            180
+
+        Left ->
+            270
 
 
 {-| `layers[].zOrder` runs the *opposite* way CSS `z-index` does —

@@ -1,0 +1,187 @@
+"""Converts a .wimpy room file into this repo's JSON Scene format
+(Engine.Scene.codec's own shape, see src/Engine/Scene.elm), applying
+the same field conversions Bank.json/AStreet.json already went
+through: hex colors, {x,y} positions, hotspot corner-pair -> rect,
+explicit "kind", zsort -> zOrder, background/layer names always as a
+JSON array. Validated against Bank.wimpy (reproduces Bank.json
+byte-for-byte) and used to produce AStreet.json from AStreet.wimpy.
+
+Fields nothing in Engine.Scene decodes yet (usepos2/usedir2/loop/layer,
+lights) are kept verbatim in the output JSON rather than stripped --
+matching this codebase's convention of leaving genuinely-undecoded
+fields in place rather than guessing what to do with them ahead of
+need.
+
+Usage: python3 convert_wimpy.py path/to/Room.wimpy path/to/Room.json
+"""
+
+import json
+import sys
+from collections import OrderedDict
+
+from wimpy_parser import parse_wimpy
+
+
+def color_to_hex(s):
+    """"{r,g,b,a}" -> "#rrggbbaa", matching Engine.Helpers.colorToString
+    exactly: floor(channel * 256), or 255 if channel >= 1."""
+    inner = s.strip("{}")
+    r, g, b, a = [float(x) for x in inner.split(",")]
+
+    def byte(f):
+        v = 255 if f >= 1 else int(f * 256)
+        return format(v, "02x")
+
+    return "#" + byte(r) + byte(g) + byte(b) + byte(a)
+
+
+def vec2(t):
+    x, y = t
+    return OrderedDict([("x", x), ("y", y)])
+
+
+def strip_dir(s):
+    """"DIR_BACK" -> "Back", matching Engine.Direction.codec's own
+    enum strings exactly."""
+    return s.replace("DIR_", "").capitalize()
+
+
+def names_list(value):
+    """A .wimpy `name` field is either one bare string or a list of
+    strings -- always normalized to a JSON array (Engine.Scene's
+    background/layer name fields are List String unconditionally)."""
+    if isinstance(value, list):
+        return list(value)
+    return [value]
+
+
+def convert_layer(layer):
+    return OrderedDict(
+        [
+            ("name", names_list(layer["name"])),
+            ("parallax", layer["parallax"]),
+            ("zOrder", layer["zsort"]),
+        ]
+    )
+
+
+def convert_hotspot(corners):
+    (min_x, min_y), (max_x, max_y) = corners
+    return OrderedDict(
+        [
+            ("position", vec2((min_x, min_y))),
+            ("width", max_x - min_x),
+            ("height", max_y - min_y),
+        ]
+    )
+
+
+def convert_animation(anim):
+    out = OrderedDict()
+    # `loop`/`layer` on an animation entry are real, undecoded fields --
+    # kept verbatim, same as Bank.json's own trashcanFire/star* entries.
+    if "loop" in anim:
+        out["loop"] = anim["loop"]
+    if "layer" in anim:
+        out["layer"] = anim["layer"]
+    out["name"] = anim["name"]
+    out["frames"] = list(anim.get("frames", []))
+    return out
+
+
+def convert_object(obj):
+    out = OrderedDict()
+    # `layer` (object-level debug marker, e.g. astar_* objects) kept verbatim.
+    if "layer" in obj:
+        out["layer"] = obj["layer"]
+    out["name"] = obj["name"]
+
+    if "prop" in obj:
+        kind = "Prop"
+    elif "spot" in obj:
+        kind = "Spot"
+    elif "trigger" in obj:
+        kind = "Trigger"
+    else:
+        kind = "Default"
+    out["kind"] = kind
+
+    if "usedir" in obj:
+        out["useDirection"] = strip_dir(obj["usedir"])
+    if "usedir2" in obj:
+        out["usedir2"] = strip_dir(obj["usedir2"])
+    if "zsort" in obj:
+        out["zOrder"] = obj["zsort"]
+    if "animations" in obj:
+        out["animations"] = [convert_animation(a) for a in obj["animations"]]
+    if "hotspot" in obj:
+        out["hotspot"] = convert_hotspot(obj["hotspot"])
+
+    out["position"] = vec2(obj["pos"])
+
+    if "usepos" in obj:
+        out["usePosition"] = vec2(obj["usepos"])
+    if "usepos2" in obj:
+        # kept verbatim (a plain array), same as Bank.json's wallClock.
+        out["usepos2"] = list(obj["usepos2"])
+
+    return out
+
+
+def convert_light(light):
+    out = OrderedDict()
+    out["color1"] = light["color1"]
+    out["color2"] = light["color2"]
+    out["id"] = light["id"]
+    out["iradius"] = light["iradius"]
+    out["oradius"] = light["oradius"]
+    out["rate"] = light["rate"]
+    out["clipping"] = [list(light["clipping"][0]), list(light["clipping"][1])]
+    out["position"] = list(light["pos"])
+    return out
+
+
+def convert(source):
+    out = OrderedDict()
+    out["ambientLight"] = color_to_hex(source["ambient_light"])
+    out["background"] = names_list(source["background"])
+    out["name"] = source["name"]
+    out["roomScale"] = source["room_scale"]
+    out["sheet"] = source["sheet"]
+    out["layers"] = [convert_layer(l) for l in source.get("layers", [])]
+    if "lights" in source:
+        out["lights"] = [convert_light(l) for l in source["lights"]]
+    out["objects"] = [convert_object(o) for o in source["objects"]]
+    # room_bounds dropped -- see the sanity check in __main__ below,
+    # which refuses to drop it silently if it ever isn't just room_size.
+    out["roomSize"] = vec2(source["room_size"])
+    out["scaling"] = list(source.get("scaling", []))
+    out["walkboxes"] = [OrderedDict([("polygon", w["polygon"])]) for w in source.get("walkboxes", [])]
+    return out
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        print("Usage: python3 convert_wimpy.py path/to/Room.wimpy path/to/Room.json", file=sys.stderr)
+        sys.exit(1)
+
+    in_path, out_path = sys.argv[1], sys.argv[2]
+    with open(in_path) as f:
+        text = f.read()
+    source = parse_wimpy(text)
+    result = convert(source)
+
+    # sanity check: room_bounds (if present) must equal room_size, or we'd
+    # be silently losing real information -- fail loudly instead.
+    if "room_bounds" in source:
+        (bx0, by0), (bx1, by1) = source["room_bounds"]
+        sx, sy = source["room_size"]
+        assert (bx0, by0) == (0, 0) and (bx1, by1) == (sx, sy), (
+            f"room_bounds {source['room_bounds']} != room_size {source['room_size']} -- "
+            "dropping room_bounds would lose real data, stopping."
+        )
+
+    with open(out_path, "w") as f:
+        json.dump(result, f, indent=4)
+        f.write("\n")
+    print(f"wrote {out_path}")

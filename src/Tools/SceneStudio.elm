@@ -1,15 +1,20 @@
-module Tools.SceneStudio exposing (main)
+port module Tools.SceneStudio exposing (main)
 
 {-| A small standalone viewer for a `Scene` and its declared `objects` —
 separate from the actual game (`Main.elm`), the same way `AnimationStudio`
 is. Renders the scene's `background`, its parallax `layers`, and its
-`objects` -- no walkboxes yet, no *scene* picker (loads
-`src/Game/AStreet.json` directly; swapping which scene loads is still a
-one-line URL change, same as it was for `Bank.json` before it). There is
-a zoom picker, though (`viewToolbar`/`viewZoomPicker`, styled just like
-`AnimationStudio`'s own) -- room art renders at its own native
-`roomScale` by default, often too large to see the whole room at once,
-so the picker lets you zoom back out.
+`objects` -- no walkboxes yet. Starts with nothing loaded and accepts
+_any_ scene JSON dropped onto it (see `sceneFileDecoder`/
+`viewEmptyState`) -- read via `elm/file`'s `File.toString`, decoded with
+the same `Scene.codec` an `Http.get` used to (back when this tool only
+ever loaded one fixed file). The dropped scene's own `sheet` field (a
+bare name, e.g. `"AStreet"`) still resolves and fetches its spritesheet
+over `Http` exactly as before, just triggered by the drop instead of at
+startup. There is a zoom picker, though (`viewToolbar`/`viewZoomPicker`,
+styled just like `AnimationStudio`'s own), once a scene's actually
+loaded -- room art renders at its own native `roomScale` by default,
+often too large to see the whole room at once, so the picker lets you
+zoom back out.
 
 Run via
 
@@ -33,7 +38,7 @@ geometry math drifting apart.
 **The background is itself just another parallax layer, not a special
 case** — confirmed against the real, related `engines/twp` reimplementation
 (`engines/twp/room.cpp`, the room-parsing function): it constructs a
-`Layer` for `background` with `parallax = (1, 1)` and `zsort = 0` *before*
+`Layer` for `background` with `parallax = (1, 1)` and `zsort = 0` _before_
 parsing the JSON's own `layers[]` array, then pushes every real layer
 into that same list. That's exactly why `Bank.json`'s own 4 real layers
 use `zOrder` `-2, -1, 1, 2` and never `0` — `0` is already taken, by the
@@ -65,7 +70,7 @@ against a 624px room) simply overflows past the room's own bounds at
 exactly like it would in the real engine once `cameraX` starts moving
 and reveals the rest.
 
-**A `background`/layer `name` can be *several* frame names, tiled
+**A `background`/layer `name` can be _several_ frame names, tiled
 left-to-right into one wider image — a real need, confirmed against
 `src/Game/AStreet.wimpy` itself, not a hypothetical.** `AStreet`'s own
 `background` is `["background_left", "background_right"]`, and its
@@ -73,11 +78,11 @@ left-to-right into one wider image — a real need, confirmed against
 (`Bank.json` never needed more than one frame per layer, but
 `Engine.Scene.LayerEntry.name`/`Scene.background` are both `List
 String` regardless, so this module doesn't special-case the
-single-frame case at all). Each tile's *untrimmed* canvas
+single-frame case at all). Each tile's _untrimmed_ canvas
 (`sourceSize`) sits edge-to-edge with the next one — confirmed by real
 numbers, not assumed: `background_left`'s `sourceSize.width` is `2000`,
 `background_right`'s is `600`, summing to exactly `2600`,
-`AStreet.wimpy`'s own `room_size.x`. So tile *N*'s canvas starts at the
+`AStreet.wimpy`'s own `room_size.x`. So tile _N_'s canvas starts at the
 sum of every earlier tile's own `sourceSize.width`; the trimmed frame
 within each tile still sits at its own `offset`, exactly like the
 single-tile case already worked.
@@ -86,10 +91,10 @@ single-tile case already worked.
 vector) is still fine — no real data here (`Bank.json` or
 `AStreet.wimpy`) ever sets a distinct vertical parallax rate.
 
-**Objects are anchored at their sprite's *center*, not their top-left —
+**Objects are anchored at their sprite's _center_, not their top-left —
 confirmed against `engines/twp/scenegraph.cpp`'s `Anim::drawCore`**:
 `left = spriteSourceSize.left - sourceSize.x / 2`, `top =
-spriteSourceSize.top - sourceSize.y / 2`, i.e. the object's *untrimmed*
+spriteSourceSize.top - sourceSize.y / 2`, i.e. the object's _untrimmed_
 canvas is centered on `position`, then the trimmed frame's own `offset`
 shifts it from there — the same nested "canvas, then trim" shape
 `viewParallaxLayer`/`viewFrame` already use, just anchored at the
@@ -104,7 +109,7 @@ point.
 **Only `Default` and `Prop` objects actually render a sprite here.**
 `Trigger` is _"invisible... used for camera/logic triggers"_ and `Spot`
 is _"no rendering at all"_ (both per `ObjectKind`'s own doc) — and, not
-by coincidence, `zOrder` (needed to know *where* in the stack to draw)
+by coincidence, `zOrder` (needed to know _where_ in the stack to draw)
 is present on every real `Default`/`Prop`/`Trigger` object and absent on
 every real `Spot` (see `Engine.Scene`'s own doc for the exact count),
 so gating on "has a `zOrder`" and "has a first frame to show" already
@@ -112,8 +117,8 @@ excludes exactly the kinds that shouldn't render, without needing to
 match on `kind` separately.
 
 **Which animation, and which frame of it, for a static (non-playing)
-preview like this**: the object's own *first* `animations` entry, and
-that animation's own *first* frame — a deliberately simple "what does
+preview like this**: the object's own _first_ `animations` entry, and
+that animation's own _first_ frame — a deliberately simple "what does
 this object look like at rest" default, not a simulation of Zak's own
 runtime state (open/closed, lit/unlit, ...), which lives in the script
 layer this tool doesn't load. An object with zero `animations` (13 of
@@ -130,10 +135,11 @@ import Codec
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
+import File exposing (File)
 import Geometry exposing (Rect)
 import Html exposing (Html, div, option, select, text)
 import Html.Attributes exposing (checked, id, selected, style, type_, value)
-import Html.Events exposing (on, onCheck, onInput)
+import Html.Events exposing (on, onCheck, onInput, preventDefaultOn)
 import Http
 import Json.Decode as Decode
 import List.Extra
@@ -160,7 +166,7 @@ sceneViewportId =
     "scene-viewport"
 
 
-{-| The *scaled* room content div's own DOM id (the one with `transform:
+{-| The _scaled_ room content div's own DOM id (the one with `transform:
 scale(zoom)`, nested inside `sceneViewportId`) -- needed to convert a
 click's raw `clientX`/`clientY` into room-space coordinates (see
 `ClickedScene`'s own handling): `Browser.Dom.getElement`'s returned
@@ -174,7 +180,7 @@ sceneStageId =
     "scene-stage"
 
 
-main : Program () Model Msg
+main : Program (Maybe String) Model Msg
 main =
     Browser.element
         { init = init
@@ -184,8 +190,27 @@ main =
         }
 
 
+{-| Remembers the last successfully-loaded scene file's own name (e.g.
+`"AStreet.json"`) in `localStorage`, keyed on the host page's own JS --
+see `scene-studio.html`. This tool's first port: nothing else here
+needed to reach outside the Elm runtime before. Only the _name_ is
+persisted, not its content, because on the next startup that name is
+looked up fresh under `src/Game/` (see `init`'s own flags handling) --
+this only ever remembers one of the checked-in scenes, not an
+arbitrary dropped file from elsewhere on disk (a browser can't re-open
+a path it was never given a persistent handle to).
+-}
+port saveLastSceneFileName : String -> Cmd msg
+
+
+{-| `NotLoaded` is the real startup state now -- the tool no longer
+fetches any fixed scene on its own (see this module's own doc): it
+waits for a scene JSON to be dropped onto it, and only then kicks off
+`Loading` the corresponding spritesheet over `Http`, same as before.
+-}
 type Load a
-    = Loading
+    = NotLoaded
+    | Loading
     | Loaded a
     | Failed String
 
@@ -197,12 +222,12 @@ type alias Model =
     , selectedObjectName : Maybe String
     , hiddenLayerZOrders : Set Int
     , objectFilter : String
+    , isDraggingOver : Bool
     }
 
 
 type Msg
-    = GotScene (Result Http.Error Scene)
-    | GotSpriteSheet (Result Http.Error SpriteSheet)
+    = GotSpriteSheet (Result Http.Error SpriteSheet)
     | PickedZoom Float
     | CenteredCamera (Result Dom.Error ())
     | ClickedScene Float Float
@@ -215,6 +240,11 @@ type Msg
     | ChangedUsePositionY String
     | ChangedPositionX String
     | ChangedPositionY String
+    | DroppedSceneFile File
+    | GotDroppedSceneFileContent String String
+    | DragEnteredDropZone
+    | DragLeftDropZone
+    | GotRememberedScene (Result Http.Error Scene)
 
 
 {-| The fixed zoom options offered alongside the scene's own `roomScale`
@@ -227,34 +257,110 @@ zoomLevels =
     [ 0.5, 1, 2 ]
 
 
-init : () -> ( Model, Cmd Msg )
-init _ =
-    ( { scene = Loading, spriteSheet = Loading, zoom = 1, selectedObjectName = Nothing, hiddenLayerZOrders = Set.empty, objectFilter = "" }
-    , Cmd.batch
-        [ Http.get
-            { url = "./src/Game/AStreet.json"
-            , expect = Http.expectJson GotScene (Codec.decoder Scene.codec)
+{-| `flags` is whatever `scene-studio.html`'s own bootstrap script read
+out of `localStorage` before starting the Elm app -- the last scene
+file name saved by `saveLastSceneFileName`, or `Nothing` if there
+isn't one yet (first run, or `localStorage` cleared). When present, it
+names one of the checked-in files under `src/Game/`, so it's fetched
+over `Http` exactly the way this tool used to always fetch
+`AStreet.json`; any failure there (missing/renamed/moved file, bad
+JSON) just falls back to the ordinary blank slate rather than showing
+an error the user never asked to see -- they didn't just drop
+anything, this is an automatic background retry of what they had open
+last time.
+-}
+init : Maybe String -> ( Model, Cmd Msg )
+init lastSceneFileName =
+    let
+        model : Model
+        model =
+            { scene = NotLoaded
+            , spriteSheet = NotLoaded
+            , zoom = 1
+            , selectedObjectName = Nothing
+            , hiddenLayerZOrders = Set.empty
+            , objectFilter = ""
+            , isDraggingOver = False
             }
-        , Http.get
-            { url = "./SpriteSheets/AStreet.json"
-            , expect = Http.expectJson GotSpriteSheet (Codec.decoder SpriteSheet.codec)
-            }
-        ]
-    )
+    in
+    case lastSceneFileName of
+        Just fileName ->
+            ( { model | scene = Loading }
+            , Http.get
+                { url = "./src/Game/" ++ fileName
+                , expect = Http.expectJson GotRememberedScene (Codec.decoder Scene.codec)
+                }
+            )
+
+        Nothing ->
+            ( model, Cmd.none )
+
+
+{-| Fetches the spritesheet a _decoded_ scene names via its own `sheet`
+field (a bare name, e.g. `"AStreet"` — confirmed directly against both
+real scene files) -- the same URL shape `init` used to build for the
+one fixed scene it loaded, just triggered once a scene is actually
+known instead of unconditionally at startup.
+-}
+fetchSpriteSheetCmd : Scene -> Cmd Msg
+fetchSpriteSheetCmd scene =
+    Http.get
+        { url = "./SpriteSheets/" ++ scene.sheet ++ ".json"
+        , expect = Http.expectJson GotSpriteSheet (Codec.decoder SpriteSheet.codec)
+        }
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
-        GotScene (Ok scene) ->
-            let
-                newModel =
-                    { model | scene = Loaded scene, zoom = toFloat scene.roomScale }
-            in
-            ( newModel, centerCameraCmdWhenReady newModel )
+        DroppedSceneFile file ->
+            ( { model | isDraggingOver = False }
+            , Task.perform (GotDroppedSceneFileContent (File.name file)) (File.toString file)
+            )
 
-        GotScene (Err err) ->
-            ( { model | scene = Failed (httpErrorToString err) }, Cmd.none )
+        GotDroppedSceneFileContent fileName raw ->
+            case Codec.decodeString Scene.codec raw of
+                Ok scene ->
+                    -- A drop replaces whatever was loaded before (see this
+                    -- module's own doc) -- every field that's specific to
+                    -- the *previous* scene resets here too, not just
+                    -- `scene`/`spriteSheet`, so a stale selection/filter/
+                    -- hidden-layer set from the old room can't leak into
+                    -- the new one.
+                    ( { model
+                        | scene = Loaded scene
+                        , spriteSheet = Loading
+                        , zoom = toFloat scene.roomScale
+                        , selectedObjectName = Nothing
+                        , hiddenLayerZOrders = Set.empty
+                        , objectFilter = ""
+                      }
+                    , Cmd.batch [ fetchSpriteSheetCmd scene, saveLastSceneFileName fileName ]
+                    )
+
+                Err error ->
+                    ( { model | scene = Failed (Decode.errorToString error), spriteSheet = NotLoaded }
+                    , Cmd.none
+                    )
+
+        DragEnteredDropZone ->
+            ( { model | isDraggingOver = True }, Cmd.none )
+
+        DragLeftDropZone ->
+            ( { model | isDraggingOver = False }, Cmd.none )
+
+        GotRememberedScene (Ok scene) ->
+            ( { model | scene = Loaded scene, spriteSheet = Loading, zoom = toFloat scene.roomScale }
+            , fetchSpriteSheetCmd scene
+            )
+
+        GotRememberedScene (Err _) ->
+            -- The remembered file is gone, renamed, or no longer valid --
+            -- this was an automatic background retry, not something the
+            -- user asked for, so it fails quietly into the ordinary blank
+            -- slate rather than showing an error for a load they never
+            -- triggered themselves.
+            ( { model | scene = NotLoaded }, Cmd.none )
 
         PickedZoom zoom ->
             ( { model | zoom = zoom }, centerCameraCmd )
@@ -412,7 +518,7 @@ updateSelectedObject model updateFn =
             model
 
 
-{-| Fires exactly once, right when the *second* of `scene`/`spriteSheet`
+{-| Fires exactly once, right when the _second_ of `scene`/`spriteSheet`
 finishes loading (whichever one that is) -- see `centerCameraCmd`'s own
 doc for what it actually does and why.
 -}
@@ -426,7 +532,7 @@ centerCameraCmdWhenReady model =
             Cmd.none
 
 
-{-| Scrolls the room stage so its *middle* is what's initially visible,
+{-| Scrolls the room stage so its _middle_ is what's initially visible,
 matching Wimpy's own default camera framing (confirmed against its
 screenshots this session -- centered on the vault, not showing either
 edge of the room) rather than this tool's own previous default of
@@ -484,78 +590,147 @@ httpErrorToString error =
 view : Model -> Html Msg
 view model =
     div
-        [ -- Same three semantic font-size variables as `AnimationStudio`,
-          -- so both tools' text sizing can be retuned the same way.
-          style "--text-sm" "0.75rem"
-        , style "--text-base" "1rem"
-        , style "--text-lg" "1.25rem"
-        , style "font-family" "-apple-system, sans-serif"
+        [ style "font-family" "-apple-system, sans-serif"
         , style "display" "flex"
         , style "height" "100vh"
+
+        -- Drop works anytime, not just on the empty-state screen (see
+        -- this module's own doc) -- so these listeners live on the
+        -- root, not on `viewEmptyState`. `dragover` must call
+        -- `preventDefault` or the browser refuses to fire `drop` at
+        -- all; reusing `DragEnteredDropZone` for that (rather than a
+        -- separate no-op `Msg`) also keeps the hover highlight in sync
+        -- with what's actually a valid drop target.
+        , preventDefaultOn "dragover" (Decode.succeed ( DragEnteredDropZone, True ))
+        , preventDefaultOn "dragleave" (Decode.succeed ( DragLeftDropZone, True ))
+        , preventDefaultOn "drop" (Decode.map (\msg -> ( msg, True )) sceneFileDecoder)
         ]
-        [ div
-            [ style "flex" "1"
-            , style "min-width" "0"
+        (case ( model.scene, model.spriteSheet ) of
+            ( Loaded scene, Loaded sheet ) ->
+                viewLoadedLayout model scene sheet
+
+            ( Failed err, _ ) ->
+                [ viewEmptyState model.isDraggingOver ("Couldn't load scene: " ++ err) ]
+
+            ( _, Failed err ) ->
+                [ viewEmptyState model.isDraggingOver ("Couldn't load sprite sheet: " ++ err) ]
+
+            ( NotLoaded, _ ) ->
+                [ viewEmptyState model.isDraggingOver "No scene loaded. Drop a scene JSON file here" ]
+
+            _ ->
+                [ viewEmptyState model.isDraggingOver "Loading…" ]
+        )
+
+
+{-| The standard `elm/file` drag-and-drop shape, straight from its own
+package doc -- the dropped file's raw text content is read
+asynchronously afterward, in `update`'s own `DroppedSceneFile`
+handling (`File.toString`), not here.
+-}
+sceneFileDecoder : Decode.Decoder Msg
+sceneFileDecoder =
+    Decode.at [ "dataTransfer", "files" ] (Decode.index 0 File.decoder)
+        |> Decode.map DroppedSceneFile
+
+
+{-| Today's toolbar+stage+sidebar layout -- only reachable once both
+`scene` and `spriteSheet` are `Loaded` (see `view`'s own `case`), same
+markup as before this module accepted drops at all.
+-}
+viewLoadedLayout : Model -> Scene -> SpriteSheet -> List (Html Msg)
+viewLoadedLayout model scene sheet =
+    [ div
+        [ style "flex" "1"
+        , style "min-width" "0"
+        , style "display" "flex"
+        , style "flex-direction" "column"
+        ]
+        [ viewToolbar model scene
+        , div
+            [ -- The room is almost always wider (and can be taller) than
+              -- the browser window at `zoom`, so this is a real scrollable
+              -- viewport onto it, not just a layout box -- `id` lets
+              -- `centerCameraCmd` read/set its scroll position once
+              -- loading (or a zoom change) finishes, landing on the
+              -- room's middle instead of its left edge (see that
+              -- function's own doc). `centerCameraCmd` only has scroll
+              -- room to work with when the (scaled) room is actually
+              -- bigger than this viewport, though -- at a small enough
+              -- `zoom` the whole room fits, and without help it would
+              -- just sit pinned at this container's own top-left flow
+              -- position instead of the middle of the leftover space.
+              -- `display: flex` + centered `align-items`/
+              -- `justify-content` covers that case directly, and doesn't
+              -- fight `centerCameraCmd`'s own scroll-position centering
+              -- for the overflowing case -- confirmed live, scrolling
+              -- still reaches every edge of an oversized, flex-centered
+              -- room.
+              id sceneViewportId
+            , style "flex" "1"
             , style "display" "flex"
-            , style "flex-direction" "column"
+            , style "align-items" "center"
+            , style "justify-content" "center"
+            , style "overflow" "auto"
+            , style "background" "#1e1e1e"
             ]
-            [ viewToolbar model
-            , div
-                [ -- The room is almost always wider (and can be taller) than
-                  -- the browser window at `zoom`, so this is a real scrollable
-                  -- viewport onto it, not just a layout box -- `id` lets
-                  -- `centerCameraCmd` read/set its scroll position once
-                  -- loading (or a zoom change) finishes, landing on the
-                  -- room's middle instead of its left edge (see that
-                  -- function's own doc). `centerCameraCmd` only has scroll
-                  -- room to work with when the (scaled) room is actually
-                  -- bigger than this viewport, though -- at a small enough
-                  -- `zoom` the whole room fits, and without help it would
-                  -- just sit pinned at this container's own top-left flow
-                  -- position instead of the middle of the leftover space.
-                  -- `display: flex` + centered `align-items`/
-                  -- `justify-content` covers that case directly, and doesn't
-                  -- fight `centerCameraCmd`'s own scroll-position centering
-                  -- for the overflowing case -- confirmed live, scrolling
-                  -- still reaches every edge of an oversized, flex-centered
-                  -- room.
-                  id sceneViewportId
-                , style "flex" "1"
-                , style "display" "flex"
-                , style "align-items" "center"
-                , style "justify-content" "center"
-                , style "overflow" "auto"
-                , style "background" "#1e1e1e"
-                ]
-                [ case ( model.scene, model.spriteSheet ) of
-                    ( Loaded scene, Loaded sheet ) ->
-                        viewScene model.zoom model.selectedObjectName model.hiddenLayerZOrders scene sheet
-
-                    ( Failed err, _ ) ->
-                        viewMessage ("Couldn't load scene: " ++ err)
-
-                    ( _, Failed err ) ->
-                        viewMessage ("Couldn't load sprite sheet: " ++ err)
-
-                    _ ->
-                        viewMessage "Loading…"
-                ]
-            ]
-        , viewInspector model
+            [ viewScene model.zoom model.selectedObjectName model.hiddenLayerZOrders scene sheet ]
         ]
+    , viewInspector model
+    ]
 
 
-viewToolbar : Model -> Html Msg
-viewToolbar model =
+{-| The whole app while there's no fully-loaded scene+spritesheet yet
+(startup, a decode/fetch error, or a fetch in flight) -- no toolbar
+(nothing to zoom yet), no sidebar (nothing to inspect yet), just the
+same dark stage background with a centered message, filling the same
+`flex: 1` extent the toolbar+stage column normally would. `view`'s own
+root carries the drag/drop listeners, not this div, so the message
+area doesn't need its own -- but the hover highlight (a lighter
+background + a dashed border, confirming the target is "live" before
+the file is released) is drawn here, since it only makes sense right
+around the message itself.
+-}
+viewEmptyState : Bool -> String -> Html Msg
+viewEmptyState isDraggingOver message =
+    div
+        [ style "flex" "1"
+        , style "display" "flex"
+        , style "align-items" "center"
+        , style "justify-content" "center"
+        , style "box-sizing" "border-box"
+        , style "border" "2px dashed"
+        , style "border-color"
+            (if isDraggingOver then
+                "#888"
+
+             else
+                "transparent"
+            )
+        , style "background"
+            (if isDraggingOver then
+                "#2a2a2a"
+
+             else
+                "#1e1e1e"
+            )
+        ]
+        [ viewMessage message ]
+
+
+viewToolbar : Model -> Scene -> Html Msg
+viewToolbar model scene =
     div
         [ style "display" "flex"
         , style "align-items" "center"
+        , style "gap" "2rem"
         , style "padding" "0.625rem 1rem"
         , style "border-bottom" "1px solid #ccc"
         , style "background" "#eee"
-        , style "font-size" "var(--text-sm)"
+        -- , style "font-size" "var(--text-sm)"
         ]
-        [ Html.label
+        [ text ("Scene: " ++ scene.name)
+        , Html.label
             [ style "display" "flex"
             , style "align-items" "center"
             , style "gap" "0.25rem"
@@ -572,7 +747,7 @@ viewToolbar model =
 handling) -- room art is native-pixel-tiny, so its own scale is usually
 the most useful starting point, same reasoning `AnimationStudio`'s own
 zoom picker doc already gives for defaulting away from 100%. The fixed
-`zoomLevels` (`50%`/`100%`/`200%`) are offered *alongside* that native
+`zoomLevels` (`50%`/`100%`/`200%`) are offered _alongside_ that native
 value (via `List.Extra.unique`, guarding the rare case they coincide)
 specifically so the user can zoom back out when `roomScale` itself
 makes the room too big to see all at once -- the actual point of this
@@ -602,6 +777,9 @@ viewZoomPicker model =
                         )
                 )
 
+        NotLoaded ->
+            text ""
+
         Loading ->
             text ""
 
@@ -613,7 +791,7 @@ viewMessage : String -> Html msg
 viewMessage message =
     div
         [ style "padding" "1rem"
-        , style "font-size" "var(--text-base)"
+        , style "font-size" "var(--text-lg)"
         , style "color" "#ccc"
         ]
         [ text message ]
@@ -654,7 +832,7 @@ viewInspector model =
             Nothing ->
                 div
                     [ style "padding" "0.75rem"
-                    , style "font-size" "var(--text-sm)"
+                    -- , style "font-size" "var(--text-base)"
                     , style "color" "#666"
                     , style "font-style" "italic"
                     ]
@@ -681,6 +859,7 @@ geometry involved at all, just `scene.objects` and a name match.
 The filter box matters in practice, not just for parity with Wimpy:
 `AStreet` alone has 122 objects, `Bank` 44 -- scrolling to find one by
 eye stops being practical well before that.
+
 -}
 viewObjectsSection : String -> Maybe String -> Scene -> Html Msg
 viewObjectsSection filterText selectedObjectName scene =
@@ -691,7 +870,7 @@ viewObjectsSection filterText selectedObjectName scene =
     in
     div [ style "padding" "0.75rem" ]
         [ Html.h2
-            [ style "font-size" "var(--text-lg)"
+            [ style "font-size" "var(--text-base)"
             , style "margin" "0 0 1rem 0"
             , style "text-transform" "uppercase"
             , style "color" "#666"
@@ -705,7 +884,7 @@ viewObjectsSection filterText selectedObjectName scene =
             , type_ "search"
             , style "width" "100%"
             , style "box-sizing" "border-box"
-            , style "font-size" "var(--text-sm)"
+            -- , style "font-size" "var(--text-base)"
             , style "padding" "0.375rem 0.5rem"
             , style "border" "1px solid #ccc"
             , style "border-radius" "0.25rem"
@@ -735,7 +914,7 @@ viewObjectRow selectedObjectName object =
     div
         [ Html.Events.onClick (PickedObjectName object.name)
         , style "padding" "0.25rem 0.5rem"
-        , style "font-size" "var(--text-sm)"
+        -- , style "font-size" "var(--text-sm)"
         , style "cursor" "pointer"
         , style "background"
             (if isSelected then
@@ -758,10 +937,10 @@ viewLayersSection : Set Int -> Scene -> Html Msg
 viewLayersSection hiddenLayerZOrders scene =
     div [ style "padding" "0.75rem" ]
         [ Html.h2
-            [ style "font-size" "var(--text-lg)"
+            [ style "font-size" "var(--text-base)"
             , style "margin" "0 0 1rem 0"
             , style "text-transform" "uppercase"
-            , style "color" "#666"            
+            , style "color" "#666"
             ]
             [ text "Layers" ]
         , div [] (allSceneLayers scene |> List.indexedMap (viewLayerRow hiddenLayerZOrders))
@@ -775,7 +954,7 @@ viewLayerRow hiddenLayerZOrders index layer =
         , style "align-items" "center"
         , style "gap" "0.5rem"
         , style "padding" "0.5rem"
-        , style "font-size" "var(--text-sm)"
+        -- , style "font-size" "var(--text-sm)"
         , style "cursor" "pointer"
         , style "background" (zebraBackground index)
         ]
@@ -828,10 +1007,10 @@ viewObjectFields : ObjectEntry -> Html Msg
 viewObjectFields object =
     div [ style "padding" "0.75rem" ]
         [ Html.h2
-            [ style "font-size" "var(--text-lg)"
+            [ style "font-size" "var(--text-base)"
             , style "margin" "0 0 1rem 0"
             , style "text-transform" "uppercase"
-            , style "color" "#666"            
+            , style "color" "#666"
             ]
             [ text "Properties" ]
         , Html.table [ style "width" "100%", style "border-collapse" "collapse" ]
@@ -863,7 +1042,7 @@ viewFieldRow index ( label, content ) =
         [ Html.th
             [ style "text-align" "left"
             , style "padding" "0.5rem"
-            , style "font-size" "var(--text-sm)"
+            -- , style "font-size" "var(--text-sm)"
             , style "font-weight" "normal"
             , style "color" "#666"
             , style "white-space" "nowrap"
@@ -872,7 +1051,7 @@ viewFieldRow index ( label, content ) =
             [ text label ]
         , Html.td
             [ style "padding" "0.5rem"
-            , style "font-size" "var(--text-sm)"
+            -- , style "font-size" "var(--text-sm)"
             , style "text-align" "right"
             , style "word-break" "break-word"
             ]
@@ -1013,7 +1192,7 @@ rectText rect =
 same way the real engine's own camera bounds would -- then magnified by
 the current `zoom` (from `Model`, defaulting to `roomScale`, see
 `viewZoomPicker`'s own doc) via `transform: scale(...)`, the same
-"outer wrapper sized to the *scaled* footprint, inner content unscaled"
+"outer wrapper sized to the _scaled_ footprint, inner content unscaled"
 technique `AnimationStudio`'s `viewCharacter` already uses, for the
 same reason: `transform` doesn't affect layout/box size, so the
 scrollable parent needs the true on-screen footprint given explicitly.
@@ -1081,8 +1260,6 @@ allSceneLayers scene =
         |> List.sortBy .zOrder
 
 
-
-
 {-| One layer (or the background, see `viewScene`) -- its (possibly
 several, see this module's own doc) tiles laid out left-to-right from
 the room's origin, shifted as a whole by `-cameraX * parallax`.
@@ -1099,7 +1276,7 @@ viewParallaxLayer imageUrl sheet layer =
         (viewTiles imageUrl sheet layer.name)
 
 
-{-| Lays out a layer's frame names left-to-right: tile *N*'s canvas
+{-| Lays out a layer's frame names left-to-right: tile _N_'s canvas
 starts at the sum of every earlier tile's own `sourceSize.width` --
 see this module's own doc for why that's the right accumulation basis
 (not the possibly-trimmed `frame`'s own width). A name that doesn't
@@ -1134,7 +1311,7 @@ viewTiles imageUrl sheet names =
 {-| One object, if it has anything to show -- see this module's own doc
 for why only `Default`/`Prop` objects with a first frame to resolve
 render anything at all, and why `position` anchors the sprite's
-*center* rather than its top-left. Outlined in cyan when it's the
+_center_ rather than its top-left. Outlined in cyan when it's the
 currently-selected one -- selection itself is resolved elsewhere (see
 `smallestObjectAt`'s own doc for why this div has no `onClick` of its
 own). `outline` rather than `border` deliberately: it doesn't add to
@@ -1170,7 +1347,7 @@ viewObject roomHeight selectedObjectName imageUrl sheet object =
                 ]
 
 
-{-| `position.y` measures height *above the floor*, not distance down
+{-| `position.y` measures height _above the floor_, not distance down
 from the ceiling -- confirmed directly against the real Wimpy editor,
 not guessed: selecting `wallClock` there draws its `hotspot` rectangle
 correctly high up on the wall around the clock face, while its (quite
@@ -1186,7 +1363,7 @@ top-left/Y-down, and that's still right for `background`/`layers`
 pixel) -- it just isn't the convention `objects[].position` itself
 uses. `offset`/`sourceSize` (a frame's own trim geometry within its
 atlas canvas) stay plain image-space Y-down throughout, unaffected by
-any of this -- only the *anchor* (`position`) needs flipping, so the
+any of this -- only the _anchor_ (`position`) needs flipping, so the
 existing center-anchor math downstream is otherwise untouched.
 -}
 objectPositionY : Float -> ObjectEntry -> Float
@@ -1197,7 +1374,7 @@ objectPositionY roomHeight object =
 {-| A local, floor-up Y offset (`hotspot.position.y`, `usePosition.y`,
 ...) converted straight to CSS -- built on `objectPositionY` exactly
 the way that function's own doc derives the hotspot example
-(`objectPositionY roomHeight object` *is* "where local `y = 0` lands in
+(`objectPositionY roomHeight object` _is_ "where local `y = 0` lands in
 CSS terms", so subtracting any other local `y` from it gives that
 point's own CSS position, the same arithmetic either way).
 -}
@@ -1223,6 +1400,7 @@ same function's own earlier, since-reverted attempt). Always shown for
 now -- kept as small, separately-callable pieces (`viewHotspotMarker`,
 `viewUsePositionMarker`) specifically so gating each one behind its own
 on/off toggle later is a small, local change, not a restructure.
+
 -}
 viewObjectMarkers : Float -> ObjectEntry -> List (Html msg)
 viewObjectMarkers roomHeight object =
@@ -1237,9 +1415,9 @@ viewObjectMarkers roomHeight object =
 offset, flip only the Y" arithmetic `viewObject`'s own doc already
 established -- `box-sizing: border-box` (unlike `AnimationStudio`'s
 composited-character border) is the right choice here specifically
-*because* this rect's whole job is to mark an exact, already-known
+_because_ this rect's whole job is to mark an exact, already-known
 boundary, not surround separately-sized content, so the border has to
-draw *inside* `width`/`height`, not add to them.
+draw _inside_ `width`/`height`, not add to them.
 -}
 viewHotspotMarker : Float -> ObjectEntry -> Rect -> Html msg
 viewHotspotMarker roomHeight object hotspot =
@@ -1268,10 +1446,10 @@ crosshairIconSize =
     16
 
 
-{-| Nothing to show at all when an object has *neither* `usePosition`
+{-| Nothing to show at all when an object has _neither_ `usePosition`
 nor `useDirection` (every real `Prop`) -- otherwise one crosshair icon,
 anchored at `usePosition` when there is one, or (true of every real
-`Spot`, which is nothing *but* a walk-to position + facing, confirmed
+`Spot`, which is nothing _but_ a walk-to position + facing, confirmed
 against `Engine.Scene`'s own field-shape table) at the object's own
 position instead, the only sensible reference point left.
 -}
@@ -1300,7 +1478,7 @@ usePositionCss roomHeight object usePosition =
 
 
 {-| One crosshair, drawn once as plain SVG lines (a horizontal arm, a
-vertical arm) plus one arrowhead triangle fixed to the *top* of the
+vertical arm) plus one arrowhead triangle fixed to the _top_ of the
 vertical arm -- then the whole icon is rotated as a single rigid shape
 to point that arrowhead the right way, rather than deciding
 per-direction which of four arms gets its own separately-positioned
@@ -1353,18 +1531,18 @@ directionRotation direction =
             270
 
 
-{-| `layers[].zOrder` runs the *opposite* way CSS `z-index` does —
+{-| `layers[].zOrder` runs the _opposite_ way CSS `z-index` does —
 confirmed directly against the real Wimpy editor (not `engines/twp`,
-which was the wrong place to look for this): `layers` with a *lower*
+which was the wrong place to look for this): `layers` with a _lower_
 `zOrder` (`near_foreground`/`foreground`, `-2`/`-1`) sit closer to the
 camera, in front of everything with a higher one, while `sky`
 (`zOrder = 2`, the highest of the four) sits farthest away and ends up
 fully hidden behind `background` (`zOrder = 0`). So "closer to camera"
-(lower `zOrder`) has to become a *higher* CSS `z-index` — negating is
+(lower `zOrder`) has to become a _higher_ CSS `z-index` — negating is
 the simplest mapping that flips the order while leaving relative
 comparisons (all `z-index` ever needs) intact.
 
-**Objects' own `zOrder` is *not* negated the same way** (see
+**Objects' own `zOrder` is _not_ negated the same way** (see
 `viewObject`) -- every real object's `zOrder` is a much larger positive
 number (`44`-`168`) than any real layer's (`-2`..`2`), so left as-is it
 already sorts above the whole (negated) layer stack, exactly matching
@@ -1373,6 +1551,7 @@ Wimpy showing `wallClock`/`bankRope` rendered on top of the furnished
 every object's z-index deeply negative (`wallClock` to `-142`), hiding
 all of them behind `background`'s `z-index: 0` -- confirmed live, this
 is exactly what made them silently disappear.
+
 -}
 zIndexFor : Int -> String
 zIndexFor zOrder =
@@ -1397,7 +1576,7 @@ renderableFrame sheet object =
             Nothing
 
 
-{-| Which object a click lands on, if any -- picking the *smallest*
+{-| Which object a click lands on, if any -- picking the _smallest_
 (by area) of every object whose own rendered bounding box contains the
 point, rather than whichever one the browser's own DOM hit-testing
 would have picked (the topmost by `z-index`, i.e. `zOrder`).
@@ -1405,7 +1584,7 @@ would have picked (the topmost by `z-index`, i.e. `zOrder`).
 That's a deliberate fix, not the original design: `viewObject` used to
 carry its own `onClick`, relying on the browser to decide which
 element a click actually lands on -- but a big prop's sprite frequently
-has plenty of fully-transparent space *within* its own rectangular
+has plenty of fully-transparent space _within_ its own rectangular
 bounding box (the box is never trimmed tighter than the visible pixels
 warrant, but it's still a rectangle, not the sprite's real silhouette),
 and that whole box intercepts clicks regardless, even where nothing is
@@ -1413,7 +1592,7 @@ actually drawn. A big `zOrder` prop sitting in front of a small object
 would then always win, even when the click was clearly meant for the
 smaller one underneath. Resolving hit-testing here instead -- against
 the same geometry every object is already drawn from, entirely
-independent of DOM stacking order -- sidesteps that: the *smaller*
+independent of DOM stacking order -- sidesteps that: the _smaller_
 candidate wins, on the reasoning that a small object fully containing
 the point is a more specific, more likely-intended target than a big
 one that merely happens to also span that area.
@@ -1434,6 +1613,7 @@ and therefore not something this tool's selection needs to reach at
 all, `Prop` is dropped from the candidate list up front. `Default` is
 the kind that actually matters here -- it's the one with a real,
 clickable `hotspot` in the live game.
+
 -}
 smallestObjectAt : Float -> Float -> Scene -> SpriteSheet -> Maybe String
 smallestObjectAt roomX roomY scene sheet =
@@ -1447,7 +1627,7 @@ smallestObjectAt roomX roomY scene sheet =
 
 {-| An object's real, on-screen bounding box in room-space pixels --
 `object.position`'s own anchor (see `viewObject`'s own doc for why it's
-the *center* of `sourceSize`), shifted by the resolved frame's trim
+the _center_ of `sourceSize`), shifted by the resolved frame's trim
 `offset`, sized to the trimmed `frame` itself. The same geometry
 `viewObject` draws from, computed independently here rather than
 shared with it, since the view's own nested "canvas, then trim" divs
@@ -1480,7 +1660,7 @@ rather than shared, since the two tools' view code has no other reason
 to depend on each other.
 
 `extraAttrs` lets `viewObject` attach `onClick`/`cursor`/`outline`
-directly to *this* div rather than the canvas-anchor wrapper around it
+directly to _this_ div rather than the canvas-anchor wrapper around it
 -- that wrapper only ever gets a real on-screen size from its own
 `width`/`height` styles, and (confirmed live, the hard way) a
 `position: absolute` child never contributes to its parent's size, so
@@ -1490,6 +1670,7 @@ but the outline traced an invisible 0x0 box instead of the visible
 sprite. This div (unlike that wrapper) already has its own real
 `width`/`height`, so anything attached here traces the actual, visible
 frame correctly.
+
 -}
 viewFrame : List (Html.Attribute msg) -> String -> FrameGeometry -> Html msg
 viewFrame extraAttrs imageUrl geometry =

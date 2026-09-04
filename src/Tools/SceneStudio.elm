@@ -197,6 +197,7 @@ type alias Model =
     , zoom : Float
     , selectedObjectName : Maybe String
     , hiddenLayerZOrders : Set Int
+    , objectFilter : String
     }
 
 
@@ -208,6 +209,8 @@ type Msg
     | ClickedScene Float Float
     | GotSceneElement Float Float (Result Dom.Error Dom.Element)
     | ToggledLayerVisibility Int Bool
+    | PickedObjectName String
+    | ChangedObjectFilter String
 
 
 {-| The fixed zoom options offered alongside the scene's own `roomScale`
@@ -222,7 +225,7 @@ zoomLevels =
 
 init : () -> ( Model, Cmd Msg )
 init _ =
-    ( { scene = Loading, spriteSheet = Loading, zoom = 1, selectedObjectName = Nothing, hiddenLayerZOrders = Set.empty }
+    ( { scene = Loading, spriteSheet = Loading, zoom = 1, selectedObjectName = Nothing, hiddenLayerZOrders = Set.empty, objectFilter = "" }
     , Cmd.batch
         [ Http.get
             { url = "./src/Game/AStreet.json"
@@ -299,6 +302,12 @@ update msg model =
               }
             , Cmd.none
             )
+
+        PickedObjectName name ->
+            ( { model | selectedObjectName = Just name }, Cmd.none )
+
+        ChangedObjectFilter filter ->
+            ( { model | objectFilter = filter }, Cmd.none )
 
 
 {-| Fires exactly once, right when the *second* of `scene`/`spriteSheet`
@@ -529,7 +538,13 @@ viewInspector model =
         , style "background" "white"
         , style "overflow-y" "auto"
         ]
-        [ case selectedObject model of
+        [ case model.scene of
+            Loaded scene ->
+                viewObjectsSection model.objectFilter model.selectedObjectName scene
+
+            _ ->
+                text ""
+        , case selectedObject model of
             Just object ->
                 viewObjectFields object
 
@@ -539,7 +554,7 @@ viewInspector model =
                     , style "font-size" "var(--text-base)"
                     , style "color" "#888"
                     ]
-                    [ text "No object selected -- click one in the scene." ]
+                    [ text "No object selected -- pick one below, or click one in the scene." ]
         , case model.scene of
             Loaded scene ->
                 viewLayersSection model.hiddenLayerZOrders scene
@@ -547,6 +562,83 @@ viewInspector model =
             _ ->
                 text ""
         ]
+
+
+{-| Every object in the scene, by name, selectable directly from this
+list -- the fallback `Wimpy`'s own "Objects" panel offers, and the one
+this tool needs too: on-stage click-selection (`smallestObjectAt`) is
+bounding-box-based and, even after excluding `Prop` from it, still
+can't always land on the exact object a click "looks like" it should
+hit. Picking by name here sidesteps hit-testing entirely -- it works
+for every kind (`Prop`/`Trigger`/`Spot` included, not just the
+`Default` objects click-selection is scoped to), since there's no
+geometry involved at all, just `scene.objects` and a name match.
+
+The filter box matters in practice, not just for parity with Wimpy:
+`AStreet` alone has 122 objects, `Bank` 44 -- scrolling to find one by
+eye stops being practical well before that.
+-}
+viewObjectsSection : String -> Maybe String -> Scene -> Html Msg
+viewObjectsSection filterText selectedObjectName scene =
+    let
+        matchesFilter : ObjectEntry -> Bool
+        matchesFilter object =
+            String.contains (String.toLower filterText) (String.toLower object.name)
+    in
+    div [ style "padding" "1rem", style "border-bottom" "1px solid #eee" ]
+        [ Html.h2
+            [ style "font-size" "var(--text-base)"
+            , style "margin" "0 0 0.5rem 0"
+            ]
+            [ text "Objects" ]
+        , Html.input
+            [ Html.Attributes.type_ "text"
+            , Html.Attributes.placeholder "Filter…"
+            , Html.Attributes.value filterText
+            , onInput ChangedObjectFilter
+            , style "width" "100%"
+            , style "box-sizing" "border-box"
+            , style "font-size" "var(--text-sm)"
+            , style "padding" "0.375rem 0.5rem"
+            , style "border" "1px solid #ccc"
+            , style "border-radius" "0.25rem"
+            , style "margin-bottom" "0.5rem"
+            ]
+            []
+        , div
+            [ style "max-height" "12rem"
+            , style "overflow-y" "auto"
+            , style "border" "1px solid #eee"
+            , style "border-radius" "0.25rem"
+            ]
+            (scene.objects
+                |> List.filter matchesFilter
+                |> List.map (viewObjectRow selectedObjectName)
+            )
+        ]
+
+
+viewObjectRow : Maybe String -> ObjectEntry -> Html Msg
+viewObjectRow selectedObjectName object =
+    let
+        isSelected : Bool
+        isSelected =
+            selectedObjectName == Just object.name
+    in
+    div
+        [ Html.Events.onClick (PickedObjectName object.name)
+        , style "padding" "0.25rem 0.5rem"
+        , style "font-size" "var(--text-sm)"
+        , style "cursor" "pointer"
+        , style "background"
+            (if isSelected then
+                "#cceeff"
+
+             else
+                "white"
+            )
+        ]
+        [ text object.name ]
 
 
 {-| Every layer in the scene (background included, see `allSceneLayers`),
@@ -632,7 +724,7 @@ viewObjectFields object =
             , style "margin" "0 0 0.5rem 0"
             , style "text-transform" "uppercase"            
             ]
-            [ text "Object" ]
+            [ text "Properties" ]
         , Html.table [ style "width" "100%", style "border-collapse" "collapse" ]
             (List.map viewFieldRow
                 [ ( "Id", object.name )
@@ -1103,15 +1195,27 @@ candidate wins, on the reasoning that a small object fully containing
 the point is a more specific, more likely-intended target than a big
 one that merely happens to also span that area.
 
-Still not pixel-perfect (a small but mostly-transparent object can
-still beat a big, fully-opaque one at that exact pixel) -- true
-per-pixel alpha hit-testing would need loading the atlas into a canvas,
-a real, separate feature. This is the cheaper fix that directly
-addresses the reported problem.
+Still not pixel-perfect, and this is where that residual gap actually
+bites: `Prop` objects are excluded from consideration entirely, not
+just deprioritized. Some real `Prop` sprites (`aStreetStreetLamps`'s
+`streetlights` frame, e.g., 1424×156 -- nearly the room's own width)
+are mostly-transparent decoration atlas frames spanning huge swaths of
+the room, and a click anywhere inside that empty space still counted
+as "contains the point" with no smaller candidate to lose to,
+resolving to that decoration instead of whatever the click actually
+looked like it landed on. Rather than chase true per-pixel alpha
+hit-testing (would need loading the atlas into a canvas, a real,
+separate feature) for a kind the engine itself already documents as
+_"purely decorative (non-interactive)"_ (see `ObjectKind`'s own doc)
+and therefore not something this tool's selection needs to reach at
+all, `Prop` is dropped from the candidate list up front. `Default` is
+the kind that actually matters here -- it's the one with a real,
+clickable `hotspot` in the live game.
 -}
 smallestObjectAt : Float -> Float -> Scene -> SpriteSheet -> Maybe String
 smallestObjectAt roomX roomY scene sheet =
     scene.objects
+        |> List.filter (\object -> object.kind == Default)
         |> List.filterMap (objectHitRect scene.roomSize.y sheet)
         |> List.filter (\rect -> hitRectContains rect roomX roomY)
         |> List.Extra.minimumBy (\rect -> rect.width * rect.height)

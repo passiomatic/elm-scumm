@@ -653,11 +653,12 @@ viewInspector model =
 
             Nothing ->
                 div
-                    [ style "padding" "0.5rem"
-                    , style "font-size" "var(--text-base)"
+                    [ style "padding" "0.75rem"
+                    , style "font-size" "var(--text-sm)"
                     , style "color" "#666"
+                    , style "font-style" "italic"
                     ]
-                    [ text "No object selected -- pick one below, or click one in the scene." ]
+                    [ text "No object selected — pick one above, or click one in the scene." ]
         , case model.scene of
             Loaded scene ->
                 viewLayersSection model.hiddenLayerZOrders scene

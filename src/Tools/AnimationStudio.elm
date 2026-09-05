@@ -551,7 +551,8 @@ viewToolbar model =
         , style "font-size" "var(--text-sm)"
         ]
         [ div [ style "display" "flex", style "align-items" "center", style "gap" "0.5rem" ]
-            [ viewAnimationPicker model
+            [ text ("Animation: " ++ model.selectedAnimationName)
+            , viewAnimationPicker model
             , Html.label
                 [ style "display" "flex"
                 , style "align-items" "center"

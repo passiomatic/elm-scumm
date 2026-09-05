@@ -243,3 +243,6 @@ displayString value =
 
         VNative _ ->
             "<function>"
+
+        VNativeThread _ ->
+            "<function>"

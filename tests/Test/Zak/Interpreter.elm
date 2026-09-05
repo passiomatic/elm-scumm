@@ -776,8 +776,16 @@ return counter_a()"""
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
             , test "for over a non-array" <|
                 \_ ->
+                    -- id 7, not 1: run's five seeded NativeNamespaces
+                    -- (Array, Math, Record, String, Threading — print/type
+                    -- are plain functions, no cell) each get a heap cell
+                    -- during initialStateFull (ids 1-5, alphabetical
+                    -- Dict.foldl order), before this script's own `for`
+                    -- ever runs — id 0 is globals, id 6 is the top-level
+                    -- block's own frame, so `{ a = 1 }`'s record cell lands
+                    -- on 7
                     I.run noNatives "for x in { a = 1 }:\nend"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VRecord 6 })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VRecord 7 })))
             , test "reading a field that doesn't exist" <|
                 \_ ->
                     I.runExpr noNatives "{ x = 1 }.y"
@@ -816,15 +824,15 @@ return counter_a()"""
                         |> Expect.equal (Err (RuntimeError (NotAnInteger { index = 2.5 })))
             , test "[index] assignment on a non-array" <|
                 \_ ->
-                    -- id 6, not 1: run's four seeded NativeNamespaces
-                    -- (Array, Math, Record, String — print/type are plain
-                    -- functions, no cell) each get a heap cell during
-                    -- initialStateFull (ids 1-4, alphabetical Dict.foldl
-                    -- order), before this script's own `let r` ever runs —
-                    -- id 0 is globals, id 5 is the top-level block's own
-                    -- frame, so r's record cell lands on 6
+                    -- id 7, not 1: run's five seeded NativeNamespaces
+                    -- (Array, Math, Record, String, Threading — print/type
+                    -- are plain functions, no cell) each get a heap cell
+                    -- during initialStateFull (ids 1-5, alphabetical
+                    -- Dict.foldl order), before this script's own `let r`
+                    -- ever runs — id 0 is globals, id 6 is the top-level
+                    -- block's own frame, so r's record cell lands on 7
                     I.run noNatives "let r = { x = 1 }\nr[0] = 99"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VRecord 6 })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VRecord 7 })))
             , test "calling a non-function" <|
                 \_ ->
                     I.runExpr noNatives "(1)(2)"

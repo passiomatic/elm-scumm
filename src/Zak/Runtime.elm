@@ -6,6 +6,13 @@ module Zak.Runtime exposing
     , State
     , Heap
     , ArrayHeap
+    , Signal(..)
+    , Outcome(..)
+    , WaitCondition(..)
+    , ThreadId
+    , Thread(..)
+    , mapOutcome
+    , requireDone
     )
 
 {-| The runtime representation `Zak.Interpreter`'s evaluator manipulates
@@ -58,6 +65,7 @@ type Value
     | VRecord Int
     | VFunction (List String) Block Env
     | VNative (State -> List Value -> Result RuntimeError ( Value, State ))
+    | VNativeThread (State -> List Value -> Result RuntimeError ( Outcome Value, State ))
 
 
 type RuntimeError
@@ -72,6 +80,157 @@ type RuntimeError
     | IndexOutOfBounds { index : Float, length : Int }
     | NotAnInteger { index : Float }
     | EmptyArray
+    | SuspendedNotAllowed
+
+
+{-| What a statement/block execution produced, besides an updated `State`:
+it either ran normally, or hit one of three things that stop the rest of
+the current block from running and need to propagate up further still.
+`Returning` propagates through any enclosing `if`/`while` until it reaches
+the function-call boundary that should receive the value. `Breaking`/
+`Continuing` propagate the same way but only as far as the nearest
+enclosing `while` (see `Zak.Interpreter`'s `execWhile`), which absorbs
+them there — the parser guarantees `break`/`continue` can never appear
+outside a loop in the first place (see `Zak.Parser`'s `insideLoop`
+threading), so neither signal can ever legitimately reach a function-call
+boundary or the top level; if one ever does, `Zak.Interpreter`'s
+`signalValue` treats it as an interpreter bug, not a runtime condition to
+recover from.
+
+Lives here, not in `Zak.Interpreter`, because `Outcome`/`Thread` below need
+to refer to it (a spawned thread's own body executes statements, so its
+`resume` continuation is phrased in terms of `Signal`, the same as any
+other statement-sequence execution) — see this module's own top-of-file
+doc for why runtime types live together, away from the evaluator itself.
+-}
+type Signal
+    = Normal
+    | Returning Value
+    | Breaking
+    | Continuing
+
+
+{-| What running something that *might* suspend produced: either it ran to
+completion (`Done`), or it hit a suspend point (`Suspended`) and needs to
+be resumed later, once `waitCondition` is satisfied — `resume` is "the
+rest of this computation," captured as an ordinary Elm closure over
+whatever `Env`/remaining statements/etc. were in scope at the suspend
+point. Parameterized over the payload type so the *same* suspend/resume
+shape works for both a statement sequence's own `Signal` (`Outcome
+Signal`, e.g. `Zak.Interpreter.execStatements`) and a function call's
+`Value` (`Outcome Value`, e.g. `Zak.Interpreter.callFunction`) — see
+`mapOutcome` for converting between the two (a `VFunction` call's body
+runs as `Outcome Signal`, but the call itself needs to report `Outcome
+Value` to its own caller).
+
+Deliberately narrow in this first pass: only `Zak.Threading`'s
+`yield_here`/`yield_time`/`yield_while_running` (and, inside
+`Zak.Interpreter` itself, `start_thread`/`start_global_thread`'s own
+closure body, transitively) ever construct a `Suspended` value — see
+`design/Dinky Findings.md`'s coroutine findings and this module's
+`WaitCondition` doc for the full reasoning. A suspend attempted from
+inside a plain expression (`let x = yield_time(1.0)`, an `Array.map`
+callback, an `if` condition, ...) is deliberately *not* supported yet —
+`requireDone` is what every one of those contexts uses to turn an
+unexpected `Suspended` into a `SuspendedNotAllowed` error instead of
+silently doing the wrong thing. Only a bare top-level statement call
+(`Zak.Interpreter.execStatement`'s `ExprStatement (Call ...)` case) is
+wired to actually preserve and propagate a `Suspended` result.
+-}
+type Outcome a
+    = Done a
+    | Suspended WaitCondition (State -> Result RuntimeError ( Outcome a, State ))
+
+
+{-| What a suspended thread is waiting on, checked once per scheduler
+`tick` (`Zak.Interpreter.tick`): a fixed number of frames/seconds
+(`yield_here`/`yield_time`), or another thread's own completion
+(`yield_while_running`, the one generic "wait on something else" primitive
+kept in this pass — see `design/Dinky Findings.md`'s note on why
+game-specific conditions like "is this actor still walking" are
+deliberately deferred rather than folded in here as a `Custom` case).
+-}
+type WaitCondition
+    = Frames Int
+    | Seconds Float
+    | ThreadRunning ThreadId
+
+
+type alias ThreadId =
+    Int
+
+
+{-| One suspended, independently-scheduled thread, as registered in
+`State.threads` by `start_thread`/`start_global_thread` — see
+`Zak.Interpreter`'s own doc for why those two natives (unlike
+`yield_here`/`yield_time`/`yield_while_running`) have to live in
+`Zak.Interpreter` itself rather than `Zak.Threading`. `resume` is
+`Outcome Value`, not `Outcome Signal`, even though a thread's body is a
+statement sequence — spawning a thread is really just calling its closure
+argument (via `Zak.Interpreter.callFunction`, zero args), and a function
+call's own result is always a `Value` (`Zak.Interpreter.signalValue`
+already collapses the body's own `Signal` into one, the same conversion
+any other call goes through) — `Thread` only ever needs to carry that
+call forward to completion, resuming it exactly like any other suspended
+call. `elapsed` is reset to `0` every time `waitCondition` changes (a
+fresh suspend point starts its own fresh countdown); `isGlobal`
+(mirroring `start_global_thread`) is recorded as a bare scheduling marker
+only — this pass doesn't yet define any policy that treats a global
+thread differently from an ordinary one (that's dialog/cutscene-shaped
+policy, deliberately out of scope here).
+
+A real `type` (not a `type alias`) for the same reason `Env` already is
+one: `Thread`'s own `resume` field refers back to `State`, and `State`
+holds a `Dict ThreadId Thread` — a plain record alias can't be mutually
+recursive with another alias like that (Elm rejects it outright, the same
+way it would for `Env`/`State` if `Env` weren't already wrapped this way),
+so this needs a real constructor to break the cycle. `Zak.Interpreter`
+pattern-matches `Thread record` to get at the fields, the same way it
+already does for `Env frameId parent`.
+-}
+type Thread
+    = Thread
+        { waitCondition : WaitCondition
+        , elapsed : Float
+        , resume : State -> Result RuntimeError ( Outcome Value, State )
+        , isGlobal : Bool
+        }
+
+
+{-| Maps the payload of an `Outcome`, threading the mapping function into
+a still-`Suspended` value's own eventual result too — the `Outcome`
+equivalent of `Result.map`/`Maybe.map`. Used by `Zak.Interpreter.callFunction`
+to turn a `VFunction` call's `Outcome Signal` (from running its body) into
+the `Outcome Value` the call itself needs to report, via `signalValue`.
+-}
+mapOutcome : (a -> b) -> Outcome a -> Outcome b
+mapOutcome f outcome =
+    case outcome of
+        Done value ->
+            Done (f value)
+
+        Suspended cond resume ->
+            Suspended cond (\s -> resume s |> Result.map (\( inner, s1 ) -> ( mapOutcome f inner, s1 )))
+
+
+{-| Collapses an `Outcome` that isn't allowed to suspend here into a plain
+`Result` — `Done value` unwraps normally, `Suspended` becomes a
+`SuspendedNotAllowed` error. Used everywhere a suspend can't be preserved
+in this first pass: `Zak.Interpreter.evalExpr`'s `Call` case (so a plain
+expression context can't silently do the wrong thing with a suspend), and
+every native that calls a Zak function as a callback (`Array.map`'s `fn`,
+`Array.filter`'s `predicate`, ...) — see `Outcome`'s own doc for the full
+reasoning on why suspension is deliberately restricted to bare top-level
+statement calls in this pass.
+-}
+requireDone : Outcome a -> Result RuntimeError a
+requireDone outcome =
+    case outcome of
+        Done value ->
+            Ok value
+
+        Suspended _ _ ->
+            Err SuspendedNotAllowed
 
 
 {-| Describes a native, as supplied to `run`/`runExpr`, before it's been
@@ -101,9 +260,19 @@ plain `VFunction` call, because a native written in Elm can't get at the
 heap any other way — `Math`'s natives ignore it and pass it straight
 through, but anything working with `Array`/`Record` internals (like the
 built-in `Array.*` natives in `Zak.Interpreter`) genuinely needs it.
+
+`NativeThreadFunction` is `NativeFunction`'s suspend-capable twin — the
+*only* difference is `Outcome Value` instead of a bare `Value` as the
+success payload, needed by exactly the natives that can themselves
+suspend their caller directly (`Zak.Threading`'s `yield_here`/
+`yield_time`/`yield_while_running`). Every other native — including
+`start_thread`/`start_global_thread`, which spawn a thread but never
+suspend the *caller* — stays a plain `NativeFunction`; see `Outcome`'s own
+doc for why suspension is deliberately this narrow in the first pass.
 -}
 type NativeValue
     = NativeFunction (State -> List Value -> Result RuntimeError ( Value, State ))
+    | NativeThreadFunction (State -> List Value -> Result RuntimeError ( Outcome Value, State ))
     | NativeNamespace (Dict String NativeValue)
     | NativeZakExpr String
     | NativeConstant Value
@@ -137,8 +306,21 @@ type alias ArrayHeap =
     Dict Int (Array Value)
 
 
+{-| `threads`/`nextThreadId` hold every currently-suspended thread spawned
+by `start_thread`/`start_global_thread` — kept as part of `State` itself
+(rather than a separate field the embedding app has to thread through
+alongside it) so a native function that spawns a thread can register it
+with nothing more than the `State` it's already given, and so
+`Zak.Interpreter.tick` (the once-per-frame scheduler step) only ever needs
+a plain `State -> State` shape, the same as everything else that advances
+`State` already looks like. A finished thread is removed from `threads`
+entirely, not kept around in some other state — there's no history to
+query once a thread completes.
+-}
 type alias State =
     { heap : Heap
     , arrayHeap : ArrayHeap
     , nextId : Int
+    , threads : Dict ThreadId Thread
+    , nextThreadId : ThreadId
     }

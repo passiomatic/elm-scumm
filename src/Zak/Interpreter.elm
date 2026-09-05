@@ -4,6 +4,7 @@ module Zak.Interpreter exposing
     , runExpr
     , initialWorld
     , runIncremental
+    , tick
     )
 
 {-| Evaluates a `Zak.AST` tree produced by `Zak.Parser`, against the
@@ -39,38 +40,63 @@ import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Block, Expr(..), PathSe
 import Zak.Globals as Globals
 import Zak.Math as Math
 import Zak.Parser as Parser
-import Zak.Runtime exposing (Env(..), NativeValue(..), RuntimeError(..), State, Value(..))
+import Zak.Threading as Threading
+import Zak.Runtime
+    exposing
+        ( Env(..)
+        , NativeValue(..)
+        , Outcome(..)
+        , RuntimeError(..)
+        , Signal(..)
+        , State
+        , Thread(..)
+        , ThreadId
+        , Value(..)
+        , WaitCondition(..)
+        , mapOutcome
+        , requireDone
+        )
 import Zak.String as ZakString
 
 
-{-| `Value`, `RuntimeError`, `NativeValue`, `Env`, `State` all live in
-`Zak.Runtime` now (imported above) — see that module's own doc for why.
-`Error` stays here: it's only ever the return type of `run`/`runExpr`/
-`runIncremental` below, never something a native module needs.
+{-| `Value`, `RuntimeError`, `NativeValue`, `Env`, `State`, `Signal`,
+`Outcome`, `WaitCondition`, `ThreadId`, `Thread` all live in `Zak.Runtime`
+now (imported above) — see that module's own doc for why. `Error` stays
+here: it's only ever the return type of `run`/`runExpr`/`runIncremental`
+below, never something a native module needs.
 -}
 type Error
     = SyntaxError Parser.Error
     | RuntimeError RuntimeError
 
 
-{-| What a statement/block execution produced, besides an updated `State`:
-it either ran normally, or hit one of three things that stop the rest of
-the current block from running and need to propagate up further still.
-`Returning` propagates through any enclosing `if`/`while` until it reaches
-the function-call boundary that should receive the value. `Breaking`/
-`Continuing` propagate the same way but only as far as the nearest
-enclosing `while` (see `execWhile`), which absorbs them there — the parser
-guarantees `break`/`continue` can never appear outside a loop in the first
-place (see `Zak.Parser`'s `insideLoop` threading), so neither signal can
-ever legitimately reach a function-call boundary or the top level; if one
-ever does, `signalValue` treats it as an interpreter bug, not a runtime
-condition to recover from.
+{-| Chains a suspend-capable computation the same way `Result.andThen`
+chains a plain one — `Result.andThen`'s `Outcome`-aware counterpart. If
+the input already finished (`Done value`), runs `f` immediately, same as
+`Result.andThen` always does. If it's still `Suspended`, `f` can't run
+yet — instead, wraps `f` into the suspended value's own `resume`
+continuation, so it runs automatically the moment whatever's still being
+waited on resumes, however many times that takes. Every place in this
+module that used to write `Result.andThen (\\( signal, state1 ) -> ...)`
+against a `Result RuntimeError ( Signal, State )` now writes `andThenOutcome
+(\\signal state1 -> ...)` against the `Outcome`-wrapped equivalent instead —
+same shape, suspension handled once, here, rather than at every call site.
 -}
-type Signal
-    = Normal
-    | Returning Value
-    | Breaking
-    | Continuing
+andThenOutcome :
+    (a -> State -> Result RuntimeError ( Outcome b, State ))
+    -> Result RuntimeError ( Outcome a, State )
+    -> Result RuntimeError ( Outcome b, State )
+andThenOutcome f result =
+    result
+        |> Result.andThen
+            (\( outcome, state ) ->
+                case outcome of
+                    Done value ->
+                        f value state
+
+                    Suspended cond resume ->
+                        Ok ( Suspended cond (\s -> andThenOutcome f (resume s)), state )
+            )
 
 
 
@@ -159,6 +185,19 @@ way two separate `run` calls would (see `initialWorld`'s own doc). A
 `let` for a name an earlier script already defined is `AlreadyDefined`,
 the same rule one script's own redeclared `let` already hits, just
 extended to the whole loaded world.
+
+A top-level script suspending at all (e.g. calling `Threading.yield_time`
+directly, not from inside a `Threading.start_thread`-spawned body) is
+`SuspendedNotAllowed` — mirrors the real engine's own
+root-VM-can't-suspend constraint (see `Zak.Runtime.Outcome`'s doc): only
+`Threading.start_thread`/`Threading.start_global_thread` ever let a
+script's own statements actually run as a suspend-capable thread, and
+those two natives fully absorb whatever their spawned body
+does (registering it with `State.threads` if it suspends) before
+returning here, so a `Suspended` reaching all the way out to
+`runIncremental` never happens for a *correctly* written top-level
+script — only for one that calls a suspending native directly, which is
+exactly the case this should reject.
 -}
 runIncremental : Env -> State -> String -> Result Error ( Value, State )
 runIncremental env state source =
@@ -168,8 +207,16 @@ runIncremental env state source =
 
         Ok program ->
             execStatements env state program
-                |> Result.map (\( signal, state1 ) -> ( signalValue signal, state1 ))
                 |> Result.mapError RuntimeError
+                |> Result.andThen
+                    (\( outcome, state1 ) ->
+                        case outcome of
+                            Done signal ->
+                                Ok ( signalValue signal, state1 )
+
+                            Suspended _ _ ->
+                                Err (RuntimeError SuspendedNotAllowed)
+                    )
 
 
 {-| The global scope: frame 0, with no parent. Fixed by construction —
@@ -219,7 +266,7 @@ seedState : Dict String NativeValue -> State
 seedState natives =
     let
         ( resolvedNatives, state1 ) =
-            resolveNatives { heap = Dict.empty, arrayHeap = Dict.empty, nextId = 1 } natives
+            resolveNatives { heap = Dict.empty, arrayHeap = Dict.empty, nextId = 1, threads = Dict.empty, nextThreadId = 0 } natives
 
         globals =
             resolvedNatives
@@ -245,6 +292,171 @@ actually matter today.
 stdlibNatives : Dict String NativeValue
 stdlibNatives =
     Dict.union (Dict.union Math.natives Globals.natives) ZakString.natives
+        |> Dict.union threadingNatives
+
+
+{-| One `Threading` namespace record holding all five threading
+primitives: `yield_here`/`yield_time`/`yield_while_running` (`Zak.Threading`,
+none of which need to call back into this module) plus `start_thread`/
+`start_global_thread` (defined directly below, since spawning a thread
+means running its closure argument via `callFunction`/`execBlock` —
+exactly the kind of sharing that keeps `Array`/`Record`'s own natives
+living in this module too, per this module's own top-of-file doc; putting
+these two in `Zak.Threading` instead would need `Zak.Threading` to import
+`Zak.Interpreter`, and `Zak.Interpreter` already imports `Zak.Threading`
+for the other three — a real circular import, not a style preference).
+The wrapping happens here, one level up from `Zak.Threading.natives`
+itself, specifically so it covers all five together — wrapping only
+`Zak.Threading.natives` would leave `start_thread`/`start_global_thread`
+stranded outside the namespace, since they're merged in from a different
+module entirely.
+
+Merged into `stdlibNatives` since this is exactly as unconditional (in
+`run`/`initialWorld`/`runIncremental`, not `runExpr`) as `Math`/`String`/
+`print`/`type` already are, for the same reason: nothing about scripting
+threads is a technical necessity the way `Array`/`Record`'s sharing is,
+it's a "what a real program should be able to assume" design choice.
+-}
+threadingNatives : Dict String NativeValue
+threadingNatives =
+    Dict.singleton "Threading"
+        (NativeNamespace
+            (Threading.natives
+                |> Dict.insert "start_thread" (NativeFunction (startThread False))
+                |> Dict.insert "start_global_thread" (NativeFunction (startThread True))
+            )
+        )
+
+
+{-| `Threading.start_thread(closure)` / `Threading.start_global_thread(closure)` — spawns
+`closure` (called with zero arguments) as an independent, suspend-capable
+thread: its body runs *immediately*, synchronously, right here, up to its
+own first suspend point or completion — matching the real engine's own
+`Thread::call()` behavior (confirmed against `engines/twp`'s C++ source) —
+*before* this call itself returns anything. If the body suspends partway
+through, the resulting `Thread` (see `Zak.Runtime`'s own doc) is
+registered under a freshly-allocated id in `state.threads`, to be resumed
+later by `tick`; if the body runs to completion without ever suspending,
+nothing gets registered at all — there's nothing left to resume. Either
+way, this call's *own* result is always `Done (VNumber threadId)` — the
+new thread's id, handed back so a caller can pass it to
+`yield_while_running` later — never `Suspended`: starting a thread is not
+running one, so the caller of `start_thread` itself is never blocked by
+it, regardless of what the spawned body goes on to do.
+
+`isGlobal` is threaded straight onto the resulting `Thread` record as a
+bare marker — see that type's own doc for why this pass doesn't yet
+define any actual difference in scheduling behavior for a global thread.
+-}
+startThread : Bool -> State -> List Value -> Result RuntimeError ( Value, State )
+startThread isGlobal state args =
+    case args of
+        [ closure ] ->
+            let
+                threadId =
+                    state.nextThreadId
+
+                state1 =
+                    { state | nextThreadId = threadId + 1 }
+            in
+            callFunction state1 closure []
+                |> Result.map
+                    (\( outcome, state2 ) ->
+                        case outcome of
+                            Done _ ->
+                                ( VNumber (toFloat threadId), state2 )
+
+                            Suspended waitCondition resume ->
+                                ( VNumber (toFloat threadId)
+                                , { state2
+                                    | threads =
+                                        Dict.insert threadId
+                                            (Thread { waitCondition = waitCondition, elapsed = 0, resume = resume, isGlobal = isGlobal })
+                                            state2.threads
+                                  }
+                                )
+                    )
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| The once-per-frame scheduler step: advances every currently-suspended
+thread's own wait condition by `dt` (seconds since the last `tick`),
+resuming any whose condition is now satisfied. Mirrors
+`TwpEngine::update`'s per-frame loop over `_threads` (confirmed against
+`engines/twp`'s C++ source) almost exactly — each thread gets at most one
+`resume` call per `tick`, never more, so a thread that resumes and
+immediately suspends again on a condition that's *already* satisfied
+still only advances one step this frame, picking up the rest on the next
+`tick` instead of looping here.
+
+A thread whose `resume` call errors is dropped from `threads` (there's
+nothing sensible left to do with a thread whose own body raised a runtime
+error) and its error is collected in the returned list, rather than
+silently discarded or allowed to stop every *other* thread this frame
+from being ticked too.
+-}
+tick : Float -> State -> ( State, List RuntimeError )
+tick dt state =
+    Dict.foldl
+        (\threadId (Thread thread) ( stateAcc, errorsAcc ) ->
+            case checkWaitCondition dt thread.elapsed thread.waitCondition stateAcc of
+                StillWaiting newElapsed ->
+                    ( { stateAcc | threads = Dict.insert threadId (Thread { thread | elapsed = newElapsed }) stateAcc.threads }
+                    , errorsAcc
+                    )
+
+                ReadyToResume ->
+                    case thread.resume stateAcc of
+                        Ok ( Done _, state1 ) ->
+                            ( { state1 | threads = Dict.remove threadId state1.threads }, errorsAcc )
+
+                        Ok ( Suspended waitCondition resume, state1 ) ->
+                            ( { state1
+                                | threads =
+                                    Dict.insert threadId
+                                        (Thread { waitCondition = waitCondition, elapsed = 0, resume = resume, isGlobal = thread.isGlobal })
+                                        state1.threads
+                              }
+                            , errorsAcc
+                            )
+
+                        Err error ->
+                            ( { stateAcc | threads = Dict.remove threadId stateAcc.threads }, error :: errorsAcc )
+        )
+        ( state, [] )
+        state.threads
+
+
+type WaitCheck
+    = StillWaiting Float
+    | ReadyToResume
+
+
+checkWaitCondition : Float -> Float -> WaitCondition -> State -> WaitCheck
+checkWaitCondition dt elapsed waitCondition state =
+    case waitCondition of
+        Frames frames ->
+            if elapsed + 1 >= toFloat frames then
+                ReadyToResume
+
+            else
+                StillWaiting (elapsed + 1)
+
+        Seconds seconds ->
+            if elapsed + dt >= seconds then
+                ReadyToResume
+
+            else
+                StillWaiting (elapsed + dt)
+
+        ThreadRunning otherThreadId ->
+            if Dict.member otherThreadId state.threads then
+                StillWaiting elapsed
+
+            else
+                ReadyToResume
 
 
 {-| `Array`/`Record`, always present in *every* entry point — including
@@ -330,6 +542,9 @@ resolveNative state native =
         NativeFunction fn ->
             ( VNative fn, state )
 
+        NativeThreadFunction fn ->
+            ( VNativeThread fn, state )
+
         NativeNamespace fields ->
             let
                 ( resolvedFields, state1 ) =
@@ -390,7 +605,7 @@ signalValue signal =
 this is the one place a new scope gets created, used uniformly for an `if`
 branch, a `while` body, a function call, and the top-level program alike.
 -}
-execBlock : Env -> State -> Block -> Result RuntimeError ( Signal, State )
+execBlock : Env -> State -> Block -> Result RuntimeError ( Outcome Signal, State )
 execBlock parentEnv state statements =
     let
         ( frameId, state1 ) =
@@ -399,16 +614,16 @@ execBlock parentEnv state statements =
     execStatements (Env frameId (Just parentEnv)) state1 statements
 
 
-execStatements : Env -> State -> Block -> Result RuntimeError ( Signal, State )
+execStatements : Env -> State -> Block -> Result RuntimeError ( Outcome Signal, State )
 execStatements env state statements =
     case statements of
         [] ->
-            Ok ( Normal, state )
+            Ok ( Done Normal, state )
 
         statement :: rest ->
             execStatement env state statement
-                |> Result.andThen
-                    (\( signal, state1 ) ->
+                |> andThenOutcome
+                    (\signal state1 ->
                         case signal of
                             Normal ->
                                 execStatements env state1 rest
@@ -420,22 +635,32 @@ execStatements env state statements =
                             -- decides whether to absorb it or keep
                             -- propagating it further.
                             _ ->
-                                Ok ( signal, state1 )
+                                Ok ( Done signal, state1 )
                     )
 
 
-execStatement : Env -> State -> Statement -> Result RuntimeError ( Signal, State )
+{-| Every case but the last (`ExprStatement (Call ...)`) can never itself
+suspend, so it just runs to `Done` immediately, same as before this module
+supported suspension at all. Only a bare top-level call statement can
+actually preserve and propagate a `Suspended` result — see
+`Zak.Runtime.Outcome`'s own doc for why that's the one place this pass
+wires it up, and `evalExpr`'s `Call` case (used by every *other* case
+here, via `evalExpr`) for what happens if a suspending native is called
+from anywhere else instead (a `SuspendedNotAllowed` error, not silent
+wrong behavior).
+-}
+execStatement : Env -> State -> Statement -> Result RuntimeError ( Outcome Signal, State )
 execStatement env state statement =
     case statement of
         Let name valueExpr ->
             evalExpr env state valueExpr
                 |> Result.andThen (\( value, state1 ) -> defineVar env state1 name value)
-                |> Result.map (\state1 -> ( Normal, state1 ))
+                |> Result.map (\state1 -> ( Done Normal, state1 ))
 
         Assign target rhsExpr ->
             evalExpr env state rhsExpr
                 |> Result.andThen (\( value, state1 ) -> execAssign env state1 target value)
-                |> Result.map (\state1 -> ( Normal, state1 ))
+                |> Result.map (\state1 -> ( Done Normal, state1 ))
 
         If condExpr thenBlock maybeElseBlock ->
             evalExpr env state condExpr
@@ -451,7 +676,7 @@ execStatement env state statement =
                                         execBlock env state1 elseBlock
 
                                     Nothing ->
-                                        Ok ( Normal, state1 )
+                                        Ok ( Done Normal, state1 )
 
                             _ ->
                                 Err (TypeError { expected = "Bool", got = condValue })
@@ -464,26 +689,38 @@ execStatement env state statement =
             execFor env state loopVar collectionExpr body
 
         Break ->
-            Ok ( Breaking, state )
+            Ok ( Done Breaking, state )
 
         Continue ->
-            Ok ( Continuing, state )
+            Ok ( Done Continuing, state )
 
         Return maybeExpr ->
             case maybeExpr of
                 Nothing ->
-                    Ok ( Returning VNil, state )
+                    Ok ( Done (Returning VNil), state )
 
                 Just returnExpr ->
                     evalExpr env state returnExpr
-                        |> Result.map (\( value, state1 ) -> ( Returning value, state1 ))
+                        |> Result.map (\( value, state1 ) -> ( Done (Returning value), state1 ))
+
+        ExprStatement (Call calleeExpr argExprs) ->
+            evalExpr env state calleeExpr
+                |> Result.andThen
+                    (\( calleeValue, state1 ) ->
+                        evalExprList env state1 argExprs
+                            |> Result.andThen
+                                (\( argValues, state2 ) ->
+                                    callFunction state2 calleeValue argValues
+                                        |> Result.map (\( outcome, state3 ) -> ( mapOutcome (\_ -> Normal) outcome, state3 ))
+                                )
+                    )
 
         ExprStatement valueExpr ->
             evalExpr env state valueExpr
-                |> Result.map (\( _, state1 ) -> ( Normal, state1 ))
+                |> Result.map (\( _, state1 ) -> ( Done Normal, state1 ))
 
 
-execWhile : Env -> State -> Expr -> Block -> Result RuntimeError ( Signal, State )
+execWhile : Env -> State -> Expr -> Block -> Result RuntimeError ( Outcome Signal, State )
 execWhile env state condExpr body =
     evalExpr env state condExpr
         |> Result.andThen
@@ -491,18 +728,18 @@ execWhile env state condExpr body =
                 case condValue of
                     VBool True ->
                         execBlock env state1 body
-                            |> Result.andThen
-                                (\( signal, state2 ) ->
+                            |> andThenOutcome
+                                (\signal state2 ->
                                     case signal of
                                         Returning _ ->
                                             -- propagates past this loop, all the way to the
                                             -- enclosing function call (or the top level)
-                                            Ok ( signal, state2 )
+                                            Ok ( Done signal, state2 )
 
                                         Breaking ->
                                             -- absorbed here: stop looping, resume normally
                                             -- with whatever comes after this while statement
-                                            Ok ( Normal, state2 )
+                                            Ok ( Done Normal, state2 )
 
                                         -- Continuing and Normal do the same thing at this
                                         -- point: the body already stopped early (Continuing)
@@ -513,7 +750,7 @@ execWhile env state condExpr body =
                                 )
 
                     VBool False ->
-                        Ok ( Normal, state1 )
+                        Ok ( Done Normal, state1 )
 
                     _ ->
                         Err (TypeError { expected = "Bool", got = condValue })
@@ -525,7 +762,7 @@ once, up front, to fix *which* array is being iterated (re-evaluating it
 every pass isn't something any precedent language does either); iteration
 itself is live, per `execForLoop` below.
 -}
-execFor : Env -> State -> String -> Expr -> Block -> Result RuntimeError ( Signal, State )
+execFor : Env -> State -> String -> Expr -> Block -> Result RuntimeError ( Outcome Signal, State )
 execFor env state loopVar collectionExpr body =
     evalExpr env state collectionExpr
         |> Result.andThen
@@ -555,20 +792,20 @@ body), with `execBlock` then giving the body itself its own nested frame
 underneath that — so a `let` inside the body never collides with `loopVar`,
 the same separation a function's own parameters and its body's `let`s have.
 -}
-execForLoop : Env -> State -> String -> Int -> Block -> Int -> Result RuntimeError ( Signal, State )
+execForLoop : Env -> State -> String -> Int -> Block -> Int -> Result RuntimeError ( Outcome Signal, State )
 execForLoop env state loopVar id body index =
     let
         contents =
             arrayContents state id
     in
     if index >= Array.length contents then
-        Ok ( Normal, state )
+        Ok ( Done Normal, state )
 
     else
         case Array.get index contents of
             Nothing ->
                 -- unreachable: index < Array.length contents was just checked
-                Ok ( Normal, state )
+                Ok ( Done Normal, state )
 
             Just element ->
                 let
@@ -582,14 +819,14 @@ execForLoop env state loopVar id body index =
                         { state1 | heap = Dict.insert frameId (Dict.singleton loopVar element) state1.heap }
                 in
                 execBlock loopVarEnv state2 body
-                    |> Result.andThen
-                        (\( signal, state3 ) ->
+                    |> andThenOutcome
+                        (\signal state3 ->
                             case signal of
                                 Returning _ ->
-                                    Ok ( signal, state3 )
+                                    Ok ( Done signal, state3 )
 
                                 Breaking ->
-                                    Ok ( Normal, state3 )
+                                    Ok ( Done Normal, state3 )
 
                                 _ ->
                                     execForLoop env state3 loopVar id body (index + 1)
@@ -831,11 +1068,24 @@ evalExpr env state expression =
                     )
 
         Call calleeExpr argExprs ->
+            -- A suspend from here can't go anywhere (this is a nested
+            -- expression, not a bare top-level statement -- see
+            -- `execStatement`'s `ExprStatement (Call ...)` case, the one
+            -- place that *can* propagate one), so `requireDone` turns an
+            -- unexpected `Suspended` into a clear error instead of being
+            -- silently dropped.
             evalExpr env state calleeExpr
                 |> Result.andThen
                     (\( calleeValue, state1 ) ->
                         evalExprList env state1 argExprs
-                            |> Result.andThen (\( argValues, state2 ) -> callFunction state2 calleeValue argValues)
+                            |> Result.andThen
+                                (\( argValues, state2 ) ->
+                                    callFunction state2 calleeValue argValues
+                                        |> Result.andThen
+                                            (\( outcome, state3 ) ->
+                                                requireDone outcome |> Result.map (\value -> ( value, state3 ))
+                                            )
+                                )
                     )
 
         Unary op operandExpr ->
@@ -924,10 +1174,23 @@ evalFieldExprs env state fields =
                     )
 
 
-callFunction : State -> Value -> List Value -> Result RuntimeError ( Value, State )
+{-| Calling a plain `VNative` or a `VFunction` whose body never suspends
+both just produce `Done value` immediately, same as before this module
+supported suspension at all — the only genuinely new case is `VNativeThread`
+(`yield_here`/`yield_time`/`yield_while_running`, see `Zak.Threading`),
+which can hand back `Suspended` directly, and a `VFunction` whose *body*
+suspends (because it itself calls one of those, as its own top-level
+statement — see `execStatement`'s `ExprStatement (Call ...)` case), whose
+`Outcome Signal` from running the body is mapped to the `Outcome Value`
+this function itself promises via `signalValue`/`mapOutcome`.
+-}
+callFunction : State -> Value -> List Value -> Result RuntimeError ( Outcome Value, State )
 callFunction state callee args =
     case callee of
         VNative fn ->
+            fn state args |> Result.map (\( value, state1 ) -> ( Done value, state1 ))
+
+        VNativeThread fn ->
             fn state args
 
         VFunction params body closureEnv ->
@@ -946,7 +1209,7 @@ callFunction state callee args =
                         { state1 | heap = Dict.insert frameId (Dict.fromList (List.map2 Tuple.pair params args)) state1.heap }
                 in
                 execBlock callEnv state2 body
-                    |> Result.map (\( signal, state3 ) -> ( signalValue signal, state3 ))
+                    |> Result.map (\( outcome, state3 ) -> ( mapOutcome signalValue outcome, state3 ))
 
         _ ->
             Err (NotAFunction callee)
@@ -1444,7 +1707,12 @@ mapValues state fn values =
             Ok ( [], state )
 
         first :: rest ->
+            -- `fn` suspending mid-map isn't supported in this pass (see
+            -- `Zak.Runtime.requireDone`'s own doc) — a script that tries
+            -- gets a clear `SuspendedNotAllowed` error rather than a
+            -- partially-applied map silently going wrong.
             callFunction state fn [ first ]
+                |> Result.andThen (\( outcome, state1 ) -> requireDone outcome |> Result.map (\value -> ( value, state1 )))
                 |> Result.andThen
                     (\( mappedFirst, state1 ) ->
                         mapValues state1 fn rest
@@ -1485,6 +1753,7 @@ indexedMapValues state fn indexedValues =
 
         ( index, value ) :: rest ->
             callFunction state fn [ VNumber (toFloat index), value ]
+                |> Result.andThen (\( outcome, state1 ) -> requireDone outcome |> Result.map (\v -> ( v, state1 )))
                 |> Result.andThen
                     (\( mappedFirst, state1 ) ->
                         indexedMapValues state1 fn rest
@@ -1527,6 +1796,7 @@ filterValues state predicate values =
 
         first :: rest ->
             callFunction state predicate [ first ]
+                |> Result.andThen (\( outcome, state1 ) -> requireDone outcome |> Result.map (\v -> ( v, state1 )))
                 |> Result.andThen
                     (\( kept, state1 ) ->
                         case kept of
@@ -1586,6 +1856,7 @@ foldValues state fn acc values =
 
         first :: rest ->
             callFunction state fn [ first, acc ]
+                |> Result.andThen (\( outcome, state1 ) -> requireDone outcome |> Result.map (\newAcc -> ( newAcc, state1 )))
                 |> Result.andThen (\( newAcc, state1 ) -> foldValues state1 fn newAcc rest)
 
 

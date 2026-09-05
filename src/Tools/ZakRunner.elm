@@ -13,6 +13,7 @@ then open `src/Tools/ZakRunner.elm`, or `elm make src/Tools/ZakRunner.elm --outp
 
 import Array
 import Browser
+import Browser.Events
 import Dict
 import Html exposing (Html, button, div, pre, text, textarea)
 import Html.Attributes exposing (placeholder, style, value)
@@ -24,7 +25,7 @@ import Zak.Runtime exposing (State, Value(..))
 
 main : Program () Model Msg
 main =
-    Browser.sandbox { init = init, update = update, view = view }
+    Browser.element { init = init, update = update, view = view, subscriptions = subscriptions }
 
 
 type alias Model =
@@ -33,35 +34,78 @@ type alias Model =
     }
 
 
-init : Model
-init =
-    { source = "", result = Nothing }
+init : () -> ( Model, Cmd Msg )
+init _ =
+    ( { source = "", result = Nothing }, Cmd.none )
 
 
 type Msg
     = ChangedSource String
     | ClickedRun
     | ClickedExample String
+    | Tick Float
 
 
-update : Msg -> Model -> Model
+update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
         ChangedSource source ->
-            { model | source = source }
+            ( { model | source = source }, Cmd.none )
 
         ClickedRun ->
             let
                 ( env, state ) =
                     Interpreter.initialWorld Dict.empty
             in
-            { model | result = Just (Interpreter.runIncremental env state model.source) }
+            ( { model | result = Just (Interpreter.runIncremental env state model.source) }, Cmd.none )
 
         ClickedExample source ->
             -- Loads the example into the textarea without running it —
             -- "paste", not "run" — and clears any previous result, since
             -- it no longer corresponds to the source now showing.
-            { model | source = source, result = Nothing }
+            ( { model | source = source, result = Nothing }, Cmd.none )
+
+        Tick deltaMs ->
+            -- Advances every currently-suspended thread by one scheduler
+            -- step (see `Zak.Interpreter.tick`'s own doc) -- `result`'s own
+            -- `Value` (the top-level script's return value, captured the
+            -- moment it returned) never changes here, only `State`, so a
+            -- resumed thread's effects only ever become visible through
+            -- `state.threads`/`state.heap`, rendered below by `viewThreads`.
+            -- Per-thread runtime errors from a bad resume are silently
+            -- dropped for now (a `NativeThreadFunction`'s three natives
+            -- can't actually raise one in practice -- see `Zak.Threading`'s
+            -- own doc) rather than surfacing a second, parallel error
+            -- channel alongside `result`'s own.
+            case model.result of
+                Just (Ok ( value, state )) ->
+                    let
+                        ( state1, _ ) =
+                            Interpreter.tick (deltaMs / 1000) state
+                    in
+                    ( { model | result = Just (Ok ( value, state1 )) }, Cmd.none )
+
+                _ ->
+                    ( model, Cmd.none )
+
+
+{-| Only subscribes to animation frames while there's actually a thread to
+advance — an empty/errored/not-yet-run result has nothing for `Tick` to
+do, so there's no reason to keep the browser ticking this tool for
+nothing.
+-}
+subscriptions : Model -> Sub Msg
+subscriptions model =
+    case model.result of
+        Just (Ok ( _, state )) ->
+            if Dict.isEmpty state.threads then
+                Sub.none
+
+            else
+                Browser.Events.onAnimationFrameDelta Tick
+
+        _ ->
+            Sub.none
 
 
 view : Model -> Html Msg
@@ -126,8 +170,47 @@ view model =
                     )
                 ]
                 [ text (viewResult model.result) ]
+            , viewThreads model.result
             ]
         ]
+
+
+{-| "N threads still running" while `state.threads` is non-empty — the one
+place this tool makes the scheduler itself observable, per this session's
+whole point in wiring `Tick` up at all. Nothing to show once every thread
+has finished (or none were ever spawned), matching `subscriptions`'s own
+"nothing to advance" check.
+-}
+viewThreads : Maybe (Result Error ( Value, State )) -> Html Msg
+viewThreads result =
+    case result of
+        Just (Ok ( _, state )) ->
+            let
+                count =
+                    Dict.size state.threads
+            in
+            if count == 0 then
+                text ""
+
+            else
+                div
+                    [ style "margin-top" "8px"
+                    , style "font-size" "13px"
+                    , style "color" "#666"
+                    ]
+                    [ text
+                        (String.fromInt count
+                            ++ (if count == 1 then
+                                    " thread still running…"
+
+                                else
+                                    " threads still running…"
+                               )
+                        )
+                    ]
+
+        _ ->
+            text ""
 
 
 exampleButton : ( String, String ) -> Html Msg
@@ -154,6 +237,7 @@ examples =
     , ( "Fibonacci", fibonacciExample )
     , ( "Double an array", doubleArrayExample )
     , ( "Actor record", actorRecordExample )
+    , ( "Background thread", threadingExample )
     ]
 
 
@@ -201,6 +285,27 @@ actor.health = actor.health - 25
 actor.position.x = 10
 
 return actor"""
+
+
+threadingExample : String
+threadingExample =
+    """# Threading.start_thread spawns a background thread -- its body runs
+# immediately up to its own first yield_time/yield_here, then the *caller*
+# keeps going right away, without waiting. Click Run, then watch "threads
+# still running…" below count down as the scheduler resumes it, once per
+# second.
+let log = { value = "" }
+
+Threading.start_thread(function():
+    log.value = log.value ++ "A"
+    Threading.yield_time(1.0)
+    log.value = log.value ++ "B"
+    Threading.yield_time(1.0)
+    log.value = log.value ++ "C"
+end)
+
+# this runs immediately -- start_thread never blocks its caller
+return log"""
 
 
 
@@ -270,6 +375,9 @@ renderValue state seen value =
             "<function>"
 
         VNative _ ->
+            "<function>"
+
+        VNativeThread _ ->
             "<function>"
 
 

@@ -11,4 +11,4 @@ Low priority tasks for the engine-related tools.
 # AnimationStudio
 
 1) Move down and center below current frame the "transport" play/stop button and loop mode toggler, like in media player apps. 
-2) Add "left arrow" and "right arrow" keyboard shortcuts to navigate to the prev and next frame. Works on looping too.
+2) Add "left arrow" and "right arrow" keyboard shortcuts to navigate to the prev and next frame. This shoudl work when looping is on too by cycling back to the first and last frame.

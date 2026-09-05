@@ -23,8 +23,15 @@
   <div id="app"></div>
   <script src="./build/animation-studio.js"></script>
   <script>
-    Elm.Tools.AnimationStudio.init({
-      node: document.getElementById("app")
+    var lastAnimationFileNameKey = "animation-studio:last-animation-file-name";
+
+    var app = Elm.Tools.AnimationStudio.init({
+      node: document.getElementById("app"),
+      flags: localStorage.getItem(lastAnimationFileNameKey)
+    });
+
+    app.ports.saveLastAnimationFileName.subscribe(function (fileName) {
+      localStorage.setItem(lastAnimationFileNameKey, fileName);
     });
   </script>
 </body>

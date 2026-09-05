@@ -1,4 +1,4 @@
-module Tools.AnimationStudio exposing (main)
+port module Tools.AnimationStudio exposing (main)
 
 {-| A small standalone viewer for DeloresDev's real animation assets —
 separate from the actual game (`Main.elm`), the same way `ZakRunner` is.
@@ -55,13 +55,15 @@ import Browser.Events
 import Codec
 import Engine.Animation as Animation exposing (Animation, Layer)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
+import File exposing (File)
 import Html exposing (Html, div, option, optgroup, select, text)
 import Html.Attributes exposing (attribute, checked, selected, style, type_, value)
-import Html.Events exposing (onCheck, onClick, onInput)
+import Html.Events exposing (onCheck, onClick, onInput, preventDefaultOn)
 import Http
 import Json.Decode as Decode
 import List.Extra
 import Phosphor
+import Task
 import Time
 
 
@@ -122,7 +124,7 @@ defaultFps =
     8
 
 
-main : Program () Model Msg
+main : Program (Maybe String) Model Msg
 main =
     Browser.element
         { init = init
@@ -132,8 +134,27 @@ main =
         }
 
 
+{-| Remembers the last successfully-loaded animation rig's own file
+name (e.g. `"DeloresAnimation.json"`) in `localStorage`, keyed on the
+host page's own JS -- see `animation-studio.html`, and `SceneStudio`'s
+own `saveLastSceneFileName` (this tool's port mirrors it exactly, down
+to the reasoning: only the *name* is persisted, looked up fresh under
+`Animation/` on the next startup, not an arbitrary dropped file from
+elsewhere on disk).
+-}
+port saveLastAnimationFileName : String -> Cmd msg
+
+
+{-| `NotLoaded` is the real startup state now -- this tool no longer
+fetches a fixed rig on its own: it waits for an animation JSON to be
+dropped onto it, and only then kicks off `Loading` the corresponding
+spritesheet over `Http`, resolved from the dropped rig's own `sheet`
+field (see `Engine.Animation`'s own doc -- denormalized onto every
+`Animation`, the same way `Engine.Scene.Scene.sheet` works).
+-}
 type Load a
-    = Loading
+    = NotLoaded
+    | Loading
     | Loaded a
     | Failed String
 
@@ -146,51 +167,134 @@ type alias Model =
     , playing : Bool
     , looping : Bool
     , zoom : Float
+    , isDraggingOver : Bool
     }
 
 
 type Msg
-    = GotAnimationRig (Result Http.Error (List Animation))
-    | GotSpriteSheet (Result Http.Error SpriteSheet)
+    = GotSpriteSheet (Result Http.Error SpriteSheet)
     | PickedAnimation String
     | PickedZoom Float
     | ClickedPlayStop
     | ToggledLoop Bool
     | PickedFrame Int
     | Tick
+    | DroppedAnimationFile File
+    | GotDroppedAnimationFileContent String String
+    | DragEnteredDropZone
+    | DragLeftDropZone
+    | GotRememberedRig (Result Http.Error (List Animation))
 
 
-init : () -> ( Model, Cmd Msg )
-init _ =
-    ( { rig = Loading
-      , spriteSheet = Loading
-      , selectedAnimationName = defaultAnimationName
-      , frameIndex = 0
-      , playing = False
-      , looping = False
-      , zoom = defaultZoom
-      }
-    , Cmd.batch
-        [ Http.get
-            { url = "./Animation/DeloresAnimation.json"
-            , expect = Http.expectJson GotAnimationRig (Codec.decoder Animation.codec)
+{-| `flags` is whatever `animation-studio.html`'s own bootstrap script
+read out of `localStorage` before starting the Elm app -- the last
+animation rig file name saved by `saveLastAnimationFileName`, or
+`Nothing` if there isn't one yet. When present, it names a file under
+`Animation/`, fetched over `Http` exactly the way this tool used to
+always fetch `DeloresAnimation.json`; any failure there (missing/
+renamed file, bad JSON) just falls back to the ordinary blank slate
+rather than showing an error the user never asked to see -- this is an
+automatic background retry of what they had open last time, not
+something they triggered themselves.
+-}
+init : Maybe String -> ( Model, Cmd Msg )
+init lastAnimationFileName =
+    let
+        model : Model
+        model =
+            { rig = NotLoaded
+            , spriteSheet = NotLoaded
+            , selectedAnimationName = defaultAnimationName
+            , frameIndex = 0
+            , playing = False
+            , looping = False
+            , zoom = defaultZoom
+            , isDraggingOver = False
             }
-        , Http.get
-            { url = "./SpriteSheets/Delores.json"
-            , expect = Http.expectJson GotSpriteSheet (Codec.decoder SpriteSheet.codec)
-            }
-        ]
-    )
+    in
+    case lastAnimationFileName of
+        Just fileName ->
+            ( { model | rig = Loading }
+            , Http.get
+                { url = "./Animation/" ++ fileName
+                , expect = Http.expectJson GotRememberedRig (Codec.decoder Animation.codec)
+                }
+            )
+
+        Nothing ->
+            ( model, Cmd.none )
+
+
+{-| Fetches the spritesheet a *decoded* rig names via its own `sheet`
+field (denormalized onto every `Animation`, so the first one in the
+list carries it same as any other) -- the same URL shape `init` used
+to build for the one fixed rig it loaded, just triggered once a rig is
+actually known instead of unconditionally at startup.
+-}
+fetchSpriteSheetCmd : List Animation -> Cmd Msg
+fetchSpriteSheetCmd animations =
+    let
+        sheetName : String
+        sheetName =
+            animations |> List.head |> Maybe.map .sheet |> Maybe.withDefault ""
+    in
+    Http.get
+        { url = "./SpriteSheets/" ++ sheetName ++ ".json"
+        , expect = Http.expectJson GotSpriteSheet (Codec.decoder SpriteSheet.codec)
+        }
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
-        GotAnimationRig (Ok animations) ->
-            ( { model | rig = Loaded animations }, Cmd.none )
+        DroppedAnimationFile file ->
+            ( { model | isDraggingOver = False }
+            , Task.perform (GotDroppedAnimationFileContent (File.name file)) (File.toString file)
+            )
 
-        GotAnimationRig (Err err) ->
-            ( { model | rig = Failed (httpErrorToString err) }, Cmd.none )
+        GotDroppedAnimationFileContent fileName raw ->
+            case Codec.decodeString Animation.codec raw of
+                Ok animations ->
+                    -- A drop replaces whatever was loaded before -- reset
+                    -- playback state so nothing from the old rig lingers,
+                    -- but leave `zoom`/`looping` alone: those are display
+                    -- preferences, not per-document data (unlike
+                    -- `SceneStudio`'s `zoom`, which resets to the new
+                    -- scene's own native `roomScale` because there *is*
+                    -- no equivalent per-rig default here).
+                    ( { model
+                        | rig = Loaded animations
+                        , spriteSheet = Loading
+                        , selectedAnimationName = defaultAnimationName
+                        , frameIndex = 0
+                        , playing = False
+                      }
+                    , Cmd.batch [ fetchSpriteSheetCmd animations, saveLastAnimationFileName fileName ]
+                    )
+
+                Err error ->
+                    ( { model | rig = Failed (Decode.errorToString error), spriteSheet = NotLoaded }
+                    , Cmd.none
+                    )
+
+        DragEnteredDropZone ->
+            ( { model | isDraggingOver = True }, Cmd.none )
+
+        DragLeftDropZone ->
+            ( { model | isDraggingOver = False }, Cmd.none )
+
+        GotRememberedRig (Ok animations) ->
+            ( { model | rig = Loaded animations, spriteSheet = Loading }
+            , fetchSpriteSheetCmd animations
+            )
+
+        GotRememberedRig (Err _) ->
+            -- The remembered file is gone, renamed, or no longer valid --
+            -- this was an automatic background retry, not something the
+            -- user asked for, so it fails quietly into the ordinary blank
+            -- slate rather than showing an error for a load they never
+            -- triggered themselves.
+            ( { model | rig = NotLoaded }, Cmd.none )
 
         GotSpriteSheet (Ok sheet) ->
             ( { model | spriteSheet = Loaded sheet }, Cmd.none )
@@ -323,30 +427,115 @@ httpErrorToString error =
 view : Model -> Html Msg
 view model =
     div
-        [ -- Three semantic font-size variables (`rem`-based, so they
-          -- respect the browser/user's own base font-size instead of a
-          -- fixed pixel value) declared once here and consumed via
-          -- `var(...)` everywhere below, so retuning text sizes across
-          -- the whole tool is a one-line change instead of hunting down
-          -- every `style "font-size"` call.
-          style "--text-sm" "0.75rem"
-        , style "--text-base" "1rem"
-        , style "--text-lg" "1.25rem"
-        , style "font-family" "-apple-system, sans-serif"
+        [ style "font-family" "-apple-system, sans-serif"
         , style "display" "flex"
         , style "flex-direction" "column"
         , style "height" "100vh"
+
+        -- Drop works anytime, not just on the empty-state screen -- see
+        -- `SceneStudio`'s own doc for the identical reasoning. `dragover`
+        -- must call `preventDefault` or the browser refuses to fire
+        -- `drop` at all; reusing `DragEnteredDropZone` for that also
+        -- keeps the hover highlight in sync with what's actually a valid
+        -- drop target.
+        , preventDefaultOn "dragover" (Decode.succeed ( DragEnteredDropZone, True ))
+        , preventDefaultOn "dragleave" (Decode.succeed ( DragLeftDropZone, True ))
+        , preventDefaultOn "drop" (Decode.map (\msg -> ( msg, True )) animationFileDecoder)
         ]
-        [ viewToolbar model
-        , div
-            [ style "flex" "1"
-            , style "display" "flex"
+        (case ( model.rig, model.spriteSheet ) of
+            ( Loaded _, Loaded _ ) ->
+                viewLoadedLayout model
+
+            ( Failed err, _ ) ->
+                [ viewEmptyState model.isDraggingOver ("Couldn't load the animation rig: " ++ err) ]
+
+            ( _, Failed err ) ->
+                [ viewEmptyState model.isDraggingOver ("Couldn't load the sprite sheet: " ++ err) ]
+
+            ( NotLoaded, _ ) ->
+                [ viewEmptyState model.isDraggingOver "No animation loaded. Drop an animation JSON file here" ]
+
+            _ ->
+                [ viewEmptyState model.isDraggingOver "Loading…" ]
+        )
+
+
+{-| The standard `elm/file` drag-and-drop shape, straight from its own
+package doc -- see `SceneStudio`'s own `sceneFileDecoder`, the identical
+pattern. The dropped file's raw text content is read asynchronously
+afterward, in `update`'s own `DroppedAnimationFile` handling
+(`File.toString`), not here.
+-}
+animationFileDecoder : Decode.Decoder Msg
+animationFileDecoder =
+    Decode.at [ "dataTransfer", "files" ] (Decode.index 0 File.decoder)
+        |> Decode.map DroppedAnimationFile
+
+
+{-| Today's toolbar+stage+info+layer-list layout -- only reachable once
+both `rig` and `spriteSheet` are `Loaded` (see `view`'s own `case`),
+same markup as before this module accepted drops at all.
+-}
+viewLoadedLayout : Model -> List (Html Msg)
+viewLoadedLayout model =
+    [ viewToolbar model
+    , div
+        [ style "flex" "1"
+        , style "display" "flex"
+        , style "flex-direction" "column"
+        , style "min-height" "0"
+        ]
+        [ viewStageArea model
+        , viewAnimationInfo model
+        , viewLayerListArea model
+        ]
+    ]
+
+
+{-| The whole app while there's no fully-loaded rig+spritesheet yet
+(startup, a decode/fetch error, or a fetch in flight) -- no toolbar
+(nothing to pick/play yet), no layer list, just a centered message
+filling the same space the toolbar+stage column normally would.
+Highlighted (a lighter background + a dashed border) while
+`isDraggingOver`, confirming the drop target is "live" before the file
+is released -- see `SceneStudio`'s own `viewEmptyState`, the identical
+pattern.
+-}
+viewEmptyState : Bool -> String -> Html Msg
+viewEmptyState isDraggingOver message =
+    div
+        [ style "flex" "1"
+        , style "display" "flex"
+        , style "align-items" "center"
+        , style "justify-content" "center"
+        , style "box-sizing" "border-box"
+        , style "border" "2px dashed"
+        , style "border-color"
+            (if isDraggingOver then
+                "#888"
+
+             else
+                "transparent"
+            )
+        , style "background"
+            (if isDraggingOver then
+                "#333"
+
+             else
+                "#2b2b2b"
+            )
+        ]
+        [ div
+            [ style "display" "flex"
             , style "flex-direction" "column"
-            , style "min-height" "0"
+            , style "align-items" "center"
+            , style "gap" "2rem"
             ]
-            [ viewStageArea model
-            , viewAnimationInfo model
-            , viewLayerListArea model
+            [ Phosphor.boxArrowDown Phosphor.Light
+                |> Phosphor.withSize 6
+                |> Phosphor.withSizeUnit "rem"
+                |> Phosphor.toHtml [ style "color" "#eee" ]
+            , viewMessage message
             ]
         ]
 
@@ -423,6 +612,9 @@ viewAnimationPicker model =
                     |> groupAnimationNames
                     |> List.map (viewAnimationEntry model.selectedAnimationName)
                 )
+
+        NotLoaded ->
+            text ""
 
         Loading ->
             text "Loading animations…"
@@ -563,7 +755,7 @@ viewStage model =
 
 viewMessage : String -> Html msg
 viewMessage message =
-    div [ style "color" "#eee", style "font-size" "var(--text-base)" ] [ text message ]
+    div [ style "color" "#eee", style "font-size" "var(--text-lg)" ] [ text message ]
 
 
 {-| Composites `bodyLayerName`/`defaultHeadLayerName`'s current frame

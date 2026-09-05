@@ -165,3 +165,70 @@ Per-type behavior:
 That last row is a deliberate scope limit, not an oversight: a Zak array or record can hold a reference to itself (`Array.push(a, a)`), so a naive recursive printer risks looping forever on a cycle. Solving that safely is a real, separate problem, left for whenever a script actually needs deep printing rather than being solved prematurely as a side effect of this.
 
 Unlike `print`, `String.from` needs no `Debug.*` stand-in and no side-effect channel at all — converting a `Value` to a `String` is pure, so it's a plain, permanent, hand-written formatter, safe under `elm make --optimize` from the start.
+
+## Threading
+
+Everything else on this page runs to completion the moment it's called — there's no way for a script to pause partway through and pick up again later. `Threading` is the one exception: it's how a script spawns an independent, *suspendable* thread, and how that thread (and only that thread) can actually pause itself — for a fixed number of scheduler ticks, for a fixed amount of time, or until another thread finishes — and be resumed later, exactly where it left off. Confirmed against the real reference engine's own C++ source (ScummVM's `engines/twp`, a genuine reimplementation of this same lineage): a native call that *starts* something (walking, talking, a background thread) is always fire-and-continue, never blocking on its own; waiting for it to finish is always a second, separate, explicit call. Named in Zak's own snake_case, not the reference engine's original camelCase (`breakhere`/`breaktime`/`breakwhile*`, `startthread`) — see "Naming: `yield`, not `break`" below for why.
+
+| Function | Description |
+|---|---|
+| `Threading.start_thread(closure)` | Spawns `closure` (called with no arguments) as an independent thread. Returns the new thread's id (a `Number`) immediately — never blocks the caller, no matter what `closure` goes on to do. |
+| `Threading.start_global_thread(closure)` | Same as `start_thread` — spawns and returns a thread id the same way. `isGlobal` is recorded on the resulting thread, but nothing currently treats a global thread any differently (see "Not yet implemented" below). |
+| `Threading.yield_here(n)` | Suspends the *calling thread* for exactly `n` scheduler ticks (`n` must be a whole number). Frame-counted, not time-based — see "`yield_here` counts ticks, not time" below. |
+| `Threading.yield_time(seconds)` | Suspends the calling thread until at least `seconds` of elapsed tick time have passed. `seconds` may be fractional. |
+| `Threading.yield_while_running(thread_id)` | Suspends the calling thread until the thread named by `thread_id` (an id previously returned by `start_thread`/`start_global_thread`) is no longer running. An unknown or already-finished `thread_id` isn't an error — see "`yield_while_running` on an unknown id" below. |
+
+```
+let log = { value = "" }
+
+let worker_id = Threading.start_thread(function():
+    log.value = log.value ++ "A"        -- runs immediately, as part of start_thread's own call
+    Threading.yield_time(1.0)           -- suspends *this thread* for 1 second
+    log.value = log.value ++ "B"        -- runs once a later tick resumes it
+end)
+
+log.value = log.value ++ "C"            -- runs right away -- start_thread never blocks its caller
+
+-- another thread waiting on the first one:
+Threading.start_thread(function():
+    Threading.yield_while_running(worker_id)
+    log.value = log.value ++ "D"        -- only appended once worker_id has finished
+end)
+```
+
+Right after this script runs, `log.value` is `"AC"` — the spawned closure ran up to its own `yield_time` immediately, then the caller's own next statement ran right after, without waiting. `"B"` and `"D"` only appear later, once the embedding app has called `Zak.Interpreter.tick` enough times/enough elapsed seconds to satisfy each suspend condition.
+
+**Only a thread can suspend at all — a plain script can't.** Calling `Threading.yield_here`/`yield_time`/`yield_while_running` directly at a script's own top level (not from inside a `start_thread`/`start_global_thread`-spawned closure) is a `SuspendedNotAllowed` runtime error, not a silent no-op or an actual pause — mirrors the reference engine's own "the root VM can't suspend" rule. The same error is raised if one of these is called from anywhere that isn't a bare top-level statement inside that closure either — nested inside a `let`'s value expression, an `if` condition, or a callback passed to `Array.map`/`Array.filter`/`Array.foldl`/`Array.foldr` all hit this, since none of those positions have anywhere to preserve a pause. Only a bare call, on its own line, directly inside a spawned thread's own body, actually suspends:
+
+```
+-- errors: not inside a thread at all
+Threading.yield_time(1.0)
+
+Threading.start_thread(function():
+    -- errors too: nested inside a `let`, not a bare statement
+    let x = Threading.yield_here(1)
+end)
+
+Threading.start_thread(function():
+    -- this is fine: a bare top-level call inside the spawned closure
+    Threading.yield_time(1.0)
+end)
+```
+
+**A spawned closure runs immediately, not lazily.** `Threading.start_thread(closure)` calls `closure` synchronously, right there, as part of evaluating the `start_thread(...)` call itself — up to its own first `yield_*` or all the way to completion if it never suspends — *before* `start_thread` returns anything. It isn't deferred to "the next tick" the way a naive reading of "background thread" might suggest; only what comes *after* the first suspend point waits for a tick.
+
+**`yield_here` counts scheduler ticks, not elapsed time.** `Threading.yield_here(3)` resumes on the third call to `Zak.Interpreter.tick` after it suspends, regardless of how much real time each tick actually covers — if the embedding app calls `tick` once a minute, `yield_here(3)` waits three minutes; if it's called sixty times a second, the same call resumes in a twentieth of a second. `Threading.yield_time(seconds)`, by contrast, sums each tick's own elapsed-time argument and only resumes once that total reaches `seconds` — it's the one to reach for whenever a script means "wait N seconds," not "wait N ticks."
+
+**`yield_while_running` on an unknown id isn't an error.** A `thread_id` that's already finished, or was never a real thread id, simply means "that thread isn't running" — the call resolves the moment it's checked (functionally: immediately satisfied), rather than raising an error the way a wrong-typed argument would. `thread_id` still has to be a whole number, though — a fractional one is `NotAnInteger`, the same strictness `Array`'s own index arguments already have.
+
+**`start_thread`'s own `closure` argument still has to be callable.** Passing something that isn't a function (a `Number`, say) doesn't fail specially — it surfaces as the same `NotAFunction` error any other attempt to call a non-function would.
+
+**`Threading` is unconditional in a real program, but not in `runExpr`.** Same split as `Math`/`String`/`print`/`type` (see this page's own intro) — always seeded by `run`/`initialWorld`/`runIncremental`, deliberately not by `runExpr`, which is meant for a single already-scoped expression rather than a full program.
+
+**Threading only does anything useful through `run`'s `State`-preserving siblings.** `Zak.Interpreter.run` discards the `State` a spawned thread lives in the moment it returns — a script run this way that calls `Threading.start_thread` spawns a thread that can never be resumed, silently, not as an error. Getting any use out of `Threading` at all means using `Zak.Interpreter.initialWorld` + `runIncremental` instead (the same pair `run` is itself built from, just without throwing the `State` away), and then calling `Zak.Interpreter.tick` yourself, repeatedly, threading the *same* returned `State` through each call — nothing resumes on its own without that.
+
+**Not yet implemented:** `start_global_thread` records `isGlobal` on the spawned thread, but nothing currently reads it — there's no dialog/cutscene concept on the Zak side yet for a "global" thread to behave differently around. There's also no game-specific wait condition yet (an actor still walking, still talking, ...) — only the one generic `yield_while_running` (waiting on another *thread*) exists so far; those are deliberately left for a later pass, once actors/dialogs actually exist here, rather than guessed at now.
+
+### Naming: `yield`, not `break`
+
+The reference engine calls these `breakhere`/`breaktime`/`breakwhile*` — inherited from the much older LucasArts SCUMM scripting tradition, where "break" meant "pause this script's time-slice," unrelated to loop control. Zak already uses `break`/`Break` for ordinary loop-exit, though, so keeping the reference name would mean the same word means two unrelated things in the same language. `yield` was chosen instead while redesigning this — the conventional, unambiguous term for "suspend this coroutine/thread" in most modern languages (Python, C#, JS generators).

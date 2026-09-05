@@ -447,16 +447,16 @@ view model =
                 viewLoadedLayout model
 
             ( Failed err, _ ) ->
-                [ viewEmptyState model.isDraggingOver ("Couldn't load the animation rig: " ++ err) ]
+                [ viewEmptyState model.isDraggingOver (viewErrorMessage ("Couldn't load the animation rig: " ++ err)) ]
 
             ( _, Failed err ) ->
-                [ viewEmptyState model.isDraggingOver ("Couldn't load the sprite sheet: " ++ err) ]
+                [ viewEmptyState model.isDraggingOver (viewErrorMessage ("Couldn't load the sprite sheet: " ++ err)) ]
 
             ( NotLoaded, _ ) ->
-                [ viewEmptyState model.isDraggingOver "No animation loaded. Drop an animation JSON file here" ]
+                [ viewEmptyState model.isDraggingOver (viewMessage "No animation loaded. Drop an animation JSON file here") ]
 
             _ ->
-                [ viewEmptyState model.isDraggingOver "Loading…" ]
+                [ viewEmptyState model.isDraggingOver (viewMessage "Loading…") ]
         )
 
 
@@ -501,8 +501,8 @@ Highlighted (a lighter background + a dashed border) while
 is released -- see `SceneStudio`'s own `viewEmptyState`, the identical
 pattern.
 -}
-viewEmptyState : Bool -> String -> Html Msg
-viewEmptyState isDraggingOver message =
+viewEmptyState : Bool -> Html Msg -> Html Msg
+viewEmptyState isDraggingOver messageView =
     div
         [ style "flex" "1"
         , style "display" "flex"
@@ -535,7 +535,7 @@ viewEmptyState isDraggingOver message =
                 |> Phosphor.withSize 6
                 |> Phosphor.withSizeUnit "rem"
                 |> Phosphor.toHtml [ style "color" "#eee" ]
-            , viewMessage message
+            , messageView
             ]
         ]
 
@@ -756,6 +756,16 @@ viewStage model =
 viewMessage : String -> Html msg
 viewMessage message =
     div [ style "color" "#eee", style "font-size" "var(--text-lg)" ] [ text message ]
+
+
+{-| Same as `viewMessage`, but red -- for a failed JSON drop or a failed
+network request (see `view`'s own `Failed` branches), so an actual
+error reads differently at a glance from the blank-slate/"Loading…"
+copy `viewMessage` is otherwise used for.
+-}
+viewErrorMessage : String -> Html msg
+viewErrorMessage message =
+    div [ style "color" "#f66", style "font-size" "var(--text-lg)" ] [ text message ]
 
 
 {-| Composites `bodyLayerName`/`defaultHeadLayerName`'s current frame

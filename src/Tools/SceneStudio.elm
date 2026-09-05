@@ -610,16 +610,16 @@ view model =
                 viewLoadedLayout model scene sheet
 
             ( Failed err, _ ) ->
-                [ viewEmptyState model.isDraggingOver ("Couldn't load scene: " ++ err) ]
+                [ viewEmptyState model.isDraggingOver (viewErrorMessage ("Couldn't load scene: " ++ err)) ]
 
             ( _, Failed err ) ->
-                [ viewEmptyState model.isDraggingOver ("Couldn't load sprite sheet: " ++ err) ]
+                [ viewEmptyState model.isDraggingOver (viewErrorMessage ("Couldn't load sprite sheet: " ++ err)) ]
 
             ( NotLoaded, _ ) ->
-                [ viewEmptyState model.isDraggingOver "No scene loaded. Drop a scene JSON file here" ]
+                [ viewEmptyState model.isDraggingOver (viewMessage "No scene loaded. Drop a scene JSON file here") ]
 
             _ ->
-                [ viewEmptyState model.isDraggingOver "Loading…" ]
+                [ viewEmptyState model.isDraggingOver (viewMessage "Loading…") ]
         )
 
 
@@ -691,8 +691,8 @@ background + a dashed border, confirming the target is "live" before
 the file is released) is drawn here, since it only makes sense right
 around the message itself.
 -}
-viewEmptyState : Bool -> String -> Html Msg
-viewEmptyState isDraggingOver message =
+viewEmptyState : Bool -> Html Msg -> Html Msg
+viewEmptyState isDraggingOver messageView =
     div
         [ style "flex" "1"
         , style "display" "flex"
@@ -715,7 +715,7 @@ viewEmptyState isDraggingOver message =
                 "#1e1e1e"
             )
         ]
-        [ viewMessage message ]
+        [ messageView ]
 
 
 viewToolbar : Model -> Scene -> Html Msg
@@ -793,6 +793,21 @@ viewMessage message =
         [ style "padding" "1rem"
         , style "font-size" "var(--text-lg)"
         , style "color" "#ccc"
+        ]
+        [ text message ]
+
+
+{-| Same as `viewMessage`, but red -- for a failed JSON drop or a failed
+network request (see `view`'s own `Failed` branches), so an actual
+error reads differently at a glance from the blank-slate/"Loading…"
+copy `viewMessage` is otherwise used for.
+-}
+viewErrorMessage : String -> Html msg
+viewErrorMessage message =
+    div
+        [ style "padding" "1rem"
+        , style "font-size" "var(--text-lg)"
+        , style "color" "#f66"
         ]
         [ text message ]
 

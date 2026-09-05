@@ -232,3 +232,15 @@ end)
 ### Naming: `yield`, not `break`
 
 The reference engine calls these `breakhere`/`breaktime`/`breakwhile*` — inherited from the much older LucasArts SCUMM scripting tradition, where "break" meant "pause this script's time-slice," unrelated to loop control. Zak already uses `break`/`Break` for ordinary loop-exit, though, so keeping the reference name would mean the same word means two unrelated things in the same language. `yield` was chosen instead while redesigning this — the conventional, unambiguous term for "suspend this coroutine/thread" in most modern languages (Python, C#, JS generators).
+
+### Open naming points, not yet decided
+
+Every name below is what's actually implemented today — none of this is settled yet, just raised while looking at the naming as a whole rather than one function at a time:
+
+* Open point, not yet decided: rename the `Threading` namespace itself to `Thread` — more concise, and arguably reads better at each call site (`Thread.start(...)`, `Thread.join(...)`) than the current `Threading.*`.
+* Open point, not yet decided: `yield_here(n)` isn't a great name — unclear what "here" refers to once you're not thinking in terms of the reference engine's own frame-stepping debugger origin. Either find a clearer name for "suspend for `n` scheduler ticks specifically" (as opposed to `yield_time`'s wall-clock wait), or drop it entirely if frame-counted waits don't turn out to earn their keep as a separate primitive from `yield_time`.
+* Open point, not yet decided: `yield_time(seconds)` should probably really be `wait_for(seconds)` — reads more directly as "wait for this many seconds" than "yield [for this much] time" does.
+* Open point, not yet decided: `yield_while_running(thread_id)` could become `join(thread_id)`, matching Python's own `Thread.join()` — "wait for this thread to finish" is exactly what `join` conventionally means, and it's shorter than the current name.
+* Open point, not yet decided: following the `Threading` → `Thread` rename above, `start_thread`/`start_global_thread` would presumably shorten too — `start(...)`/`start_global(...)`, since the `_thread` part becomes redundant once it's already `Thread.start(...)`.
+
+If several of these land, the whole namespace could end up reading as `Thread.start(...)` / `Thread.join(...)` / `Thread.wait_for(...)` — noticeably tighter than today's `Threading.start_thread(...)` / `Threading.yield_while_running(...)` / `Threading.yield_time(...)`, but every one of these is a rename only: none of them change what any function actually does.

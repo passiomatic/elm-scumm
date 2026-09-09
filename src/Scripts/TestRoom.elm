@@ -17,6 +17,7 @@ bearDef =
     , script =
         itemScript
             |> onUse (\_ _ -> [ heroSay "I'd better not to touch it." ])
+    , zakBehavior = Nothing
     }
 
 
@@ -26,6 +27,7 @@ noteDef =
     , sprites = Items.noteSprites
     , icon = Just Items.noteIcon
     , script = itemScript
+    , zakBehavior = Nothing
     }
 
 
@@ -35,6 +37,7 @@ doorDef =
     , sprites = Items.doorSprites
     , icon = Nothing
     , script = doorScript
+    , zakBehavior = Nothing
     }
 
 
@@ -44,6 +47,7 @@ wallClockDef =
     , sprites = Items.clockSprite
     , icon = Nothing
     , script = itemScript
+    , zakBehavior = Nothing
     }
 
 
@@ -53,6 +57,7 @@ door2Def =
     , sprites = Items.doorSprites
     , icon = Nothing
     , script = doorScript
+    , zakBehavior = Nothing
     }
 
 
@@ -62,6 +67,7 @@ door3Def =
     , sprites = Items.doorSprites
     , icon = Nothing
     , script = doorScript
+    , zakBehavior = Nothing
     }
 
 
@@ -73,6 +79,7 @@ sheriffDef =
     , script =
         npcScript
             |> onTalk (\_ _ -> [ heroSay "Busy day, uh?", say "Get lost. We don't like strangers here." "Sheriff" ])
+    , zakBehavior = Nothing
     }
 
 

@@ -38,6 +38,7 @@ import Graph exposing (Graph, Node, NodeContext)
 import List.Zipper as Zipper exposing (Zipper)
 import Set exposing (Set)
 import Sprite exposing (Atlas(..), Frame, Sprite(..))
+import Zak.Runtime exposing (Value)
 
 
 {-| Special room id for inventory.
@@ -79,6 +80,7 @@ type alias Actor =
     , movement : Movement
     , balloon : Balloon
     , textColor : Color
+    , zakBehavior : Maybe Value
     }
 
 
@@ -133,6 +135,7 @@ type alias ActorDef =
     , sprites : Zipper ( Int, Sprite )
     , icon : Maybe Frame
     , script : Script
+    , zakBehavior : Maybe Value
     }
 
 -- type Capability

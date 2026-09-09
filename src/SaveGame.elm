@@ -111,6 +111,7 @@ toActor id state def =
     , movement = Idle
     , balloon = Silent
     , textColor = state.textColor
+    , zakBehavior = def.zakBehavior
     }
 
 

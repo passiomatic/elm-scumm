@@ -51,6 +51,7 @@ heroDef =
     , sprites = Hero.heroSprites
     , icon = Nothing
     , script = Api.emptyScript
+    , zakBehavior = Nothing
     }
 
 
@@ -84,6 +85,7 @@ muraleDef =
     , sprites = Sprite.default
     , icon = Nothing
     , script = Api.basicScript
+    , zakBehavior = Nothing
     }
 
 

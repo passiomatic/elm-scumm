@@ -275,10 +275,10 @@ playingUpdate msg model =
 
                         else
                             let
-                                changes =
+                                ( changes, newZakState ) =
                                     Actor.runScript verb target model
                             in
-                            ( { model | pendingChanges = changes }
+                            ( { model | pendingChanges = changes, zakState = newZakState }
                             , Cmd.none
                             )
 

@@ -9,6 +9,7 @@ module Actor exposing
     , getSafe
     , heroId
     , isCloseTo
+    , make
     , placeIntoRoom
     , removeFromRoom
     , render
@@ -36,6 +37,7 @@ module Actor exposing
     , setUseScript
     , setVisible
     , setWalkScript
+    , setZakBehavior
     , spriteIndex
     , update
     , walkTo
@@ -54,6 +56,7 @@ import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorDef, ActorId, Balloon(..), Movement(..), RoomId, Script(..), ScriptContext, Verb(..), WorldChange(..))
+import Engine.Load as Load
 import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A
@@ -61,6 +64,9 @@ import List.Zipper as Zipper exposing (Zipper)
 import Room
 import Sprite exposing (Atlas(..), Sprite(..))
 import Time exposing (Posix)
+import Verb
+import Zak.Interpreter as Interpreter
+import Zak.Runtime exposing (State, Value)
 
 
 heroId =
@@ -135,6 +141,17 @@ setInteractive value actor =
 setVisible : Bool -> Actor -> Actor
 setVisible value actor =
     { actor | visible = value }
+
+
+{-| Attaches the Zak table `define_actor` returned for this actor —
+`runScript` reads verb fields off it (via `Verb.zakField`) before ever
+falling back to `scripts`' own Elm closures. `Nothing` (every actor's
+default, see `make`/`fromDef`) means "no Zak behavior at all, use the
+Elm closures" — there is no third state.
+-}
+setZakBehavior : Value -> Actor -> Actor
+setZakBehavior value actor =
+    { actor | zakBehavior = Just value }
 
 
 textSpeed =
@@ -240,6 +257,7 @@ make id name =
     , movement = Idle
     , balloon = Silent
     , textColor = Color.white
+    , zakBehavior = Nothing
     }
 
 
@@ -270,6 +288,7 @@ fromDef def =
     , movement = Idle
     , balloon = Silent
     , textColor = Color.white
+    , zakBehavior = def.zakBehavior
     }
 
 
@@ -330,8 +349,50 @@ setTalkScript fn (Script script) =
 -- SCRIPT
 
 
-runScript : Verb -> Actor -> { a | actors : Dict ActorId Actor } -> List WorldChange
+{-| Runs `verb` against `target`. Zak-first: if `target.zakBehavior` is
+set and its table defines the field `Verb.zakField verb` names, that Zak
+function runs instead of `target.scripts`' own Elm closures — see
+`zakDispatch`'s own doc for exactly when that applies and when it falls
+through. The room-approach wrapping below (walk the hero to `target`
+first, unless it's an inventory item) applies to *either* source
+uniformly, which is exactly why the branch lives inside this function
+rather than as a separate wrapper `Main.elm` would need to call around
+both paths in the right order.
+
+Widened to `zakState` (not just `actors`) and to return the resulting
+`State` alongside `changes`, since a Zak-dispatched verb can mutate its
+own table (Zak `Table`s mutate in place, same heap cell) and can queue
+`pendingEffects` a caller needs to drain — `Main.elm`'s own call site
+already has `zakState` on `PlayingModel`, this was just never threaded
+through before.
+-}
+runScript : Verb -> Actor -> { a | actors : Dict ActorId Actor, zakState : State } -> ( List WorldChange, State )
 runScript verb target model =
+    let
+        ( changes, zakState ) =
+            case zakDispatch verb target model of
+                Just result ->
+                    result
+
+                Nothing ->
+                    ( elmDispatch verb target model, model.zakState )
+    in
+    case target.roomId of
+        Just roomId ->
+            if roomId == Room.inventoryId then
+                -- Do not approach an inventory item
+                ( changes, zakState )
+
+            else
+                -- Try to reach target and then consume verb changes
+                ( ActorWalkTo heroId (absUsePosition target) True :: ActorSetDirection heroId target.useDirection :: changes, zakState )
+
+        Nothing ->
+            ( changes, zakState )
+
+
+elmDispatch : Verb -> Actor -> { a | actors : Dict ActorId Actor } -> List WorldChange
+elmDispatch verb target model =
     let
         context =
             { actors = model.actors
@@ -341,49 +402,102 @@ runScript verb target model =
             case target.scripts of
                 Script scripts_ ->
                     scripts_
-
-        changes =
-            case verb of
-                Look ->
-                    scripts.lookAt target context
-
-                Use ->
-                    scripts.use target context
-
-                UseWith otherId ->
-                    let
-                        other =
-                            getSafe otherId model.actors
-                    in
-                    scripts.useWith target other context
-
-                Talk ->
-                    scripts.talkTo target context
-
-                Walk ->
-                    scripts.walkTo target context
-
-                PickUp ->
-                    scripts.pickUp target context
-
-                Open ->
-                    scripts.open target context
-
-                Close ->
-                    scripts.close target context
     in
-    case target.roomId of
-        Just roomId ->
-            if roomId == Room.inventoryId then
-                -- Do not approach an inventory item
-                changes
+    case verb of
+        Look ->
+            scripts.lookAt target context
 
-            else
-                -- Try to reach target and then consume verb changes
-                ActorWalkTo heroId (absUsePosition target) True :: ActorSetDirection heroId target.useDirection :: changes
+        Use ->
+            scripts.use target context
 
-        Nothing ->
-            changes
+        UseWith otherId ->
+            let
+                other =
+                    getSafe otherId model.actors
+            in
+            scripts.useWith target other context
+
+        Talk ->
+            scripts.talkTo target context
+
+        Walk ->
+            scripts.walkTo target context
+
+        PickUp ->
+            scripts.pickUp target context
+
+        Open ->
+            scripts.open target context
+
+        Close ->
+            scripts.close target context
+
+
+{-| `Nothing` means "not Zak-dispatchable, use `elmDispatch` instead" —
+three separate ways that can happen: `target` has no `zakBehavior` at
+all; it's a `UseWith` and the *other* actor has no `zakBehavior`; or its
+table simply doesn't define `Verb.zakField verb` (legal — Zak's own
+"structural presence" model, `design/Engine Implementation.md`'s "Verbs"
+section — an actor can define only some verbs and fall back to
+`defaultScripts`' generic replies for the rest). Only once a real Zak
+function value is actually found does this call it.
+-}
+zakDispatch : Verb -> Actor -> { a | actors : Dict ActorId Actor, zakState : State } -> Maybe ( List WorldChange, State )
+zakDispatch verb target model =
+    target.zakBehavior
+        |> Maybe.andThen
+            (\selfValue ->
+                verbArgs verb selfValue model.actors
+                    |> Maybe.andThen
+                        (\args ->
+                            Load.readField model.zakState selfValue (Verb.zakField verb)
+                                |> Maybe.map (\fnValue -> callVerb model.zakState fnValue args)
+                        )
+            )
+
+
+{-| The arguments a Zak verb function gets: `self` always, plus (for
+`UseWith` only) the other actor's own table too, self first — matching
+`elmDispatch`'s existing `scripts.useWith target other context` argument
+order. `Nothing` if `UseWith`'s other actor has no `zakBehavior` of its
+own — inferred, not confirmed against any real two-actor verb example in
+this repo yet.
+-}
+verbArgs : Verb -> Value -> Dict ActorId Actor -> Maybe (List Value)
+verbArgs verb selfValue actors =
+    case verb of
+        UseWith otherId ->
+            (getSafe otherId actors).zakBehavior
+                |> Maybe.map (\otherValue -> [ selfValue, otherValue ])
+
+        _ ->
+            Just [ selfValue ]
+
+
+{-| Calls an already-resolved Zak verb function and drains whatever
+effects it queued immediately — not on the next `tickZak` frame, since
+the whole point of dispatching a verb is for its own visible effect to
+show up the same click it fires. A `RuntimeError` (including
+`SuspendedNotAllowed`, if the verb body tries to suspend directly instead
+of wrapping itself in `Thread.start(...)`) becomes a `ScriptError`,
+leaving `zakState` as it was *before* this call — `Result Error ( Value,
+State )` carries no `State` at all on its `Err` arm, so any effects
+queued before the failure are lost the same way any other
+`Zak.Interpreter.runIncremental` caller already loses them; not a new
+gap this introduces.
+-}
+callVerb : State -> Value -> List Value -> ( List WorldChange, State )
+callVerb state fnValue args =
+    case Interpreter.call state fnValue args of
+        Ok ( _, state1 ) ->
+            let
+                ( effects, state2 ) =
+                    Interpreter.drainEffects state1
+            in
+            ( List.filterMap Load.toWorldChange effects, state2 )
+
+        Err error ->
+            ( [ ScriptError (Debug.toString error) ], state )
 
 
 say : String -> WorldChange

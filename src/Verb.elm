@@ -1,9 +1,8 @@
-module Verb exposing (codec, line, verbs, name)
+module Verb exposing (codec, line, verbs, name, zakField)
 
 import Codec exposing (Codec, Error, Value)
 import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, Verb(..))
-import Actor
 
 verbs =
     [ Close
@@ -28,10 +27,11 @@ line verb actors =
         Use ->
             "Use"
 
-        UseWith otherId ->                
-            case Actor.get otherId actors of 
+        UseWith otherId ->
+            case Dict.get otherId actors of
                 Just other ->
                     "Use " ++ other.name ++ " with"
+
                 Nothing ->
                     "Use *actor-not-found* with"
         Talk ->
@@ -73,6 +73,44 @@ name verb =
 
         Close ->
             "Close"
+
+
+{-| The field a Zak-defined actor's own table names this verb's handler
+by — `verb_`-prefixed, no separating underscore inside a compound verb
+name, matching `design/Bank.zak`'s own real content verbatim
+(`verb_lookat`, `verb_pickup`); the rest follow the same pattern but
+aren't independently confirmed by any existing content (`Walk`/`UseWith`/
+`Talk`/`Open`/`Close` never appear as verb fields there yet). Used by
+`Actor.runScript`'s Zak-dispatch branch to find which field of a
+`define_actor`-returned table to call, before ever falling back to
+`Engine.Script`'s own Elm closures.
+-}
+zakField : Verb -> String
+zakField verb =
+    case verb of
+        Walk ->
+            "verb_walkto"
+
+        Look ->
+            "verb_lookat"
+
+        Use ->
+            "verb_use"
+
+        UseWith _ ->
+            "verb_usewith"
+
+        Talk ->
+            "verb_talkto"
+
+        PickUp ->
+            "verb_pickup"
+
+        Open ->
+            "verb_open"
+
+        Close ->
+            "verb_close"
 
 
 codec : Codec Verb

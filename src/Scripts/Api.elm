@@ -17,6 +17,7 @@ actorNotFound =
         , sprites = Sprite.default
         , icon = Nothing
         , script = emptyScript
+        , zakBehavior = Nothing
         }
 
 

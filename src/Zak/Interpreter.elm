@@ -7,6 +7,7 @@ module Zak.Interpreter exposing
     , tick
     , drainLogs
     , drainEffects
+    , call
     )
 
 {-| Evaluates a `Zak.AST` tree produced by `Zak.Parser`, against the
@@ -222,6 +223,40 @@ runIncremental env state source =
                             Suspended _ _ ->
                                 Err (RuntimeError SuspendedNotAllowed)
                     )
+
+
+{-| Calls an already-resolved `Value` (e.g. a field read off some Zak
+table via `Engine.Load.readField`, not something evaluated from source
+here) as a function — the embedder-facing entry point around the
+otherwise-internal `callFunction`, for exactly the case `run`/
+`runIncremental` don't cover: invoking a Zak closure the embedder already
+has a handle on, outside of running a whole program. Named `call`, not
+something game-specific like `callVerb` — this module stays game-agnostic
+regardless of *why* an embedder wants to call a value.
+
+Same `Outcome`-collapsing `runIncremental` itself already does: a bare
+call can never suspend (`Suspended _ _ -> SuspendedNotAllowed`) — a value
+that wants to suspend has to already be a thread's own body, started via
+`Thread.start(...)` from *inside* whatever script produced this `Value`
+in the first place. `callFunction` itself is deliberately not exposed
+directly: every other public entry point in this module already commits
+to this same "top-level calls can't suspend" contract, and exposing the
+raw `Outcome`/`RuntimeError` pair here would let a caller route around
+it.
+-}
+call : State -> Value -> List Value -> Result Error ( Value, State )
+call state callee args =
+    callFunction state callee args
+        |> Result.mapError RuntimeError
+        |> Result.andThen
+            (\( outcome, state1 ) ->
+                case outcome of
+                    Done value ->
+                        Ok ( value, state1 )
+
+                    Suspended _ _ ->
+                        Err (RuntimeError SuspendedNotAllowed)
+            )
 
 
 {-| The global scope: frame 0, with no parent. Fixed by construction —

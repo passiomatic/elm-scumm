@@ -1,9 +1,9 @@
 module Test.Zak.Thread exposing (suite)
 
 {-| Exercises the suspend/resume scheduler this session's redesign added:
-`Thread.start_thread`/`Thread.start_global_thread` (spawn, run
+`Thread.start`/`Thread.start_global` (spawn, run
 synchronously to the first suspend point, never block the caller),
-`Thread.yield_time`/`Thread.yield_while_running`
+`Thread.wait_for`/`Thread.join`
 (the two primitives that actually suspend — no frame-counted
 `yield_here` sibling: checked directly against the real DeloresDev
 `.dinky` source, where its own `breakhere` is used zero times across all
@@ -41,7 +41,7 @@ runWithState source =
 
 
 {-| Reads a `VTable`'s own `field` back out of `state.heap` directly —
-used to check what a `start_thread`-spawned body actually did *after*
+used to check what a `start`-spawned body actually did *after*
 being resumed by `tick`, since the top-level script's own return value
 only reflects a snapshot taken before any tick ever ran.
 -}
@@ -57,20 +57,20 @@ readTableField state table field =
 
 suite : Test
 suite =
-    describe "Zak.Thread (Thread.start_thread/start_global_thread/yield_*/tick)"
-        [ test "start_thread runs its closure synchronously up to its first suspend, without blocking the caller" <|
+    describe "Zak.Thread (Thread.start/start_global/wait_for/join/tick)"
+        [ test "start runs its closure synchronously up to its first suspend, without blocking the caller" <|
             \_ ->
                 -- `log.value` tables execution order: the spawned thread's
-                -- body appends "A" then suspends on `yield_time`; only then
+                -- body appends "A" then suspends on `wait_for`; only then
                 -- does the *caller* (the top-level script) get to run its
                 -- own next statement, appending "B" -- confirming
-                -- `start_thread` itself never blocks, and that the spawned
+                -- `start` itself never blocks, and that the spawned
                 -- body really did run immediately, not lazily.
                 case
                     runWithState """let log = { value = "" }
-Thread.start_thread(function():
+Thread.start(function():
     log.value = log.value ++ "A"
-    Thread.yield_time(1.0)
+    Thread.wait_for(1.0)
     log.value = log.value ++ "C"
 end)
 log.value = log.value ++ "B"
@@ -81,9 +81,9 @@ return log"""
 
                     Err err ->
                         Expect.fail ("expected success, got: " ++ Debug.toString err)
-        , test "start_thread's own result is always the new thread id, never Suspended" <|
+        , test "start's own result is always the new thread id, never Suspended" <|
             \_ ->
-                case runWithState "return Thread.start_thread(function(): Thread.yield_time(1.0) end)" of
+                case runWithState "return Thread.start(function(): Thread.wait_for(1.0) end)" of
                     Ok ( VNumber _, _ ) ->
                         Expect.pass
 
@@ -91,7 +91,7 @@ return log"""
                         Expect.fail ("expected a thread id (VNumber), got: " ++ Debug.toString other)
         , test "a suspended thread is registered in state.threads until it finishes" <|
             \_ ->
-                case runWithState "Thread.start_thread(function(): Thread.yield_time(1.0) end)\nreturn nil" of
+                case runWithState "Thread.start(function(): Thread.wait_for(1.0) end)\nreturn nil" of
                     Ok ( _, state ) ->
                         Expect.equal 1 (Dict.size state.threads)
 
@@ -99,18 +99,18 @@ return log"""
                         Expect.fail ("expected success, got: " ++ Debug.toString err)
         , test "a thread with nothing left to suspend on isn't registered at all" <|
             \_ ->
-                case runWithState "Thread.start_thread(function(): 1 + 1 end)\nreturn nil" of
+                case runWithState "Thread.start(function(): 1 + 1 end)\nreturn nil" of
                     Ok ( _, state ) ->
                         Expect.equal 0 (Dict.size state.threads)
 
                     Err err ->
                         Expect.fail ("expected success, got: " ++ Debug.toString err)
-        , test "tick resumes a yield_time thread once enough seconds have elapsed, and not before" <|
+        , test "tick resumes a wait_for thread once enough seconds have elapsed, and not before" <|
             \_ ->
                 case
                     runWithState """let log = { value = "" }
-Thread.start_thread(function():
-    Thread.yield_time(1.0)
+Thread.start(function():
+    Thread.wait_for(1.0)
     log.value = log.value ++ "resumed"
 end)
 return log"""
@@ -138,13 +138,13 @@ return log"""
                             , \_ -> Expect.equal 0 (Dict.size state2.threads)
                             ]
                             ()
-        , test "yield_while_running suspends one thread until a second, independent thread finishes" <|
+        , test "join suspends one thread until a second, independent thread finishes" <|
             \_ ->
                 case
                     runWithState """let log = { value = "" }
-let slow_id = Thread.start_thread(function(): Thread.yield_time(1.0) end)
-Thread.start_thread(function():
-    Thread.yield_while_running(slow_id)
+let slow_id = Thread.start(function(): Thread.wait_for(1.0) end)
+Thread.start(function():
+    Thread.join(slow_id)
     log.value = log.value ++ "done"
 end)
 return log"""
@@ -169,17 +169,17 @@ return log"""
                             , \_ -> Expect.equal 0 (Dict.size state1.threads)
                             ]
                             ()
-        , test "yield_time called directly at the top level (not inside start_thread) is a runtime error, not a silent suspend" <|
+        , test "wait_for called directly at the top level (not inside start) is a runtime error, not a silent suspend" <|
             \_ ->
-                case runWithState "Thread.yield_time(1.0)\nreturn nil" of
+                case runWithState "Thread.wait_for(1.0)\nreturn nil" of
                     Err (I.RuntimeError SuspendedNotAllowed) ->
                         Expect.pass
 
                     other ->
                         Expect.fail ("expected SuspendedNotAllowed, got: " ++ Debug.toString other)
-        , test "yield_time called from a plain expression position (not a bare statement) is also SuspendedNotAllowed" <|
+        , test "wait_for called from a plain expression position (not a bare statement) is also SuspendedNotAllowed" <|
             \_ ->
-                case runWithState "Thread.start_thread(function(): let x = Thread.yield_time(1.0) end)\nreturn nil" of
+                case runWithState "Thread.start(function(): let x = Thread.wait_for(1.0) end)\nreturn nil" of
                     Err (I.RuntimeError SuspendedNotAllowed) ->
                         Expect.pass
 

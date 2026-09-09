@@ -189,11 +189,11 @@ way two separate `run` calls would (see `initialWorld`'s own doc). A
 the same rule one script's own redeclared `let` already hits, just
 extended to the whole loaded world.
 
-A top-level script suspending at all (e.g. calling `Thread.yield_time`
-directly, not from inside a `Thread.start_thread`-spawned body) is
+A top-level script suspending at all (e.g. calling `Thread.wait_for`
+directly, not from inside a `Thread.start`-spawned body) is
 `SuspendedNotAllowed` — mirrors the real engine's own
 root-VM-can't-suspend constraint (see `Zak.Runtime.Outcome`'s doc): only
-`Thread.start_thread`/`Thread.start_global_thread` ever let a
+`Thread.start`/`Thread.start_global` ever let a
 script's own statements actually run as a suspend-capable thread, and
 those two natives fully absorb whatever their spawned body
 does (registering it with `State.threads` if it suspends) before
@@ -300,9 +300,9 @@ stdlibNatives =
 
 {-| One `Thread` namespace table (named `Threading` prior to this
 session's rename — see `design/Zak Built-in Functions.md`'s own naming
-note) holding all four threading primitives: `yield_time`/
-`yield_while_running` (`Zak.Thread`, neither of which needs to call back
-into this module) plus `start_thread`/`start_global_thread` (defined
+note) holding all four threading primitives: `wait_for`/`join`
+(`Zak.Thread`, neither of which needs to call back
+into this module) plus `start`/`start_global` (defined
 directly below, since spawning a thread means running its closure
 argument via `callFunction`/`execBlock` — exactly the kind of sharing
 that keeps `Array`/`Table`'s own natives living in this module too, per
@@ -312,7 +312,7 @@ instead would need `Zak.Thread` to import `Zak.Interpreter`, and
 real circular import, not a style preference).
 The wrapping happens here, one level up from `Zak.Thread.natives`
 itself, specifically so it covers all four together — wrapping only
-`Zak.Thread.natives` would leave `start_thread`/`start_global_thread`
+`Zak.Thread.natives` would leave `start`/`start_global`
 stranded outside the namespace, since they're merged in from a different
 module entirely.
 
@@ -327,13 +327,13 @@ threadNatives =
     Dict.singleton "Thread"
         (NativeNamespace
             (Thread.natives
-                |> Dict.insert "start_thread" (NativeFunction (startThread False))
-                |> Dict.insert "start_global_thread" (NativeFunction (startThread True))
+                |> Dict.insert "start" (NativeFunction (start False))
+                |> Dict.insert "start_global" (NativeFunction (start True))
             )
         )
 
 
-{-| `Thread.start_thread(closure)` / `Thread.start_global_thread(closure)` — spawns
+{-| `Thread.start(closure)` / `Thread.start_global(closure)` — spawns
 `closure` (called with zero arguments) as an independent, suspend-capable
 thread: its body runs *immediately*, synchronously, right here, up to its
 own first suspend point or completion — matching the real engine's own
@@ -345,16 +345,16 @@ later by `tick`; if the body runs to completion without ever suspending,
 nothing gets registered at all — there's nothing left to resume. Either
 way, this call's *own* result is always `Done (VNumber threadId)` — the
 new thread's id, handed back so a caller can pass it to
-`yield_while_running` later — never `Suspended`: starting a thread is not
-running one, so the caller of `start_thread` itself is never blocked by
+`join` later — never `Suspended`: starting a thread is not
+running one, so the caller of `start` itself is never blocked by
 it, regardless of what the spawned body goes on to do.
 
 `isGlobal` is threaded straight onto the resulting `Thread` record as a
 bare marker — see that type's own doc for why this pass doesn't yet
 define any actual difference in scheduling behavior for a global thread.
 -}
-startThread : Bool -> State -> List Value -> Result RuntimeError ( Value, State )
-startThread isGlobal state args =
+start : Bool -> State -> List Value -> Result RuntimeError ( Value, State )
+start isGlobal state args =
     case args of
         [ closure ] ->
             let
@@ -1226,7 +1226,7 @@ evalFieldExprs env state fields =
 {-| Calling a plain `VNative` or a `VFunction` whose body never suspends
 both just produce `Done value` immediately, same as before this module
 supported suspension at all — the only genuinely new case is `VNativeThread`
-(`yield_time`/`yield_while_running`, see `Zak.Thread`),
+(`wait_for`/`join`, see `Zak.Thread`),
 which can hand back `Suspended` directly, and a `VFunction` whose *body*
 suspends (because it itself calls one of those, as its own top-level
 statement — see `execStatement`'s `ExprStatement (Call ...)` case), whose

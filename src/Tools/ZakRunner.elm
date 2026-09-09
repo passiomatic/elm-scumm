@@ -393,22 +393,22 @@ return actor"""
 
 threadingExample : String
 threadingExample =
-    """# Thread.start_thread spawns a background thread -- its body runs
-# immediately up to its own first yield_time, then the *caller*
+    """# Thread.start spawns a background thread -- its body runs
+# immediately up to its own first wait_for, then the *caller*
 # keeps going right away, without waiting. Click Run, then watch "threads
 # still running…" below count down as the scheduler resumes it, once per
 # second.
 let log = { value = "" }
 
-Thread.start_thread(function():
+Thread.start(function():
     log.value = log.value ++ "A"
-    Thread.yield_time(1.0)
+    Thread.wait_for(1.0)
     log.value = log.value ++ "B"
-    Thread.yield_time(1.0)
+    Thread.wait_for(1.0)
     log.value = log.value ++ "C"
 end)
 
-# this runs immediately -- start_thread never blocks its caller
+# this runs immediately -- start never blocks its caller
 return log"""
 
 

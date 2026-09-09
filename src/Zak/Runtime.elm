@@ -169,12 +169,12 @@ runs as `Outcome Signal`, but the call itself needs to report `Outcome
 Value` to its own caller).
 
 Deliberately narrow in this first pass: only `Zak.Thread`'s
-`yield_time`/`yield_while_running` (and, inside
-`Zak.Interpreter` itself, `start_thread`/`start_global_thread`'s own
+`wait_for`/`join` (and, inside
+`Zak.Interpreter` itself, `start`/`start_global`'s own
 closure body, transitively) ever construct a `Suspended` value — see
 `design/Dinky Findings.md`'s coroutine findings and this module's
 `WaitCondition` doc for the full reasoning. A suspend attempted from
-inside a plain expression (`let x = yield_time(1.0)`, an `Array.map`
+inside a plain expression (`let x = wait_for(1.0)`, an `Array.map`
 callback, an `if` condition, ...) is deliberately *not* supported yet —
 `requireDone` is what every one of those contexts uses to turn an
 unexpected `Suspended` into a `SuspendedNotAllowed` error instead of
@@ -189,7 +189,7 @@ type Outcome a
 
 {-| What a suspended thread is waiting on, checked once per scheduler
 `tick` (`Zak.Interpreter.tick`): a fixed number of elapsed seconds
-(`yield_time`), or another thread's own completion (`yield_while_running`,
+(`wait_for`), or another thread's own completion (`join`,
 the one generic "wait on something else" primitive kept in this pass —
 see `design/Dinky Findings.md`'s note on why game-specific conditions like
 "is this actor still walking" are deliberately deferred rather than
@@ -212,9 +212,9 @@ type alias ThreadId =
 
 
 {-| One suspended, independently-scheduled thread, as registered in
-`State.threads` by `start_thread`/`start_global_thread` — see
+`State.threads` by `start`/`start_global` — see
 `Zak.Interpreter`'s own doc for why those two natives (unlike
-`yield_time`/`yield_while_running`) have to live in
+`wait_for`/`join`) have to live in
 `Zak.Interpreter` itself rather than `Zak.Thread`. `resume` is
 `Outcome Value`, not `Outcome Signal`, even though a thread's body is a
 statement sequence — spawning a thread is really just calling its closure
@@ -225,7 +225,7 @@ any other call goes through) — `Thread` only ever needs to carry that
 call forward to completion, resuming it exactly like any other suspended
 call. `elapsed` is reset to `0` every time `waitCondition` changes (a
 fresh suspend point starts its own fresh countdown); `isGlobal`
-(mirroring `start_global_thread`) is recorded as a bare scheduling marker
+(mirroring `start_global`) is recorded as a bare scheduling marker
 only — this pass doesn't yet define any policy that treats a global
 thread differently from an ordinary one (that's dialog/cutscene-shaped
 policy, deliberately out of scope here).
@@ -315,9 +315,9 @@ built-in `Array.*` natives in `Zak.Interpreter`) genuinely needs it.
 `NativeThreadFunction` is `NativeFunction`'s suspend-capable twin — the
 *only* difference is `Outcome Value` instead of a bare `Value` as the
 success payload, needed by exactly the natives that can themselves
-suspend their caller directly (`Zak.Thread`'s `yield_time`/
-`yield_while_running`). Every other native — including
-`start_thread`/`start_global_thread`, which spawn a thread but never
+suspend their caller directly (`Zak.Thread`'s `wait_for`/
+`join`). Every other native — including
+`start`/`start_global`, which spawn a thread but never
 suspend the *caller* — stays a plain `NativeFunction`; see `Outcome`'s own
 doc for why suspension is deliberately this narrow in the first pass.
 -}
@@ -358,7 +358,7 @@ type alias ArrayHeap =
 
 
 {-| `threads`/`nextThreadId` hold every currently-suspended thread spawned
-by `start_thread`/`start_global_thread` — kept as part of `State` itself
+by `start`/`start_global` — kept as part of `State` itself
 (rather than a separate field the embedding app has to thread through
 alongside it) so a native function that spawns a thread can register it
 with nothing more than the `State` it's already given, and so

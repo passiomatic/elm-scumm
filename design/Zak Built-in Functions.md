@@ -133,6 +133,7 @@ Every function below is pure, with no mutating form and no `!` suffix for any of
 | `String.reverse(string)` | `string`, reversed. Inherited directly from Elm's own `String.reverse`: surrogate-pair aware (an emoji reverses as one whole unit, not two swapped halves), but not grapheme-cluster aware (a base character plus a separate combining-diacritic code point can still come back scrambled). | pure; returns a new string |
 | `String.replace(needle, replacement, string)` | `string`, with every occurrence of `needle` swapped for `replacement`. Argument order matches `Array.get_default`/`Record.get_default`: operands first, the string being operated on last. | pure; returns a new string |
 | `String.append(a, b)` | `a`, with `b` appended. A callable spelling of `a ++ b` — its main reason to exist is that Zak operators aren't reified as callable values, so this is the one way to pass string-concatenation as a function argument, e.g. `Array.foldr(String.append, "", list_of_strings)` (note: `foldr`, not `foldl` — `foldl`'s `fn(element, accumulator)` order builds the result backwards). | pure; returns a new string |
+| `String.format(format, args)` | Substitutes each `%s`/`%d`/`%f`/`%%` in `format`, in order, with values from `args` (an `Array`). See "String.format" below for the full rules. | pure; returns a new string |
 
 An empty `needle` in `String.replace` is deliberately **not** a special case: `String.replace("", "-", "abc")` returns `"a-b-c"`, inserting `replacement` between every character, exactly matching Elm's own `String.replace` (built from `join after (split before string)`, and from JS's own `"abc".split("")` underneath that). Surprising on first read, but this is a real, deterministic value, not a corrupted or undefined one — unlike a zero divisor or an empty-array `pop`, which *are* hard errors — so it stays in the same "inherited from Elm, documented rather than guarded against" bucket as `Math.round`'s tie-breaking or `Array.range`'s `lo > hi` case, rather than the "hard error on a degenerate input" bucket those two are in.
 
@@ -165,6 +166,29 @@ Per-type behavior:
 That last row is a deliberate scope limit, not an oversight: a Zak array or record can hold a reference to itself (`Array.push(a, a)`), so a naive recursive printer risks looping forever on a cycle. Solving that safely is a real, separate problem, left for whenever a script actually needs deep printing rather than being solved prematurely as a side effect of this.
 
 Unlike `print`, `String.from` needs no `Debug.*` stand-in and no side-effect channel at all — converting a `Value` to a `String` is pure, so it's a plain, permanent, hand-written formatter, safe under `elm make --optimize` from the start.
+
+### String.format
+
+Checked directly against Lua's own manual, Squirrel's real `sqstdstring.cpp` source, and Python's own docs before deciding what to leave out, not just what to include — all three ship a real `printf`-derived format mini-language (C's flag/width/precision layer, plus assorted extras: Lua's `%q`/`%p`/hex floats, Python's `%r`/`%a`/dynamic `*` width/`%(name)s` mapping keys, the shared octal/hex/exponential/general-float family `%o`/`%x`/`%X`/`%e`/`%g`). `String.format` is a deliberately small slice of that: exactly three directives, nothing else.
+
+| Directive | Behavior |
+|---|---|
+| `%s` | Accepts **any** value and converts it to its display form — literally the same formatter `String.from` uses. Matches Lua's and Python's own tolerant `%s` (both auto-convert), not Squirrel's stricter "string expected" error. |
+| `%d` | Accepts a `Number`. A fractional value is truncated toward zero, not rounded (`String.format("%d", 5.7) == "5"`, `String.format("%d", -5.7) == "-5"`) — confirmed this is what Lua, Squirrel, *and* Python's own `%d` all actually do (checked directly, including the negative case), not assumed from C habit. This is a deliberate exception to Zak's usual stance on a non-whole-number where a whole one's expected (`Array`'s index handling is a hard `NotAnInteger` error) — matching all three references here instead, and one of the actual motivating reasons for `String.format` existing at all: turning a computed float straight into a whole-number display value with no separate rounding step first. |
+| `%f` | Accepts a `Number` and shows its full, natural value — the fractional part is *kept*, unlike `%d`. No fixed decimal-place count yet: backed by the same `String.fromFloat`-based formatting `String.from`'s own `Number` case already uses, so `String.format("%f", 5)` is `"5"`, not `"5.000000"` the way C's `%f` (and Lua's/Squirrel's/Python's, which all default to 6 decimal places) would show it — that guaranteed decimal-place count is exactly what precision support adds once it lands (see "Explicitly deferred" below). Unlike `%s`, a non-`Number` argument is a hard `TypeError` — the reason `%f` already earns its keep separately from `%s` today, before precision makes the distinction sharper still. |
+| `%%` | A literal `%` in the output. Consumes no argument — same as all three references. |
+
+`args`' length must equal the number of `%s`/`%d`/`%f` placeholders in `format` **exactly** — both too few and too many are a hard error, never silently tolerated. Lua and Squirrel both silently drop unused extra arguments; Python errors instead, and that's the one Zak follows here, for the same reason every other arity/bounds mismatch in the language already does (`WrongArgCount`, `IndexOutOfBounds`, `EmptyArray`, `DivisionByZero`, `NotAnInteger` are all hard errors, with no existing precedent anywhere for "silently tolerate the extra") — and unlike C/Lua/Squirrel's vararg-heritage argument lists, `args` is a plain `Array` whose length is trivially checkable up front, so there's no excuse not to.
+
+Explicitly deferred, not forgotten: flags (`-`, `+`, `0`, `#`, space), width, precision — including for `%f`, whose whole "fixed decimal places" job is exactly what precision is for — and every directive beyond `%s`/`%d`/`%f`/`%%` (`%o`/`%x`/`%X`/`%e`/`%g`/`%c` and beyond). Real, evidence-backed features elsewhere — just not yet a need any Zak script has actually shown, per the same "small core, extended later" path the rest of this namespace already follows.
+
+```
+String.format("One %d and two %s", [1, "strings"])   -- "One 1 and two strings"
+String.format("%d apples", [3.9])                      -- "3 apples" (truncated toward zero, not rounded)
+String.format("%f meters", [3.14159])                  -- "3.14159 meters" (full value, no fixed decimal count yet)
+String.format("100%%")                                  -- "100%" (no args needed)
+String.format("%s and %s", ["a"])                      -- error: 2 placeholders, 1 argument
+```
 
 ## Threading
 
@@ -237,7 +261,6 @@ The reference engine calls these `breakhere`/`breaktime`/`breakwhile*` — inher
 
 Every name below is what's actually implemented today — none of this is settled yet, just raised while looking at the naming as a whole rather than one function at a time:
 
-* Add String.format("One %d and two %s", args)
 * Open point, not yet decided: rename the `Threading` namespace itself to `Thread` — more concise, and arguably reads better at each call site (`Thread.start(...)`, `Thread.join(...)`) than the current `Threading.*`.
 * Open point, not yet decided: `yield_here(n)` isn't a great name — unclear what "here" refers to once you're not thinking in terms of the reference engine's own frame-stepping debugger origin. Either find a clearer name for "suspend for `n` scheduler ticks specifically" (as opposed to `yield_time`'s wall-clock wait), or drop it entirely if frame-counted waits don't turn out to earn their keep as a separate primitive from `yield_time`.
 * Open point, not yet decided: `yield_time(seconds)` should probably really be `wait_for(seconds)` — reads more directly as "wait for this many seconds" than "yield [for this much] time" does.

@@ -417,6 +417,14 @@ end
 
 `break`/`continue` are only valid somewhere lexically inside a `while`/`for` body — this is checked when the script is parsed, not when it runs, since it's a purely structural fact about where the keyword appears in the source, not something that depends on a value only known at runtime. A `function(...):...end` literal resets this, even when the literal itself is written inside a loop: a `break`/`continue` in a function's body only counts if there's a loop *inside that same function body* enclosing it — the same way `return` doesn't leak control back into whatever loop happens to be running wherever the function eventually gets *called* from. This matches how Python and JavaScript treat `break`/`continue` inside a nested function.
 
+## Runtime errors
+
+Every runtime error (`TypeError`, `UndefinedName`, `IndexOutOfBounds`, ...) carries the source position — row and column — of the statement that raised it, alongside whatever the error itself already recorded (an operand's value, a name, an expected/got pair). This is *statement-level*, not per-expression: the position tags the whole statement a failing sub-expression lives inside, not the sub-expression itself. `1 + (2 / 0)` inside a `let x = ...` reports where the `let` is, not where the `/` is. A statement is small enough in practice — one line, almost always — that this loses little precision while keeping every existing error-raising call site untouched.
+
+Nesting reports the innermost statement, not an outer one: a failing `return` inside an `if` body is tagged with the `return`'s own position, not the `if`'s. Position tagging only ever happens once per error — the first (innermost) statement boundary an error crosses on its way back out claims it, and every statement boundary further out leaves an already-tagged error alone.
+
+A bare expression evaluated on its own (outside any statement — the way the in-browser ZakRunner tool's expression mode works) has no enclosing statement to tag, so its errors carry no position.
+
 ## Operator precedence
 
 Operators bind according to the following table, from loosest (evaluated last) to tightest (evaluated first):

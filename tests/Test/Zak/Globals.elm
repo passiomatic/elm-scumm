@@ -5,16 +5,33 @@ import Expect
 import Test exposing (Test, describe, test)
 import Zak.Globals as Globals
 import Zak.Interpreter as I exposing (Error(..))
-import Zak.Runtime exposing (LogLevel(..), RuntimeError(..), State, Value(..))
+import Zak.Runtime as Runtime exposing (LogLevel(..), RuntimeError(..), State, Value(..))
 
 
 {-| The bare globals (`print`/`debug`/`info`/`warning`/`error`/`type`) are
 seeded by `Zak.Interpreter.run` itself now, automatically — no natives
 need passing in here at all.
+
+Strips any `AtPosition` a `RuntimeError` comes back wrapped in
+(`Runtime.dropPosition`) — this suite pins down *which* `RuntimeError`
+each case produces, the same as before position-tracking existed; *where*
+it happened is a different, orthogonal thing, exercised by
+`Test.Zak.Interpreter`'s own dedicated position-tracking tests instead,
+not re-asserted at every call site here.
 -}
 run : String -> Result Error Value
-run =
-    I.run Dict.empty
+run source =
+    I.run Dict.empty source |> Result.mapError dropRuntimePosition
+
+
+dropRuntimePosition : Error -> Error
+dropRuntimePosition error =
+    case error of
+        RuntimeError e ->
+            RuntimeError (Runtime.dropPosition e)
+
+        SyntaxError _ ->
+            error
 
 
 {-| `runExpr` deliberately does *not* auto-include them (see

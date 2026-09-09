@@ -38,7 +38,7 @@ instead of flooding the global scope with every individual name.
 
 import Array exposing (Array)
 import Dict exposing (Dict)
-import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Block, Expr(..), PathSegment(..), Statement(..), UnaryOp(..))
+import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Block, Expr(..), PathSegment(..), Position, PositionedStatement, Statement(..), UnaryOp(..))
 import Zak.Globals as Globals
 import Zak.Math as Math
 import Zak.Parser as Parser
@@ -298,9 +298,9 @@ stdlibNatives =
         |> Dict.union threadingNatives
 
 
-{-| One `Threading` namespace record holding all five threading
-primitives: `yield_here`/`yield_time`/`yield_while_running` (`Zak.Threading`,
-none of which need to call back into this module) plus `start_thread`/
+{-| One `Threading` namespace record holding all four threading
+primitives: `yield_time`/`yield_while_running` (`Zak.Threading`,
+neither of which needs to call back into this module) plus `start_thread`/
 `start_global_thread` (defined directly below, since spawning a thread
 means running its closure argument via `callFunction`/`execBlock` —
 exactly the kind of sharing that keeps `Array`/`Record`'s own natives
@@ -459,13 +459,6 @@ type WaitCheck
 checkWaitCondition : Float -> Float -> WaitCondition -> State -> WaitCheck
 checkWaitCondition dt elapsed waitCondition state =
     case waitCondition of
-        Frames frames ->
-            if elapsed + 1 >= toFloat frames then
-                ReadyToResume
-
-            else
-                StillWaiting (elapsed + 1)
-
         Seconds seconds ->
             if elapsed + dt >= seconds then
                 ReadyToResume
@@ -636,14 +629,28 @@ execBlock parentEnv state statements =
     execStatements (Env frameId (Just parentEnv)) state1 statements
 
 
+{-| Runs each statement in turn, tagging any `RuntimeError` that comes out
+of it with *that statement's own* position (`Zak.Runtime.AtPosition`, via
+`tagPosition` below) before it propagates any further — the one place in
+this whole module position-tagging happens at all. Because this function
+is exactly what runs recursively for every nested block too (an `if`
+branch, a `while`/`for` body, a function call's body — see `execBlock`),
+a statement failing ten calls deep still gets tagged with its own real
+position, by the innermost `execStatements` call to ever see the error,
+*before* it bubbles up through every enclosing one — each of which also
+calls `tagPosition`, but `tagPosition` is a deliberate no-op on an
+already-tagged error, so the innermost, most useful position is the one
+that survives, not the outermost/least specific one.
+-}
 execStatements : Env -> State -> Block -> Result RuntimeError ( Outcome Signal, State )
 execStatements env state statements =
     case statements of
         [] ->
             Ok ( Done Normal, state )
 
-        statement :: rest ->
-            execStatement env state statement
+        positioned :: rest ->
+            execStatement env state positioned.statement
+                |> Result.mapError (tagPosition positioned.position)
                 |> andThenOutcome
                     (\signal state1 ->
                         case signal of
@@ -659,6 +666,24 @@ execStatements env state statements =
                             _ ->
                                 Ok ( Done signal, state1 )
                     )
+
+
+{-| Wraps `error` in `AtPosition position error` — but only if it isn't
+already wrapped. This is what makes "the innermost failure's position
+wins" in `execStatements` above actually true: without the guard, every
+enclosing `execStatements` call would re-wrap an already-positioned error
+with its *own*, less specific position on the way back up, and the
+outermost statement in the whole call chain would win instead of the one
+that actually failed.
+-}
+tagPosition : Position -> RuntimeError -> RuntimeError
+tagPosition position error =
+    case error of
+        AtPosition _ _ ->
+            error
+
+        _ ->
+            AtPosition position error
 
 
 {-| Every case but the last (`ExprStatement (Call ...)`) can never itself
@@ -1199,7 +1224,7 @@ evalFieldExprs env state fields =
 {-| Calling a plain `VNative` or a `VFunction` whose body never suspends
 both just produce `Done value` immediately, same as before this module
 supported suspension at all — the only genuinely new case is `VNativeThread`
-(`yield_here`/`yield_time`/`yield_while_running`, see `Zak.Threading`),
+(`yield_time`/`yield_while_running`, see `Zak.Threading`),
 which can hand back `Suspended` directly, and a `VFunction` whose *body*
 suspends (because it itself calls one of those, as its own top-level
 statement — see `execStatement`'s `ExprStatement (Call ...)` case), whose

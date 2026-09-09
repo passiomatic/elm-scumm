@@ -3,9 +3,13 @@ module Test.Zak.Threading exposing (suite)
 {-| Exercises the suspend/resume scheduler this session's redesign added:
 `Threading.start_thread`/`Threading.start_global_thread` (spawn, run
 synchronously to the first suspend point, never block the caller),
-`Threading.yield_here`/`Threading.yield_time`/`Threading.yield_while_running`
-(the three primitives that actually suspend), and `Zak.Interpreter.tick`
-(the once-per-frame scheduler step that resumes them). Uses
+`Threading.yield_time`/`Threading.yield_while_running`
+(the two primitives that actually suspend — no frame-counted
+`yield_here` sibling: checked directly against the real DeloresDev
+`.dinky` source, where its own `breakhere` is used zero times across all
+49 files, versus `breaktime` at 166, so it was dropped rather than
+ported), and `Zak.Interpreter.tick` (the once-per-frame scheduler step
+that resumes them). Uses
 `initialWorld`/`runIncremental` directly (not the simpler `run`)
 specifically to get at the returned `State` afterward — inspecting
 `state.threads` and, for the "did the resumed code really run" checks,
@@ -134,29 +138,6 @@ return log"""
                             , \_ -> Expect.equal 0 (Dict.size state2.threads)
                             ]
                             ()
-        , test "yield_here counts scheduler ticks, not elapsed time" <|
-            \_ ->
-                case runWithState "Threading.start_thread(function(): Threading.yield_here(3) end)\nreturn nil" of
-                    Err err ->
-                        Expect.fail ("expected success, got: " ++ Debug.toString err)
-
-                    Ok ( _, state0 ) ->
-                        let
-                            ( state1, _ ) =
-                                tick 100.0 state0
-
-                            ( state2, _ ) =
-                                tick 100.0 state1
-
-                            ( state3, _ ) =
-                                tick 100.0 state2
-                        in
-                        Expect.all
-                            [ \_ -> Expect.equal 1 (Dict.size state1.threads)
-                            , \_ -> Expect.equal 1 (Dict.size state2.threads)
-                            , \_ -> Expect.equal 0 (Dict.size state3.threads)
-                            ]
-                            ()
         , test "yield_while_running suspends one thread until a second, independent thread finishes" <|
             \_ ->
                 case
@@ -196,9 +177,9 @@ return log"""
 
                     other ->
                         Expect.fail ("expected SuspendedNotAllowed, got: " ++ Debug.toString other)
-        , test "yield_here called from a plain expression position (not a bare statement) is also SuspendedNotAllowed" <|
+        , test "yield_time called from a plain expression position (not a bare statement) is also SuspendedNotAllowed" <|
             \_ ->
-                case runWithState "Threading.start_thread(function(): let x = Threading.yield_here(1) end)\nreturn nil" of
+                case runWithState "Threading.start_thread(function(): let x = Threading.yield_time(1.0) end)\nreturn nil" of
                     Err (I.RuntimeError SuspendedNotAllowed) ->
                         Expect.pass
 

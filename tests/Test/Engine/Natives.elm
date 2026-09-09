@@ -5,12 +5,22 @@ import Engine.Natives as Natives
 import Expect
 import Test exposing (Test, describe, test)
 import Zak.Interpreter as I exposing (Error(..))
-import Zak.Runtime exposing (RuntimeError(..), Value(..))
+import Zak.Runtime as Runtime exposing (RuntimeError(..), Value(..))
 
 
 run : String -> Result Error Value
-run =
-    I.run Natives.natives
+run source =
+    I.run Natives.natives source |> Result.mapError dropRuntimePosition
+
+
+dropRuntimePosition : Error -> Error
+dropRuntimePosition error =
+    case error of
+        RuntimeError e ->
+            RuntimeError (Runtime.dropPosition e)
+
+        SyntaxError _ ->
+            error
 
 
 suite : Test
@@ -68,6 +78,7 @@ suite =
             , test "define_actor is not part of the language's own stdlib -- absent unless a caller wires Engine.Natives.natives in, unlike Math/String/print/type" <|
                 \_ ->
                     I.run Dict.empty "return define_actor(\"Taylor\", { health = 100 })"
+                        |> Result.mapError dropRuntimePosition
                         |> Expect.equal (Err (RuntimeError (UndefinedName "define_actor")))
             ]
         , describe "define_scene (design/Engine Implementation.md's define_room, renamed to match Engine.Scene) -- currently a stub, exactly define_actor's shape" <|
@@ -116,6 +127,7 @@ suite =
             , test "define_scene is not part of the language's own stdlib either" <|
                 \_ ->
                     I.run Dict.empty "return define_scene(\"Bank\", { music_pool = \"town\" })"
+                        |> Result.mapError dropRuntimePosition
                         |> Expect.equal (Err (RuntimeError (UndefinedName "define_scene")))
             ]
         ]

@@ -17,7 +17,7 @@ exceptions are noted where they diverge.
 -}
 
 import Parser as P exposing ((|.), (|=), Parser)
-import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Block, Expr(..), PathSegment(..), Statement(..), UnaryOp(..))
+import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Block, Expr(..), PathSegment(..), Position, PositionedStatement, Statement(..), UnaryOp(..))
 import Zak.Lexer as L
 
 
@@ -84,12 +84,12 @@ block insideLoop =
         |. L.blankSpace
 
 
-blockHelp : Bool -> List Statement -> Parser (P.Step (List Statement) Block)
+blockHelp : Bool -> List PositionedStatement -> Parser (P.Step (List PositionedStatement) Block)
 blockHelp insideLoop revStatements =
     case revStatements of
         [] ->
             P.oneOf
-                [ P.map (\s -> P.Loop [ s ]) (statement insideLoop)
+                [ P.map (\s -> P.Loop [ s ]) (positionedStatement insideLoop)
                 , P.succeed (P.Done [])
                 ]
 
@@ -98,11 +98,35 @@ blockHelp insideLoop revStatements =
                 [ P.backtrackable
                     (P.succeed identity
                         |. L.newline
-                        |= statement insideLoop
+                        |= positionedStatement insideLoop
                     )
                     |> P.map (\s -> P.Loop (s :: revStatements))
                 , P.succeed (P.Done (List.reverse revStatements))
                 ]
+
+
+{-| A statement, paired with where it starts — captured via `position`
+*before* `statement` itself runs, so it's the position of the statement's
+own first token, not wherever parsing happens to land afterward.
+-}
+positionedStatement : Bool -> Parser PositionedStatement
+positionedStatement insideLoop =
+    P.succeed PositionedStatement
+        |= position
+        |= statement insideLoop
+
+
+{-| `elm/parser` already tracks row/col live as it consumes input — the
+same state a `DeadEnd` reads from on a *syntax* error (`P.getRow`/
+`P.getCol`, confirmed against `elm/parser`'s own installed source, not
+assumed) — so this is a free read of state already being maintained, not
+new tracking machinery. `P.getPosition` returns the raw `(Int, Int)` pair
+`elm/parser` itself uses; mapped here into Zak's own named `Position`
+record so `Zak.AST` doesn't need to know `elm/parser`'s tuple convention.
+-}
+position : Parser Position
+position =
+    P.map (\( row, col ) -> Position row col) P.getPosition
 
 
 statement : Bool -> Parser Statement

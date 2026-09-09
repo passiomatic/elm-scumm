@@ -1,5 +1,7 @@
 module Zak.AST exposing
     ( Block
+    , PositionedStatement
+    , Position
     , Statement(..)
     , AssignTarget(..)
     , PathSegment(..)
@@ -15,12 +17,50 @@ parsing or evaluation logic — that's `Zak.Parser`'s and (eventually)
 -}
 
 
-{-| A sequence of statements. This is `block ::= { statement }` from the
-grammar — it's used both as the top-level program and as the body of an
-`if`/`while`/function, since those are all the same grammar rule.
+{-| A sequence of statements, each tagged with where it starts in the
+source. This is `block ::= { statement }` from the grammar — it's used
+both as the top-level program and as the body of an `if`/`while`/`for`/
+function, since those are all the same grammar rule.
+
+`Statement`/`Expr` themselves carry no position at all, deliberately —
+see `design/Zak Language Implementation.md`'s notes on runtime error
+positions for the full reasoning. Attaching one to every node (would
+mean every one of `Statement`'s 9 and `Expr`'s 11 constructors changing
+shape) buys precision no reference language's own runtime-error format
+actually uses (Lua, Squirrel, and Python's own baseline tracebacks all
+report a *line*, never a sub-expression range, confirmed by actually
+triggering an error in each, not assumed). Tagging only here, at the
+list `Block` already is, gets every statement — including ones nested
+inside a loop/conditional/function body, since `If`/`While`/`For`/
+`FunctionLiteral` all embed a `Block` — a real position with the
+smallest structural change available: nothing about `Statement`'s or
+`Expr`'s own constructors changes at all, only what a `Block` holds.
 -}
 type alias Block =
-    List Statement
+    List PositionedStatement
+
+
+{-| One statement, paired with the `Position` it starts at. `Zak.Parser`
+captures this via `elm/parser`'s own live row/col tracking (`P.getPosition`
+— free, since the parser already maintains this internally for every
+`DeadEnd` a *syntax* error would carry); `Zak.Interpreter` reads it back
+to tag a `RuntimeError` with *where* it happened, not just what happened.
+-}
+type alias PositionedStatement =
+    { position : Position
+    , statement : Statement
+    }
+
+
+{-| A 1-based row/column in the original source — same field names as
+`elm/parser`'s own `DeadEnd`, deliberately, so a syntax error and a
+runtime error can eventually be formatted through the same
+`"row:col: message"` shape rather than two different vocabularies.
+-}
+type alias Position =
+    { row : Int
+    , col : Int
+    }
 
 
 type Statement

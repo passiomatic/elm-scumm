@@ -4,7 +4,30 @@ import Dict exposing (Dict)
 import Expect
 import Test exposing (Test, describe, test)
 import Zak.Interpreter as I exposing (Error(..))
-import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), Value(..))
+import Zak.Runtime as Runtime exposing (NativeValue(..), RuntimeError(..), Value(..))
+
+
+{-| `I.run`, with any `AtPosition` a `RuntimeError` comes back wrapped in
+stripped off — this suite (mostly) pins down *which* `RuntimeError` each
+case produces, the same as before position-tracking existed; *where* it
+happened has its own dedicated describe block below
+("position tracking"), not re-asserted at every other call site.
+`I.runExpr` deliberately isn't wrapped the same way — it never gets
+`AtPosition` in the first place, per `Zak.Interpreter`'s own doc.
+-}
+run : Dict String NativeValue -> String -> Result Error Value
+run natives source =
+    I.run natives source |> Result.mapError dropRuntimePosition
+
+
+dropRuntimePosition : Error -> Error
+dropRuntimePosition error =
+    case error of
+        RuntimeError e ->
+            RuntimeError (Runtime.dropPosition e)
+
+        SyntaxError _ ->
+            error
 
 
 {-| Table-driven positive/negative case runner (same convention as the
@@ -14,10 +37,10 @@ error or a runtime error — this suite doesn't distinguish which, since each
 case's comment/grouping already makes that clear).
 -}
 testValue : (String -> Result e Value) -> ( String, Maybe Value ) -> Test
-testValue run ( input, expected ) =
+testValue runFn ( input, expected ) =
     test (Debug.toString input) <|
         \_ ->
-            case ( run input, expected ) of
+            case ( runFn input, expected ) of
                 ( Ok actual, Just wanted ) ->
                     Expect.equal wanted actual
 
@@ -51,27 +74,27 @@ suite =
         , describe "run: comments (# to end of line)" <|
             [ test "a trailing comment after a statement is ignored" <|
                 \_ ->
-                    I.run noNatives "let x = 1 # this sets x\nreturn x"
+                    run noNatives "let x = 1 # this sets x\nreturn x"
                         |> Expect.equal (Ok (VNumber 1))
             , test "a full-line comment before the first statement is ignored" <|
                 \_ ->
-                    I.run noNatives "# a header comment\nreturn 1"
+                    run noNatives "# a header comment\nreturn 1"
                         |> Expect.equal (Ok (VNumber 1))
             , test "a full-line comment between two statements is ignored" <|
                 \_ ->
-                    I.run noNatives "let x = 1\n# a comment on its own line\nreturn x"
+                    run noNatives "let x = 1\n# a comment on its own line\nreturn x"
                         |> Expect.equal (Ok (VNumber 1))
             , test "a comment-only program returns nil, same as an empty one" <|
-                \_ -> I.run noNatives "# nothing but a comment" |> Expect.equal (Ok VNil)
+                \_ -> run noNatives "# nothing but a comment" |> Expect.equal (Ok VNil)
             , test "a comment right before the closing 'end' is ignored, not swallowing the keyword itself" <|
                 \_ ->
-                    I.run noNatives "if true:\n    let x = 1\n    # trailing comment inside the if\nend\nreturn 1"
+                    run noNatives "if true:\n    let x = 1\n    # trailing comment inside the if\nend\nreturn 1"
                         |> Expect.equal (Ok (VNumber 1))
             , test "a comment with no trailing newline at the very end of the file is ignored" <|
-                \_ -> I.run noNatives "return 1 # no newline after this" |> Expect.equal (Ok (VNumber 1))
+                \_ -> run noNatives "return 1 # no newline after this" |> Expect.equal (Ok (VNumber 1))
             , test "blank lines and comments can interleave freely between statements" <|
                 \_ ->
-                    I.run noNatives
+                    run noNatives
                         "let x = 1\n\n# a comment after a blank line\n\n# another comment\nreturn x"
                         |> Expect.equal (Ok (VNumber 1))
             , test "'#' inside a string literal is ordinary text, not a comment" <|
@@ -185,7 +208,7 @@ suite =
                 , ( "(1)(2)", Nothing )
                 ]
         , describe "run: records mutate in place" <|
-            List.map (testValue (I.run noNatives))
+            List.map (testValue (run noNatives))
                 [ ( """let r = { health = 100 }
 r.health = r.health - 1
 return r.health"""
@@ -244,7 +267,7 @@ r.a.b = 2"""
                   )
                 ]
         , describe "run: [index] assignment mutates the array in place, no Array natives required" <|
-            List.map (testValue (I.run noNatives))
+            List.map (testValue (run noNatives))
                 [ ( """let a = [1, 2, 3]
 a[0] = 99
 return a[0]"""
@@ -293,7 +316,7 @@ r[0] = 99"""
                   )
                 ]
         , describe "run: let/assignment/scoping" <|
-            List.map (testValue (I.run noNatives))
+            List.map (testValue (run noNatives))
                 [ ( "let x = 1\nreturn x", Just (VNumber 1) )
                 , ( "let x = 1\nx = 2\nreturn x", Just (VNumber 2) )
 
@@ -325,7 +348,7 @@ return count"""
                   )
                 ]
         , describe "run: break/continue" <|
-            List.map (testValue (I.run noNatives))
+            List.map (testValue (run noNatives))
                 [ ( """let count = 0
 while count < 10:
     if count == 3:
@@ -387,7 +410,7 @@ return f()"""
                   )
                 ]
         , describe "run: for" <|
-            List.map (testValue (I.run noNatives))
+            List.map (testValue (run noNatives))
                 [ ( """let sum = 0
 for x in [1, 2, 3]:
     sum = sum + x
@@ -435,7 +458,7 @@ return x"""
                 , ( "for let x in [1, 2, 3]:\nend", Nothing )
                 ]
         , describe "run: for is live — mutating the array being iterated is visible to later iterations (a deliberately revisitable choice, see the language reference's \"for\" section)" <|
-            List.map (testValue (I.run noNatives))
+            List.map (testValue (run noNatives))
                 [ ( """let a = [1, 2]
 let count = 0
 for x in a:
@@ -516,6 +539,7 @@ return Array.length(seen)"""
 
                         Ok ( _, state2 ) ->
                             I.runIncremental env state2 "let x = 2"
+                                |> Result.mapError dropRuntimePosition
                                 |> Expect.equal (Err (RuntimeError (AlreadyDefined "x")))
             , test "mutation from one script is visible to a later one, same as records already being references" <|
                 \_ ->
@@ -559,7 +583,7 @@ return Array.length(seen)"""
                         |> Expect.equal (Ok (VNumber 42))
             ]
         , describe "run: functions, recursion, and closures" <|
-            List.map (testValue (I.run noNatives))
+            List.map (testValue (run noNatives))
                 [ ( """let factorial = function(n):
     if n == 0:
         return 1
@@ -625,7 +649,7 @@ return counter_a()"""
                                 _ ->
                                     Err (TypeError { expected = "Number", got = VNil })
                     in
-                    I.run natives "return double(21)"
+                    run natives "return double(21)"
                         |> Expect.equal (Ok (VNumber 42))
             , test "a native namespace is seeded as a real record, callable via Namespace.fn(...)" <|
                 \_ ->
@@ -647,7 +671,7 @@ return counter_a()"""
                                     )
                                 )
                     in
-                    I.run natives "return Util.double(21)"
+                    run natives "return Util.double(21)"
                         |> Expect.equal (Ok (VNumber 42))
             , test "a NativeZakExpr is parsed and evaluated once, exactly like a hand-written function" <|
                 \_ ->
@@ -655,7 +679,7 @@ return counter_a()"""
                         natives =
                             Dict.singleton "triple" (NativeZakExpr "function(n): return n * 3 end")
                     in
-                    I.run natives "return triple(7)"
+                    run natives "return triple(7)"
                         |> Expect.equal (Ok (VNumber 21))
             , test "a NativeZakExpr can live inside a namespace alongside plain natives, built as one record" <|
                 \_ ->
@@ -674,7 +698,7 @@ return counter_a()"""
                                     )
                                 )
                     in
-                    I.run natives "return Util.double(3) + Util.triple(3)"
+                    run natives "return Util.double(3) + Util.triple(3)"
                         |> Expect.equal (Ok (VNumber 15))
             , test "true/false/nil can still be shadowed by natives... no, natives don't override them" <|
                 \_ ->
@@ -685,11 +709,11 @@ return counter_a()"""
                         natives =
                             Dict.singleton "true" (NativeFunction (\state _ -> Ok ( VNumber 999, state )))
                     in
-                    I.run natives "return true"
+                    run natives "return true"
                         |> Expect.equal (Ok (VBool True))
             , test "Array/Record are seeded by Interpreter.run itself, even with zero natives passed in" <|
                 \_ ->
-                    I.run noNatives "return Array.length([1, 2, 3]) + Record.get(\"x\", { x = 1 })"
+                    run noNatives "return Array.length([1, 2, 3]) + Record.get(\"x\", { x = 1 })"
                         |> Expect.equal (Ok (VNumber 4))
             , test "a caller cannot override the built-in Array/Record — builtinNatives always wins, same protection true/false/nil get" <|
                 \_ ->
@@ -700,11 +724,11 @@ return counter_a()"""
                                 , ( "Record", NativeFunction (\state _ -> Ok ( VNumber 999, state )) )
                                 ]
                     in
-                    I.run natives "return Array.length([1, 2, 3]) + Record.get(\"x\", { x = 1 })"
+                    run natives "return Array.length([1, 2, 3]) + Record.get(\"x\", { x = 1 })"
                         |> Expect.equal (Ok (VNumber 4))
             , test "Math/String/print/type are also seeded by Interpreter.run itself, even with zero natives passed in — full coverage of each lives in Test.Zak.Math/Test.Zak.String/Test.Zak.Globals" <|
                 \_ ->
-                    I.run noNatives "print(String.from(Math.round(2.5)))\nreturn type(Math.pi)"
+                    run noNatives "print(String.from(Math.round(2.5)))\nreturn type(Math.pi)"
                         |> Expect.equal (Ok (VString "number"))
             , test "a caller cannot override Math/String/print/type either — same builtinNatives-over-stdlib-over-caller precedence" <|
                 \_ ->
@@ -717,7 +741,7 @@ return counter_a()"""
                                 , ( "type", NativeFunction (\state _ -> Ok ( VNumber 999, state )) )
                                 ]
                     in
-                    I.run natives "let s = String.from(Math.abs(-5))\nprint(s)\nreturn type(1) == \"number\" and s == \"5\""
+                    run natives "let s = String.from(Math.abs(-5))\nprint(s)\nreturn type(1) == \"number\" and s == \"5\""
                         |> Expect.equal (Ok (VBool True))
             , test "runExpr, unlike run, does NOT auto-include Math/String/print/type — the one deliberate asymmetry this design rests on" <|
                 \_ ->
@@ -737,7 +761,7 @@ return counter_a()"""
                 \_ -> I.runExpr noNatives "[1, 2] == [1, 2]" |> Expect.equal (Ok (VBool False))
             , test "the same array reached through two different names is ==" <|
                 \_ ->
-                    I.run noNatives "let a = [1, 2]\nlet b = a\nreturn a == b"
+                    run noNatives "let a = [1, 2]\nlet b = a\nreturn a == b"
                         |> Expect.equal (Ok (VBool True))
             ]
         , describe "exact RuntimeError returned (not just \"some\" failure)" <|
@@ -752,11 +776,11 @@ return counter_a()"""
                         |> Expect.equal (Err (RuntimeError (UndefinedName "undefined_name")))
             , test "redeclaring a name in the same scope" <|
                 \_ ->
-                    I.run noNatives "let x = 1\nlet x = 2"
+                    run noNatives "let x = 1\nlet x = 2"
                         |> Expect.equal (Err (RuntimeError (AlreadyDefined "x")))
             , test "assigning to an undeclared name" <|
                 \_ ->
-                    I.run noNatives "x = 1"
+                    run noNatives "x = 1"
                         |> Expect.equal (Err (RuntimeError (UndefinedName "x")))
             , test "ordering two booleans is a hard error — no invented Bool ordering" <|
                 \_ ->
@@ -784,7 +808,7 @@ return counter_a()"""
                     -- ever runs — id 0 is globals, id 6 is the top-level
                     -- block's own frame, so `{ a = 1 }`'s record cell lands
                     -- on 7
-                    I.run noNatives "for x in { a = 1 }:\nend"
+                    run noNatives "for x in { a = 1 }:\nend"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VRecord 7 })))
             , test "reading a field that doesn't exist" <|
                 \_ ->
@@ -792,7 +816,7 @@ return counter_a()"""
                         |> Expect.equal (Err (RuntimeError (UndefinedField "y")))
             , test "no auto-vivification of an intermediate step in a field chain" <|
                 \_ ->
-                    I.run noNatives "let r = { a = 1 }\nr.a.b = 2"
+                    run noNatives "let r = { a = 1 }\nr.a.b = 2"
                         |> Expect.equal (Err (RuntimeError (NotARecord (VNumber 1) "b")))
             , test "field access on a non-record" <|
                 \_ ->
@@ -804,7 +828,7 @@ return counter_a()"""
                         |> Expect.equal (Err (RuntimeError (IndexOutOfBounds { index = 3, length = 3 })))
             , test "index out of bounds, assigning" <|
                 \_ ->
-                    I.run noNatives "let a = [1, 2, 3]\na[-1] = 99"
+                    run noNatives "let a = [1, 2, 3]\na[-1] = 99"
                         |> Expect.equal (Err (RuntimeError (IndexOutOfBounds { index = -1, length = 3 })))
             , test "indexing a non-array" <|
                 \_ ->
@@ -820,7 +844,7 @@ return counter_a()"""
                         |> Expect.equal (Err (RuntimeError (NotAnInteger { index = 2.5 })))
             , test "indexing with a fractional number, assigning" <|
                 \_ ->
-                    I.run noNatives "let a = [1, 2, 3]\na[2.5] = 99"
+                    run noNatives "let a = [1, 2, 3]\na[2.5] = 99"
                         |> Expect.equal (Err (RuntimeError (NotAnInteger { index = 2.5 })))
             , test "[index] assignment on a non-array" <|
                 \_ ->
@@ -831,7 +855,7 @@ return counter_a()"""
                     -- Dict.foldl order), before this script's own `let r`
                     -- ever runs — id 0 is globals, id 6 is the top-level
                     -- block's own frame, so r's record cell lands on 7
-                    I.run noNatives "let r = { x = 1 }\nr[0] = 99"
+                    run noNatives "let r = { x = 1 }\nr[0] = 99"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VRecord 7 })))
             , test "calling a non-function" <|
                 \_ ->
@@ -853,5 +877,36 @@ return counter_a()"""
                 \_ ->
                     I.runExpr noNatives "1 // 0"
                         |> Expect.equal (Err (RuntimeError (DivisionByZero "1 // 0 is undefined")))
+            ]
+        , describe "position tracking: a RuntimeError comes back wrapped in AtPosition, tagged with the statement that raised it (unstripped — the only block in this suite that looks at raw I.run/I.runIncremental output instead of going through this file's own dropRuntimePosition-wrapping run helper)" <|
+            [ test "a single top-level statement's error is tagged with its own real (row, col)" <|
+                \_ ->
+                    I.run noNatives "return undefined_name"
+                        |> Expect.equal (Err (RuntimeError (AtPosition { row = 1, col = 1 } (UndefinedName "undefined_name"))))
+            , test "a later statement's error is tagged with its own line, not the first statement's" <|
+                \_ ->
+                    I.run noNatives "let x = 1\nreturn undefined_name"
+                        |> Expect.equal (Err (RuntimeError (AtPosition { row = 2, col = 1 } (UndefinedName "undefined_name"))))
+            , test "an error inside a nested if body is tagged with its own position, not the enclosing if's -- innermost statement wins" <|
+                \_ ->
+                    I.run noNatives "if true:\n    return undefined_name\nend"
+                        |> Expect.equal (Err (RuntimeError (AtPosition { row = 2, col = 5 } (UndefinedName "undefined_name"))))
+            , test "runExpr never wraps its error in AtPosition -- there's no statement/Block structure to tag a bare expression with" <|
+                \_ ->
+                    I.runExpr noNatives "undefined_name"
+                        |> Expect.equal (Err (RuntimeError (UndefinedName "undefined_name")))
+            , test "each runIncremental call's positions start fresh at row 1, relative to that call's own source -- not a running total across the whole accumulated world" <|
+                \_ ->
+                    let
+                        ( env, state1 ) =
+                            I.initialWorld noNatives
+                    in
+                    case I.runIncremental env state1 "let x = 1" of
+                        Err _ ->
+                            Expect.fail "first script failed to run"
+
+                        Ok ( _, state2 ) ->
+                            I.runIncremental env state2 "return undefined_name"
+                                |> Expect.equal (Err (RuntimeError (AtPosition { row = 1, col = 1 } (UndefinedName "undefined_name"))))
             ]
         ]

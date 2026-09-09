@@ -13,6 +13,7 @@ module Zak.Runtime exposing
     , Thread(..)
     , LogLevel(..)
     , LogEntry
+    , dropPosition
     , mapOutcome
     , requireDone
     )
@@ -38,7 +39,7 @@ on (not a compiler-enforced one) rather than a guarantee.
 
 import Array exposing (Array)
 import Dict exposing (Dict)
-import Zak.AST exposing (Block)
+import Zak.AST exposing (Block, Position)
 
 
 {-| A runtime value. `VArray`, `VRecord`, and function-call scope frames are
@@ -70,6 +71,22 @@ type Value
     | VNativeThread (State -> List Value -> Result RuntimeError ( Outcome Value, State ))
 
 
+{-| `AtPosition` is different in kind from the other 14 constructors here —
+they're all *leaf* errors, raised directly at the ~116 places across this
+module and the native modules that actually detect something wrong;
+`AtPosition` is a *wrapper*, added by exactly one place
+(`Zak.Interpreter.execStatements`, via its own `tagPosition` helper) once
+a leaf error has already propagated out of whichever statement raised it.
+None of those ~116 raise sites construct `AtPosition` themselves, or need
+to change at all for it to exist — every one of them still just builds a
+plain leaf error the same way it always has; the wrapping happens exactly
+once, after the fact, at the one place that actually knows *which*
+statement was executing. See `execStatements`' own doc for why a wrapper
+here (rather than adding a position field to every one of the other 14
+constructors, or to every `Zak.AST.Expr`/`Statement` node) is enough to
+report a genuinely useful position for every runtime error, not just a
+constant "start of the script" one, at a fraction of the structural cost.
+-}
 type RuntimeError
     = UndefinedName String
     | AlreadyDefined String
@@ -85,6 +102,30 @@ type RuntimeError
     | SuspendedNotAllowed
     | FormatArgMismatch { expected : Int, got : Int }
     | UnknownFormatDirective String
+    | AtPosition Position RuntimeError
+
+
+{-| The underlying leaf error, discarding whatever `AtPosition` it's
+wrapped in (if any) — the inverse of what `Zak.Interpreter.execStatements`
+builds via `tagPosition`. Exists for exactly one legitimate reason: test
+suites that pin down a *specific* `RuntimeError` shape (`design/Zak Built-
+in Functions.md`'s own "exact RuntimeError returned" pattern, used
+throughout `tests/Test/Zak/*`) want to keep asserting on the leaf error
+alone, the same as before position-tracking existed, since *which*
+statement failed and *what* went wrong are two different things to test,
+not one — see the dedicated position-tracking tests in
+`Test.Zak.Interpreter` for the part that actually exercises `AtPosition`
+itself. Not needed anywhere in the interpreter's own evaluation, since
+nothing there ever wants to throw a captured position away.
+-}
+dropPosition : RuntimeError -> RuntimeError
+dropPosition error =
+    case error of
+        AtPosition _ inner ->
+            dropPosition inner
+
+        _ ->
+            error
 
 
 {-| What a statement/block execution produced, besides an updated `State`:
@@ -128,7 +169,7 @@ runs as `Outcome Signal`, but the call itself needs to report `Outcome
 Value` to its own caller).
 
 Deliberately narrow in this first pass: only `Zak.Threading`'s
-`yield_here`/`yield_time`/`yield_while_running` (and, inside
+`yield_time`/`yield_while_running` (and, inside
 `Zak.Interpreter` itself, `start_thread`/`start_global_thread`'s own
 closure body, transitively) ever construct a `Suspended` value — see
 `design/Dinky Findings.md`'s coroutine findings and this module's
@@ -147,16 +188,22 @@ type Outcome a
 
 
 {-| What a suspended thread is waiting on, checked once per scheduler
-`tick` (`Zak.Interpreter.tick`): a fixed number of frames/seconds
-(`yield_here`/`yield_time`), or another thread's own completion
-(`yield_while_running`, the one generic "wait on something else" primitive
-kept in this pass — see `design/Dinky Findings.md`'s note on why
-game-specific conditions like "is this actor still walking" are
-deliberately deferred rather than folded in here as a `Custom` case).
+`tick` (`Zak.Interpreter.tick`): a fixed number of elapsed seconds
+(`yield_time`), or another thread's own completion (`yield_while_running`,
+the one generic "wait on something else" primitive kept in this pass —
+see `design/Dinky Findings.md`'s note on why game-specific conditions like
+"is this actor still walking" are deliberately deferred rather than
+folded in here as a `Custom` case).
+
+No frame-counted `Frames` case (the reference engine's `breakhere`'s own
+would-be counterpart) — checked directly against the real DeloresDev
+`.dinky` source before deciding to drop it: `breakhere` is used zero times
+across all 49 files there, versus `breaktime` at 166 uses, so a
+tick-counted wait never earned a place here as a separate primitive from
+`Seconds`.
 -}
 type WaitCondition
-    = Frames Int
-    | Seconds Float
+    = Seconds Float
     | ThreadRunning ThreadId
 
 
@@ -167,7 +214,7 @@ type alias ThreadId =
 {-| One suspended, independently-scheduled thread, as registered in
 `State.threads` by `start_thread`/`start_global_thread` — see
 `Zak.Interpreter`'s own doc for why those two natives (unlike
-`yield_here`/`yield_time`/`yield_while_running`) have to live in
+`yield_time`/`yield_while_running`) have to live in
 `Zak.Interpreter` itself rather than `Zak.Threading`. `resume` is
 `Outcome Value`, not `Outcome Signal`, even though a thread's body is a
 statement sequence — spawning a thread is really just calling its closure
@@ -268,8 +315,8 @@ built-in `Array.*` natives in `Zak.Interpreter`) genuinely needs it.
 `NativeThreadFunction` is `NativeFunction`'s suspend-capable twin — the
 *only* difference is `Outcome Value` instead of a bare `Value` as the
 success payload, needed by exactly the natives that can themselves
-suspend their caller directly (`Zak.Threading`'s `yield_here`/
-`yield_time`/`yield_while_running`). Every other native — including
+suspend their caller directly (`Zak.Threading`'s `yield_time`/
+`yield_while_running`). Every other native — including
 `start_thread`/`start_global_thread`, which spawn a thread but never
 suspend the *caller* — stays a plain `NativeFunction`; see `Outcome`'s own
 doc for why suspension is deliberately this narrow in the first pass.

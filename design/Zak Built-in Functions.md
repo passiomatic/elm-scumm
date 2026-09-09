@@ -202,15 +202,16 @@ String.format("%s and %s", ["a"])                      -- error: 2 placeholders,
 
 ## Threading
 
-Everything else on this page runs to completion the moment it's called — there's no way for a script to pause partway through and pick up again later. `Threading` is the one exception: it's how a script spawns an independent, *suspendable* thread, and how that thread (and only that thread) can actually pause itself — for a fixed number of scheduler ticks, for a fixed amount of time, or until another thread finishes — and be resumed later, exactly where it left off. Confirmed against the real reference engine's own C++ source (ScummVM's `engines/twp`, a genuine reimplementation of this same lineage): a native call that *starts* something (walking, talking, a background thread) is always fire-and-continue, never blocking on its own; waiting for it to finish is always a second, separate, explicit call. Named in Zak's own snake_case, not the reference engine's original camelCase (`breakhere`/`breaktime`/`breakwhile*`, `startthread`) — see "Naming: `yield`, not `break`" below for why.
+Everything else on this page runs to completion the moment it's called — there's no way for a script to pause partway through and pick up again later. `Threading` is the one exception: it's how a script spawns an independent, *suspendable* thread, and how that thread (and only that thread) can actually pause itself — for a fixed amount of time, or until another thread finishes — and be resumed later, exactly where it left off. Confirmed against the real reference engine's own C++ source (ScummVM's `engines/twp`, a genuine reimplementation of this same lineage): a native call that *starts* something (walking, talking, a background thread) is always fire-and-continue, never blocking on its own; waiting for it to finish is always a second, separate, explicit call. Named in Zak's own snake_case, not the reference engine's original camelCase (`breakhere`/`breaktime`/`breakwhile*`, `startthread`) — see "Naming: `yield`, not `break`" below for why.
 
 | Function | Description |
 |---|---|
 | `Threading.start_thread(closure)` | Spawns `closure` (called with no arguments) as an independent thread. Returns the new thread's id (a `Number`) immediately — never blocks the caller, no matter what `closure` goes on to do. |
 | `Threading.start_global_thread(closure)` | Same as `start_thread` — spawns and returns a thread id the same way. `isGlobal` is recorded on the resulting thread, but nothing currently treats a global thread any differently (see "Not yet implemented" below). |
-| `Threading.yield_here(n)` | Suspends the *calling thread* for exactly `n` scheduler ticks (`n` must be a whole number). Frame-counted, not time-based — see "`yield_here` counts ticks, not time" below. |
 | `Threading.yield_time(seconds)` | Suspends the calling thread until at least `seconds` of elapsed tick time have passed. `seconds` may be fractional. |
 | `Threading.yield_while_running(thread_id)` | Suspends the calling thread until the thread named by `thread_id` (an id previously returned by `start_thread`/`start_global_thread`) is no longer running. An unknown or already-finished `thread_id` isn't an error — see "`yield_while_running` on an unknown id" below. |
+
+No frame-counted `Threading.yield_here(n)` (the reference engine's `breakhere`'s own would-be port) — see "Decided: no `yield_here`" below for why.
 
 ```
 let log = { value = "" }
@@ -232,7 +233,7 @@ end)
 
 Right after this script runs, `log.value` is `"AC"` — the spawned closure ran up to its own `yield_time` immediately, then the caller's own next statement ran right after, without waiting. `"B"` and `"D"` only appear later, once the embedding app has called `Zak.Interpreter.tick` enough times/enough elapsed seconds to satisfy each suspend condition.
 
-**Only a thread can suspend at all — a plain script can't.** Calling `Threading.yield_here`/`yield_time`/`yield_while_running` directly at a script's own top level (not from inside a `start_thread`/`start_global_thread`-spawned closure) is a `SuspendedNotAllowed` runtime error, not a silent no-op or an actual pause — mirrors the reference engine's own "the root VM can't suspend" rule. The same error is raised if one of these is called from anywhere that isn't a bare top-level statement inside that closure either — nested inside a `let`'s value expression, an `if` condition, or a callback passed to `Array.map`/`Array.filter`/`Array.foldl`/`Array.foldr` all hit this, since none of those positions have anywhere to preserve a pause. Only a bare call, on its own line, directly inside a spawned thread's own body, actually suspends:
+**Only a thread can suspend at all — a plain script can't.** Calling `Threading.yield_time`/`yield_while_running` directly at a script's own top level (not from inside a `start_thread`/`start_global_thread`-spawned closure) is a `SuspendedNotAllowed` runtime error, not a silent no-op or an actual pause — mirrors the reference engine's own "the root VM can't suspend" rule. The same error is raised if one of these is called from anywhere that isn't a bare top-level statement inside that closure either — nested inside a `let`'s value expression, an `if` condition, or a callback passed to `Array.map`/`Array.filter`/`Array.foldl`/`Array.foldr` all hit this, since none of those positions have anywhere to preserve a pause. Only a bare call, on its own line, directly inside a spawned thread's own body, actually suspends:
 
 ```
 -- errors: not inside a thread at all
@@ -240,7 +241,7 @@ Threading.yield_time(1.0)
 
 Threading.start_thread(function():
     -- errors too: nested inside a `let`, not a bare statement
-    let x = Threading.yield_here(1)
+    let x = Threading.yield_time(1.0)
 end)
 
 Threading.start_thread(function():
@@ -250,8 +251,6 @@ end)
 ```
 
 **A spawned closure runs immediately, not lazily.** `Threading.start_thread(closure)` calls `closure` synchronously, right there, as part of evaluating the `start_thread(...)` call itself — up to its own first `yield_*` or all the way to completion if it never suspends — *before* `start_thread` returns anything. It isn't deferred to "the next tick" the way a naive reading of "background thread" might suggest; only what comes *after* the first suspend point waits for a tick.
-
-**`yield_here` counts scheduler ticks, not elapsed time.** `Threading.yield_here(3)` resumes on the third call to `Zak.Interpreter.tick` after it suspends, regardless of how much real time each tick actually covers — if the embedding app calls `tick` once a minute, `yield_here(3)` waits three minutes; if it's called sixty times a second, the same call resumes in a twentieth of a second. `Threading.yield_time(seconds)`, by contrast, sums each tick's own elapsed-time argument and only resumes once that total reaches `seconds` — it's the one to reach for whenever a script means "wait N seconds," not "wait N ticks."
 
 **`yield_while_running` on an unknown id isn't an error.** A `thread_id` that's already finished, or was never a real thread id, simply means "that thread isn't running" — the call resolves the moment it's checked (functionally: immediately satisfied), rather than raising an error the way a wrong-typed argument would. `thread_id` still has to be a whole number, though — a fractional one is `NotAnInteger`, the same strictness `Array`'s own index arguments already have.
 
@@ -267,12 +266,17 @@ end)
 
 The reference engine calls these `breakhere`/`breaktime`/`breakwhile*` — inherited from the much older LucasArts SCUMM scripting tradition, where "break" meant "pause this script's time-slice," unrelated to loop control. Zak already uses `break`/`Break` for ordinary loop-exit, though, so keeping the reference name would mean the same word means two unrelated things in the same language. `yield` was chosen instead while redesigning this — the conventional, unambiguous term for "suspend this coroutine/thread" in most modern languages (Python, C#, JS generators).
 
+### Decided: no `yield_here`
+
+`yield_here(n)` (the would-be port of the reference engine's `breakhere`, a frame-counted "suspend for exactly `n` scheduler ticks" sibling to `yield_time`'s wall-clock wait) was dropped entirely rather than kept or renamed. Checked directly against the real DeloresDev `.dinky` source before deciding — `breakhere` is used **zero** times across all 49 files in the actual game, versus `breaktime` at 166 uses, `startthread` at 67, `breakwhiletalking` at 52, `breakwhileanimating` at 29, `breakwhilewalking` at 24, `startglobalthread` at 6, `breakwhilesound` at 3. Real precedent didn't support a tick-counted wait earning its keep as a separate primitive at all, so `Threading.yield_time(seconds)` alone covers every real "wait" case this reference material actually shows — nothing else in `Threading` was implemented on spec without a concrete precedent like this backing it up, and `yield_here` didn't have one.
+
+Incidentally, several real `breaktime` calls in that same corpus pass **two** arguments — `breaktime(0.05, 0.2)`, `breaktime(speed, speed * 2)` — reading as a `(min, max)` random-range overload, not just `breaktime(seconds)`. `Threading.yield_time` doesn't support that yet (single argument only); noted here as a real, evidenced feature to revisit if it turns out to matter, not acted on now.
+
 ### Open naming points, not yet decided
 
 Every name below is what's actually implemented today — none of this is settled yet, just raised while looking at the naming as a whole rather than one function at a time:
 
 * Open point, not yet decided: rename the `Threading` namespace itself to `Thread` — more concise, and arguably reads better at each call site (`Thread.start(...)`, `Thread.join(...)`) than the current `Threading.*`.
-* Open point, not yet decided: `yield_here(n)` isn't a great name — unclear what "here" refers to once you're not thinking in terms of the reference engine's own frame-stepping debugger origin. Either find a clearer name for "suspend for `n` scheduler ticks specifically" (as opposed to `yield_time`'s wall-clock wait), or drop it entirely if frame-counted waits don't turn out to earn their keep as a separate primitive from `yield_time`.
 * Open point, not yet decided: `yield_time(seconds)` should probably really be `wait_for(seconds)` — reads more directly as "wait for this many seconds" than "yield [for this much] time" does.
 * Open point, not yet decided: `yield_while_running(thread_id)` could become `join(thread_id)`, matching Python's own `Thread.join()` — "wait for this thread to finish" is exactly what `join` conventionally means, and it's shorter than the current name.
 * Add Thread.kill(tid) like Ruby which has a richer API than Python

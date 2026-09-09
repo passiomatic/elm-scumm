@@ -394,7 +394,7 @@ return actor"""
 threadingExample : String
 threadingExample =
     """# Threading.start_thread spawns a background thread -- its body runs
-# immediately up to its own first yield_time/yield_here, then the *caller*
+# immediately up to its own first yield_time, then the *caller*
 # keeps going right away, without waiting. Click Run, then watch "threads
 # still running…" below count down as the scheduler resumes it, once per
 # second.

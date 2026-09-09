@@ -22,7 +22,7 @@ import Dict
 import Expect
 import Test exposing (Test, describe, test)
 import Zak.Interpreter as I exposing (tick)
-import Zak.Runtime exposing (RuntimeError(..), Value(..))
+import Zak.Runtime as Runtime exposing (RuntimeError(..), Value(..))
 
 
 {-| Runs `source` against a fresh world (no caller-supplied natives — the
@@ -30,14 +30,30 @@ threading primitives are already unconditional in `initialWorld`, same
 tier as `Math`/`String`/`print`/`type`), returning both the top-level
 script's own return value and the resulting `State`, so tests can inspect
 `state.threads`/`state.heap` afterward.
+
+Strips any `AtPosition` a `RuntimeError` comes back wrapped in — this
+suite pins down *which* `RuntimeError` a case produces, the same as
+before position-tracking existed; *where* it happened is exercised by
+`Test.Zak.Interpreter`'s own dedicated position-tracking tests instead,
+not re-asserted here.
 -}
-runWithState : String -> Result I.Error ( Value, Zak.Runtime.State )
+runWithState : String -> Result I.Error ( Value, Runtime.State )
 runWithState source =
     let
         ( env, state ) =
             I.initialWorld Dict.empty
     in
-    I.runIncremental env state source
+    I.runIncremental env state source |> Result.mapError dropRuntimePosition
+
+
+dropRuntimePosition : I.Error -> I.Error
+dropRuntimePosition error =
+    case error of
+        I.RuntimeError e ->
+            I.RuntimeError (Runtime.dropPosition e)
+
+        I.SyntaxError _ ->
+            error
 
 
 {-| Reads a `VTable`'s own `field` back out of `state.heap` directly —
@@ -45,7 +61,7 @@ used to check what a `start`-spawned body actually did *after*
 being resumed by `tick`, since the top-level script's own return value
 only reflects a snapshot taken before any tick ever ran.
 -}
-readTableField : Zak.Runtime.State -> Value -> String -> Maybe Value
+readTableField : Runtime.State -> Value -> String -> Maybe Value
 readTableField state table field =
     case table of
         VTable id ->

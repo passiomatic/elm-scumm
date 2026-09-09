@@ -168,7 +168,7 @@ Signal`, e.g. `Zak.Interpreter.execStatements`) and a function call's
 runs as `Outcome Signal`, but the call itself needs to report `Outcome
 Value` to its own caller).
 
-Deliberately narrow in this first pass: only `Zak.Threading`'s
+Deliberately narrow in this first pass: only `Zak.Thread`'s
 `yield_time`/`yield_while_running` (and, inside
 `Zak.Interpreter` itself, `start_thread`/`start_global_thread`'s own
 closure body, transitively) ever construct a `Suspended` value — see
@@ -215,7 +215,7 @@ type alias ThreadId =
 `State.threads` by `start_thread`/`start_global_thread` — see
 `Zak.Interpreter`'s own doc for why those two natives (unlike
 `yield_time`/`yield_while_running`) have to live in
-`Zak.Interpreter` itself rather than `Zak.Threading`. `resume` is
+`Zak.Interpreter` itself rather than `Zak.Thread`. `resume` is
 `Outcome Value`, not `Outcome Signal`, even though a thread's body is a
 statement sequence — spawning a thread is really just calling its closure
 argument (via `Zak.Interpreter.callFunction`, zero args), and a function
@@ -315,7 +315,7 @@ built-in `Array.*` natives in `Zak.Interpreter`) genuinely needs it.
 `NativeThreadFunction` is `NativeFunction`'s suspend-capable twin — the
 *only* difference is `Outcome Value` instead of a bare `Value` as the
 success payload, needed by exactly the natives that can themselves
-suspend their caller directly (`Zak.Threading`'s `yield_time`/
+suspend their caller directly (`Zak.Thread`'s `yield_time`/
 `yield_while_running`). Every other native — including
 `start_thread`/`start_global_thread`, which spawn a thread but never
 suspend the *caller* — stays a plain `NativeFunction`; see `Outcome`'s own

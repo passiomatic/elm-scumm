@@ -43,7 +43,7 @@ runExpr =
     I.runExpr Globals.natives
 
 
-{-| Same pattern `Test.Zak.Threading`'s own `runWithState` uses, for the
+{-| Same pattern `Test.Zak.Thread`'s own `runWithState` uses, for the
 same reason: `run`/`runExpr` above both discard `State`, but the logging
 tests below need to inspect `state.pendingLogs` directly, not just a
 script's own return value.

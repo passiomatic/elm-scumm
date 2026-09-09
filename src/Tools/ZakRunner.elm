@@ -172,8 +172,8 @@ update msg model =
             -- made from inside a resumed thread body, drained here into a
             -- real console call the same way `ClickedRun` already does.
             -- Per-thread runtime errors from a bad resume are silently
-            -- dropped for now (a `NativeThreadFunction`'s three natives
-            -- can't actually raise one in practice -- see `Zak.Threading`'s
+            -- dropped for now (a `NativeThreadFunction`'s two natives
+            -- can't actually raise one in practice -- see `Zak.Thread`'s
             -- own doc) rather than surfacing a second, parallel error
             -- channel alongside `result`'s own.
             case model.result of
@@ -393,18 +393,18 @@ return actor"""
 
 threadingExample : String
 threadingExample =
-    """# Threading.start_thread spawns a background thread -- its body runs
+    """# Thread.start_thread spawns a background thread -- its body runs
 # immediately up to its own first yield_time, then the *caller*
 # keeps going right away, without waiting. Click Run, then watch "threads
 # still running…" below count down as the scheduler resumes it, once per
 # second.
 let log = { value = "" }
 
-Threading.start_thread(function():
+Thread.start_thread(function():
     log.value = log.value ++ "A"
-    Threading.yield_time(1.0)
+    Thread.yield_time(1.0)
     log.value = log.value ++ "B"
-    Threading.yield_time(1.0)
+    Thread.yield_time(1.0)
     log.value = log.value ++ "C"
 end)
 

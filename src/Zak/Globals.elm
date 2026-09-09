@@ -65,7 +65,7 @@ drainLogs` and, past that, the embedder's own job (a port, e.g.
 `Tools/ZakRunner.elm`) — never this module's, and never anything a native
 function could do directly no matter what it stashed in `State` (see
 `pendingLogs`'s own doc in `Zak.Runtime` for why this needed genuinely
-different machinery than `Threading`'s `state.threads`, not just a
+different machinery than `Thread`'s `state.threads`, not just a
 same-shaped copy of it).
 -}
 logNative : LogLevel -> State -> List Value -> Result RuntimeError ( Value, State )

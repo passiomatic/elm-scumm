@@ -1,4 +1,4 @@
-module Zak.Threading exposing (natives)
+module Zak.Thread exposing (natives)
 
 {-| `yield_time`/`yield_while_running` — the two primitives that actually
 suspend the *calling* thread, kept in their own module (named after
@@ -29,10 +29,16 @@ tick-counted wait primitive as a first-class citizen, so it was dropped
 rather than ported unexamined. `yield_time(seconds)` alone covers every
 real "wait" case this reference material actually shows.
 
+Module itself is named `Zak.Thread` (not the elder `Zak.Threading`, which
+this replaced) to match the Zak-visible namespace it feeds directly:
+`Thread.yield_time(...)`, `Thread.start_thread(...)`, etc — see
+`design/Zak Built-in Functions.md`'s own "Decided: `Threading` renamed to
+`Thread`" note for why.
+
 Exposes `natives`, merged by `Zak.Interpreter` alongside its own
-`start_thread`/`start_global_thread` into one `Threading` namespace table
-(`Threading.yield_time(...)`, `Threading.start_thread(...)`, ...) — see
-`Zak.Interpreter`'s own `threadingNatives` doc for why that wrapping has
+`start_thread`/`start_global_thread` into one `Thread` namespace table
+(`Thread.yield_time(...)`, `Thread.start_thread(...)`, ...) — see
+`Zak.Interpreter`'s own `threadNatives` doc for why that wrapping has
 to happen there, one level up from `natives` here, rather than in this
 module.
 -}
@@ -49,7 +55,7 @@ natives =
         ]
 
 
-{-| `Threading.yield_time(seconds)` — suspend the current thread until at least
+{-| `Thread.yield_time(seconds)` — suspend the current thread until at least
 `seconds` of elapsed tick time (summed `dt` across `Zak.Interpreter.tick`
 calls) have passed. `seconds` may be fractional.
 -}
@@ -66,9 +72,9 @@ yieldTime state args =
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-{-| `Threading.yield_while_running(thread_id)` — suspend the current thread
+{-| `Thread.yield_while_running(thread_id)` — suspend the current thread
 until the thread named by `thread_id` (a value previously returned by
-`Threading.start_thread`/`Threading.start_global_thread`) is no longer
+`Thread.start_thread`/`Thread.start_global_thread`) is no longer
 running. The one
 generic "wait on something else" primitive kept in this pass — see
 `design/Dinky Findings.md`'s note on why game-specific wait conditions

@@ -801,7 +801,7 @@ return counter_a()"""
             , test "for over a non-array" <|
                 \_ ->
                     -- id 7, not 1: run's five seeded NativeNamespaces
-                    -- (Array, Math, Table, String, Threading — print/type
+                    -- (Array, Math, Table, String, Thread — print/type
                     -- are plain functions, no cell) each get a heap cell
                     -- during initialStateFull (ids 1-5, alphabetical
                     -- Dict.foldl order), before this script's own `for`
@@ -849,7 +849,7 @@ return counter_a()"""
             , test "[index] assignment on a non-array" <|
                 \_ ->
                     -- id 7, not 1: run's five seeded NativeNamespaces
-                    -- (Array, Math, Table, String, Threading — print/type
+                    -- (Array, Math, Table, String, Thread — print/type
                     -- are plain functions, no cell) each get a heap cell
                     -- during initialStateFull (ids 1-5, alphabetical
                     -- Dict.foldl order), before this script's own `let r`

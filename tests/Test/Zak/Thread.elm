@@ -1,9 +1,9 @@
-module Test.Zak.Threading exposing (suite)
+module Test.Zak.Thread exposing (suite)
 
 {-| Exercises the suspend/resume scheduler this session's redesign added:
-`Threading.start_thread`/`Threading.start_global_thread` (spawn, run
+`Thread.start_thread`/`Thread.start_global_thread` (spawn, run
 synchronously to the first suspend point, never block the caller),
-`Threading.yield_time`/`Threading.yield_while_running`
+`Thread.yield_time`/`Thread.yield_while_running`
 (the two primitives that actually suspend — no frame-counted
 `yield_here` sibling: checked directly against the real DeloresDev
 `.dinky` source, where its own `breakhere` is used zero times across all
@@ -57,7 +57,7 @@ readTableField state table field =
 
 suite : Test
 suite =
-    describe "Zak.Threading (Threading.start_thread/start_global_thread/yield_*/tick)"
+    describe "Zak.Thread (Thread.start_thread/start_global_thread/yield_*/tick)"
         [ test "start_thread runs its closure synchronously up to its first suspend, without blocking the caller" <|
             \_ ->
                 -- `log.value` tables execution order: the spawned thread's
@@ -68,9 +68,9 @@ suite =
                 -- body really did run immediately, not lazily.
                 case
                     runWithState """let log = { value = "" }
-Threading.start_thread(function():
+Thread.start_thread(function():
     log.value = log.value ++ "A"
-    Threading.yield_time(1.0)
+    Thread.yield_time(1.0)
     log.value = log.value ++ "C"
 end)
 log.value = log.value ++ "B"
@@ -83,7 +83,7 @@ return log"""
                         Expect.fail ("expected success, got: " ++ Debug.toString err)
         , test "start_thread's own result is always the new thread id, never Suspended" <|
             \_ ->
-                case runWithState "return Threading.start_thread(function(): Threading.yield_time(1.0) end)" of
+                case runWithState "return Thread.start_thread(function(): Thread.yield_time(1.0) end)" of
                     Ok ( VNumber _, _ ) ->
                         Expect.pass
 
@@ -91,7 +91,7 @@ return log"""
                         Expect.fail ("expected a thread id (VNumber), got: " ++ Debug.toString other)
         , test "a suspended thread is registered in state.threads until it finishes" <|
             \_ ->
-                case runWithState "Threading.start_thread(function(): Threading.yield_time(1.0) end)\nreturn nil" of
+                case runWithState "Thread.start_thread(function(): Thread.yield_time(1.0) end)\nreturn nil" of
                     Ok ( _, state ) ->
                         Expect.equal 1 (Dict.size state.threads)
 
@@ -99,7 +99,7 @@ return log"""
                         Expect.fail ("expected success, got: " ++ Debug.toString err)
         , test "a thread with nothing left to suspend on isn't registered at all" <|
             \_ ->
-                case runWithState "Threading.start_thread(function(): 1 + 1 end)\nreturn nil" of
+                case runWithState "Thread.start_thread(function(): 1 + 1 end)\nreturn nil" of
                     Ok ( _, state ) ->
                         Expect.equal 0 (Dict.size state.threads)
 
@@ -109,8 +109,8 @@ return log"""
             \_ ->
                 case
                     runWithState """let log = { value = "" }
-Threading.start_thread(function():
-    Threading.yield_time(1.0)
+Thread.start_thread(function():
+    Thread.yield_time(1.0)
     log.value = log.value ++ "resumed"
 end)
 return log"""
@@ -142,9 +142,9 @@ return log"""
             \_ ->
                 case
                     runWithState """let log = { value = "" }
-let slow_id = Threading.start_thread(function(): Threading.yield_time(1.0) end)
-Threading.start_thread(function():
-    Threading.yield_while_running(slow_id)
+let slow_id = Thread.start_thread(function(): Thread.yield_time(1.0) end)
+Thread.start_thread(function():
+    Thread.yield_while_running(slow_id)
     log.value = log.value ++ "done"
 end)
 return log"""
@@ -171,7 +171,7 @@ return log"""
                             ()
         , test "yield_time called directly at the top level (not inside start_thread) is a runtime error, not a silent suspend" <|
             \_ ->
-                case runWithState "Threading.yield_time(1.0)\nreturn nil" of
+                case runWithState "Thread.yield_time(1.0)\nreturn nil" of
                     Err (I.RuntimeError SuspendedNotAllowed) ->
                         Expect.pass
 
@@ -179,7 +179,7 @@ return log"""
                         Expect.fail ("expected SuspendedNotAllowed, got: " ++ Debug.toString other)
         , test "yield_time called from a plain expression position (not a bare statement) is also SuspendedNotAllowed" <|
             \_ ->
-                case runWithState "Threading.start_thread(function(): let x = Threading.yield_time(1.0) end)\nreturn nil" of
+                case runWithState "Thread.start_thread(function(): let x = Thread.yield_time(1.0) end)\nreturn nil" of
                     Err (I.RuntimeError SuspendedNotAllowed) ->
                         Expect.pass
 

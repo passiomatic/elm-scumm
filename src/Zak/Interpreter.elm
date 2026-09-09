@@ -42,7 +42,7 @@ import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Block, Expr(..), PathSe
 import Zak.Globals as Globals
 import Zak.Math as Math
 import Zak.Parser as Parser
-import Zak.Threading as Threading
+import Zak.Thread as Thread
 import Zak.Runtime
     exposing
         ( Env(..)
@@ -189,11 +189,11 @@ way two separate `run` calls would (see `initialWorld`'s own doc). A
 the same rule one script's own redeclared `let` already hits, just
 extended to the whole loaded world.
 
-A top-level script suspending at all (e.g. calling `Threading.yield_time`
-directly, not from inside a `Threading.start_thread`-spawned body) is
+A top-level script suspending at all (e.g. calling `Thread.yield_time`
+directly, not from inside a `Thread.start_thread`-spawned body) is
 `SuspendedNotAllowed` — mirrors the real engine's own
 root-VM-can't-suspend constraint (see `Zak.Runtime.Outcome`'s doc): only
-`Threading.start_thread`/`Threading.start_global_thread` ever let a
+`Thread.start_thread`/`Thread.start_global_thread` ever let a
 script's own statements actually run as a suspend-capable thread, and
 those two natives fully absorb whatever their spawned body
 does (registering it with `State.threads` if it suspends) before
@@ -295,22 +295,24 @@ actually matter today.
 stdlibNatives : Dict String NativeValue
 stdlibNatives =
     Dict.union (Dict.union Math.natives Globals.natives) ZakString.natives
-        |> Dict.union threadingNatives
+        |> Dict.union threadNatives
 
 
-{-| One `Threading` namespace table holding all four threading
-primitives: `yield_time`/`yield_while_running` (`Zak.Threading`,
-neither of which needs to call back into this module) plus `start_thread`/
-`start_global_thread` (defined directly below, since spawning a thread
-means running its closure argument via `callFunction`/`execBlock` —
-exactly the kind of sharing that keeps `Array`/`Table`'s own natives
-living in this module too, per this module's own top-of-file doc; putting
-these two in `Zak.Threading` instead would need `Zak.Threading` to import
-`Zak.Interpreter`, and `Zak.Interpreter` already imports `Zak.Threading`
-for the other three — a real circular import, not a style preference).
-The wrapping happens here, one level up from `Zak.Threading.natives`
-itself, specifically so it covers all five together — wrapping only
-`Zak.Threading.natives` would leave `start_thread`/`start_global_thread`
+{-| One `Thread` namespace table (named `Threading` prior to this
+session's rename — see `design/Zak Built-in Functions.md`'s own naming
+note) holding all four threading primitives: `yield_time`/
+`yield_while_running` (`Zak.Thread`, neither of which needs to call back
+into this module) plus `start_thread`/`start_global_thread` (defined
+directly below, since spawning a thread means running its closure
+argument via `callFunction`/`execBlock` — exactly the kind of sharing
+that keeps `Array`/`Table`'s own natives living in this module too, per
+this module's own top-of-file doc; putting these two in `Zak.Thread`
+instead would need `Zak.Thread` to import `Zak.Interpreter`, and
+`Zak.Interpreter` already imports `Zak.Thread` for the other two — a
+real circular import, not a style preference).
+The wrapping happens here, one level up from `Zak.Thread.natives`
+itself, specifically so it covers all four together — wrapping only
+`Zak.Thread.natives` would leave `start_thread`/`start_global_thread`
 stranded outside the namespace, since they're merged in from a different
 module entirely.
 
@@ -320,18 +322,18 @@ Merged into `stdlibNatives` since this is exactly as unconditional (in
 threads is a technical necessity the way `Array`/`Table`'s sharing is,
 it's a "what a real program should be able to assume" design choice.
 -}
-threadingNatives : Dict String NativeValue
-threadingNatives =
-    Dict.singleton "Threading"
+threadNatives : Dict String NativeValue
+threadNatives =
+    Dict.singleton "Thread"
         (NativeNamespace
-            (Threading.natives
+            (Thread.natives
                 |> Dict.insert "start_thread" (NativeFunction (startThread False))
                 |> Dict.insert "start_global_thread" (NativeFunction (startThread True))
             )
         )
 
 
-{-| `Threading.start_thread(closure)` / `Threading.start_global_thread(closure)` — spawns
+{-| `Thread.start_thread(closure)` / `Thread.start_global_thread(closure)` — spawns
 `closure` (called with zero arguments) as an independent, suspend-capable
 thread: its body runs *immediately*, synchronously, right here, up to its
 own first suspend point or completion — matching the real engine's own
@@ -1224,7 +1226,7 @@ evalFieldExprs env state fields =
 {-| Calling a plain `VNative` or a `VFunction` whose body never suspends
 both just produce `Done value` immediately, same as before this module
 supported suspension at all — the only genuinely new case is `VNativeThread`
-(`yield_time`/`yield_while_running`, see `Zak.Threading`),
+(`yield_time`/`yield_while_running`, see `Zak.Thread`),
 which can hand back `Suspended` directly, and a `VFunction` whose *body*
 suspends (because it itself calls one of those, as its own top-level
 statement — see `execStatement`'s `ExprStatement (Call ...)` case), whose

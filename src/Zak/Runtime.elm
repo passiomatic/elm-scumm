@@ -13,6 +13,7 @@ module Zak.Runtime exposing
     , Thread(..)
     , LogLevel(..)
     , LogEntry
+    , Effect
     , dropPosition
     , mapOutcome
     , requireDone
@@ -368,12 +369,12 @@ a plain `State -> State` shape, the same as everything else that advances
 entirely, not kept around in some other state — there's no history to
 query once a thread completes.
 
-`pendingLogs` is a *different* kind of "kept as part of `State`" than
-`threads` is, worth not conflating even though both look like "a queue a
-native appends to." `threads` holds continuations — Elm closures the
-interpreter itself calls back into later, entirely within pure Elm.
-`print`/`debug`/`info`/`warning`/`error` (`Zak.Globals`) have no such
-callback to give: what they want to happen (a real `console.log`/etc.
+`pendingLogs`/`pendingEffects` are a *different* kind of "kept as part of
+`State`" than `threads` is, worth not conflating even though both look
+like "a queue a native appends to." `threads` holds continuations — Elm
+closures the interpreter itself calls back into later, entirely within
+pure Elm. `print`/`debug`/`info`/`warning`/`error` (`Zak.Globals`) have no
+such callback to give: what they want to happen (a real `console.log`/etc.
 call, via a port) can only ever be a `Cmd`, and only an embedder's own
 `update` can produce one — no native function ever can, no matter what it
 stashes in `State`. So `pendingLogs` holds plain, inert data describing
@@ -382,6 +383,18 @@ appending to it is the *entire* job a logging native does. Turning that
 data into an actual `Cmd` is `Zak.Interpreter.drainLogs`'s job, and from
 there, entirely the embedder's — see `Zak.Globals`' own doc for why this
 had to wait for something like this to exist at all.
+
+`pendingEffects` is the exact same shape of thing, generalized to any
+embedding game rather than logging specifically: a game-specific native
+(a hypothetical `walk_to`, defined entirely outside `src/Zak/*` by
+whatever embeds this interpreter — see `Effect`'s own doc for why it's a
+generic `{ name, args }` pair and not a closed type naming actual game
+verbs) has exactly the same "wants something only the embedder can
+produce" problem `print` does, and the same fix: append plain, inert data
+describing what was asked for, and let `Zak.Interpreter.drainEffects` +
+the embedder do the rest. Nothing under `src/Zak/*` ever inspects `name`
+or interprets `args` — doing so would mean this module (still meant to
+work for *any* embedding game) knowing about one specific game's verbs.
 -}
 type alias State =
     { heap : Heap
@@ -390,6 +403,7 @@ type alias State =
     , threads : Dict ThreadId Thread
     , nextThreadId : ThreadId
     , pendingLogs : List LogEntry
+    , pendingEffects : List Effect
     }
 
 
@@ -416,4 +430,29 @@ see `pendingLogs`'s own doc for why this is *not* the same kind of thing
 type alias LogEntry =
     { level : LogLevel
     , message : String
+    }
+
+
+{-| One game-specific effect a native asked for, queued in
+`State.pendingEffects` until `Zak.Interpreter.drainEffects` hands it to
+the embedder. Deliberately a generic `{ name, args }` pair, not a closed
+type naming actual game verbs (`SayLine { actor, text } | WalkTo { ... }`
+and so on): a type like that would put one specific embedding game's
+vocabulary inside `Zak.Runtime`, which is meant to work for any game this
+interpreter gets embedded in — the exact mistake a `Zak.Actor` module
+would have made, just relocated to a different file rather than avoided.
+`name` is whatever string the native itself chooses (`"walk_to"`,
+`"say_line"`, ...) — this module never inspects it. `args` holds each
+argument's already-resolved `Value` — a plain `VString`/`VNumber`, never
+a `VArray`/`VTable` id kept around past the call that produced it, since
+those reference `state.heap`/`state.arrayHeap`, which may not look the
+same by the time this effect is actually drained. A native that wants to
+queue "walk to this table's `x`/`y` fields" reads `x`/`y` out *before*
+appending, the same way `logNative` (`Zak.Globals`) already extracts the
+plain `String` out of a `VString` before appending to `pendingLogs`,
+rather than storing the `Value` itself.
+-}
+type alias Effect =
+    { name : String
+    , args : List Value
     }

@@ -2,6 +2,7 @@ module Engine.Load exposing
     ( actorId
     , fields
     , readField
+    , toWorldChange
     )
 
 {-| Reads a Zak-defined value back out into plain Elm data, once a script
@@ -37,8 +38,10 @@ evidenced case at a time, not speculatively.
 
 -}
 
+import AltMath.Vector2 as Vector2
 import Dict exposing (Dict)
-import Zak.Runtime exposing (State, Value(..))
+import Engine exposing (WorldChange(..))
+import Zak.Runtime exposing (Effect, State, Value(..))
 
 
 {-| The field named `fieldName` on `value`, if `value` is a `VTable` and
@@ -89,3 +92,41 @@ fields state value =
 
         _ ->
             Dict.empty
+
+
+{-| The `Engine.WorldChange` a drained `Effect` (`Engine.Actor`'s own
+natives, via `Zak.Interpreter.drainEffects`) actually describes —
+`Nothing` for an effect this game doesn't recognize (wrong `name`, wrong
+`args` shape), rather than a hard error: by the time an `Effect` reaches
+here it's already inert data sitting in `State`, with no script left
+running to raise a `RuntimeError` against.
+
+Kept pure and free of any `Zak.Interpreter` dependency on purpose — this
+module already reads `state.heap` directly rather than needing the
+interpreter for that, and draining `pendingEffects` itself is the
+caller's job (`Main.elm`'s own `tickZak`), the same division of labor it
+already has for `Zak.Interpreter.tick` itself.
+
+`wait` is hard-coded `False` for `ActorSay`/`ActorWalkTo` — not a choice
+made here, a direct consequence of `Actor.say_line`/`walk_to` having no
+blocking argument in their Zak-level signature at all (see
+`design/Engine Implementation.md`'s own natives section): starting
+something is always fire-and-continue, matching the reference engine's
+own actorWalkTo/sayLine behavior; blocking on it is a separate, not-yet
+-designed mechanism (`design/Zak Built-in Functions.md`'s `Thread`
+gotchas, extended to game-specific waits later).
+-}
+toWorldChange : Effect -> Maybe WorldChange
+toWorldChange effect =
+    case ( effect.name, effect.args ) of
+        ( "say_line", [ VString id, VString text ] ) ->
+            Just (ActorSay id text False)
+
+        ( "walk_to", [ VNumber x, VNumber y, VString id ] ) ->
+            Just (ActorWalkTo id (Vector2.vec2 x y) False)
+
+        ( "shut_up", [] ) ->
+            Just SilenceAllActors
+
+        _ ->
+            Nothing

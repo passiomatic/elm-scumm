@@ -13,6 +13,8 @@ import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorId, Balloon(..), Room, Scale, Verb(..), WorldChange(..))
+import Engine.Actor as EngineActor
+import Engine.Load as Load
 import Fx exposing (Fx)
 import Geometry exposing (Rect)
 import Html as H exposing (Html)
@@ -111,7 +113,7 @@ initPlaying =
     , sceneScaling = 4
     , hud = Hud.init canvasWidth canvasHeight
     , fx = Fx.none
-    , zakState = Tuple.second (Interpreter.initialWorld Dict.empty)
+    , zakState = Tuple.second (Interpreter.initialWorld EngineActor.natives)
     }
 
 
@@ -361,14 +363,22 @@ applyChanges dt model =
     applyChangesHelp dt model.pendingChanges model
 
 
-{-| Advances every currently-suspended Zak thread by one scheduler step,
-same as `Tools/ZakRunner.elm`'s own `Tick` handler. No script actually
-runs through here yet — nothing calls `Interpreter.run`/`runIncremental`
-from this module, so `model.zakState` starts and stays threadless until
-that's wired up too — but ticking unconditionally, every frame, from day
-one means the scheduler is already live and exercised by the time
-game-specific natives/dispatch land, rather than a second integration
-step done later.
+{-| Advances every currently-suspended Zak thread by one scheduler step
+(same as `Tools/ZakRunner.elm`'s own `Tick` handler), then drains and
+applies whatever `Engine.Actor`'s natives (`say_line`/`shut_up`/`walk_to`)
+queued this tick — the "point 3" effect bridge: `Interpreter.drainEffects`
+hands back plain `Effect`s, `Engine.Load.toWorldChange` decodes each into
+a real `WorldChange` (silently dropping anything unrecognized — there's
+no script left running by this point to raise an error against), and the
+result joins `pendingChanges` the same way a click-driven verb script's
+own changes already do.
+
+No script actually *calls* into this world yet — nothing calls
+`Interpreter.run`/`runIncremental` from this module, so `model.zakState`
+starts and stays threadless until dispatch (a separate, not-yet-built
+piece) exists — but ticking/draining unconditionally, every frame, from
+day one means this whole path is already live and exercised by the time
+dispatch lands, rather than a second integration step done later.
 
 Per-thread runtime errors from a bad resume are silently dropped, same
 as `ZakRunner`'s own choice and for the same reason — nothing here has
@@ -377,10 +387,16 @@ a second, parallel error channel to surface them through yet.
 tickZak : Float -> PlayingModel -> PlayingModel
 tickZak dt model =
     let
-        ( zakState, _ ) =
+        ( state1, _ ) =
             Interpreter.tick dt model.zakState
+
+        ( effects, state2 ) =
+            Interpreter.drainEffects state1
+
+        changes =
+            List.filterMap Load.toWorldChange effects
     in
-    { model | zakState = zakState }
+    { model | zakState = state2, pendingChanges = model.pendingChanges ++ changes }
 
 
 applyChangesHelp : Float -> List WorldChange -> PlayingModel -> PlayingModel
@@ -574,6 +590,10 @@ applyChangesHelp dt changes model =
 
                     ScriptError _ ->
                         applyChangesHelp dt rest model
+
+                    SilenceAllActors ->
+                        applyChangesHelp dt rest
+                            { model | actors = Dict.map (\_ actor -> { actor | balloon = Silent }) model.actors }
 
                     StartFx fx ->
                         let

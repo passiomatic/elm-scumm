@@ -1,6 +1,9 @@
 module Test.Engine.Load exposing (suite)
 
+import AltMath.Vector2 as Vector2
 import Dict
+import Engine exposing (WorldChange(..))
+import Engine.Actor as Actor
 import Engine.Load as Load
 import Engine.Natives as Natives
 import Expect
@@ -22,6 +25,25 @@ runWorld source =
     let
         ( env, state1 ) =
             I.initialWorld Natives.natives
+    in
+    case I.runIncremental env state1 source of
+        Ok result ->
+            result
+
+        Err err ->
+            Debug.todo ("test script failed to run: " ++ Debug.toString err)
+
+
+{-| Same as `runWorld`, seeded with `Engine.Actor.natives` too -- needed by
+the `toWorldChange` end-to-end tests below, which call `Actor.say_line`/
+`walk_to`/`shut_up` (and, to build a fake actor argument for them,
+`define_actor`, from `Engine.Natives`).
+-}
+runWorldWithActor : String -> ( Value, State )
+runWorldWithActor source =
+    let
+        ( env, state1 ) =
+            I.initialWorld (Dict.union Natives.natives Actor.natives)
     in
     case I.runIncremental env state1 source of
         Ok result ->
@@ -116,5 +138,72 @@ suite =
                             runWorld "return 1"
                     in
                     Load.fields state value |> Expect.equal Dict.empty
+            ]
+        , describe "toWorldChange (pure -- a hand-built Effect, no script needed)" <|
+            [ test "say_line" <|
+                \_ ->
+                    Load.toWorldChange { name = "say_line", args = [ VString "Taylor", VString "Hi" ] }
+                        |> Expect.equal (Just (ActorSay "Taylor" "Hi" False))
+            , test "walk_to" <|
+                \_ ->
+                    Load.toWorldChange { name = "walk_to", args = [ VNumber 10, VNumber 20, VString "Taylor" ] }
+                        |> Expect.equal (Just (ActorWalkTo "Taylor" (Vector2.vec2 10 20) False))
+            , test "shut_up" <|
+                \_ ->
+                    Load.toWorldChange { name = "shut_up", args = [] }
+                        |> Expect.equal (Just SilenceAllActors)
+            , test "an unrecognized name is Nothing, not an error -- nothing left running to raise one against" <|
+                \_ ->
+                    Load.toWorldChange { name = "fly_to_the_moon", args = [] }
+                        |> Expect.equal Nothing
+            , test "a recognized name with the wrong argument shape is also Nothing, not a crash" <|
+                \_ ->
+                    Load.toWorldChange { name = "say_line", args = [ VString "Taylor" ] }
+                        |> Expect.equal Nothing
+            ]
+        , describe "toWorldChange, end to end -- the one test that proves the whole bridge, not just its two halves in isolation" <|
+            [ test "Actor.say_line drains into an ActorSay WorldChange" <|
+                \_ ->
+                    let
+                        ( _, state ) =
+                            runWorldWithActor
+                                """
+                                let taylor = define_actor("Taylor", { health = 100 })
+                                Actor.say_line("Hi there!", taylor)
+                                return nil
+                                """
+
+                        ( effects, _ ) =
+                            I.drainEffects state
+                    in
+                    List.filterMap Load.toWorldChange effects
+                        |> Expect.equal [ ActorSay "Taylor" "Hi there!" False ]
+            , test "Actor.walk_to drains into an ActorWalkTo WorldChange" <|
+                \_ ->
+                    let
+                        ( _, state ) =
+                            runWorldWithActor
+                                """
+                                let taylor = define_actor("Taylor", { health = 100 })
+                                Actor.walk_to({ x = 10, y = 20 }, taylor)
+                                return nil
+                                """
+
+                        ( effects, _ ) =
+                            I.drainEffects state
+                    in
+                    List.filterMap Load.toWorldChange effects
+                        |> Expect.equal [ ActorWalkTo "Taylor" (Vector2.vec2 10 20) False ]
+            , test "Actor.shut_up drains into a SilenceAllActors WorldChange" <|
+                \_ ->
+                    let
+                        ( _, state ) =
+                            runWorldWithActor "Actor.shut_up()\nreturn nil"
+
+                        ( effects, _ ) =
+                            I.drainEffects state
+                    in
+                    List.filterMap Load.toWorldChange effects
+                        |> Expect.equal [ SilenceAllActors ]
             ]
         ]

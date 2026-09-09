@@ -200,6 +200,7 @@ type WorldChange
     | ScriptError String
     | Wait Float
     | StartFx Fx
+    | SilenceAllActors
 
 
 

@@ -6,6 +6,7 @@ module Zak.Interpreter exposing
     , runIncremental
     , tick
     , drainLogs
+    , drainEffects
     )
 
 {-| Evaluates a `Zak.AST` tree produced by `Zak.Parser`, against the
@@ -45,7 +46,8 @@ import Zak.Parser as Parser
 import Zak.Thread as Thread
 import Zak.Runtime
     exposing
-        ( Env(..)
+        ( Effect
+        , Env(..)
         , LogEntry
         , NativeValue(..)
         , Outcome(..)
@@ -269,7 +271,7 @@ seedState : Dict String NativeValue -> State
 seedState natives =
     let
         ( resolvedNatives, state1 ) =
-            resolveNatives { heap = Dict.empty, arrayHeap = Dict.empty, nextId = 1, threads = Dict.empty, nextThreadId = 0, pendingLogs = [] } natives
+            resolveNatives { heap = Dict.empty, arrayHeap = Dict.empty, nextId = 1, threads = Dict.empty, nextThreadId = 0, pendingLogs = [], pendingEffects = [] } natives
 
         globals =
             resolvedNatives
@@ -451,6 +453,21 @@ native function structurally can't).
 drainLogs : State -> ( List LogEntry, State )
 drainLogs state =
     ( state.pendingLogs, { state | pendingLogs = [] } )
+
+
+{-| Hands back every `Effect` a game-specific native (defined outside
+`src/Zak/*` entirely, passed in as one of `initialWorld`/`runIncremental`'s
+own `natives`) has queued in `state.pendingEffects` since the last
+`drainEffects` call, and clears the queue — the exact same "plain
+read-and-clear, call it yourself after every run/tick" contract
+`drainLogs` already has, generalized from "turn this into a console call"
+to "turn this into whatever the embedding game's own effect is." This
+module never inspects an `Effect`'s `name`/`args` itself, and never will —
+see `Zak.Runtime`'s own `Effect`/`pendingEffects` doc for why.
+-}
+drainEffects : State -> ( List Effect, State )
+drainEffects state =
+    ( state.pendingEffects, { state | pendingEffects = [] } )
 
 
 type WaitCheck

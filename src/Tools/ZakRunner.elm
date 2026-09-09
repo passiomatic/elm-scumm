@@ -238,6 +238,7 @@ examples =
     , ( "Double an array", doubleArrayExample )
     , ( "Actor record", actorRecordExample )
     , ( "Background thread", threadingExample )
+    , ( "String.format", stringFormatExample )
     ]
 
 
@@ -306,6 +307,13 @@ end)
 
 # this runs immediately -- start_thread never blocks its caller
 return log"""
+
+
+stringFormatExample : String
+stringFormatExample =
+    """# String.format substitutes %s/%d/%f/%% in order from an Array of args
+let shots = 3.9
+return String.format("%d apples, %s left, that's %f%%!", [shots, "some", 100])"""
 
 
 

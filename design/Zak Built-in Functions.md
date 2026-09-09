@@ -186,7 +186,7 @@ Explicitly deferred, not forgotten: flags (`-`, `+`, `0`, `#`, space), width, pr
 String.format("One %d and two %s", [1, "strings"])   -- "One 1 and two strings"
 String.format("%d apples", [3.9])                      -- "3 apples" (truncated toward zero, not rounded)
 String.format("%f meters", [3.14159])                  -- "3.14159 meters" (full value, no fixed decimal count yet)
-String.format("100%%")                                  -- "100%" (no args needed)
+String.format("100%%", [])                              -- "100%" (no placeholders, so an empty array -- args is never optional)
 String.format("%s and %s", ["a"])                      -- error: 2 placeholders, 1 argument
 ```
 

@@ -158,6 +158,68 @@ suite =
                     runExpr "String.append(\"foo\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             ]
+        , describe "format (%s/%d/%f/%% substitution, exact arity, deferred flags/width/precision)" <|
+            [ test "the doc's own headline example: %d and %s mixed in one format" <|
+                \_ ->
+                    runExpr "String.format(\"One %d and two %s\", [1, \"strings\"])"
+                        |> Expect.equal (Ok (VString "One 1 and two strings"))
+            , test "%d truncates a fractional value toward zero, not rounds" <|
+                \_ ->
+                    runExpr "String.format(\"%d apples\", [3.9])"
+                        |> Expect.equal (Ok (VString "3 apples"))
+            , test "%d truncation toward zero on a negative value" <|
+                \_ ->
+                    runExpr "String.format(\"%d\", [-5.7])"
+                        |> Expect.equal (Ok (VString "-5"))
+            , test "%f shows the full value, no fixed decimal-place count yet" <|
+                \_ ->
+                    runExpr "String.format(\"%f meters\", [3.14159])"
+                        |> Expect.equal (Ok (VString "3.14159 meters"))
+            , test "%f on a whole number prints without a trailing .0, matching String.from's Number case" <|
+                \_ ->
+                    runExpr "String.format(\"%f\", [5])"
+                        |> Expect.equal (Ok (VString "5"))
+            , test "%% is a literal percent sign and consumes no argument" <|
+                \_ ->
+                    runExpr "String.format(\"100%%\", [])"
+                        |> Expect.equal (Ok (VString "100%"))
+            , test "%s accepts any value via the same formatter String.from uses" <|
+                \_ ->
+                    runExpr "String.format(\"%s\", [true])"
+                        |> Expect.equal (Ok (VString "true"))
+            , test "too few arguments for the placeholders is a hard error" <|
+                \_ ->
+                    runExpr "String.format(\"%s and %s\", [\"a\"])"
+                        |> Expect.equal (Err (RuntimeError (FormatArgMismatch { expected = 2, got = 1 })))
+            , test "too many arguments for the placeholders is also a hard error" <|
+                \_ ->
+                    runExpr "String.format(\"%s\", [\"a\", \"b\"])"
+                        |> Expect.equal (Err (RuntimeError (FormatArgMismatch { expected = 1, got = 2 })))
+            , test "a non-Number argument to %d is a TypeError" <|
+                \_ ->
+                    runExpr "String.format(\"%d\", [\"x\"])"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
+            , test "a non-Number argument to %f is a TypeError" <|
+                \_ ->
+                    runExpr "String.format(\"%f\", [\"x\"])"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
+            , test "an unknown directive is a hard error, not silently passed through" <|
+                \_ ->
+                    runExpr "String.format(\"%q\", [])"
+                        |> Expect.equal (Err (RuntimeError (UnknownFormatDirective "%q")))
+            , test "wrong first argument type" <|
+                \_ ->
+                    runExpr "String.format(1, [])"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
+            , test "wrong second argument type" <|
+                \_ ->
+                    runExpr "String.format(\"hi\", 1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
+            , test "wrong argument count" <|
+                \_ ->
+                    runExpr "String.format(\"hi\")"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            ]
         , test "a script can still shadow String itself with its own let, same as any other global" <|
             \_ ->
                 run "let String = { from = function(v): return 999 end }\nreturn String.from(1)"

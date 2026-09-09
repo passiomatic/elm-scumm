@@ -45,6 +45,7 @@ nothing needs to import or merge this by hand. `runExpr` is the one entry
 point that deliberately does *not* include it.
 -}
 
+import Array
 import Dict exposing (Dict)
 import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
 
@@ -60,6 +61,7 @@ natives =
                 , ( "reverse", NativeFunction stringReverse )
                 , ( "replace", NativeFunction stringReplace )
                 , ( "append", NativeFunction stringAppend )
+                , ( "format", NativeFunction stringFormat )
                 ]
             )
         )
@@ -212,6 +214,159 @@ stringAppend state args =
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `String.format(format, args)` — substitutes each `%s`/`%d`/`%f`/`%%` in
+`format`, in order, with values from `args` (an `Array`). Checked directly
+against Lua's own manual, Squirrel's real `sqstdstring.cpp` source, and
+Python's own docs before deciding what to leave out, not just what to
+include — see `design/Zak Built-in Functions.md`'s own "String.format"
+section for the full rationale (all three references ship a much larger
+`printf`-derived mini-language; this is a deliberately small slice of it:
+exactly these three directives, no flags/width/precision, nothing beyond).
+
+`args` is never optional — always exactly two arguments, even when
+`format` has no placeholders at all (`String.format("100%%", [])`, not
+`String.format("100%%")`) — same strictness every other native in the
+language already has; Zak has no optional-argument mechanism anywhere.
+
+Its own length must equal the number of `%s`/`%d`/`%f` placeholders in
+`format` **exactly** — checked once, up front, against `countPlaceholders`
+below, before any actual substitution happens, so a mismatch always
+reports the true placeholder count and the true argument count, not
+wherever the walk over `format` happened to run out first. Both too few
+and too many are `FormatArgMismatch`, never silently tolerated (Lua/
+Squirrel silently drop unused extra arguments; Python errors, and that's
+the one Zak follows here, matching every other arity/bounds mismatch in
+the language).
+
+`%s` accepts any value at all (the same `displayString` `String.from`
+itself uses); `%d`/`%f` are hard `TypeError`s on anything but a `Number`.
+`%d` truncates a fractional value toward zero (Elm's own `truncate`
+already does exactly this — confirmed this is what Lua, Squirrel, *and*
+Python's real `%d` all do too, not assumed from C habit); `%f` keeps the
+full value via the same `String.fromFloat`-based path `displayString`'s
+own `Number` case already uses (no fixed decimal-place count yet — that's
+what precision support would add, once it's ever needed).
+-}
+stringFormat : State -> List Value -> Result RuntimeError ( Value, State )
+stringFormat state args =
+    case args of
+        [ VString format, VArray arrayId ] ->
+            let
+                argValues =
+                    Array.toList (Dict.get arrayId state.arrayHeap |> Maybe.withDefault Array.empty)
+
+                expectedCount =
+                    countPlaceholders (String.toList format)
+
+                actualCount =
+                    List.length argValues
+            in
+            if expectedCount /= actualCount then
+                Err (FormatArgMismatch { expected = expectedCount, got = actualCount })
+
+            else
+                substituteFormat (String.toList format) argValues
+                    |> Result.map (\formatted -> ( VString formatted, state ))
+
+        [ VString _, other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| How many of `%s`/`%d`/`%f` appear in `format` — `%%` and an unknown
+directive both consume no argument, so neither counts here; an unknown
+directive is left for `substituteFormat` to actually report as
+`UnknownFormatDirective`, once the (unrelated) argument-count check this
+feeds has already passed.
+-}
+countPlaceholders : List Char -> Int
+countPlaceholders chars =
+    case chars of
+        [] ->
+            0
+
+        '%' :: '%' :: rest ->
+            countPlaceholders rest
+
+        '%' :: 's' :: rest ->
+            1 + countPlaceholders rest
+
+        '%' :: 'd' :: rest ->
+            1 + countPlaceholders rest
+
+        '%' :: 'f' :: rest ->
+            1 + countPlaceholders rest
+
+        '%' :: _ :: rest ->
+            countPlaceholders rest
+
+        _ :: rest ->
+            countPlaceholders rest
+
+
+{-| Walks `format` once, consuming one of `args` per `%s`/`%d`/`%f` in the
+order each appears. Only ever called after `stringFormat` has already
+confirmed `args`' length matches `countPlaceholders format` exactly, so
+every `[]` branch below (a placeholder found with no argument left to
+consume) is structurally unreachable — `Debug.todo`, not a fabricated
+`RuntimeError`, the same "assert, don't invent a fake recoverable value"
+convention `Zak.Interpreter`'s own `signalValue` already uses for its
+equally-impossible cases.
+-}
+substituteFormat : List Char -> List Value -> Result RuntimeError String
+substituteFormat chars args =
+    case chars of
+        [] ->
+            Ok ""
+
+        '%' :: '%' :: rest ->
+            substituteFormat rest args |> Result.map (\s -> "%" ++ s)
+
+        '%' :: 's' :: rest ->
+            case args of
+                value :: restArgs ->
+                    substituteFormat rest restArgs |> Result.map (\s -> displayString value ++ s)
+
+                [] ->
+                    Debug.todo "String.format: %s with no argument left -- arg count was already checked"
+
+        '%' :: 'd' :: rest ->
+            case args of
+                (VNumber n) :: restArgs ->
+                    substituteFormat rest restArgs |> Result.map (\s -> String.fromInt (truncate n) ++ s)
+
+                other :: _ ->
+                    Err (TypeError { expected = "Number", got = other })
+
+                [] ->
+                    Debug.todo "String.format: %d with no argument left -- arg count was already checked"
+
+        '%' :: 'f' :: rest ->
+            case args of
+                (VNumber n) :: restArgs ->
+                    substituteFormat rest restArgs |> Result.map (\s -> String.fromFloat n ++ s)
+
+                other :: _ ->
+                    Err (TypeError { expected = "Number", got = other })
+
+                [] ->
+                    Debug.todo "String.format: %f with no argument left -- arg count was already checked"
+
+        '%' :: directive :: _ ->
+            Err (UnknownFormatDirective ("%" ++ String.fromChar directive))
+
+        [ '%' ] ->
+            Err (UnknownFormatDirective "%")
+
+        c :: rest ->
+            substituteFormat rest args |> Result.map (\s -> String.fromChar c ++ s)
 
 
 displayString : Value -> String

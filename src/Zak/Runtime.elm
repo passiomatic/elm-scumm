@@ -81,6 +81,8 @@ type RuntimeError
     | NotAnInteger { index : Float }
     | EmptyArray
     | SuspendedNotAllowed
+    | FormatArgMismatch { expected : Int, got : Int }
+    | UnknownFormatDirective String
 
 
 {-| What a statement/block execution produced, besides an updated `State`:

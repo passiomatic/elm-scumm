@@ -215,8 +215,8 @@ normalizeExpr expression =
         ArrayLiteral items ->
             ArrayLiteral (List.map normalizeExpr items)
 
-        RecordLiteral fields ->
-            RecordLiteral (List.map (\( name, valueExpr ) -> ( name, normalizeExpr valueExpr )) fields)
+        TableLiteral fields ->
+            TableLiteral (List.map (\( name, valueExpr ) -> ( name, normalizeExpr valueExpr )) fields)
 
         FunctionLiteral params body ->
             FunctionLiteral params (normalizeBlock body)
@@ -256,10 +256,10 @@ suite =
                 , ( "[]", Just (ArrayLiteral []) )
                 , ( "[1, 2, 3]", Just (ArrayLiteral [ NumberLiteral 1, NumberLiteral 2, NumberLiteral 3 ]) )
                 , ( "[1, 2, 3,]", Just (ArrayLiteral [ NumberLiteral 1, NumberLiteral 2, NumberLiteral 3 ]) )
-                , ( "{}", Just (RecordLiteral []) )
-                , ( "{ x = 1 }", Just (RecordLiteral [ ( "x", NumberLiteral 1 ) ]) )
-                , ( "{ x = 1, y = 2 }", Just (RecordLiteral [ ( "x", NumberLiteral 1 ), ( "y", NumberLiteral 2 ) ]) )
-                , ( "{ x = 1, y = 2, }", Just (RecordLiteral [ ( "x", NumberLiteral 1 ), ( "y", NumberLiteral 2 ) ]) )
+                , ( "{}", Just (TableLiteral []) )
+                , ( "{ x = 1 }", Just (TableLiteral [ ( "x", NumberLiteral 1 ) ]) )
+                , ( "{ x = 1, y = 2 }", Just (TableLiteral [ ( "x", NumberLiteral 1 ), ( "y", NumberLiteral 2 ) ]) )
+                , ( "{ x = 1, y = 2, }", Just (TableLiteral [ ( "x", NumberLiteral 1 ), ( "y", NumberLiteral 2 ) ]) )
                 , ( "nil", Just (Name "nil") )
                 , ( "true", Just (Name "true") )
                 , ( "foo?", Just (Name "foo?") )
@@ -334,13 +334,13 @@ suite =
                   , Just (testFn [ "a", "b" ] [ Return (Just (Binary Add (Name "a") (Name "b"))) ])
                   )
                 ]
-        , describe "expr: array/record literals, call arguments, and grouping tolerate blank lines and comments inside brackets — a newline is only the significant statement separator outside one" <|
+        , describe "expr: array/table literals, call arguments, and grouping tolerate blank lines and comments inside brackets — a newline is only the significant statement separator outside one" <|
             List.map (testValue normalizeExpr P.parseExpr)
                 [ ( "[\n    1,\n    2,\n]", Just (ArrayLiteral [ NumberLiteral 1, NumberLiteral 2 ]) )
                 , ( "{\n    x = 1,\n    y = 2,\n}"
-                  , Just (RecordLiteral [ ( "x", NumberLiteral 1 ), ( "y", NumberLiteral 2 ) ])
+                  , Just (TableLiteral [ ( "x", NumberLiteral 1 ), ( "y", NumberLiteral 2 ) ])
                   )
-                , ( "{\n}", Just (RecordLiteral []) )
+                , ( "{\n}", Just (TableLiteral []) )
                 , ( "walk_to(\n    Taylor,\n    100,\n    200,\n)"
                   , Just (Call (Name "walk_to") [ Name "Taylor", NumberLiteral 100, NumberLiteral 200 ])
                   )
@@ -361,7 +361,7 @@ suite =
                   , Just
                         (Call (Name "define_actor")
                             [ StringLiteral "Taylor"
-                            , RecordLiteral
+                            , TableLiteral
                                 [ ( "health", NumberLiteral 100 )
                                 , ( "talk_to", testFn [ "self" ] [ Return (Just (FieldAccess (Name "self") "health")) ] )
                                 ]
@@ -390,7 +390,7 @@ suite =
                 -- blank-space tolerance past its own closing bracket — the
                 -- very next line is still an ordinary, separate statement,
                 -- exactly the shape a real Bank.zak-style room/actor
-                -- definition needs (see the "array/record literals..."
+                -- definition needs (see the "array/table literals..."
                 -- describe block above for the expression-level version
                 -- of this same fix)
                 , ( """let a = define_actor("Taylor", {
@@ -398,7 +398,7 @@ suite =
 })
 let b = 2"""
                   , Just
-                        [ Let "a" (Call (Name "define_actor") [ StringLiteral "Taylor", RecordLiteral [ ( "health", NumberLiteral 100 ) ] ])
+                        [ Let "a" (Call (Name "define_actor") [ StringLiteral "Taylor", TableLiteral [ ( "health", NumberLiteral 100 ) ] ])
                         , Let "b" (NumberLiteral 2)
                         ]
                   )

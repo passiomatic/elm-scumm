@@ -42,14 +42,14 @@ suite =
                             runWorld "return define_actor(\"Taylor\", { health = 100 })"
                     in
                     Load.actorId state value |> Expect.equal (Just "Taylor")
-            , test "Nothing for a record with no id field at all -- not every record is an actor definition" <|
+            , test "Nothing for a table with no id field at all -- not every table is an actor definition" <|
                 \_ ->
                     let
                         ( value, state ) =
                             runWorld "return { health = 100 }"
                     in
                     Load.actorId state value |> Expect.equal Nothing
-            , test "Nothing for a value that isn't a record at all" <|
+            , test "Nothing for a value that isn't a table at all" <|
                 \_ ->
                     let
                         ( value, state ) =
@@ -74,7 +74,7 @@ suite =
                     Load.readField state value "mood" |> Expect.equal Nothing
             ]
         , describe "fields" <|
-            [ test "every top-level field on a define_scene-returned record, Bank.zak-style nested objects and all" <|
+            [ test "every top-level field on a define_scene-returned table, Bank.zak-style nested objects and all" <|
                 \_ ->
                     let
                         ( value, state ) =
@@ -90,7 +90,7 @@ suite =
                     Load.fields state value
                         |> Dict.keys
                         |> Expect.equal [ "bank_teller", "id", "music_pool", "wall_clock" ]
-            , test "a nested object-shaped field reads back as its own VRecord, ready for Dict.get by name" <|
+            , test "a nested object-shaped field reads back as its own VTable, ready for Dict.get by name" <|
                 \_ ->
                     let
                         ( value, state ) =
@@ -102,14 +102,14 @@ suite =
                                 """
                     in
                     case Dict.get "wall_clock" (Load.fields state value) of
-                        Just (VRecord id) ->
-                            Load.fields state (VRecord id)
+                        Just (VTable id) ->
+                            Load.fields state (VTable id)
                                 |> Dict.keys
                                 |> Expect.equal [ "verb_lookat" ]
 
                         other ->
-                            Expect.fail ("expected a VRecord, got " ++ Debug.toString other)
-            , test "Dict.empty for a value that isn't a record at all" <|
+                            Expect.fail ("expected a VTable, got " ++ Debug.toString other)
+            , test "Dict.empty for a value that isn't a table at all" <|
                 \_ ->
                     let
                         ( value, state ) =

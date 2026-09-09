@@ -97,7 +97,7 @@ type Expr
     | NumberLiteral Float
     | Name String
     | ArrayLiteral (List Expr)
-    | RecordLiteral (List ( String, Expr ))
+    | TableLiteral (List ( String, Expr ))
     | FunctionLiteral (List String) Block
     | FieldAccess Expr String
     | Index Expr Expr

@@ -13,7 +13,7 @@ that resumes them). Uses
 `initialWorld`/`runIncremental` directly (not the simpler `run`)
 specifically to get at the returned `State` afterward — inspecting
 `state.threads` and, for the "did the resumed code really run" checks,
-reading a Zak record's own field back out of `state.heap` directly, since
+reading a Zak table's own field back out of `state.heap` directly, since
 a script's own return value only captures a snapshot at the moment it
 returns, before any later `tick` has run.
 -}
@@ -40,15 +40,15 @@ runWithState source =
     I.runIncremental env state source
 
 
-{-| Reads a `VRecord`'s own `field` back out of `state.heap` directly —
+{-| Reads a `VTable`'s own `field` back out of `state.heap` directly —
 used to check what a `start_thread`-spawned body actually did *after*
 being resumed by `tick`, since the top-level script's own return value
 only reflects a snapshot taken before any tick ever ran.
 -}
-readRecordField : Zak.Runtime.State -> Value -> String -> Maybe Value
-readRecordField state record field =
-    case record of
-        VRecord id ->
+readTableField : Zak.Runtime.State -> Value -> String -> Maybe Value
+readTableField state table field =
+    case table of
+        VTable id ->
             Dict.get id state.heap |> Maybe.andThen (Dict.get field)
 
         _ ->
@@ -60,7 +60,7 @@ suite =
     describe "Zak.Threading (Threading.start_thread/start_global_thread/yield_*/tick)"
         [ test "start_thread runs its closure synchronously up to its first suspend, without blocking the caller" <|
             \_ ->
-                -- `log.value` records execution order: the spawned thread's
+                -- `log.value` tables execution order: the spawned thread's
                 -- body appends "A" then suspends on `yield_time`; only then
                 -- does the *caller* (the top-level script) get to run its
                 -- own next statement, appending "B" -- confirming
@@ -77,7 +77,7 @@ log.value = log.value ++ "B"
 return log"""
                 of
                     Ok ( result, state ) ->
-                        Expect.equal (Just (VString "AB")) (readRecordField state result "value")
+                        Expect.equal (Just (VString "AB")) (readTableField state result "value")
 
                     Err err ->
                         Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -124,13 +124,13 @@ return log"""
                                 tick 0.5 state0
 
                             stillWaiting =
-                                readRecordField state1 result "value"
+                                readTableField state1 result "value"
 
                             ( state2, _ ) =
                                 tick 0.6 state1
 
                             afterEnoughTime =
-                                readRecordField state2 result "value"
+                                readTableField state2 result "value"
                         in
                         Expect.all
                             [ \_ -> Expect.equal (Just (VString "")) stillWaiting
@@ -155,13 +155,13 @@ return log"""
                     Ok ( result, state0 ) ->
                         let
                             beforeSlowFinishes =
-                                readRecordField state0 result "value"
+                                readTableField state0 result "value"
 
                             ( state1, _ ) =
                                 tick 2.0 state0
 
                             afterSlowFinishes =
-                                readRecordField state1 result "value"
+                                readTableField state1 result "value"
                         in
                         Expect.all
                             [ \_ -> Expect.equal (Just (VString "")) beforeSlowFinishes

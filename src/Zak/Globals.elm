@@ -1,7 +1,7 @@
 module Zak.Globals exposing (natives)
 
 {-| Bare global functions — not grouped into a namespace the way
-`Math`/`Array`/`Record`/`String` are, because none of them belong to any
+`Math`/`Array`/`Table`/`String` are, because none of them belong to any
 particular category. One module for all of them, rather than one tiny
 module per function (`Zak.Print`, `Zak.Type`, ...): namespaced built-ins
 get their own file because each is its own bounded, growing family
@@ -87,11 +87,16 @@ indirectly. A pure function, unlike `print`: no state, no side-effect
 channel needed, just a plain classification. Returns a lowercase string,
 matching Lua's `type`/Squirrel's `type` exactly (both verified against
 their real source, not assumed) — `"nil"`, `"number"`, `"string"`,
-`"bool"`, `"array"`, `"function"`, with one deliberate divergence from
-both: `"record"`, not `"table"`, since that's what Zak itself calls this
-type (see `design/Zak Language Implementation.md`'s "Records" — Zak explicitly
-chose not to follow Lua/Squirrel's naming here all the way back at the
-start of this design). Lowercase throughout, even though Zak's own
+`"bool"`, `"array"`, `"function"`, `"table"`. `"table"` is a deliberate
+*re*-alignment with Lua/Squirrel's own naming, not the original choice:
+this type used to be called `"record"` specifically to read as Zak's own
+concept rather than borrowed table terminology, but that backfired in the
+other direction — a `record` reads as an invitation to expect Elm-record
+semantics (fixed fields, no `Table.set` mutation, no `member?` probing)
+that this type deliberately doesn't have, so `table` — genuinely
+unfamiliar to nobody, and carrying no such false promise — wins instead
+(see `design/Zak Language Implementation.md`'s "Tables"). Lowercase
+throughout, even though Zak's own
 `TypeError` messages capitalize these same names ("expected Array, got
 Number") — a deliberate difference in register, not an inconsistency:
 `TypeError` reads like a sentence fragment, `type(value)` returns a token
@@ -126,8 +131,8 @@ typeName value =
         VArray _ ->
             "array"
 
-        VRecord _ ->
-            "record"
+        VTable _ ->
+            "table"
 
         VFunction _ _ _ ->
             "function"

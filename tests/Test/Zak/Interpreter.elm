@@ -166,7 +166,7 @@ suite =
                 , ( "false or undefined_name", Nothing )
                 , ( "1 and true", Nothing )
                 ]
-        , describe "runExpr: records" <|
+        , describe "runExpr: tables" <|
             List.map (testValue (I.runExpr noNatives))
                 [ ( "{ x = 1 }.x", Just (VNumber 1) )
                 , ( "{ x = 1, y = 2 }.y", Just (VNumber 2) )
@@ -207,7 +207,7 @@ suite =
                 -- calling a non-function
                 , ( "(1)(2)", Nothing )
                 ]
-        , describe "run: records mutate in place" <|
+        , describe "run: tables mutate in place" <|
             List.map (testValue (run noNatives))
                 [ ( """let r = { health = 100 }
 r.health = r.health - 1
@@ -260,7 +260,7 @@ return a[0].y"""
 
                 -- no auto-vivification of *intermediate* steps, though:
                 -- every step but the last must already exist and already
-                -- be a record — only the chain's last step can be created
+                -- be a table — only the chain's last step can be created
                 , ( """let r = { a = 1 }
 r.a.b = 2"""
                   , Nothing
@@ -541,7 +541,7 @@ return Array.length(seen)"""
                             I.runIncremental env state2 "let x = 2"
                                 |> Result.mapError dropRuntimePosition
                                 |> Expect.equal (Err (RuntimeError (AlreadyDefined "x")))
-            , test "mutation from one script is visible to a later one, same as records already being references" <|
+            , test "mutation from one script is visible to a later one, same as tables already being references" <|
                 \_ ->
                     let
                         ( env, state1 ) =
@@ -560,7 +560,7 @@ return Array.length(seen)"""
                                     I.runIncremental env state3 "return r.count"
                                         |> Result.map Tuple.first
                                         |> Expect.equal (Ok (VNumber 1))
-            , test "Array/Record are still seeded, same as run/runExpr" <|
+            , test "Array/Table are still seeded, same as run/runExpr" <|
                 \_ ->
                     let
                         ( env, state1 ) =
@@ -651,7 +651,7 @@ return counter_a()"""
                     in
                     run natives "return double(21)"
                         |> Expect.equal (Ok (VNumber 42))
-            , test "a native namespace is seeded as a real record, callable via Namespace.fn(...)" <|
+            , test "a native namespace is seeded as a real table, callable via Namespace.fn(...)" <|
                 \_ ->
                     let
                         natives =
@@ -681,7 +681,7 @@ return counter_a()"""
                     in
                     run natives "return triple(7)"
                         |> Expect.equal (Ok (VNumber 21))
-            , test "a NativeZakExpr can live inside a namespace alongside plain natives, built as one record" <|
+            , test "a NativeZakExpr can live inside a namespace alongside plain natives, built as one table" <|
                 \_ ->
                     let
                         natives =
@@ -711,20 +711,20 @@ return counter_a()"""
                     in
                     run natives "return true"
                         |> Expect.equal (Ok (VBool True))
-            , test "Array/Record are seeded by Interpreter.run itself, even with zero natives passed in" <|
+            , test "Array/Table are seeded by Interpreter.run itself, even with zero natives passed in" <|
                 \_ ->
-                    run noNatives "return Array.length([1, 2, 3]) + Record.get(\"x\", { x = 1 })"
+                    run noNatives "return Array.length([1, 2, 3]) + Table.get(\"x\", { x = 1 })"
                         |> Expect.equal (Ok (VNumber 4))
-            , test "a caller cannot override the built-in Array/Record — builtinNatives always wins, same protection true/false/nil get" <|
+            , test "a caller cannot override the built-in Array/Table — builtinNatives always wins, same protection true/false/nil get" <|
                 \_ ->
                     let
                         natives =
                             Dict.fromList
                                 [ ( "Array", NativeFunction (\state _ -> Ok ( VNumber 999, state )) )
-                                , ( "Record", NativeFunction (\state _ -> Ok ( VNumber 999, state )) )
+                                , ( "Table", NativeFunction (\state _ -> Ok ( VNumber 999, state )) )
                                 ]
                     in
-                    run natives "return Array.length([1, 2, 3]) + Record.get(\"x\", { x = 1 })"
+                    run natives "return Array.length([1, 2, 3]) + Table.get(\"x\", { x = 1 })"
                         |> Expect.equal (Ok (VNumber 4))
             , test "Math/String/print/type are also seeded by Interpreter.run itself, even with zero natives passed in — full coverage of each lives in Test.Zak.Math/Test.Zak.String/Test.Zak.Globals" <|
                 \_ ->
@@ -751,7 +751,7 @@ return counter_a()"""
                         , \_ -> I.runExpr noNatives "print(\"hi\")" |> Expect.equal (Err (RuntimeError (UndefinedName "print")))
                         , \_ -> I.runExpr noNatives "type(1)" |> Expect.equal (Err (RuntimeError (UndefinedName "type")))
 
-                        -- but Array/Record still are, since those are unconditional everywhere
+                        -- but Array/Table still are, since those are unconditional everywhere
                         , \_ -> I.runExpr noNatives "Array.length([1])" |> Expect.equal (Ok (VNumber 1))
                         ]
                         ()
@@ -801,15 +801,15 @@ return counter_a()"""
             , test "for over a non-array" <|
                 \_ ->
                     -- id 7, not 1: run's five seeded NativeNamespaces
-                    -- (Array, Math, Record, String, Threading — print/type
+                    -- (Array, Math, Table, String, Threading — print/type
                     -- are plain functions, no cell) each get a heap cell
                     -- during initialStateFull (ids 1-5, alphabetical
                     -- Dict.foldl order), before this script's own `for`
                     -- ever runs — id 0 is globals, id 6 is the top-level
-                    -- block's own frame, so `{ a = 1 }`'s record cell lands
+                    -- block's own frame, so `{ a = 1 }`'s table cell lands
                     -- on 7
                     run noNatives "for x in { a = 1 }:\nend"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VRecord 7 })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VTable 7 })))
             , test "reading a field that doesn't exist" <|
                 \_ ->
                     I.runExpr noNatives "{ x = 1 }.y"
@@ -817,11 +817,11 @@ return counter_a()"""
             , test "no auto-vivification of an intermediate step in a field chain" <|
                 \_ ->
                     run noNatives "let r = { a = 1 }\nr.a.b = 2"
-                        |> Expect.equal (Err (RuntimeError (NotARecord (VNumber 1) "b")))
-            , test "field access on a non-record" <|
+                        |> Expect.equal (Err (RuntimeError (NotATable (VNumber 1) "b")))
+            , test "field access on a non-table" <|
                 \_ ->
                     I.runExpr noNatives "(1).x"
-                        |> Expect.equal (Err (RuntimeError (NotARecord (VNumber 1) "x")))
+                        |> Expect.equal (Err (RuntimeError (NotATable (VNumber 1) "x")))
             , test "index out of bounds, reading" <|
                 \_ ->
                     I.runExpr noNatives "[1, 2, 3][3]"
@@ -849,14 +849,14 @@ return counter_a()"""
             , test "[index] assignment on a non-array" <|
                 \_ ->
                     -- id 7, not 1: run's five seeded NativeNamespaces
-                    -- (Array, Math, Record, String, Threading — print/type
+                    -- (Array, Math, Table, String, Threading — print/type
                     -- are plain functions, no cell) each get a heap cell
                     -- during initialStateFull (ids 1-5, alphabetical
                     -- Dict.foldl order), before this script's own `let r`
                     -- ever runs — id 0 is globals, id 6 is the top-level
-                    -- block's own frame, so r's record cell lands on 7
+                    -- block's own frame, so r's table cell lands on 7
                     run noNatives "let r = { x = 1 }\nr[0] = 99"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VRecord 7 })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VTable 7 })))
             , test "calling a non-function" <|
                 \_ ->
                     I.runExpr noNatives "(1)(2)"

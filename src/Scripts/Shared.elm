@@ -23,7 +23,7 @@ doorClosed =
 {-| **Broken by the removal of `Actor.tags`/`links`/`stats`** — this used to
 track a door's open/closed state via an "open" tag, and its room-to-room
 destination via an "exitTo" link, neither of which has a replacement yet
-(per the "everything game-specific lives in Zak records" direction). Every
+(per the "everything game-specific lives in Zak tables" direction). Every
 handler below reports that gap via `ScriptError` instead of silently
 guessing at new behavior.
 -}

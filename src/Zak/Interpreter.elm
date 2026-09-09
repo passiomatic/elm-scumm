@@ -14,11 +14,11 @@ Implementation.md`'s own scope boundary, and `design/Zak Built-in
 Functions.md`, there are two tiers of unconditional built-ins, for two
 different reasons:
 
-`Array`/`Record` are unconditional in *every* entry point below, including
+`Array`/`Table` are unconditional in *every* entry point below, including
 `runExpr` — a real technical necessity, not a preference: `.field`/`.field
 = value`/`[index]`/`[index] = value` need to share their actual
-implementation with `Record.get`/`Record.set`/`Array.get`/`Array.set` (see
-`getRecordField`/`setRecordField`/`getArrayIndex`/`setArrayIndex` below),
+implementation with `Table.get`/`Table.set`/`Array.get`/`Array.set` (see
+`getTableField`/`setTableField`/`getArrayIndex`/`setArrayIndex` below),
 and that sharing only works if both live in the same module as this
 evaluator — see `builtinNatives` below.
 
@@ -27,12 +27,12 @@ evaluator — see `builtinNatives` below.
 unconditional only in `run`/`initialWorld`/`runIncremental`, deliberately
 *not* in `runExpr` — see `stdlibNatives` below for why, and why this split
 is a design choice about what a "real program" should be able to assume
-rather than a technical constraint the way `Array`/`Record`'s is.
+rather than a technical constraint the way `Array`/`Table`'s is.
 
 Anything beyond those two tiers (any game-specific native like a
 hypothetical `walk_to`/`say_line`) is supplied by the caller as native
 functions passed into `run`, grouped under `NativeValue` so a whole group
-of related natives can be seeded as one namespace record (`Math.cos(1)`)
+of related natives can be seeded as one namespace table (`Math.cos(1)`)
 instead of flooding the global scope with every individual name.
 -}
 
@@ -129,7 +129,7 @@ run natives source =
 {-| Parse and evaluate a single expression — a lighter-weight entry point
 than `run`, useful whenever a whole program isn't needed (e.g. testing
 arithmetic, comparisons, or a call in isolation). Deliberately bare:
-`Array`/`Record` are still seeded (see `initialState`), but `Math`/
+`Array`/`Table` are still seeded (see `initialState`), but `Math`/
 `String`/`print`/`type` are not — a single already-scoped expression
 doesn't need the same "real program" guarantee `run`/`initialWorld` do,
 and a caller that wants them here can still pass them in explicitly via
@@ -231,13 +231,13 @@ globalEnv =
 
 
 {-| Seeds the global frame with `builtinNatives` merged with `natives`
-(resolving each `NativeNamespace` into a real heap-allocated `VRecord`, and
+(resolving each `NativeNamespace` into a real heap-allocated `VTable`, and
 each `NativeZakExpr` by parsing and evaluating it, along the way), plus
 `true`/`false`/`nil`. `natives` is whatever the embedding game chooses to
 wire up — merged in *after* `builtinNatives` so a caller can never shadow
-`Array`/`Record` this way (`Dict.union` prefers its first argument's
+`Array`/`Table` this way (`Dict.union` prefers its first argument's
 keys), the same protection `true`/`false`/`nil` already get below. A
-*script* can still shadow `Array`/`Record` locally with its own `let`,
+*script* can still shadow `Array`/`Table` locally with its own `let`,
 same as any other global — this only stops a native-Elm-code caller from
 redefining what they mean for every script it runs.
 
@@ -252,13 +252,13 @@ initialState natives =
 
 {-| Same as `initialState`, but also seeds `stdlibNatives`
 (`Math`/`String`/`print`/`type`) — everything `design/Zak Built-in
-Functions.md` documents, not just `Array`/`Record`. Used by `run` and
+Functions.md` documents, not just `Array`/`Table`. Used by `run` and
 `initialWorld` (and, through it, `runIncremental` — see that pair's own
 docs), which are meant to run a complete, real program rather than a
 single already-scoped expression. Precedence is `builtinNatives` over
 `stdlibNatives` over caller `natives`, same "nothing a caller passes in
 can shadow the guaranteed built-ins" rule `initialState` already
-enforces for `Array`/`Record`, just extended one tier further.
+enforces for `Array`/`Table`, just extended one tier further.
 -}
 initialStateFull : Dict String NativeValue -> State
 initialStateFull natives =
@@ -281,7 +281,7 @@ seedState natives =
 
 
 {-| `Math`/`String`/the bare globals (`print`/`type`) — everything
-`design/Zak Built-in Functions.md` documents beyond `Array`/`Record`.
+`design/Zak Built-in Functions.md` documents beyond `Array`/`Table`.
 Unlike `builtinNatives` below, nothing about these needs to share
 implementation with any dedicated syntax, so there's no *technical*
 reason they couldn't live in a caller-supplied `natives` dict instead —
@@ -298,12 +298,12 @@ stdlibNatives =
         |> Dict.union threadingNatives
 
 
-{-| One `Threading` namespace record holding all four threading
+{-| One `Threading` namespace table holding all four threading
 primitives: `yield_time`/`yield_while_running` (`Zak.Threading`,
 neither of which needs to call back into this module) plus `start_thread`/
 `start_global_thread` (defined directly below, since spawning a thread
 means running its closure argument via `callFunction`/`execBlock` —
-exactly the kind of sharing that keeps `Array`/`Record`'s own natives
+exactly the kind of sharing that keeps `Array`/`Table`'s own natives
 living in this module too, per this module's own top-of-file doc; putting
 these two in `Zak.Threading` instead would need `Zak.Threading` to import
 `Zak.Interpreter`, and `Zak.Interpreter` already imports `Zak.Threading`
@@ -317,7 +317,7 @@ module entirely.
 Merged into `stdlibNatives` since this is exactly as unconditional (in
 `run`/`initialWorld`/`runIncremental`, not `runExpr`) as `Math`/`String`/
 `print`/`type` already are, for the same reason: nothing about scripting
-threads is a technical necessity the way `Array`/`Record`'s sharing is,
+threads is a technical necessity the way `Array`/`Table`'s sharing is,
 it's a "what a real program should be able to assume" design choice.
 -}
 threadingNatives : Dict String NativeValue
@@ -474,13 +474,13 @@ checkWaitCondition dt elapsed waitCondition state =
                 ReadyToResume
 
 
-{-| `Array`/`Record`, always present in *every* entry point — including
+{-| `Array`/`Table`, always present in *every* entry point — including
 `runExpr` — regardless of what `natives` supplies. Unlike `stdlibNatives`
 above, this one's unconditional-everywhere status is a real technical
 necessity, not a design choice: see this module's own top-of-file doc for
 why.
 
-Per `design/Zak Built-in Functions.md`'s "Array"/"Record" sections:
+Per `design/Zak Built-in Functions.md`'s "Array"/"Table" sections:
 `Array` is a small, evidence-backed set sourced from Elm's own real
 `Array` module (not Squirrel's larger, duplicate-name-heavy one, and not
 Elm's `List`) — `length`, `empty?`, `get`, `get_default`, `set`, `push`,
@@ -491,7 +491,7 @@ reserved words" in the language reference for the full rule and its Ruby
 precedent). `Array.remove`/`remove_value` was considered and deliberately
 deferred: real precedent disagrees on whether it should remove one
 matching value (Squirrel/Dinky's `arrayfindremove`) or every matching
-value (Ruby's `delete`). `Record` covers what dot syntax structurally
+value (Ruby's `delete`). `Table` covers what dot syntax structurally
 can't (a field name that's a runtime value rather than a literal
 identifier, `get`/`set`) plus a way to test/soften the hard error a
 missing field raises (`member?`/`get_default`) — kept in lockstep with
@@ -520,13 +520,13 @@ builtinNatives =
                     ]
                 )
           )
-        , ( "Record"
+        , ( "Table"
           , NativeNamespace
                 (Dict.fromList
-                    [ ( "get", NativeFunction recordGet )
-                    , ( "get_default", NativeFunction recordGetDefault )
-                    , ( "set", NativeFunction recordSet )
-                    , ( "member?", NativeFunction recordMember )
+                    [ ( "get", NativeFunction tableGet )
+                    , ( "get_default", NativeFunction tableGetDefault )
+                    , ( "set", NativeFunction tableSet )
+                    , ( "member?", NativeFunction tableMember )
                     ]
                 )
           )
@@ -568,7 +568,7 @@ resolveNative state native =
                 ( id, state2 ) =
                     allocCell state1
             in
-            ( VRecord id, { state2 | heap = Dict.insert id resolvedFields state2.heap } )
+            ( VTable id, { state2 | heap = Dict.insert id resolvedFields state2.heap } )
 
         NativeZakExpr source ->
             -- `source` is a fixed, hardcoded constant, not user input — if
@@ -884,8 +884,8 @@ execForLoop env state loopVar id body index =
 or `matrix[0][1] = 99` (`IndexSegment` steps), freely mixed (`Taylor.items[0]
 = key`): with no path, this is a bare-name reassignment; with one, every step
 but the last must already resolve to the right kind of value to take the
-*next* step on (a record for a `.field` step, an array for a `[index]` step
-— no auto-vivification of these intermediate steps, see "Records" in the
+*next* step on (a table for a `.field` step, an array for a `[index]` step
+— no auto-vivification of these intermediate steps, see "Tables" in the
 reference manual). The *last* step is different for a `.field` step
 specifically: it creates the field if it doesn't already exist, the same
 targeted-edit-mutates rule `Array.set`/`Array.push` already follow, rather
@@ -909,10 +909,10 @@ setPath : Env -> State -> Value -> List PathSegment -> Value -> Result RuntimeEr
 setPath env state target segments value =
     case segments of
         [ FieldSegment field ] ->
-            setRecordField state target field value
+            setTableField state target field value
 
         FieldSegment field :: rest ->
-            getRecordField state target field
+            getTableField state target field
                 |> Result.andThen (\innerValue -> setPath env state innerValue rest value)
 
         [ IndexSegment indexExpr ] ->
@@ -933,7 +933,7 @@ setPath env state target segments value =
             -- segment list (an empty one is a bare-name assignment,
             -- handled directly by execAssign without involving this
             -- function at all).
-            Err (TypeError { expected = "Array or Record", got = target })
+            Err (TypeError { expected = "Array or Table", got = target })
 
 
 {-| Converts a Zak `Number` to the `Int` an array index needs — but only if
@@ -1020,35 +1020,35 @@ setArrayIndex state target indexValue value =
 
 
 {-| Shared by the `.field`/assignment-target step above, the `FieldAccess`
-expression case below, *and* the `Record.get`/`Record.set` natives further
+expression case below, *and* the `Table.get`/`Table.set` natives further
 down — same relationship `getArrayIndex`/`setArrayIndex` have with
 `Array.get`/`Array.set`: not just the same error, the literal same
 function.
 -}
-getRecordField : State -> Value -> String -> Result RuntimeError Value
-getRecordField state target field =
+getTableField : State -> Value -> String -> Result RuntimeError Value
+getTableField state target field =
     case target of
-        VRecord id ->
+        VTable id ->
             Dict.get id state.heap
                 |> Maybe.andThen (Dict.get field)
                 |> Result.fromMaybe (UndefinedField field)
 
         _ ->
-            Err (NotARecord target field)
+            Err (NotATable target field)
 
 
-setRecordField : State -> Value -> String -> Value -> Result RuntimeError State
-setRecordField state target field value =
+setTableField : State -> Value -> String -> Value -> Result RuntimeError State
+setTableField state target field value =
     case target of
-        VRecord id ->
+        VTable id ->
             let
-                recordFields =
+                tableFields =
                     Dict.get id state.heap |> Maybe.withDefault Dict.empty
             in
-            Ok { state | heap = Dict.insert id (Dict.insert field value recordFields) state.heap }
+            Ok { state | heap = Dict.insert id (Dict.insert field value tableFields) state.heap }
 
         _ ->
-            Err (NotARecord target field)
+            Err (NotATable target field)
 
 
 
@@ -1080,7 +1080,7 @@ evalExpr env state expression =
                         ( VArray id, state2 )
                     )
 
-        RecordLiteral fields ->
+        TableLiteral fields ->
             evalFieldExprs env state fields
                 |> Result.map
                     (\( fieldValues, state1 ) ->
@@ -1088,7 +1088,7 @@ evalExpr env state expression =
                             ( id, state2 ) =
                                 allocCell state1
                         in
-                        ( VRecord id, { state2 | heap = Dict.insert id (Dict.fromList fieldValues) state2.heap } )
+                        ( VTable id, { state2 | heap = Dict.insert id (Dict.fromList fieldValues) state2.heap } )
                     )
 
         FunctionLiteral params body ->
@@ -1098,7 +1098,7 @@ evalExpr env state expression =
             evalExpr env state targetExpr
                 |> Result.andThen
                     (\( targetValue, state1 ) ->
-                        getRecordField state1 targetValue field
+                        getTableField state1 targetValue field
                             |> Result.map (\value -> ( value, state1 ))
                     )
 
@@ -1434,12 +1434,12 @@ boolOp f left right =
 
 {-| A hand-written equality, rather than Elm's own `==`, because a `Value`
 can hold a raw Elm function (`VNative`) — comparing one of those with `==`
-crashes at runtime. `VRecord` and `VArray` both compare by heap id
+crashes at runtime. `VTable` and `VArray` both compare by heap id
 (reference identity, matching how a mutable-in-place value is meant to
 behave: "are these the same object", not "do they currently hold equal
 contents") — two separately-built arrays with identical elements are *not*
 `==` to one another, only an array compared against itself (reached
-through two different names, say) is, the same rule records already
+through two different names, say) is, the same rule tables already
 follow. Two function values (`VFunction`/`VNative`) are never considered
 equal to one another, even to themselves — Zak doesn't give functions an
 identity to compare, the same limitation JS/Lua have for
@@ -1463,7 +1463,7 @@ valuesEqual a b =
         ( VArray x, VArray y ) ->
             x == y
 
-        ( VRecord x, VRecord y ) ->
+        ( VTable x, VTable y ) ->
             x == y
 
         _ ->
@@ -1480,7 +1480,7 @@ allocCell state =
 
 
 {-| Like `allocCell`, but for a new `VArray` cell in `arrayHeap` — takes
-its initial contents directly, since (unlike a frame or a fresh record)
+its initial contents directly, since (unlike a frame or a fresh table)
 an array is never allocated empty-then-filled-in.
 -}
 allocArrayCell : State -> Array Value -> ( Int, State )
@@ -1603,10 +1603,10 @@ arrayGet state args =
 returns `default` instead of raising `IndexOutOfBounds` when `index` is
 out of range. Only the bounds check is softened: a non-integer `index`
 (`wholeNumberIndex`) or a non-`Array` `array` is still a hard error, the
-same split `Record.get_default` draws between a missing *field* (softened)
+same split `Table.get_default` draws between a missing *field* (softened)
 and a wrong-typed target (still an error). The `Array` counterpart to
-`Record.get_default`, kept symmetric per `design/Zak Built-in
-Functions.md`'s own Array/Record parity rule.
+`Table.get_default`, kept symmetric per `design/Zak Built-in
+Functions.md`'s own Array/Table parity rule.
 -}
 arrayGetDefault : State -> List Value -> Result RuntimeError ( Value, State )
 arrayGetDefault state args =
@@ -1724,7 +1724,7 @@ arrayMember state args =
 {-| `Array.map(fn, array)` — a whole-collection derivation: never mutates
 `array`, always allocates and returns a new one, same length. Calls `fn`
 once per element, threading `State` through since `fn` may itself touch
-the heap (e.g. it could allocate more arrays/records of its own).
+the heap (e.g. it could allocate more arrays/tables of its own).
 -}
 arrayMap : State -> List Value -> Result RuntimeError ( Value, State )
 arrayMap state args =
@@ -1942,20 +1942,20 @@ arrayRange state args =
 
 -- RECORD NATIVES
 --
--- Backs the "Record" entry in builtinNatives above. get/set delegate to
--- getRecordField/setRecordField (shared with .field/.field = value) —
+-- Backs the "Table" entry in builtinNatives above. get/set delegate to
+-- getTableField/setTableField (shared with .field/.field = value) —
 -- these exist purely to cover a computed field name, which dot syntax
 -- can't express at all.
 
 
-{-| `Record.get(name, record)` — a callable spelling of `record.name`,
-delegating to the same `getRecordField` that backs it.
+{-| `Table.get(name, table)` — a callable spelling of `table.name`,
+delegating to the same `getTableField` that backs it.
 -}
-recordGet : State -> List Value -> Result RuntimeError ( Value, State )
-recordGet state args =
+tableGet : State -> List Value -> Result RuntimeError ( Value, State )
+tableGet state args =
     case args of
-        [ VString name, recordValue ] ->
-            getRecordField state recordValue name
+        [ VString name, tableValue ] ->
+            getTableField state tableValue name
                 |> Result.map (\value -> ( value, state ))
 
         [ other, _ ] ->
@@ -1965,16 +1965,16 @@ recordGet state args =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| `Record.set(name, value, record)` — a callable spelling of
-`record.name = value`, delegating to the same `setRecordField` that backs
+{-| `Table.set(name, value, table)` — a callable spelling of
+`table.name = value`, delegating to the same `setTableField` that backs
 it (which creates `name` if it doesn't already exist).
 -}
-recordSet : State -> List Value -> Result RuntimeError ( Value, State )
-recordSet state args =
+tableSet : State -> List Value -> Result RuntimeError ( Value, State )
+tableSet state args =
     case args of
-        [ VString name, value, recordValue ] ->
-            setRecordField state recordValue name value
-                |> Result.map (\state1 -> ( recordValue, state1 ))
+        [ VString name, value, tableValue ] ->
+            setTableField state tableValue name value
+                |> Result.map (\state1 -> ( tableValue, state1 ))
 
         [ other, _, _ ] ->
             Err (TypeError { expected = "String", got = other })
@@ -1983,19 +1983,19 @@ recordSet state args =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-{-| `Record.get_default(name, default, record)` — like `Record.get`, but
+{-| `Table.get_default(name, default, table)` — like `Table.get`, but
 returns `default` instead of raising `UndefinedField` when `name` isn't
-present on `record`. The callable equivalent of Squirrel's `?.`/`??`
+present on `table`. The callable equivalent of Squirrel's `?.`/`??`
 combined (see "No null-safe/optional field access" in `design/Zak
 Language Implementation.md`), reached via a built-in function rather than
 new operator syntax, per Zak's own design goal of preferring the former.
-Still raises `NotARecord` if `record` isn't a `VRecord` at all — only a
+Still raises `NotATable` if `table` isn't a `VTable` at all — only a
 missing *field* gets the default, not a wrong-typed target.
 -}
-recordGetDefault : State -> List Value -> Result RuntimeError ( Value, State )
-recordGetDefault state args =
+tableGetDefault : State -> List Value -> Result RuntimeError ( Value, State )
+tableGetDefault state args =
     case args of
-        [ VString name, default, VRecord id ] ->
+        [ VString name, default, VTable id ] ->
             let
                 value =
                     Dict.get id state.heap
@@ -2005,7 +2005,7 @@ recordGetDefault state args =
             Ok ( value, state )
 
         [ VString name, _, other ] ->
-            Err (NotARecord other name)
+            Err (NotATable other name)
 
         [ other, _, _ ] ->
             Err (TypeError { expected = "String", got = other })
@@ -2014,19 +2014,19 @@ recordGetDefault state args =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-{-| `Record.member?(name, record)` — true if `record` has a field named
-`name`, without ever raising `UndefinedField` the way `.name`/`Record.get`
+{-| `Table.member?(name, table)` — true if `table` has a field named
+`name`, without ever raising `UndefinedField` the way `.name`/`Table.get`
 would for a missing one. The only way a script can test for a field's
 presence at all, since Zak has no exception handling to probe for that
-error indirectly. Reuses `member?` across `Array`/`Record` deliberately —
+error indirectly. Reuses `member?` across `Array`/`Table` deliberately —
 it checks a different thing on each side (element *contents* for
 `Array.member?`, field *name* existence here), the same way Python's own
 `in` checks values on a list but keys on a dict.
 -}
-recordMember : State -> List Value -> Result RuntimeError ( Value, State )
-recordMember state args =
+tableMember : State -> List Value -> Result RuntimeError ( Value, State )
+tableMember state args =
     case args of
-        [ VString name, VRecord id ] ->
+        [ VString name, VTable id ] ->
             let
                 hasField =
                     Dict.get id state.heap
@@ -2036,7 +2036,7 @@ recordMember state args =
             Ok ( VBool hasField, state )
 
         [ VString name, other ] ->
-            Err (NotARecord other name)
+            Err (NotATable other name)
 
         [ other, _ ] ->
             Err (TypeError { expected = "String", got = other })

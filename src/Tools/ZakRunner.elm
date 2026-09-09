@@ -338,7 +338,7 @@ examples =
     [ ( "Hello, world!", helloWorldExample )
     , ( "Fibonacci", fibonacciExample )
     , ( "Double an array", doubleArrayExample )
-    , ( "Actor record", actorRecordExample )
+    , ( "Actor table", actorTableExample )
     , ( "Background thread", threadingExample )
     , ( "String.format", stringFormatExample )
     , ( "Logging", loggingExample )
@@ -376,9 +376,9 @@ let numbers = [1, 2, 3, 4, 5]
 return Array.map(double, numbers)"""
 
 
-actorRecordExample : String
-actorRecordExample =
-    """# A game actor record, created then updated
+actorTableExample : String
+actorTableExample =
+    """# A game actor table, created then updated
 let actor = {
     name = "Taylor",
     health = 100,
@@ -441,7 +441,7 @@ return "check the browser console"
 
 
 {-| Recursively renders `value`'s actual contents using `state`'s heap.
-`VArray`/`VRecord` are just opaque heap ids on their own (see `Value`'s own
+`VArray`/`VTable` are just opaque heap ids on their own (see `Value`'s own
 doc in `Zak.Runtime`) — `Debug.toString` alone would only ever show
 `VArray 7`, never `[2, 4, 6, 8, 10]`. Rendering them meaningfully needs the
 `State` they were produced against, which is why `ClickedRun` below reaches
@@ -450,11 +450,11 @@ is built from) instead of the simpler `run`, which discards `State` once
 it's done with it.
 
 Cycle-guarded via `seen` — the ids currently being rendered on the path
-from the root, not "ever seen anywhere" (so `[a, a]`, the same record
+from the root, not "ever seen anywhere" (so `[a, a]`, the same table
 twice but not circular, still renders both) — because a genuinely
 self-referential array (`Array.push(a, a)`) is completely legal Zak, and
 this tool lets you type anything. `Zak.String`'s own `String.from` sidesteps
-this by not recursing into `Array`/`Record` at all; this tool can afford to
+this by not recursing into `Array`/`Table` at all; this tool can afford to
 recurse, since it's for interactive exploration, not a shipped game.
 -}
 renderValue : State -> Set Int -> Value -> String
@@ -487,7 +487,7 @@ renderValue state seen value =
                     |> String.join ", "
                     |> (\inner -> "[" ++ inner ++ "]")
 
-        VRecord id ->
+        VTable id ->
             if Set.member id seen then
                 "<cycle>"
 

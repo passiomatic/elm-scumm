@@ -1,6 +1,6 @@
 module Zak.Math exposing (natives)
 
-{-| Math functions under one `Math` namespace record (`Math.cos(1)`,
+{-| Math functions under one `Math` namespace table (`Math.cos(1)`,
 `Math.abs(-1)`, ...) rather than flooding the global scope with each name.
 Most of these (trigonometry) genuinely need native code — there's no way
 to compute a sine or cosine from Zak's own operators — so they're plain
@@ -12,7 +12,7 @@ it just happens to sit inside a namespace instead of the global scope.
 
 Building `abs` this way, as part of the same `Math` `NativeNamespace` as
 the native trig functions, is also what avoids ever needing to add an
-`abs` field to an already-built `Math` record after the fact (which the
+`abs` field to an already-built `Math` table after the fact (which the
 language disallows) — the whole namespace, native and Zak-defined members
 alike, is built in one atomic step.
 

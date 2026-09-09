@@ -48,8 +48,8 @@ suite =
                 \_ -> runExpr "String.from(nil)" |> Expect.equal (Ok (VString "nil"))
             , test "an array gets a fixed placeholder, not a recursive rendering" <|
                 \_ -> runExpr "String.from([1, 2, 3])" |> Expect.equal (Ok (VString "<array>"))
-            , test "a record gets a fixed placeholder" <|
-                \_ -> runExpr "String.from({ x = 1 })" |> Expect.equal (Ok (VString "<record>"))
+            , test "a table gets a fixed placeholder" <|
+                \_ -> runExpr "String.from({ x = 1 })" |> Expect.equal (Ok (VString "<table>"))
             , test "a function gets a fixed placeholder" <|
                 \_ -> runExpr "String.from(function(): end)" |> Expect.equal (Ok (VString "<function>"))
             , test "wrong argument count" <|
@@ -107,7 +107,7 @@ suite =
                     runExpr "String.reverse(\"a\", \"b\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
             ]
-        , describe "replace (needle, replacement, string — operands first, subject last, matching Array.get_default/Record.get_default)" <|
+        , describe "replace (needle, replacement, string — operands first, subject last, matching Array.get_default/Table.get_default)" <|
             [ test "replaces every occurrence, not just the first" <|
                 \_ -> runExpr "String.replace(\"a\", \"o\", \"banana\")" |> Expect.equal (Ok (VString "bonono"))
             , test "no occurrence at all leaves the string unchanged" <|

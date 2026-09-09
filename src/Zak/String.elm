@@ -1,6 +1,6 @@
 module Zak.String exposing (natives)
 
-{-| String-related functions under one `String` namespace record
+{-| String-related functions under one `String` namespace table
 (`String.from(value)`, `String.length(string)`, ...), following the exact
 same shape as `Zak.Math`. `from` was this namespace's seed; `length`,
 `empty?`, `reverse`, `replace`, and `append` are its first real
@@ -14,11 +14,11 @@ surface.
 Every function in this namespace is pure, with no exception and no `!`
 twin for any of them — not a per-function naming choice, but because a
 `VString` wraps a plain Elm `String` directly, with no heap id and so no
-identity to mutate in the first place (unlike `VArray`/`VRecord`, which
+identity to mutate in the first place (unlike `VArray`/`VTable`, which
 are heap cells precisely so they *can* be mutated in place and shared —
 see `Zak.Runtime`'s own `Value` doc). "A targeted edit mutates, a
 whole-collection derivation doesn't" (see "Arrays" in the language
-reference) is a real choice for `Array`/`Record`; for `String` there's no
+reference) is a real choice for `Array`/`Table`; for `String` there's no
 mutating option to choose between, so the question never arises.
 
 `String.from(value)` exists because `++` (string concatenation) is
@@ -33,7 +33,7 @@ channel at all — converting a `Value` to a `String` is pure, so it's
 implemented as a plain, permanent, hand-written formatter, safe under
 `elm make --optimize`.
 
-Deliberately *not* recursive for `Array`/`Record`: a Zak array or record
+Deliberately *not* recursive for `Array`/`Table`: a Zak array or table
 can hold a reference to itself (`Array.push(a, a)`), so field-by-field
 printing risks looping forever on a cycle. Solving that safely is a real,
 separate problem — for now these get a fixed placeholder rather than
@@ -145,7 +145,7 @@ stringReverse state args =
 
 {-| `String.replace(needle, replacement, string)` — argument order
 matches `Array.get_default(index, default, array)`/
-`Record.get_default(name, default, record)`: operands first, the value
+`Table.get_default(name, default, table)`: operands first, the value
 being operated on last. Elm's own `String.replace before after string`
 already puts its subject last, so this needed no reordering, just a
 rename (`needle`/`replacement` read clearer than `before`/`after` for
@@ -192,7 +192,7 @@ grammar-level, never reified as a callable `Value` — there's no way to
 write `Array.foldr(++, "", strings)`, since `++` isn't an expression on
 its own — so `String.append` is the only way to hand
 string-concatenation to something like `Array.foldr` as a first-class
-function argument, the same reason `Record.get`/`Array.get` exist
+function argument, the same reason `Table.get`/`Array.get` exist
 alongside `.field`/`[index]` syntax rather than only duplicating it.
 Note it composes with `Array.foldr`, not `Array.foldl`: `foldl`'s
 callback convention is `fn(element, accumulator)`, so
@@ -390,8 +390,8 @@ displayString value =
         VArray _ ->
             "<array>"
 
-        VRecord _ ->
-            "<record>"
+        VTable _ ->
+            "<table>"
 
         VFunction _ _ _ ->
             "<function>"

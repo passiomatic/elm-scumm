@@ -25,7 +25,7 @@ introducing a second, parallel `Json.Decode`-based style.
 is a real, substantial piece better tackled as its own follow-up. `objects`
 is now decoded (`ObjectEntry`, below) for its _geometry_ and its
 `animations`, matching exactly what a scene-assembly step (merging this
-with a Zak-defined scene's own behavior records) needs. A handful of
+with a Zak-defined scene's own behavior tables) needs. A handful of
 other object-level fields not listed in `ObjectEntry` still aren't
 decoded — narrower in scope than "everything `objects[]` has," on
 purpose.
@@ -143,7 +143,7 @@ name — every other field above already had a matching camelCase JSON key
 to decode from directly.
 
 **`BoundObject`/`bind`, at the bottom of this module, merge this
-`Scene`'s geometry with a `define_scene`-returned record's own Zak
+`Scene`'s geometry with a `define_scene`-returned table's own Zak
 fields** — kept here rather than in a separate `Engine.Scene.Assembly`
 module: it's scene-specific merge logic with nowhere else obvious to live,
 and this codebase already prefers fewer modules over one-function ones
@@ -312,7 +312,7 @@ type ObjectKind
 
 {-| One `objects[]` entry's _geometry_, plus its animations — everything a
 scene-assembly step (merging this against a Zak-defined scene's own
-behavior records by name) needs: `kind`, position, the use-position/
+behavior tables by name) needs: `kind`, position, the use-position/
 direction pair, and `zOrder` (for depth-sorting against `Scene.layers`'
 own `LayerEntry.zOrder`), each present exactly when the `kind` has them
 (see `ObjectKind`'s own doc for exactly which kinds carry which of
@@ -450,7 +450,7 @@ objectKindCodec =
         ]
 
 
-{-| One of a `define_scene`-returned record's own top-level object-shaped
+{-| One of a `define_scene`-returned table's own top-level object-shaped
 fields, matched against this `Scene`'s decoded `objects` geometry by name
 — see `bind`, below, for what "matched" means. Named for what it _is_:
 an object bound to Zak's side, via its own live `behavior : Value`.
@@ -470,12 +470,12 @@ type alias BoundObject =
 
 
 {-| Merges this `Scene`'s decoded geometry (`objects`) with a
-`define_scene`-returned record's own top-level fields, keyed by name.
+`define_scene`-returned table's own top-level fields, keyed by name.
 Mirrors the real ScummVM `engines/twp` engine's own post-load object
 promotion (`onGetPairs` — see `design/Engine Implementation.md`'s
 "Cross-checking against a real, related engine" section) rather than
 requiring a separate `define_object` call: every top-level field on
-`sceneValue` that is itself a nested record (a `VRecord` — plain
+`sceneValue` that is itself a nested table (a `VTable` — plain
 scalar/function fields like `music_pool`/`enter` are scene-level
 behavior, not objects, and are left alone here) becomes one
 `BoundObject`:
@@ -507,7 +507,7 @@ bind scene state sceneValue =
 bindObject : Scene -> ( String, Value ) -> Maybe ( String, BoundObject )
 bindObject scene ( name, value ) =
     case value of
-        VRecord _ ->
+        VTable _ ->
             Just
                 ( name
                 , { name = name

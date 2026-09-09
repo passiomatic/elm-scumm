@@ -30,7 +30,7 @@ rather than ported unexamined. `yield_time(seconds)` alone covers every
 real "wait" case this reference material actually shows.
 
 Exposes `natives`, merged by `Zak.Interpreter` alongside its own
-`start_thread`/`start_global_thread` into one `Threading` namespace record
+`start_thread`/`start_global_thread` into one `Threading` namespace table
 (`Threading.yield_time(...)`, `Threading.start_thread(...)`, ...) — see
 `Zak.Interpreter`'s own `threadingNatives` doc for why that wrapping has
 to happen there, one level up from `natives` here, rather than in this

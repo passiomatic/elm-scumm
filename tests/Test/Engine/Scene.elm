@@ -328,7 +328,7 @@ suite =
                 \_ ->
                     Dict.get "music_pool" bound
                         |> Expect.equal Nothing
-            , test "the id field define_scene stamps on every record isn't treated as an object either" <|
+            , test "the id field define_scene stamps on every table isn't treated as an object either" <|
                 \_ ->
                     Dict.get "id" bound
                         |> Expect.equal Nothing

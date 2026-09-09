@@ -1,0 +1,64 @@
+# Actor functions: DeloresDev's real API, ranked by actual use
+
+None of this is implemented in Zak yet — `Thread` (see `design/Zak Built-in Functions.md`) is the only namespace that exists so far. This page exists to answer a different question first: *when* game-specific natives (a hypothetical `walk_to`/`say_line`, sketched but left undesigned in `design/Overview.md`'s "On scripting" section) actually get built, which ones are worth building first? Guessing from the API surface alone would repeat the exact mistake this project has already caught itself making once (`yield_here`/`breakhere`, kept in an early design pass on the assumption a frame-counted wait would matter, until checking the real `.dinky` corpus showed zero uses of it anywhere) — so this page checks usage before ranking, the same way, rather than after.
+
+## Source and method
+
+The catalog itself is DeloresDev's own `actor_functions.html` (a Terrible Toybox internal reference page, name-identical to their real Squirrel-based actor API — most descriptions there are still `TBD` in the source document itself, not just here). Usage counts are `grep -c` over all 49 `.dinky` files in the real DeloresDev game source (`/Users/andrea.peltrin/Projects/DeloresDev`), matching each function name immediately followed by `(` — spot-checked (`sayLine`, `actorAt`, `playAnimation`) against the actual call sites to confirm these are genuine direct calls, not something wrapped in a `#macro` that would inflate or hide the real count (the way `Defines.dinky`'s `quickDelay`/`breakwhile` macros wrap `breaktime` — no equivalent wrapping exists for any function below).
+
+## Table
+
+| Function | Description | Dinky uses |
+|---|---|---|
+| `sayLine()` / `sayLine(text)` / `sayLine(actor,text)` | Actor talks using `text`; no-arg form stops everyone talking, `null` text skips the line. | **336** |
+| `playAnimation(actor,animation[,loop])` | Plays a named animation, looping if set. | **66** |
+| `actorAt(actor,[room,]pos\|object\|actor)` | Places an actor at a position/object/another actor's spot. | **43** |
+| `actorWalkTo(actor,pos\|object\|actor[,dir])` | Walks actor to a target, then faces `dir`. | **33** |
+| `isActorInRoom(actor[,room])` | True if actor is in `room` (or the current room if omitted). | 22 |
+| `actorTurnTo(actor,pos\|dir\|object\|actor)` | Turns to face a target over 2 frames. | 22 |
+| `actorHideLayer(actor,layer[,state=true])` | TBD in the source doc — per-layer sprite visibility. | 20 |
+| `actorUsePos(actor,pos[,facing])` / `actorUsePos(actor[,facing])` | Sets/returns the actor's "use" position (typically set from a spot with a facing direction). | 16 |
+| `actorPosition(actor)` | Returns the actor's position. | 13 |
+| `actorFace(actor,pos\|dir\|object\|actor)` | Instantly turns to face a target. | 11 |
+| `actorShowLayer(actor,layer[,state=true])` | TBD in the source doc — counterpart to `actorHideLayer`. | 8 |
+| `isActorWalking(actor)` | True if the actor is currently walking. | 6 |
+| `isActorTalking(actor)` | True if the actor is currently talking. | 6 |
+| `actorLockFacing(actor,ok_dirs)` | Restricts facing to a set of allowed directions. | 6 |
+| `isActorInTrigger(actor,trigger)` | True if the actor is inside a trigger volume. | 5 |
+| `actorWalkForward(actor,dist)` | Walks forward `dist` px — mainly used when entering rooms. | 5 |
+| `actorUseWalkboxSet(actor,set)` | Assigns which walkbox set an actor uses; `0` disables walkboxes. | 4 |
+| `actorStopWalking(actor)` | Stops a walking actor. | 3 |
+| `actorScaleTo(object,scale,time[,curve])` | Animates scale to a target value over time. | 3 |
+| `actorRemapAnimation(actor,remap_table\|null)` | Remaps animation names (e.g. `walk` → `climb`); one level only, no chaining. | 3 |
+| `actorFastWalk(actor,state)` | Gets/sets fast-walk mode. | 3 |
+| `actorAlphaTo(object,alpha,time[,curve])` | Animates alpha (transparency) over time. | 3 |
+| `actorOffsetTo(object,point,time[,curve])` | Animates a render offset over time. | 2 |
+| `actorOffset(actor,point)` | Sets a render offset instantly; doesn't affect render/sort order. | 2 |
+| `objectAt(object,pos)` | Places an object at a position. | 1 |
+| `isActor(actor\|object)` | True if the value is an actor, as opposed to a plain object. | 1 |
+| `createActor(key,actor_table[,anim_file])` | Defines a new actor. | 1 |
+| `actorUsePos2(actor,pos)` / `actorUsePos2(actor)` | A secondary use-position variant. | 1 |
+| `actorScale(actor,scale)` | Sets scale instantly. | 1 |
+| `actorPos(actor)` | The actor's own room position — not the use position (see `actorUsePos`). | 1 |
+| `actorFacing(actor)` | Returns the actor's current facing direction. | 1 |
+| `actorDistanceTo(actor)` | Distance to another actor. | 1 |
+| `actorAlpha(actor,alpha)` | Sets alpha instantly. | 1 |
+| `cameraOffset(actor,point)` | Camera-follow offset from the actor. | 0 |
+| `actorUseLighting(actor\|object,state)` | Toggles room-lighting effect on an actor/object. | 0 |
+| `actorColor(actor[,color])` | Sets/gets the actor's tint color. | 0 |
+
+## Reading the ranking
+
+`sayLine` and `playAnimation` alone account for roughly two-thirds of every call in the table combined (~400 of ~600) — dialogue and animation triggering dominate everything else by a wide margin. `actorAt`/`actorWalkTo` are the other clear must-haves: placement and movement, matching the `walk_to`/`say_line` pair `design/Overview.md` already sketched as illustrative examples before any of this usage data existed to back the choice. That's four functions, evidence-backed as the actual core of the game's own scripting traffic.
+
+A real second tier follows — `isActorInRoom`, `actorTurnTo`, `actorHideLayer`, `actorUsePos`, `actorPosition`, `actorFace` — each used often enough to matter (8–22 uses) but clearly secondary to the top four.
+
+Everything at 1 or 0 uses is genuine long tail, with one caveat worth remembering before deprioritizing on count alone: `createActor` sits at 1 use despite being the actor-definition primitive (`design/Overview.md`'s `define_actor`) — a low count there reflects that it's a one-time, per-actor setup call, not a runtime one, so low *frequency* doesn't mean low *importance* the way it does for the rest of this list. The 0-use rows (`cameraOffset`, `actorUseLighting`, `actorColor`) are the closest thing to real candidates for "maybe never" — genuinely unused anywhere in the actual shipped game, the same category `yield_here`/`breakhere` turned out to be in before it was cut.
+
+## Suggested build order
+
+1. `say_line`, `play_animation`, `walk_to`, `actor_at` — covers the overwhelming majority of real script traffic; this is also exactly the effect-queue vocabulary the engine-integration gap analysis (point 2/3 in the "gluing Zak into the renderer" recap) already needs built regardless.
+2. `is_actor_in_room`, `turn_to`, `hide_layer`/`show_layer`, `use_pos`, `position`, `face` — second tier, worth adding once the first four prove the effect-queue/dispatch mechanism out.
+3. Everything else — build on demand, when an actual Zak script needs it, not speculatively.
+
+Naming here is illustrative (snake_case, following Zak's own convention — see `design/Zak Built-in Functions.md`'s "Naming: `yield`, not `break`" for why Zak departs from the reference engine's camelCase rather than porting names unexamined); the exact final names/signatures/namespace are still to be decided when implementation actually starts.

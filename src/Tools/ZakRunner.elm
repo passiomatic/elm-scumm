@@ -22,9 +22,11 @@ import Dict
 import Html exposing (Html, button, div, pre, text, textarea)
 import Html.Attributes exposing (placeholder, style, value)
 import Html.Events exposing (onClick, onInput)
+import Parser exposing (DeadEnd, Problem(..))
 import Set exposing (Set)
+import Zak.AST exposing (Position)
 import Zak.Interpreter as Interpreter exposing (Error)
-import Zak.Runtime exposing (LogEntry, LogLevel(..), State, Value(..))
+import Zak.Runtime exposing (LogEntry, LogLevel(..), RuntimeError(..), State, Value(..))
 
 
 {-| The one JS-facing effect this tool has: hand every `LogEntry` drained
@@ -59,15 +61,22 @@ main =
     Browser.element { init = init, update = update, view = view, subscriptions = subscriptions }
 
 
+{-| `lastRunSource` is a separate field from `source`, not the same one
+reused, because an error's source-line snippet (see `viewResult` below)
+has to be rendered against whatever text actually produced it — editing
+the textarea after a failed run must not silently reattribute the old
+error to a since-changed line.
+-}
 type alias Model =
     { source : String
+    , lastRunSource : String
     , result : Maybe (Result Error ( Value, State ))
     }
 
 
 init : () -> ( Model, Cmd Msg )
 init _ =
-    ( { source = "", result = Nothing }, Cmd.none )
+    ( { source = "", lastRunSource = "", result = Nothing }, Cmd.none )
 
 
 type Msg
@@ -148,12 +157,12 @@ update msg model =
                         ( state2, cmd ) =
                             drainAndLog state1
                     in
-                    ( { model | result = Just (Ok ( value, state2 )) }, cmd )
+                    ( { model | lastRunSource = model.source, result = Just (Ok ( value, state2 )) }, cmd )
 
                 (Err _) as result ->
                     -- A syntax/runtime error means nothing ran far enough
                     -- to have queued anything worth draining.
-                    ( { model | result = Just result }, Cmd.none )
+                    ( { model | lastRunSource = model.source, result = Just result }, Cmd.none )
 
         ClickedExample source ->
             -- Loads the example into the textarea without running it —
@@ -271,7 +280,7 @@ view model =
                         "inherit"
                     )
                 ]
-                [ text (viewResult model.result) ]
+                [ text (viewResult model.lastRunSource model.result) ]
             , viewThreads model.result
             ]
         ]
@@ -509,8 +518,13 @@ renderValue state seen value =
             "<function>"
 
 
-viewResult : Maybe (Result Error ( Value, State )) -> String
-viewResult maybeResult =
+{-| `source` is the script that actually produced `maybeResult` (see
+`Model`'s own doc for why that's a separate field from whatever's
+currently in the textarea) — needed here only to print the offending
+line an error points at.
+-}
+viewResult : String -> Maybe (Result Error ( Value, State )) -> String
+viewResult source maybeResult =
     case maybeResult of
         Nothing ->
             "(not run yet)"
@@ -519,7 +533,362 @@ viewResult maybeResult =
             renderValue state Set.empty value
 
         Just (Err error) ->
-            "An error occured while running program:\n\n" ++ Debug.toString error
+            formatError source error
+
+
+{-| A one-line, plain-English description of a `Zak.Interpreter.Error`,
+plus the exact source line it happened on with a `^` under the column it
+happened at — this tool's one caller-facing improvement over
+`Debug.toString`, which only ever dumps the raw constructor tree (fine
+for a test's own `Expect.equal`, useless for a person actually writing a
+script here).
+-}
+formatError : String -> Error -> String
+formatError source error =
+    case error of
+        Interpreter.SyntaxError deadEnds ->
+            formatSyntaxError source deadEnds
+
+        Interpreter.RuntimeError runtimeError ->
+            formatRuntimeError source runtimeError
+
+
+{-| A `RuntimeError` reaching here is always `AtPosition`-tagged in
+practice: `ClickedRun` runs `model.source` through `runIncremental`
+only, and every statement `execStatements` executes gets tagged on its
+way out (see that function's own doc in `Zak.Interpreter`) — `runExpr`,
+the one entry point that deliberately never tags a position, is never
+called from this tool at all. The untagged branch below still exists
+because `RuntimeError` itself carries no such guarantee structurally —
+only degrading to a positionless message instead of refusing to compile
+or crashing outright, if that guarantee were ever weakened later.
+-}
+formatRuntimeError : String -> RuntimeError -> String
+formatRuntimeError source runtimeError =
+    case runtimeError of
+        AtPosition position innerError ->
+            errorBlock "Runtime error" position source (describeRuntimeError innerError)
+
+        untaggedError ->
+            "Runtime error: " ++ describeRuntimeError untaggedError
+
+
+{-| The leaf `RuntimeError` variants, one plain-English sentence each —
+mirrors `design/Zak Built-in Functions.md`'s own per-error phrasing where
+one already exists, rather than inventing new wording for the same
+condition.
+-}
+describeRuntimeError : RuntimeError -> String
+describeRuntimeError runtimeError =
+    case runtimeError of
+        UndefinedName name ->
+            "“" ++ name ++ "” is not defined"
+
+        AlreadyDefined name ->
+            "“" ++ name ++ "” is already defined in this scope"
+
+        UndefinedField field ->
+            "there is no field named “" ++ field ++ "”"
+
+        NotATable value field ->
+            describeValue value ++ " has no field “" ++ field ++ "” — it is not a table"
+
+        NotAFunction value ->
+            describeValue value ++ " is not a function, and cannot be called"
+
+        WrongArgCount { expected, got } ->
+            "expected " ++ pluralize expected "argument" ++ ", got " ++ String.fromInt got
+
+        TypeError { expected, got } ->
+            "expected a " ++ expected ++ ", but got " ++ describeValue got
+
+        DivisionByZero explanation ->
+            explanation
+
+        IndexOutOfBounds { index, length } ->
+            "index " ++ formatNumber index ++ " is out of bounds — the array has " ++ pluralize length "element"
+
+        NotAnInteger { index } ->
+            "index " ++ formatNumber index ++ " is not a whole number"
+
+        EmptyArray ->
+            "the array is empty"
+
+        SuspendedNotAllowed ->
+            "this call can only suspend from inside a Thread.start body"
+
+        FormatArgMismatch { expected, got } ->
+            "String.format expected " ++ pluralize expected "argument" ++ ", got " ++ String.fromInt got
+
+        UnknownFormatDirective directive ->
+            "unknown String.format directive “" ++ directive ++ "”"
+
+        AtPosition _ innerError ->
+            -- `tagPosition` only ever wraps once (see its own doc), so
+            -- this never actually recurses in practice — kept only so
+            -- this match stays exhaustive without a wildcard swallowing
+            -- a real future variant by accident.
+            describeRuntimeError innerError
+
+
+{-| A value mentioned *inside* a `RuntimeError` (`NotATable`'s/
+`NotAFunction`'s/`TypeError`'s own payload) can't be rendered the same
+way a successful result is (`renderValue`, above): that needs a `State`
+to resolve a `VArray`/`VTable` id against its heap, and `runIncremental`
+returns no `State` at all on `Err` — evaluation stopped before producing
+one. So this stays deliberately shallow: enough to say *what kind* of
+thing was found, not a full recursive rendering of its contents.
+-}
+describeValue : Value -> String
+describeValue value =
+    case value of
+        VString s ->
+            "the string \"" ++ s ++ "\""
+
+        VNumber n ->
+            "the number " ++ formatNumber n
+
+        VBool True ->
+            "the boolean true"
+
+        VBool False ->
+            "the boolean false"
+
+        VNil ->
+            "nil"
+
+        VArray _ ->
+            "an array"
+
+        VTable _ ->
+            "a table"
+
+        VFunction _ _ _ ->
+            "a function"
+
+        VNative _ ->
+            "a function"
+
+        VNativeThread _ ->
+            "a function"
+
+
+{-| `elm/parser` accumulates one `DeadEnd` per alternative a `P.oneOf`
+tried and abandoned, not just the one that "really" failed — most of
+them are shallow, uninteresting backtracks (an earlier alternative bailing
+after only a character or two). The `DeadEnd`(s) that got *furthest*
+into the input before giving up are the ones actually worth showing;
+picking the single deepest `(row, col)` and keeping only the `DeadEnd`s
+that reached it is `elm/parser`'s own documented technique for this
+(see the "Tiny Interpreters" series `Zak.Parser`'s own doc already cites),
+not something invented here.
+-}
+formatSyntaxError : String -> List DeadEnd -> String
+formatSyntaxError source deadEnds =
+    case deepestDeadEnds deadEnds of
+        Nothing ->
+            -- `Parser.run` only ever produces a non-empty `DeadEnd` list
+            -- on `Err` — this branch is unreachable in practice, kept
+            -- only so this function stays total.
+            "Syntax error."
+
+        Just ( position, problems ) ->
+            errorBlock "Syntax error" position source (describeProblems problems)
+
+
+deepestDeadEnds : List DeadEnd -> Maybe ( Position, List Problem )
+deepestDeadEnds deadEnds =
+    case deadEnds of
+        [] ->
+            Nothing
+
+        first :: rest ->
+            let
+                deepest =
+                    List.foldl
+                        (\candidate best ->
+                            if ( candidate.row, candidate.col ) > ( best.row, best.col ) then
+                                candidate
+
+                            else
+                                best
+                        )
+                        first
+                        rest
+            in
+            Just
+                ( { row = deepest.row, col = deepest.col }
+                , (first :: rest)
+                    |> List.filter (\d -> d.row == deepest.row && d.col == deepest.col)
+                    |> List.map .problem
+                    |> dedupe
+                )
+
+
+{-| A custom `Zak.Parser`/`Zak.Lexer` message (`P.problem "..."`, e.g.
+"break can only appear inside a while/for loop body") is already a
+complete, specific sentence — shown as-is, in preference to whatever
+generic `ExpectingSymbol`/`ExpectingKeyword` alternatives failed
+alongside it at the same position, since those would only restate the
+same spot in vaguer terms. Only once every alternative at the deepest
+position turns out to be one of `elm/parser`'s own generic problems does
+this fall back to combining them into one "expected ... or ..." sentence.
+-}
+describeProblems : List Problem -> String
+describeProblems problems =
+    let
+        customMessages =
+            problems
+                |> List.filterMap
+                    (\p ->
+                        case p of
+                            Problem message ->
+                                Just message
+
+                            _ ->
+                                Nothing
+                    )
+    in
+    if not (List.isEmpty customMessages) then
+        String.join "; " customMessages
+
+    else
+        "expected " ++ String.join ", or " (List.map expectationText problems)
+
+
+{-| What `elm/parser` was expecting to find next, phrased to slot
+directly after "expected " in `describeProblems` above. Zak's own
+lexer/parser only ever actually produces `ExpectingSymbol`/
+`ExpectingKeyword`/`UnexpectedChar`/`ExpectingEnd`/`Problem` in
+practice (see `Zak.Lexer`/`Zak.Parser`'s own combinator choices — no
+`P.int`/`P.float`/`P.variable` anywhere in either), but this still
+covers every constructor `elm/parser`'s own `Problem` type has, so this
+stays exhaustive rather than silently going generic if a future change
+ever introduces one of the others.
+-}
+expectationText : Problem -> String
+expectationText problem =
+    case problem of
+        Expecting s ->
+            "“" ++ s ++ "”"
+
+        ExpectingInt ->
+            "a whole number"
+
+        ExpectingHex ->
+            "a hexadecimal number"
+
+        ExpectingOctal ->
+            "an octal number"
+
+        ExpectingBinary ->
+            "a binary number"
+
+        ExpectingFloat ->
+            "a number"
+
+        ExpectingNumber ->
+            "a number"
+
+        ExpectingVariable ->
+            "a name"
+
+        ExpectingSymbol s ->
+            "“" ++ s ++ "”"
+
+        ExpectingKeyword s ->
+            "“" ++ s ++ "”"
+
+        ExpectingEnd ->
+            "the end of the program"
+
+        UnexpectedChar ->
+            "something else here"
+
+        Problem message ->
+            message
+
+        BadRepeat ->
+            "something else here"
+
+
+{-| The shared rendering both `formatRuntimeError` and `formatSyntaxError`
+funnel through: a header naming what kind of error this is and where, the
+exact source line at `position.row` with a `^` under `position.col`, and
+`message` underneath. `position.row`/`.col` are both 1-based, matching
+`elm/parser`'s own convention (and `Zak.Parser.position`'s, which reads
+them straight from it) — subtracted back down to 0-based only where this
+needs to index into `sourceLines`.
+-}
+errorBlock : String -> Position -> String -> String -> String
+errorBlock kind position source message =
+    kind
+        ++ " at line "
+        ++ String.fromInt position.row
+        ++ ", column "
+        ++ String.fromInt position.col
+        ++ ":\n\n"
+        ++ sourceLineSnippet source position
+        ++ "\n\n"
+        ++ message
+
+
+{-| The one source line `position.row` names, indented under a caret
+pointing at `position.col` — `""` (so `errorBlock` above prints two bare
+newlines, not a broken snippet) if `position.row` somehow doesn't name a
+real line in `source` at all, which is only possible if this were ever
+called against a `source` other than the one that actually produced
+`position` in the first place.
+-}
+sourceLineSnippet : String -> Position -> String
+sourceLineSnippet source position =
+    case List.head (List.drop (position.row - 1) (String.split "\n" source)) of
+        Nothing ->
+            ""
+
+        Just line ->
+            "    " ++ line ++ "\n    " ++ String.repeat (max 0 (position.col - 1)) " " ++ "^"
+
+
+pluralize : Int -> String -> String
+pluralize count singular =
+    String.fromInt count
+        ++ " "
+        ++ singular
+        ++ (if count == 1 then
+                ""
+
+            else
+                "s"
+           )
+
+
+{-| `index`/`Math` results are always a `Float` under the hood (Zak has
+only one `Number` type), but a whole-number index displayed as `3.0`
+reads as a mistake, not a value — shown as `3` whenever it actually is
+one, the fractional form only when it genuinely isn't (which is
+precisely the interesting case for `NotAnInteger`'s own message).
+-}
+formatNumber : Float -> String
+formatNumber n =
+    if n == toFloat (round n) then
+        String.fromInt (round n)
+
+    else
+        String.fromFloat n
+
+
+dedupe : List a -> List a
+dedupe =
+    List.foldl
+        (\x acc ->
+            if List.member x acc then
+                acc
+
+            else
+                acc ++ [ x ]
+        )
+        []
 
 
 isError : Maybe (Result Error ( Value, State )) -> Bool

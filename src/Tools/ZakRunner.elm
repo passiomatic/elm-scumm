@@ -1,14 +1,18 @@
-module Tools.ZakRunner exposing (main)
+port module Tools.ZakRunner exposing (main)
 
 {-| A small standalone tool for writing and running Zak programs, separate
 from the actual game (`Main.elm`). A row of example buttons, a textarea for
 source, a "Run" button, and the evaluated result (or error) at the bottom.
 
-Build/run it on its own, e.g.:
-
-    elm reactor
-
-then open `src/Tools/ZakRunner.elm`, or `elm make src/Tools/ZakRunner.elm --output=zak-runner.html` (or just `npm run zak`).
+Build/run it via `npm run zak` (`elm-watch hot ZakRunner`, per
+`elm-watch.json`) and open `zak-runner.html` at the project root — **not**
+a plain `elm make ... --output=zak-runner.html` anymore: this module has a
+port now (`logToConsole`, below), and Elm's own single-file HTML output
+mode has no slot for a JS-side `app.ports.*.subscribe(...)` call, so it
+needs the same hand-authored-HTML-plus-`elm-watch`-target setup
+`scene-studio.html`/`Tools/SceneStudio.elm` and
+`animation-studio.html`/`Tools/AnimationStudio.elm` already use — see
+`zak-runner.html` itself for the JS side of this port.
 -}
 
 import Array
@@ -20,7 +24,34 @@ import Html.Attributes exposing (placeholder, style, value)
 import Html.Events exposing (onClick, onInput)
 import Set exposing (Set)
 import Zak.Interpreter as Interpreter exposing (Error)
-import Zak.Runtime exposing (State, Value(..))
+import Zak.Runtime exposing (LogEntry, LogLevel(..), State, Value(..))
+
+
+{-| The one JS-facing effect this tool has: hand every `LogEntry` drained
+this call (`State.pendingLogs`, via `Zak.Interpreter.drainLogs`) to the
+real browser console, in the order the script actually logged them.
+
+**One port call carrying the whole ordered list, deliberately, not one
+call per entry.** The first version of this used `Cmd.batch (List.map
+logCmd entries)` — one `logToConsole` call per entry — and it looked
+right until it was actually run in a real browser: the five messages
+came back in *reverse* order every time, confirmed with Playwright's own
+`page.on('console', ...)`, not assumed. `Cmd.batch` doesn't promise
+same-order dispatch for independently-mapped port calls, and for a
+logging feature specifically, message order *is* the point — so this
+sends one list in one call instead, and the JS side (`zak-runner.html`)
+iterates it in order itself, which is the only place an ordering
+guarantee can actually be made to hold.
+
+`level` is already the exact `console.*` method name to call
+(`"log"`/`"debug"`/`"info"`/`"warn"`/`"error"` — see `consoleMethod`
+below), not a Zak-level name, so the JS side can stay a one-liner per
+entry: `console[entry.level](entry.message)`. This is genuinely the
+*only* way a `LogEntry` ever becomes a real console call — see
+`Zak.Runtime`'s own `pendingLogs` doc for why no native function could
+ever do this itself, no matter what it stashed in `State`.
+-}
+port logToConsole : List { level : String, message : String } -> Cmd msg
 
 
 main : Program () Model Msg
@@ -46,6 +77,60 @@ type Msg
     | Tick Float
 
 
+{-| Drains every `LogEntry` queued in `state` since the last drain and
+hands them all to *one* `logToConsole` call, in order — `Cmd.none` if
+none were queued (an empty list would be a harmless no-op port call
+either way, but there's no reason to make one). Called from both
+`ClickedRun` and `Tick` below, since either one could have run a
+`print`/`debug`/`info`/`warning`/`error` call (`ClickedRun` from the
+script's own top level, `Tick` from a resumed thread's body).
+-}
+drainAndLog : State -> ( State, Cmd Msg )
+drainAndLog state =
+    let
+        ( entries, state1 ) =
+            Interpreter.drainLogs state
+    in
+    ( state1
+    , if List.isEmpty entries then
+        Cmd.none
+
+      else
+        logToConsole (List.map toPortEntry entries)
+    )
+
+
+toPortEntry : LogEntry -> { level : String, message : String }
+toPortEntry entry =
+    { level = consoleMethod entry.level, message = entry.message }
+
+
+{-| The real `console.*` method each `LogLevel` maps to — `LogPrint` goes
+to plain `console.log`, not a `console.print` that doesn't exist. The
+other four match their Zak-level names exactly (`console.warn`, not
+`console.warning` — the one place the browser API's own naming and Zak's
+diverge, `console.warn`/`Zak`'s `warning` chosen to read better as an
+imperative verb at the call site).
+-}
+consoleMethod : LogLevel -> String
+consoleMethod level =
+    case level of
+        LogPrint ->
+            "log"
+
+        LogDebug ->
+            "debug"
+
+        LogInfo ->
+            "info"
+
+        LogWarning ->
+            "warn"
+
+        LogError ->
+            "error"
+
+
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
@@ -57,7 +142,18 @@ update msg model =
                 ( env, state ) =
                     Interpreter.initialWorld Dict.empty
             in
-            ( { model | result = Just (Interpreter.runIncremental env state model.source) }, Cmd.none )
+            case Interpreter.runIncremental env state model.source of
+                Ok ( value, state1 ) ->
+                    let
+                        ( state2, cmd ) =
+                            drainAndLog state1
+                    in
+                    ( { model | result = Just (Ok ( value, state2 )) }, cmd )
+
+                (Err _) as result ->
+                    -- A syntax/runtime error means nothing ran far enough
+                    -- to have queued anything worth draining.
+                    ( { model | result = Just result }, Cmd.none )
 
         ClickedExample source ->
             -- Loads the example into the textarea without running it —
@@ -71,7 +167,10 @@ update msg model =
             -- `Value` (the top-level script's return value, captured the
             -- moment it returned) never changes here, only `State`, so a
             -- resumed thread's effects only ever become visible through
-            -- `state.threads`/`state.heap`, rendered below by `viewThreads`.
+            -- `state.threads`/`state.heap`, rendered below by `viewThreads`
+            -- -- or, for a `print`/`debug`/`info`/`warning`/`error` call
+            -- made from inside a resumed thread body, drained here into a
+            -- real console call the same way `ClickedRun` already does.
             -- Per-thread runtime errors from a bad resume are silently
             -- dropped for now (a `NativeThreadFunction`'s three natives
             -- can't actually raise one in practice -- see `Zak.Threading`'s
@@ -82,8 +181,11 @@ update msg model =
                     let
                         ( state1, _ ) =
                             Interpreter.tick (deltaMs / 1000) state
+
+                        ( state2, cmd ) =
+                            drainAndLog state1
                     in
-                    ( { model | result = Just (Ok ( value, state1 )) }, Cmd.none )
+                    ( { model | result = Just (Ok ( value, state2 )) }, cmd )
 
                 _ ->
                     ( model, Cmd.none )
@@ -239,6 +341,7 @@ examples =
     , ( "Actor record", actorRecordExample )
     , ( "Background thread", threadingExample )
     , ( "String.format", stringFormatExample )
+    , ( "Logging", loggingExample )
     ]
 
 
@@ -314,6 +417,23 @@ stringFormatExample =
     """# String.format substitutes %s/%d/%f/%% in order from an Array of args
 let shots = 3.9
 return String.format("%d apples, %s left, that's %f%%!", [shots, "some", 100])"""
+
+
+loggingExample : String
+loggingExample =
+    """# print/debug/info/warning/error all reach the real browser console
+# (open DevTools to see these) -- each maps to console.log/debug/info/
+# warn/error respectively, so the console's own filtering and coloring
+# apply automatically, no UI of our own needed for that. Note: most
+# browsers hide console.debug behind a "Verbose" filter by default.
+print("a plain message")
+debug("only visible with the console's Verbose filter enabled")
+info("an informational message")
+warning("something worth a second look")
+error("something actually wrong")
+
+return "check the browser console"
+"""
 
 
 

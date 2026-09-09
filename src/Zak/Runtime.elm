@@ -11,6 +11,8 @@ module Zak.Runtime exposing
     , WaitCondition(..)
     , ThreadId
     , Thread(..)
+    , LogLevel(..)
+    , LogEntry
     , mapOutcome
     , requireDone
     )
@@ -318,6 +320,21 @@ a plain `State -> State` shape, the same as everything else that advances
 `State` already looks like. A finished thread is removed from `threads`
 entirely, not kept around in some other state — there's no history to
 query once a thread completes.
+
+`pendingLogs` is a *different* kind of "kept as part of `State`" than
+`threads` is, worth not conflating even though both look like "a queue a
+native appends to." `threads` holds continuations — Elm closures the
+interpreter itself calls back into later, entirely within pure Elm.
+`print`/`debug`/`info`/`warning`/`error` (`Zak.Globals`) have no such
+callback to give: what they want to happen (a real `console.log`/etc.
+call, via a port) can only ever be a `Cmd`, and only an embedder's own
+`update` can produce one — no native function ever can, no matter what it
+stashes in `State`. So `pendingLogs` holds plain, inert data describing
+what already happened (a level and a message), not anything callable;
+appending to it is the *entire* job a logging native does. Turning that
+data into an actual `Cmd` is `Zak.Interpreter.drainLogs`'s job, and from
+there, entirely the embedder's — see `Zak.Globals`' own doc for why this
+had to wait for something like this to exist at all.
 -}
 type alias State =
     { heap : Heap
@@ -325,4 +342,31 @@ type alias State =
     , nextId : Int
     , threads : Dict ThreadId Thread
     , nextThreadId : ThreadId
+    , pendingLogs : List LogEntry
+    }
+
+
+{-| The five severities a script can log at — deliberately matching the
+handful of `console.*` methods a browser actually renders differently
+(`log`/`debug`/`info`/`warn`/`error`), not the much wider "everything
+`console` offers" (MDN's own reference lists `table`/`group`/`assert`/
+`trace`/`count`/`time`/... well beyond this) — see `Zak Built-in
+Functions.md`'s "Global functions" section for the full reasoning.
+-}
+type LogLevel
+    = LogPrint
+    | LogDebug
+    | LogInfo
+    | LogWarning
+    | LogError
+
+
+{-| One logged message, queued in `State.pendingLogs` until
+`Zak.Interpreter.drainLogs` hands it to the embedder. Plain, inert data —
+see `pendingLogs`'s own doc for why this is *not* the same kind of thing
+`Thread`'s `resume` is, despite both living on `State`.
+-}
+type alias LogEntry =
+    { level : LogLevel
+    , message : String
     }

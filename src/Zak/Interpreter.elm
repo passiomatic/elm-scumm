@@ -5,6 +5,7 @@ module Zak.Interpreter exposing
     , initialWorld
     , runIncremental
     , tick
+    , drainLogs
     )
 
 {-| Evaluates a `Zak.AST` tree produced by `Zak.Parser`, against the
@@ -21,7 +22,8 @@ implementation with `Record.get`/`Record.set`/`Array.get`/`Array.set` (see
 and that sharing only works if both live in the same module as this
 evaluator — see `builtinNatives` below.
 
-`Math`/`String`/`Globals` (the bare globals `print`/`type`) are
+`Math`/`String`/`Globals` (the bare globals `print`/`debug`/`info`/
+`warning`/`error`/`type`) are
 unconditional only in `run`/`initialWorld`/`runIncremental`, deliberately
 *not* in `runExpr` — see `stdlibNatives` below for why, and why this split
 is a design choice about what a "real program" should be able to assume
@@ -44,6 +46,7 @@ import Zak.Threading as Threading
 import Zak.Runtime
     exposing
         ( Env(..)
+        , LogEntry
         , NativeValue(..)
         , Outcome(..)
         , RuntimeError(..)
@@ -266,7 +269,7 @@ seedState : Dict String NativeValue -> State
 seedState natives =
     let
         ( resolvedNatives, state1 ) =
-            resolveNatives { heap = Dict.empty, arrayHeap = Dict.empty, nextId = 1, threads = Dict.empty, nextThreadId = 0 } natives
+            resolveNatives { heap = Dict.empty, arrayHeap = Dict.empty, nextId = 1, threads = Dict.empty, nextThreadId = 0, pendingLogs = [] } natives
 
         globals =
             resolvedNatives
@@ -427,6 +430,25 @@ tick dt state =
         )
         ( state, [] )
         state.threads
+
+
+{-| Hands back every `LogEntry` a `print`/`debug`/`info`/`warning`/`error`
+call (`Zak.Globals`) has queued in `state.pendingLogs` since the last
+`drainLogs` call, and clears the queue — same "call this yourself,
+repeatedly, threading `State` through" contract `tick` already has for
+`threads`, not something that drains on its own. Unlike `tick`, this
+never fails and never needs a `dt`: it's a plain read-and-clear, not a
+scheduler step. The embedder (e.g. `Tools/ZakRunner.elm`) is expected to
+call this after every `run`/`runIncremental`/`tick` call that could have
+run a logging native, and turn each returned `LogEntry` into a real
+`console.log`/`console.debug`/`console.info`/`console.warn`/
+`console.error` call via a port — nothing in this module does that
+itself, on purpose (see `Zak.Runtime`'s own `pendingLogs` doc for why a
+native function structurally can't).
+-}
+drainLogs : State -> ( List LogEntry, State )
+drainLogs state =
+    ( state.pendingLogs, { state | pendingLogs = [] } )
 
 
 type WaitCheck

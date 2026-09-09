@@ -36,6 +36,8 @@ import Time exposing (Posix)
 import Verb
 import Viewport exposing (Viewport)
 import World
+import Zak.Interpreter as Interpreter
+import Zak.Runtime exposing (State)
 
 
 canvasWidth : number
@@ -71,6 +73,7 @@ type alias PlayingModel =
     , sceneScaling : Float
     , hud : Rect
     , fx : Fx
+    , zakState : State
     }
 
 
@@ -121,6 +124,7 @@ initPlaying =
     , sceneScaling = 4
     , hud = Hud.init canvasWidth canvasHeight
     , fx = Fx.none
+    , zakState = Tuple.second (Interpreter.initialWorld Dict.empty)
     }
 
 
@@ -402,6 +406,7 @@ playingUpdate msg model =
                         |> Fx.update dt
                         |> applyChanges dt
                         |> Viewport.update dt
+                        |> tickZak dt
             in
             ( { newModel | lastFrameTime = time }
             , Cmd.none
@@ -571,6 +576,28 @@ playingUpdate msg model =
 applyChanges : Float -> PlayingModel -> PlayingModel
 applyChanges dt model =
     applyChangesHelp dt model.pendingChanges model
+
+
+{-| Advances every currently-suspended Zak thread by one scheduler step,
+same as `Tools/ZakRunner.elm`'s own `Tick` handler. No script actually
+runs through here yet — nothing calls `Interpreter.run`/`runIncremental`
+from this module, so `model.zakState` starts and stays threadless until
+that's wired up too — but ticking unconditionally, every frame, from day
+one means the scheduler is already live and exercised by the time
+game-specific natives/dispatch land, rather than a second integration
+step done later.
+
+Per-thread runtime errors from a bad resume are silently dropped, same
+as `ZakRunner`'s own choice and for the same reason — nothing here has
+a second, parallel error channel to surface them through yet.
+-}
+tickZak : Float -> PlayingModel -> PlayingModel
+tickZak dt model =
+    let
+        ( zakState, _ ) =
+            Interpreter.tick dt model.zakState
+    in
+    { model | zakState = zakState }
 
 
 applyChangesHelp : Float -> List WorldChange -> PlayingModel -> PlayingModel

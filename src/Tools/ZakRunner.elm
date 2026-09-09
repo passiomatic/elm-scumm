@@ -228,7 +228,7 @@ view model =
         , style "font-family" "-apple-system, sans-serif"
         ]
         [ div
-            [ style "flex" "1"
+            [ style "flex" "4"
             , style "display" "flex"
             , style "flex-direction" "column"
             , style "padding" "12px"

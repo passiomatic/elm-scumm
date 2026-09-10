@@ -10,7 +10,7 @@ import Codec exposing (Codec, Error, Value)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Engine exposing (Actor, ActorDef, ActorId, Balloon(..), Movement(..), Room, RoomId, Verb(..))
+import Engine exposing (Actor, ActorDef, ActorId, Room, RoomId, Verb(..))
 import Engine.Helpers
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
@@ -108,8 +108,7 @@ toActor id state def =
     , sprites = newSprites
     , icon = def.icon
     , scripts = def.script
-    , movement = Idle
-    , balloon = Silent
+    , motors = []
     , textColor = state.textColor
     , zakBehavior = def.zakBehavior
     }

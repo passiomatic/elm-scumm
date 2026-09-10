@@ -12,7 +12,7 @@ import Codec
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Engine exposing (Actor, ActorId, Balloon(..), Room, Scale, Verb(..), WorldChange(..))
+import Engine exposing (Actor, ActorId, Room, Scale, Verb(..), WorldChange(..))
 import Engine.Actor as EngineActor
 import Engine.Load as Load
 import Fx exposing (Fx)
@@ -593,7 +593,7 @@ applyChangesHelp dt changes model =
 
                     SilenceAllActors ->
                         applyChangesHelp dt rest
-                            { model | actors = Dict.map (\_ actor -> { actor | balloon = Silent }) model.actors }
+                            { model | actors = Dict.map (\_ -> Actor.silence) model.actors }
 
                     StartFx fx ->
                         let

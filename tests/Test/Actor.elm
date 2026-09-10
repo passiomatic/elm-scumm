@@ -1,6 +1,7 @@
 module Test.Actor exposing (suite)
 
 import Actor
+import AltMath.Vector2 exposing (vec2)
 import Dict exposing (Dict)
 import Engine exposing (Actor, Verb(..), WorldChange(..))
 import Engine.Actor as EngineActor
@@ -41,6 +42,11 @@ context zakState actors =
 
 suite : Test
 suite =
+    Test.concat [ runScriptSuite, motorsSuite ]
+
+
+runScriptSuite : Test
+runScriptSuite =
     describe "Actor.runScript (Zak-first, Elm-closure fallback)"
         [ test "a Zak-defined verb function runs instead of the Elm closure" <|
             \_ ->
@@ -148,4 +154,88 @@ suite =
 
                     other ->
                         Expect.fail ("expected a single ScriptError, got: " ++ Debug.toString other)
+        ]
+
+
+{-| Covers the `Actor.motors` unification: `walkTo`/`setBalloon` each start
+their own motor independently, `update` clears a motor (and reports a -1
+runlock) only once it naturally completes, and -- the actual point of the
+redesign -- an actor can have both a `Walking` and a `Talking` motor active
+at once, each completing on its own schedule.
+-}
+motorsSuite : Test
+motorsSuite =
+    describe "Actor motors (walking/talking)"
+        [ test "walkTo starts a Walking motor; arriving clears it and reports a -1 runlock" <|
+            \_ ->
+                let
+                    actor0 =
+                        Actor.make "hero" "Hero" |> Actor.walkTo (vec2 10 0)
+
+                    ( runlock1, actor1 ) =
+                        Actor.update 1.0 actor0
+
+                    ( runlock2, actor2 ) =
+                        Actor.update 1.0 actor1
+                in
+                Expect.all
+                    [ \_ -> Actor.isWalking actor0 |> Expect.equal True
+                    , \_ -> runlock1 |> Expect.equal 0
+                    , \_ -> Actor.isWalking actor1 |> Expect.equal True
+                    , \_ -> runlock2 |> Expect.equal -1
+                    , \_ -> Actor.isWalking actor2 |> Expect.equal False
+                    ]
+                    ()
+        , test "setBalloon starts a Talking motor; the timeout expiring clears it and reports a -1 runlock" <|
+            \_ ->
+                let
+                    actor0 =
+                        Actor.make "hero" "Hero" |> Actor.setBalloon "Hi" False
+
+                    ( runlock1, actor1 ) =
+                        Actor.update 1.0 actor0
+
+                    ( runlock2, actor2 ) =
+                        Actor.update 1.0 actor1
+                in
+                Expect.all
+                    [ \_ -> Actor.isTalking actor0 |> Expect.equal True
+                    , \_ -> runlock1 |> Expect.equal 0
+                    , \_ -> Actor.isTalking actor1 |> Expect.equal True
+                    , \_ -> runlock2 |> Expect.equal -1
+                    , \_ -> Actor.isTalking actor2 |> Expect.equal False
+                    ]
+                    ()
+        , test "walking and talking are tracked independently, and can be active at the same time" <|
+            \_ ->
+                let
+                    actor0 =
+                        Actor.make "hero" "Hero"
+                            |> Actor.walkTo (vec2 10 0)
+                            |> Actor.setBalloon "Hi" False
+
+                    ( runlock1, actor1 ) =
+                        Actor.update 0.3 actor0
+
+                    ( runlock2, actor2 ) =
+                        Actor.update 0.3 actor1
+
+                    ( runlock3, actor3 ) =
+                        Actor.update 0.3 actor2
+
+                    ( runlock4, actor4 ) =
+                        Actor.update 0.3 actor3
+                in
+                Expect.all
+                    [ \_ -> ( Actor.isWalking actor0, Actor.isTalking actor0 ) |> Expect.equal ( True, True )
+                    , \_ -> runlock1 |> Expect.equal 0
+                    , \_ -> ( Actor.isWalking actor1, Actor.isTalking actor1 ) |> Expect.equal ( True, True )
+                    , \_ -> runlock2 |> Expect.equal -1
+                    , \_ -> ( Actor.isWalking actor2, Actor.isTalking actor2 ) |> Expect.equal ( False, True )
+                    , \_ -> runlock3 |> Expect.equal 0
+                    , \_ -> ( Actor.isWalking actor3, Actor.isTalking actor3 ) |> Expect.equal ( False, True )
+                    , \_ -> runlock4 |> Expect.equal -1
+                    , \_ -> ( Actor.isWalking actor4, Actor.isTalking actor4 ) |> Expect.equal ( False, False )
+                    ]
+                    ()
         ]

@@ -7,8 +7,12 @@ module Actor exposing
     , fromDef
     , get
     , getSafe
+    , getTalking
+    , getWalking
     , heroId
     , isCloseTo
+    , isTalking
+    , isWalking
     , make
     , placeIntoRoom
     , removeFromRoom
@@ -38,6 +42,7 @@ module Actor exposing
     , setVisible
     , setWalkScript
     , setZakBehavior
+    , silence
     , spriteIndex
     , update
     , walkTo
@@ -55,7 +60,7 @@ import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Engine exposing (Actor, ActorDef, ActorId, Balloon(..), Movement(..), RoomId, Script(..), ScriptContext, Verb(..), WorldChange(..))
+import Engine exposing (Actor, ActorDef, ActorId, Motor(..), RoomId, Script(..), ScriptContext, Verb(..), WorldChange(..))
 import Engine.Load as Load
 import Geometry exposing (Rect)
 import Html as H exposing (..)
@@ -176,7 +181,28 @@ setBalloon text wait actor =
             , wait = wait
             }
     in
-    { actor | balloon = Balloon data }
+    replaceMotor (Talking data) actor
+
+
+{-| Removes any currently active `Talking` motor, leaving other motors (e.g.
+`Walking`) untouched. Used by `SilenceAllActors` to hush every actor at once
+without reaching past this module's own API.
+-}
+silence : Actor -> Actor
+silence actor =
+    { actor
+        | motors =
+            List.filter
+                (\motor ->
+                    case motor of
+                        Talking _ ->
+                            False
+
+                        _ ->
+                            True
+                )
+                actor.motors
+    }
 
 
 spriteIndex actor =
@@ -254,8 +280,7 @@ make id name =
     , sprites = Sprite.default
     , icon = Nothing
     , scripts = defaultScripts
-    , movement = Idle
-    , balloon = Silent
+    , motors = []
     , textColor = Color.white
     , zakBehavior = Nothing
     }
@@ -285,8 +310,7 @@ fromDef def =
     , sprites = def.sprites
     , icon = def.icon
     , scripts = def.script
-    , movement = Idle
-    , balloon = Silent
+    , motors = []
     , textColor = Color.white
     , zakBehavior = def.zakBehavior
     }
@@ -552,8 +576,8 @@ sceneScaling =
 
 renderBalloon : Actor -> Vec2 -> Html msg
 renderBalloon actor translation =
-    case actor.balloon of
-        Balloon data ->
+    case getTalking actor of
+        Just data ->
             let
                 actorName =
                     if actor.id == heroId then
@@ -579,7 +603,7 @@ renderBalloon actor translation =
                 [ H.div [ A.class "balloon__content" ] [ H.text (actorName ++ data.text) ]
                 ]
 
-        Silent ->
+        Nothing ->
             H.text ""
 
 
@@ -680,29 +704,33 @@ walkTo target actor =
             }
     in
     { actor
-        | movement = Moving data
-        , sprites = newSprites
+        | sprites = newSprites
         , direction = Vector2.toDirection d
     }
+        |> replaceMotor (Walking data)
 
 
+{-| Note: `runLock` is intentionally still hand-balanced (`Main.elm`'s
+`applyChangesHelp` on `wait = True` WorldChanges, decremented here when a
+motor naturally completes), not derived from `motors` — see the "motors"
+refactor plan, section 3.
+-}
 update : Float -> Actor -> ( Int, Actor )
 update dt actor =
     let
-        -- TODO Ugly as sin!
-        ( runlock1, newActor ) =
-            updateMovement dt actor
+        ( runlock1, actor1 ) =
+            updateWalking dt actor
 
-        ( runlock2, newActor2 ) =
-            updateBalloon dt newActor
+        ( runlock2, actor2 ) =
+            updateTalking dt actor1
     in
-    ( runlock1 + runlock2, newActor2 )
+    ( runlock1 + runlock2, actor2 )
 
 
-updateMovement : Float -> Actor -> ( Int, Actor )
-updateMovement dt actor =
-    case actor.movement of
-        Moving data ->
+updateWalking : Float -> Actor -> ( Int, Actor )
+updateWalking dt actor =
+    case getWalking actor of
+        Just data ->
             let
                 d =
                     Vector2.direction data.target actor.position
@@ -722,32 +750,99 @@ updateMovement dt actor =
                             |> Maybe.withDefault actor.sprites
                 in
                 ( -1
-                , { actor
-                    | movement = Idle
-                    , sprites = newSprites
-                  }
+                , removeMotor (Walking data) { actor | sprites = newSprites }
                 )
 
-        Idle ->
+        Nothing ->
             ( 0, actor )
 
 
-updateBalloon : Float -> Actor -> ( Int, Actor )
-updateBalloon dt actor =
-    case actor.balloon of
-        Balloon data ->
-            let
-                ( runLock, newBalloon ) =
-                    if data.timeout > 0 then
-                        ( 0, Balloon { data | timeout = data.timeout - dt } )
+updateTalking : Float -> Actor -> ( Int, Actor )
+updateTalking dt actor =
+    case getTalking actor of
+        Just data ->
+            if data.timeout > 0 then
+                ( 0, replaceMotor (Talking { data | timeout = data.timeout - dt }) actor )
 
-                    else
-                        ( -1, Silent )
-            in
-            ( runLock, { actor | balloon = newBalloon } )
+            else
+                ( -1, removeMotor (Talking data) actor )
 
-        Silent ->
+        Nothing ->
             ( 0, actor )
+
+
+{-| True if `a` and `b` are the same `Motor` constructor, regardless of
+payload — used to enforce "at most one motor of a given kind" wherever a
+motor is started or stopped, without making it a type-level invariant (see
+the "motors" refactor plan, section 2).
+-}
+sameKind : Motor -> Motor -> Bool
+sameKind a b =
+    case ( a, b ) of
+        ( Walking _, Walking _ ) ->
+            True
+
+        ( Talking _, Talking _ ) ->
+            True
+
+        _ ->
+            False
+
+
+{-| Starts (or replaces) a motor, dropping any existing motor of the same
+kind first.
+-}
+replaceMotor : Motor -> Actor -> Actor
+replaceMotor motor actor =
+    { actor | motors = motor :: List.filter (not << sameKind motor) actor.motors }
+
+
+{-| Stops a motor of the same kind as `motor` (the payload itself is only
+used to identify the kind, not compared).
+-}
+removeMotor : Motor -> Actor -> Actor
+removeMotor motor actor =
+    { actor | motors = List.filter (not << sameKind motor) actor.motors }
+
+
+getWalking : Actor -> Maybe Engine.WalkingData
+getWalking actor =
+    List.filterMap
+        (\motor ->
+            case motor of
+                Walking data ->
+                    Just data
+
+                _ ->
+                    Nothing
+        )
+        actor.motors
+        |> List.head
+
+
+getTalking : Actor -> Maybe Engine.TalkingData
+getTalking actor =
+    List.filterMap
+        (\motor ->
+            case motor of
+                Talking data ->
+                    Just data
+
+                _ ->
+                    Nothing
+        )
+        actor.motors
+        |> List.head
+
+
+isWalking : Actor -> Bool
+isWalking actor =
+    getWalking actor /= Nothing
+
+
+isTalking : Actor -> Bool
+isTalking actor =
+    getTalking actor /= Nothing
 
 
 {-| Move actor along direction at walkSpeed

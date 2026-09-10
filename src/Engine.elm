@@ -2,16 +2,16 @@ module Engine exposing
     ( Actor
     , ActorDef
     , ActorId
-    , Balloon(..)
-    , BalloonData
-    , Movement(..)
+    , Motor(..)
     , Room
     , RoomId
     , Scale
     , Script(..)
     , ScriptContext
     , SignalId
+    , TalkingData
     , Verb(..)
+    , WalkingData
     , WorldChange(..)
     , actorsInRoom
     , broadcast
@@ -77,33 +77,32 @@ type alias Actor =
     , sprites : Zipper ( Int, Sprite )
     , icon : Maybe Frame
     , scripts : Script
-    , movement : Movement
-    , balloon : Balloon
+    , motors : List Motor
     , textColor : Color
     , zakBehavior : Maybe Value
     }
 
 
-type Balloon
-    = Balloon BalloonData
-    | Silent
+{-| Something an actor is currently doing that plays out over time. An actor
+can have several motors active at once (e.g. walking and talking
+simultaneously) — at most one of each kind, enforced by whoever starts one
+(see `Actor.replaceMotor`), not by this type itself.
+-}
+type Motor
+    = Walking WalkingData
+    | Talking TalkingData
 
 
-type alias BalloonData =
-    { text : String
-    , timeout : Float
-    , wait : Bool
+type alias WalkingData =
+    { startingDir : Vec2
+    , target : Vec2
     }
 
 
-type Movement
-    = Moving MovementData
-    | Idle
-
-
-type alias MovementData =
-    { startingDir : Vec2
-    , target : Vec2
+type alias TalkingData =
+    { text : String
+    , timeout : Float
+    , wait : Bool
     }
 
 

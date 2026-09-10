@@ -4,7 +4,6 @@ module Actor exposing
     , absUsePosition
     , dimensions
     , findAt
-    , fromDef
     , get
     , getSafe
     , getTalking
@@ -31,9 +30,11 @@ module Actor exposing
     , setName
     , setOpenScript
     , setPickUpScript
+    , setIcon
     , setPivot
     , setPosition
     , setRoom
+    , setScript
     , setSprites
     , setTalkScript
     , setUseDirection
@@ -44,6 +45,7 @@ module Actor exposing
     , setZakBehavior
     , silence
     , spriteIndex
+    , template
     , update
     , walkTo
     )
@@ -60,14 +62,14 @@ import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Engine exposing (Actor, ActorDef, ActorId, Motor(..), RoomId, Script(..), ScriptContext, Verb(..), WorldChange(..))
+import Engine exposing (Actor, ActorId, Motor(..), RoomId, Script(..), ScriptContext, Verb(..), WorldChange(..))
 import Engine.Load as Load
 import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A
 import List.Zipper as Zipper exposing (Zipper)
 import Room
-import Sprite exposing (Atlas(..), Sprite(..))
+import Sprite exposing (Atlas(..), Frame, Sprite(..))
 import Time exposing (Posix)
 import Verb
 import Zak.Interpreter as Interpreter
@@ -148,6 +150,16 @@ setVisible value actor =
     { actor | visible = value }
 
 
+setIcon : Maybe Frame -> Actor -> Actor
+setIcon value actor =
+    { actor | icon = value }
+
+
+setScript : Script -> Actor -> Actor
+setScript value actor =
+    { actor | scripts = value }
+
+
 {-| Attaches the Zak table `define_actor` returned for this actor —
 `runScript` reads verb fields off it (via `Verb.zakField`) before ever
 falling back to `scripts`' own Elm closures. `Nothing` (every actor's
@@ -170,7 +182,7 @@ setBalloon text wait actor =
             max 0.7 (toFloat (String.length text) * textSpeed)
 
         -- color =
-        --     -- @@TODO use ActorDef.textColor
+        --     -- @@TODO use Actor.textColor
         --     if actor.id == heroId then
         --         Color.white
         --     else
@@ -286,34 +298,20 @@ make id name =
     }
 
 
-{-| Create an usable actor in editor from a definition record.
-@@TODO Rename to make
+{-| Builds an actor "blueprint": an id-named actor carrying its atlas,
+sprites, icon and script, with every other field at `make`'s own runtime
+defaults (position zero, no room, etc.) — real per-instance values (position,
+room, direction, ...) get overlaid later by `SaveGame.applyState`. `name`
+defaults to `id`, same as `make`; real per-instance names come from the save
+data too.
 -}
-fromDef : ActorDef -> Actor
-fromDef def =
-    { id = def.id
-    , name = def.id
-    , position = Vector2.zero
-    , zOrder = 1
-    , pivot = Vector2.zero
-    , allowsScaling = False
-    , direction = East
-    , description = "No description."
-    , hitBox = Geometry.rectZero
-    , usePosition = Vector2.zero
-    , useDirection = East
-    , visible = True
-    , interactive = True
-    , defaultVerb = Look
-    , roomId = Nothing
-    , atlas = def.atlas
-    , sprites = def.sprites
-    , icon = def.icon
-    , scripts = def.script
-    , motors = []
-    , textColor = Color.white
-    , zakBehavior = def.zakBehavior
-    }
+template : ActorId -> Atlas -> Zipper ( Int, Sprite ) -> Maybe Frame -> Script -> Actor
+template id atlas sprites icon script =
+    make id id
+        |> setAtlas atlas
+        |> setSprites sprites
+        |> setIcon icon
+        |> setScript script
 
 
 

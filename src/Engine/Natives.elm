@@ -34,7 +34,7 @@ of the final `State` it receives (walking `state.heap` from the returned
 `VTable`'s id) — the same pattern `design/Engine Implementation.md`'s
 "World loading" section already established for `Boot.zak`'s own
 manifest. That harvesting step — turning a returned Zak table into a
-real `Engine.ActorDef`/scene-behavior value — is real, substantial,
+real `Engine.Actor`/scene-behavior value — is real, substantial,
 not-yet-written Elm code, but it doesn't belong in this module: it runs
 once, after a script has already finished, not as something a running
 script calls.

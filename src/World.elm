@@ -6,7 +6,7 @@ import Artwork.Hero as Hero
 import Canvas.Texture as Texture exposing (Texture)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Engine exposing (Actor, ActorDef, ActorId, Room, RoomId, WorldChange(..))
+import Engine exposing (Actor, ActorId, Room, RoomId, WorldChange(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Room
@@ -45,29 +45,23 @@ actorTextures tagger =
 -- ACTORS
 
 
-heroDef =
-    { id = Actor.heroId
-    , atlas = Hero.atlas
-    , sprites = Hero.heroSprites
-    , icon = Nothing
-    , script = Api.emptyScript
-    , zakBehavior = Nothing
-    }
+hero =
+    Actor.template Actor.heroId Hero.atlas Hero.heroSprites Nothing Api.emptyScript
 
 
-actors : Dict ActorId ActorDef
+actors : Dict ActorId Actor
 actors =
-    [ heroDef
-    , TestRoom.bearDef
-    , TestRoom.noteDef
-    , TestRoom.doorDef
-    , TestRoom.wallClockDef
-    , TestRoom.door2Def
-    , TestRoom.door3Def
-    , TestRoom.sheriffDef
-    , muraleDef
+    [ hero
+    , TestRoom.bear
+    , TestRoom.note
+    , TestRoom.door
+    , TestRoom.wallClock
+    , TestRoom.door2
+    , TestRoom.door3
+    , TestRoom.sheriff
+    , murale
     ]
-        |> List.map (\def -> ( def.id, def ))
+        |> List.map (\actor -> ( actor.id, actor ))
         |> Dict.fromList
 
 
@@ -79,14 +73,8 @@ otherRoomId =
     "TestRoom2"
 
 
-muraleDef =
-    { id = "Murale"
-    , atlas = Sprite.defaultAtlas
-    , sprites = Sprite.default
-    , icon = Nothing
-    , script = Api.basicScript
-    , zakBehavior = Nothing
-    }
+murale =
+    Actor.template "Murale" Sprite.defaultAtlas Sprite.default Nothing Api.basicScript
 
 
 testRoom2 =

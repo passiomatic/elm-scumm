@@ -19,15 +19,15 @@ does no accumulation of its own; a defined actor only ever exists as an
 ordinary returned `Value`, so reading it back is just ordinary table
 field access, done from Elm instead of from Zak.
 
-**Deliberately not a full `Engine.ActorDef` builder yet.** A real
-`ActorDef` (`Engine.elm:136-142`) needs `atlas`/`sprites`/`icon` —
-visual assets a Zak script never supplies, per the "geometry vs.
-behavior" split `design/Engine Implementation.md` already committed to.
-Turning a harvested `Value` into a complete `ActorDef` means merging it
-with a separately-loaded geometry asset by id — a whole other piece of
-work (loading/parsing that asset at all) that doesn't exist yet. What's
-here is the one part of that merge that's actually ready: reading the
-_behavior_ half back out reliably.
+**Deliberately not a full `Engine.Actor` builder yet.** A real `Actor`
+needs `atlas`/`sprites`/`icon` — visual assets a Zak script never
+supplies, per the "geometry vs. behavior" split `design/Engine
+Implementation.md` already committed to. Turning a harvested `Value`
+into a complete `Actor` means merging it with a separately-loaded
+geometry asset by id — a whole other piece of work (loading/parsing
+that asset at all) that doesn't exist yet. What's here is the one part
+of that merge that's actually ready: reading the _behavior_ half back
+out reliably.
 
 Currently just enough to prove the round-trip `define_actor` promises —
 `readField` (generic) and `actorId` (the one field anything needs so

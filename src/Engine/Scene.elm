@@ -454,7 +454,7 @@ objectKindCodec =
 fields, matched against this `Scene`'s decoded `objects` geometry by name
 — see `bind`, below, for what "matched" means. Named for what it _is_:
 an object bound to Zak's side, via its own live `behavior : Value`.
-Deliberately **not** a real `Engine.ActorDef`/`Actor`: turning this into
+Deliberately **not** a real `Engine.Actor`: turning this into
 one needs a sprite/atlas loading pipeline (doesn't exist yet) and
 `pendingChanges` (still only designed, not implemented) to call a Zak
 verb from an Elm `Script` closure — see `design/Engine Implementation.md`'s

@@ -1,6 +1,5 @@
 module Engine exposing
     ( Actor
-    , ActorDef
     , ActorId
     , Motor(..)
     , Room
@@ -125,17 +124,6 @@ type Script
         , close : Actor -> ScriptContext -> List WorldChange
         }
 
-
-{-| Actor definition found in Elm code.
--}
-type alias ActorDef =
-    { id : ActorId
-    , atlas : Atlas
-    , sprites : Zipper ( Int, Sprite )
-    , icon : Maybe Frame
-    , script : Script
-    , zakBehavior : Maybe Value
-    }
 
 -- type Capability
 --     = CanInteract

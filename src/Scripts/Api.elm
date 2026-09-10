@@ -11,14 +11,7 @@ import Sprite
 actorNotFound : Actor
 actorNotFound =
     -- Actor showing an error texture
-    Actor.fromDef
-        { id = "$ActorNotFound"
-        , atlas = Sprite.defaultAtlas
-        , sprites = Sprite.default
-        , icon = Nothing
-        , script = emptyScript
-        , zakBehavior = Nothing
-        }
+    Actor.template "$ActorNotFound" Sprite.defaultAtlas Sprite.default Nothing emptyScript
 
 
 

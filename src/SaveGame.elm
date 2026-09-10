@@ -1,16 +1,15 @@
-module SaveGame exposing (SaveGame, codec, restore, toString)
+module SaveGame exposing (SaveGame, applyState, codec, restore, toString)
 
 {-| Save and restore game state types and helpers.
 -}
 
-import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec, Error, Value)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Engine exposing (Actor, ActorDef, ActorId, Room, RoomId, Verb(..))
+import Engine exposing (Actor, ActorId, Room, RoomId, Verb(..))
 import Engine.Helpers
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
@@ -78,52 +77,53 @@ fromActor id actor =
     }
 
 
-toActor : ActorId -> ActorState -> ActorDef -> Actor
-toActor id state def =
+{-| Overlays a save file's per-instance fields onto an already-fully-formed
+`Actor` (one of `World.actors`' template actors, carrying its real
+atlas/sprites/icon/scripts/zakBehavior) -- everything `ActorState` doesn't
+carry (atlas, the sprites zipper's underlying frames, icon, scripts,
+zakBehavior, motors) is left exactly as `actor` already had it.
+-}
+applyState : ActorState -> Actor -> Actor
+applyState state actor =
     let
         spriteIndex =
             Direction.toInt state.direction
 
         -- Try to restore sprite index from save game, assuming an "idle" state
         newSprites =
-            Zipper.findFirst (\( idx, _ ) -> idx == spriteIndex) def.sprites
-                |> Maybe.withDefault def.sprites
+            Zipper.findFirst (\( idx, _ ) -> idx == spriteIndex) actor.sprites
+                |> Maybe.withDefault actor.sprites
     in
-    { id = id
-    , name = state.name
-    , position = state.position
-    , zOrder = state.zOrder
-    , pivot = state.pivot
-    , allowsScaling = state.allowsScaling
-    , direction = state.direction
-    , description = state.description
-    , hitBox = state.hitBox
-    , usePosition = state.usePosition
-    , useDirection = state.useDirection
-    , visible = state.visible
-    , interactive = state.interactive
-    , defaultVerb = state.defaultVerb
-    , roomId = state.roomId
-    , atlas = def.atlas
-    , sprites = newSprites
-    , icon = def.icon
-    , scripts = def.script
-    , motors = []
-    , textColor = state.textColor
-    , zakBehavior = def.zakBehavior
+    { actor
+        | name = state.name
+        , position = state.position
+        , zOrder = state.zOrder
+        , pivot = state.pivot
+        , allowsScaling = state.allowsScaling
+        , direction = state.direction
+        , description = state.description
+        , hitBox = state.hitBox
+        , usePosition = state.usePosition
+        , useDirection = state.useDirection
+        , visible = state.visible
+        , interactive = state.interactive
+        , defaultVerb = state.defaultVerb
+        , roomId = state.roomId
+        , sprites = newSprites
+        , textColor = state.textColor
     }
 
 
-restore : Dict ActorId ActorDef -> SaveGame -> { a | rooms : Zipper Room, actors : Dict ActorId Actor } -> { a | rooms : Zipper Room, actors : Dict ActorId Actor }
-restore defs saveGame model =
+restore : Dict ActorId Actor -> SaveGame -> { a | rooms : Zipper Room, actors : Dict ActorId Actor } -> { a | rooms : Zipper Room, actors : Dict ActorId Actor }
+restore templates saveGame model =
     let
         newActors =
             Dict.merge
                 (\_ _ accum -> accum)
-                (\id state def accum -> Dict.insert id (toActor id state def) accum)
-                (\id def accum -> Dict.insert id (Actor.fromDef def) accum)
+                (\id state actor accum -> Dict.insert id (applyState state actor) accum)
+                (\id actor accum -> Dict.insert id actor accum)
                 saveGame.actors
-                defs
+                templates
                 Dict.empty
 
         newRooms =

@@ -1,5 +1,6 @@
 module Scripts.TestRoom exposing (..)
 
+import Actor
 import Artwork.Hero as Hero
 import Artwork.Items as Items
 import Engine exposing (Script(..))
@@ -9,78 +10,42 @@ import Scripts.Shared exposing (..)
 import WalkAreas
 
 
-bearDef =
-    { id = "Bear"
-    , atlas = Items.atlas
-    , sprites = Items.bearSprites
-    , icon = Just Items.bearIcon
-    , script =
-        itemScript
-            |> onUse (\_ _ -> [ heroSay "I'd better not to touch it." ])
-    , zakBehavior = Nothing
-    }
+bear =
+    Actor.template "Bear"
+        Items.atlas
+        Items.bearSprites
+        (Just Items.bearIcon)
+        (itemScript |> onUse (\_ _ -> [ heroSay "I'd better not to touch it." ]))
 
 
-noteDef =
-    { id = "Note"
-    , atlas = Items.atlas
-    , sprites = Items.noteSprites
-    , icon = Just Items.noteIcon
-    , script = itemScript
-    , zakBehavior = Nothing
-    }
+note =
+    Actor.template "Note" Items.atlas Items.noteSprites (Just Items.noteIcon) itemScript
 
 
-doorDef =
-    { id = "Door"
-    , atlas = Items.atlas
-    , sprites = Items.doorSprites
-    , icon = Nothing
-    , script = doorScript
-    , zakBehavior = Nothing
-    }
+door =
+    Actor.template "Door" Items.atlas Items.doorSprites Nothing doorScript
 
 
-wallClockDef =
-    { id = "WallClock"
-    , atlas = Items.atlas
-    , sprites = Items.clockSprite
-    , icon = Nothing
-    , script = itemScript
-    , zakBehavior = Nothing
-    }
+wallClock =
+    Actor.template "WallClock" Items.atlas Items.clockSprite Nothing itemScript
 
 
-door2Def =
-    { id = "Door2"
-    , atlas = Items.atlas
-    , sprites = Items.doorSprites
-    , icon = Nothing
-    , script = doorScript
-    , zakBehavior = Nothing
-    }
+door2 =
+    Actor.template "Door2" Items.atlas Items.doorSprites Nothing doorScript
 
 
-door3Def =
-    { id = "Door3"
-    , atlas = Items.atlas
-    , sprites = Items.doorSprites
-    , icon = Nothing
-    , script = doorScript
-    , zakBehavior = Nothing
-    }
+door3 =
+    Actor.template "Door3" Items.atlas Items.doorSprites Nothing doorScript
 
 
-sheriffDef =
-    { id = "Sheriff"
-    , atlas = Hero.atlas
-    , sprites = Hero.heroSprites
-    , icon = Nothing
-    , script =
-        npcScript
+sheriff =
+    Actor.template "Sheriff"
+        Hero.atlas
+        Hero.heroSprites
+        Nothing
+        (npcScript
             |> onTalk (\_ _ -> [ heroSay "Busy day, uh?", say "Get lost. We don't like strangers here." "Sheriff" ])
-    , zakBehavior = Nothing
-    }
+        )
 
 
 room =

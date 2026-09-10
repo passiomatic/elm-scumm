@@ -77,38 +77,28 @@ let CoronersOffice = define_scene("CoronersOffice", {
         end)
     end,
 
-    # NOTE: the original is a 7-way if/else-if/.../else ladder. Zak's own
-    # `if` has no `else if` at all -- only a plain `if ... else ... end`
-    # (confirmed directly against the parser, not just the language doc:
-    # `ifStmt` only ever accepts one `else`, which is itself just a block,
-    # never another `if` keyword). A faithful port means either nesting
-    # five levels deep, or -- since these seven conditions are already
-    # mutually exclusive by construction (`looked_at_trons` only ever
-    # equals one value at a time) -- a flat sequence of independent `if`s,
-    # used here. See the report: this is a new finding, not something
-    # Bank.dinky's own port had occasion to surface.
+    # NOTE: the original is a 7-way if/else-if/.../else ladder -- ported
+    # as a real `else if` chain, since Zak now has one (see
+    # design/Zak Language Implementation.md's "Second validation pass" --
+    # this file's own first port of this function, before `else if`
+    # existed, used a flat sequence of independent `if`s instead; kept
+    # only as a historical note there now, not as the live version here).
     look_at_trons = function(self, tron):
         self.looked_at_trons = self.looked_at_trons + 1  # NOTE: no ++/-- operator in Zak -- see the report
         if self.looked_at_trons == 1:
             Actor.say_line("These things were creepy. I'm glad they were deactivated.", delores)
-        end
-        if self.looked_at_trons == 2:
+        else if self.looked_at_trons == 2:
             Actor.say_line("They should serve as a warning about the dangers of AI.", delores)
-        end
-        if self.looked_at_trons == 3:
+        else if self.looked_at_trons == 3:
             Actor.say_line("Scary to think about Uncle Chuck getting digitized and sucked into his AI creation.", delores)
-        end
-        if self.looked_at_trons == 4:
+        else if self.looked_at_trons == 4:
             Actor.say_line("I'm glad me and those two federal agents were able to get him out.", delores)
-        end
-        if self.looked_at_trons == 5:
+        else if self.looked_at_trons == 5:
             Actor.say_line("Of course, he will probably spend the rest of his life in that sanitarium.", delores)
-        end
-        if self.looked_at_trons == 6:
+        else if self.looked_at_trons == 6:
             Actor.say_line("I shudder to think what would have happened if we hadn't gotten to him in time.", delores)
             heard_about("ai")
-        end
-        if self.looked_at_trons > 6:
+        else:
             Actor.say_line("The Tron 3000™ machines creep me out more than being in the morgue.", delores)
         end
     end,

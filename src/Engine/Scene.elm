@@ -7,7 +7,11 @@ module Engine.Scene exposing
     , Walkbox
     , bind
     , codec
+    , layersMatching
+    , objectsMatching
     , toRoom
+    , viewBehindActors
+    , viewInFrontOfActors
     )
 
 {-| A scene's _geometry_ — background, layers, room bounds, walkboxes —
@@ -163,7 +167,10 @@ import Engine.Direction as Direction exposing (Direction)
 import Engine.Helpers
 import Engine exposing (Room, Scale)
 import Engine.Load as Load
+import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Geometry exposing (Rect)
+import Html exposing (Html, div, text)
+import Html.Attributes exposing (style)
 import Json.Decode as Decode
 import Json.Encode as Encode
 import Room
@@ -586,3 +593,238 @@ parseScalePoint entry =
 
         _ ->
             Nothing
+
+
+
+-- RENDERING (HTML/CSS, an interim step before a real WebGL renderer)
+
+
+{-| Renders everything that belongs *behind* the live game's actors --
+`background` plus every layer/object with `zOrder >= 0` -- via plain
+HTML/CSS `div`s (`background-image`/`background-position` cropping), the
+same technique `Tools/SceneStudio.elm` already uses and has proven
+against real content. Duplicated here rather than shared with that tool
+(a deliberate choice, not an oversight -- see this repo's own plan
+history): SceneStudio keeps its own copy for its editor-specific concerns
+(zoom, selection, hit-testing for authoring), this one stays a plain
+function of `Scene`/`SpriteSheet` data, generic over `msg`.
+
+`camera` is the current `Viewport.translation` (room-space pixels the
+camera has scrolled by) -- threaded into each layer's own parallax
+math (`viewParallaxLayer`) and into each object's position (implicitly
+`parallax = 1`, the same rate actors themselves pan at), so this stays
+pixel-aligned with the `Canvas`-drawn actors as the camera moves. No
+outer translate wrapper needed at the call site beyond a plain pixel
+`scale` -- panning is handled in here, per-element, exactly the way
+`SceneStudio`'s own (currently inert, `cameraX = 0`) parallax formula was
+already built to work once given a real camera position.
+-}
+viewBehindActors : Vec2 -> String -> SpriteSheet -> Scene -> Html msg
+viewBehindActors camera imageUrl sheet scene =
+    viewSceneLayer camera imageUrl sheet scene (\zOrder -> zOrder >= 0)
+
+
+{-| Renders everything that belongs *in front of* the live game's actors
+-- every layer/object with `zOrder < 0` (in practice, just DeloresDev's
+own `near_foreground`/`mid_foreground` convention -- confirmed against
+real `Diner.json` content, never a real object). Same technique and
+camera handling as `viewBehindActors`; kept as a separate function
+(rather than one function returning two `Html`s) so the call site can
+freely place each one at a different `z-index` relative to the actors'
+own `Canvas` element.
+-}
+viewInFrontOfActors : Vec2 -> String -> SpriteSheet -> Scene -> Html msg
+viewInFrontOfActors camera imageUrl sheet scene =
+    viewSceneLayer camera imageUrl sheet scene (\zOrder -> zOrder < 0)
+
+
+viewSceneLayer : Vec2 -> String -> SpriteSheet -> Scene -> (Int -> Bool) -> Html msg
+viewSceneLayer camera imageUrl sheet scene keep =
+    div []
+        (List.concat
+            [ layersMatching keep scene
+                |> List.map (viewParallaxLayer camera imageUrl sheet)
+            , objectsMatching keep scene
+                |> List.map (viewObjectPure camera scene.roomSize.y imageUrl sheet)
+            ]
+        )
+
+
+{-| `background` treated as one more `LayerEntry` (`parallax = 1`, the
+same "pans at the normal rate" default every real per-object parallax
+value already falls back to when absent) at `zOrder = 0`, sorting it in
+alongside `scene.layers` -- matching `Tools/SceneStudio.elm`'s own
+`allSceneLayers`.
+-}
+allSceneLayers : Scene -> List LayerEntry
+allSceneLayers scene =
+    LayerEntry scene.background 1 0
+        :: scene.layers
+        |> List.sortBy .zOrder
+
+
+{-| Every layer (background included, see `allSceneLayers`) whose own
+`zOrder` satisfies `keep` -- the partitioning `viewBehindActors`/
+`viewInFrontOfActors` are built from, exposed on its own (data in, data
+out, no `Html` involved) so it's directly testable against real scene
+content.
+-}
+layersMatching : (Int -> Bool) -> Scene -> List LayerEntry
+layersMatching keep scene =
+    allSceneLayers scene |> List.filter (\layer -> keep layer.zOrder)
+
+
+{-| Every object whose own `zOrder` satisfies `keep` -- objects with no
+`zOrder` at all (`Trigger`/`Spot`, see `ObjectEntry`'s own doc) match
+neither `keep` nor its negation, and are excluded from both
+`viewBehindActors` and `viewInFrontOfActors` either way (consistent with
+them never rendering anything regardless, per `renderableFrame`).
+-}
+objectsMatching : (Int -> Bool) -> Scene -> List ObjectEntry
+objectsMatching keep scene =
+    scene.objects |> List.filter (\object -> object.zOrder |> Maybe.map keep |> Maybe.withDefault False)
+
+
+viewParallaxLayer : Vec2 -> String -> SpriteSheet -> LayerEntry -> Html msg
+viewParallaxLayer camera imageUrl sheet layer =
+    div
+        [ style "position" "absolute"
+        , style "left" (px (-camera.x * layer.parallax))
+        , style "top" "0"
+        , style "z-index" (zIndexFor layer.zOrder)
+        ]
+        (viewTiles imageUrl sheet layer.name)
+
+
+{-| Lays out a layer's frame names left-to-right: tile _N_'s canvas
+starts at the sum of every earlier tile's own `sourceSize.x`. A name that
+doesn't resolve to a real frame is skipped rather than breaking the whole
+layer's layout.
+-}
+viewTiles : String -> SpriteSheet -> List String -> List (Html msg)
+viewTiles imageUrl sheet names =
+    let
+        step : String -> ( Float, List (Html msg) ) -> ( Float, List (Html msg) )
+        step name ( tileX, tiles ) =
+            case SpriteSheet.frame name sheet of
+                Nothing ->
+                    ( tileX, tiles )
+
+                Just geometry ->
+                    ( tileX + geometry.sourceSize.x
+                    , tiles
+                        ++ [ div
+                                [ style "position" "absolute"
+                                , style "left" (px tileX)
+                                , style "top" "0"
+                                ]
+                                [ viewFrame [] imageUrl geometry ]
+                           ]
+                    )
+    in
+    List.foldl step ( 0, [] ) names |> Tuple.second
+
+
+{-| One object, if it has anything to show (see `renderableFrame`'s own
+doc for exactly which objects that is) -- `position` anchors the
+sprite's _center_, and `camera` shifts it at the same rate actors
+themselves pan at (`parallax = 1` implicitly -- objects don't carry
+their own `parallax` value the way layers do).
+-}
+viewObjectPure : Vec2 -> Float -> String -> SpriteSheet -> ObjectEntry -> Html msg
+viewObjectPure camera roomHeight imageUrl sheet object =
+    case renderableFrame sheet object of
+        Nothing ->
+            text ""
+
+        Just ( zOrder, geometry ) ->
+            div
+                [ style "position" "absolute"
+                , style "left" (px (object.position.x - geometry.sourceSize.x / 2 - camera.x))
+                , style "top" (px (objectPositionY roomHeight object - geometry.sourceSize.y / 2 - camera.y))
+                , style "z-index" (objectZIndexFor zOrder)
+                ]
+                [ viewFrame [] imageUrl geometry ]
+
+
+{-| `position.y` measures height _above the floor_, not distance down
+from the ceiling -- see `Tools/SceneStudio.elm`'s own `objectPositionY`
+doc for the full, evidence-based derivation. `offset`/`sourceSize` (a
+frame's own trim geometry within its atlas canvas) stay plain image-space
+Y-down throughout, unaffected by this -- only the object's own `position`
+anchor needs the floor-up-to-CSS flip.
+-}
+objectPositionY : Float -> ObjectEntry -> Float
+objectPositionY roomHeight object =
+    roomHeight - object.position.y
+
+
+{-| Layers land in `-2..2` (real data never goes further); foreground
+layers (`zOrder < 0`) get a huge offset (`10000 - zOrder`) so they always
+win against every object; everything else is `-zOrder`. See
+`Tools/SceneStudio.elm`'s own `zIndexFor` doc for the live evidence this
+offset scheme is checked against.
+-}
+zIndexFor : Int -> String
+zIndexFor zOrder =
+    if zOrder < 0 then
+        String.fromInt (10000 - zOrder)
+
+    else
+        String.fromInt -zOrder
+
+
+{-| Objects negate their own `zOrder` too (lower `zOrder` = closer to
+camera, same direction as `zIndexFor`), offset by a constant
+(`1000 - zOrder`) safely above every real object's own `zOrder` and
+safely below the foreground layers' huge offset -- see
+`Tools/SceneStudio.elm`'s own `objectZIndexFor` doc for the live evidence
+(`Diner`'s `hotDog*`/`kitchen` pair) this scheme is checked against.
+-}
+objectZIndexFor : Int -> String
+objectZIndexFor zOrder =
+    String.fromInt (1000 - zOrder)
+
+
+{-| An object's `zOrder` and its first animation's first frame's
+geometry, only when every step actually resolves to something real --
+gates out `Trigger`/`Spot` (no `zOrder`), objects with no `animations` at
+all, and any animation with an empty `frames` list or a frame name the
+sheet doesn't actually have.
+-}
+renderableFrame : SpriteSheet -> ObjectEntry -> Maybe ( Int, FrameGeometry )
+renderableFrame sheet object =
+    case ( object.zOrder, List.head object.animations |> Maybe.andThen (.frames >> List.head) ) of
+        ( Just zOrder, Just frameName ) ->
+            SpriteSheet.frame frameName sheet |> Maybe.map (\geometry -> ( zOrder, geometry ))
+
+        _ ->
+            Nothing
+
+
+{-| A named frame cropped from the atlas image via plain CSS
+`background-position`, positioned at `offset` inside a canvas sized to
+`sourceSize` -- see `Engine.SpriteSheet.FrameGeometry`'s own doc for why
+that's the right way to draw a (possibly trimmed) frame without it
+visually jumping relative to its siblings.
+-}
+viewFrame : List (Html.Attribute msg) -> String -> FrameGeometry -> Html msg
+viewFrame extraAttrs imageUrl geometry =
+    div
+        ([ style "position" "absolute"
+         , style "left" (px geometry.offset.x)
+         , style "top" (px geometry.offset.y)
+         , style "width" (px geometry.frame.width)
+         , style "height" (px geometry.frame.height)
+         , style "background-image" ("url(\"" ++ imageUrl ++ "\")")
+         , style "background-repeat" "no-repeat"
+         , style "background-position" (px -geometry.frame.x ++ " " ++ px -geometry.frame.y)
+         ]
+            ++ extraAttrs
+        )
+        []
+
+
+px : Float -> String
+px value =
+    String.fromFloat value ++ "px"

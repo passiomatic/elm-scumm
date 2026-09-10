@@ -18,6 +18,7 @@ import Engine.Boot as Boot
 import Engine.Load as Load
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Scene)
+import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Fx exposing (Fx)
 import Geometry exposing (Rect)
 import Html as H exposing (Html)
@@ -71,6 +72,8 @@ type alias PlayingModel =
     , fx : Fx
     , zakEnv : Env
     , zakState : State
+    , dinerScene : Scene
+    , dinerSpriteSheet : SpriteSheet
     }
 
 
@@ -84,16 +87,18 @@ type Model
     | Playing PlayingModel
 
 
-{-| Two independent HTTP fetches have to both land before there's enough
+{-| Three independent HTTP fetches have to all land before there's enough
 to build a `PlayingModel` at all: the save data (`SaveGame`, always
-fetched) and Diner's real geometry (`Engine.Scene`, decoded from
-`sceneUrl`) -- `tryStartPlaying` only actually starts the game once both
-are `Just`.
+fetched), Diner's real geometry (`Engine.Scene`, decoded from
+`sceneUrl`), and Diner's real sprite-sheet frame data (`Engine.SpriteSheet`,
+decoded from `spriteSheetUrl`, needed to render that geometry at all) --
+`tryStartPlaying` only actually starts the game once all three are `Just`.
 -}
 type alias LoadingModel =
     { message : String
     , saveGame : Maybe SaveGame
     , dinerScene : Maybe Scene
+    , dinerSpriteSheet : Maybe SpriteSheet
     }
 
 
@@ -113,6 +118,16 @@ sceneUrl =
     "./src/Game/Diner.json"
 
 
+{-| Diner's sprite-sheet frame data -- fetched the same way `Tools/
+SceneStudio.elm` already does (`"./SpriteSheets/" ++ scene.sheet ++
+".json"`), needed to render `Diner.json`'s geometry at all (frame name ->
+pixel rect).
+-}
+spriteSheetUrl : String
+spriteSheetUrl =
+    "./SpriteSheets/Diner.json"
+
+
 getSaveGameData : String -> Cmd Msg
 getSaveGameData url =
     Http.get
@@ -129,22 +144,30 @@ getDinerScene =
         }
 
 
+getDinerSpriteSheet : Cmd Msg
+getDinerSpriteSheet =
+    Http.get
+        { url = spriteSheetUrl
+        , expect = Http.expectJson DinerSpriteSheetReceived (Codec.decoder SpriteSheet.codec)
+        }
+
+
 init : () -> ( Model, Cmd Msg )
 init () =
-    ( Loading { message = "Loading game...", saveGame = Nothing, dinerScene = Nothing }
-    , Cmd.batch [ getSaveGameData initUrl, getDinerScene ]
+    ( Loading { message = "Loading game...", saveGame = Nothing, dinerScene = Nothing, dinerSpriteSheet = Nothing }
+    , Cmd.batch [ getSaveGameData initUrl, getDinerScene, getDinerSpriteSheet ]
     )
 
 
-initPlaying : Room -> PlayingModel
-initPlaying dinerRoom =
+initPlaying : Scene -> SpriteSheet -> PlayingModel
+initPlaying dinerScene dinerSpriteSheet =
     let
         ( zakEnv, zakState ) =
             Interpreter.initialWorld (Dict.union Natives.natives EngineActor.natives)
     in
     { currentVerb = Walk
     , verbLine = ""
-    , rooms = World.rooms dinerRoom
+    , rooms = World.rooms (Scene.toRoom dinerScene)
     , actors = Dict.empty
 
     -- , signals = Set.empty
@@ -158,6 +181,8 @@ initPlaying dinerRoom =
     , fx = Fx.none
     , zakEnv = zakEnv
     , zakState = zakState
+    , dinerScene = dinerScene
+    , dinerSpriteSheet = dinerSpriteSheet
     }
 
 
@@ -170,6 +195,7 @@ type Msg
     | MouseMoved Event
     | SaveDataReceived (Result Http.Error SaveGame)
     | DinerSceneReceived (Result Http.Error Scene)
+    | DinerSpriteSheetReceived (Result Http.Error SpriteSheet)
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
@@ -205,24 +231,27 @@ loadingUpdate msg model =
         ( DinerSceneReceived (Err e), Loading loading ) ->
             ( Loading { loading | message = "Oops! Error while loading " ++ sceneUrl }, Cmd.none )
 
+        ( DinerSpriteSheetReceived (Ok spriteSheet), Loading loading ) ->
+            tryStartPlaying { loading | dinerSpriteSheet = Just spriteSheet }
+
+        ( DinerSpriteSheetReceived (Err e), Loading loading ) ->
+            ( Loading { loading | message = "Oops! Error while loading " ++ spriteSheetUrl }, Cmd.none )
+
         _ ->
             ( model, Cmd.none )
 
 
-{-| Only actually starts the game once BOTH independent fetches have
-landed (`loading.saveGame`, `loading.dinerScene`) -- otherwise just keeps
-waiting, whichever one arrived first.
+{-| Only actually starts the game once all three independent fetches have
+landed (`loading.saveGame`, `loading.dinerScene`, `loading.dinerSpriteSheet`)
+-- otherwise just keeps waiting, whichever ones arrived first.
 -}
 tryStartPlaying : LoadingModel -> ( Model, Cmd Msg )
 tryStartPlaying loading =
-    case ( loading.saveGame, loading.dinerScene ) of
-        ( Just saveGame, Just dinerScene ) ->
+    case ( loading.saveGame, ( loading.dinerScene, loading.dinerSpriteSheet ) ) of
+        ( Just saveGame, ( Just dinerScene, Just dinerSpriteSheet ) ) ->
             let
-                dinerRoom =
-                    Scene.toRoom dinerScene
-
                 modelAfterRestore =
-                    initPlaying dinerRoom
+                    initPlaying dinerScene dinerSpriteSheet
                         |> SaveGame.restore World.actors saveGame
 
                 newModel =
@@ -248,9 +277,18 @@ playingUpdate msg model =
     case msg of
         AnimationFrame time ->
             let
-                -- Turn into seconds
+                -- Turn into seconds, clamped to a sane maximum -- guards
+                -- against two real cases, not just a defensive nicety:
+                -- `initPlaying.lastFrameTime` starts at the Unix epoch, so
+                -- the very first tick would otherwise compute a dt of
+                -- literally billions of seconds (discovered live: it
+                -- froze Fx.blindsUp fully "closed" forever, since its own
+                -- 0.4s duration is instantly blown through in one huge
+                -- step -- see Fx.update -- and sent every dt-driven actor
+                -- update just as far out); a backgrounded tab resuming
+                -- later would hit the same problem for the same reason.
                 dt =
-                    toFloat (Time.posixToMillis time - Time.posixToMillis model.lastFrameTime) / 1000
+                    min (1 / 15) (toFloat (Time.posixToMillis time - Time.posixToMillis model.lastFrameTime) / 1000)
 
                 room =
                     Zipper.current model.rooms
@@ -755,6 +793,14 @@ sceneView model =
         actors =
             Engine.actorsInRoom (Just room.id) model.actors
 
+        -- Diner's real geometry/art renders via HTML/CSS (Engine.Scene's
+        -- own view functions, an interim step before a real WebGL
+        -- renderer -- see design/Engine Implementation.md) instead of
+        -- Room.render's flat-PNG/placeholder Canvas drawing. Every other
+        -- room (TestRoom/TestRoom2, no matching Scene) is unaffected.
+        isDinerRoom =
+            room.id == model.dinerScene.name
+
         attrs =
             [ A.class "room__canvas"
             , A.tabindex 0
@@ -763,33 +809,93 @@ sceneView model =
             , Mouse.onMove MouseMoved
             ]
     in
-    H.div [ A.style "position" "relative" ]
-        (Canvas.toHtmlWith
-            (canvasOptions model.rooms)
-            attrs
-            [ Canvas.group
-                [ Advanced.transform
-                    -- It is important to first scale *then* translate
-                    --   so we can keep logical (game) px values while
-                    --   doing viewport movement.
-                    [ Advanced.scale sceneScaling sceneScaling
-                    , Viewport.toTransform model.viewport
+    H.div
+        [ A.style "position" "relative"
+
+        -- Establishes a real stacking context (position:relative alone
+        -- doesn't) so the negative/positive z-index scene layers below
+        -- stay scoped to *this* wrapper -- without it, a negative
+        -- z-index child can escape to the page's own root stacking
+        -- context instead of just sitting behind this wrapper's canvas.
+        , A.style "z-index" "0"
+        ]
+        (List.concat
+            [ if isDinerRoom then
+                [ sceneHtmlLayer -1 (Scene.viewBehindActors (Viewport.translation model.viewport) dinerImageUrl model.dinerSpriteSheet model.dinerScene) ]
+
+              else
+                []
+            , [ Canvas.toHtmlWith
+                    (canvasOptions model.rooms)
+                    attrs
+                    [ Canvas.group
+                        [ Advanced.transform
+                            -- It is important to first scale *then* translate
+                            --   so we can keep logical (game) px values while
+                            --   doing viewport movement.
+                            [ Advanced.scale sceneScaling sceneScaling
+                            , Viewport.toTransform model.viewport
+                            ]
+                        , Advanced.imageSmoothing False
+                        ]
+                        [ if isDinerRoom then
+                            Canvas.clear ( -2000, -2000 ) 4000 4000
+
+                          else
+                            Room.render room model.textures
+                        , renderActors model.lastFrameTime room.scaling actors
+                        , Fx.render model.fx canvasWidth canvasHeight
+                        ]
+                    , Canvas.group
+                        -- Do not move HUD with viewport
+                        [ Advanced.transform [ Advanced.scale sceneScaling sceneScaling ]
+                        , Advanced.imageSmoothing False
+                        ]
+                        [ Hud.render model ]
                     ]
-                , Advanced.imageSmoothing False
-                ]
-                [ Room.render room model.textures
-                , renderActors model.lastFrameTime room.scaling actors
-                , Fx.render model.fx canvasWidth canvasHeight
-                ]
-            , Canvas.group
-                -- Do not move HUD with viewport
-                [ Advanced.transform [ Advanced.scale sceneScaling sceneScaling ]
-                , Advanced.imageSmoothing False
-                ]
-                [ Hud.render model ]
+              ]
+            , if isDinerRoom then
+                [ sceneHtmlLayer 1 (Scene.viewInFrontOfActors (Viewport.translation model.viewport) dinerImageUrl model.dinerSpriteSheet model.dinerScene) ]
+
+              else
+                []
+            , renderBalloons model
             ]
-            :: renderBalloons model
         )
+
+
+{-| Diner's atlas image (`SpriteSheets/Diner.png`, per its own sprite
+sheet's `meta.image`) -- a plain CSS `background-image` URL the browser
+fetches itself, no separate `Http.get`/`Canvas.Texture` needed for the
+pixels themselves, only for `spriteSheetUrl`'s frame-rect JSON.
+-}
+dinerImageUrl : String
+dinerImageUrl =
+    "./SpriteSheets/" ++ "Diner.png"
+
+
+{-| Wraps one of `Engine.Scene`'s HTML layers so it stays pixel-aligned
+with the canvas as the camera pans (camera translation is handled inside
+`Engine.Scene`'s own view functions, per-element -- this wrapper only
+ever needs the uniform pixel `scale`) and sits at the right stacking
+position relative to it: `zIndex < 0` paints behind the (unpositioned,
+so always mid-stack) canvas element, `zIndex > 0` paints in front of it,
+per ordinary CSS stacking rules -- confirmed against `.room__canvas`'s
+own CSS, which sets no `position`/`z-index` of its own, and `.balloon`'s
+`z-index: 10`, safely above either.
+-}
+sceneHtmlLayer : Int -> Html Never -> Html Msg
+sceneHtmlLayer zIndex content =
+    H.div
+        [ A.style "position" "absolute"
+        , A.style "top" "0"
+        , A.style "left" "0"
+        , A.style "z-index" (String.fromInt zIndex)
+        , A.style "transform" ("scale(" ++ String.fromFloat sceneScaling ++ ")")
+        , A.style "transform-origin" "top left"
+        , A.style "pointer-events" "none"
+        ]
+        [ H.map never content ]
 
 
 {-| Sort actors using pivot Y position leveraging the painter algo.

@@ -23,7 +23,7 @@ if (typeof window !== "undefined") {
           // Wait for the inner elements to be rendered before using them
           requestAnimationFrame(() => {
             this.canvas = this.querySelector("canvas");
-            this.context = this.canvas.getContext("2d", { alpha: false });
+            this.context = this.canvas.getContext("2d", { alpha: true });
             this.mounted = true;
 
             this.setCanvasDimensions();

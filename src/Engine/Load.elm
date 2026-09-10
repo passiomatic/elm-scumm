@@ -60,13 +60,15 @@ readField state value fieldName =
             Nothing
 
 
-{-| The `id` field `define_actor` stamps onto every table it returns —
-`Nothing` if `value` isn't a table `define_actor` actually produced (no
-`id` field, or `id` isn't a `String`).
+{-| The `_id` field `define_actor` stamps onto every table it returns —
+leading underscore so it doesn't collide with a game-authored `id` field
+of its own (a save-file id, a "criminal id" stat, whatever) — `Nothing` if
+`value` isn't a table `define_actor` actually produced (no `_id` field, or
+`_id` isn't a `String`).
 -}
 actorId : State -> Value -> Maybe String
 actorId state value =
-    case readField state value "id" of
+    case readField state value "_id" of
         Just (VString id) ->
             Just id
 

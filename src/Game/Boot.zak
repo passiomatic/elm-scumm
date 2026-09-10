@@ -1,0 +1,49 @@
+# ----------------------------------------------------------------------------
+#
+#  Tentative: the first real actor moved out of Elm (src/Scripts/TestRoom.elm's
+#  `sheriff`) and into Zak, to prove the "Zak path" end to end. Unlike
+#  design/Bank.zak's pretend-natives experiment, this uses only natives that
+#  actually exist today (Actor.say_line, Thread.start/wait_for, define_actor).
+#
+#  Only `verb_talkto` is defined -- Sheriff's other verbs (Look, Use, ...)
+#  still fall back to whatever src/Scripts/TestRoom.elm's own Elm `Script`
+#  provides: Actor.runScript tries Zak first, per verb, and only falls
+#  through to the Elm closures when a verb field is missing.
+#
+#  Later: this file grows into the real Boot.zak manifest design/Engine
+#  Implementation.md's "World loading" section describes
+#  (return { master_verb_list = ..., scripts = [...] }) -- not attempted yet.
+#
+#  Not wired into the live game yet either way: nothing runs this file
+#  through Zak.Interpreter.runIncremental or calls Actor.setZakBehavior with
+#  its result -- that loader is the next missing piece, still to be written.
+#
+#  No `return`-ed manifest of what got defined here (deliberately, not an
+#  oversight): a `let`-bound top-level name already lands in the one shared
+#  "world" frame every loaded file's top-level statements land in
+#  (Zak.Interpreter.initialWorld/runIncremental), which is a plain heap cell
+#  the loader can read directly (same shape Engine.Load.readField already
+#  reads a table's own fields from) -- filtering it down to just the real
+#  actor/scene tables via Engine.Load.actorId, same structural check
+#  Actor.say_line already relies on. No authoring convention to remember,
+#  no risk of forgetting to list something as files grow to define many
+#  actors.
+#
+# ----------------------------------------------------------------------------
+
+# A minimal stand-in for the hero, just so Sheriff's own dialogue can name
+# who's speaking -- Actor.say_line's second argument must be an actor table
+# with an _id field (Engine.Load.actorId), and nothing defines the hero as a
+# Zak table yet.
+let Hero = define_actor("$Hero", {})
+
+let Sheriff = define_actor("Sheriff", {
+    verb_talkto = function(self):
+        Thread.start(function():
+            Actor.say_line("Busy day, uh?", Hero)
+            Thread.wait_for(1.4)
+            Actor.say_line("Get lost. We don't like strangers here.", self)
+        end)
+        return nil
+    end
+})

@@ -47,7 +47,7 @@ nested `define_object(...)` call in its table into its own entry, tagged
 with this scene's own id — that flattening isn't implemented here yet
 (`define_object` itself doesn't exist yet either). Right now
 `define_scene(name, table)` does exactly what `define_actor` does:
-stamps `id = name` and hands the table back unchanged, nested objects
+stamps `_id = name` and hands the table back unchanged, nested objects
 and all, un-flattened. Good enough to start loading a scene's top-level
 fields (`enter`/`exit`/whatever else) and to have something to design the
 flattening step against, not a finished implementation.
@@ -94,7 +94,7 @@ natives =
           , NativeZakExpr
                 """
                 function(name, table):
-                    table.id = name
+                    table._id = name
                     return table
                 end
                 """
@@ -103,7 +103,7 @@ natives =
           , NativeZakExpr
                 """
                 function(name, table):
-                    table.id = name
+                    table._id = name
                     return table
                 end
                 """

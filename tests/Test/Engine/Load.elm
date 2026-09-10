@@ -111,7 +111,7 @@ suite =
                     in
                     Load.fields state value
                         |> Dict.keys
-                        |> Expect.equal [ "bank_teller", "id", "music_pool", "wall_clock" ]
+                        |> Expect.equal [ "_id", "bank_teller", "music_pool", "wall_clock" ]
             , test "a nested object-shaped field reads back as its own VTable, ready for Dict.get by name" <|
                 \_ ->
                     let

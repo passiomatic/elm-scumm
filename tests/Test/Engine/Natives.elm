@@ -27,9 +27,9 @@ suite : Test
 suite =
     describe "Engine.Natives"
         [ describe "define_actor" <|
-            [ test "stamps the given name onto the table as id" <|
+            [ test "stamps the given name onto the table as _id" <|
                 \_ ->
-                    run "let a = define_actor(\"Taylor\", { health = 100 })\nreturn a.id"
+                    run "let a = define_actor(\"Taylor\", { health = 100 })\nreturn a._id"
                         |> Expect.equal (Ok (VString "Taylor"))
             , test "every other field on the table passes through untouched" <|
                 \_ ->
@@ -71,10 +71,10 @@ suite =
                 \_ ->
                     run "return define_actor(\"Taylor\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
-            , test "a non-table second argument is a NotATable, from the plain `table.id = name` assignment inside define_actor -- nothing bespoke" <|
+            , test "a non-table second argument is a NotATable, from the plain `table._id = name` assignment inside define_actor -- nothing bespoke" <|
                 \_ ->
                     run "return define_actor(\"Taylor\", 1)"
-                        |> Expect.equal (Err (RuntimeError (NotATable (VNumber 1) "id")))
+                        |> Expect.equal (Err (RuntimeError (NotATable (VNumber 1) "_id")))
             , test "define_actor is not part of the language's own stdlib -- absent unless a caller wires Engine.Natives.natives in, unlike Math/String/print/type" <|
                 \_ ->
                     I.run Dict.empty "return define_actor(\"Taylor\", { health = 100 })"
@@ -82,9 +82,9 @@ suite =
                         |> Expect.equal (Err (RuntimeError (UndefinedName "define_actor")))
             ]
         , describe "define_scene (design/Engine Implementation.md's define_room, renamed to match Engine.Scene) -- currently a stub, exactly define_actor's shape" <|
-            [ test "stamps the given name onto the table as id" <|
+            [ test "stamps the given name onto the table as _id" <|
                 \_ ->
-                    run "let s = define_scene(\"Bank\", { music_pool = \"town\" })\nreturn s.id"
+                    run "let s = define_scene(\"Bank\", { music_pool = \"town\" })\nreturn s._id"
                         |> Expect.equal (Ok (VString "Bank"))
             , test "every other field on the table passes through untouched" <|
                 \_ ->
@@ -123,7 +123,7 @@ suite =
             , test "a non-table second argument is a NotATable, same as define_actor -- nothing bespoke" <|
                 \_ ->
                     run "return define_scene(\"Bank\", 1)"
-                        |> Expect.equal (Err (RuntimeError (NotATable (VNumber 1) "id")))
+                        |> Expect.equal (Err (RuntimeError (NotATable (VNumber 1) "_id")))
             , test "define_scene is not part of the language's own stdlib either" <|
                 \_ ->
                     I.run Dict.empty "return define_scene(\"Bank\", { music_pool = \"town\" })"

@@ -1,0 +1,66 @@
+# ----------------------------------------------------------------------------
+#
+#  Tentative: same treatment `src/Game/Diner.zak` already got -- a real
+#  scene's geometry (src/Game/AStreet.json, decoded by Engine.Scene) paired
+#  with Zak-defined room behavior (this file), attached the same way via
+#  Engine.Boot.attachBehaviors and Room.runEnter/runExit.
+#
+#  This is NOT a faithful port of the real src/Game/AStreet.dinky -- checked
+#  that file directly first, and its real `enter` depends entirely on
+#  subsystems this engine doesn't have yet:
+#    - a localized "note headline" system (TEXT/SAY string-table macros,
+#      assignHeadline's random-per-playthrough text assignment to the 12
+#      nickelNoteN objects) driven from preEnter -- there's no `preEnter`
+#      hook at all here either (Room.runEnter/runExit only ever look for
+#      `enter`/`exit`, see Room.elm's own zakHook), so it's dropped, not
+#      just simplified.
+#    - two startthread'd loops (saleSign, flashPhone) built on
+#      objectState/roomLightEnable/breaktime-in-a-loop and the story-state
+#      natives heardAbout/randomodds/SETTING -- none of which exist yet
+#      (Engine.Actor's natives are only say_line/shut_up/walk_to so far).
+#    - GLOBAL(hired_lenore_state)-conditional actor placement/animation
+#      (actorAt/actorUsePos/actorLockFacing/playAnimation) swapping Peter,
+#      Chuckie and Lenore in or out along with the trashcan/leatherChair --
+#      there's no GLOBAL/story-state storage yet, and no way to spawn an
+#      Elm Actor from a Zak script at all.
+#    - a 53-object (43 "star" + 10 "starB") objectOffset/twinkleStar
+#      lighting loop -- twinkleStar has no equivalent native here.
+#  So, matching Diner.zak's own precedent: `enter`/`exit` below are a
+#  minimal stand-in that proves the mechanism, not a recreation of
+#  AStreet's real content. Its 30+ other DEFINE_OBJECTs (doors, signs,
+#  the phone booth, the dumpster, the bottle, ...) aren't ported at all --
+#  same reasoning Diner.zak already gave: turning a bound object into a
+#  real, renderable, clickable Actor needs work Engine.Scene.BoundObject's
+#  own doc already flags as separately out of scope.
+#
+#  Correction: AStreet does NOT connect directly to Diner -- an earlier
+#  version of this comment claimed otherwise and was wrong. The real
+#  dinky content's own room graph is Diner <-> MainStreet <-> AStreet:
+#  Diner's front door (src/Game/Diner.dinky's MainStreetDoor) goes to
+#  `@MainStreet.dinerDoor`, and MainStreet's own `AStreetDoor` object is
+#  what goes to `@AStreet.mainStreetDoor` (`src/Game/MainStreet.dinky`,
+#  now added alongside its own tentative `MainStreet.zak`). AStreet's own
+#  `mainStreetDoor` object (a plain walkto, no `to_door`) is the door back
+#  the other way. So this scene's real neighbor is MainStreet, not Diner.
+#
+#  Only `enter`/`exit` are defined, same shape as Diner.zak's.
+#
+#  Not wired into the live game by itself: same caveat as Diner.zak --
+#  nothing runs this file except Engine.Boot's own compiled-in copy of it
+#  (Engine/Boot.elm's `sources`), which does not exist yet for this file.
+#  Also not yet true: an actual door connecting AStreet and MainStreet
+#  (MainStreet's front-door object triggering a `ChangeRoom` here, and an
+#  anchor actor here playing the "mainStreetDoor" role `World.dinerDoor`
+#  plays for Diner) -- both are separate, subsequent wiring work.
+#
+# ----------------------------------------------------------------------------
+
+let AStreet = define_scene("AStreet", {
+    enter = function(self, from_door):
+        Actor.say_line("Looks like the Nickel News is still open.", Hero)
+        return nil
+    end,
+    exit = function(self):
+        return nil
+    end
+})

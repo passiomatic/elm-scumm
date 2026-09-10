@@ -1,0 +1,80 @@
+# ----------------------------------------------------------------------------
+#
+#  Tentative: same treatment `src/Game/Diner.zak`/`src/Game/AStreet.zak`
+#  already got -- a real scene's geometry (src/Game/MainStreet.json,
+#  converted from src/Game/MainStreet.wimpy via scripts/convert_wimpy.py,
+#  decoded by Engine.Scene) paired with Zak-defined room behavior (this
+#  file), attached the same way via Engine.Boot.attachBehaviors and
+#  Room.runEnter/runExit.
+#
+#  MainStreet is the real connecting room between Diner and AStreet --
+#  checked src/Game/Diner.dinky (its MainStreetDoor goes to
+#  `@MainStreet.dinerDoor`) and src/Game/MainStreet.dinky itself (its own
+#  `dinerDoor` goes to `@Diner.MainStreetDoor`, and its `AStreetDoor` goes
+#  to `@AStreet.mainStreetDoor`) directly, rather than assuming -- an
+#  earlier version of `AStreet.zak`'s own header wrongly guessed Diner and
+#  AStreet connected directly; they don't, MainStreet sits between them.
+#
+#  This is NOT a faithful port of the real src/Game/MainStreet.dinky --
+#  checked that file directly first, and its real `enter` depends
+#  entirely on subsystems this engine doesn't have yet:
+#    - two startthread'd loops (flickerNeonLight, flashDinerSign) built on
+#      objectState/playSoundAt/breaktime-in-a-loop -- none of which exist
+#      yet (Engine.Actor's natives are only say_line/shut_up/walk_to so
+#      far).
+#    - a cross-room read/call, `SheriffsOffice.resetSheriffCoronerPuzzle()`
+#      -- no cross-room Zak table access exists yet (every scene/actor
+#      table lives in the one shared boot-time frame, per Engine.Boot's
+#      own doc, but nothing here resolves `RoomName.field` lookups against
+#      another room's own zakBehavior table).
+#    - a conditional read of `Alleyway.thimbleconPoster.state` -- same
+#      cross-room-access gap, plus Alleyway has no asset in this repo at
+#      all yet.
+#    - a 78-object (66 "star" + 12 "starB") objectOffset/twinkleStar
+#      lighting loop -- twinkleStar has no equivalent native here, same
+#      gap AStreet.zak's own header already flags.
+#    - objectHidden(greenFireHydrant, YES) -- no objectHidden native yet.
+#  So, matching the established precedent: `enter`/`exit` below are a
+#  minimal stand-in that proves the mechanism, not a recreation of
+#  MainStreet's real content. Its 25+ other DEFINE_OBJECTs (the fire
+#  hydrant's whole multi-verb puzzle, the bank/City Hall/watch-repair
+#  signage, the traffic cones, Willie's whole meet-cute sequence) aren't
+#  ported at all -- same reasoning already given: turning a bound object
+#  into a real, renderable, clickable Actor is separately out of scope
+#  (`Engine.Scene.BoundObject`'s own doc).
+#
+#  MainStreet's own door graph, for whoever wires the next piece: besides
+#  `dinerDoor` (-> Diner) and `AStreetDoor` (-> AStreet), it also has
+#  `alleywayDoor` (-> Alleyway.MainStreetDoor), `bankDoor` (-> Bank -- this
+#  repo *does* have Bank.json/Bank.wimpy already, just no Bank.zak yet),
+#  `cityHallDoor` (-> CityHall.mainStreetDoor) and `quickiePalDoor` (->
+#  QuickiePalOutside.mainStreetDoor) -- Alleyway/CityHall/QuickiePalOutside
+#  have no asset in this repo at all yet, and `BStreetDoor`/`highwayDoor`
+#  are both dead ends by design in the real game (`sayLine`-only, no
+#  `to_door`).
+#
+#  Only `enter`/`exit` are defined, same shape as the others.
+#
+#  Not wired into the live game by itself: same caveat as Diner.zak/
+#  AStreet.zak -- nothing runs this file except Engine.Boot's own
+#  compiled-in copy of it (Engine/Boot.elm's `sources`), which does not
+#  exist yet for this file. Also not yet true: any actual doors (a
+#  MainStreet <-> Diner anchor-actor pair like `World.dinerDoor`, and
+#  another MainStreet <-> AStreet pair) -- separate, subsequent wiring
+#  work. `SpriteSheets/MainStreet.png`/`.json` do exist though (real
+#  TexturePacker output, same shape as Diner's and AStreet's own), so once
+#  wired, MainStreet is renderable via `Engine.Scene.viewBehindActors`/
+#  `viewInFrontOfActors` the same way Diner already is -- no separate art
+#  pipeline gap here.
+#
+# ----------------------------------------------------------------------------
+
+let MainStreet = define_scene("MainStreet", {
+    enter = function(self, from_door):
+        Actor.say_line("The diner's not far from here.", Hero)
+        return nil
+    end,
+    exit = function(self):
+        return nil
+    end
+})

@@ -38,14 +38,15 @@ door3 =
     Actor.template "Door3" Items.atlas Items.doorSprites Nothing doorScript
 
 
+{-| No `onTalk` override -- Sheriff's talk-to behavior now comes from
+`src/Game/Boot.zak` (`Engine.Boot.attachBehaviors`), which
+`Actor.zakDispatch` tries before ever falling back to `npcScript`'s own
+base `talkTo`. Left as `npcScript` unchanged, not removed entirely: if
+attaching Zak behavior ever fails for Sheriff specifically, this is the
+visible fallback ("I'd better not to bother him"), not a silent no-op.
+-}
 sheriff =
-    Actor.template "Sheriff"
-        Hero.atlas
-        Hero.heroSprites
-        Nothing
-        (npcScript
-            |> onTalk (\_ _ -> [ heroSay "Busy day, uh?", say "Get lost. We don't like strangers here." "Sheriff" ])
-        )
+    Actor.template "Sheriff" Hero.atlas Hero.heroSprites Nothing npcScript
 
 
 room =

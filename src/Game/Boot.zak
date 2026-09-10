@@ -14,9 +14,10 @@
 #  Implementation.md's "World loading" section describes
 #  (return { master_verb_list = ..., scripts = [...] }) -- not attempted yet.
 #
-#  Not wired into the live game yet either way: nothing runs this file
-#  through Zak.Interpreter.runIncremental or calls Actor.setZakBehavior with
-#  its result -- that loader is the next missing piece, still to be written.
+#  Wired into the live game via src/Engine/Boot.elm's `attachBehaviors` --
+#  but that module keeps its own compiled-in COPY of this file's functional
+#  content (not a fetch of this actual file), since real per-file HTTP
+#  loading doesn't exist yet. Keep the two in sync by hand until it does.
 #
 #  No `return`-ed manifest of what got defined here (deliberately, not an
 #  oversight): a `let`-bound top-level name already lands in the one shared

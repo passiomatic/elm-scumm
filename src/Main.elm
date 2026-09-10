@@ -14,7 +14,9 @@ import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorId, Room, Scale, Verb(..), WorldChange(..))
 import Engine.Actor as EngineActor
+import Engine.Boot as Boot
 import Engine.Load as Load
+import Engine.Natives as Natives
 import Fx exposing (Fx)
 import Geometry exposing (Rect)
 import Html as H exposing (Html)
@@ -34,7 +36,7 @@ import Verb
 import Viewport exposing (Viewport)
 import World
 import Zak.Interpreter as Interpreter
-import Zak.Runtime exposing (State)
+import Zak.Runtime exposing (Env, State)
 
 
 canvasWidth : number
@@ -66,6 +68,7 @@ type alias PlayingModel =
     , sceneScaling : Float
     , hud : Rect
     , fx : Fx
+    , zakEnv : Env
     , zakState : State
     }
 
@@ -99,6 +102,10 @@ init () =
 
 
 initPlaying =
+    let
+        ( zakEnv, zakState ) =
+            Interpreter.initialWorld (Dict.union Natives.natives EngineActor.natives)
+    in
     { currentVerb = Walk
     , verbLine = ""
     , rooms = World.rooms
@@ -113,7 +120,8 @@ initPlaying =
     , sceneScaling = 4
     , hud = Hud.init canvasWidth canvasHeight
     , fx = Fx.none
-    , zakState = Tuple.second (Interpreter.initialWorld EngineActor.natives)
+    , zakEnv = zakEnv
+    , zakState = zakState
     }
 
 
@@ -146,9 +154,20 @@ loadingUpdate msg model =
     case msg of
         SaveDataReceived (Ok saveGame) ->
             let
-                newModel =
+                modelAfterRestore =
                     initPlaying
                         |> SaveGame.restore World.actors saveGame
+
+                newModel =
+                    case Boot.attachBehaviors modelAfterRestore.zakEnv modelAfterRestore.zakState modelAfterRestore.actors of
+                        Ok ( newActors, newZakState ) ->
+                            { modelAfterRestore | actors = newActors, zakState = newZakState }
+
+                        Err _ ->
+                            -- As if Boot.zak had defined nothing -- every actor just
+                            -- keeps using its Elm `Script` closures, same as before
+                            -- this module existed.
+                            modelAfterRestore
             in
             -- Ready to play
             ( Playing newModel, Cmd.none )

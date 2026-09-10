@@ -1,0 +1,326 @@
+# ----------------------------------------------------------------------------
+#
+#  Ported from design/CoronersOffice.dinky (DeloresDev) as a second design
+#  experiment, after design/Bank.zak's own first port -- does a different
+#  real room surface anything Bank.dinky's own content didn't happen to
+#  exercise? See design/Zak Language Implementation.md's "Validating against
+#  a real Dinky file" section for the accumulated findings across both.
+#  Translated construct-for-construct, not simplified away, same discipline
+#  Bank.zak's own port used.
+#
+#  Assumptions carried over from Bank.zak (none of them language features,
+#  all "pretend the game side already provides this"):
+#    - SAY(id, "...")/TEXT(id, "...") collapsed to the plain string
+#    - SOUNDID(x) modeled as a namespaced SoundId.x constant
+#    - REACH_HIGH/MED/LOW modeled as Reach.high/medium/low
+#    - define_object(table) assumed to exist and behave like define_actor
+#      (stamps an id, hands the table back) -- still just a stub design,
+#      per design/Engine Implementation.md's own open points
+#
+#  New assumptions this file needed, Bank.zak didn't:
+#    - Thread.start/wait_for/join used, not Bank.zak's own older
+#      break_time/break_while_talking spelling -- Bank.zak was ported
+#      before Thread's naming was decided and hasn't been updated to match;
+#      this file uses the current, real API instead of repeating the stale one
+#    - Actor.say_line(text, actor)/Actor.walk_to(target, actor) used per
+#      design/Engine Implementation.md's own already-decided signatures,
+#      not Bank.zak's own older, unnamespaced say_line(text) guess
+#    - object_state(object, state)/room_light_enable/play_sound_at/
+#      heard_about are still-imaginary natives, same "obviously missing,
+#      pretend it exists" bucket Bank.zak's own object_state/room_light_enable
+#      already were -- not re-flagged as new findings on their own
+#
+# ----------------------------------------------------------------------------
+
+let CoronersOffice = define_scene("CoronersOffice", {
+    music_pool = "cityhall",
+    ambient_sound = SoundId.ambient_coroner,
+
+    looked_at_trons = 0,
+    lookin_drawers = 0,
+
+    # --------------------------------------------------------------------------------------------
+    # General room functions
+
+    # NOTE (new finding, see report): the original `function flickerLight()`
+    # takes *no* arguments, yet its body bare-references `officeLight`/
+    # `coronersGurney` -- not `this.officeLight`, just `officeLight`. That's
+    # not the already-known "implicit this" gap (there's no `this.`
+    # anywhere in this function) -- it's Squirrel's own table-literal
+    # scoping: a function defined as a field of a table literal gets every
+    # *sibling* field of that same table in scope unqualified. Zak closures
+    # have no such magic -- a function only ever sees its own captured
+    # let-scope plus its own explicit parameters. Port technique: every
+    # room-scoped helper (not just enter/exit/verb_*) takes an explicit
+    # `self`, and every call site passes it along.
+    flicker_light = function(self):
+        object_state(self.office_light, "off")
+        object_state(self.coroners_gurney, "unlit")
+        Thread.start(function():
+            # NOTE (new finding, see report): the original `do { ... }` has
+            # no visible trailing `while (...)` anywhere in this file --
+            # either a transcription gap in the source handed to this port,
+            # or it genuinely never repeats. Ported as a literal one-shot
+            # flicker, matching what's actually shown, rather than guessing
+            # at "wrap it in `while true`."
+            #
+            # NOTE: breaktime(min, max) took a random *range* -- Zak's
+            # Thread.wait_for takes one fixed value, no range form exists.
+            # Ported as the range's midpoint; see the report.
+            Thread.wait_for(0.075)
+            object_state(self.office_light, "on")
+            room_light_enable(0, true)
+            play_sound_at(SoundId.flicker_fluorescent_quick, self.office_light)
+            Thread.wait_for(4.5)
+            object_state(self.office_light, "off")
+            room_light_enable(0, false)
+        end)
+    end,
+
+    # NOTE: the original is a 7-way if/else-if/.../else ladder. Zak's own
+    # `if` has no `else if` at all -- only a plain `if ... else ... end`
+    # (confirmed directly against the parser, not just the language doc:
+    # `ifStmt` only ever accepts one `else`, which is itself just a block,
+    # never another `if` keyword). A faithful port means either nesting
+    # five levels deep, or -- since these seven conditions are already
+    # mutually exclusive by construction (`looked_at_trons` only ever
+    # equals one value at a time) -- a flat sequence of independent `if`s,
+    # used here. See the report: this is a new finding, not something
+    # Bank.dinky's own port had occasion to surface.
+    look_at_trons = function(self, tron):
+        self.looked_at_trons = self.looked_at_trons + 1  # NOTE: no ++/-- operator in Zak -- see the report
+        if self.looked_at_trons == 1:
+            Actor.say_line("These things were creepy. I'm glad they were deactivated.", delores)
+        end
+        if self.looked_at_trons == 2:
+            Actor.say_line("They should serve as a warning about the dangers of AI.", delores)
+        end
+        if self.looked_at_trons == 3:
+            Actor.say_line("Scary to think about Uncle Chuck getting digitized and sucked into his AI creation.", delores)
+        end
+        if self.looked_at_trons == 4:
+            Actor.say_line("I'm glad me and those two federal agents were able to get him out.", delores)
+        end
+        if self.looked_at_trons == 5:
+            Actor.say_line("Of course, he will probably spend the rest of his life in that sanitarium.", delores)
+        end
+        if self.looked_at_trons == 6:
+            Actor.say_line("I shudder to think what would have happened if we hadn't gotten to him in time.", delores)
+            heard_about("ai")
+        end
+        if self.looked_at_trons > 6:
+            Actor.say_line("The Tron 3000™ machines creep me out more than being in the morgue.", delores)
+        end
+    end,
+
+    # NOTE: the original's `verb_lookat = function(use_with=null)` /
+    # `verb_lookin = function(use_with=null)` both declare a `use_with`
+    # parameter that's never actually *read* in either body. Worth
+    # watching, not confirmed by this file alone: DeloresDev's real engine
+    # may pass an optional "what this was used with" argument to *every*
+    # verb handler, not just a dedicated `UseWith`-shaped one the way
+    # `Engine.Verb`'s own `UseWith ActorId` currently models it as a
+    # separate verb entirely. Not enough evidence here to act on; ported
+    # below without a use_with parameter at all, since Zak's own
+    # `Actor.walk_to`/`say_line` design has no such generic concept yet and
+    # inventing one now would be overreach.
+    add_coroner_drawer_verbs = function(self, drawer):
+        drawer.drawer_verbs = true
+        if not Table.member?("verb_lookat", drawer):  # NOTE: was `"verb_lookat" !in drawer` -- Zak has no `in`/`!in` operator, Table.member? already covers the capability (see design/Zak Language Implementation.md's own "it would be good to have an in operator" note)
+            drawer.verb_lookat = function(self):
+                Actor.say_line("Just a drawer.", delores)
+            end
+            drawer.verb_lookin = function(self):
+                if self.state == "open":
+                    if Table.member?("boris_drawer", self) and self.boris_drawer:  # NOTE: was `this?.boris_drawer` -- Zak has no null-safe `?.`; Table.member? is the mitigation design/Zak Language Implementation.md already settled on
+                        Actor.say_line("Just the odd coroner report about the murder of Boris.", delores)
+                        Actor.say_line("Which couldn't have happened.", delores)
+                    else:
+                        # NOTE (new finding, see report): `++lookin_drawers` here is bare in
+                        # the original -- unlike every *other* reference in this same function
+                        # (`this.state`, `this?.boris_drawer`, `this.boris_drawer <- YES`,
+                        # `this.verb_lookat()`), which are all explicitly `this.`-scoped to the
+                        # drawer. Bare `lookin_drawers` instead lexically resolves to the
+                        # *room's* own field (declared at CoronersOffice's own top level) --
+                        # captured when this closure was *created* (inside addCoronerDrawerVerbs,
+                        # itself a room-scoped function), completely independent of `this`
+                        # (bound per-call to whichever drawer invokes the method). `this` and
+                        # Squirrel's lexical table-scoping are two fully independent mechanisms,
+                        # and this one function exercises both at once -- a shared, room-wide
+                        # counter across all three drawers, not a per-drawer one.
+                        CoronersOffice.lookin_drawers = CoronersOffice.lookin_drawers + 1
+                        if CoronersOffice.lookin_drawers == 3:
+                            self.boris_drawer = true
+                            heard_about("boris")
+                            Actor.say_line("Weird? There is an autopsy report for a murder last year of someone named Boris?", delores)
+                            Actor.say_line("There hasn't been a murder in Thimbleweed Park for twenty years.", delores)
+                        else:
+                            Actor.say_line(random_from(["Just some old coroner files.", "Lots of old files.", "Bunch of badly organized files."]), delores)
+                        end
+                    end
+                else:
+                    self.verb_lookat(self)
+                end
+            end
+        end
+    end,
+
+    # --------------------------------------------------------------------------------------------
+    # Enter/Exit code
+
+    # NOTE: `from_door=null` is the same already-known "no default
+    # parameter values" gap Bank.zak's own `enter` already flagged --
+    # `from_door` is mandatory here too, `nil` passed by the engine when
+    # arriving without a door.
+    enter = function(self, from_door):
+        self.flicker_light(self)
+        self.looked_at_trons = 0  # Reset each time.
+        # if (YACK(asked_for_coroner_time) && YACK(told_coroner_time) && gametime() > YACK(told_coroner_time) + 60):
+        #     SheriffsOffice.reset_sheriff_coroner_puzzle()
+        # end
+    end,
+
+    exit = function(self):
+    end,
+
+    # --------------------------------------------------------------------------------------------
+    # Objects
+
+    coroners_gurney = {},
+
+    # NOTE (new finding, see report): `stateChange`'s body bare-references
+    # `coronersGurney` -- a *room*-level sibling, not `officeLight`'s own.
+    # Squirrel's table-literal scoping reaches through *every* enclosing
+    # table literal, not just the immediate one: this function, nested two
+    # levels deep (room > officeLight > stateChange), sees both its own
+    # table's fields (`state`, via `self`) and the outer room's (via the
+    # room's own global name, below) at once. Since the engine itself
+    # invokes `state_change` automatically (no call site here to thread an
+    # extra "room" parameter through, unlike flicker_light/look_at_trons
+    # above), the port instead reaches the room through its own top-level
+    # `let CoronersOffice` binding directly -- resolved when this closure
+    # actually *runs*, long after loading finishes, the same deferred-
+    # resolution trick `to_door`'s cross-room reference already relies on
+    # (see Bank.zak's own note on `@expr`) -- just applied to a room
+    # reaching back into *itself*, which Bank.zak's own port never had
+    # occasion to need.
+    office_light = define_object({
+        state_change = function(self):
+            object_state(CoronersOffice.coroners_gurney, self.state)
+        end,
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    door = define_object({
+        name = "door",
+        article = "a",
+        door_verbs = true,
+        no_animation = true,
+        verb_use_text = "Leave",
+        verb_use_desc = "Leave the Coroner's Office",
+        to_door = function(): return CityHall.coroner_door end,  # NOTE: was `@CityHall.coronerDoor` -- Dinky's implicit lazy-thunk sugar, same already-known gap as Bank.zak's own front_door.to_door
+        entered_using = function(self):
+            Actor.walk_to(door_walk_to_spot, selected_actor)
+        end,
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    finger_tron = define_object({
+        name = "FingerTron 3000™",
+        photo_name = "the FingerTron 3000™",
+
+        verb_lookat = function(self):
+            CoronersOffice.look_at_trons(CoronersOffice, self)  # NOTE: same reach-back-into-my-own-room trick as office_light.state_change above -- lookAtTrons(this) in the original is a *room* function called bare from an *object* hook, another sibling-scope case, one level removed from the direct object-referencing-room case above
+        end,
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    blood_tron = define_object({
+        name = "BloodTron 3000™",
+        photo_name = "the BloodTron 3000™",
+
+        verb_lookat = function(self):
+            CoronersOffice.look_at_trons(CoronersOffice, self)
+        end,
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    tron_trigger = {
+        trigger_enter = function(self, actor):
+        end,
+    },
+    face_tron_hal_eye_lit = {},
+    face_tron = define_object({
+        name = "FaceTron 3000™",
+        photo_name = "the FaceTron 3000™",
+
+        verb_lookat = function(self):
+            CoronersOffice.look_at_trons(CoronersOffice, self)
+        end,
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    skeleton = define_object({
+        name = "skeleton",
+        for_story = "bones",
+        article = "a",
+
+        verb_lookat = function(self):
+            Actor.say_line("It's a skeleton!", delores)
+        end,
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    chart = define_object({
+        name = "chart",
+        article = "a",
+
+        verb_lookat = function(self):
+            Actor.say_line("Chewy Caramel Center.", delores)
+        end,
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    certificate = define_object({
+        name = "certificate",
+        article = "a",
+
+        verb_lookat = function(self):
+            Actor.say_line("Odd? I didn't know you could mail order for coroner degrees.", delores)
+        end,
+    }),
+
+    # NOTE (already-known engine-side gap, concretely confirmed here):
+    # `init` is a per-*object* lifecycle hook the engine is expected to
+    # call once, at load time -- distinct from define_actor/define_scene
+    # (world-definition-time) and enter/exit (room-transition-time).
+    # `design/Engine Implementation.md`'s own Open points already flagged
+    # "no sound-trigger/init/endYack-style lifecycle hooks exist on the Elm
+    # Script type at all yet" -- these three drawers are the first concrete
+    # real-content evidence of *why* it matters: without it, there's no
+    # single place to wire up `verb_lookat`/`verb_lookin` identically
+    # across all three without hand-duplicating the call in each drawer's
+    # own literal (which is exactly what this port does below, since `init`
+    # has nowhere to actually run yet).
+    cabinet_d1 = define_object({
+        name = "drawer",
+        article = "a",
+        reach = Reach.high,
+        # init = function(self): CoronersOffice.add_coroner_drawer_verbs(CoronersOffice, self) end,
+        # NOTE: `init` has no engine-side caller yet (see above) -- called explicitly here instead, standing in for it until it exists
+    }),
+    cabinet_d2 = define_object({
+        name = "drawer",
+        article = "a",
+        reach = Reach.medium,
+    }),
+    cabinet_d3 = define_object({
+        name = "drawer",
+        article = "a",
+        reach = Reach.low,
+    }),
+})
+
+CoronersOffice.add_coroner_drawer_verbs(CoronersOffice, CoronersOffice.cabinet_d1)
+CoronersOffice.add_coroner_drawer_verbs(CoronersOffice, CoronersOffice.cabinet_d2)
+CoronersOffice.add_coroner_drawer_verbs(CoronersOffice, CoronersOffice.cabinet_d3)

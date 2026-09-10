@@ -10,6 +10,7 @@ import Engine.Helpers
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene, Walkbox)
 import Geometry exposing (Rect)
+import Graph
 import Expect
 import Json.Decode
 import Test exposing (Test, describe, test)
@@ -332,5 +333,77 @@ suite =
                 \_ ->
                     Dict.get "id" bound
                         |> Expect.equal Nothing
+            ]
+        , describe "toRoom" <|
+            [ test "id/width/height come straight from name/roomSize" <|
+                \_ ->
+                    let
+                        base =
+                            sceneStub []
+
+                        scene =
+                            { base | name = "Diner", roomSize = Vec2 480 180 }
+
+                        room =
+                            Scene.toRoom scene
+                    in
+                    Expect.all
+                        [ \_ -> room.id |> Expect.equal "Diner"
+                        , \_ -> room.width |> Expect.equal 480
+                        , \_ -> room.height |> Expect.equal 180
+                        ]
+                        ()
+            , test "scaling's two \"<scale>@<y>\" strings become minScale/minY/maxScale/maxY, sorted by y regardless of source order" <|
+                \_ ->
+                    let
+                        scene =
+                            let
+                                base =
+                                    sceneStub []
+                            in
+                            { base | scaling = [ ".80@82", "1.304@14" ] }
+
+                        room =
+                            Scene.toRoom scene
+                    in
+                    room.scaling
+                        |> Expect.equal { minScale = 1.304, minY = 14, maxScale = 0.8, maxY = 82 }
+            , test "more than two scaling points still resolves to the smallest/largest y, not the first two encountered" <|
+                \_ ->
+                    let
+                        scene =
+                            let
+                                base =
+                                    sceneStub []
+                            in
+                            { base | scaling = [ "1.2@0", "1.0@58", ".85@78" ] }
+
+                        room =
+                            Scene.toRoom scene
+                    in
+                    room.scaling
+                        |> Expect.equal { minScale = 1.2, minY = 0, maxScale = 0.85, maxY = 78 }
+            , test "no scaling data at all falls back to a flat 1.0 scale, not a crash" <|
+                \_ ->
+                    let
+                        scene =
+                            sceneStub []
+
+                        room =
+                            Scene.toRoom scene
+                    in
+                    room.scaling
+                        |> Expect.equal { minScale = 1, minY = 0, maxScale = 1, maxY = 0 }
+            , test "walkGraph stays empty and zakBehavior stays Nothing -- real behavior is attached later, by id" <|
+                \_ ->
+                    let
+                        room =
+                            Scene.toRoom (sceneStub [])
+                    in
+                    Expect.all
+                        [ \_ -> room.walkGraph |> Expect.equal Graph.empty
+                        , \_ -> room.zakBehavior |> Expect.equal Nothing
+                        ]
+                        ()
             ]
         ]

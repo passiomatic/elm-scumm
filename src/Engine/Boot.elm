@@ -1,16 +1,17 @@
-module Engine.Boot exposing (attachBehaviors)
+module Engine.Boot exposing (attachBehaviors, sources)
 
-{-| Runs `src/Game/Boot.zak` once, at boot, and attaches the actors it
-defines to the matching Elm `Actor` values -- the last missing piece of
-"the Zak path": `Actor.zakDispatch`/`Verb.zakField`/`Engine.Actor`'s
-natives have all been live and tested since earlier this session, but
-nothing has ever actually populated a real actor's `zakBehavior` in the
-running game until this module.
+{-| Runs every compiled-in Zak source in `sources` once, at boot, into one
+shared world, then attaches whatever it defined to the matching Elm
+`Actor`/`Room` values -- the last missing piece of "the Zak path":
+`Actor.zakDispatch`/`Verb.zakField`/`Engine.Actor`'s natives, and now
+`Room.runEnter`/`runExit`, have all been live and tested, but nothing ever
+actually populated a real actor's or room's `zakBehavior` in the running
+game until this module.
 
 Deliberately a separate module from `Engine.Load` rather than an addition
 to it: `Engine.Load`'s own doc is explicit that it "needs nothing from
 `Zak.Interpreter` itself" -- it only ever reads state something else
-already produced. This module *runs* a script
+already produced. This module *runs* scripts
 (`Zak.Interpreter.runIncremental`), a different, one-time boot-time
 responsibility; keeping it separate preserves `Engine.Load`'s existing
 purity boundary instead of blurring it.
@@ -18,24 +19,27 @@ purity boundary instead of blurring it.
 
 import Actor
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId)
+import Engine exposing (Actor, ActorId, Room, RoomId)
 import Engine.Load as Load
+import List.Zipper as Zipper exposing (Zipper)
+import Room
 import Zak.Interpreter as Interpreter
 import Zak.Runtime exposing (Env(..), State)
 
 
-{-| `src/Game/Boot.zak`'s own functional content (its `let`s, not its
-header commentary -- comments don't change interpreter behavior, so
-they're not duplicated here). Keep this in sync by hand with that file
-until the real per-file HTTP loader (`design/Engine Implementation.md`'s
-"Web loading strategy") replaces this entirely -- a deliberate, temporary
+{-| `src/Game/Boot.zak` and `src/Game/Diner.zak`'s own functional content
+(their `let`s, not their header commentary -- comments don't change
+interpreter behavior, so they're not duplicated here), run in order into
+the same shared world. Keep each in sync by hand with its real file until
+the real per-file HTTP loader (`design/Engine Implementation.md`'s "Web
+loading strategy") replaces this entirely -- a deliberate, temporary
 duplication, not an oversight: the smallest possible slice that proves
 parse/run/harvest/attach/dispatch actually fires in the live game,
 without also building a fetch pipeline.
 -}
-source : String
-source =
-    """
+sources : List String
+sources =
+    [ """
     let Hero = define_actor("$Hero", {})
 
     let Sheriff = define_actor("Sheriff", {
@@ -49,48 +53,94 @@ source =
         end
     })
     """
+    , """
+    let Diner = define_scene("Diner", {
+        enter = function(self, from_door):
+            Actor.say_line("Something smells delicious.", Hero)
+            return nil
+        end,
+        exit = function(self):
+            return nil
+        end
+    })
+    """
+    ]
 
 
-{-| Runs `source` once against the given world (`env`/`state`, as returned
-by `Zak.Interpreter.initialWorld` and threaded through every
-`runIncremental` call since), then attaches each defined actor's Zak
-table to the matching Elm `Actor` (by id) via `Actor.setZakBehavior`.
+{-| Runs every source in `sources`, in order, into the given world
+(`env`/`state`, as returned by `Zak.Interpreter.initialWorld` and threaded
+through every `runIncremental` call since), then attaches whatever got
+defined to the matching Elm `Actor` (by id) or `Room` (by id) via
+`Actor.setZakBehavior`/`Room.setZakBehavior`.
 
-No `return`-ed manifest needed: every top-level `let` `source` (or any
-other file run against the same `env`/`state`) writes lands in the one
-heap-backed frame `env` points to (`Env frameId _`) -- reading
-`state.heap` at that id back out, after running, gives every top-level
-name defined so far, filtered down to real actor tables via the
-already-existing `Engine.Load.actorId`.
+No `return`-ed manifest needed: every top-level `let` any of `sources`
+writes lands in the one heap-backed frame `env` points to (`Env frameId
+_`) -- reading `state.heap` at that id back out, after running everything,
+gives every top-level name defined so far, filtered down to real
+actor/scene tables via the already-existing `Engine.Load.actorId`. Each
+entry is checked against the actors `Dict` first, then against the rooms
+`Zipper` -- the same `_id` stamp is used by both `define_actor` and
+`define_scene`, so nothing here needs to know in advance which kind of
+thing a given name turns out to be.
 
-An id `source` defines with no matching Elm actor, or an actor with no
-matching Zak definition, is left exactly as it was -- same "structural
-presence, no hard error" precedent `Engine.Load.toWorldChange` already
-follows for effects.
+An id `sources` defines with no matching Elm actor or room, or an
+actor/room with no matching Zak definition, is left exactly as it was --
+same "structural presence, no hard error" precedent
+`Engine.Load.toWorldChange` already follows for effects.
 -}
-attachBehaviors : Env -> State -> Dict ActorId Actor -> Result Interpreter.Error ( Dict ActorId Actor, State )
-attachBehaviors env state actors =
-    Interpreter.runIncremental env state source
-        |> Result.map
-            (\( _, state1 ) ->
-                case env of
-                    Env frameId _ ->
-                        let
-                            worldFrame =
-                                Dict.get frameId state1.heap |> Maybe.withDefault Dict.empty
+attachBehaviors : Env -> State -> Dict ActorId Actor -> Zipper Room -> Result Interpreter.Error ( Dict ActorId Actor, Zipper Room, State )
+attachBehaviors env state actors rooms =
+    runAll env state sources
+        |> Result.map (\finalState -> attachAll env finalState actors rooms)
 
-                            newActors =
-                                Dict.foldl
-                                    (\_ value acc ->
-                                        case Load.actorId state1 value of
-                                            Just id ->
-                                                Dict.update id (Maybe.map (Actor.setZakBehavior value)) acc
 
-                                            Nothing ->
-                                                acc
-                                    )
-                                    actors
-                                    worldFrame
-                        in
-                        ( newActors, state1 )
-            )
+runAll : Env -> State -> List String -> Result Interpreter.Error State
+runAll env state remaining =
+    case remaining of
+        [] ->
+            Ok state
+
+        source :: rest ->
+            Interpreter.runIncremental env state source
+                |> Result.andThen (\( _, state1 ) -> runAll env state1 rest)
+
+
+attachAll : Env -> State -> Dict ActorId Actor -> Zipper Room -> ( Dict ActorId Actor, Zipper Room, State )
+attachAll env state actors rooms =
+    case env of
+        Env frameId _ ->
+            let
+                worldFrame =
+                    Dict.get frameId state.heap |> Maybe.withDefault Dict.empty
+
+                ( newActors, newRooms ) =
+                    Dict.foldl
+                        (\_ value ( accActors, accRooms ) ->
+                            case Load.actorId state value of
+                                Just id ->
+                                    if Dict.member id accActors then
+                                        ( Dict.update id (Maybe.map (Actor.setZakBehavior value)) accActors, accRooms )
+
+                                    else
+                                        ( accActors, updateRoomById id (Room.setZakBehavior value) accRooms )
+
+                                Nothing ->
+                                    ( accActors, accRooms )
+                        )
+                        ( actors, rooms )
+                        worldFrame
+            in
+            ( newActors, newRooms, state )
+
+
+updateRoomById : RoomId -> (Room -> Room) -> Zipper Room -> Zipper Room
+updateRoomById id fn rooms =
+    Zipper.map
+        (\room ->
+            if room.id == id then
+                fn room
+
+            else
+                room
+        )
+        rooms

@@ -17,6 +17,7 @@ import Engine.Actor as EngineActor
 import Engine.Boot as Boot
 import Engine.Load as Load
 import Engine.Natives as Natives
+import Engine.Scene as Scene exposing (Scene)
 import Fx exposing (Fx)
 import Geometry exposing (Rect)
 import Html as H exposing (Html)
@@ -79,13 +80,37 @@ setFx fx model =
 
 
 type Model
-    = Loading String
+    = Loading LoadingModel
     | Playing PlayingModel
+
+
+{-| Two independent HTTP fetches have to both land before there's enough
+to build a `PlayingModel` at all: the save data (`SaveGame`, always
+fetched) and Diner's real geometry (`Engine.Scene`, decoded from
+`sceneUrl`) -- `tryStartPlaying` only actually starts the game once both
+are `Just`.
+-}
+type alias LoadingModel =
+    { message : String
+    , saveGame : Maybe SaveGame
+    , dinerScene : Maybe Scene
+    }
 
 
 initUrl : String
 initUrl =
     "./game/init.json"
+
+
+{-| Diner's real geometry -- fetched the same way `game/init.json` already
+is, unlike `Engine.Boot`'s own compiled-in Zak *behavior* sources (a
+separate, later "Web loading strategy" piece per `design/Engine
+Implementation.md`): this is real, sizeable data naturally suited to the
+async-fetch channel that already exists here.
+-}
+sceneUrl : String
+sceneUrl =
+    "./src/Game/Diner.json"
 
 
 getSaveGameData : String -> Cmd Msg
@@ -96,19 +121,30 @@ getSaveGameData url =
         }
 
 
+getDinerScene : Cmd Msg
+getDinerScene =
+    Http.get
+        { url = sceneUrl
+        , expect = Http.expectJson DinerSceneReceived (Codec.decoder Scene.codec)
+        }
+
+
 init : () -> ( Model, Cmd Msg )
 init () =
-    ( Loading "Loading game...", getSaveGameData initUrl )
+    ( Loading { message = "Loading game...", saveGame = Nothing, dinerScene = Nothing }
+    , Cmd.batch [ getSaveGameData initUrl, getDinerScene ]
+    )
 
 
-initPlaying =
+initPlaying : Room -> PlayingModel
+initPlaying dinerRoom =
     let
         ( zakEnv, zakState ) =
             Interpreter.initialWorld (Dict.union Natives.natives EngineActor.natives)
     in
     { currentVerb = Walk
     , verbLine = ""
-    , rooms = World.rooms
+    , rooms = World.rooms dinerRoom
     , actors = Dict.empty
 
     -- , signals = Set.empty
@@ -133,6 +169,7 @@ type Msg
     | MouseClicked Event
     | MouseMoved Event
     | SaveDataReceived (Result Http.Error SaveGame)
+    | DinerSceneReceived (Result Http.Error Scene)
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
@@ -151,36 +188,59 @@ update msg model =
 
 loadingUpdate : Msg -> Model -> ( Model, Cmd Msg )
 loadingUpdate msg model =
-    case msg of
-        SaveDataReceived (Ok saveGame) ->
+    case ( msg, model ) of
+        ( SaveDataReceived (Ok saveGame), Loading loading ) ->
+            tryStartPlaying { loading | saveGame = Just saveGame }
+
+        ( SaveDataReceived (Err e), Loading loading ) ->
+            -- let
+            --     _ =
+            --         Debug.log "Error loading game data" e
+            -- in
+            ( Loading { loading | message = "Oops! Error while loading game data in " ++ initUrl }, Cmd.none )
+
+        ( DinerSceneReceived (Ok scene), Loading loading ) ->
+            tryStartPlaying { loading | dinerScene = Just scene }
+
+        ( DinerSceneReceived (Err e), Loading loading ) ->
+            ( Loading { loading | message = "Oops! Error while loading " ++ sceneUrl }, Cmd.none )
+
+        _ ->
+            ( model, Cmd.none )
+
+
+{-| Only actually starts the game once BOTH independent fetches have
+landed (`loading.saveGame`, `loading.dinerScene`) -- otherwise just keeps
+waiting, whichever one arrived first.
+-}
+tryStartPlaying : LoadingModel -> ( Model, Cmd Msg )
+tryStartPlaying loading =
+    case ( loading.saveGame, loading.dinerScene ) of
+        ( Just saveGame, Just dinerScene ) ->
             let
+                dinerRoom =
+                    Scene.toRoom dinerScene
+
                 modelAfterRestore =
-                    initPlaying
+                    initPlaying dinerRoom
                         |> SaveGame.restore World.actors saveGame
 
                 newModel =
-                    case Boot.attachBehaviors modelAfterRestore.zakEnv modelAfterRestore.zakState modelAfterRestore.actors of
-                        Ok ( newActors, newZakState ) ->
-                            { modelAfterRestore | actors = newActors, zakState = newZakState }
+                    case Boot.attachBehaviors modelAfterRestore.zakEnv modelAfterRestore.zakState modelAfterRestore.actors modelAfterRestore.rooms of
+                        Ok ( newActors, newRooms, newZakState ) ->
+                            { modelAfterRestore | actors = newActors, rooms = newRooms, zakState = newZakState }
 
                         Err _ ->
-                            -- As if Boot.zak had defined nothing -- every actor just
-                            -- keeps using its Elm `Script` closures, same as before
-                            -- this module existed.
+                            -- As if Engine.Boot's sources had defined nothing -- every
+                            -- actor/room just keeps using its Elm `Script`/closure
+                            -- fallback, same as before this module existed.
                             modelAfterRestore
             in
             -- Ready to play
             ( Playing newModel, Cmd.none )
 
-        SaveDataReceived (Err e) ->
-            -- let
-            --     _ =
-            --         Debug.log "Error loading game data" e
-            -- in
-            ( Loading ("Oops! Error while loading game data in " ++ initUrl), Cmd.none )
-
         _ ->
-            ( model, Cmd.none )
+            ( Loading loading, Cmd.none )
 
 
 playingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
@@ -512,8 +572,15 @@ applyChangesHelp dt changes model =
                                                 Engine.updateActor actorId (Actor.placeIntoRoom (Actor.absUsePosition door) (Direction.opposite door.useDirection) roomId) model.actors
 
                                             -- Queue changes found in room "exit" and "enter" scripts
+                                            -- (Zak-first, same fallback shape Actor.runScript uses)
+                                            ( exitChanges, zakState1 ) =
+                                                Room.runExit room actorId model.zakState
+
+                                            ( enterChanges, zakState2 ) =
+                                                Room.runEnter room actorId zakState1
+
                                             nextChanges =
-                                                List.concat [ rest, room.exit actorId, [ StartFx Fx.blindsUp ], room.enter actorId ]
+                                                List.concat [ rest, exitChanges, [ StartFx Fx.blindsUp ], enterChanges ]
                                         in
                                         applyChangesHelp dt
                                             nextChanges
@@ -521,6 +588,7 @@ applyChangesHelp dt changes model =
                                                 | viewport = newViewport
                                                 , rooms = newRooms
                                                 , actors = newActors
+                                                , zakState = zakState2
                                             }
 
                                     Nothing ->
@@ -640,9 +708,9 @@ view model =
         Playing model_ ->
             playingView model_
 
-        Loading message ->
+        Loading loading ->
             H.main_ []
-                [ H.div [ A.class "loading" ] [ H.text message ]
+                [ H.div [ A.class "loading" ] [ H.text loading.message ]
                 ]
 
 
@@ -656,11 +724,12 @@ playingView model =
         ]
 
 
-canvasOptions =
+canvasOptions : Zipper Room -> { width : Int, height : Int, textures : List (Texture.Source Msg) }
+canvasOptions rooms =
     let
         textures =
             List.concat
-                [ World.roomTextures RoomTextureLoaded
+                [ World.roomTextures rooms RoomTextureLoaded
                 , World.actorTextures ActorTextureLoaded
                 ]
     in
@@ -696,7 +765,7 @@ sceneView model =
     in
     H.div [ A.style "position" "relative" ]
         (Canvas.toHtmlWith
-            canvasOptions
+            (canvasOptions model.rooms)
             attrs
             [ Canvas.group
                 [ Advanced.transform

@@ -1,0 +1,42 @@
+# ----------------------------------------------------------------------------
+#
+#  Tentative: Diner becomes the game's new startup room, wiring a real
+#  scene's geometry (src/Game/Diner.json, decoded by Engine.Scene) together
+#  with Zak-defined room behavior (this file), via Engine.Boot.attachBehaviors
+#  and Room.runEnter/runExit.
+#
+#  This is NOT a faithful port of the real src/Game/Diner.dinky -- checked
+#  that file directly first: its real `enter` script depends entirely on
+#  subsystems this engine doesn't have yet (looping sound via playSoundAt,
+#  ambient background scripts via startthread, a cross-room global read of
+#  Alleyway.valve.position, the same startYack dialogue-tree system found
+#  for Sheriff, and custom native helpers like twinkleStar/objectOffset).
+#  So, matching the same "tentative, prove the mechanism" precedent
+#  Boot.zak already set for Sheriff's dialogue: `enter`/`exit` here are a
+#  minimal stand-in, not a recreation of Diner's real content. Diner.dinky's
+#  49 DEFINE_OBJECTs (hot dogs, cash register, menu, radio, ...) are not
+#  ported at all -- turning a bound object into a real, renderable Actor
+#  needs a sprite/atlas pipeline that doesn't exist yet (see
+#  Engine.Scene.BoundObject's own doc).
+#
+#  Only `enter`/`exit` are defined -- Room.runEnter/runExit try a Zak field
+#  first, falling back to the room's own Elm closure (Room.make's own
+#  no-ops, for a Scene-built Room) when it's missing, the exact same
+#  Zak-first/Elm-fallback shape Actor.runScript already uses.
+#
+#  Not wired into the live game by itself either way: nothing runs this
+#  file except Engine.Boot's own compiled-in copy of it (Engine/Boot.elm's
+#  `sources`) -- kept in sync by hand until the real per-file HTTP loader
+#  exists, same as Boot.zak/Sheriff's own relationship to that module.
+#
+# ----------------------------------------------------------------------------
+
+let Diner = define_scene("Diner", {
+    enter = function(self, from_door):
+        Actor.say_line("Something smells delicious.", Hero)
+        return nil
+    end,
+    exit = function(self):
+        return nil
+    end
+})

@@ -7,6 +7,7 @@ module Engine.Scene exposing
     , Walkbox
     , bind
     , codec
+    , toRoom
     )
 
 {-| A scene's _geometry_ — background, layers, room bounds, walkboxes —
@@ -160,10 +161,12 @@ import Dict exposing (Dict)
 import Engine.Animation as Animation exposing (Animation)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Helpers
+import Engine exposing (Room, Scale)
 import Engine.Load as Load
 import Geometry exposing (Rect)
 import Json.Decode as Decode
 import Json.Encode as Encode
+import Room
 import Zak.Runtime exposing (State, Value(..))
 
 
@@ -515,6 +518,71 @@ bindObject scene ( name, value ) =
                   , behavior = value
                   }
                 )
+
+        _ ->
+            Nothing
+
+
+{-| Builds a real, playable `Engine.Room` from a `Scene`'s geometry --
+`id`/`width`/`height`/`scaling` come from real fields; `walkGraph` stays
+`Graph.empty` (turning `walkboxes`'s raw polygon strings into an actual
+navigation graph is separate, unstarted work) and `artworkUrl` stays `""`
+(no real-art rendering yet -- renders as `Room.render`'s own existing
+purple-placeholder-plus-label fallback until the layered/sprite-sheet
+Canvas renderer lands). `enter`/`exit` stay `Room.make`'s own no-op
+closures -- real behavior arrives later via `Room.setZakBehavior` once a
+`define_scene` table for this same room has been run and matched by id,
+the same two-step shape `Actor.template`/`Actor.setZakBehavior` already
+follow for actors.
+
+**Temporary bridge, not a permanent parallel structure**: once the real
+layered/sprite-sheet renderer lands, `Engine.Room` and `Engine.Scene`
+should converge onto just `Engine.Scene` (mirroring how `Actor` absorbed
+`ActorDef` earlier this session) -- this function exists only to make a
+`Scene` usable by today's `Room`-shaped rendering/dispatch code in the
+meantime.
+-}
+toRoom : Scene -> Room
+toRoom scene =
+    let
+        room =
+            Room.make scene.name
+    in
+    { room
+        | width = scene.roomSize.x
+        , height = scene.roomSize.y
+        , scaling = parseScaling scene.scaling
+    }
+
+
+{-| Parses `Scene.scaling`'s two `"<scale>@<y>"` strings (e.g. `"1.304@14"`,
+`".80@82"` -- confirmed against real `Diner.json`) into `Engine.Scale`,
+sorted so `minY < maxY` regardless of the source order, taking the
+smallest/largest `y` if there happen to be more than two calibration
+points (real `Diner.json` only ever has two; `Engine.Scale` itself only
+has room for a two-point linear interpolation either way). Falls back to
+a flat, always-1.0 scale if there's no usable point at all -- structural,
+no hard crash, same as this module's other decode fallbacks.
+-}
+parseScaling : List String -> Scale
+parseScaling entries =
+    case entries |> List.filterMap parseScalePoint |> List.sortBy .y of
+        [] ->
+            { minScale = 1, minY = 0, maxScale = 1, maxY = 0 }
+
+        first :: rest ->
+            let
+                last =
+                    List.foldl (\point _ -> point) first rest
+            in
+            { minScale = first.scale, minY = first.y, maxScale = last.scale, maxY = last.y }
+
+
+parseScalePoint : String -> Maybe { scale : Float, y : Float }
+parseScalePoint entry =
+    case String.split "@" entry of
+        [ scaleStr, yStr ] ->
+            Maybe.map2 (\scale y -> { scale = scale, y = y }) (String.toFloat scaleStr) (String.toFloat yStr)
 
         _ ->
             Nothing

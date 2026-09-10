@@ -20,9 +20,9 @@ import Sprite exposing (Atlas(..), Sprite(..))
 -- TEXTURES
 
 
-roomTextures : (String -> Maybe Texture -> msg) -> List (Texture.Source msg)
-roomTextures tagger =
-    Zipper.map (\r -> Texture.loadFromImageUrl r.artworkUrl (tagger r.artworkUrl)) rooms
+roomTextures : Zipper Room -> (String -> Maybe Texture -> msg) -> List (Texture.Source msg)
+roomTextures roomsZipper tagger =
+    Zipper.map (\r -> Texture.loadFromImageUrl r.artworkUrl (tagger r.artworkUrl)) roomsZipper
         |> Zipper.toList
 
 
@@ -49,6 +49,22 @@ hero =
     Actor.template Actor.heroId Hero.atlas Hero.heroSprites Nothing Api.emptyScript
 
 
+{-| A minimal, invisible anchor actor whose only job is to be a valid
+`ChangeRoom` target (`ChangeRoom` looks up a door-shaped actor and reads
+*its own* `roomId` to know where to send the traveling actor, then places
+them at its use position/direction) -- there's no real "Diner door" Actor
+yet (object-to-Actor promotion is separately out of scope, see
+`Engine.Scene.BoundObject`'s own doc), so this stands in for it.
+-}
+dinerDoor : Actor
+dinerDoor =
+    Actor.make "DinerDoor" "DinerDoor"
+        |> Actor.setRoom "Diner"
+        |> Actor.setInteractive False
+        |> Actor.setVisible False
+        |> Actor.setUsePosition (vec2 240 90)
+
+
 actors : Dict ActorId Actor
 actors =
     [ hero
@@ -60,6 +76,7 @@ actors =
     , TestRoom.door3
     , TestRoom.sheriff
     , murale
+    , dinerDoor
     ]
         |> List.map (\actor -> ( actor.id, actor ))
         |> Dict.fromList
@@ -83,8 +100,14 @@ testRoom2 =
         |> Room.setEnterScript (\_ -> [ wait 0.5, heroSayNoWait "Is anybody here?" ])
 
 
-rooms =
-    Zipper.fromCons TestRoom.room [ testRoom2 ]
+{-| `dinerRoom` (built from `Diner.json`'s real geometry via
+`Engine.Scene.toRoom`, decoded once at boot in `Main.elm`) is the new
+default/first room -- `TestRoom`/`TestRoom2` stay reachable, just no
+longer the game's own starting point.
+-}
+rooms : Room -> Zipper Room
+rooms dinerRoom =
+    Zipper.fromCons dinerRoom [ TestRoom.room, testRoom2 ]
 
 
 
@@ -93,4 +116,4 @@ rooms =
 
 startupScript : List WorldChange
 startupScript =
-    [ ChangeRoom Actor.heroId "Door" ]
+    [ ChangeRoom Actor.heroId "DinerDoor" ]

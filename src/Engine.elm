@@ -147,6 +147,7 @@ type alias Room =
     , scaling : Scale
     , enter : ActorId -> List WorldChange
     , exit : ActorId -> List WorldChange
+    , zakBehavior : Maybe Value
     }
 
 

@@ -347,6 +347,21 @@ return count"""
                   , Just (VNumber 5)
                   )
                 ]
+        , describe "run: else if — pure parser sugar (desugars to a nested if), so this is really an end-to-end proof the desugaring is wired correctly, not new interpreter behavior" <|
+            List.map (testValue (run noNatives))
+                [ ( "if false:\n    return 1\nelse if true:\n    return 2\nend", Just (VNumber 2) )
+
+                -- picks the *first* matching branch, not the last
+                , ( "if false:\n    return 1\nelse if true:\n    return 2\nelse if true:\n    return 3\nend", Just (VNumber 2) )
+
+                -- falls all the way to the final plain else
+                , ( "if false:\n    return 1\nelse if false:\n    return 2\nelse:\n    return 3\nend", Just (VNumber 3) )
+
+                -- no matching branch and no final else at all — falls
+                -- through with no return, same as an ordinary `if` with
+                -- no `else` and a false condition
+                , ( "if false:\n    return 1\nelse if false:\n    return 2\nend\nreturn 4", Just (VNumber 4) )
+                ]
         , describe "run: break/continue" <|
             List.map (testValue (run noNatives))
                 [ ( """let count = 0

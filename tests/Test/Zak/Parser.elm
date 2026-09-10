@@ -444,6 +444,65 @@ let b = 2"""
                   , Just [ testIf (Name "true") [ Let "x" (NumberLiteral 1) ] (Just [ Let "x" (NumberLiteral 2) ]) ]
                   )
                 , ( "if true: end", Just [ testIf (Name "true") [] Nothing ] )
+
+                -- `else if` desugars to a nested `if` sharing the outer
+                -- `end` — no separate AST shape of its own, so this is
+                -- exactly the same tree `if a: A else: if b: B end end`
+                -- (hand-nested) would already produce.
+                , ( "if a:\n    let x = 1\nelse if b:\n    let x = 2\nend"
+                  , Just
+                        [ testIf (Name "a")
+                            [ Let "x" (NumberLiteral 1) ]
+                            (Just [ testIf (Name "b") [ Let "x" (NumberLiteral 2) ] Nothing ])
+                        ]
+                  )
+                , ( "if a:\n    let x = 1\nelse if b:\n    let x = 2\nelse:\n    let x = 3\nend"
+                  , Just
+                        [ testIf (Name "a")
+                            [ Let "x" (NumberLiteral 1) ]
+                            (Just
+                                [ testIf (Name "b")
+                                    [ Let "x" (NumberLiteral 2) ]
+                                    (Just [ Let "x" (NumberLiteral 3) ])
+                                ]
+                            )
+                        ]
+                  )
+
+                -- any number of `else if`s chain, all still sharing the
+                -- one final `end`
+                , ( "if a:\n    let x = 1\nelse if b:\n    let x = 2\nelse if c:\n    let x = 3\nelse:\n    let x = 4\nend"
+                  , Just
+                        [ testIf (Name "a")
+                            [ Let "x" (NumberLiteral 1) ]
+                            (Just
+                                [ testIf (Name "b")
+                                    [ Let "x" (NumberLiteral 2) ]
+                                    (Just
+                                        [ testIf (Name "c")
+                                            [ Let "x" (NumberLiteral 3) ]
+                                            (Just [ Let "x" (NumberLiteral 4) ])
+                                        ]
+                                    )
+                                ]
+                            )
+                        ]
+                  )
+
+                -- a bare `else if` with no trailing `else` at all is
+                -- fine too -- the innermost nested `if` just has `Nothing`
+                , ( "if a:\n    let x = 1\nelse if b:\n    let x = 2\nelse if c:\n    let x = 3\nend"
+                  , Just
+                        [ testIf (Name "a")
+                            [ Let "x" (NumberLiteral 1) ]
+                            (Just
+                                [ testIf (Name "b")
+                                    [ Let "x" (NumberLiteral 2) ]
+                                    (Just [ testIf (Name "c") [ Let "x" (NumberLiteral 3) ] Nothing ])
+                                ]
+                            )
+                        ]
+                  )
                 ]
         , describe "statement: while" <|
             List.map testProgram

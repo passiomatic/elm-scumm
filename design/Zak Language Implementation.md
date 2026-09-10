@@ -374,6 +374,22 @@ if some_condition:
 end
 ```
 
+Any number of `else if` branches can chain before the final, still-optional `else:`:
+
+```
+if a:
+    ...
+else if b:
+    ...
+else if c:
+    ...
+else:
+    ...
+end
+```
+
+Exactly one `end`, however many branches came before it — an `else if` isn't a separate grammar rule, it's `else:` whose own block happens to be a single nested `if`. `if a: ... else if b: ... end` and `if a: ... else: if b: ... end end` parse to the exact same tree; `else if` just saves writing (and indenting) the nested `if`/`end` pair yourself. Only the *first* matching condition's block runs, top to bottom, same as any other else-if ladder — falling off the end with no branch matched and no final `else:` runs nothing, same as a plain `if` with a false condition and no `else`.
+
 ### while
 
 ```
@@ -543,7 +559,10 @@ assign-stmt ::= assign-target "=" expression
 assign-target ::= identifier { path-segment }
 path-segment  ::= "." identifier | "[" expression "]"
 
-if-stmt    ::= "if" expression ":" block [ "else" ":" block ] "end"
+if-stmt    ::= "if" expression ":" block else-branch "end"
+else-branch ::= "else" "if" expression ":" block else-branch
+              | "else" ":" block
+              | (* nothing *)
 while-stmt ::= "while" expression ":" block "end"
 for-stmt   ::= "for" identifier "in" expression ":" block "end"
 break-stmt ::= "break"
@@ -632,7 +651,7 @@ A second real room, ported by hand to `design/CoronersOffice.zak`, same construc
 
 **No increment/decrement operators (`++`/`--`).** `looked_at_trons++` and `++lookin_drawers` have no Zak equivalent — `++` is already taken (string concatenation, see "Math operators"), and there's no prefix/postfix increment of any kind. The only port is spelling it out: `looked_at_trons = looked_at_trons + 1`. Small mechanically, but it's the kind of one-liner that appears constantly in real counter-driven dialogue (`lookAtTrons`'s whole seven-line branch depends on it), so this will keep coming up. **Decided: not pursuing `++`/`--` specifically.** If this gets revisited, compound assignment (`looked_at_trons += 1`) is the preferred shape, not a standalone increment operator — it generalizes to `-=`/`*=`/`/=` too, rather than solving only the by-one case. Not implemented yet either way.
 
-**No `else if`/`elif` chaining.** Confirmed directly against the parser (`Zak/Parser.elm`'s `ifStmt`), not just the language doc: `if ... : ... else: ... end` accepts exactly one `else`, and that `else`'s own block is never itself parsed as another `if` — there's no chaining production at all. A real `if/else if/else if/.../else` ladder (`lookAtTrons`'s own seven-way branch on a monotonically-increasing counter) has to be ported either as deeply nested `if`s (one extra indent level per branch) or, when the conditions are already mutually exclusive by construction, as a flat sequence of independent `if`s with no `else` at all — the technique used in `CoronersOffice.zak`. Fine to work around by hand, but a real ergonomic gap for any content with more than two or three branches. **Decided: yes, add `else if` chaining** — it makes sense as a real language feature, not just a workaround-able gap. Not implemented yet; a natural shape is `else if cond: ... ` repeated any number of times before the final (still optional) plain `else:`, parsed as sugar for nested `if`/`else` rather than a new AST node — matching how the workaround already reads once it's automatic instead of hand-nested.
+**No `else if`/`elif` chaining.** Confirmed directly against the parser (`Zak/Parser.elm`'s `ifStmt`), not just the language doc: `if ... : ... else: ... end` accepted exactly one `else`, and that `else`'s own block was never itself parsed as another `if` — no chaining production existed at all. A real `if/else if/else if/.../else` ladder (`lookAtTrons`'s own seven-way branch on a monotonically-increasing counter) had to be ported either as deeply nested `if`s (one extra indent level per branch) or, when the conditions are already mutually exclusive by construction, as a flat sequence of independent `if`s with no `else` at all — the technique `CoronersOffice.zak` originally used. **Resolved: `else if` chaining is implemented** (`Zak/Parser.elm`'s `elseBranch`, see "if" above) — parser sugar only, no new `Zak.AST` node and no `Zak.Interpreter` change: `else if cond: ...` desugars straight into a nested `If`, sharing the *one* `end` the outermost `if` consumes, the exact tree hand-nesting `else: if cond: ... end end` would already produce. `CoronersOffice.zak`'s own `look_at_trons` has been rewritten to use a real `else if` chain instead of the flat-sequence workaround.
 
 **Dinky's table-literal scoping reaches sibling fields *and* enclosing tables, not just `this` — Zak has no equivalent at any level, and the port technique differs depending on who controls the call site.** This is the most substantial finding of the two passes so far, bigger than the already-known `this` → explicit `self` conversion. `flickerLight()` takes *no* arguments at all, yet its body bare-references `officeLight`/`coronersGurney` — not `this.officeLight`, just `officeLight`, with no `this.` anywhere in the function. That's Squirrel's own table-literal scoping: a function defined as a field of a table literal gets *every sibling field of that table* in scope unqualified, not just an explicit receiver. It goes a level further still: `officeLight`'s own `stateChange`, nested two levels deep (room → `officeLight` → `stateChange`), bare-references both its *own* table's field (`state`) and the outer *room's* field (`coronersGurney`) at once — genuine multi-level lexical reach through nested table literals, not single-level.
 

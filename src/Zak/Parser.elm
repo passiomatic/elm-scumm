@@ -159,14 +159,49 @@ ifStmt insideLoop =
         |= P.lazy (\_ -> expr)
         |. L.symbol ":"
         |= P.lazy (\_ -> block insideLoop)
-        |= P.oneOf
-            [ P.succeed Just
-                |. L.keyword "else"
-                |. L.symbol ":"
-                |= P.lazy (\_ -> block insideLoop)
-            , P.succeed Nothing
-            ]
+        |= P.lazy (\_ -> elseBranch insideLoop)
         |. L.keyword "end"
+
+
+{-| The `else` part of an `if`, if there is one at all — tried in order:
+
+  - `else if cond: ...` — a chained `else if`. Desugars directly into a
+    nested `If`, wrapped as a single-statement `Block` at the position
+    the nested `if` itself starts — exactly the shape you'd get by
+    hand-nesting `else: if cond: ... end end` yourself, just without
+    needing to write the extra `end`/indentation. Recurses into another
+    `elseBranch` for *its own* `else`/`else if`, so any number of
+    `else if`s can chain — all sharing the *one* `end` the outermost
+    `ifStmt` consumes; none of the nested `If`s parse an `end` of their
+    own.
+  - `else:` — a plain final block.
+  - nothing at all — `Nothing`.
+
+No new `Zak.AST` node and no `Zak.Interpreter` change needed for any of
+this: `else if` is pure parser sugar over the `If Expr Block (Maybe
+Block)` shape that already exists — it was always able to represent a
+chain, once nested this way, the same way hand-writing nested `if`/`else`
+already could before this existed.
+-}
+elseBranch : Bool -> Parser (Maybe Block)
+elseBranch insideLoop =
+    P.oneOf
+        [ P.succeed identity
+            |. L.keyword "else"
+            |= P.oneOf
+                [ P.succeed (\pos cond thenBlock elseBlock -> Just [ PositionedStatement pos (If cond thenBlock elseBlock) ])
+                    |= position
+                    |. L.keyword "if"
+                    |= P.lazy (\_ -> expr)
+                    |. L.symbol ":"
+                    |= P.lazy (\_ -> block insideLoop)
+                    |= P.lazy (\_ -> elseBranch insideLoop)
+                , P.succeed Just
+                    |. L.symbol ":"
+                    |= P.lazy (\_ -> block insideLoop)
+                ]
+        , P.succeed Nothing
+        ]
 
 
 whileStmt : Parser Statement

@@ -608,11 +608,14 @@ functionLiteral =
 -- SHARED HELPERS
 
 
-{-| Zero or more `item`s separated by commas, with an optional trailing
-comma allowed after the last one — used for array elements, table fields,
-call arguments, and function parameters alike, so all four agree on this.
-(This resolves a point the EBNF appendix in `design/Zak Language
-Reference.md` had left open, favoring consistency across all four.)
+{-| Zero or more `item`s separated by commas — **no** trailing comma after
+the last one; used for array elements, table fields, call arguments, and
+function parameters alike, so all four agree on this. (An earlier version
+of the EBNF appendix in `design/Zak Language Implementation.md` allowed
+one for table fields only, then briefly allowed one everywhere for
+consistency — deliberately dropped again, everywhere, rather than settled
+either of those ways: not disliked for the inconsistency alone, just not
+worth carrying at all, in any position.)
 
 Tolerant of blank lines/comments (via `L.blankSpace`) around every gap —
 before the first item, around each comma, and after the last item — so a
@@ -620,7 +623,7 @@ multi-line literal like
 
     define_actor("Taylor", {
         health = 100,
-        talk_to = function(self): ... end,
+        talk_to = function(self): ... end
     })
 
 parses. This is deliberately *not* what `L.spaces` (plain horizontal
@@ -643,18 +646,22 @@ commaSeparated item =
         |. L.blankSpace
 
 
+{-| No `P.backtrackable` needed on the comma branch below, unlike when a
+trailing comma was still allowed: once a `,` is actually consumed, another
+`item` is now unconditionally required to follow it, so there's nothing
+left for `P.oneOf` to backtrack *to* — a comma with nothing meaningful
+after it (`[1, 2,]`) is a genuine, uncaught syntax error now, exactly the
+same as a missing item anywhere else.
+-}
 commaSeparatedHelp : Parser a -> List a -> Parser (P.Step (List a) (List a))
 commaSeparatedHelp item revItems =
     P.succeed identity
         |. L.blankSpace
         |= P.oneOf
-            [ P.backtrackable
-                (P.succeed identity
-                    |. L.symbol ","
-                    |. L.blankSpace
-                    |= item
-                )
+            [ P.succeed identity
+                |. L.symbol ","
+                |. L.blankSpace
+                |= item
                 |> P.map (\x -> P.Loop (x :: revItems))
             , P.succeed (P.Done (List.reverse revItems))
-                |. P.oneOf [ L.symbol ",", P.succeed () ]
             ]

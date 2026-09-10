@@ -42,7 +42,7 @@ suite =
                             health = 100,
                             talk_to = function(self):
                                 return self.health
-                            end,
+                            end
                         })
                         return a.talk_to(a)
                         """
@@ -54,7 +54,7 @@ suite =
                             name = "clock",
                             verb_lookat = function(self):
                                 return self.name
-                            end,
+                            end
                         })
                         return clock.verb_lookat(clock)
                         """
@@ -97,7 +97,7 @@ suite =
                             enter = function(self, from_door):
                                 return self.music_pool
                             end,
-                            music_pool = "town",
+                            music_pool = "town"
                         })
                         return bank.enter(bank, nil)
                         """
@@ -110,8 +110,8 @@ suite =
                                 name = "clock",
                                 verb_lookat = function(self):
                                     return self.name
-                                end,
-                            },
+                                end
+                            }
                         })
                         return bank.wall_clock.verb_lookat(bank.wall_clock)
                         """

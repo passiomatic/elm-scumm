@@ -255,11 +255,14 @@ suite =
                 , ( "Taylor", Just (Name "Taylor") )
                 , ( "[]", Just (ArrayLiteral []) )
                 , ( "[1, 2, 3]", Just (ArrayLiteral [ NumberLiteral 1, NumberLiteral 2, NumberLiteral 3 ]) )
-                , ( "[1, 2, 3,]", Just (ArrayLiteral [ NumberLiteral 1, NumberLiteral 2, NumberLiteral 3 ]) )
+
+                -- no trailing comma anywhere, by design — see
+                -- `Zak.Parser.commaSeparated`'s own doc for why
+                , ( "[1, 2, 3,]", Nothing )
                 , ( "{}", Just (TableLiteral []) )
                 , ( "{ x = 1 }", Just (TableLiteral [ ( "x", NumberLiteral 1 ) ]) )
                 , ( "{ x = 1, y = 2 }", Just (TableLiteral [ ( "x", NumberLiteral 1 ), ( "y", NumberLiteral 2 ) ]) )
-                , ( "{ x = 1, y = 2, }", Just (TableLiteral [ ( "x", NumberLiteral 1 ), ( "y", NumberLiteral 2 ) ]) )
+                , ( "{ x = 1, y = 2, }", Nothing )
                 , ( "nil", Just (Name "nil") )
                 , ( "true", Just (Name "true") )
                 , ( "foo?", Just (Name "foo?") )
@@ -280,9 +283,10 @@ suite =
                 , ( "walk_to(Taylor, 100, 200)"
                   , Just (Call (Name "walk_to") [ Name "Taylor", NumberLiteral 100, NumberLiteral 200 ])
                   )
-                , ( "walk_to(Taylor, 100, 200,)"
-                  , Just (Call (Name "walk_to") [ Name "Taylor", NumberLiteral 100, NumberLiteral 200 ])
-                  )
+
+                -- no trailing comma anywhere, arguments included — same
+                -- rule as array/table literals above
+                , ( "walk_to(Taylor, 100, 200,)", Nothing )
                 , ( "make_counter()()", Just (Call (Call (Name "make_counter") []) []) )
                 ]
         , describe "expr: unary" <|
@@ -333,15 +337,19 @@ suite =
                 , ( "function(a, b): return a + b end"
                   , Just (testFn [ "a", "b" ] [ Return (Just (Binary Add (Name "a") (Name "b"))) ])
                   )
+
+                -- no trailing comma anywhere, parameters included — the
+                -- fourth and last of the "all four agree" positions
+                , ( "function(a, b,): return a + b end", Nothing )
                 ]
         , describe "expr: array/table literals, call arguments, and grouping tolerate blank lines and comments inside brackets — a newline is only the significant statement separator outside one" <|
             List.map (testValue normalizeExpr P.parseExpr)
-                [ ( "[\n    1,\n    2,\n]", Just (ArrayLiteral [ NumberLiteral 1, NumberLiteral 2 ]) )
-                , ( "{\n    x = 1,\n    y = 2,\n}"
+                [ ( "[\n    1,\n    2\n]", Just (ArrayLiteral [ NumberLiteral 1, NumberLiteral 2 ]) )
+                , ( "{\n    x = 1,\n    y = 2\n}"
                   , Just (TableLiteral [ ( "x", NumberLiteral 1 ), ( "y", NumberLiteral 2 ) ])
                   )
                 , ( "{\n}", Just (TableLiteral []) )
-                , ( "walk_to(\n    Taylor,\n    100,\n    200,\n)"
+                , ( "walk_to(\n    Taylor,\n    100,\n    200\n)"
                   , Just (Call (Name "walk_to") [ Name "Taylor", NumberLiteral 100, NumberLiteral 200 ])
                   )
                 , ( "a[\n    0\n]", Just (Index (Name "a") (NumberLiteral 0)) )
@@ -356,7 +364,7 @@ suite =
 
     talk_to = function(self):
         return self.health
-    end,
+    end
 })"""
                   , Just
                         (Call (Name "define_actor")
@@ -394,7 +402,7 @@ suite =
                 -- describe block above for the expression-level version
                 -- of this same fix)
                 , ( """let a = define_actor("Taylor", {
-    health = 100,
+    health = 100
 })
 let b = 2"""
                   , Just

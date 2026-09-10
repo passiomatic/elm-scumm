@@ -151,7 +151,7 @@ let Taylor = {
     health = 100,
     greet = function(self):
         return "Hi, I'm " ++ self.name
-    end,
+    end
 }
 ```
 
@@ -348,7 +348,7 @@ let taylor = define_actor("Taylor", {
     health = 100,
     talk_to = function(self):
         return self.health
-    end,
+    end
 })
 ```
 
@@ -602,7 +602,7 @@ primary-expr      ::= string
 
 array-literal     ::= "[" [ expression { "," expression } ] "]"
 
-table-literal     ::= "{" [ table-field { "," table-field } [ "," ] ] "}"
+table-literal     ::= "{" [ table-field { "," table-field } ] "}"
 table-field       ::= identifier "=" expression
 
 function-literal  ::= "function" "(" [ parameters ] ")" ":" block "end"
@@ -613,7 +613,7 @@ parameters        ::= identifier { "," identifier }
 
 ### Open points this transcription surfaces
 
-* **Trailing commas.** `table-literal` allows an optional trailing comma after the last field (matching the style already used in examples, e.g. `look_at = function(self): ... end,`); `array-literal`, `arguments`, and `parameters` don't yet allow one. Worth deciding whether all four should agree.
+* ~~**Trailing commas.** `table-literal` allows an optional trailing comma after the last field (matching the style already used in examples, e.g. `look_at = function(self): ... end,`); `array-literal`, `arguments`, and `parameters` don't yet allow one. Worth deciding whether all four should agree.~~ **Resolved:** the other way — dropped everywhere, not extended everywhere. `table-literal`/`array-literal`/`arguments`/`parameters` now share one `commaSeparated` parser helper (`Zak.Parser`) that requires an item after every comma, no exceptions; a trailing comma anywhere (`[1, 2,]`, `{ x = 1, }`, `f(1, 2,)`, `function(a, b,): ... end`) is a syntax error. Not worth having in only one position for consistency's sake, and not worth the added grammar/parser surface to have everywhere either.
 * ~~**Comments** have no lexical rule yet — still an open item from earlier.~~ **Resolved:** see the "Comments" section near the top of this document and the `comment` rule in the lexical grammar above — `#` to end of line, no separate multi-line form.
 * Open point, not yet decided: a `const` binding form, as a read-only complement to `let`. Among other things, this could eventually be used to protect `true`/`false`/`nil`/built-ins from accidental shadowing, if that turns out to matter in practice.
 * Open point, not yet decided: now that arrays have identity like tables (see "Arrays" above), does `==` compare them by identity (matching tables) or by contents (matching Python's list `==`)? Not addressed in "Comparison operators" above.

@@ -197,7 +197,7 @@ let CoronersOffice = define_scene("CoronersOffice", {
     office_light = define_object({
         state_change = function(self):
             object_state(CoronersOffice.coroners_gurney, self.state)
-        end,
+        end
     }),
 
     # --------------------------------------------------------------------------------------------
@@ -211,7 +211,7 @@ let CoronersOffice = define_scene("CoronersOffice", {
         to_door = function(): return CityHall.coroner_door end,  # NOTE: was `@CityHall.coronerDoor` -- Dinky's implicit lazy-thunk sugar, same already-known gap as Bank.zak's own front_door.to_door
         entered_using = function(self):
             Actor.walk_to(door_walk_to_spot, selected_actor)
-        end,
+        end
     }),
 
     # --------------------------------------------------------------------------------------------
@@ -221,7 +221,7 @@ let CoronersOffice = define_scene("CoronersOffice", {
 
         verb_lookat = function(self):
             CoronersOffice.look_at_trons(CoronersOffice, self)  # NOTE: same reach-back-into-my-own-room trick as office_light.state_change above -- lookAtTrons(this) in the original is a *room* function called bare from an *object* hook, another sibling-scope case, one level removed from the direct object-referencing-room case above
-        end,
+        end
     }),
 
     # --------------------------------------------------------------------------------------------
@@ -231,13 +231,13 @@ let CoronersOffice = define_scene("CoronersOffice", {
 
         verb_lookat = function(self):
             CoronersOffice.look_at_trons(CoronersOffice, self)
-        end,
+        end
     }),
 
     # --------------------------------------------------------------------------------------------
     tron_trigger = {
         trigger_enter = function(self, actor):
-        end,
+        end
     },
     face_tron_hal_eye_lit = {},
     face_tron = define_object({
@@ -246,7 +246,7 @@ let CoronersOffice = define_scene("CoronersOffice", {
 
         verb_lookat = function(self):
             CoronersOffice.look_at_trons(CoronersOffice, self)
-        end,
+        end
     }),
 
     # --------------------------------------------------------------------------------------------
@@ -257,7 +257,7 @@ let CoronersOffice = define_scene("CoronersOffice", {
 
         verb_lookat = function(self):
             Actor.say_line("It's a skeleton!", delores)
-        end,
+        end
     }),
 
     # --------------------------------------------------------------------------------------------
@@ -267,7 +267,7 @@ let CoronersOffice = define_scene("CoronersOffice", {
 
         verb_lookat = function(self):
             Actor.say_line("Chewy Caramel Center.", delores)
-        end,
+        end
     }),
 
     # --------------------------------------------------------------------------------------------
@@ -277,7 +277,7 @@ let CoronersOffice = define_scene("CoronersOffice", {
 
         verb_lookat = function(self):
             Actor.say_line("Odd? I didn't know you could mail order for coroner degrees.", delores)
-        end,
+        end
     }),
 
     # NOTE (already-known engine-side gap, concretely confirmed here):
@@ -295,20 +295,20 @@ let CoronersOffice = define_scene("CoronersOffice", {
     cabinet_d1 = define_object({
         name = "drawer",
         article = "a",
-        reach = Reach.high,
+        reach = Reach.high
         # init = function(self): CoronersOffice.add_coroner_drawer_verbs(CoronersOffice, self) end,
         # NOTE: `init` has no engine-side caller yet (see above) -- called explicitly here instead, standing in for it until it exists
     }),
     cabinet_d2 = define_object({
         name = "drawer",
         article = "a",
-        reach = Reach.medium,
+        reach = Reach.medium
     }),
     cabinet_d3 = define_object({
         name = "drawer",
         article = "a",
-        reach = Reach.low,
-    }),
+        reach = Reach.low
+    })
 })
 
 CoronersOffice.add_coroner_drawer_verbs(CoronersOffice, CoronersOffice.cabinet_d1)

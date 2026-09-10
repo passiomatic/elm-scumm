@@ -93,7 +93,7 @@ let Bank = define_scene("Bank", {
 
         verb_lookat = function(self):
             say_line("It's just after five o'clock.")
-        end,
+        end
     }),
 
     # --------------------------------------------------------------------------------------------
@@ -104,7 +104,7 @@ let Bank = define_scene("Bank", {
 
         verb_lookat = function(self):
             say_line("I think I've seen this painting somewhere before.")
-        end,
+        end
     }),
 
     # --------------------------------------------------------------------------------------------
@@ -115,7 +115,7 @@ let Bank = define_scene("Bank", {
 
         verb_lookat = function(self):
             say_line("Impressive!")
-        end,
+        end
     }),
 
     # --------------------------------------------------------------------------------------------
@@ -133,7 +133,7 @@ let Bank = define_scene("Bank", {
         door_verbs = true,
         verb_use_text = "Leave",
         verb_use_desc = "Leave the bank",
-        to_door = function(): return MainStreet.bank_door end,
+        to_door = function(): return MainStreet.bank_door end
     }),
 
     # --------------------------------------------------------------------------------------------
@@ -148,10 +148,10 @@ let Bank = define_scene("Bank", {
             else:
                 say_line("No bank flyers left.")
             end
-        end,
+        end
         # verb_pickup = function(self):
         #     object_state(self, "gone")
-        # end,
+        # end
     }),
 
     # --------------------------------------------------------------------------------------------
@@ -174,7 +174,7 @@ let Bank = define_scene("Bank", {
             if not self.looked_at:
                 self.verb_lookat(self)
             end
-        end,
+        end
     }),
 
     leather_chair = {},
@@ -192,7 +192,7 @@ let Bank = define_scene("Bank", {
 
         verb_dial = function(self):
             say_line("I probably shouldn't, someone with important bank business might call.")
-        end,
+        end
     }),
 
 
@@ -236,12 +236,12 @@ let Bank = define_scene("Bank", {
         end,
         verb_pickup = function(self):
             say_line("That's too hot to put in my inventory-hole.")
-        end,
+        end
     }),
     trashcan_fire = {},
     star1 = {},
     star2 = {},
-    starB1 = {},
+    starB1 = {}
 
     # NEW_OBJECT_HERE
 })

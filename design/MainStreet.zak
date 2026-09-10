@@ -1,0 +1,652 @@
+# ----------------------------------------------------------------------------
+#
+#  Ported from design/MainStreet.dinky (DeloresDev) -- third design
+#  experiment, after design/Bank.zak and design/CoronersOffice.zak. Same
+#  construct-for-construct discipline; see design/Zak Language
+#  Implementation.md's "Validating against a real Dinky file" section for
+#  the accumulated findings across all three, including the new ones this
+#  file surfaced (a "Third validation pass" subsection).
+#
+#  Assumptions carried over from the earlier two ports (none of them
+#  language features, all "pretend the game side already provides this"):
+#    - SAY(id, "...")/TEXT(id, "...") collapsed to the plain string
+#    - SOUNDID(x)/DIR_* modeled as namespaced SoundId.x/Direction.x constants
+#    - REACH_* modeled as Reach.x
+#    - define_object(table) assumed to exist, stub shape (stamps id, hands
+#      table back)
+#    - Thread.start/wait_for/join, Actor.say_line/walk_to/shut_up used per
+#      their own already-decided signatures
+#    - object_state/room_light_enable/play_sound_at/heard_about/
+#      object_offset/twinkle_star/object_touchable/input_off are the same
+#      "obviously missing, pretend it exists" bucket as the earlier ports --
+#      joined here by object_hidden/actor_hidden/exit_room_from_door/
+#      is_sound_playing/stop_sound/play_sound/actor_quick_reach/sound_param/
+#      refresh_inventory/random/randomfrom/randomodds/start_yack, same bucket
+#    - GLOBAL(x) modeled as fields on one assumed shared Global table,
+#      matching Bank.zak's own choice
+#    - point(x, y) modeled as a plain { x = x, y = y } table, matching
+#      Bank.zak's own choice (Actor.walk_to's own target design)
+#    - `breakwhilewalking`/`breakwhiletalking`/`breakwhileyacking`/
+#      `breakwhile(cond)` modeled as placeholder wait_while_walking/
+#      wait_while_talking/wait_while_yacking/wait_while(cond) natives --
+#      the real mechanism these need (blocking on game-specific conditions,
+#      not just Thread.join on another Zak thread) is `design/Engine
+#      Implementation.md`'s own still-undesigned "point 4"; not attempting
+#      that design here, just naming the placeholder consistently
+#    - VERB_OK(name) { ... } modeled as a sibling `verb_ok_name = function(self, noun2): ... end`
+#      field, `noun2` passed explicitly rather than assumed bare -- this
+#      mechanism itself is still "deferred, not designed" per Engine
+#      Implementation.md's own Verbs section; this is a port guess for what
+#      it might look like once designed, not a design decision
+#
+# ----------------------------------------------------------------------------
+
+let MainStreet = define_scene("MainStreet", {
+    music_pool = "town",
+    ambient_sound = SoundId.ambient_town,
+
+    # --------------------------------------------------------------------------------------------
+    # General room functions
+
+    # NOTE: same "bare sibling-field access" pattern design/CoronersOffice.zak's
+    # own flicker_light already found and explained at length -- self threaded
+    # explicitly here too, not re-explained per function from here on.
+    flicker_neon_light = function(self):
+        object_state(self.alley_blue_neon, "off")
+        Thread.start(function():
+            # NOTE: same missing do-while / possibly-truncated-source
+            # ambiguity as CoronersOffice.zak's own flicker_light -- ported
+            # as a one-shot flicker again, same reasoning.
+            Thread.wait_for(0.1)  # NOTE: breaktime(min, max) range -- midpoint used, same as before
+            object_state(self.alley_blue_neon, "on")
+            play_sound_at(SoundId.flicker_fluorescent, self.alley_blue_neon)
+            Thread.wait_for(2.5)
+            object_state(self.alley_blue_neon, "off")
+        end)
+    end,
+
+    flash_diner_sign = function(self):
+        object_state(self.diner_sign, "off")
+        Thread.start(function():
+            let sid = false
+            Thread.wait_for(0.3)
+            object_state(self.diner_sign, "on")
+            sid = play_sound_at(SoundId.neon_light2, self.diner_sign)
+            Thread.wait_for(1.5)
+            object_state(self.diner_sign, "off")
+            stop_sound(sid)
+        end)
+    end,
+
+    # NOTE (new finding, see report): `meetWillie` is a room-level helper
+    # spawned as its *own* thread (`startthread(meetWillie)`, not
+    # `startthread(@{ ... })` -- a *named* function passed directly, not an
+    # inline anonymous one). Ported the same way: `Thread.start(self.meet_willie)`
+    # would need `meet_willie` itself to already be a zero-arg closure
+    # capturing `self` -- but Zak has no implicit closure-over-table-field
+    # the way flicker_light's own call sites rely on (`self.flicker_light(self)`).
+    # Since Thread.start's own argument must be a *zero-argument* closure
+    # (per design/Zak Built-in Functions.md's own signature), and
+    # meet_willie needs `self` to reach MainStreet's own fields, the port
+    # wraps it: `Thread.start(function(): self.meet_willie(self) end)`,
+    # not a bare function reference. A named-function-passed-to-startthread
+    # is otherwise the exact same `this`/sibling-scoping gap already found.
+    meet_willie = function(self):
+        Thread.start(function():
+            # placeholder blocking waits -- see header note on wait_while_*
+            wait_while(Global.taking_photo)
+            actor_turn_to(willie, Direction.front)
+            Actor.walk_to(self.willie_talk_spot, selected_actor)
+            wait_while_walking(delores)
+            start_yack(selected_actor, willie, "Willie")
+            wait_while_yacking()
+            Actor.walk_to(self.willie_spot2, willie)
+            Thread.wait_for(1.0)
+            actor_turn_to(delores, Direction.right)
+            wait_while_talking(willie)
+            Actor.say_line("Night Willie!", delores)
+            wait_while_walking(willie)
+            actor_at(willie, Void, { x = 0, y = 0 })
+        end)
+    end,
+
+    # NOTE (new finding, see report): `flashBulletHole`/`greenFireHydrantTrigger.triggerLeave`/
+    # `willieTrigger.triggerLeave` all open with `if (randomodds(...)) return` --
+    # an early-return guard, fine in Zak as-is (a bare `if cond: return end`
+    # with no `else` needs nothing special) -- not a gap, just noted since
+    # it recurs three times in this one file.
+    flash_bullet_hole = function(self):
+        if randomodds(Setting.flashback_odds):
+            return nil
+        end
+        heard_about("bullet_hole", true, true)
+        Thread.start(function():
+            play_sound_at(SoundId.quiet_glitch, self.bullet_hole)
+            for i in Array.range(1, 5):
+                object_state(self.bullet_hole, randomfrom(["here", "gone"]))
+                object_state(self.traffic_cone1, randomfrom(["here", "gone"]))
+                object_state(self.traffic_cone2, randomfrom(["here", "gone"]))
+                Thread.wait_for(0.1)
+            end
+            object_state(self.bullet_hole, "gone")
+            object_state(self.traffic_cone1, "here")
+            object_state(self.traffic_cone2, "here")
+            object_touchable(self.traffic_cone1, true)
+            object_touchable(self.traffic_cone2, true)
+        end)
+    end,
+
+    # --------------------------------------------------------------------------------------------
+    # Enter/Exit code
+
+    enter = function(self, from_door):
+        SheriffsOffice.reset_sheriff_coroner_puzzle()
+        self.flicker_neon_light(self)
+        self.flash_diner_sign(self)
+        if Alleyway.thimblecon_poster.state == "off":
+            object_state(self.ransome_poster, "here")
+        end
+
+        # NOTE: the original's C-style `for (local i = 1; i <= 66; i += 1)`
+        # -- already known from Bank.dinky's own port (Bank.zak's own
+        # `for i in Array.range(1, 2):`), ported the same way. Dynamic field
+        # access (`this["star"+i]`) also already known -- `Table.get`, same
+        # as Bank.zak's own `star1`/`starB1` loop.
+        let star_offset = 983
+        for i in Array.range(1, 66):
+            let star = Table.get("star" ++ String.from(i), self)
+            object_offset(star, { x = star_offset, y = 0 })
+            twinkle_star(star, 0.01, 0.1, random(0, 0.3), random(0.6, 1))
+        end
+        for i in Array.range(1, 12):
+            let star = Table.get("starB" ++ String.from(i), self)
+            object_offset(star, { x = star_offset, y = 0 })
+            twinkle_star(star, 0.05, 0.3, 0, 1)
+        end
+
+        object_hidden(self.green_fire_hydrant, true)
+    end,
+
+    exit = function(self):
+    end,
+
+    # --------------------------------------------------------------------------------------------
+    # Objects
+
+    a_street_door = define_object({
+        name = "A Street",
+        no_photo = true,
+
+        verb_walkto = function(self):
+            exit_room_from_door(self, AStreet.main_street_door)
+        end
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    b_street_door = define_object({
+        name = "B Street",
+        no_photo = true,
+
+        verb_walkto = function(self):
+            Actor.say_line("The street looks blocked off.", delores)
+        end
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    fire_hydrant_water = {},
+
+    # NOTE (new finding, see report): a per-*object* `function enter()`,
+    # auto-invoked whenever the *room* is entered -- not the room's own
+    # `enter` (that's above), and not `init` (design/CoronersOffice.zak's
+    # own load-time-once hook). A third distinct auto-invoked lifecycle
+    # shape, extending the same already-known "no sound-trigger/init/
+    # endYack-style lifecycle hooks" open point with a concrete new variant:
+    # per-object logic that reruns on every room entry, not just once ever.
+    fire_hydrant = define_object({
+        reach = Reach.none,
+        # enter = function(self):
+        #     if self.is_water_source:
+        #         object_state(MainStreet.fire_hydrant_water, "open")
+        #         self.dripping_sid = play_sound_at(SoundId.water_dripping, self)
+        #     else:
+        #         object_state(MainStreet.fire_hydrant_water, "closed")
+        #         stop_sound(self.dripping_sid)
+        #     end
+        # end,
+        # NOTE: no engine-side caller for this per-object "on room enter" hook yet either -- see above
+
+        name = "fire hydrant",
+        article = "a",
+        smell_count = 0,
+        is_water_source = true,
+        dripping_sid = false,
+        work_count = 0,
+        bad_story = [
+            [ "disgusting", "It's really smelly, but I don't think this looks disgusting enough for Natalie." ],
+            [ "bad_water", "Photo needs to be better than water dripping from a fire hydrant." ]
+        ],
+
+        verb_lookatfar = function(self):
+            if self.is_water_source:
+                Actor.say_line("It's a very leaky fire hydrant.", delores)
+            else:
+                Actor.say_line("No more leaks!", delores)
+                Actor.say_line("I could get a summer job with the Pigeon Sisters!", delores)  # NOTE: was ONCE(...) -- "say this bonus line only the first time" isn't designed on Actor.say_line at all; ported as always-said
+            end
+        end,
+
+        # NOTE: `noun2` -- see the report's escalated note on this. Passed
+        # explicitly here, a port guess, not a confirmed design.
+        verb_ok_loosen = function(self, noun2):
+            return not self.is_water_source and noun2 == Inventory.screwdriver
+        end,
+        verb_loosen = function(self):
+            self.is_water_source = true
+            self.bad_story = [
+                [ "disgusting", "It's really smelly, but I don't think this looks disgusting enough for Natalie." ],
+                [ "bad_water", "Photo needs to be better than water dripping from a fire hydrant." ]
+            ]
+            self.work_count = 0
+            input_off(function():
+                let sid = play_sound(SoundId.rusty_metal_scrape)
+                while is_sound_playing(sid):
+                    actor_quick_reach(selected_actor, Reach.low)
+                    Thread.wait_for(0.625)  # NOTE: breaktime(0.5, 0.75) range -- midpoint
+                    self.work_count = self.work_count + 1  # NOTE: no ++ -- see the report
+                    if self.work_count == 2:
+                        self.dripping_sid = play_sound_at(SoundId.water_dripping, self)
+                        object_state(MainStreet.fire_hydrant_water, "open")
+                    end
+                end
+            end)
+        end,
+
+        verb_ok_tighten = function(self, noun2):
+            return self.is_water_source and noun2 == Inventory.screwdriver
+        end,
+        verb_tighten = function(self):
+            self.is_water_source = false
+            self.bad_story = [ "disgusting", "It's really smelly, but I don't think this looks disgusting enough for Natalie." ]
+            self.work_count = 0
+            input_off(function():
+                let sid = play_sound(SoundId.rusty_metal_scrape)
+                while is_sound_playing(sid):
+                    actor_quick_reach(selected_actor, Reach.low)
+                    Thread.wait_for(0.625)
+                    self.work_count = self.work_count + 1
+                    if self.work_count == 2:
+                        object_state(MainStreet.fire_hydrant_water, "closed")
+                        sound_param(self.dripping_sid, "done", true)
+                    end
+                end
+            end)
+        end,
+
+        verb_ok_smell = function(self, noun2):
+            return self.smell_count > 0 and self.is_water_source  # NOTE: original `smell_count && isWaterSource` -- Squirrel's truthy-number-as-bool; Zak has no such coercion (comparison operators require a real Bool, see "Comparison operators"), so `smell_count > 0` spells out what the truthiness check actually meant
+        end,
+        verb_smell = function(self):
+            let count = self.smell_count
+            self.smell_count = self.smell_count + 1  # NOTE: original `smell_count++ < 4` -- both increments *and* reads the pre-increment value in one expression; Zak's no-`++` port has to separate those two steps, `count` capturing the value the original's own postfix `++` would have yielded
+            if count < 4:
+                Actor.say_line(random_from(["Yikes! That really stinks.", "Gads! That smells!", "That sure is some stink!"]), delores)
+            else:
+                Actor.say_line("Why do I keep smelling that!", delores)
+            end
+        end,
+
+        verb_ok_fill = function(self, noun2):
+            return noun2 == Inventory.glass and not Inventory.glass.filled_with and self.is_water_source
+        end,
+        verb_fill = function(self, noun2):
+            if noun2 == Inventory.glass:
+                input_off(function():
+                    play_animation(delores, "reach_med")
+                    Thread.wait_for(0.25)
+                    play_sound_at(SoundId.water_fill_glass, self)
+                    Thread.wait_for(1.5)
+                    Inventory.glass.filled_with(Inventory.glass, "water")
+                    refresh_inventory()
+                    play_animation(delores, "stand")
+                    Actor.say_line("That should do it.", delores)
+                end)
+            end
+        end
+    }),
+
+    fire_hydrant_trigger = {
+        trigger_enter = function(self, actor):
+            if MainStreet.fire_hydrant.smell_count == 0:
+                Actor.say_line("Wow! Something smells really bad.", delores)
+                MainStreet.fire_hydrant.smell_count = 1
+            end
+        end
+    },
+
+    # --------------------------------------------------------------------------------------------
+    green_fire_hydrant = {},
+    green_fire_hydrant_trigger = {
+        trigger_leave = function(self, actor):
+            if randomodds(Setting.flashback_odds):
+                return nil
+            end
+            heard_about("hydrant", true, true)
+            Thread.start(function():
+                play_sound_at(SoundId.quiet_glitch, MainStreet.green_fire_hydrant)
+                for i in Array.range(1, 7):
+                    object_hidden(MainStreet.fire_hydrant, randomfrom([true, false]))
+                    object_hidden(MainStreet.fire_hydrant_water, randomfrom([true, false]))
+                    actor_hidden(MainStreet.green_fire_hydrant, randomfrom([true, false]))
+                    Thread.wait_for(0.1)
+                end
+                object_hidden(MainStreet.fire_hydrant, false)
+                object_hidden(MainStreet.fire_hydrant_water, false)
+                actor_hidden(MainStreet.green_fire_hydrant, true)
+            end)
+        end
+    },
+
+    # --------------------------------------------------------------------------------------------
+    alleyway_door = define_object({
+        name = "alley",
+        photo_name = "an alley",
+        default_verb = "verb_walkto",
+
+        verb_lookat = function(self):
+            Actor.say_line("Looks pretty dark down there.", delores)
+        end,
+        verb_walkto = function(self):
+            exit_room_from_door(self, Alleyway.main_street_door)
+        end
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    diner_door = define_object({
+        name = "door",
+        photo_name = "the Diner door",
+        door_verbs = true,
+        verb_use_text = "Enter",
+        verb_use_desc = "Enter Diner",
+        to_door = function(): return Diner.main_street_door end,
+
+        verb_lookat = function(self):
+            Actor.say_line("The Diner is open for business.", delores)
+            Actor.say_line("They have amazing food, and a perfect health record!", delores)  # NOTE: ONCE(...) again, same as fire_hydrant's own verb_lookatfar
+        end
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    bank_door = define_object({
+        name = "bank door",
+        photo_name = "the bank door",
+        door_verbs = true,
+        verb_use_text = "Enter",
+        verb_use_desc = "Enter bank",
+        to_door = function(): return Bank.front_door end,
+
+        # NOTE (new finding, see report): `objectTouchable(this, Bank.open ? YES : NO)`
+        # -- Zak has no ternary/conditional expression (`if` is a
+        # statement, not something usable where a value is required, per
+        # this doc's own "Statements vs expressions" section) -- but this
+        # particular ternary reduces to the condition's own Bool value
+        # unchanged, so the port is just `Bank.open` directly, no if/else
+        # needed at all. See bank_door_sign.enter below for a ternary that
+        # *doesn't* collapse this way.
+        # enter = function(self): object_touchable(self, Bank.open) end,
+        # NOTE: no engine-side caller for this per-object enter hook yet -- see fire_hydrant's own note
+
+        verb_lookat = function(self):
+            if not Bank.open:
+                return MainStreet.bank_door_sign.verb_lookat(MainStreet.bank_door_sign)
+            end
+            Actor.say_line("That is an impressive door.", delores)
+        end
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    bank_door_sign = define_object({
+        name = "sign",
+        seen = false,
+        photo_name = "a job posting",
+        took_photo = false,
+        keep_photo = true,
+        default_verb = "verb_read",
+
+        # NOTE: this one *doesn't* collapse to a direct Bool -- two
+        # genuinely different string states depending on the condition,
+        # so it needs a real if/else assigning into a local first (the
+        # actual port technique for a ternary that isn't a disguised
+        # identity/negation).
+        # enter = function(self):
+        #     let state = "here"
+        #     if Bank.open:
+        #         state = "gone"
+        #     end
+        #     object_state(self, state)
+        #     object_touchable(self, not Bank.open)
+        # end,
+        # NOTE: no engine-side caller for this per-object enter hook yet -- see fire_hydrant's own note
+
+        done_taking_photo = function(self, photo):
+            self.took_photo = true
+            photo.bank_sign_photo = true
+        end,
+
+        verb_read = function(self):
+            self.seen = true
+            Actor.say_line("Sign says: “Help Wanted: Bank Teller. Closed until we find one.”", delores)
+        end
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    thimbleweed_sign = define_object({
+        name = "sign",
+        for_story = "thimbleweed_county,videogames",
+        photo_name = "the Thimbleweed Park sign",
+
+        verb_lookat = function(self):
+            Actor.say_line("Thimbleweed Park was a great place to grow up.", delores)
+        end
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    highway_door = define_object({
+        name = "the highway",
+        no_photo = true,
+
+        verb_walkto = function(self):
+            Actor.say_line("The highway into town is closed.", delores)
+        end
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    willie_watch_sign = define_object({
+        name = "watch repair sign",
+        article = "a",
+        for_story = "tiny_clock",
+
+        verb_read = function(self):
+            Actor.say_line("It says “Willie's Watch & Violin Repairs...", delores)
+            Actor.say_line("“Repairing watches and violins since 1957.”", delores)
+            Actor.say_line("I think the little clock is fake.", delores)  # NOTE: ONCE(...) again
+        end
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    willie_new_shop = {},
+    watch_repair_door = define_object({
+        name = "door",
+        article = "a",
+
+        verb_lookat = function(self):
+            Actor.say_line("Looks like Willie's Watch & Violin Repairs is closed for the night.", delores)
+        end
+    }),
+
+    willie_trigger = {
+        seen_flash = false,
+        trigger_leave = function(self, actor):
+            if is_actor_in_room(willie, MainStreet):
+                return nil
+            end
+            if randomodds(Setting.flashback_odds) and self.seen_flash:
+                return nil
+            end
+            self.seen_flash = true
+            heard_about("willie2", true, true)
+            Thread.start(function():
+                play_sound_at(SoundId.quiet_glitch, MainStreet.willie_new_shop)
+                for i in Array.range(1, 7):
+                    object_state(MainStreet.willie_new_shop, randomfrom(["here", "gone"]))
+                    Thread.wait_for(0.1)
+                end
+                object_state(MainStreet.willie_new_shop, "here")
+            end)
+        end
+    },
+
+    willie_meet_trigger = {
+        once = true,
+        trigger_enter = function(self, actor):
+            Thread.start(function(): MainStreet.meet_willie(MainStreet) end)  # NOTE: see meet_willie's own header note on named-function-passed-to-startthread
+        end
+    },
+
+    # --------------------------------------------------------------------------------------------
+    realtor_door = define_object({
+        name = "realtor's office",
+        photo_name = "the realtor's office",
+        bad_story = [ "mansion", "There aren't any photos of demolished homes in there." ],
+
+        verb_lookat = function(self):
+            Actor.say_line("Who would want to move here.", delores)
+        end
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    flower_shop_door = define_object({
+        name = "flower shop",
+        photo_name = "the flower shop",
+
+        verb_lookat = function(self):
+            Actor.say_line("One of the many casualties of the economy.", delores)
+        end
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    electronics_door = define_object({
+        name = "Coming Soon",
+        photo_name = "the new PillowBear™ store",
+        for_story = "pillow_bears",
+
+        verb_lookat = function(self):
+            Actor.say_line("I can't wait for the new PillowBear™ store to open.", delores)
+            Actor.say_line("I'm so proud of Dad.", delores)  # NOTE: ONCE(...)
+        end
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    pillow_bears_sign = define_object({
+        name = "PillowBear™ sign",
+        article = "a",
+        for_story = "pillow_bears",
+
+        verb_lookat = function(self):
+            Actor.say_line("These PillowBears™ are so cute!", delores)
+            Actor.say_line("They were all Dad's idea.", delores)  # NOTE: ONCE(...)
+        end
+    }),
+
+    pillow_store = {},
+
+    # --------------------------------------------------------------------------------------------
+    quickie_pal_door = define_object({
+        name = "outskirts",
+        no_photo = true,
+
+        verb_walkto = function(self):
+            exit_room_from_door(self, QuickiePalOutside.main_street_door)
+        end
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    city_hall_door = define_object({
+        name = "City Hall door",
+        photo_name = "the City Hall door",
+        door_verbs = true,
+        verb_use_text = "Enter",
+        verb_use_desc = "Enter City Hall",
+        to_door = function(): return CityHall.main_street_door end
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    traffic_cone1 = define_object({
+        name = "traffic cone",
+        article = "a",
+        seen = false,
+        for_story = "road_safety",
+        photo_reach = Reach.low,
+
+        verb_lookat = function(self):
+            Actor.say_line("It's a traffic cone. I'm going to leave it alone.", delores)
+        end
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    traffic_cone2 = define_object({
+        name = "traffic cone",
+        article = "a",
+        for_story = "road_safety",
+        photo_reach = Reach.low,
+
+        verb_lookat = function(self):
+            MainStreet.traffic_cone1.verb_lookat(MainStreet.traffic_cone1)
+        end
+    }),
+
+    # --------------------------------------------------------------------------------------------
+    traffic_cone3 = define_object({
+        name = "traffic cone",
+        article = "a",
+        for_story = "road_safety",
+        photo_reach = Reach.low,
+
+        verb_lookat = function(self):
+            MainStreet.traffic_cone1.verb_lookat(MainStreet.traffic_cone1)
+        end
+    }),
+
+    gas_off_trigger = {
+        trigger_leave = function(self, actor):
+            Alleyway.valve.position = "normal"
+        end
+    },
+
+    bullet_hole = {},
+    bullet_trigger = {
+        trigger_leave = function(self, actor):
+            MainStreet.flash_bullet_hole(MainStreet)
+        end
+    },
+
+    alley_blue_neon = {},
+    diner_sign = {},
+
+    # 66 anonymous twinkling-star markers, iterated by name (star1..star66)
+    # in `enter` above via Table.get -- ported as a flat run of empty
+    # tables, matching the original's own shape exactly.
+    star1 = {}, star2 = {}, star3 = {}, star4 = {}, star5 = {}, star6 = {}, star7 = {}, star8 = {},
+    star9 = {}, star10 = {}, star11 = {}, star12 = {}, star13 = {}, star14 = {}, star15 = {}, star16 = {},
+    star17 = {}, star18 = {}, star19 = {}, star20 = {}, star21 = {}, star22 = {}, star23 = {}, star24 = {},
+    star25 = {}, star26 = {}, star27 = {}, star28 = {}, star29 = {}, star30 = {}, star31 = {}, star32 = {},
+    star33 = {}, star34 = {}, star35 = {}, star36 = {}, star37 = {}, star38 = {}, star39 = {}, star40 = {},
+    star41 = {}, star42 = {}, star43 = {}, star44 = {}, star45 = {}, star46 = {}, star47 = {}, star48 = {},
+    star49 = {}, star50 = {}, star51 = {}, star52 = {}, star53 = {}, star54 = {}, star55 = {}, star56 = {},
+    star57 = {}, star58 = {}, star59 = {}, star60 = {}, star61 = {}, star62 = {}, star63 = {}, star64 = {},
+    star65 = {}, star66 = {},
+
+    starB1 = {}, starB2 = {}, starB3 = {}, starB4 = {}, starB5 = {}, starB6 = {},
+    starB7 = {}, starB8 = {}, starB9 = {}, starB10 = {}, starB11 = {}, starB12 = {},
+
+    ransome_poster = {}
+})

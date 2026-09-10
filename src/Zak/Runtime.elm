@@ -40,7 +40,7 @@ on (not a compiler-enforced one) rather than a guarantee.
 
 import Array exposing (Array)
 import Dict exposing (Dict)
-import Zak.AST exposing (Block, Position)
+import Zak.AST exposing (Block, Expr, Position)
 
 
 {-| A runtime value. `VArray`, `VTable`, and function-call scope frames are
@@ -67,7 +67,7 @@ type Value
     | VNil
     | VArray Int
     | VTable Int
-    | VFunction (List String) Block Env
+    | VFunction (List ( String, Maybe Expr )) Block Env
     | VNative (State -> List Value -> Result RuntimeError ( Value, State ))
     | VNativeThread (State -> List Value -> Result RuntimeError ( Outcome Value, State ))
 

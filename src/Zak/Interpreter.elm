@@ -1275,6 +1275,68 @@ evalFieldExprs env state fields =
                     )
 
 
+{-| Evaluates the default expression for each parameter past the args a
+call actually supplied (`callFunction`'s `VFunction` branch passes only
+the trailing slice here, once positional binding has already claimed the
+rest) — evaluated against `env`, the function's own captured *enclosing*
+scope, never the call frame being built for this call. Two consequences,
+both deliberate and both verified against real Squirrel rather than
+assumed:
+
+  - A default can't reference an earlier parameter (`function(a, b=a):
+    ...`) — there's no call frame in scope yet at this point, only the
+    enclosing one, the same restriction real Squirrel enforces
+    (`function(a, b=a+1)` fails there with "the index 'a' does not
+    exist").
+  - Evaluating fresh here, on every call that needs it, rather than once
+    when the `VFunction` was first created, is what keeps a mutable
+    default (`baz=[]`) an independent value per call rather than one
+    shared instance mutated in place across all of them — the classic
+    Python "mutable default argument" gotcha, confirmed to affect real
+    Squirrel too (a default array literal, pushed to across three calls
+    that each omit it, grows 1/2/3 there instead of staying independently
+    empty) rather than assumed away, and deliberately not carried over
+    here.
+
+The `Nothing` branch is unreachable in practice: `Zak.Parser`'s
+trailing-only-defaults rule guarantees every parameter past a supplied
+argument has a default. Falls back to `VNil` rather than crashing if
+that guarantee were somehow ever violated.
+-}
+evalDefaultArgs : Env -> State -> List ( String, Maybe Expr ) -> Result RuntimeError ( List ( String, Value ), State )
+evalDefaultArgs env state remainingParams =
+    case remainingParams of
+        [] ->
+            Ok ( [], state )
+
+        ( name, Nothing ) :: rest ->
+            evalDefaultArgs env state rest
+                |> Result.map (\( values, state1 ) -> ( ( name, VNil ) :: values, state1 ))
+
+        ( name, Just defaultExpr ) :: rest ->
+            evalExpr env state defaultExpr
+                |> Result.andThen
+                    (\( value, state1 ) ->
+                        evalDefaultArgs env state1 rest
+                            |> Result.map (\( values, state2 ) -> ( ( name, value ) :: values, state2 ))
+                    )
+
+
+{-| True for a parameter with no default — the ones a call must always
+supply. Used by `callFunction`'s `VFunction` branch to compute the
+minimum arity a call must meet, alongside `List.length params` itself
+for the maximum.
+-}
+isRequiredParam : ( String, Maybe Expr ) -> Bool
+isRequiredParam ( _, default ) =
+    case default of
+        Nothing ->
+            True
+
+        Just _ ->
+            False
+
+
 {-| Calling a plain `VNative` or a `VFunction` whose body never suspends
 both just produce `Done value` immediately, same as before this module
 supported suspension at all — the only genuinely new case is `VNativeThread`
@@ -1295,22 +1357,46 @@ callFunction state callee args =
             fn state args
 
         VFunction params body closureEnv ->
-            if List.length params /= List.length args then
-                Err (WrongArgCount { expected = List.length params, got = List.length args })
+            let
+                minArity =
+                    List.length (List.filter isRequiredParam params)
+
+                maxArity =
+                    List.length params
+
+                got =
+                    List.length args
+            in
+            if got < minArity then
+                Err (WrongArgCount { expected = minArity, got = got })
+
+            else if got > maxArity then
+                Err (WrongArgCount { expected = maxArity, got = got })
 
             else
                 let
-                    ( frameId, state1 ) =
-                        allocCell state
+                    suppliedArgs =
+                        List.map2 (\( name, _ ) value -> ( name, value )) (List.take got params) args
 
-                    callEnv =
-                        Env frameId (Just closureEnv)
-
-                    state2 =
-                        { state1 | heap = Dict.insert frameId (Dict.fromList (List.map2 Tuple.pair params args)) state1.heap }
+                    remainingParams =
+                        List.drop got params
                 in
-                execBlock callEnv state2 body
-                    |> Result.map (\( outcome, state3 ) -> ( mapOutcome signalValue outcome, state3 ))
+                evalDefaultArgs closureEnv state remainingParams
+                    |> Result.andThen
+                        (\( defaultedArgs, state1 ) ->
+                            let
+                                ( frameId, state2 ) =
+                                    allocCell state1
+
+                                callEnv =
+                                    Env frameId (Just closureEnv)
+
+                                state3 =
+                                    { state2 | heap = Dict.insert frameId (Dict.fromList (suppliedArgs ++ defaultedArgs)) state2.heap }
+                            in
+                            execBlock callEnv state3 body
+                                |> Result.map (\( outcome, state4 ) -> ( mapOutcome signalValue outcome, state4 ))
+                        )
 
         _ ->
             Err (NotAFunction callee)

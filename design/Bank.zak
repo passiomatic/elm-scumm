@@ -31,12 +31,7 @@ let Bank = define_scene("Bank", {
     # --------------------------------------------------------------------------------------------
     # Enter/Exit code
 
-    # NOTE: Dinky's `enter = function(from_door=null)` has a default
-    # parameter value — Zak has no default parameters at all, and calling
-    # a function with the wrong argument count is a hard error. The engine
-    # must always pass a second argument now, `nil` when not arriving
-    # through a door.
-    enter = function(self, from_door):
+    enter = function(self, from_door=nil):
 
         if Global.hired_lenore_state >= 1:
             Global.hired_lenore_state = 2

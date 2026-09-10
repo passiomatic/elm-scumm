@@ -144,9 +144,19 @@ testFor loopVar collectionExpr bodyStatements =
     For loopVar collectionExpr (dummyBlock bodyStatements)
 
 
+{-| Takes bare parameter names, same as always — every one of the ~90
+existing call sites below is a function with no defaulted parameters at
+all, so this stays convenient for the common case rather than forcing
+every one of them to spell out `( name, Nothing )` by hand. Wraps each
+name as `( name, Nothing )` internally to match `FunctionLiteral`'s own
+`List ( String, Maybe Expr )` shape. A test case that actually needs a
+defaulted parameter (see the dedicated "default parameter values"
+describe block) builds `FunctionLiteral`/`dummyBlock` directly instead of
+going through this helper.
+-}
 testFn : List String -> List Statement -> Expr
 testFn params bodyStatements =
-    FunctionLiteral params (dummyBlock bodyStatements)
+    FunctionLiteral (List.map (\name -> ( name, Nothing )) params) (dummyBlock bodyStatements)
 
 
 normalizeStatement : Statement -> Statement
@@ -219,7 +229,9 @@ normalizeExpr expression =
             TableLiteral (List.map (\( name, valueExpr ) -> ( name, normalizeExpr valueExpr )) fields)
 
         FunctionLiteral params body ->
-            FunctionLiteral params (normalizeBlock body)
+            FunctionLiteral
+                (List.map (\( name, maybeDefault ) -> ( name, Maybe.map normalizeExpr maybeDefault )) params)
+                (normalizeBlock body)
 
         FieldAccess target field ->
             FieldAccess (normalizeExpr target) field
@@ -341,6 +353,33 @@ suite =
                 -- no trailing comma anywhere, parameters included — the
                 -- fourth and last of the "all four agree" positions
                 , ( "function(a, b,): return a + b end", Nothing )
+                ]
+        , describe "expr: function literal, default parameter values (Squirrel-style positional-fill, trailing-only)" <|
+            List.map (testValue normalizeExpr P.parseExpr)
+                [ ( "function(a=1): return a end"
+                  , Just (FunctionLiteral [ ( "a", Just (NumberLiteral 1) ) ] (dummyBlock [ Return (Just (Name "a")) ]))
+                  )
+                , ( "function(a, b=1, c=2): return a end"
+                  , Just
+                        (FunctionLiteral
+                            [ ( "a", Nothing ), ( "b", Just (NumberLiteral 1) ), ( "c", Just (NumberLiteral 2) ) ]
+                            (dummyBlock [ Return (Just (Name "a")) ])
+                        )
+                  )
+
+                -- a default isn't restricted to a literal -- any expression
+                -- is accepted, same as a table field's own value
+                , ( "function(a=1+2): return a end"
+                  , Just (FunctionLiteral [ ( "a", Just (Binary Add (NumberLiteral 1) (NumberLiteral 2)) ) ] (dummyBlock [ Return (Just (Name "a")) ]))
+                  )
+
+                -- trailing-only: a plain parameter can never follow a
+                -- defaulted one, matching real Squirrel exactly (confirmed
+                -- directly: `function(a=1, b)` fails there with "expected
+                -- '='") -- both a single plain param right after one default,
+                -- and two plain params after one, are rejected
+                , ( "function(a=1, b): return a end", Nothing )
+                , ( "function(a=1, b, c): return a end", Nothing )
                 ]
         , describe "expr: array/table literals, call arguments, and grouping tolerate blank lines and comments inside brackets — a newline is only the significant statement separator outside one" <|
             List.map (testValue normalizeExpr P.parseExpr)

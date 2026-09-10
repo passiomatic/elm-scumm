@@ -98,7 +98,7 @@ type Expr
     | Name String
     | ArrayLiteral (List Expr)
     | TableLiteral (List ( String, Expr ))
-    | FunctionLiteral (List String) Block
+    | FunctionLiteral (List ( String, Maybe Expr )) Block
     | FieldAccess Expr String
     | Index Expr Expr
     | Call Expr (List Expr)

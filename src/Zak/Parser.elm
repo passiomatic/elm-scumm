@@ -597,11 +597,57 @@ functionLiteral =
     P.succeed FunctionLiteral
         |. L.keyword "function"
         |. L.symbol "("
-        |= commaSeparated L.identifier
+        |= (commaSeparated parameter |> P.andThen validateTrailingDefaults)
         |. L.symbol ")"
         |. L.symbol ":"
         |= P.lazy (\_ -> block False)
         |. L.keyword "end"
+
+
+{-| `identifier ["=" expression]` — templated directly on `tableField`
+above (`identifier "=" expression`), just with the `"=" expression` part
+made optional via `P.oneOf` instead of mandatory.
+-}
+parameter : Parser ( String, Maybe Expr )
+parameter =
+    P.succeed Tuple.pair
+        |= L.identifier
+        |= P.oneOf
+            [ P.succeed Just |. L.symbol "=" |= P.lazy (\_ -> expr)
+            , P.succeed Nothing
+            ]
+
+
+{-| Once a parameter has a default, every parameter after it must too —
+`function(a=1, b)` is invalid, the same restriction real Squirrel enforces
+as a hard compile-time error (confirmed directly: `function(a=1, b)`
+fails there with "expected '='"). `commaSeparated` itself has no notion
+of ordering constraints between the items it collects, so this is
+checked as a separate pass afterward, the same structural,
+parse-time-not-runtime treatment `breakStmt`/`continueStmt`'s
+outside-a-loop check and `toAssignStatement`'s invalid-target check
+already get in this file.
+-}
+validateTrailingDefaults : List ( String, Maybe Expr ) -> Parser (List ( String, Maybe Expr ))
+validateTrailingDefaults params =
+    if isTrailingDefaultsOnly params then
+        P.succeed params
+
+    else
+        P.problem "a parameter without a default cannot follow one that has a default"
+
+
+isTrailingDefaultsOnly : List ( String, Maybe Expr ) -> Bool
+isTrailingDefaultsOnly params =
+    case params of
+        [] ->
+            True
+
+        ( _, Nothing ) :: rest ->
+            isTrailingDefaultsOnly rest
+
+        ( _, Just _ ) :: rest ->
+            List.all (\( _, default ) -> default /= Nothing) rest
 
 
 

@@ -207,6 +207,97 @@ suite =
                 -- calling a non-function
                 , ( "(1)(2)", Nothing )
                 ]
+        , describe "runExpr: default parameter values (Squirrel-style positional-fill, trailing-only)" <|
+            List.map (testValue (I.runExpr noNatives))
+                [ -- a 3-param function, 2 defaulted, called with 1/2/3 args
+                  ( "function(a, b=10, c=20): return a + b + c end(1)", Just (VNumber 31) )
+                , ( "function(a, b=10, c=20): return a + b + c end(1, 2)", Just (VNumber 23) )
+                , ( "function(a, b=10, c=20): return a + b + c end(1, 2, 3)", Just (VNumber 6) )
+
+                -- too few: fewer than the mandatory (non-defaulted) params
+                , ( "function(a, b=10, c=20): return a + b + c end()", Nothing )
+
+                -- too many: more than every param, defaulted ones included
+                , ( "function(a, b=10, c=20): return a + b + c end(1, 2, 3, 4)", Nothing )
+                ]
+        , describe "runExpr: default parameter values -- exact error shapes" <|
+            [ test "too few arguments reports the minimum (mandatory-only) arity as \"expected\"" <|
+                \_ ->
+                    I.runExpr noNatives "function(a, b=1, c=2): return a end()"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 0 })))
+            , test "too many arguments reports the maximum (every param) arity as \"expected\"" <|
+                \_ ->
+                    I.runExpr noNatives "function(a, b=1, c=2): return a end(1, 2, 3, 4)"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 4 })))
+            , test "no defaults at all is unaffected -- min == max == the old exact-arity check" <|
+                \_ ->
+                    I.runExpr noNatives "function(a, b): return a end(1)"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            ]
+        , describe "runExpr: default parameter values -- evaluated fresh per call, in the enclosing scope, not once at definition time" <|
+            [ test "no shared-mutable-default bug: an array-literal default is an independent value on every call that falls back to it, not one instance mutated in place across all of them (the classic Python/Squirrel \"mutable default argument\" gotcha, confirmed to affect real Squirrel too and deliberately not carried over here)" <|
+                \_ ->
+                    run noNatives
+                        """
+                        let f = function(a, list=[]):
+                            Array.push(a, list)
+                            return Array.length(list)
+                        end
+                        let one = f(1)
+                        let two = f(2)
+                        let three = f(3)
+                        return one == 1 and two == 1 and three == 1
+                        """
+                        |> Expect.equal (Ok (VBool True))
+            , test "a default's own side effect runs once per call that actually falls back to it -- confirms fresh-per-call evaluation, not once ever" <|
+                \_ ->
+                    run noNatives
+                        """
+                        let counter = { value = 0 }
+                        let next = function():
+                            counter.value = counter.value + 1
+                            return counter.value
+                        end
+                        let f = function(a, b=next()):
+                            return b
+                        end
+                        let first = f(1)
+                        let second = f(1)
+                        return first == 1 and second == 2 and counter.value == 2
+                        """
+                        |> Expect.equal (Ok (VBool True))
+            , test "a default is never evaluated at all for a call that supplies every argument -- confirms laziness, not just freshness" <|
+                \_ ->
+                    run noNatives
+                        """
+                        let counter = { value = 0 }
+                        let next = function():
+                            counter.value = counter.value + 1
+                            return counter.value
+                        end
+                        let f = function(a, b=next()):
+                            return a + b
+                        end
+                        let result = f(1, 100)
+                        return result == 101 and counter.value == 0
+                        """
+                        |> Expect.equal (Ok (VBool True))
+            , test "a default cannot reference an earlier parameter -- matches real Squirrel (confirmed directly: function(a, b=a+1) fails there with \"the index 'a' does not exist\")" <|
+                \_ ->
+                    I.runExpr noNatives "function(a, b=a): return b end(1)"
+                        |> Expect.equal (Err (RuntimeError (UndefinedName "a")))
+            , test "a default CAN reference a legitimate outer-scope name -- ordinary closure capture, not a sibling parameter" <|
+                \_ ->
+                    run noNatives
+                        """
+                        let outer = 99
+                        let f = function(a, b=outer):
+                            return b
+                        end
+                        return f(1)
+                        """
+                        |> Expect.equal (Ok (VNumber 99))
+            ]
         , describe "run: tables mutate in place" <|
             List.map (testValue (run noNatives))
                 [ ( """let r = { health = 100 }

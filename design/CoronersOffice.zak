@@ -158,11 +158,7 @@ let CoronersOffice = define_scene("CoronersOffice", {
     # --------------------------------------------------------------------------------------------
     # Enter/Exit code
 
-    # NOTE: `from_door=null` is the same already-known "no default
-    # parameter values" gap Bank.zak's own `enter` already flagged --
-    # `from_door` is mandatory here too, `nil` passed by the engine when
-    # arriving without a door.
-    enter = function(self, from_door):
+    enter = function(self, from_door=nil):
         self.flicker_light(self)
         self.looked_at_trons = 0  # Reset each time.
         # if (YACK(asked_for_coroner_time) && YACK(told_coroner_time) && gametime() > YACK(told_coroner_time) + 60):

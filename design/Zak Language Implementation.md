@@ -202,7 +202,9 @@ add(1, 2)
 some_function()
 ```
 
-See "Functions in depth" near the end of this manual for return values, recursion, and closures.
+A trailing run of parameters can have a default value, making them optional to pass: `function(a, b=1): ... end`.
+
+See "Functions in depth" near the end of this manual for return values, recursion, closures, and default parameter values.
 
 ## Names, bindings, and scope
 
@@ -505,6 +507,43 @@ next()
 
 Here, the inner function returned by `make_counter` keeps its own private `count`, captured from the scope of the call that created it — each call to `make_counter()` produces an independent counter.
 
+A trailing run of parameters can be given a default value, making them optional to pass:
+
+```
+let greet = function(name, greeting="Hello"):
+    return greeting ++ ", " ++ name ++ "!"
+end
+
+greet("Taylor")                 -- "Hello, Taylor!"
+greet("Taylor", "Hi")            -- "Hi, Taylor!"
+```
+
+Calling always fills parameters positionally, left to right — there is no way to name an argument (`greet("Taylor", greeting="Hi")` is not valid syntax), matching Squirrel's own model exactly rather than Python's. Once a parameter has a default, every parameter after it must too: `function(a=1, b): ... end` is a syntax error, not something caught later at call time.
+
+A default is evaluated fresh on every call that actually needs it — never at the point the `function(...)` literal itself is written, and never at all for a call that supplies every argument. This matters for a default that's an array or table literal:
+
+```
+let add_to_list = function(item, list=[]):
+    Array.push(item, list)
+    return list
+end
+
+add_to_list(1)    -- [1]
+add_to_list(2)    -- [2], not [1, 2]
+```
+
+Each call that omits `list` gets its own independent empty array — not one array shared and mutated across every call that skips it. This is a deliberate departure from Squirrel's own actual behavior: Squirrel evaluates a default exactly once, when the function is defined, and reuses that single value forever after — confirmed directly by running it, not assumed — which means a Squirrel `list=[]` default *is* shared and grows across every call that relies on it, the same well-known "mutable default argument" gotcha Python has for the same reason. Zak evaluates the default itself, not just the check for whether one is needed, at call time instead, specifically to avoid inheriting that bug.
+
+A default is evaluated in the function's own enclosing scope, the same scope its body closes over — never a partially-built call frame, so a default cannot reference an earlier parameter:
+
+```
+let bad = function(a, b=a):    -- error: `a` is not defined
+    return b
+end
+```
+
+`a` isn't in scope yet at the point `b`'s default runs; only outer, already-defined names (ordinary closure capture, same as anywhere else in a function body) are reachable from a default expression.
+
 ## Appendix: Formal grammar (EBNF)
 
 This is the formal grammar for everything settled above. Notation: `::=` defines a rule, `|` separates alternatives, `[ x ]` means `x` is optional, `{ x }` means zero or more repetitions of `x`, and literal tokens are quoted.
@@ -606,10 +645,13 @@ table-literal     ::= "{" [ table-field { "," table-field } ] "}"
 table-field       ::= identifier "=" expression
 
 function-literal  ::= "function" "(" [ parameters ] ")" ":" block "end"
-parameters        ::= identifier { "," identifier }
+parameters        ::= parameter { "," parameter }
+parameter         ::= identifier [ "=" expression ]
 ```
 
 `comparison-expr` encodes non-associativity directly: at most one comparison operator is allowed per expression, so `a == b == c` has no valid parse.
+
+`parameters` carries a restriction this grammar can't express context-free either, the same way `break-stmt`/`continue-stmt` do above: once a `parameter` has a default, every `parameter` after it must too — `function(a=1, b)` has no valid parse. Checked during parsing (`Zak.Parser`'s `validateTrailingDefaults`), not deferred to the interpreter, for the same reason as `break`/`continue`'s own restriction: it's a fact about the source's structure, not about any runtime value.
 
 ### Open points this transcription surfaces
 
@@ -627,7 +669,7 @@ To sanity-check the language against something real rather than hypothetical, `d
 
 ### Gaps found
 
-**No default parameter values, and no variable arity.** Dinky's `enter = function(from_door=null) { ... }` has no Zak equivalent — calling a function with the wrong argument count is always a hard `WrongArgCount` error (see "Functions in depth"), and there's no way to mark a parameter optional. The only port available was making `from_door` mandatory and requiring the engine to always pass something, `nil` when arriving without a door. This is the most consequential of the four: a room's `enter` hook wanting an optional argument is a structural pattern for this kind of engine (arriving through a door vs. arriving by teleport/game start), not a corner case.
+**No default parameter values, and no variable arity.** Dinky's `enter = function(from_door=null) { ... }` has no Zak equivalent — calling a function with the wrong argument count is always a hard `WrongArgCount` error (see "Functions in depth"), and there's no way to mark a parameter optional. The only port available was making `from_door` mandatory and requiring the engine to always pass something, `nil` when arriving without a door. This is the most consequential of the four: a room's `enter` hook wanting an optional argument is a structural pattern for this kind of engine (arriving through a door vs. arriving by teleport/game start), not a corner case. **Mitigated:** default parameter values now exist (see "Functions in depth"), matching Squirrel's own positional-fill-only semantics — no keyword-argument calling syntax, and only a *trailing* run of parameters may have defaults, both confirmed directly against real Squirrel rather than assumed. One deliberate departure from Squirrel: a skipped default is evaluated fresh on every call that needs it, in the function's enclosing scope, rather than once at definition time — Squirrel's actual behavior was confirmed to share a single mutable default value (e.g. `baz=[]`) across every call that omits it, the same "mutable default argument" gotcha Python is well known for; Zak deliberately avoids importing it. Variable arity is still open — this only closes the default-values half of the gap.
 
 **No null-safe/optional field access**, matching Squirrel's `?.`/`?[]`. Dinky's `stopSound(this?._soundid)` tolerates a field that was never set, returning `nil` instead of erroring. Zak's `.field` read has no such mode — `self.soundid` is a hard `UndefinedField` error (see "Tables") if `soundid` was never assigned at all, not just falsy/absent. The workaround is declaring the field as `nil` up front in the object literal (per "Nil" above: "if you want something to start out empty, write `= nil` yourself") — which works, but only because it was caught; a naive line-by-line translation would have shipped a script that crashes the first time it runs, before whichever branch sets the field first executes. **Mitigated:** `Table.get_default(name, default, table)` (see `design/Zak Built-in Functions.md`'s "Table" section) now covers exactly this case as a built-in function rather than new operator syntax, per Zak's own design goal of preferring the former — `Table.get_default("soundid", nil, self)` returns `nil` for an unset `soundid` with no upfront `= nil` declaration needed at all. `Table.member?(name, table)` covers the sibling case of testing presence to branch on, rather than substituting a fallback value. Not a full port of `?.`/`?[]`'s syntax (there's still no single operator that chains through several possibly-missing levels at once, `a?.b?.c`), but the specific failure mode this gap called out — a script crashing on first run because a field wasn't pre-declared — no longer needs a workaround.
 

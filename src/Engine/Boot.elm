@@ -30,7 +30,7 @@ responsibility; keeping it separate preserves `Engine.Load`'s existing
 purity boundary instead of blurring it.
 -}
 
-import Actor
+import Engine.Actor as Actor
 import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, Room, RoomId)
 import Engine.Load as Load

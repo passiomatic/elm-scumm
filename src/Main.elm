@@ -1,6 +1,5 @@
 module Main exposing (main)
 
-import Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Browser
@@ -13,7 +12,7 @@ import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorId, Room, RoomId, Scale, Verb(..), WorldChange(..))
-import Engine.Actor as EngineActor
+import Engine.Actor as Actor
 import Engine.Animation as Animation exposing (Animation)
 import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
@@ -739,7 +738,7 @@ initPlaying : Float -> Scene -> SpriteSheet -> PlayingModel
 initPlaying windowWidth dinerScene dinerSpriteSheet =
     let
         ( zakEnv, zakState ) =
-            Interpreter.initialWorld (Dict.union Natives.natives EngineActor.natives)
+            Interpreter.initialWorld (Dict.union Natives.natives Actor.natives)
 
         -- A placeholder viewport only -- `World.startupScript`'s own
         -- `ChangeRoom` (the very first `pendingChanges` entry, processed

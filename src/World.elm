@@ -1,6 +1,6 @@
 module World exposing (..)
 
-import Actor
+import Engine.Actor as Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Artwork.Hero as Hero
 import Canvas.Texture as Texture exposing (Texture)

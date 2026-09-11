@@ -11,7 +11,7 @@ module Viewport exposing
 {-| The viewport represents a "window" into a room and allows to scroll within it.
 -}
 
-import Actor
+import Engine.Actor as Actor
 import AltMath.Vector2 as Vec2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Canvas.Settings.Advanced as Advanced exposing (Transform)

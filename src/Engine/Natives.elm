@@ -78,7 +78,7 @@ just its committed example):
     with no equivalent in `Engine.Verb`, which is a closed 8-variant
     custom type (`Walk | Look | Use | UseWith | Talk | PickUp | Open |
     Close` — `Engine.elm:204-212`). Opening it to arbitrary verb names
-    touches `Actor.elm`/`Engine.elm`/`Editor.elm`/`Main.elm`/
+    touches `Engine/Actor.elm`/`Engine.elm`/`Editor.elm`/`Main.elm`/
     `SaveGame.elm`/`Verb.elm` (45 references total) — a real, separate
     change, not attempted here.
 

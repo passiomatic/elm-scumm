@@ -1,6 +1,6 @@
 module Scripts.Api exposing (..)
 
-import Actor
+import Engine.Actor as Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, Script(..), WorldChange(..))

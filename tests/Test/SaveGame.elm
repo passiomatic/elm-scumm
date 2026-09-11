@@ -1,6 +1,6 @@
 module Test.SaveGame exposing (suite)
 
-import Actor
+import Engine.Actor as Actor
 import AltMath.Vector2 exposing (vec2)
 import Color
 import Dict

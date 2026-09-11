@@ -1,10 +1,9 @@
 module Test.Actor exposing (suite)
 
-import Actor
 import AltMath.Vector2 exposing (vec2)
 import Dict exposing (Dict)
 import Engine exposing (Actor, Verb(..), WorldChange(..))
-import Engine.Actor as EngineActor
+import Engine.Actor as Actor
 import Engine.Natives as Natives
 import Expect
 import Test exposing (Test, describe, test)
@@ -21,7 +20,7 @@ runWithState : String -> ( Value, State )
 runWithState source =
     let
         ( env, state1 ) =
-            I.initialWorld (Dict.union Natives.natives EngineActor.natives)
+            I.initialWorld (Dict.union Natives.natives Actor.natives)
     in
     case I.runIncremental env state1 source of
         Ok result ->

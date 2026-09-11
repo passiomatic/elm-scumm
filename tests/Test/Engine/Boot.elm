@@ -1,8 +1,7 @@
 module Test.Engine.Boot exposing (suite)
 
-import Actor
 import Dict
-import Engine.Actor as EngineActor
+import Engine.Actor as Actor
 import Engine.Boot as Boot
 import Engine.Load as Load
 import Engine.Natives as Natives
@@ -57,7 +56,7 @@ testSources =
 freshWorld actors =
     let
         ( env, state ) =
-            I.initialWorld (Dict.union Natives.natives EngineActor.natives)
+            I.initialWorld (Dict.union Natives.natives Actor.natives)
 
         rooms =
             Zipper.singleton (Room.make "Diner")

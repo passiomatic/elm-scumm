@@ -55,10 +55,9 @@
 #
 #  Only `enter`/`exit` are defined, same shape as the others.
 #
-#  Not wired into the live game by itself: same caveat as Diner.zak/
-#  AStreet.zak -- nothing runs this file except Engine.Boot's own
-#  compiled-in copy of it (Engine/Boot.elm's `sources`), which does not
-#  exist yet for this file. Also not yet true: any actual doors (a
+#  Wired into the live game via Engine.Boot -- this file is fetched for
+#  real (Engine.Assets.fetchText, per Engine.Boot.sourceUrls), not a
+#  compiled-in copy. Still not yet true: any actual doors (a
 #  MainStreet <-> Diner anchor-actor pair like `World.dinerDoor`, and
 #  another MainStreet <-> AStreet pair) -- separate, subsequent wiring
 #  work. `SpriteSheets/MainStreet.png`/`.json` do exist though (real
@@ -71,7 +70,7 @@
 
 let MainStreet = define_scene("MainStreet", {
     enter = function(self, from_door):
-        Actor.say_line("The diner's not far from here.", Hero)
+        Actor.say_line("The diner's not far from here.", Delores)
         return nil
     end,
     exit = function(self):

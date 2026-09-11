@@ -76,8 +76,15 @@ import Zak.Interpreter as Interpreter
 import Zak.Runtime exposing (State, Value)
 
 
+{-| The real hero's real name, per the actual game's own
+`DEFINE_ACTOR("delores", { name = TEXT(11028,"Delores"), ... })` -- was
+the placeholder `"$Hero"` until Delores's own Zak identity landed
+(`src/Game/Boot.zak`). Every real call site already goes through this
+constant rather than a literal, so this is the only place that needed to
+change.
+-}
 heroId =
-    "$Hero"
+    "Delores"
 
 
 setName : String -> Actor -> Actor

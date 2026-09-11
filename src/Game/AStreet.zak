@@ -45,10 +45,10 @@
 #
 #  Only `enter`/`exit` are defined, same shape as Diner.zak's.
 #
-#  Not wired into the live game by itself: same caveat as Diner.zak --
-#  nothing runs this file except Engine.Boot's own compiled-in copy of it
-#  (Engine/Boot.elm's `sources`), which does not exist yet for this file.
-#  Also not yet true: an actual door connecting AStreet and MainStreet
+#  Wired into the live game via Engine.Boot -- this file is fetched for
+#  real (Engine.Assets.fetchText, per Engine.Boot.sourceUrls), not a
+#  compiled-in copy. Still not yet true: an actual door connecting
+#  AStreet and MainStreet
 #  (MainStreet's front-door object triggering a `ChangeRoom` here, and an
 #  anchor actor here playing the "mainStreetDoor" role `World.dinerDoor`
 #  plays for Diner) -- both are separate, subsequent wiring work.
@@ -57,7 +57,7 @@
 
 let AStreet = define_scene("AStreet", {
     enter = function(self, from_door):
-        Actor.say_line("Looks like the Nickel News is still open.", Hero)
+        Actor.say_line("Looks like the Nickel News is still open.", Delores)
         return nil
     end,
     exit = function(self):

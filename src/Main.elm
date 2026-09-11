@@ -1702,6 +1702,7 @@ sceneView model =
                     ]
               ]
             , renderBalloons model
+            , renderHotspots model
             ]
         )
 
@@ -1847,6 +1848,78 @@ renderBalloons model =
     Dict.map (\_ actor -> Actor.renderBalloon scaling actor translation)
         model.actors
         |> Dict.values
+
+
+{-| DEBUG: flip off to remove the hotspot-outline overlay below.
+-}
+debugShowHotspots : Bool
+debugShowHotspots =
+    True
+
+
+{-| DEBUG: a thin 1px red border around every current-room actor's real,
+absolute hotspot rect (`Actor.absHotspot`) -- lets a click's own target
+area be checked visually against where it's actually authored to be,
+using the exact same screen-space math `Actor.renderBalloon` already
+proves out (`(position - translation) * scaling`). Skips actors with no
+real hotspot at all (`Geometry.rectZero`, `Actor.make`'s own default) so
+this doesn't draw a stray 0x0 box for every non-interactive actor.
+-}
+renderHotspots : PlayingModel -> List (Html Msg)
+renderHotspots model =
+    if not debugShowHotspots then
+        []
+
+    else
+        let
+            room =
+                Zipper.current model.rooms
+
+            scaling =
+                sceneScalingFor (loadedSceneAssets room.id model)
+
+            translation =
+                Viewport.translation model.viewport
+        in
+        Engine.actorsInRoom (Just room.id) model.actors
+            |> List.filter (\actor -> actor.hotspot /= Geometry.rectZero)
+            |> List.map (renderHotspot scaling translation)
+
+
+renderHotspot : Float -> Vec2 -> Actor -> Html Msg
+renderHotspot scaling translation actor =
+    let
+        rect =
+            Actor.absHotspot actor
+
+        p =
+            Vector2.sub rect.position translation
+                |> Vector2.scale scaling
+    in
+    H.div
+        [ A.style "position" "absolute"
+        , A.style "left" (String.fromFloat p.x ++ "px")
+        , A.style "top" (String.fromFloat p.y ++ "px")
+        , A.style "width" (String.fromFloat (rect.width * scaling) ++ "px")
+        , A.style "height" (String.fromFloat (rect.height * scaling) ++ "px")
+        , A.style "border" "1px solid red"
+        , A.style "box-sizing" "border-box"
+        , A.style "pointer-events" "none"
+        , A.style "z-index" "5"
+        ]
+        [ H.div
+            [ A.style "position" "absolute"
+            , A.style "left" "0"
+            , A.style "top" "-14px"
+            , A.style "color" "red"
+            , A.style "background" "rgba(0,0,0,0.6)"
+            , A.style "font-size" "11px"
+            , A.style "line-height" "13px"
+            , A.style "white-space" "nowrap"
+            , A.style "padding" "0 2px"
+            ]
+            [ H.text actor.id ]
+        ]
 
 
 -- renderCamera : Camera -> Renderable

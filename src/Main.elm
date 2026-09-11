@@ -14,6 +14,7 @@ import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorId, Room, RoomId, Scale, Verb(..), WorldChange(..))
 import Engine.Actor as EngineActor
+import Engine.Animation as Animation exposing (Animation)
 import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
 import Engine.Load as Load
@@ -131,24 +132,33 @@ type alias PlayingModel =
     , zakEnv : Env
     , zakState : State
 
-    -- Rendering assets (`Scene`/`SpriteSheet`/atlas `Texture`) for
-    -- whichever rooms have been visited so far, keyed by `RoomId` --
-    -- generalizes past the old Diner-only `dinerScene`/`dinerSpriteSheet`
-    -- fields. The starting room's `Scene`/`SpriteSheet` are seeded
-    -- `Loaded` from `LoadingModel` at `initPlaying` time (its `Texture`
-    -- is not -- see `initPlaying`'s own comment); every other room's
-    -- three are fetched lazily, triggered once its room becomes current
-    -- (see `AnimationFrame`'s `requestSceneAssets` call) and cached here
-    -- so revisiting a room never re-fetches. Three separate dicts
-    -- (rather than one `Dict RoomId (LoadStatus SceneAssets)`) because
-    -- each arrives from an independent fetch that only even knows its
-    -- own URL once the previous one has decoded (`Scene.sheet` names the
-    -- `SpriteSheet`; `SpriteSheet.image` names the `Texture`) -- so
-    -- `sceneAssetsFor` combines all three with `Assets.map2` on lookup
-    -- instead of storing them pre-joined.
+    -- Rendering assets for whichever rooms/costumes have been visited
+    -- so far. `scenes` is keyed by `RoomId` (a `Scene` is inherently
+    -- room-specific) and `costumeAnimations` by costume name (a rig's
+    -- animation list is inherently costume-specific, e.g.
+    -- `"DeloresAnimation"`) -- but `spriteSheets`/`glTextures` are keyed
+    -- by *sheet name* (`Scene.sheet` / a costume's own
+    -- `(List.head animations).sheet`) and shared between the two: a
+    -- `SpriteSheet`/`Texture` is identified by its own sheet, not by
+    -- whichever room or costume happens to reference it, and real sheet
+    -- names never collide across the two uses (no room named
+    -- `"Delores"`, no costume sheet named `"Diner"`). The starting
+    -- room's `Scene`/`SpriteSheet` are seeded `Loaded` from
+    -- `LoadingModel` at `initPlaying` time (its `Texture` is not -- see
+    -- `initPlaying`'s own comment); every other room's are fetched
+    -- lazily, triggered once its room becomes current (see
+    -- `AnimationFrame`'s `requestSceneAssets` call), and Delores's
+    -- costume is fetched once at `tryStartPlaying` time (see
+    -- `costumeUrl`) -- all cached here so nothing already `Loaded` ever
+    -- re-fetches. Split into separate dicts (rather than one
+    -- `Dict RoomId (LoadStatus SceneAssets)`) because each stage only
+    -- learns its own next key/URL once the previous one has decoded --
+    -- `sceneAssetsFor`/`costumeAssetsFor` combine them with
+    -- `Assets.map2` on lookup instead of storing them pre-joined.
     , scenes : Dict RoomId (LoadStatus Scene)
-    , spriteSheets : Dict RoomId (LoadStatus SpriteSheet)
-    , sceneTextures : Dict RoomId (LoadStatus GLTexture.Texture)
+    , costumeAnimations : Dict String (LoadStatus (List Animation))
+    , spriteSheets : Dict String (LoadStatus SpriteSheet)
+    , glTextures : Dict String (LoadStatus GLTexture.Texture)
     }
 
 
@@ -164,19 +174,44 @@ type alias SceneAssets =
     }
 
 
-{-| Looks up a room's `SceneAssets`, combining its independently-tracked
-`Scene`/`SpriteSheet`/`Texture` statuses via `Assets.map2` (chained twice,
-for lack of a `map3`) -- `Loaded` only once all three have landed,
-`Failed` if any has, `Loading` otherwise (including a room nothing has
-requested yet, via `Dict.get`'s `Nothing` -> `NotAsked` default).
+{-| An actor costume's full bundle -- the decoded rig (every named
+animation, e.g. `"walk_front"`/`"stand_right"`), its matching sprite
+sheet's frame data, and the loaded WebGL texture those frames crop from.
+Not drawn anywhere yet (that's separate, later work) -- this step only
+gets it loaded and `Loaded`.
+-}
+type alias CostumeAssets =
+    { animations : List Animation
+    , spriteSheet : SpriteSheet
+    , texture : GLTexture.Texture
+    }
+
+
+{-| Looks up a room's `SceneAssets`: `Loaded` only once the `Scene`
+itself is `Loaded` *and* the `SpriteSheet`/`Texture` its own `sheet`
+names have landed too, `Failed` if any of the three has, `Loading`
+otherwise (including a room nothing has requested yet, via `Dict.get`'s
+`Nothing` -> `NotAsked` default). Has to branch on `scenes` explicitly
+(rather than just chaining `Assets.map2` three times) because
+`spriteSheets`/`glTextures` are keyed by *sheet name*, which isn't even
+known until the `Scene` itself has decoded.
 -}
 sceneAssetsFor : RoomId -> PlayingModel -> LoadStatus SceneAssets
 sceneAssetsFor roomId model =
-    Assets.map2 (\scene spriteSheet -> ( scene, spriteSheet ))
-        (Dict.get roomId model.scenes |> Maybe.withDefault Assets.NotAsked)
-        (Dict.get roomId model.spriteSheets |> Maybe.withDefault Assets.NotAsked)
-        |> Assets.map2 (\( scene, spriteSheet ) texture -> SceneAssets scene spriteSheet texture)
-        |> (\combineTexture -> combineTexture (Dict.get roomId model.sceneTextures |> Maybe.withDefault Assets.NotAsked))
+    case Dict.get roomId model.scenes |> Maybe.withDefault Assets.NotAsked of
+        Assets.Loaded scene ->
+            Assets.map2 (SceneAssets scene)
+                (Dict.get scene.sheet model.spriteSheets |> Maybe.withDefault Assets.NotAsked)
+                (Dict.get scene.sheet model.glTextures |> Maybe.withDefault Assets.NotAsked)
+
+        Assets.NotAsked ->
+            Assets.NotAsked
+
+        Assets.Loading ->
+            Assets.Loading
+
+        Assets.Failed message ->
+            Assets.Failed message
 
 
 {-| `sceneAssetsFor`, collapsed to a `Maybe` -- `Just` only once `Loaded`
@@ -196,12 +231,90 @@ loadedSceneAssets roomId model =
             Nothing
 
 
-{-| Fetches a room's `Scene` (and, once that decodes, its `SpriteSheet`,
-and once *that* decodes, its atlas `Texture` -- see the `SceneReceived`/
-`SpriteSheetReceived` handlers in `playingUpdate`) if `model.scenes`
-doesn't already have it `Loading`/`Loaded`/`Failed` -- a no-op otherwise,
-so this is safe to call every time a room becomes current (see
-`AnimationFrame`) without ever re-fetching an already-visited room.
+{-| Same shape as `sceneAssetsFor`, one level out: a costume's own
+animation list names its `sheet` (`(List.head animations).sheet`, once
+`costumeAnimations` has decoded), and from there it's the exact same
+sheet-keyed `spriteSheets`/`glTextures` lookup -- literally the same two
+dicts a `Scene` looks its own sheet up in, per this module's own
+"share the SpriteSheet/Texture dicts" design.
+-}
+costumeAssetsFor : String -> PlayingModel -> LoadStatus CostumeAssets
+costumeAssetsFor name model =
+    case Dict.get name model.costumeAnimations |> Maybe.withDefault Assets.NotAsked of
+        Assets.Loaded animations ->
+            case List.head animations |> Maybe.map .sheet of
+                Just sheet ->
+                    Assets.map2 (CostumeAssets animations)
+                        (Dict.get sheet model.spriteSheets |> Maybe.withDefault Assets.NotAsked)
+                        (Dict.get sheet model.glTextures |> Maybe.withDefault Assets.NotAsked)
+
+                Nothing ->
+                    Assets.Failed "costume has no animations, can't resolve its sheet"
+
+        Assets.NotAsked ->
+            Assets.NotAsked
+
+        Assets.Loading ->
+            Assets.Loading
+
+        Assets.Failed message ->
+            Assets.Failed message
+
+
+{-| `costumeAssetsFor`, collapsed to a `Maybe` -- same reasoning as
+`loadedSceneAssets`.
+-}
+loadedCostumeAssets : String -> PlayingModel -> Maybe CostumeAssets
+loadedCostumeAssets name model =
+    case costumeAssetsFor name model of
+        Assets.Loaded assets ->
+            Just assets
+
+        _ ->
+            Nothing
+
+
+{-| Fetches a sheet's `SpriteSheet` frame data if `model.spriteSheets`
+doesn't already have it `Loading`/`Loaded`/`Failed` -- shared by both the
+scene cascade (`requestSceneAssets`) and the costume cascade
+(`CostumeAnimationsReceived`'s handler), since a `SpriteSheet` is
+identified purely by its own sheet name, not by whichever room/costume
+triggered the fetch.
+-}
+requestSpriteSheet : String -> PlayingModel -> ( PlayingModel, Cmd Msg )
+requestSpriteSheet sheet model =
+    let
+        ( newSpriteSheets, cmd ) =
+            Assets.request sheet
+                model.spriteSheets
+                (\_ -> Assets.fetchJson (spriteSheetUrl sheet) SpriteSheet.codec (SpriteSheetReceived sheet))
+    in
+    ( { model | spriteSheets = newSpriteSheets }, cmd )
+
+
+{-| Fetches a sheet's atlas `Texture` (via its already-decoded
+`SpriteSheet`'s own `image` field) if `model.glTextures` doesn't already
+have it -- same sharing reasoning as `requestSpriteSheet`.
+-}
+requestTexture : String -> SpriteSheet -> PlayingModel -> ( PlayingModel, Cmd Msg )
+requestTexture sheet spriteSheet model =
+    let
+        ( newTextures, cmd ) =
+            Assets.request sheet
+                model.glTextures
+                (\_ -> Assets.fetchTexture (imageUrlFor spriteSheet) (GLTextureReceived sheet))
+    in
+    ( { model | glTextures = newTextures }, cmd )
+
+
+{-| Fetches a room's `Scene` if `model.scenes` doesn't already have it
+`Loading`/`Loaded`/`Failed` -- a no-op otherwise, so this is safe to call
+every time a room becomes current (see `AnimationFrame`) without ever
+re-fetching an already-visited room. Also re-checks the two later
+stages as a safety net for the starting room specifically (pre-seeded
+`Loaded` by `initPlaying` without ever going through `SceneReceived`'s
+own handler, which is what normally triggers them) -- see
+`SceneReceived`'s own doc.
 -}
 requestSceneAssets : RoomId -> PlayingModel -> ( PlayingModel, Cmd Msg )
 requestSceneAssets roomId model =
@@ -210,6 +323,9 @@ requestSceneAssets roomId model =
             Assets.request roomId
                 model.scenes
                 (\id -> Assets.fetchJson (sceneUrl id) Scene.codec (SceneReceived id))
+
+        modelWithScene =
+            { model | scenes = newScenes }
 
         -- Deliberately re-checked here every time, not just triggered
         -- once from `SceneReceived`'s own handler: a room's `Scene` can
@@ -220,33 +336,40 @@ requestSceneAssets roomId model =
         -- never fetch the starting room's own sprite sheet/texture at
         -- all, since that message only ever arrives once, during
         -- `Loading`, before `model.scenes` (this dict) even exists.
-        ( newSpriteSheets, spriteSheetCmd ) =
+        maybeScene =
             case Dict.get roomId newScenes of
                 Just (Assets.Loaded scene) ->
-                    Assets.request roomId
-                        model.spriteSheets
-                        (\_ -> Assets.fetchJson (spriteSheetUrl scene.sheet) SpriteSheet.codec (SpriteSheetReceived roomId))
+                    Just scene
 
                 _ ->
-                    ( model.spriteSheets, Cmd.none )
+                    Nothing
+
+        ( modelWithSpriteSheet, spriteSheetCmd ) =
+            case maybeScene of
+                Just scene ->
+                    requestSpriteSheet scene.sheet modelWithScene
+
+                Nothing ->
+                    ( modelWithScene, Cmd.none )
 
         -- Same reasoning one stage further out: the starting room's
         -- `SpriteSheet` is also pre-seeded `Loaded`, so its atlas
         -- `Texture` fetch has to be triggered from here too, not solely
         -- from `SpriteSheetReceived`'s handler.
-        ( newTextures, textureCmd ) =
-            case Dict.get roomId newSpriteSheets of
-                Just (Assets.Loaded spriteSheet) ->
-                    Assets.request roomId
-                        model.sceneTextures
-                        (\_ -> Assets.fetchTexture (imageUrlFor spriteSheet) (GLTextureReceived roomId))
+        ( modelWithTexture, textureCmd ) =
+            case maybeScene of
+                Just scene ->
+                    case Dict.get scene.sheet modelWithSpriteSheet.spriteSheets of
+                        Just (Assets.Loaded spriteSheet) ->
+                            requestTexture scene.sheet spriteSheet modelWithSpriteSheet
 
-                _ ->
-                    ( model.sceneTextures, Cmd.none )
+                        _ ->
+                            ( modelWithSpriteSheet, Cmd.none )
+
+                Nothing ->
+                    ( modelWithSpriteSheet, Cmd.none )
     in
-    ( { model | scenes = newScenes, spriteSheets = newSpriteSheets, sceneTextures = newTextures }
-    , Cmd.batch [ sceneCmd, spriteSheetCmd, textureCmd ]
-    )
+    ( modelWithTexture, Cmd.batch [ sceneCmd, spriteSheetCmd, textureCmd ] )
 
 
 {-| Recomputes the camera window (`Viewport.resize`) and HUD bar geometry
@@ -351,6 +474,26 @@ spriteSheetUrl sheetName =
     "./SpriteSheets/" ++ sheetName ++ ".json"
 
 
+{-| A costume's full animation rig -- matches Delores's own real
+`default_costume = "DeloresAnimation"` (`src/Game/Boot.zak`), which names
+`Animation/DeloresAnimation.json` directly, the same convention
+`sceneUrl` already uses for a room's own JSON.
+-}
+costumeUrl : String -> String
+costumeUrl name =
+    "./Animation/" ++ name ++ ".json"
+
+
+{-| The only costume fetched today -- matches Delores's own
+`default_costume` field. Not yet read dynamically off her `zakBehavior`
+(same deliberate simplification `startingRoomId` already is for rooms);
+worth generalizing once a second actor needs a costume too.
+-}
+deloresCostumeName : String
+deloresCostumeName =
+    "DeloresAnimation"
+
+
 getSaveGameData : String -> Cmd Msg
 getSaveGameData url =
     Assets.fetchJson url SaveGame.codec SaveDataReceived
@@ -428,17 +571,19 @@ initPlaying windowWidth dinerScene dinerSpriteSheet =
     , zakEnv = zakEnv
     , zakState = zakState
     , scenes = Dict.singleton dinerScene.name (Assets.Loaded dinerScene)
-    , spriteSheets = Dict.singleton dinerScene.name (Assets.Loaded dinerSpriteSheet)
+    , spriteSheets = Dict.singleton dinerScene.sheet (Assets.Loaded dinerSpriteSheet)
+    , costumeAnimations = Dict.empty
 
     -- Deliberately NOT seeded `Loaded` here, unlike `scenes`/`spriteSheets`
     -- above: the starting room's atlas `Texture` loads lazily through the
     -- exact same `requestSceneAssets` mechanism every other room's does
-    -- (it notices `dinerScene.name`'s `SpriteSheet` is already `Loaded`
+    -- (it notices `dinerScene.sheet`'s `SpriteSheet` is already `Loaded`
     -- from the very first `AnimationFrame` and fetches the texture right
     -- then) -- no special-casing needed for "the first room's texture,"
     -- at the cost of one brief loading flash on boot, same as any other
-    -- room's first visit.
-    , sceneTextures = Dict.empty
+    -- room's first visit. Delores's own costume is fetched separately,
+    -- once, right after this model is built -- see `tryStartPlaying`.
+    , glTextures = Dict.empty
     }
 
 
@@ -451,8 +596,9 @@ type Msg
     | MouseMoved Event
     | SaveDataReceived (Result Http.Error SaveGame)
     | SceneReceived RoomId (Result Http.Error Scene)
-    | SpriteSheetReceived RoomId (Result Http.Error SpriteSheet)
-    | GLTextureReceived RoomId (Result GLTexture.Error GLTexture.Texture)
+    | CostumeAnimationsReceived String (Result Http.Error (List Animation))
+    | SpriteSheetReceived String (Result Http.Error SpriteSheet)
+    | GLTextureReceived String (Result GLTexture.Error GLTexture.Texture)
     | ZakSourceReceived Int (Result Http.Error String)
     | GotWindowWidth Float
     | WindowResized Int Int
@@ -548,9 +694,19 @@ tryStartPlaying loading =
                             -- actor/room just keeps using its Elm `Script`/closure
                             -- fallback, same as before this module existed.
                             modelAfterRestore
+
+                -- Delores's real costume, fetched once here (not gating
+                -- `Playing` on it finishing, same treatment scene textures
+                -- already get) -- there's no per-frame "which costume is
+                -- current" re-check the way rooms have, so this is the
+                -- only place this fetch ever gets triggered.
+                ( modelWithCostumeRequested, costumeCmd ) =
+                    ( { newModel | costumeAnimations = Dict.singleton deloresCostumeName Assets.Loading }
+                    , Assets.fetchJson (costumeUrl deloresCostumeName) Animation.codec (CostumeAnimationsReceived deloresCostumeName)
+                    )
             in
             -- Ready to play
-            ( Playing newModel, Cmd.none )
+            ( Playing modelWithCostumeRequested, costumeCmd )
 
         _ ->
             ( Loading loading, Cmd.none )
@@ -768,39 +924,59 @@ playingUpdate msg model =
             ( { model | textures = newTextures }, Cmd.none )
 
         SceneReceived roomId (Ok scene) ->
-            -- Just records the result -- `requestSceneAssets` (called
-            -- every `AnimationFrame`) is what notices this landed and
-            -- advances to the next stage (the matching `SpriteSheet`
-            -- fetch), so this doesn't need to trigger anything itself.
-            ( { model | scenes = Dict.insert roomId (Assets.Loaded scene) model.scenes }
-            , Cmd.none
-            )
+            -- Records the result, then immediately triggers the next
+            -- stage itself (`requestSpriteSheet`) -- `requestSceneAssets`
+            -- (called every `AnimationFrame`) *also* re-checks this as a
+            -- safety net for the one case that never goes through this
+            -- handler at all (the starting room, pre-seeded `Loaded` by
+            -- `initPlaying`) -- `Assets.request` is idempotent, so
+            -- triggering from both places is safe, never a double-fetch.
+            requestSpriteSheet scene.sheet { model | scenes = Dict.insert roomId (Assets.Loaded scene) model.scenes }
 
         SceneReceived roomId (Err _) ->
             ( { model | scenes = Dict.insert roomId (Assets.Failed ("Oops! Error while loading " ++ sceneUrl roomId)) model.scenes }
             , Cmd.none
             )
 
-        SpriteSheetReceived roomId (Ok spriteSheet) ->
-            -- Same reasoning as `SceneReceived`'s `Ok` case above --
-            -- `requestSceneAssets` advances to the final stage (the
-            -- atlas `Texture` fetch) once it sees this landed.
-            ( { model | spriteSheets = Dict.insert roomId (Assets.Loaded spriteSheet) model.spriteSheets }
+        CostumeAnimationsReceived name (Ok animations) ->
+            -- Same shape as `SceneReceived`'s `Ok` case -- record, then
+            -- trigger the next stage. Unlike scenes, there's no per-frame
+            -- re-check for costumes (no "which costume is current"
+            -- concept exists yet), so this handler triggering the next
+            -- stage itself is the *only* thing that advances a costume
+            -- past its first stage -- not just a safety net.
+            let
+                modelWithAnimations =
+                    { model | costumeAnimations = Dict.insert name (Assets.Loaded animations) model.costumeAnimations }
+            in
+            case List.head animations |> Maybe.map .sheet of
+                Just sheet ->
+                    requestSpriteSheet sheet modelWithAnimations
+
+                Nothing ->
+                    ( modelWithAnimations, Cmd.none )
+
+        CostumeAnimationsReceived name (Err _) ->
+            ( { model | costumeAnimations = Dict.insert name (Assets.Failed ("Oops! Error while loading costume " ++ name)) model.costumeAnimations }
             , Cmd.none
             )
 
-        SpriteSheetReceived roomId (Err _) ->
-            ( { model | spriteSheets = Dict.insert roomId (Assets.Failed ("Oops! Error while loading sprite sheet for " ++ roomId)) model.spriteSheets }
+        SpriteSheetReceived sheet (Ok spriteSheet) ->
+            -- Same reasoning as `SceneReceived`'s `Ok` case above.
+            requestTexture sheet spriteSheet { model | spriteSheets = Dict.insert sheet (Assets.Loaded spriteSheet) model.spriteSheets }
+
+        SpriteSheetReceived sheet (Err _) ->
+            ( { model | spriteSheets = Dict.insert sheet (Assets.Failed ("Oops! Error while loading sprite sheet " ++ sheet)) model.spriteSheets }
             , Cmd.none
             )
 
-        GLTextureReceived roomId (Ok texture) ->
-            ( { model | sceneTextures = Dict.insert roomId (Assets.Loaded texture) model.sceneTextures }
+        GLTextureReceived sheet (Ok texture) ->
+            ( { model | glTextures = Dict.insert sheet (Assets.Loaded texture) model.glTextures }
             , Cmd.none
             )
 
-        GLTextureReceived roomId (Err _) ->
-            ( { model | sceneTextures = Dict.insert roomId (Assets.Failed ("Oops! Error while loading atlas texture for " ++ roomId)) model.sceneTextures }
+        GLTextureReceived sheet (Err _) ->
+            ( { model | glTextures = Dict.insert sheet (Assets.Failed ("Oops! Error while loading atlas texture for " ++ sheet)) model.glTextures }
             , Cmd.none
             )
 

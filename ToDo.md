@@ -20,11 +20,8 @@
 * Make sure you run Room.enter for the room just restored from SaveGame
 * At startup figure out a way to place hero into the initial room and run Room.enter - Perhaps split ChangeRoom into two sub-steps (ExitRoom and EnterRoom)
 * Consider converting Posix time into Float once-for-all 
-* Check code for viewport *vertical* scrolling
 * Reset current verb after a failed "Use X with..." run? 
 * Scale speed while scaling actors too  https://gamedev.stackexchange.com/questions/207346/changing-the-scale-of-a-character-and-speed-to-match-the-perspective-of-a-2d-bac
-* Consider renaming Actor.setBalloon to something more descriptive: attachBalloon? 
-* Add elm-geometry to handle more complex operations. Port https://github.com/ianmackenzie/elm-geometry-linear-algebra-interop to alt-linear-algebra
 * Add non-linear blind transition
 * Add fade-in and fade-out fx
 * ⏱️ Consider to add `Model.hoveredActor: Maybe Actor` and to "cache" it 

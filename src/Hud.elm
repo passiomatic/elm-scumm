@@ -49,31 +49,20 @@ init width height =
     Rect (vec2 margin (height - margin - padding * 2 - iconSize)) (width - margin * 2) (padding * 2 + iconSize)
 
 
+{-| Inventory items (the icon row `Engine.inventory actors` would supply)
+are deliberately not rendered -- not needed for now. The verb line and
+its backing bar still render; `hud`'s own geometry is still used for
+hit-testing (`Main.elm`'s `MouseMoved`), independent of what's drawn.
+-}
 render : { a | hud : Rect, actors : Dict ActorId Actor, verbLine : String } -> Renderable
 render { hud, actors, verbLine } =
-    let
-        items =
-            Engine.inventory actors
-    in
     Canvas.group []
         -- Put verb line on top
-        (renderTextAt (vec2 (margin + hud.width / 2) (hud.position.y - 3)) verbLine
-            :: (Canvas.shapes [ Settings.fill backgroundColor ]
-                    [ Canvas.rect (Vector2.toPoint hud.position) hud.width hud.height
-                    ]
-                    :: List.map
-                        (\a ->
-                            case ( a.atlas, a.icon ) of
-                                ( Loaded atlas, Just icon ) ->
-                                    Sprite.renderIcon a.position icon atlas
-
-                                _ ->
-                                    -- Display a fallback purple block when missing texture/icon
-                                    Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect (Vector2.toPoint a.position) iconSize iconSize ]
-                        )
-                        items
-               )
-        )
+        [ renderTextAt (vec2 (margin + hud.width / 2) (hud.position.y - 3)) verbLine
+        , Canvas.shapes [ Settings.fill backgroundColor ]
+            [ Canvas.rect (Vector2.toPoint hud.position) hud.width hud.height
+            ]
+        ]
 
 
 renderTextAt : Vec2 -> String -> Renderable

@@ -4,6 +4,7 @@ import Actor
 import AltMath.Vector2 as Vector2
 import AltMath.Vector2.Extra as Vector2
 import Browser
+import Browser.Dom
 import Browser.Events as E
 import Canvas exposing (..)
 import Canvas.Settings.Advanced as Advanced
@@ -34,6 +35,7 @@ import Room
 import SaveGame exposing (SaveGame)
 import Set exposing (Set)
 import Sprite exposing (Atlas(..))
+import Task
 import Time exposing (Posix)
 import Verb
 import Viewport exposing (Viewport)
@@ -44,18 +46,71 @@ import Zak.Interpreter as Interpreter
 import Zak.Runtime exposing (Env, State)
 
 
-canvasWidth : number
-canvasWidth =
-    260
-
-
-canvasHeight : number
-canvasHeight =
+{-| Fallback logical room height (room-space px), used only for a room
+with no real `Scene` (`TestRoom`/`TestRoom2`, matching `Room.roomHeight`)
+or whose `SceneAssets` haven't loaded yet -- every other room uses its
+own authored `Scene.roomSize.y` instead (`canvasHeightFor`).
+-}
+defaultCanvasHeight : Float
+defaultCanvasHeight =
     192
 
 
-sceneScaling =
+{-| Fallback pixel scaling factor, same reasoning as `defaultCanvasHeight`
+-- every other room uses its own authored `Scene.roomScale` instead
+(`sceneScalingFor`). Replaces the old hardcoded `sceneScaling = 4`
+constant, which was silently wrong for any room whose real `roomScale`
+isn't 4 (`MainStreet.json`/`AStreet.json` are both 3).
+-}
+defaultSceneScaling : Float
+defaultSceneScaling =
     4
+
+
+{-| A reasonable placeholder for `windowWidth` before the real one
+arrives (`GotWindowWidth`, fired from `Browser.Dom.getViewport` at
+`init`) -- that's a genuine `Task`, not instant, so the very first render
+or two could otherwise use `0`. Matches the old fixed total canvas width
+(`260 * 4`) so nothing looks more broken than today's static layout did,
+for the brief moment before the real width lands.
+-}
+defaultWindowWidth : Float
+defaultWindowWidth =
+    1040
+
+
+{-| The current room's own authored `roomScale` if its `Scene` has
+loaded, `defaultSceneScaling` otherwise.
+-}
+sceneScalingFor : Maybe SceneAssets -> Float
+sceneScalingFor maybeAssets =
+    maybeAssets
+        |> Maybe.map (\assets -> toFloat assets.scene.roomScale)
+        |> Maybe.withDefault defaultSceneScaling
+
+
+{-| The current room's own authored height (`Scene.roomSize.y`) if
+loaded, `defaultCanvasHeight` otherwise -- the camera window always
+shows a room's *full* height (no vertical letterboxing/panning), so this
+is also literally the logical window height passed to `Viewport`.
+-}
+canvasHeightFor : Maybe SceneAssets -> Float
+canvasHeightFor maybeAssets =
+    maybeAssets
+        |> Maybe.map (\assets -> assets.scene.roomSize.y)
+        |> Maybe.withDefault defaultCanvasHeight
+
+
+{-| The camera window's logical width: however many room-space pixels
+actually fit at the current `windowWidth`/`scaling` -- this is what makes
+the rendered canvas span the page's full width instead of a fixed size.
+If the room itself is narrower than this, `Viewport.maxDelta`'s own
+clamping means no panning happens (the whole room just fits); if it's
+wider, `Viewport` pans exactly as it already does today.
+-}
+canvasWidthFor : Float -> Float -> Float
+canvasWidthFor windowWidth scaling =
+    windowWidth / scaling
 
 
 type alias PlayingModel =
@@ -70,7 +125,7 @@ type alias PlayingModel =
     , runLock : Int
     , lastFrameTime : Posix
     , viewport : Viewport
-    , sceneScaling : Float
+    , windowWidth : Float
     , hud : Rect
     , fx : Fx
     , zakEnv : Env
@@ -122,6 +177,23 @@ sceneAssetsFor roomId model =
         (Dict.get roomId model.spriteSheets |> Maybe.withDefault Assets.NotAsked)
         |> Assets.map2 (\( scene, spriteSheet ) texture -> SceneAssets scene spriteSheet texture)
         |> (\combineTexture -> combineTexture (Dict.get roomId model.sceneTextures |> Maybe.withDefault Assets.NotAsked))
+
+
+{-| `sceneAssetsFor`, collapsed to a `Maybe` -- `Just` only once `Loaded`
+(a room still loading, failed, or never requested at all -- e.g.
+`TestRoom`/`TestRoom2`, which have no real `Scene` at all -- all become
+`Nothing` alike). What `sceneView`'s WebGL branch and `resizeViewportAndHud`
+both actually want: "is there a real scene to render/size against right
+now, yes or no."
+-}
+loadedSceneAssets : RoomId -> PlayingModel -> Maybe SceneAssets
+loadedSceneAssets roomId model =
+    case sceneAssetsFor roomId model of
+        Assets.Loaded assets ->
+            Just assets
+
+        _ ->
+            Nothing
 
 
 {-| Fetches a room's `Scene` (and, once that decodes, its `SpriteSheet`,
@@ -177,6 +249,37 @@ requestSceneAssets roomId model =
     )
 
 
+{-| Recomputes the camera window (`Viewport.resize`) and HUD bar geometry
+(`Hud.init`) for the *current* room against a new `windowWidth` -- fired
+on every real window resize (`WindowResized`) and once more should
+`GotWindowWidth`'s `Task` somehow resolve after `Playing` has already
+started (a defensive case, not the expected path). Uses `Viewport.resize`
+rather than `Viewport.init`: unlike a `ChangeRoom`, a resize must keep the
+camera's existing `offset`/`mode` (still following the same actor from
+wherever it currently is), only the window bounds themselves change.
+-}
+resizeViewportAndHud : Float -> PlayingModel -> PlayingModel
+resizeViewportAndHud windowWidth model =
+    let
+        room =
+            Zipper.current model.rooms
+
+        scaling =
+            sceneScalingFor (loadedSceneAssets room.id model)
+
+        height =
+            canvasHeightFor (loadedSceneAssets room.id model)
+
+        width =
+            canvasWidthFor windowWidth scaling
+    in
+    { model
+        | windowWidth = windowWidth
+        , viewport = Viewport.resize width height room.width room.height model.viewport
+        , hud = Hud.init width height
+    }
+
+
 setFx : Fx -> PlayingModel -> PlayingModel
 setFx fx model =
     { model | fx = fx }
@@ -206,6 +309,7 @@ type alias LoadingModel =
     , dinerScene : LoadStatus Scene
     , dinerSpriteSheet : LoadStatus SpriteSheet
     , zakSources : List (LoadStatus String)
+    , windowWidth : Float
     }
 
 
@@ -260,9 +364,11 @@ init () =
         , dinerScene = Assets.Loading
         , dinerSpriteSheet = Assets.Loading
         , zakSources = List.map (always Assets.Loading) Boot.sourceUrls
+        , windowWidth = defaultWindowWidth
         }
     , Cmd.batch
         (getSaveGameData initUrl
+            :: getWindowWidth
             :: Assets.fetchJson (sceneUrl startingRoomId) Scene.codec (SceneReceived startingRoomId)
             :: Assets.fetchJson (spriteSheetUrl startingRoomId) SpriteSheet.codec (SpriteSheetReceived startingRoomId)
             :: List.indexedMap
@@ -272,11 +378,38 @@ init () =
     )
 
 
-initPlaying : Scene -> SpriteSheet -> PlayingModel
-initPlaying dinerScene dinerSpriteSheet =
+{-| The real window width, read once at boot (`GotWindowWidth`) --
+`defaultWindowWidth` covers the brief gap before this `Task` resolves.
+Kept in sync afterward by the `WindowResized` subscription
+(`Browser.Events.onResize`) instead, which reports resizes directly
+without needing another `Task`.
+-}
+getWindowWidth : Cmd Msg
+getWindowWidth =
+    Task.perform (\{ viewport } -> GotWindowWidth viewport.width) Browser.Dom.getViewport
+
+
+initPlaying : Float -> Scene -> SpriteSheet -> PlayingModel
+initPlaying windowWidth dinerScene dinerSpriteSheet =
     let
         ( zakEnv, zakState ) =
             Interpreter.initialWorld (Dict.union Natives.natives EngineActor.natives)
+
+        -- A placeholder viewport only -- `World.startupScript`'s own
+        -- `ChangeRoom` (the very first `pendingChanges` entry, processed
+        -- on the first `AnimationFrame`) immediately re-inits this for
+        -- real via `applyChangesHelp`'s `ChangeRoom` branch. Still worth
+        -- getting right rather than reaching for `default*`: `dinerScene`
+        -- is already the real Diner `Scene` right here, so there's no
+        -- reason to flash the wrong aspect ratio for even one frame.
+        scaling =
+            toFloat dinerScene.roomScale
+
+        height =
+            dinerScene.roomSize.y
+
+        width =
+            canvasWidthFor windowWidth scaling
     in
     { currentVerb = Walk
     , verbLine = ""
@@ -288,9 +421,9 @@ initPlaying dinerScene dinerSpriteSheet =
     , pendingChanges = World.startupScript
     , runLock = 0
     , lastFrameTime = Time.millisToPosix 0
-    , viewport = Viewport.init canvasWidth canvasHeight canvasWidth canvasHeight
-    , sceneScaling = 4
-    , hud = Hud.init canvasWidth canvasHeight
+    , viewport = Viewport.init width height width height
+    , windowWidth = windowWidth
+    , hud = Hud.init width height
     , fx = Fx.none
     , zakEnv = zakEnv
     , zakState = zakState
@@ -321,6 +454,8 @@ type Msg
     | SpriteSheetReceived RoomId (Result Http.Error SpriteSheet)
     | GLTextureReceived RoomId (Result GLTexture.Error GLTexture.Texture)
     | ZakSourceReceived Int (Result Http.Error String)
+    | GotWindowWidth Float
+    | WindowResized Int Int
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
@@ -370,6 +505,12 @@ loadingUpdate msg model =
             , Cmd.none
             )
 
+        ( GotWindowWidth width, Loading loading ) ->
+            ( Loading { loading | windowWidth = width }, Cmd.none )
+
+        ( WindowResized width _, Loading loading ) ->
+            ( Loading { loading | windowWidth = toFloat width }, Cmd.none )
+
         _ ->
             ( model, Cmd.none )
 
@@ -394,7 +535,7 @@ tryStartPlaying loading =
         ( Assets.Loaded ( saveGame, ( dinerScene, dinerSpriteSheet ) ), Just zakSources ) ->
             let
                 modelAfterRestore =
-                    initPlaying dinerScene dinerSpriteSheet
+                    initPlaying loading.windowWidth dinerScene dinerSpriteSheet
                         |> SaveGame.restore World.actors saveGame
 
                 newModel =
@@ -478,7 +619,7 @@ playingUpdate msg model =
                     Zipper.current model.rooms
 
                 roomPoint =
-                    toRoomPoint event.offsetPos model.viewport
+                    toRoomPoint event.offsetPos (sceneScalingFor (loadedSceneAssets room.id model)) model.viewport
 
                 foundActors =
                     -- Rough check with HUD geometry first
@@ -508,7 +649,7 @@ playingUpdate msg model =
                     Zipper.current model.rooms
 
                 roomPoint =
-                    toRoomPoint event.offsetPos model.viewport
+                    toRoomPoint event.offsetPos (sceneScalingFor (loadedSceneAssets room.id model)) model.viewport
 
                 ( inInventory, foundActors ) =
                     -- Rough check with HUD geometry first
@@ -663,6 +804,12 @@ playingUpdate msg model =
             , Cmd.none
             )
 
+        WindowResized width _ ->
+            ( resizeViewportAndHud (toFloat width) model, Cmd.none )
+
+        GotWindowWidth width ->
+            ( resizeViewportAndHud width model, Cmd.none )
+
         _ ->
             ( model, Cmd.none )
 
@@ -794,8 +941,17 @@ applyChangesHelp dt changes model =
                                             room =
                                                 Zipper.current newRooms
 
+                                            scaling =
+                                                sceneScalingFor (loadedSceneAssets roomId model)
+
+                                            height =
+                                                canvasHeightFor (loadedSceneAssets roomId model)
+
+                                            width =
+                                                canvasWidthFor model.windowWidth scaling
+
                                             newViewport =
-                                                Viewport.init canvasWidth canvasHeight room.width room.height
+                                                Viewport.init width height room.width room.height
                                                     |> Viewport.setFollowMode actorId
 
                                             newActors =
@@ -926,10 +1082,10 @@ applyChangesHelp dt changes model =
                 { model | pendingChanges = [] }
 
 
-toRoomPoint point viewport =
+toRoomPoint point scaling viewport =
     point
         |> Geometry.toVec2
-        |> Vector2.scale (1 / sceneScaling)
+        |> Vector2.scale (1 / scaling)
         |> Vector2.add (Viewport.translation viewport)
 
 
@@ -954,8 +1110,8 @@ playingView model =
         ]
 
 
-canvasOptions : Zipper Room -> { width : Int, height : Int, textures : List (Texture.Source Msg) }
-canvasOptions rooms =
+canvasOptions : Int -> Int -> Zipper Room -> { width : Int, height : Int, textures : List (Texture.Source Msg) }
+canvasOptions physicalWidth physicalHeight rooms =
     let
         textures =
             List.concat
@@ -963,8 +1119,8 @@ canvasOptions rooms =
                 , World.actorTextures ActorTextureLoaded
                 ]
     in
-    { width = canvasWidth * sceneScaling
-    , height = canvasHeight * sceneScaling
+    { width = physicalWidth
+    , height = physicalHeight
     , textures = textures
     }
 
@@ -985,20 +1141,40 @@ sceneView model =
         actors =
             Engine.actorsInRoom (Just room.id) model.actors
 
-        -- A room whose real `Scene`/`SpriteSheet` have both loaded renders
-        -- via HTML/CSS (Engine.Scene's own view functions, an interim step
-        -- before a real WebGL renderer -- see design/Engine
-        -- Implementation.md) instead of Room.render's flat-PNG/placeholder
-        -- Canvas drawing. Every other room (no matching Scene yet, or
-        -- still loading/failed -- see `requestSceneAssets`) falls back to
-        -- that Canvas path unchanged.
+        -- A room whose real `Scene`/`SpriteSheet`/`Texture` have all
+        -- loaded renders via WebGL (`Engine.Scene.entitiesBehindActors`/
+        -- `entitiesInFrontOfActors`) instead of `Room.render`'s flat-PNG/
+        -- placeholder `Canvas` drawing. Every other room (no matching
+        -- `Scene` at all, or still loading/failed -- see
+        -- `requestSceneAssets`) falls back to that `Canvas` path
+        -- unchanged.
         maybeSceneAssets =
-            case sceneAssetsFor room.id model of
-                Assets.Loaded assets ->
-                    Just assets
+            loadedSceneAssets room.id model
 
-                _ ->
-                    Nothing
+        -- The camera window itself: `scaling` is the current room's own
+        -- authored pixels-per-unit (`sceneScalingFor`), `height` its own
+        -- authored room height (`canvasHeightFor` -- always shown in
+        -- full, no vertical letterboxing/panning), and `width` however
+        -- much of the room's own horizontal extent fits the page's
+        -- actual width at that scaling (`canvasWidthFor`) -- spanning
+        -- the full page width is the point (`model.windowWidth`), not a
+        -- fixed size. `physicalWidth`/`physicalHeight` are that same
+        -- window in real screen pixels -- both canvases' own backing
+        -- buffers, so their pixels line up 1:1.
+        scaling =
+            sceneScalingFor maybeSceneAssets
+
+        height =
+            canvasHeightFor maybeSceneAssets
+
+        width =
+            canvasWidthFor model.windowWidth scaling
+
+        physicalWidth =
+            round (width * scaling)
+
+        physicalHeight =
+            round (height * scaling)
 
         attrs =
             [ A.class "room__canvas"
@@ -1021,35 +1197,38 @@ sceneView model =
         (List.concat
             [ case maybeSceneAssets of
                 Just assets ->
-                    [ webglLayer -1 (Scene.entitiesBehindActors projection (Viewport.translation model.viewport) assets.texture assets.spriteSheet assets.scene) ]
+                    [ webglLayer -1 physicalWidth physicalHeight (Scene.entitiesBehindActors (projection width height) (Viewport.translation model.viewport) assets.texture assets.spriteSheet assets.scene) ]
 
                 Nothing ->
                     []
             , [ Canvas.toHtmlWith
-                    (canvasOptions model.rooms)
+                    (canvasOptions physicalWidth physicalHeight model.rooms)
                     attrs
                     [ Canvas.group
                         [ Advanced.transform
                             -- It is important to first scale *then* translate
                             --   so we can keep logical (game) px values while
                             --   doing viewport movement.
-                            [ Advanced.scale sceneScaling sceneScaling
+                            [ Advanced.scale scaling scaling
                             , Viewport.toTransform model.viewport
                             ]
                         , Advanced.imageSmoothing False
                         ]
                         [ case maybeSceneAssets of
                             Just _ ->
-                                Canvas.clear ( -2000, -2000 ) 4000 4000
+                                -- Big enough to cover the whole visible
+                                -- (and panned-past) room regardless of
+                                -- how wide the page/window is.
+                                Canvas.clear ( -width * 2, -height * 2 ) (width * 5) (height * 5)
 
                             Nothing ->
                                 Room.render room model.textures
                         , renderActors model.lastFrameTime room.scaling actors
-                        , Fx.render model.fx canvasWidth canvasHeight
+                        , Fx.render model.fx width height
                         ]
                     , Canvas.group
                         -- Do not move HUD with viewport
-                        [ Advanced.transform [ Advanced.scale sceneScaling sceneScaling ]
+                        [ Advanced.transform [ Advanced.scale scaling scaling ]
                         , Advanced.imageSmoothing False
                         ]
                         [ Hud.render model ]
@@ -1057,7 +1236,7 @@ sceneView model =
               ]
             , case maybeSceneAssets of
                 Just assets ->
-                    [ webglLayer 1 (Scene.entitiesInFrontOfActors projection (Viewport.translation model.viewport) assets.texture assets.spriteSheet assets.scene) ]
+                    [ webglLayer 1 physicalWidth physicalHeight (Scene.entitiesInFrontOfActors (projection width height) (Viewport.translation model.viewport) assets.texture assets.spriteSheet assets.scene) ]
 
                 Nothing ->
                     []
@@ -1067,46 +1246,49 @@ sceneView model =
 
 
 {-| An orthographic projection mapping room-space pixels (top-left
-origin, X right, Y down -- the same logical `canvasWidth`x`canvasHeight`
+origin, X right, Y down -- the same logical `width`x`height` camera
 window `Viewport`/the `Canvas` group already render into) to WebGL clip
 space. `bottom`/`top` are swapped from what "top-left origin, Y-down"
-would naively suggest (`0` then `canvasHeight`) specifically to flip Y --
+would naively suggest (`0` then `height`) specifically to flip Y --
 WebGL's own clip space has Y pointing *up*, so without this swap
 everything would render upside down relative to the `Canvas`-drawn
-actors sharing the same camera-subtracted coordinates. A top-level CAF
-(no arguments), so Elm computes this matrix once, not once per frame.
+actors sharing the same camera-subtracted coordinates. Takes `width`/
+`height` as arguments (recomputed each `sceneView` call) rather than
+being a fixed top-level constant, now that the camera window itself
+resizes with the page.
 -}
-projection : Mat4
-projection =
-    Mat4.makeOrtho2D 0 canvasWidth canvasHeight 0
+projection : Float -> Float -> Mat4
+projection width height =
+    Mat4.makeOrtho2D 0 width height 0
 
 
 {-| One WebGL canvas layer, stacked at the exact same position as the
 `elm-canvas` canvas it shares the DOM with (`position: absolute; top:0;
-left:0`, same trick `sceneHtmlLayer` used for the HTML/CSS renderer it
-replaces) -- `zIndex < 0` paints behind the `Canvas`-drawn actors,
-`zIndex > 0` in front, per ordinary CSS stacking rules (see
-`sceneHtmlLayer`'s own now-removed doc for why that's true of the
-`elm-canvas` canvas specifically: it sets no `position`/`z-index` of its
-own). Sized to exactly match `canvasOptions`' own `Canvas.toHtmlWith`
-buffer size (`canvasWidth`/`canvasHeight` times `sceneScaling`) so the
-two canvases' pixels line up 1:1 -- `projection` alone (mapping logical
-`canvasWidth`x`canvasHeight` room-space units to the whole clip-space
-window) is what makes the GPU upscale by `sceneScaling`, no separate CSS
-`transform: scale(...)` needed here unlike the HTML/CSS layer it
-replaces.
+left:0`) -- `zIndex < 0` paints behind the `Canvas`-drawn actors,
+`zIndex > 0` in front, per ordinary CSS stacking rules (`.room__canvas`'s
+own CSS sets no `position`/`z-index` of its own, and `.balloon`'s
+`z-index: 10` sits safely above either). `physicalWidth`/`physicalHeight`
+must exactly match `canvasOptions`' own `Canvas.toHtmlWith` buffer size
+so the two canvases' pixels line up 1:1 -- `projection` alone (mapping
+the logical camera window to the whole clip-space window) is what makes
+the GPU upscale to fill it, no CSS `transform: scale(...)` needed.
+`display: block` avoids the couple of stray pixels of whitespace a
+`<canvas>`'s default `display: inline` leaves below it (`.room__canvas
+canvas`'s own CSS rule sets this for the `elm-canvas` canvas already;
+this one isn't inside that selector, so it needs its own).
 -}
-webglLayer : Int -> List WebGL.Entity -> Html Msg
-webglLayer zIndex entities =
+webglLayer : Int -> Int -> Int -> List WebGL.Entity -> Html Msg
+webglLayer zIndex physicalWidth physicalHeight entities =
     WebGL.toHtmlWith
         [ WebGL.alpha True, WebGL.clearColor 0 0 0 0 ]
-        [ A.width (canvasWidth * sceneScaling)
-        , A.height (canvasHeight * sceneScaling)
+        [ A.width physicalWidth
+        , A.height physicalHeight
         , A.style "position" "absolute"
         , A.style "top" "0"
         , A.style "left" "0"
         , A.style "z-index" (String.fromInt zIndex)
         , A.style "pointer-events" "none"
+        , A.style "display" "block"
         ]
         entities
 
@@ -1119,30 +1301,6 @@ themselves, only for the sheet's own frame-rect JSON (`spriteSheetUrl`).
 imageUrlFor : SpriteSheet -> String
 imageUrlFor spriteSheet =
     "./SpriteSheets/" ++ spriteSheet.image
-
-
-{-| Wraps one of `Engine.Scene`'s HTML layers so it stays pixel-aligned
-with the canvas as the camera pans (camera translation is handled inside
-`Engine.Scene`'s own view functions, per-element -- this wrapper only
-ever needs the uniform pixel `scale`) and sits at the right stacking
-position relative to it: `zIndex < 0` paints behind the (unpositioned,
-so always mid-stack) canvas element, `zIndex > 0` paints in front of it,
-per ordinary CSS stacking rules -- confirmed against `.room__canvas`'s
-own CSS, which sets no `position`/`z-index` of its own, and `.balloon`'s
-`z-index: 10`, safely above either.
--}
-sceneHtmlLayer : Int -> Html Never -> Html Msg
-sceneHtmlLayer zIndex content =
-    H.div
-        [ A.style "position" "absolute"
-        , A.style "top" "0"
-        , A.style "left" "0"
-        , A.style "z-index" (String.fromInt zIndex)
-        , A.style "transform" ("scale(" ++ String.fromFloat sceneScaling ++ ")")
-        , A.style "transform-origin" "top left"
-        , A.style "pointer-events" "none"
-        ]
-        [ H.map never content ]
 
 
 {-| Sort actors using pivot Y position leveraging the painter algo.
@@ -1214,13 +1372,19 @@ renderActors time scaling actors =
 
 
 renderBalloons : PlayingModel -> List (Html Msg)
-renderBalloons { viewport, actors } =
+renderBalloons model =
     let
+        room =
+            Zipper.current model.rooms
+
+        scaling =
+            sceneScalingFor (loadedSceneAssets room.id model)
+
         translation =
-            Viewport.translation viewport
+            Viewport.translation model.viewport
     in
-    Dict.map (\_ actor -> Actor.renderBalloon actor translation)
-        actors
+    Dict.map (\_ actor -> Actor.renderBalloon scaling actor translation)
+        model.actors
         |> Dict.values
 
 
@@ -1274,10 +1438,10 @@ subscriptions : Model -> Sub Msg
 subscriptions model =
     case model of
         Playing _ ->
-            E.onAnimationFrame AnimationFrame
+            Sub.batch [ E.onAnimationFrame AnimationFrame, E.onResize WindowResized ]
 
         Loading _ ->
-            Sub.none
+            E.onResize WindowResized
 
 
 main : Program () Model Msg

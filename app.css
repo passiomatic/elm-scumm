@@ -148,6 +148,7 @@ body {
 
 main{
     display: flex;
+    align-items: center;
     height: 100%;
 }
 
@@ -265,18 +266,10 @@ main{
     /* align-items: center;  */
 }
 
-/* .room__canvas {
-    display: block;
-    aspect-ratio: 16/9;
-    max-width: 100%;
-    height: auto;
-} */
-
 .room__canvas canvas {
     display: block;
     user-select: none;
 }
-
 
 .say-line {
     font-family: var(--invasion);

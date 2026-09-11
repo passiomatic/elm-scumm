@@ -568,12 +568,14 @@ renderLabel text ( x, y ) =
         text
 
 
-sceneScaling =
-    4
-
-
-renderBalloon : Actor -> Vec2 -> Html msg
-renderBalloon actor translation =
+{-| `sceneScaling` is the current room's own pixels-per-unit factor
+(`Main.elm`'s `sceneScalingFor`, derived from `Engine.Scene.Scene.roomScale`)
+-- a parameter, not a hardcoded constant, since it varies per room
+(Diner's is `4`, MainStreet/AStreet's `3`) and this balloon has to land
+at the same screen position the room's own art/actors are scaled to.
+-}
+renderBalloon : Float -> Actor -> Vec2 -> Html msg
+renderBalloon sceneScaling actor translation =
     case getTalking actor of
         Just data ->
             let

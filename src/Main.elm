@@ -32,7 +32,6 @@ import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 as Mat4 exposing (Mat4)
 -- import Pathfinding
 import Room
-import SaveGame exposing (SaveGame)
 import Set exposing (Set)
 import Sprite exposing (Atlas(..))
 import Task
@@ -416,31 +415,33 @@ type Model
 
 
 {-| Several independent HTTP fetches have to all land before there's
-enough to build a `PlayingModel` at all: the save data (`SaveGame`,
-always fetched), the starting room's real geometry (`Engine.Scene`,
-decoded from `sceneUrl startingRoomId`) and its real sprite-sheet frame
-data (`Engine.SpriteSheet`, needed to render that geometry at all), and
-every real `.zak` behavior source (`zakSources`, one per
-`Engine.Boot.sourceUrls`, in that same order) -- `tryStartPlaying` only
-actually starts the game once all of them are `Loaded`. Only
+enough to build a `PlayingModel` at all: the starting room's real
+geometry (`Engine.Scene`, decoded from `sceneUrl startingRoomId`) and its
+real sprite-sheet frame data (`Engine.SpriteSheet`, needed to render that
+geometry at all), and every real `.zak` behavior source (`zakSources`,
+one per `Engine.Boot.sourceUrls`, in that same order) -- `tryStartPlaying`
+only actually starts the game once all of them are `Loaded`. Only
 `dinerScene`/`dinerSpriteSheet` concern `startingRoomId` specifically --
 every *other* room's `Scene`/`SpriteSheet` is fetched later, lazily, once
 it's actually entered (`PlayingModel.scenes`/`.spriteSheets`,
 `requestSceneAssets`).
+
+No save data is fetched at boot anymore -- `game/init.json` used to be
+(its every entry was already stale: actor ids from the removed `TestRoom`,
+`"$Hero"` predating the real `Delores` rename, `SaveGame.restore`'s own
+"unmatched id survives untouched" semantics meant it never actually
+overrode anything for a *live* actor either) -- `World.actors`/
+`Actor.objectActors` alone build every actor `PlayingModel` starts with.
+`SaveGame.elm` itself stays, unused for now, real scaffolding for a
+future actual save/load feature rather than removed outright.
 -}
 type alias LoadingModel =
     { message : String
-    , saveGame : LoadStatus SaveGame
     , dinerScene : LoadStatus Scene
     , dinerSpriteSheet : LoadStatus SpriteSheet
     , zakSources : List (LoadStatus String)
     , windowWidth : Float
     }
-
-
-initUrl : String
-initUrl =
-    "./game/init.json"
 
 
 {-| The room the game boots directly into -- matches `World.startupScript`'s
@@ -451,13 +452,12 @@ startingRoomId =
     "Diner"
 
 
-{-| A room's real geometry -- fetched the same way `game/init.json`
-already is, unlike `Engine.Boot`'s own compiled-in Zak *behavior* sources
-(a separate, later "Web loading strategy" piece per `design/Engine
-Implementation.md`): this is real, sizeable data naturally suited to the
-async-fetch channel that already exists here. Every room's `Scene` lives
-at this same `src/Game/<id>.json` path, matching `Diner.json`/
-`MainStreet.json`/`AStreet.json` today.
+{-| A room's real geometry -- fetched over HTTP, unlike `Engine.Boot`'s
+own compiled-in Zak *behavior* sources (a separate, later "Web loading
+strategy" piece per `design/Engine Implementation.md`): this is real,
+sizeable data naturally suited to the async-fetch channel that already
+exists here. Every room's `Scene` lives at this same `src/Game/<id>.json`
+path, matching `Diner.json`/`MainStreet.json`/`AStreet.json` today.
 -}
 sceneUrl : RoomId -> String
 sceneUrl roomId =
@@ -696,24 +696,17 @@ deloresLayerFrame time sheet animationName layerName animations =
         |> Maybe.andThen (\frameName -> SpriteSheet.frame frameName sheet)
 
 
-getSaveGameData : String -> Cmd Msg
-getSaveGameData url =
-    Assets.fetchJson url SaveGame.codec SaveDataReceived
-
-
 init : () -> ( Model, Cmd Msg )
 init () =
     ( Loading
         { message = "Loading game..."
-        , saveGame = Assets.Loading
         , dinerScene = Assets.Loading
         , dinerSpriteSheet = Assets.Loading
         , zakSources = List.map (always Assets.Loading) Boot.sourceUrls
         , windowWidth = defaultWindowWidth
         }
     , Cmd.batch
-        (getSaveGameData initUrl
-            :: getWindowWidth
+        (getWindowWidth
             :: Assets.fetchJson (sceneUrl startingRoomId) Scene.codec (SceneReceived startingRoomId)
             :: Assets.fetchJson (spriteSheetUrl startingRoomId) SpriteSheet.codec (SpriteSheetReceived startingRoomId)
             :: List.indexedMap
@@ -796,7 +789,6 @@ type Msg
     | ActorTextureLoaded String (Maybe Texture)
     | MouseClicked Event
     | MouseMoved Event
-    | SaveDataReceived (Result Http.Error SaveGame)
     | SceneReceived RoomId (Result Http.Error Scene)
     | CostumeAnimationsReceived String (Result Http.Error (List Animation))
     | SpriteSheetReceived String (Result Http.Error SpriteSheet)
@@ -823,12 +815,6 @@ update msg model =
 loadingUpdate : Msg -> Model -> ( Model, Cmd Msg )
 loadingUpdate msg model =
     case ( msg, model ) of
-        ( SaveDataReceived (Ok saveGame), Loading loading ) ->
-            tryStartPlaying { loading | saveGame = Assets.Loaded saveGame }
-
-        ( SaveDataReceived (Err e), Loading loading ) ->
-            ( Loading { loading | saveGame = Assets.Failed ("Oops! Error while loading game data in " ++ initUrl) }, Cmd.none )
-
         ( SceneReceived roomId (Ok scene), Loading loading ) ->
             tryStartPlaying { loading | dinerScene = Assets.Loaded scene }
 
@@ -864,38 +850,37 @@ loadingUpdate msg model =
 
 
 {-| Only actually starts the game once every independent fetch has landed
-(`loading.saveGame`, `loading.dinerScene`, `loading.dinerSpriteSheet`, and
-every entry of `loading.zakSources`) -- otherwise just keeps waiting,
-whichever ones arrived first. `Failed` also just keeps waiting (matches
-the old `Maybe`-based behavior: an error only ever updated the displayed
-message, never transitioned to `Playing`) -- `Assets.map2`/`allLoaded`
-naturally fold a `Failed` through, so this one `case` covers both "still
-loading" and "one of them failed" the same way the old wildcard `_`
-branch did.
+(`loading.dinerScene`, `loading.dinerSpriteSheet`, and every entry of
+`loading.zakSources`) -- otherwise just keeps waiting, whichever ones
+arrived first. `Failed` also just keeps waiting (matches the old
+`Maybe`-based behavior: an error only ever updated the displayed message,
+never transitioned to `Playing`) -- `Assets.map2`/`allLoaded` naturally
+fold a `Failed` through, so this one `case` covers both "still loading"
+and "one of them failed" the same way the old wildcard `_` branch did.
 -}
 tryStartPlaying : LoadingModel -> ( Model, Cmd Msg )
 tryStartPlaying loading =
     case
-        ( Assets.map2 Tuple.pair loading.saveGame (Assets.map2 Tuple.pair loading.dinerScene loading.dinerSpriteSheet)
+        ( Assets.map2 Tuple.pair loading.dinerScene loading.dinerSpriteSheet
         , Assets.allLoaded loading.zakSources
         )
     of
-        ( Assets.Loaded ( saveGame, ( dinerScene, dinerSpriteSheet ) ), Just zakSources ) ->
+        ( Assets.Loaded ( dinerScene, dinerSpriteSheet ), Just zakSources ) ->
             let
-                modelAfterRestore =
+                modelWithActors =
                     initPlaying loading.windowWidth dinerScene dinerSpriteSheet
-                        |> SaveGame.restore (Dict.union World.actors (Actor.objectActors dinerScene.name dinerScene)) saveGame
+                        |> (\model -> { model | actors = Dict.union World.actors (Actor.objectActors dinerScene.name dinerScene) })
 
                 newModel =
-                    case Boot.attachBehaviors zakSources modelAfterRestore.zakEnv modelAfterRestore.zakState modelAfterRestore.actors modelAfterRestore.rooms of
+                    case Boot.attachBehaviors zakSources modelWithActors.zakEnv modelWithActors.zakState modelWithActors.actors modelWithActors.rooms of
                         Ok ( newActors, newRooms, newZakState ) ->
-                            { modelAfterRestore | actors = newActors, rooms = newRooms, zakState = newZakState }
+                            { modelWithActors | actors = newActors, rooms = newRooms, zakState = newZakState }
 
                         Err _ ->
                             -- As if Engine.Boot's sources had defined nothing -- every
                             -- actor/room just keeps using its Elm `Script`/closure
                             -- fallback, same as before this module existed.
-                            modelAfterRestore
+                            modelWithActors
 
                 -- Delores's real costume, fetched once here (not gating
                 -- `Playing` on it finishing, same treatment scene textures

@@ -91,8 +91,9 @@ hands them all to *one* `logToConsole` call, in order — `Cmd.none` if
 none were queued (an empty list would be a harmless no-op port call
 either way, but there's no reason to make one). Called from both
 `ClickedRun` and `Tick` below, since either one could have run a
-`print`/`debug`/`info`/`warning`/`error` call (`ClickedRun` from the
-script's own top level, `Tick` from a resumed thread's body).
+`Debug.log`/`Debug.log_debug`/`Debug.log_info`/`Debug.log_warning`/
+`Debug.log_error` call (`ClickedRun` from the script's own top level,
+`Tick` from a resumed thread's body).
 -}
 drainAndLog : State -> ( State, Cmd Msg )
 drainAndLog state =
@@ -114,12 +115,15 @@ toPortEntry entry =
     { level = consoleMethod entry.level, message = entry.message }
 
 
-{-| The real `console.*` method each `LogLevel` maps to — `LogPrint` goes
-to plain `console.log`, not a `console.print` that doesn't exist. The
-other four match their Zak-level names exactly (`console.warn`, not
-`console.warning` — the one place the browser API's own naming and Zak's
-diverge, `console.warn`/`Zak`'s `warning` chosen to read better as an
-imperative verb at the call site).
+{-| The real `console.*` method each `LogLevel` maps to. None of the five
+match their Zak-level `Debug.log*` names *literally* — `Debug.log` maps
+to `console.log`, not a `console.print`/`console.debug`/... family this
+already isn't — but each is still the obvious, predictable suffix once
+the shared `Debug.log`/`Debug.log_` prefix is stripped off, except
+`LogWarning`: `console.warn`, not `console.warning` (the one place the
+browser API's own naming and Zak's diverge — `warning` chosen for
+`Debug.log_warning` to read better as an imperative-verb suffix than the
+browser's own noun-shaped `warn` would).
 -}
 consoleMethod : LogLevel -> String
 consoleMethod level =
@@ -177,7 +181,8 @@ update msg model =
             -- moment it returned) never changes here, only `State`, so a
             -- resumed thread's effects only ever become visible through
             -- `state.threads`/`state.heap`, rendered below by `viewThreads`
-            -- -- or, for a `print`/`debug`/`info`/`warning`/`error` call
+            -- -- or, for a `Debug.log`/`Debug.log_debug`/`Debug.log_info`/
+            -- `Debug.log_warning`/`Debug.log_error` call
             -- made from inside a resumed thread body, drained here into a
             -- real console call the same way `ClickedRun` already does.
             -- Per-thread runtime errors from a bad resume are silently
@@ -430,16 +435,17 @@ return String.format("%d apples, %s left, that's %f%%!", [shots, "some", 100])""
 
 loggingExample : String
 loggingExample =
-    """# print/debug/info/warning/error all reach the real browser console
-# (open DevTools to see these) -- each maps to console.log/debug/info/
-# warn/error respectively, so the console's own filtering and coloring
-# apply automatically, no UI of our own needed for that. Note: most
-# browsers hide console.debug behind a "Verbose" filter by default.
-print("a plain message")
-debug("only visible with the console's Verbose filter enabled")
-info("an informational message")
-warning("something worth a second look")
-error("something actually wrong")
+    """# Debug.log/log_debug/log_info/log_warning/log_error all reach the real
+# browser console (open DevTools to see these) -- each maps to
+# console.log/debug/info/warn/error respectively, so the console's own
+# filtering and coloring apply automatically, no UI of our own needed for
+# that. Note: most browsers hide console.debug behind a "Verbose" filter
+# by default.
+Debug.log("a plain message")
+Debug.log_debug("only visible with the console's Verbose filter enabled")
+Debug.log_info("an informational message")
+Debug.log_warning("something worth a second look")
+Debug.log_error("something actually wrong")
 
 return "check the browser console"
 """
@@ -604,6 +610,9 @@ describeRuntimeError runtimeError =
 
         DivisionByZero explanation ->
             explanation
+
+        AssertionFailed message ->
+            message
 
         IndexOutOfBounds { index, length } ->
             "index " ++ formatNumber index ++ " is out of bounds — the array has " ++ pluralize length "element"

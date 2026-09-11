@@ -5,9 +5,10 @@ module Engine.Natives exposing (natives)
 section for the design this implements (`define_scene` there is what that
 section calls `define_room` — renamed to match the `Room` → `Scene`
 generalization `Engine.Scene` already uses). Unlike `Zak.Math`/
-`Zak.String`/`Zak.Globals`, these are never unconditional: a caller wires
-this dict in explicitly (the same way any other game supplies its own
-natives), it's never merged in by `Zak.Interpreter` itself.
+`Zak.String`/`Zak.Debug`/`Zak.Globals`, these are never unconditional: a
+caller wires this dict in explicitly (the same way any other game
+supplies its own natives), it's never merged in by `Zak.Interpreter`
+itself.
 
 **Neither `define_actor` nor `define_scene` needs any Elm code at all.**
 The original design for `define_actor` assumed a `NativeFunction` reading

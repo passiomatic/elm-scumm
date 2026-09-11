@@ -2,7 +2,7 @@
 
 All the functions follow the snake_case convention and when it makes sense they are grouped into a table, like `Math`, `Array` and so on.
 
-Everything on this page is always available in a real Zak program, regardless of what (if anything) the embedding game wires up itself — the same way `true`/`false`/`nil` always are. This is part of the language, not something a game opts into the way a game-specific function (a hypothetical `walk_to`, say) would be. (Implementation-wise: `Zak.Interpreter.run`/`initialWorld`/`runIncremental` guarantee this automatically. `Array`/`Table` are the one exception guaranteed everywhere, including `Zak.Interpreter.runExpr` — a real technical necessity, not a preference, since `.field`/`[index]` syntax shares their implementation. `runExpr`, meant for evaluating a single already-scoped expression rather than a full program, deliberately does *not* auto-include `Math`/`String`/`print`/`type` — a caller that wants them there can still pass them in explicitly.)
+Everything on this page is always available in a real Zak program, regardless of what (if anything) the embedding game wires up itself — the same way `true`/`false`/`nil` always are. This is part of the language, not something a game opts into the way a game-specific function (a hypothetical `walk_to`, say) would be. (Implementation-wise: `Zak.Interpreter.run`/`initialWorld`/`runIncremental` guarantee this automatically. `Array`/`Table` are the one exception guaranteed everywhere, including `Zak.Interpreter.runExpr` — a real technical necessity, not a preference, since `.field`/`[index]` syntax shares their implementation. `runExpr`, meant for evaluating a single already-scoped expression rather than a full program, deliberately does *not* auto-include `Math`/`String`/`Debug`/`type` — a caller that wants them there can still pass them in explicitly.)
 
 ## Math
 
@@ -99,24 +99,13 @@ Table.get_default("z", 0, r)   -- 0 (no "z" field, so the default)
 
 ## Global functions
 
-Unlike everything else on this page, these aren't grouped into a namespace — they're bare globals, `print(value)`/`type(value)`, not `Something.print(value)`. Neither belongs to any particular category the way `Math`/`Array`/`Table`/`String` do, and every language Zak already draws from that has an equivalent of either exposes it as a bare global too (Squirrel, Python, Ruby, Lua for `print`; Squirrel and Lua, verified against their real source, for `type`). More functions will likely join this group over time as they turn out not to fit any namespace either — `debug`/`info`/`warning`/`error` (below) are the first to do so.
+Unlike everything else on this page, `type` isn't grouped into a namespace — it's a bare global, `type(value)`, not `Something.type(value)`. It doesn't belong to any particular category the way `Math`/`Array`/`Table`/`String`/`Debug` do, and every language Zak already draws from that has an equivalent exposes it as a bare global too (Squirrel and Lua, verified against their real source). Logging (`print`/`debug`/`info`/`warning`/`error`, as they used to be called) used to live here for the same reason, but moved out into its own `Debug` namespace once there were enough of them to be a real category — see "Debug" below.
 
 | Function | Description | Mutation / return |
 |---|---|---|
-| `print(value)` | Logs `value` (a `String` — no other type is accepted) at the ordinary severity, equivalent to the browser's own `console.log`. | read-only; returns `nil` |
-| `debug(value)` | Same as `print`, at debug severity (`console.debug`) — most browsers hide this behind DevTools' "Verbose" filter by default, so it's the one of the five that can look like it did nothing until that's known. | read-only; returns `nil` |
-| `info(value)` | Same as `print`, at informational severity (`console.info`). | read-only; returns `nil` |
-| `warning(value)` | Same as `print`, at warning severity (`console.warn`). | read-only; returns `nil` |
-| `error(value)` | Same as `print`, at error severity (`console.error`). | read-only; returns `nil` |
 | `type(value)` | The name of `value`'s runtime type, as a lowercase `String`: `"string"`, `"number"`, `"bool"`, `"nil"`, `"array"`, `"table"`, `"function"`. | read-only |
 
 ```
-print("Hi there!")
-debug("only visible with the console's Verbose filter enabled")
-info("an informational message")
-warning("something worth a second look")
-error("something actually wrong")
-
 let value = "I'm a string"
 if type(value) == "string":
     ...
@@ -125,9 +114,36 @@ end
 
 `type` is the only way a script can inspect a value's runtime type at all — Zak has no exception handling, so there's no way to probe for it indirectly either. It's lowercase even though this page's `TypeError` messages elsewhere capitalize these same names ("expected Array, got Number") — a deliberate difference in register, not an inconsistency: those read like sentence fragments, `type(value)` returns a token meant for direct `==` comparison against a string literal, matching Lua's `type`/Squirrel's `type` convention exactly, `"table"` included — this type used to be called `"record"` specifically to read as a Zak-only concept rather than borrowed table terminology, but that backfired the other way: `record` reads as an invitation to expect Elm-record semantics (fixed fields, no `Table.set` mutation) this type deliberately doesn't have, so `type` now says `table`, same as Lua/Squirrel's own closest equivalent.
 
-**`print` no longer uses `Debug.log` — this page used to flag that as a temporary stand-in, and it's been replaced.** The five severities were chosen to match the handful of `console.*` methods a browser actually renders *differently* (`log`/`debug`/`info`/`warn`/`error`), not the much wider "everything `console` offers" (MDN's own reference lists `table`/`group`/`assert`/`trace`/`count`/`time`/... well beyond this) — real filtering and color-coding by severity then come from the browser's own DevTools for free, no UI of Zak's own needed for that.
+## Debug
 
-The deeper problem `print`'s old `Debug.log` implementation stood in for — every native function is a pure transformation of interpreter state, with no channel at all to communicate anything to the outside world — is solved properly now, not papered over: a logging native's *entire* job is appending a `{ level, message }` entry to `State.pendingLogs` (`Zak.Runtime`), still fully pure. Turning a queued entry into a real console call is `Zak.Interpreter.drainLogs` and, past that, the embedder's own job, via a port — `Tools/ZakRunner.elm` is the first (and so far only) embedder wired up to do this; `Main.elm` doesn't run Zak scripts yet, so there's nothing there to wire it into today, but the same `drainLogs` + port pattern transfers directly once it does. `walk_to`/`say_line`-style game-specific natives (sketched in `design/Overview.md`) will eventually want this same kind of channel — `pendingLogs` is deliberately just plain queued data (not a callback/continuation the way `Thread`'s `state.threads` is), which is the part of this design that generalizes.
+Logging, plus `assert` — things a script does purely to help whoever's writing/debugging it, never anything the game logic itself depends on. Used to be five bare globals (`print`/`debug`/`info`/`warning`/`error`); grouped into this namespace and renamed once there were enough of them, and enough of a shared theme, to be a real category rather than "no better home."
+
+| Function | Description | Mutation / return |
+|---|---|---|
+| `Debug.log(value)` | Logs `value` (a `String` — no other type is accepted) at the ordinary severity, equivalent to the browser's own `console.log`. | read-only; returns `nil` |
+| `Debug.log_debug(value)` | Same as `log`, at debug severity (`console.debug`) — most browsers hide this behind DevTools' "Verbose" filter by default, so it's the one of the five that can look like it did nothing until that's known. | read-only; returns `nil` |
+| `Debug.log_info(value)` | Same as `log`, at informational severity (`console.info`). | read-only; returns `nil` |
+| `Debug.log_warning(value)` | Same as `log`, at warning severity (`console.warn`). | read-only; returns `nil` |
+| `Debug.log_error(value)` | Same as `log`, at error severity (`console.error`). | read-only; returns `nil` |
+| `Debug.assert(expr, message)` | Checks `expr` is `true`. If it's `false`, halts the script with a runtime error carrying `message` — or the default message `"assertion failed"` if `message` is omitted. `expr` must be a real `Bool` (no truthy coercion); `message`, when given, must be a `String`. Modeled directly on Squirrel's own `assert`, verified by actually running it. | read-only; returns `nil` on success |
+
+```
+Debug.log("Hi there!")
+Debug.log_debug("only visible with the console's Verbose filter enabled")
+Debug.log_info("an informational message")
+Debug.log_warning("something worth a second look")
+Debug.log_error("something actually wrong")
+
+Debug.assert(1 + 1 == 2, "arithmetic is broken")   -- silent, expr is true
+Debug.assert(false, "this halts the script")        -- runtime error: "this halts the script"
+Debug.assert(false)                                 -- runtime error: "assertion failed"
+```
+
+The five severities were chosen to match the handful of `console.*` methods a browser actually renders *differently* (`log`/`debug`/`info`/`warn`/`error`), not the much wider "everything `console` offers" (MDN's own reference lists `table`/`group`/`assert`/`trace`/`count`/`time`/... well beyond this) — real filtering and color-coding by severity then come from the browser's own DevTools for free, no UI of Zak's own needed for that.
+
+**No `Debug.log` (Elm's own) involved anywhere here, despite the name.** Every native function's signature is a pure transformation of interpreter state, with no channel at all to communicate anything to the outside world — so a logging native's *entire* job is appending a `{ level, message }` entry to `State.pendingLogs` (`Zak.Runtime`), still fully pure. Turning a queued entry into a real console call is `Zak.Interpreter.drainLogs` and, past that, the embedder's own job, via a port — `Tools/ZakRunner.elm` is the first (and so far only) embedder wired up to do this; `Main.elm` doesn't run Zak scripts yet, so there's nothing there to wire it into today, but the same `drainLogs` + port pattern transfers directly once it does. `walk_to`/`say_line`-style game-specific natives (sketched in `design/Overview.md`) will eventually want this same kind of channel — `pendingLogs` is deliberately just plain queued data (not a callback/continuation the way `Thread`'s `state.threads` is), which is the part of this design that generalizes.
+
+**`Debug.assert` is the language's first variable-arity native.** Every other function on this page enforces exactly one argument count; `assert` accepts one or two, matching Squirrel's own optional-message `assert` exactly (confirmed directly: `assert(false)` alone still produces a real, specific default message, not silence or a generic arity error). Too few or too many arguments still reports `WrongArgCount`, whichever bound (1 or 2) was actually violated — the same "expected reports whichever bound was violated" rule `function(a, b=1): ... end`-style default parameters already use for a Zak-*defined* function's own arity (see "Functions in depth" in `design/Zak Language Implementation.md`), just needed by a native for the first time here.
 
 ## String
 

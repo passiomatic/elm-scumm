@@ -832,29 +832,29 @@ return counter_a()"""
                     in
                     run natives "return Array.length([1, 2, 3]) + Table.get(\"x\", { x = 1 })"
                         |> Expect.equal (Ok (VNumber 4))
-            , test "Math/String/print/type are also seeded by Interpreter.run itself, even with zero natives passed in — full coverage of each lives in Test.Zak.Math/Test.Zak.String/Test.Zak.Globals" <|
+            , test "Math/String/Debug/type are also seeded by Interpreter.run itself, even with zero natives passed in — full coverage of each lives in Test.Zak.Math/Test.Zak.String/Test.Zak.Debug/Test.Zak.Globals" <|
                 \_ ->
-                    run noNatives "print(String.from(Math.round(2.5)))\nreturn type(Math.pi)"
+                    run noNatives "Debug.log(String.from(Math.round(2.5)))\nreturn type(Math.pi)"
                         |> Expect.equal (Ok (VString "number"))
-            , test "a caller cannot override Math/String/print/type either — same builtinNatives-over-stdlib-over-caller precedence" <|
+            , test "a caller cannot override Math/String/Debug/type either — same builtinNatives-over-stdlib-over-caller precedence" <|
                 \_ ->
                     let
                         natives =
                             Dict.fromList
                                 [ ( "Math", NativeFunction (\state _ -> Ok ( VNumber 999, state )) )
                                 , ( "String", NativeFunction (\state _ -> Ok ( VNumber 999, state )) )
-                                , ( "print", NativeFunction (\state _ -> Ok ( VNumber 999, state )) )
+                                , ( "Debug", NativeFunction (\state _ -> Ok ( VNumber 999, state )) )
                                 , ( "type", NativeFunction (\state _ -> Ok ( VNumber 999, state )) )
                                 ]
                     in
-                    run natives "let s = String.from(Math.abs(-5))\nprint(s)\nreturn type(1) == \"number\" and s == \"5\""
+                    run natives "let s = String.from(Math.abs(-5))\nDebug.log(s)\nreturn type(1) == \"number\" and s == \"5\""
                         |> Expect.equal (Ok (VBool True))
-            , test "runExpr, unlike run, does NOT auto-include Math/String/print/type — the one deliberate asymmetry this design rests on" <|
+            , test "runExpr, unlike run, does NOT auto-include Math/String/Debug/type — the one deliberate asymmetry this design rests on" <|
                 \_ ->
                     Expect.all
                         [ \_ -> I.runExpr noNatives "Math.pi" |> Expect.equal (Err (RuntimeError (UndefinedName "Math")))
                         , \_ -> I.runExpr noNatives "String.from(1)" |> Expect.equal (Err (RuntimeError (UndefinedName "String")))
-                        , \_ -> I.runExpr noNatives "print(\"hi\")" |> Expect.equal (Err (RuntimeError (UndefinedName "print")))
+                        , \_ -> I.runExpr noNatives "Debug.log(\"hi\")" |> Expect.equal (Err (RuntimeError (UndefinedName "Debug")))
                         , \_ -> I.runExpr noNatives "type(1)" |> Expect.equal (Err (RuntimeError (UndefinedName "type")))
 
                         -- but Array/Table still are, since those are unconditional everywhere
@@ -906,16 +906,16 @@ return counter_a()"""
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
             , test "for over a non-array" <|
                 \_ ->
-                    -- id 7, not 1: run's five seeded NativeNamespaces
-                    -- (Array, Math, Table, String, Thread — print/type
-                    -- are plain functions, no cell) each get a heap cell
-                    -- during initialStateFull (ids 1-5, alphabetical
+                    -- id 8, not 1: run's six seeded NativeNamespaces
+                    -- (Array, Debug, Math, String, Table, Thread — `type`
+                    -- is a plain function, no cell) each get a heap cell
+                    -- during initialStateFull (ids 1-6, alphabetical
                     -- Dict.foldl order), before this script's own `for`
-                    -- ever runs — id 0 is globals, id 6 is the top-level
+                    -- ever runs — id 0 is globals, id 7 is the top-level
                     -- block's own frame, so `{ a = 1 }`'s table cell lands
-                    -- on 7
+                    -- on 8
                     run noNatives "for x in { a = 1 }:\nend"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VTable 7 })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VTable 8 })))
             , test "reading a field that doesn't exist" <|
                 \_ ->
                     I.runExpr noNatives "{ x = 1 }.y"
@@ -954,15 +954,15 @@ return counter_a()"""
                         |> Expect.equal (Err (RuntimeError (NotAnInteger { index = 2.5 })))
             , test "[index] assignment on a non-array" <|
                 \_ ->
-                    -- id 7, not 1: run's five seeded NativeNamespaces
-                    -- (Array, Math, Table, String, Thread — print/type
-                    -- are plain functions, no cell) each get a heap cell
-                    -- during initialStateFull (ids 1-5, alphabetical
+                    -- id 8, not 1: run's six seeded NativeNamespaces
+                    -- (Array, Debug, Math, String, Table, Thread — `type`
+                    -- is a plain function, no cell) each get a heap cell
+                    -- during initialStateFull (ids 1-6, alphabetical
                     -- Dict.foldl order), before this script's own `let r`
-                    -- ever runs — id 0 is globals, id 6 is the top-level
-                    -- block's own frame, so r's table cell lands on 7
+                    -- ever runs — id 0 is globals, id 7 is the top-level
+                    -- block's own frame, so r's table cell lands on 8
                     run noNatives "let r = { x = 1 }\nr[0] = 99"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VTable 7 })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VTable 8 })))
             , test "calling a non-function" <|
                 \_ ->
                     I.runExpr noNatives "(1)(2)"

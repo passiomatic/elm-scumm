@@ -24,8 +24,8 @@ implementation with `Table.get`/`Table.set`/`Array.get`/`Array.set` (see
 and that sharing only works if both live in the same module as this
 evaluator — see `builtinNatives` below.
 
-`Math`/`String`/`Globals` (the bare globals `print`/`debug`/`info`/
-`warning`/`error`/`type`) are
+`Math`/`String`/`Debug`/`Globals` (the `Debug` namespace table, plus the
+bare global `type`) are
 unconditional only in `run`/`initialWorld`/`runIncremental`, deliberately
 *not* in `runExpr` — see `stdlibNatives` below for why, and why this split
 is a design choice about what a "real program" should be able to assume
@@ -41,6 +41,7 @@ instead of flooding the global scope with every individual name.
 import Array exposing (Array)
 import Dict exposing (Dict)
 import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Block, Expr(..), PathSegment(..), Position, PositionedStatement, Statement(..), UnaryOp(..))
+import Zak.Debug as ZakDebug
 import Zak.Globals as Globals
 import Zak.Math as Math
 import Zak.Parser as Parser
@@ -115,7 +116,7 @@ Literally `initialWorld` followed by one `runIncremental` call, discarding
 the trailing `State` — a single-shot program never needs to hand its
 `Env`/`State` back to the caller the way `runIncremental` does, since
 there's no "next script" to run against them. Unlike `runExpr`, this is a
-real program, so it gets `stdlibNatives` (`Math`/`String`/`print`/`type`)
+real program, so it gets `stdlibNatives` (`Math`/`String`/`Debug`/`type`)
 seeded automatically too — see `initialStateFull`, which `initialWorld`
 itself seeds with.
 -}
@@ -133,7 +134,7 @@ run natives source =
 than `run`, useful whenever a whole program isn't needed (e.g. testing
 arithmetic, comparisons, or a call in isolation). Deliberately bare:
 `Array`/`Table` are still seeded (see `initialState`), but `Math`/
-`String`/`print`/`type` are not — a single already-scoped expression
+`String`/`Debug`/`type` are not — a single already-scoped expression
 doesn't need the same "real program" guarantee `run`/`initialWorld` do,
 and a caller that wants them here can still pass them in explicitly via
 `natives`.
@@ -169,7 +170,7 @@ to see `Env`/`State` at all — its own signature hides both.
 
 Seeded with `initialStateFull`, not `initialState`, since `runIncremental`
 never reseeds natives itself (see its own doc): this is the only place a
-world loaded incrementally (or via `run`) gets `Math`/`String`/`print`/
+world loaded incrementally (or via `run`) gets `Math`/`String`/`Debug`/
 `type` at all.
 -}
 initialWorld : Dict String NativeValue -> ( Env, State )
@@ -288,7 +289,7 @@ initialState natives =
 
 
 {-| Same as `initialState`, but also seeds `stdlibNatives`
-(`Math`/`String`/`print`/`type`) — everything `design/Zak Built-in
+(`Math`/`String`/`Debug`/`type`) — everything `design/Zak Built-in
 Functions.md` documents, not just `Array`/`Table`. Used by `run` and
 `initialWorld` (and, through it, `runIncremental` — see that pair's own
 docs), which are meant to run a complete, real program rather than a
@@ -317,7 +318,7 @@ seedState natives =
     { state1 | heap = Dict.insert 0 globals state1.heap }
 
 
-{-| `Math`/`String`/the bare globals (`print`/`type`) — everything
+{-| `Math`/`String`/`Debug`/the bare global (`type`) — everything
 `design/Zak Built-in Functions.md` documents beyond `Array`/`Table`.
 Unlike `builtinNatives` below, nothing about these needs to share
 implementation with any dedicated syntax, so there's no *technical*
@@ -325,14 +326,15 @@ reason they couldn't live in a caller-supplied `natives` dict instead —
 they're unconditional here purely as a design choice about what a "real
 program" (`run`/`initialWorld`/`runIncremental`) should be able to
 assume, deliberately not extended to `runExpr` (see that function's own
-doc). Precedence mirrors `Zak.Math`/`Zak.Globals`/`Zak.String`'s own
-declaration order; the three don't share any keys, so the order doesn't
-actually matter today.
+doc). Precedence mirrors `Zak.Math`/`Zak.Globals`/`Zak.String`/
+`Zak.Debug`'s own declaration order; none of the four share any keys, so
+the order doesn't actually matter today.
 -}
 stdlibNatives : Dict String NativeValue
 stdlibNatives =
     Dict.union (Dict.union Math.natives Globals.natives) ZakString.natives
         |> Dict.union threadNatives
+        |> Dict.union ZakDebug.natives
 
 
 {-| One `Thread` namespace table (named `Threading` prior to this
@@ -355,7 +357,7 @@ module entirely.
 
 Merged into `stdlibNatives` since this is exactly as unconditional (in
 `run`/`initialWorld`/`runIncremental`, not `runExpr`) as `Math`/`String`/
-`print`/`type` already are, for the same reason: nothing about scripting
+`Debug`/`type` already are, for the same reason: nothing about scripting
 threads is a technical necessity the way `Array`/`Table`'s sharing is,
 it's a "what a real program should be able to assume" design choice.
 -}
@@ -471,8 +473,9 @@ tick dt state =
         state.threads
 
 
-{-| Hands back every `LogEntry` a `print`/`debug`/`info`/`warning`/`error`
-call (`Zak.Globals`) has queued in `state.pendingLogs` since the last
+{-| Hands back every `LogEntry` a `Debug.log`/`Debug.log_debug`/
+`Debug.log_info`/`Debug.log_warning`/`Debug.log_error` call
+(`Zak.Debug`) has queued in `state.pendingLogs` since the last
 `drainLogs` call, and clears the queue — same "call this yourself,
 repeatedly, threading `State` through" contract `tick` already has for
 `threads`, not something that drains on its own. Unlike `tick`, this

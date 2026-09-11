@@ -30,10 +30,10 @@ this exact behavior rather than reimplementing rounding some other way.
 
 Exposes `natives`, a single `"Math"` namespace entry — a fragment of the
 `Dict String NativeValue` `Zak.Interpreter` merges in automatically (along
-with `Zak.String`/`Zak.Globals`) for `run`/`initialWorld`/`runIncremental`.
-Nothing needs to import or merge this by hand — `runExpr` is the one
-entry point that deliberately does *not* include it (see
-`Zak.Interpreter`'s own module doc for why).
+with `Zak.String`/`Zak.Debug`/`Zak.Globals`) for `run`/`initialWorld`/
+`runIncremental`. Nothing needs to import or merge this by hand —
+`runExpr` is the one entry point that deliberately does *not* include it
+(see `Zak.Interpreter`'s own module doc for why).
 -}
 
 import Dict exposing (Dict)

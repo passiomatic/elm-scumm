@@ -13,7 +13,7 @@ This is a working design log, not a finished spec — it records rationale and d
 
 Three different kinds of things, three different places:
 
-- **Zak, the language + its game-agnostic stdlib** — `src/Zak/*` (`Zak.Interpreter`, `Zak.Parser`, `Zak.Runtime` — the shared value/state model `Zak.Interpreter` and the native-providing modules below all build on — `Zak.Math`, `Zak.Array`/`Zak.Table` inside `Zak.Interpreter` itself, `Zak.String`, `Zak.Globals`). Knows nothing about rooms, actors, or verbs.
+- **Zak, the language + its game-agnostic stdlib** — `src/Zak/*` (`Zak.Interpreter`, `Zak.Parser`, `Zak.Runtime` — the shared value/state model `Zak.Interpreter` and the native-providing modules below all build on — `Zak.Math`, `Zak.Array`/`Zak.Table` inside `Zak.Interpreter` itself, `Zak.String`, `Zak.Debug`, `Zak.Globals`). Knows nothing about rooms, actors, or verbs.
 - **This game's own natives and loading code** — Elm modules in **`src/Engine/`** (created; `Engine.Natives`, `Engine.Load` exist so far), kept separate from the existing top-level `src/Actor.elm`/`src/Room.elm`/`src/Engine.elm` so those stay available for comparison during the transition rather than being edited in place from the start. Turned out these modules barely need to import `Engine`/`Actor`/`Room`/`WorldChange` at all — see `define_scene` / `define_actor` below for why.
 - **Zak source files** (game *content* — `Boot.zak`, `Bank.zak`, one file per room, etc.) — a separate **`src/Game/`** folder. These are data, not Elm code; they get fetched as text at runtime, not compiled.
 

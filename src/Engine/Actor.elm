@@ -17,7 +17,7 @@ already-running game — a verb calling `say_line` has to make an actor
 really talk, not just build and return a table. That channel is
 `Zak.Runtime.State.pendingEffects` (see that module's own `Effect` doc):
 each native's entire job is appending one `Effect` and returning, still
-fully pure, the same shape `Zak.Globals`' logging natives already use for
+fully pure, the same shape `Zak.Debug`'s logging natives already use for
 `pendingLogs`. Turning a queued `Effect` into a real `Engine.WorldChange`
 is `Engine.Load.toWorldChange`'s job, and applying it to a live game is
 `Main.elm`'s — never this module's.
@@ -47,7 +47,7 @@ natives =
 
 
 {-| Appends one `Effect` to `state.pendingEffects` — the one place every
-native below actually touches `State`, matching `Zak.Globals.logNative`'s
+native below actually touches `State`, matching `Zak.Debug.logNative`'s
 own inline-append style (no dedicated push abstraction for a handful of
 call sites).
 -}

@@ -40,9 +40,9 @@ separate problem — for now these get a fixed placeholder rather than
 attempting to print their contents.
 
 Exposes `natives`, merged in automatically by `Zak.Interpreter` (along
-with `Zak.Math`/`Zak.Globals`) for `run`/`initialWorld`/`runIncremental` —
-nothing needs to import or merge this by hand. `runExpr` is the one entry
-point that deliberately does *not* include it.
+with `Zak.Math`/`Zak.Debug`/`Zak.Globals`) for `run`/`initialWorld`/
+`runIncremental` — nothing needs to import or merge this by hand.
+`runExpr` is the one entry point that deliberately does *not* include it.
 -}
 
 import Array

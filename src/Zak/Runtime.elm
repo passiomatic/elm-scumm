@@ -22,10 +22,11 @@ module Zak.Runtime exposing
 {-| The runtime representation `Zak.Interpreter`'s evaluator manipulates
 while a program *runs* — as opposed to `Zak.AST`, which represents a
 program's *static* structure before anything has executed. Split into its
-own module so `Zak.Math`/`Zak.String`/`Zak.Globals` (each of which needs
-these types to describe their own natives) and `Zak.Interpreter` (which
-needs to import those three, to seed their natives automatically into
-`run`/`initialWorld`) don't form a circular import — `Zak.Interpreter`
+own module so `Zak.Math`/`Zak.String`/`Zak.Debug`/`Zak.Globals` (each of
+which needs these types to describe their own natives) and
+`Zak.Interpreter` (which needs to import those four, to seed their
+natives automatically into `run`/`initialWorld`) don't form a circular
+import — `Zak.Interpreter`
 importing `Zak.Math` while `Zak.Math` imports `Zak.Interpreter` back would
 be one, and Elm rejects that outright. This module imports nothing
 Zak-specific except `Zak.AST` (for `Block`, in `VFunction` below), so it
@@ -72,7 +73,7 @@ type Value
     | VNativeThread (State -> List Value -> Result RuntimeError ( Outcome Value, State ))
 
 
-{-| `AtPosition` is different in kind from the other 14 constructors here —
+{-| `AtPosition` is different in kind from the other 15 constructors here —
 they're all *leaf* errors, raised directly at the ~116 places across this
 module and the native modules that actually detect something wrong;
 `AtPosition` is a *wrapper*, added by exactly one place
@@ -97,6 +98,7 @@ type RuntimeError
     | WrongArgCount { expected : Int, got : Int }
     | TypeError { expected : String, got : Value }
     | DivisionByZero String
+    | AssertionFailed String
     | IndexOutOfBounds { index : Float, length : Int }
     | NotAnInteger { index : Float }
     | EmptyArray
@@ -373,16 +375,17 @@ query once a thread completes.
 `State`" than `threads` is, worth not conflating even though both look
 like "a queue a native appends to." `threads` holds continuations — Elm
 closures the interpreter itself calls back into later, entirely within
-pure Elm. `print`/`debug`/`info`/`warning`/`error` (`Zak.Globals`) have no
-such callback to give: what they want to happen (a real `console.log`/etc.
-call, via a port) can only ever be a `Cmd`, and only an embedder's own
-`update` can produce one — no native function ever can, no matter what it
-stashes in `State`. So `pendingLogs` holds plain, inert data describing
-what already happened (a level and a message), not anything callable;
-appending to it is the *entire* job a logging native does. Turning that
-data into an actual `Cmd` is `Zak.Interpreter.drainLogs`'s job, and from
-there, entirely the embedder's — see `Zak.Globals`' own doc for why this
-had to wait for something like this to exist at all.
+pure Elm. `Debug.log`/`Debug.log_debug`/`Debug.log_info`/
+`Debug.log_warning`/`Debug.log_error` (`Zak.Debug`) have no such callback
+to give: what they want to happen (a real `console.log`/etc. call, via a
+port) can only ever be a `Cmd`, and only an embedder's own `update` can
+produce one — no native function ever can, no matter what it stashes in
+`State`. So `pendingLogs` holds plain, inert data describing what already
+happened (a level and a message), not anything callable; appending to it
+is the *entire* job a logging native does. Turning that data into an
+actual `Cmd` is `Zak.Interpreter.drainLogs`'s job, and from there,
+entirely the embedder's — see `Zak.Debug`'s own doc for why this had to
+wait for something like this to exist at all.
 
 `pendingEffects` is the exact same shape of thing, generalized to any
 embedding game rather than logging specifically: a game-specific native
@@ -412,7 +415,7 @@ handful of `console.*` methods a browser actually renders differently
 (`log`/`debug`/`info`/`warn`/`error`), not the much wider "everything
 `console` offers" (MDN's own reference lists `table`/`group`/`assert`/
 `trace`/`count`/`time`/... well beyond this) — see `Zak Built-in
-Functions.md`'s "Global functions" section for the full reasoning.
+Functions.md`'s "Debug" section for the full reasoning.
 -}
 type LogLevel
     = LogPrint
@@ -448,7 +451,7 @@ a `VArray`/`VTable` id kept around past the call that produced it, since
 those reference `state.heap`/`state.arrayHeap`, which may not look the
 same by the time this effect is actually drained. A native that wants to
 queue "walk to this table's `x`/`y` fields" reads `x`/`y` out *before*
-appending, the same way `logNative` (`Zak.Globals`) already extracts the
+appending, the same way `logNative` (`Zak.Debug`) already extracts the
 plain `String` out of a `VString` before appending to `pendingLogs`,
 rather than storing the `Value` itself.
 -}

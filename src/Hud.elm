@@ -59,9 +59,9 @@ render { hud, actors, verbLine } =
     Canvas.group []
         -- Put verb line on top
         [ renderTextAt (vec2 (margin + hud.width / 2) (hud.position.y - 3)) verbLine
-        , Canvas.shapes [ Settings.fill backgroundColor ]
-            [ Canvas.rect (Vector2.toPoint hud.position) hud.width hud.height
-            ]
+        -- , Canvas.shapes [ Settings.fill backgroundColor ]
+        --     [ Canvas.rect (Vector2.toPoint hud.position) hud.width hud.height
+        --     ]
         ]
 
 

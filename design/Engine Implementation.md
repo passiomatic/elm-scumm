@@ -134,6 +134,7 @@ return { master_verb_list = [...], scripts = ["Bank.zak", "MainStreet.zak", ...]
 ## Open points
 
 * Does the left-click/default-verb path bypass `VERB_OK` the same way DeloresDev's real implementation does, once `VERB_OK` comes back? (Currently moot — `VERB_OK` itself is deferred.)
+* We can have Actor.say_line(text, actor=nil) now, defaulting to current_actor
 * `VERB_OK` itself: deferred, not designed. Structural presence is the whole availability story for now.
 * Verb display-text mapping (DeloresDev's `master_verb_names`): not yet brought into the design.
 * `Actor` has no freeform-metadata extension point at all any more (`tags`/`links`/`stats` — this bullet's original subject — have since been removed entirely from `Engine.elm`, on the grounds that DeloresDev-style freeform metadata like `bad_story`/`for_story`/`photo_name` belongs in Zak tables now, not on the Elm type). Where exactly that metadata ends up living once scenes/actors actually get loaded from Zak — folded into whatever `Engine.Load`/the eventual `define_scene`/`define_object` merge produces, presumably — isn't designed yet.

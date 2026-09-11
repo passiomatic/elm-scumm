@@ -13,16 +13,51 @@
 #  for Sheriff, and custom native helpers like twinkleStar/objectOffset).
 #  So, matching the same "tentative, prove the mechanism" precedent
 #  Boot.zak already set for Sheriff's dialogue: `enter`/`exit` here are a
-#  minimal stand-in, not a recreation of Diner's real content. Diner.dinky's
-#  49 DEFINE_OBJECTs (hot dogs, cash register, menu, radio, ...) are not
-#  ported at all -- turning a bound object into a real, renderable Actor
-#  needs a sprite/atlas pipeline that doesn't exist yet (see
-#  Engine.Scene.BoundObject's own doc).
+#  minimal stand-in, not a recreation of Diner's real content.
 #
-#  Only `enter`/`exit` are defined -- Room.runEnter/runExit try a Zak field
-#  first, falling back to the room's own Elm closure (Room.make's own
-#  no-ops, for a Scene-built Room) when it's missing, the exact same
-#  Zak-first/Elm-fallback shape Actor.runScript already uses.
+#  Diner.dinky's own 49 DEFINE_OBJECTs -- checked the whole file directly,
+#  not assumed: only 8 of them have any real behavior at all in the source
+#  game (MainStreetDoor, hotDog1-4, radio, menu, fireballsObject, below,
+#  each now a real `define_actor` matching the id `Engine.Actor
+#  .objectActors` already stamped onto its own Diner.json geometry).
+#  hotDogMachine/fireball/fireball1-6/star1-3/starB1-2 are bare `{}` in the
+#  real source too -- nothing to port. Everything else in Diner.json's 49
+#  objects (counter, kitchen, CashRegister, counterLights, doorLights,
+#  smoke, flies, every *Spot marker) has no DEFINE_OBJECT in the real game
+#  at all -- pure geometry/navigation markers there too, so they keep the
+#  generic `defaultScripts` fallback same as any other undefined actor.
+#
+#  What's deliberately NOT ported, and why (all pre-existing engine gaps,
+#  not new ones this creates):
+#    - MainStreetDoor's real `to_door`/`door_verbs`/room-switch -- no
+#      cross-room navigation exists yet (AStreet.zak/MainStreet.zak
+#      already document this same gap for their own doors). Its one line
+#      below is flavor text repurposed from the real `photo_name`, not a
+#      verbatim port -- the real object has no `verb_lookat` of its own at
+#      all, only the unportable door fields.
+#    - radio's real VERB(empty) (needs Inventory.glass/.screwdriver -- no
+#      inventory-item system) and VERB(dance) (starts a whole
+#      costume-swap cutscene thread using animations/costumes beyond
+#      DeloresAnimation) -- only its VERB(lookat)/an on-off VERB(use)
+#      toggle are ported, via a plain `self.state` table field (real,
+#      working Zak table mutation, not invented -- see
+#      Zak.Interpreter.execAssign).
+#    - fireballsObject's connection to `dave`/`animateFireball`/
+#      `daveCooking` -- an NPC plus a procedural fire-animation state
+#      machine, a large, unrelated feature.
+#    - menu's/fireballsObject's real ONCE(...)-gated second line (shown
+#      only the first playthrough in the real game) -- this engine has no
+#      persisted "seen before" tracking, so both lines just always show,
+#      in sequence (via Thread.start/wait_for, the same shape Boot.zak's
+#      own Sheriff dialogue already uses -- two bare `Actor.say_line`
+#      calls with no gap would just have the second instantly overwrite
+#      the first's balloon).
+#
+#  Only `enter`/`exit` are defined on the scene itself -- Room.runEnter/
+#  runExit try a Zak field first, falling back to the room's own Elm
+#  closure (Room.make's own no-ops, for a Scene-built Room) when it's
+#  missing, the exact same Zak-first/Elm-fallback shape Actor.runScript
+#  already uses.
 #
 #  Wired into the live game via Engine.Boot -- this file is fetched for
 #  real (Engine.Assets.fetchText, per Engine.Boot.sourceUrls), not a
@@ -36,6 +71,88 @@ let Diner = define_scene("Diner", {
         return nil
     end,
     exit = function(self):
+        return nil
+    end
+})
+
+# ----------------------------------------------------------------------------
+# Objects -- see this file's own header for exactly what's ported and why.
+
+let hotDog1 = define_actor("hotDog1", {
+    verb_lookat = function(self):
+        Actor.say_line("It's a Kobe beef hot dog.", Delores)
+        return nil
+    end
+})
+
+let hotDog2 = define_actor("hotDog2", {
+    verb_lookat = function(self):
+        Actor.say_line("It's a Swiss pork hot dog.", Delores)
+        return nil
+    end
+})
+
+let hotDog3 = define_actor("hotDog3", {
+    verb_lookat = function(self):
+        Actor.say_line("It's a herb and chicken hot dog.", Delores)
+        return nil
+    end
+})
+
+let hotDog4 = define_actor("hotDog4", {
+    verb_lookat = function(self):
+        Actor.say_line("It's a French mustard and kale veggie dog.", Delores)
+        return nil
+    end
+})
+
+let MainStreetDoor = define_actor("MainStreetDoor", {
+    verb_lookat = function(self):
+        Actor.say_line("It's the door to Main Street.", Delores)
+        return nil
+    end
+})
+
+let radio = define_actor("radio", {
+    state = "off",
+    verb_lookat = function(self):
+        if self.state == "on":
+            Actor.say_line("It's tuned to KSCUM. As it should be!", Delores)
+        else:
+            Actor.say_line("Needs more KSCUM!", Delores)
+        end
+        return nil
+    end,
+    verb_use = function(self):
+        if self.state == "on":
+            self.state = "off"
+            Actor.say_line("You turn the radio off.", Delores)
+        else:
+            self.state = "on"
+            Actor.say_line("You turn the radio on.", Delores)
+        end
+        return nil
+    end
+})
+
+let menu = define_actor("menu", {
+    verb_lookat = function(self):
+        Thread.start(function():
+            Actor.say_line("Fancy stuff! All kinds of gourmet hot dogs.", Delores)
+            Thread.wait_for(1.6)
+            Actor.say_line("Quality sure has gone up since Dave and Sandy won all those awards.", Delores)
+        end)
+        return nil
+    end
+})
+
+let fireballsObject = define_actor("fireballsObject", {
+    verb_lookat = function(self):
+        Thread.start(function():
+            Actor.say_line("That's a lot of fire!", Delores)
+            Thread.wait_for(1.2)
+            Actor.say_line("Looks dangerous! Anything for a story.", Delores)
+        end)
         return nil
     end
 })

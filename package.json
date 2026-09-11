@@ -4,7 +4,8 @@
     "test": "elm-test",
     "zak": "elm-watch hot ZakRunner",
     "animation": "elm-watch hot AnimationStudio",
-    "scene": "elm-watch hot SceneStudio"
+    "scene": "elm-watch hot SceneStudio",
+    "guide": ".venv/bin/mkdocs build -f Guide/mkdocs.yml"
   },
   "devDependencies": {
     "elm-test": "^0.19.2-1",

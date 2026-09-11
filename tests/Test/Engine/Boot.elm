@@ -14,6 +14,43 @@ import Zak.Interpreter as I
 import Zak.Runtime exposing (Value(..))
 
 
+{-| The synthetic sources this test's own assertions need -- deliberately
+NOT the real `Boot.zak`/`Diner.zak` content (now fetched at runtime, per
+`Engine.Boot`'s own doc, rather than compiled in): a unit test for
+`attachBehaviors`'s attach/harvest logic shouldn't depend on the real
+game's actual dialogue, just on there being a `$Hero`/`Sheriff` actor and
+a `Diner` scene shaped the way the assertions below expect.
+-}
+testSources : List String
+testSources =
+    [ """
+    let Hero = define_actor("$Hero", {})
+
+    let Sheriff = define_actor("Sheriff", {
+        verb_talkto = function(self):
+            Thread.start(function():
+                Actor.say_line("Busy day, uh?", Hero)
+                Thread.wait_for(1.4)
+                Actor.say_line("Get lost. We don't like strangers here.", self)
+            end)
+            return nil
+        end
+    })
+    """
+    , """
+    let Diner = define_scene("Diner", {
+        enter = function(self, from_door):
+            Actor.say_line("Something smells delicious.", Hero)
+            return nil
+        end,
+        exit = function(self):
+            return nil
+        end
+    })
+    """
+    ]
+
+
 {-| A fresh world plus a `Zipper Room` containing just a bare "Diner" room
 (no matching Elm-side Zak behavior test needs the room's own other fields).
 -}
@@ -25,7 +62,7 @@ freshWorld actors =
         rooms =
             Zipper.singleton (Room.make "Diner")
     in
-    Boot.attachBehaviors env state actors rooms
+    Boot.attachBehaviors testSources env state actors rooms
 
 
 suite : Test

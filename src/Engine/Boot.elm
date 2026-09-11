@@ -1,12 +1,25 @@
-module Engine.Boot exposing (attachBehaviors, sources)
+module Engine.Boot exposing (attachBehaviors, sourceUrls)
 
-{-| Runs every compiled-in Zak source in `sources` once, at boot, into one
-shared world, then attaches whatever it defined to the matching Elm
-`Actor`/`Room` values -- the last missing piece of "the Zak path":
-`Actor.zakDispatch`/`Verb.zakField`/`Engine.Actor`'s natives, and now
-`Room.runEnter`/`runExit`, have all been live and tested, but nothing ever
-actually populated a real actor's or room's `zakBehavior` in the running
-game until this module.
+{-| Runs every real `.zak` source named in `sourceUrls`, fetched over HTTP
+and handed in by the caller (see `Main.elm`'s `LoadingModel.zakSources`/
+`Engine.Assets.fetchText`) once, at boot, into one shared world, then
+attaches whatever it defined to the matching Elm `Actor`/`Room` values --
+the last missing piece of "the Zak path": `Actor.zakDispatch`/
+`Verb.zakField`/`Engine.Actor`'s natives, and `Room.runEnter`/`runExit`,
+have all been live and tested, but nothing ever actually populated a real
+actor's or room's `zakBehavior` in the running game until this module.
+
+Used to keep a hand-maintained *compiled-in* copy of `Boot.zak`/
+`Diner.zak`'s own content here instead of fetching the real files --
+"a deliberate, temporary duplication... the smallest possible slice that
+proves parse/run/harvest/attach/dispatch actually fires in the live
+game, without also building a fetch pipeline." That pipeline exists now
+(`Engine.Assets`), so this module goes back to being what its own name
+always promised: given real sources, attach real behavior. Fetching them
+is `Main.elm`'s job (same as every other JSON/text asset), not this
+module's -- `attachBehaviors` stays pure and synchronous, only taking one
+new parameter (the already-fetched source texts, in `sourceUrls`'s
+order) instead of reading a module-level constant.
 
 Deliberately a separate module from `Engine.Load` rather than an addition
 to it: `Engine.Load`'s own doc is explicit that it "needs nothing from
@@ -27,51 +40,29 @@ import Zak.Interpreter as Interpreter
 import Zak.Runtime exposing (Env(..), State)
 
 
-{-| `src/Game/Boot.zak` and `src/Game/Diner.zak`'s own functional content
-(their `let`s, not their header commentary -- comments don't change
-interpreter behavior, so they're not duplicated here), run in order into
-the same shared world. Keep each in sync by hand with its real file until
-the real per-file HTTP loader (`design/Engine Implementation.md`'s "Web
-loading strategy") replaces this entirely -- a deliberate, temporary
-duplication, not an oversight: the smallest possible slice that proves
-parse/run/harvest/attach/dispatch actually fires in the live game,
-without also building a fetch pipeline.
+{-| Every real `.zak` file this boots into the shared world, in the fixed
+order later `let`s may reference earlier ones (`Diner.zak`/`AStreet.zak`/
+`MainStreet.zak` each reference `Hero`, defined in `Boot.zak`). `Main.elm`
+fetches each of these (`Engine.Assets.fetchText`) and passes the results,
+in this same order, to `attachBehaviors`.
 -}
-sources : List String
-sources =
-    [ """
-    let Hero = define_actor("$Hero", {})
-
-    let Sheriff = define_actor("Sheriff", {
-        verb_talkto = function(self):
-            Thread.start(function():
-                Actor.say_line("Busy day, uh?", Hero)
-                Thread.wait_for(1.4)
-                Actor.say_line("Get lost. We don't like strangers here.", self)
-            end)
-            return nil
-        end
-    })
-    """
-    , """
-    let Diner = define_scene("Diner", {
-        enter = function(self, from_door):
-            Actor.say_line("Something smells delicious.", Hero)
-            return nil
-        end,
-        exit = function(self):
-            return nil
-        end
-    })
-    """
+sourceUrls : List String
+sourceUrls =
+    [ "./src/Game/Boot.zak"
+    , "./src/Game/Diner.zak"
+    , "./src/Game/AStreet.zak"
+    , "./src/Game/MainStreet.zak"
     ]
 
 
-{-| Runs every source in `sources`, in order, into the given world
-(`env`/`state`, as returned by `Zak.Interpreter.initialWorld` and threaded
-through every `runIncremental` call since), then attaches whatever got
-defined to the matching Elm `Actor` (by id) or `Room` (by id) via
-`Actor.setZakBehavior`/`Room.setZakBehavior`.
+{-| Runs every given source, in order, into the given world (`env`/`state`,
+as returned by `Zak.Interpreter.initialWorld` and threaded through every
+`runIncremental` call since), then attaches whatever got defined to the
+matching Elm `Actor` (by id) or `Room` (by id) via
+`Actor.setZakBehavior`/`Room.setZakBehavior`. `sources` is expected to be
+the real file contents named by `sourceUrls`, already fetched, in that
+same order -- this function itself does no fetching and knows nothing
+about HTTP.
 
 No `return`-ed manifest needed: every top-level `let` any of `sources`
 writes lands in the one heap-backed frame `env` points to (`Env frameId
@@ -88,8 +79,8 @@ actor/room with no matching Zak definition, is left exactly as it was --
 same "structural presence, no hard error" precedent
 `Engine.Load.toWorldChange` already follows for effects.
 -}
-attachBehaviors : Env -> State -> Dict ActorId Actor -> Zipper Room -> Result Interpreter.Error ( Dict ActorId Actor, Zipper Room, State )
-attachBehaviors env state actors rooms =
+attachBehaviors : List String -> Env -> State -> Dict ActorId Actor -> Zipper Room -> Result Interpreter.Error ( Dict ActorId Actor, Zipper Room, State )
+attachBehaviors sources env state actors rooms =
     runAll env state sources
         |> Result.map (\finalState -> attachAll env finalState actors rooms)
 

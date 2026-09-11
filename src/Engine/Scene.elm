@@ -7,6 +7,8 @@ module Engine.Scene exposing
     , Walkbox
     , bind
     , codec
+    , entitiesBehindActors
+    , entitiesInFrontOfActors
     , layersMatching
     , objectsMatching
     , toRoom
@@ -173,7 +175,12 @@ import Html exposing (Html, div, text)
 import Html.Attributes exposing (style)
 import Json.Decode as Decode
 import Json.Encode as Encode
+import Math.Matrix4 as Mat4 exposing (Mat4)
+import Math.Vector2 as V2
 import Room
+import WebGL exposing (Entity, Mesh, Shader)
+import WebGL.Settings.Blend as Blend
+import WebGL.Texture as Texture exposing (Texture)
 import Zak.Runtime exposing (State, Value(..))
 
 
@@ -767,11 +774,22 @@ offset scheme is checked against.
 -}
 zIndexFor : Int -> String
 zIndexFor zOrder =
+    String.fromInt (layerZIndex zOrder)
+
+
+{-| The numeric core of `zIndexFor`, factored out so `entitiesFor` (the
+WebGL renderer) can sort by the exact same total order the CSS renderer
+already gets "for free" via `z-index` -- WebGL has no such thing, so
+draw-order (ascending `layerZIndex`/`objectZIndex`, back-to-front) is
+what stands in for it there.
+-}
+layerZIndex : Int -> Int
+layerZIndex zOrder =
     if zOrder < 0 then
-        String.fromInt (10000 - zOrder)
+        10000 - zOrder
 
     else
-        String.fromInt -zOrder
+        -zOrder
 
 
 {-| Objects negate their own `zOrder` too (lower `zOrder` = closer to
@@ -783,7 +801,15 @@ safely below the foreground layers' huge offset -- see
 -}
 objectZIndexFor : Int -> String
 objectZIndexFor zOrder =
-    String.fromInt (1000 - zOrder)
+    String.fromInt (objectZIndex zOrder)
+
+
+{-| The numeric core of `objectZIndexFor` -- see `layerZIndex`'s own doc
+for why `entitiesFor` needs this as a plain `Int`, not a CSS string.
+-}
+objectZIndex : Int -> Int
+objectZIndex zOrder =
+    1000 - zOrder
 
 
 {-| An object's `zOrder` and its first animation's first frame's
@@ -828,3 +854,311 @@ viewFrame extraAttrs imageUrl geometry =
 px : Float -> String
 px value =
     String.fromFloat value ++ "px"
+
+
+
+-- WEBGL RENDERING (the real renderer -- see design/... plan history for
+-- why the HTML/CSS renderer above exists at all: it was the interim
+-- step proving the geometry/parallax/z-order math was right before
+-- committing to a real GPU renderer, and it stays for now as a fallback/
+-- reference; the plan is to delete it once this is proven correct for
+-- every real room).
+
+
+{-| One vertex: `position` is plain room-space pixels (top-left origin,
+X right, Y down -- the exact same coordinate space `viewFrame`'s CSS
+`left`/`top` math already uses), *before* camera/parallax is applied --
+that happens in `vertexShader`, driven by `Uniforms.cameraOffset`/
+`.parallax`, so the same static mesh works for every frame regardless of
+where the camera currently is. `uv` is normalized (0..1) texture-atlas
+coordinates, precomputed to point at this vertex's own corner of its
+frame's packed rect (see `quad`).
+
+Uses `Math.Vector2.Vec2` (`elm-explorations/linear-algebra`), not this
+module's own `AltMath.Vector2.Vec2` -- WebGL meshes/uniforms require the
+former. `toGL` is the one place these two math packages meet, matching
+the "thin adapter at the boundary, not a wholesale migration" decision
+this project made before starting the WebGL renderer.
+-}
+type alias Vertex =
+    { position : V2.Vec2
+    , uv : V2.Vec2
+    }
+
+
+{-| `projection` is a plain orthographic matrix mapping room-space pixels
+(post camera/parallax) to clip space -- see `Main.elm`'s own projection
+builder for why `top`/`bottom` are swapped (flips Y so "down" stays
+"down" instead of WebGL's own Y-up clip space). `cameraOffset`/
+`parallax` together reproduce `viewParallaxLayer`/`viewObjectPure`'s own
+`-camera.x * layer.parallax` math, just in the vertex shader instead of
+in a CSS `left`. `atlas` is the loaded sprite-sheet texture every
+entity built here samples from.
+-}
+type alias Uniforms =
+    { projection : Mat4
+    , cameraOffset : V2.Vec2
+    , parallax : Float
+    , atlas : Texture
+    }
+
+
+vertexShader : Shader Vertex Uniforms { vUv : V2.Vec2 }
+vertexShader =
+    [glsl|
+
+attribute vec2 position;
+attribute vec2 uv;
+uniform mat4 projection;
+uniform vec2 cameraOffset;
+uniform float parallax;
+varying vec2 vUv;
+
+void main () {
+    vec2 screenPosition = position - cameraOffset * parallax;
+    gl_Position = projection * vec4(screenPosition, 0.0, 1.0);
+    vUv = uv;
+}
+
+|]
+
+
+{-| Plain textured-quad sampling -- no lighting, no tinting (not
+implemented at all yet, same gap the HTML/CSS renderer above has).
+Standard alpha blending (`entityFor`'s own `Blend.add` setting) makes a
+trimmed frame's transparent padding actually transparent instead of
+opaque black/white, the same way a `background-image` PNG's own alpha
+channel already does for the CSS renderer.
+-}
+fragmentShader : Shader {} Uniforms { vUv : V2.Vec2 }
+fragmentShader =
+    [glsl|
+
+precision mediump float;
+uniform sampler2D atlas;
+varying vec2 vUv;
+
+void main () {
+    gl_FragColor = texture2D(atlas, vUv);
+}
+
+|]
+
+
+{-| `AltMath.Vector2.Vec2` -> `Math.Vector2.Vec2` -- the one conversion
+this module's WebGL half needs (`Uniforms.cameraOffset`); every other
+type stays `AltMath` all the way through, matching this project's
+"engine-wide math type stays as-is, convert only at the WebGL boundary"
+decision.
+-}
+toGL : Vec2 -> V2.Vec2
+toGL v =
+    V2.vec2 v.x v.y
+
+
+{-| The WebGL equivalent of `viewBehindActors` -- same partitioning
+(`zOrder >= 0`), same camera-alignment contract, but returning
+`WebGL.Entity`s (for `WebGL.toHtml`/`toHtmlWith`) instead of `Html msg`.
+`projection` is the caller's own orthographic matrix (see `Uniforms`'
+doc) -- built once per frame in `Main.elm`, not here, since it depends on
+the canvas' own logical size, nothing this module knows about.
+-}
+entitiesBehindActors : Mat4 -> Vec2 -> Texture -> SpriteSheet -> Scene -> List Entity
+entitiesBehindActors projection camera atlas sheet scene =
+    entitiesFor projection camera atlas sheet scene (\zOrder -> zOrder >= 0)
+
+
+{-| The WebGL equivalent of `viewInFrontOfActors` (`zOrder < 0`) -- see
+`entitiesBehindActors`' own doc for everything else.
+-}
+entitiesInFrontOfActors : Mat4 -> Vec2 -> Texture -> SpriteSheet -> Scene -> List Entity
+entitiesInFrontOfActors projection camera atlas sheet scene =
+    entitiesFor projection camera atlas sheet scene (\zOrder -> zOrder < 0)
+
+
+{-| One entity per layer (its own tiles batched into one mesh, since a
+layer's tiles never need to individually interleave in z-order with
+anything else) plus one entity per renderable object (kept separate,
+*not* batched into one big objects mesh, specifically so each object's
+own `zOrder` still determines its individual place in the draw-order
+sequence relative to every layer -- batching them would silently break
+z-ordering for any object whose `zOrder` falls between two layers, even
+though nothing in today's real scenes happens to exercise that case).
+Draw order alone determines what's on top (`entityFor` disables depth
+testing) -- matching the CSS renderer's own `z-index`-is-just-a-sort-key
+semantics exactly, just expressed as list order instead of a CSS
+property.
+
+Deliberately not optimized yet: every mesh here is rebuilt from scratch
+on every call (i.e. every `view`), which the `elm-explorations/webgl`
+package's own docs advise against for genuinely static geometry like
+this. Correctness first, matching this project's own established
+"prove it works, then batch/optimize only if profiling calls for it"
+precedent (see the original WebGL-migration plan's own object-count
+reasoning) -- revisit if this is ever measured to matter.
+-}
+entitiesFor : Mat4 -> Vec2 -> Texture -> SpriteSheet -> Scene -> (Int -> Bool) -> List Entity
+entitiesFor projection camera atlas sheet scene keep =
+    List.concat
+        [ layersMatching keep scene
+            |> List.map (\layer -> ( layerZIndex layer.zOrder, layerEntity projection camera atlas sheet layer ))
+        , objectsMatching keep scene
+            |> List.filterMap (objectEntity projection camera atlas sheet scene.roomSize.y)
+        ]
+        -- Sorted by the exact same numeric key the CSS renderer's own
+        -- `z-index` already encodes (`layerZIndex`/`objectZIndex`), NOT
+        -- by JSON array order or raw `zOrder` -- WebGL draw order is
+        -- literally what determines paint order here (no `z-index`
+        -- equivalent exists), and neither "layers array then objects
+        -- array" nor "sort layers by their own raw `zOrder`" produces
+        -- that order correctly. Concretely: Diner's `sky` (zOrder 2) and
+        -- `hills` (zOrder 1) both land in `entitiesBehindActors`'
+        -- `zOrder >= 0` set alongside `background` (zOrder 0) --
+        -- `layerZIndex` maps those to -2/-1/0 respectively, so `sky`
+        -- (furthest back) must draw *first* and `background` *last* --
+        -- the reverse of sorting by raw `zOrder` ascending, which would
+        -- draw `background` first and `sky` last, painting the sky
+        -- gradient over the whole room. Confirmed live: that exact bug
+        -- was what made the floor render as a smeared gradient before
+        -- this sort existed.
+        |> List.sortBy Tuple.first
+        |> List.map Tuple.second
+
+
+layerEntity : Mat4 -> Vec2 -> Texture -> SpriteSheet -> LayerEntry -> Entity
+layerEntity projection camera atlas sheet layer =
+    entityFor projection camera layer.parallax atlas (tilesMesh atlas sheet layer.name)
+
+
+{-| Same left-to-right tiling as `viewTiles` (tile _N_ starts at the sum
+of every earlier tile's own `sourceSize.x`), producing one combined mesh
+instead of one `Html` node per tile -- a name that doesn't resolve to a
+real frame is skipped, same as `viewTiles`.
+-}
+tilesMesh : Texture -> SpriteSheet -> List String -> Mesh Vertex
+tilesMesh atlas sheet names =
+    let
+        ( atlasWidth, atlasHeight ) =
+            atlasSize atlas
+
+        step : String -> ( Float, List ( Vertex, Vertex, Vertex ) ) -> ( Float, List ( Vertex, Vertex, Vertex ) )
+        step name ( tileX, triangles ) =
+            case SpriteSheet.frame name sheet of
+                Nothing ->
+                    ( tileX, triangles )
+
+                Just geometry ->
+                    ( tileX + geometry.sourceSize.x
+                    , triangles ++ quad atlasWidth atlasHeight tileX 0 geometry
+                    )
+    in
+    List.foldl step ( 0, [] ) names |> Tuple.second |> WebGL.triangles
+
+
+{-| One object, if it has anything to show (`renderableFrame`'s own
+gating -- `Trigger`/`Spot`, an object with no `animations`, or a frame
+name the sheet doesn't have all resolve to `Nothing` here too). Anchors
+the same way `viewObjectPure` does: `position` is the sprite's own
+*center*, `objectPositionY` flips the floor-up Y convention to top-down.
+Returns the object's own `objectZIndex` alongside its `Entity` -- see
+`entitiesFor`'s own doc for why every object needs to carry its
+individual sort key rather than just relying on array order.
+-}
+objectEntity : Mat4 -> Vec2 -> Texture -> SpriteSheet -> Float -> ObjectEntry -> Maybe ( Int, Entity )
+objectEntity projection camera atlas sheet roomHeight object =
+    renderableFrame sheet object
+        |> Maybe.map
+            (\( zOrder, geometry ) ->
+                let
+                    ( atlasWidth, atlasHeight ) =
+                        atlasSize atlas
+
+                    originX =
+                        object.position.x - geometry.sourceSize.x / 2
+
+                    originY =
+                        objectPositionY roomHeight object - geometry.sourceSize.y / 2
+
+                    mesh =
+                        WebGL.triangles (quad atlasWidth atlasHeight originX originY geometry)
+                in
+                -- Objects don't carry their own `parallax` (same implicit
+                -- `parallax = 1` `viewObjectPure`'s own doc already notes).
+                ( objectZIndex zOrder, entityFor projection camera 1 atlas mesh )
+            )
+
+
+entityFor : Mat4 -> Vec2 -> Float -> Texture -> Mesh Vertex -> Entity
+entityFor projection camera parallax atlas mesh =
+    WebGL.entityWith
+        [ Blend.add Blend.srcAlpha Blend.oneMinusSrcAlpha ]
+        vertexShader
+        fragmentShader
+        mesh
+        { projection = projection
+        , cameraOffset = toGL camera
+        , parallax = parallax
+        , atlas = atlas
+        }
+
+
+atlasSize : Texture -> ( Float, Float )
+atlasSize atlas =
+    let
+        ( width, height ) =
+            Texture.size atlas
+    in
+    ( toFloat width, toFloat height )
+
+
+{-| Builds both triangles of one frame's quad, in room-space pixels, with
+UV coordinates pointing at that frame's own packed rect in the atlas.
+`origin` is the quad's own top-left corner *before* the frame's own
+`offset` (its trim position within its `sourceSize` canvas) -- callers
+pass a tile's running X position (`tilesMesh`) or an object's computed
+top-left (`objectEntity`), matching `viewFrame`'s own `left`/`top` (a
+frame is drawn at `offset` inside whatever local origin its caller
+already placed it at).
+
+UV math: an atlas pixel `(px, py)` (top-left origin, Y-down, exactly
+what `frame.x`/`.y` already are) becomes `(px / atlasWidth, 1 - py /
+atlasHeight)` -- the `1 -` is not a bug, it's `Engine.Assets.fetchTexture`'s
+own `flipY = True` talking: the loaded texture's row 0 (`v = 0`) is the
+*bottom* of the original image, so a pixel measured from the *top* needs
+its V coordinate inverted to land on the right texel.
+
+Triangle winding isn't controlled for (no backface culling is enabled
+anywhere in this module), so it doesn't matter which diagonal splits the
+quad or which order each triangle's three corners come in.
+-}
+quad : Float -> Float -> Float -> Float -> FrameGeometry -> List ( Vertex, Vertex, Vertex )
+quad atlasWidth atlasHeight originX originY geometry =
+    let
+        left =
+            originX + geometry.offset.x
+
+        top =
+            originY + geometry.offset.y
+
+        right =
+            left + geometry.frame.width
+
+        bottom =
+            top + geometry.frame.height
+
+        uvAt atlasX atlasY =
+            V2.vec2 (atlasX / atlasWidth) (1 - atlasY / atlasHeight)
+
+        topLeft =
+            { position = V2.vec2 left top, uv = uvAt geometry.frame.x geometry.frame.y }
+
+        topRight =
+            { position = V2.vec2 right top, uv = uvAt (geometry.frame.x + geometry.frame.width) geometry.frame.y }
+
+        bottomLeft =
+            { position = V2.vec2 left bottom, uv = uvAt geometry.frame.x (geometry.frame.y + geometry.frame.height) }
+
+        bottomRight =
+            { position = V2.vec2 right bottom, uv = uvAt (geometry.frame.x + geometry.frame.width) (geometry.frame.y + geometry.frame.height) }
+    in
+    [ ( topLeft, topRight, bottomRight ), ( topLeft, bottomRight, bottomLeft ) ]

@@ -19,7 +19,7 @@
       "tags": [],
       "links": {},
       "stats": {},
-      "hitBox": {
+      "hotspot": {
         "position": {
           "x": 2,
           "y": 0
@@ -58,7 +58,7 @@
       ],
       "links": {},
       "stats": {},
-      "hitBox": {
+      "hotspot": {
         "position": {
           "x": 0,
           "y": 0
@@ -98,7 +98,7 @@
         "exitTo": "Door2"
       },
       "stats": {},
-      "hitBox": {
+      "hotspot": {
         "position": {
           "x": 0,
           "y": 0
@@ -137,7 +137,7 @@
         "exitTo": "Door"
       },
       "stats": {},
-      "hitBox": {
+      "hotspot": {
         "position": {
           "x": 0,
           "y": 0
@@ -174,7 +174,7 @@
       "tags": [],
       "links": {},
       "stats": {},
-      "hitBox": {
+      "hotspot": {
         "position": {
           "x": -3,
           "y": -3
@@ -213,7 +213,7 @@
       ],
       "links": {},
       "stats": {},
-      "hitBox": {
+      "hotspot": {
         "position": {
           "x": 0,
           "y": 0
@@ -250,7 +250,7 @@
       "tags": [],
       "links": {},
       "stats": {},
-      "hitBox": {
+      "hotspot": {
         "position": {
           "x": 0,
           "y": 0
@@ -287,7 +287,7 @@
       "tags": [],
       "links": {},
       "stats": {},
-      "hitBox": {
+      "hotspot": {
         "position": {
           "x": 0,
           "y": 0

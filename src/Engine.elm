@@ -64,7 +64,7 @@ type alias Actor =
     , pivot : Vec2
     , allowsScaling : Bool
     , direction : Direction
-    , hitBox : Rect
+    , hotspot : Rect
     , usePosition : Vec2
     , useDirection : Direction
     , visible : Bool

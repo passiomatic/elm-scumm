@@ -1,15 +1,14 @@
 module Engine.Scene exposing
-    ( BoundObject
-    , LayerEntry
+    ( LayerEntry
     , ObjectEntry
     , ObjectKind(..)
     , Scene
     , Walkbox
-    , bind
     , codec
     , entitiesWithZOrder
     , frameEntity
     , layersMatching
+    , objectPositionY
     , objectsMatching
     , toRoom
     , viewBehindActors
@@ -124,7 +123,7 @@ over:**
     transform is fully invertible either way. `Bank.json` was changed to
     the `{"position": ..., "width": ..., "height": ...}` shape directly
     (computed via that same formula, via script, not by hand) so
-    `hotspot` reuses `Geometry.rectCodec` — the exact codec `Actor.hitBox`
+    `hotspot` reuses `Geometry.rectCodec` — the exact codec `Actor.hotspot`
     already uses — rather than a second, bespoke `Bounds` type that used
     to exist here just for this. `position` stays exactly as local-space/
     object-relative as the old `min` corner already was — DeloresDev's
@@ -153,13 +152,13 @@ in sync by renaming the _Elm_ side, not just decoding under a different
 name — every other field above already had a matching camelCase JSON key
 to decode from directly.
 
-**`BoundObject`/`bind`, at the bottom of this module, merge this
-`Scene`'s geometry with a `define_scene`-returned table's own Zak
-fields** — kept here rather than in a separate `Engine.Scene.Assembly`
-module: it's scene-specific merge logic with nowhere else obvious to live,
-and this codebase already prefers fewer modules over one-function ones
-(see `Engine.Load`, which stays generic on purpose since it's shared by
-both actors and scenes).
+**`objects[]` no longer merges with a `define_scene` table's own fields
+here.** That design (`BoundObject`/`bind`) was replaced by
+`Engine.Actor.objectActors`, which builds a real `Actor` per object
+instead of a separate bridge type — `Engine.Boot.attachAll`'s existing,
+already-generic by-id matching then attaches any `define_actor` a `.zak`
+file defines for one, the same mechanism every other actor already goes
+through, rather than a scene-specific merge step of its own.
 
 -}
 
@@ -167,12 +166,10 @@ import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
 import Color exposing (Color)
-import Dict exposing (Dict)
 import Engine.Animation as Animation exposing (Animation)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Helpers
 import Engine exposing (Room, Scale)
-import Engine.Load as Load
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Geometry exposing (Rect)
 import Html exposing (Html, div, text)
@@ -185,7 +182,6 @@ import Room
 import WebGL exposing (Entity, Mesh, Shader)
 import WebGL.Settings.Blend as Blend
 import WebGL.Texture as Texture exposing (Texture)
-import Zak.Runtime exposing (State, Value(..))
 
 
 type alias Scene =
@@ -469,76 +465,6 @@ objectKindCodec =
         , ( "Trigger", Trigger )
         , ( "Spot", Spot )
         ]
-
-
-{-| One of a `define_scene`-returned table's own top-level object-shaped
-fields, matched against this `Scene`'s decoded `objects` geometry by name
-— see `bind`, below, for what "matched" means. Named for what it _is_:
-an object bound to Zak's side, via its own live `behavior : Value`.
-Deliberately **not** a real `Engine.Actor`: turning this into
-one needs a sprite/atlas loading pipeline (doesn't exist yet) and
-`pendingChanges` (still only designed, not implemented) to call a Zak
-verb from an Elm `Script` closure — see `design/Engine Implementation.md`'s
-open points. `behavior` stays the raw Zak `Value`; read specific fields
-from it later via `Engine.Load.readField`/`fields`, once verb-calling
-exists.
--}
-type alias BoundObject =
-    { name : String
-    , geometry : Maybe ObjectEntry
-    , behavior : Value
-    }
-
-
-{-| Merges this `Scene`'s decoded geometry (`objects`) with a
-`define_scene`-returned table's own top-level fields, keyed by name.
-Mirrors the real ScummVM `engines/twp` engine's own post-load object
-promotion (`onGetPairs` — see `design/Engine Implementation.md`'s
-"Cross-checking against a real, related engine" section) rather than
-requiring a separate `define_object` call: every top-level field on
-`sceneValue` that is itself a nested table (a `VTable` — plain
-scalar/function fields like `music_pool`/`enter` are scene-level
-behavior, not objects, and are left alone here) becomes one
-`BoundObject`:
-
-  - a field whose name matches one of this `Scene`'s own `objects` gets
-    that entry's geometry attached (`geometry = Just ...`);
-  - one that doesn't match still gets an entry, with `geometry = Nothing`
-    — matching `onGetPairs`'s own permissiveness (TWP creates an object
-    with no wimpy backing as long as it has a name, `twp.cpp:1436-1444`),
-    chosen deliberately over silently dropping a Zak-only object a script
-    author wrote on purpose.
-
-**Not modeled: `onGetPairs`'s `icon`-field → inventory-item promotion.**
-That's confirmed only in `engines/twp` (`twp.cpp:1412`), a sibling engine
-with its own different verb UI (see this session's own "verify, don't
-assume" rule) — no equivalent has been found in DeloresDev's own docs, so
-it isn't assumed to carry over. Revisit if/when real DeloresDev evidence
-of an icon-driven inventory classification turns up.
-
--}
-bind : Scene -> State -> Value -> Dict String BoundObject
-bind scene state sceneValue =
-    Load.fields state sceneValue
-        |> Dict.toList
-        |> List.filterMap (bindObject scene)
-        |> Dict.fromList
-
-
-bindObject : Scene -> ( String, Value ) -> Maybe ( String, BoundObject )
-bindObject scene ( name, value ) =
-    case value of
-        VTable _ ->
-            Just
-                ( name
-                , { name = name
-                  , geometry = scene.objects |> List.filter (\o -> o.name == name) |> List.head
-                  , behavior = value
-                  }
-                )
-
-        _ ->
-            Nothing
 
 
 {-| Builds a real, playable `Engine.Room` from a `Scene`'s geometry --

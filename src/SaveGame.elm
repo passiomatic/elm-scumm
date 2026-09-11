@@ -43,7 +43,7 @@ type alias ActorState =
     , pivot : Vec2
     , allowsScaling : Bool
     , direction : Direction
-    , hitBox : Rect
+    , hotspot : Rect
     , usePosition : Vec2
     , useDirection : Direction
     , visible : Bool
@@ -62,7 +62,7 @@ fromActor id actor =
     , pivot = actor.pivot
     , allowsScaling = actor.allowsScaling
     , direction = actor.direction
-    , hitBox = actor.hitBox
+    , hotspot = actor.hotspot
     , usePosition = actor.usePosition
     , useDirection = actor.useDirection
     , visible = actor.visible
@@ -96,7 +96,7 @@ applyState state actor =
         , pivot = state.pivot
         , allowsScaling = state.allowsScaling
         , direction = state.direction
-        , hitBox = state.hitBox
+        , hotspot = state.hotspot
         , usePosition = state.usePosition
         , useDirection = state.useDirection
         , visible = state.visible
@@ -168,7 +168,7 @@ actorCodec =
         |> Codec.field "pivot" .pivot Vector2.codec
         |> Codec.field "allowsScaling" .allowsScaling Codec.bool
         |> Codec.field "direction" .direction Direction.codec
-        |> Codec.field "hitBox" .hitBox Geometry.rectCodec
+        |> Codec.field "hotspot" .hotspot Geometry.rectCodec
         |> Codec.field "usePosition" .usePosition Vector2.codec
         |> Codec.field "useDirection" .useDirection Direction.codec
         |> Codec.field "visible" .visible Codec.bool

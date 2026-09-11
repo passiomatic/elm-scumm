@@ -1,5 +1,5 @@
 module Engine.Actor exposing
-    ( absHitBox
+    ( absHotspot
     , absPivot
     , absUsePosition
     , dimensions
@@ -14,6 +14,8 @@ module Engine.Actor exposing
     , isWalking
     , make
     , natives
+    , objectActor
+    , objectActors
     , placeIntoRoom
     , removeFromRoom
     , render
@@ -24,7 +26,7 @@ module Engine.Actor exposing
     , setBalloon
     , setCloseScript
     , setDirection
-    , setHitBox
+    , setHotspot
     , setInteractive
     , setLookAtScript
     , setName
@@ -75,7 +77,9 @@ import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorId, Motor(..), RoomId, Script(..), ScriptContext, Verb(..), WorldChange(..))
+import Engine.Direction
 import Engine.Load as Load
+import Engine.Scene as Scene exposing (ObjectEntry, Scene)
 import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A
@@ -134,9 +138,9 @@ setDirection direction actor =
     { actor | direction = direction }
 
 
-setHitBox : Rect -> Actor -> Actor
-setHitBox rect actor =
-    { actor | hitBox = rect }
+setHotspot : Rect -> Actor -> Actor
+setHotspot rect actor =
+    { actor | hotspot = rect }
 
 
 setRoom : RoomId -> Actor -> Actor
@@ -253,11 +257,99 @@ placeIntoRoom position direction roomId actor =
         |> setPosition (Vector2.sub position actor.pivot)
 
 
-absHitBox : Actor -> Rect
-absHitBox actor =
+{-| One real `Actor` per `scene.objects[]` entry, keyed by id -- closes
+the gap where Diner's 49 scene objects (hot dogs, cash register, doors,
+walk-to spots, ...) were rendered by `Engine.Scene`'s own WebGL pipeline
+but didn't exist as `Actor`s at all: not clickable (`findAt` only ever
+sees `model.actors`), not walkable-to, not Zak-scriptable. Once these are
+merged into `model.actors` *before* `Engine.Boot.attachBehaviors` runs,
+that already-generic by-id attachment picks up a matching
+`define_actor("hotDog1", {...})` automatically -- no changes needed
+there. Replaces the old, never-wired-in `Engine.Scene.BoundObject`/`bind`
+design with a real `Actor` directly, rather than a separate bridge type.
+-}
+objectActors : RoomId -> Scene -> Dict ActorId Actor
+objectActors roomId scene =
+    scene.objects
+        |> List.map (objectActor roomId scene.size.y)
+        |> List.map (\actor -> ( actor.id, actor ))
+        |> Dict.fromList
+
+
+{-| Visually, this actor is inert: it stays `visible = False` since the
+object it represents is already drawn by `Engine.Scene`'s own WebGL
+rendering (driven by `ObjectEntry`'s own geometry/animations, not
+`Actor.atlas`/`sprites` at all -- the same split Delores's own real
+costume already established). `pivot`/`allowsScaling`/`zOrder`/`atlas`/
+`sprites`/`direction`/`textColor`/`motors` are left at `make`'s own
+defaults on purpose -- confirmed dead reads for any actor that never
+goes through the Canvas `renderActors` path (`visible = False` skips it
+entirely).
+
+Only fields that matter to the *logic* layer are actually mapped:
+`position`, `hotspot`/`interactive` (from `object.hotspot`, `Nothing` for
+`Prop`/`Spot` kinds -- gates `findAt`'s click hit-test for the first
+time with real, authored geometry instead of an always-empty rect), and
+`usePosition`/`useDirection` (from `object.usePosition`/`.useDirection`,
+for `runScript`'s own walk-up-to-use approach). Never branches on
+`object.kind` itself -- every mapped field already comes from data
+presence, matching how `Engine.Scene`'s own rendering logic never reads
+`kind` either.
+
+`roomHeight` (the scene's own `size.y`) is needed for exactly one thing:
+`object.position.y` is authored "height above the floor," not plain
+top-down room-space Y the way `Actor.position` is everywhere else
+(matching Delores's own `Actor.position`, camera/WebGL space) --
+`Scene.objectPositionY` is the same floor-up-to-top-down flip
+`Engine.Scene`'s own object rendering already applies before anchoring a
+frame. `hotspot`/`usePosition` need no such flip themselves -- both are
+plain offsets *relative to* this now-correctly-flipped position, the
+same way `absHotspot`/`absUsePosition` already just add them directly.
+-}
+objectActor : RoomId -> Float -> ObjectEntry -> Actor
+objectActor roomId roomHeight object =
+    make object.name object.name
+        |> setPosition (Vector2.vec2 object.position.x (Scene.objectPositionY roomHeight object))
+        |> setRoom roomId
+        |> setVisible False
+        |> setInteractive (object.hotspot /= Nothing)
+        |> setHotspot (Maybe.withDefault Geometry.rectZero object.hotspot)
+        |> setUsePosition (Maybe.withDefault Vector2.zero object.usePosition)
+        |> setUseDirection (object.useDirection |> Maybe.map toOldDirection |> Maybe.withDefault East)
+
+
+{-| `ObjectEntry.useDirection` is authored in DeloresDev's own
+`Front/Right/Back/Left` vocabulary (`Engine.Direction`) -- `Actor`
+itself still carries the *old* `North/East/South/West` vocabulary
+(`Direction`, this module's own `direction`/`useDirection` fields),
+deliberately not migrated (a real, separate, deferred piece of work --
+see this codebase's own plan history). This is the narrow, one-off
+conversion needed at the point of construction here, not a reopening of
+that migration -- the exact inverse of `Main.elm`'s own `poseSuffix`,
+which maps the old vocabulary onto DeloresDev's for picking her
+animation pose.
+-}
+toOldDirection : Engine.Direction.Direction -> Direction
+toOldDirection direction =
+    case direction of
+        Engine.Direction.Front ->
+            South
+
+        Engine.Direction.Back ->
+            North
+
+        Engine.Direction.Right ->
+            East
+
+        Engine.Direction.Left ->
+            West
+
+
+absHotspot : Actor -> Rect
+absHotspot actor =
     let
         rect =
-            actor.hitBox
+            actor.hotspot
     in
     { rect | position = vec2 (actor.position.x + rect.position.x) (actor.position.y + rect.position.y) }
 
@@ -289,7 +381,7 @@ make id name =
     , pivot = Vector2.zero
     , allowsScaling = False
     , direction = East
-    , hitBox = Geometry.rectZero
+    , hotspot = Geometry.rectZero
     , usePosition = Vector2.zero
     , useDirection = East
     , visible = True
@@ -548,7 +640,7 @@ render time scaleFactor actor =
             in
             -- Display a fallback purple block when missing texture
             Canvas.group []
-                [ Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect position actor.hitBox.width actor.hitBox.height ]
+                [ Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect position actor.hotspot.width actor.hotspot.height ]
                 , renderLabel actor.id position
                 ]
 
@@ -583,7 +675,7 @@ renderBalloon sceneScaling actor translation =
 
                 position =
                     -- Put balloon a bit higher than actor
-                    Vector2.add actor.position (vec2 (actor.hitBox.width / 2) -8)
+                    Vector2.add actor.position (vec2 (actor.hotspot.width / 2) -8)
 
                 p =
                     Vector2.sub position translation
@@ -610,7 +702,7 @@ findAt : Vec2 -> List Actor -> List Actor
 findAt point actors =
     List.foldl
         (\actor found ->
-            if actor.interactive && Geometry.isPointInside point (absHitBox actor) then
+            if actor.interactive && Geometry.isPointInside point (absHotspot actor) then
                 actor :: found
 
             else

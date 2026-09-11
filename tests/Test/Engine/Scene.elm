@@ -3,11 +3,9 @@ module Test.Engine.Scene exposing (suite)
 import AltMath.Vector2 exposing (Vec2)
 import Codec
 import Color
-import Dict
 import Engine.Animation exposing (Animation)
 import Engine.Direction exposing (Direction(..))
 import Engine.Helpers
-import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene, Walkbox)
 import Geometry exposing (Rect)
 import Graph
@@ -15,33 +13,12 @@ import Expect
 import Json.Decode
 import Test exposing (Test, describe, test)
 import Test.Engine.BankFixture as BankFixture
-import Zak.Interpreter as I
-import Zak.Runtime exposing (State, Value)
 
 
 decode : String -> Result String Scene
 decode input =
     Codec.decodeString Scene.codec input
         |> Result.mapError Json.Decode.errorToString
-
-
-{-| Runs `source` against a fresh world seeded with `Engine.Natives.natives`
-— the same helper `Test.Engine.Load` uses, needed here too since
-`Scene.bind` reads a `define_scene`-returned `( Value, State )` pair,
-not a decoded JSON string.
--}
-runWorld : String -> ( Value, State )
-runWorld source =
-    let
-        ( env, state1 ) =
-            I.initialWorld Natives.natives
-    in
-    case I.runIncremental env state1 source of
-        Ok result ->
-            result
-
-        Err err ->
-            Debug.todo ("test script failed to run: " ++ Debug.toString err)
 
 
 {-| A minimal `Scene` with only `objects` set to something interesting —
@@ -286,53 +263,6 @@ suite =
                     decode BankFixture.json
                         |> Result.map (.walkboxes >> List.length)
                         |> Expect.equal (Ok 3)
-            ]
-        , describe "bind" <|
-            let
-                wallClockGeometry =
-                    ObjectEntry "wallClock" Default (Vec2 218 149) (Just (Vec2 -4 -79)) (Just (Rect (Vec2 -14 -12) 27 25)) (Just Back) (Just 142) []
-
-                bankTellerGeometry =
-                    ObjectEntry "bankTeller" Default (Vec2 100 100) Nothing Nothing Nothing Nothing []
-
-                scene =
-                    sceneStub [ wallClockGeometry, bankTellerGeometry ]
-
-                ( sceneValue, state ) =
-                    runWorld
-                        """
-                        return define_scene("Bank", {
-                            music_pool = "bank_music",
-                            wallClock = { verb_lookat = function(self): return 1 end },
-                            ghostProp = { foo = 1 }
-                        })
-                        """
-
-                bound =
-                    Scene.bind scene state sceneValue
-            in
-            [ test "a Zak-declared field matching a wimpy object by name gets its real geometry attached" <|
-                \_ ->
-                    Dict.get "wallClock" bound
-                        |> Maybe.map .geometry
-                        |> Expect.equal (Just (Just wallClockGeometry))
-            , test "a wimpy-only object never declared in the script produces no entry at all" <|
-                \_ ->
-                    Dict.get "bankTeller" bound
-                        |> Expect.equal Nothing
-            , test "a Zak-declared field with no wimpy match still produces an entry, with no geometry -- not silently dropped" <|
-                \_ ->
-                    Dict.get "ghostProp" bound
-                        |> Maybe.map .geometry
-                        |> Expect.equal (Just Nothing)
-            , test "a plain scalar/function field is scene-level behavior, not an object -- left alone" <|
-                \_ ->
-                    Dict.get "music_pool" bound
-                        |> Expect.equal Nothing
-            , test "the id field define_scene stamps on every table isn't treated as an object either" <|
-                \_ ->
-                    Dict.get "id" bound
-                        |> Expect.equal Nothing
             ]
         , describe "toRoom" <|
             [ test "id/width/height come straight from name/size" <|

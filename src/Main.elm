@@ -884,7 +884,7 @@ tryStartPlaying loading =
             let
                 modelAfterRestore =
                     initPlaying loading.windowWidth dinerScene dinerSpriteSheet
-                        |> SaveGame.restore World.actors saveGame
+                        |> SaveGame.restore (Dict.union World.actors (Actor.objectActors dinerScene.name dinerScene)) saveGame
 
                 newModel =
                     case Boot.attachBehaviors zakSources modelAfterRestore.zakEnv modelAfterRestore.zakState modelAfterRestore.actors modelAfterRestore.rooms of

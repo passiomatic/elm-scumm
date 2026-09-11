@@ -494,14 +494,63 @@ deloresCostumeName =
     "DeloresAnimation"
 
 
-{-| The one animation Delores renders this step -- hardcoded, not chosen
-by any real per-actor "current animation" concept (that's separate,
-later work -- see this codebase's own plan history). `"stand_front"` is
-a real name in `Animation/DeloresAnimation.json`.
+{-| Maps this codebase's *placeholder-rendering* `Direction`
+(`North/East/South/West`, `src/Direction.elm` -- what `Actor.direction`
+is typed as today, set by `Actor.walkTo` via `Vector2.toDirection`) onto
+DeloresDev's own real animation-name suffix and whether it needs
+mirroring. `South` (moving toward camera)/`North` (away) line up with
+DeloresDev's `Front`/`Back`; `East` is `Right`. **`West`/"Left" has no
+real art at all** -- checked directly against every one of the 98 real
+entries in `Animation/DeloresAnimation.json`: exactly three directional
+suffixes exist per verb (`_front`/`_back`/`_right`), never `_left` --
+so `West` reuses the real `_right` frame with `flip = True`
+(`Scene.frameEntity`'s own `flip` parameter mirrors it in place).
+
+Deliberately still the *old* `Direction` vocabulary, not
+`Engine.Direction` (`Front/Right/Back/Left`, the more descriptive,
+DeloresDev-native module `Engine.Scene.ObjectEntry.useDirection` already
+uses) -- migrating `Actor.direction` itself to that vocabulary is real,
+worthwhile follow-up work (investigated concretely, not just assumed
+away: it would also touch `Sprite.elm`'s mirroring/frame-indexing,
+`Artwork/Hero.elm`'s hardcoded sprite-`Zipper` keys, and `SaveGame.elm`'s
+codec, and affects every actor sharing `Hero.heroSprites`, not just
+Delores) -- deliberately deferred rather than done piecemeal here.
 -}
-deloresAnimationName : String
-deloresAnimationName =
-    "stand_front"
+poseSuffix : Direction -> ( String, Bool )
+poseSuffix direction =
+    case direction of
+        South ->
+            ( "front", False )
+
+        North ->
+            ( "back", False )
+
+        East ->
+            ( "right", False )
+
+        West ->
+            ( "right", True )
+
+
+{-| Delores's current animation name -- a real function of her own live
+`Actor` state now (`.direction`/`Actor.isWalking`), not a hardcoded
+constant -- still not a name any script/native can request
+(`playAnimation`-equivalent, separate later work).
+-}
+deloresAnimationName : Actor -> String
+deloresAnimationName actor =
+    let
+        ( suffix, _ ) =
+            poseSuffix actor.direction
+
+        prefix =
+            if Actor.isWalking actor then
+                "walk"
+
+            else
+                "stand"
+    in
+    prefix ++ "_" ++ suffix
 
 
 {-| The one rig layer this step draws -- every other real layer
@@ -538,19 +587,19 @@ deloresZOrder =
     5000
 
 
-{-| Delores's current frame -- finds `deloresAnimationName`'s own
-`deloresBodyLayerName` layer, picks the frame the wall clock currently
-lands on (same `Time.posixToMillis time // frameDuration` modulo scheme
-`Sprite.elm`'s own `render` already uses for every other actor), and
-resolves it against the loaded sheet. `Nothing` if the animation/layer
-don't exist, the layer has no frames, or the resolved frame name isn't
-in `sheet` -- any of which just means Delores doesn't render this frame,
-not a crash.
+{-| Delores's current frame -- finds `animationName`'s (`deloresAnimationName`'s
+own result, threaded in by the caller) `deloresBodyLayerName` layer,
+picks the frame the wall clock currently lands on (same
+`Time.posixToMillis time // frameDuration` modulo scheme `Sprite.elm`'s
+own `render` already uses for every other actor), and resolves it
+against the loaded sheet. `Nothing` if the animation/layer don't exist,
+the layer has no frames, or the resolved frame name isn't in `sheet` --
+any of which just means Delores doesn't render this frame, not a crash.
 -}
-deloresPoseFrame : Posix -> SpriteSheet -> List Animation -> Maybe SpriteSheet.FrameGeometry
-deloresPoseFrame time sheet animations =
+deloresPoseFrame : Posix -> SpriteSheet -> String -> List Animation -> Maybe SpriteSheet.FrameGeometry
+deloresPoseFrame time sheet animationName animations =
     animations
-        |> List.filter (\animation -> animation.name == deloresAnimationName)
+        |> List.filter (\animation -> animation.name == animationName)
         |> List.head
         |> Maybe.andThen (\animation -> animation.layers |> List.filter (\layer -> layer.name == deloresBodyLayerName) |> List.head)
         |> Maybe.andThen
@@ -1406,10 +1455,14 @@ deloresEntity : Mat4 -> Vec2 -> PlayingModel -> Maybe ( Int, WebGL.Entity )
 deloresEntity projectionMatrix camera model =
     case ( loadedCostumeAssets deloresCostumeName model, Actor.get Actor.heroId model.actors ) of
         ( Just costumeAssets, Just actor ) ->
-            deloresPoseFrame model.lastFrameTime costumeAssets.spriteSheet costumeAssets.animations
+            let
+                ( _, flip ) =
+                    poseSuffix actor.direction
+            in
+            deloresPoseFrame model.lastFrameTime costumeAssets.spriteSheet (deloresAnimationName actor) costumeAssets.animations
                 |> Maybe.map
                     (\geometry ->
-                        ( deloresZOrder, Scene.frameEntity projectionMatrix camera costumeAssets.texture actor.position geometry )
+                        ( deloresZOrder, Scene.frameEntity projectionMatrix camera costumeAssets.texture actor.position flip geometry )
                     )
 
         _ ->

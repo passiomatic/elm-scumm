@@ -1047,7 +1047,7 @@ tilesMesh atlas sheet names =
 
                 Just geometry ->
                     ( tileX + geometry.sourceSize.x
-                    , triangles ++ quad atlasWidth atlasHeight tileX 0 geometry
+                    , triangles ++ quad atlasWidth atlasHeight tileX 0 False geometry
                     )
     in
     List.foldl step ( 0, [] ) names |> Tuple.second |> WebGL.triangles
@@ -1072,8 +1072,9 @@ objectEntity projection camera atlas sheet roomHeight object =
                         Vector2.vec2 object.position.x (objectPositionY roomHeight object)
                 in
                 -- Objects don't carry their own `parallax` (same implicit
-                -- `parallax = 1` `viewObjectPure`'s own doc already notes).
-                ( objectZOrder zOrder, frameEntity projection camera atlas anchor geometry )
+                -- `parallax = 1` `viewObjectPure`'s own doc already notes)
+                -- or their own mirroring -- objects never flip today.
+                ( objectZOrder zOrder, frameEntity projection camera atlas anchor False geometry )
             )
 
 
@@ -1094,9 +1095,12 @@ than what's needed here. This `anchor` is just "the point this frame's
 `sourceSize` box is centered on," nothing calibrated -- good enough to
 render *something* recognizable; expect it to need real per-actor
 calibration once more than a first pass matters.
+
+`flip` passes straight through to `quad` -- see its own doc for exactly
+what mirroring does and doesn't do here.
 -}
-frameEntity : Mat4 -> Vec2 -> Texture -> Vec2 -> FrameGeometry -> Entity
-frameEntity projection camera atlas anchor geometry =
+frameEntity : Mat4 -> Vec2 -> Texture -> Vec2 -> Bool -> FrameGeometry -> Entity
+frameEntity projection camera atlas anchor flip geometry =
     let
         ( atlasWidth, atlasHeight ) =
             atlasSize atlas
@@ -1108,7 +1112,7 @@ frameEntity projection camera atlas anchor geometry =
             anchor.y - geometry.sourceSize.y / 2
 
         mesh =
-            WebGL.triangles (quad atlasWidth atlasHeight originX originY geometry)
+            WebGL.triangles (quad atlasWidth atlasHeight originX originY flip geometry)
     in
     entityFor projection camera 1 atlas mesh
 
@@ -1155,9 +1159,21 @@ its V coordinate inverted to land on the right texel.
 Triangle winding isn't controlled for (no backface culling is enabled
 anywhere in this module), so it doesn't matter which diagonal splits the
 quad or which order each triangle's three corners come in.
+
+`flip`, when `True`, swaps which screen-space corner samples which edge
+of the atlas rect (left corners sample the *right* edge's U and vice
+versa) instead of moving any vertex position -- the quad's own footprint
+(and so `frameEntity`'s `anchor` centering) stays exactly where it was,
+only the pixels drawn inside it mirror horizontally. **Known
+simplification**: only the sampled UVs mirror, not `geometry.offset`
+itself -- a frame trimmed asymmetrically (more padding on one side than
+the other) will mirror with its trim on the "wrong" side too. Good
+enough to read as a recognizable mirror; not attempted to correct here
+(see `Main.elm`'s own `poseSuffix` doc for why this exists -- DeloresDev
+has no real `_left` art, only a runtime mirror of `_right`).
 -}
-quad : Float -> Float -> Float -> Float -> FrameGeometry -> List ( Vertex, Vertex, Vertex )
-quad atlasWidth atlasHeight originX originY geometry =
+quad : Float -> Float -> Float -> Float -> Bool -> FrameGeometry -> List ( Vertex, Vertex, Vertex )
+quad atlasWidth atlasHeight originX originY flip geometry =
     let
         left =
             originX + geometry.offset.x
@@ -1174,16 +1190,23 @@ quad atlasWidth atlasHeight originX originY geometry =
         uvAt atlasX atlasY =
             V2.vec2 (atlasX / atlasWidth) (1 - atlasY / atlasHeight)
 
+        ( uvLeftX, uvRightX ) =
+            if flip then
+                ( geometry.frame.x + geometry.frame.width, geometry.frame.x )
+
+            else
+                ( geometry.frame.x, geometry.frame.x + geometry.frame.width )
+
         topLeft =
-            { position = V2.vec2 left top, uv = uvAt geometry.frame.x geometry.frame.y }
+            { position = V2.vec2 left top, uv = uvAt uvLeftX geometry.frame.y }
 
         topRight =
-            { position = V2.vec2 right top, uv = uvAt (geometry.frame.x + geometry.frame.width) geometry.frame.y }
+            { position = V2.vec2 right top, uv = uvAt uvRightX geometry.frame.y }
 
         bottomLeft =
-            { position = V2.vec2 left bottom, uv = uvAt geometry.frame.x (geometry.frame.y + geometry.frame.height) }
+            { position = V2.vec2 left bottom, uv = uvAt uvLeftX (geometry.frame.y + geometry.frame.height) }
 
         bottomRight =
-            { position = V2.vec2 right bottom, uv = uvAt (geometry.frame.x + geometry.frame.width) (geometry.frame.y + geometry.frame.height) }
+            { position = V2.vec2 right bottom, uv = uvAt uvRightX (geometry.frame.y + geometry.frame.height) }
     in
     [ ( topLeft, topRight, bottomRight ), ( topLeft, bottomRight, bottomLeft ) ]

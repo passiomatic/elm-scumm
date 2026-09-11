@@ -11,7 +11,7 @@ import Sprite
 actorNotFound : Actor
 actorNotFound =
     -- Actor showing an error texture
-    Actor.template "$ActorNotFound" Sprite.defaultAtlas Sprite.default Nothing emptyScript
+    Actor.template "$ActorNotFound" Sprite.defaultAtlas Sprite.default emptyScript
 
 
 
@@ -39,7 +39,7 @@ emptyScript =
 basicScript : Script
 basicScript =
     emptyScript
-        |> onLook (\target _ -> [ heroSayNoWait target.description ])
+        |> onLook (\_ _ -> [ heroSayNoWait "Nothing special." ])
         |> onUse (\_ _ -> [ heroSayNoWait "It doesn't seem to work." ])
 
 
@@ -49,7 +49,7 @@ npcScript : Script
 npcScript =
     Script
         { walkTo = \_ _ -> []
-        , lookAt = \target _ -> [ heroSayNoWait target.description ]
+        , lookAt = \_ _ -> [ heroSayNoWait "Nothing special." ]
         , use = \_ _ -> [ heroSayNoWait "It would be unpolite." ]
         , useWith = \_ _ _ -> [ heroSayNoWait "It would be unpolite." ]
         , talkTo = \_ _ -> [ heroSayNoWait "I'd better not to bother him" ]
@@ -65,7 +65,7 @@ itemScript : Script
 itemScript =
     Script
         { walkTo = \_ _ -> []
-        , lookAt = \target _ -> [ heroSayNoWait target.description ]
+        , lookAt = \_ _ -> [ heroSayNoWait "Nothing special." ]
         , use = \_ _ -> [ heroSayNoWait "It doesn't seem to work." ]
         , useWith = \_ _ _ -> [ heroSayNoWait "Nice try." ]
         , talkTo = \_ _ -> []
@@ -103,14 +103,6 @@ onOpen =
 
 onUse =
     Actor.setUseScript
-
-
-onPickUp =
-    Actor.setPickUpScript
-
-
-onTalk =
-    Actor.setTalkScript
 
 
 

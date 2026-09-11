@@ -8,7 +8,6 @@ module Sprite exposing
     , defaultAtlas
     , indexFromVector
     , render
-    , renderIcon
     , walkIndex
     )
 
@@ -102,11 +101,6 @@ render dir time scaleFactor position pivot sprite atlas =
                     Texture.sprite frame atlas
             in
             renderHelp dir scaleFactor side position pivot f
-
-
-renderIcon : Vec2 -> Frame -> Texture -> Renderable
-renderIcon position icon atlas =
-    Canvas.texture [] ( position.x, position.y ) (Texture.sprite icon atlas)
 
 
 renderHelp : Direction -> Float -> Side -> Vec2 -> Vec2 -> Texture -> Renderable

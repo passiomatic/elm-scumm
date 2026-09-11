@@ -9,11 +9,10 @@ import Codec exposing (Codec, Error, Value)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Engine exposing (Actor, ActorId, Room, RoomId, Verb(..))
+import Engine exposing (Actor, ActorId, Room, RoomId)
 import Engine.Helpers
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
-import Verb
 
 
 schemaVersion =
@@ -44,13 +43,11 @@ type alias ActorState =
     , pivot : Vec2
     , allowsScaling : Bool
     , direction : Direction
-    , description : String
     , hitBox : Rect
     , usePosition : Vec2
     , useDirection : Direction
     , visible : Bool
     , interactive : Bool
-    , defaultVerb : Verb
     , roomId : Maybe RoomId
     , textColor : Color
     }
@@ -65,13 +62,11 @@ fromActor id actor =
     , pivot = actor.pivot
     , allowsScaling = actor.allowsScaling
     , direction = actor.direction
-    , description = actor.description
     , hitBox = actor.hitBox
     , usePosition = actor.usePosition
     , useDirection = actor.useDirection
     , visible = actor.visible
     , interactive = actor.interactive
-    , defaultVerb = actor.defaultVerb
     , roomId = actor.roomId
     , textColor = actor.textColor
     }
@@ -79,8 +74,8 @@ fromActor id actor =
 
 {-| Overlays a save file's per-instance fields onto an already-fully-formed
 `Actor` (one of `World.actors`' template actors, carrying its real
-atlas/sprites/icon/scripts/zakBehavior) -- everything `ActorState` doesn't
-carry (atlas, the sprites zipper's underlying frames, icon, scripts,
+atlas/sprites/scripts/zakBehavior) -- everything `ActorState` doesn't
+carry (atlas, the sprites zipper's underlying frames, scripts,
 zakBehavior, motors) is left exactly as `actor` already had it.
 -}
 applyState : ActorState -> Actor -> Actor
@@ -101,13 +96,11 @@ applyState state actor =
         , pivot = state.pivot
         , allowsScaling = state.allowsScaling
         , direction = state.direction
-        , description = state.description
         , hitBox = state.hitBox
         , usePosition = state.usePosition
         , useDirection = state.useDirection
         , visible = state.visible
         , interactive = state.interactive
-        , defaultVerb = state.defaultVerb
         , roomId = state.roomId
         , sprites = newSprites
         , textColor = state.textColor
@@ -175,13 +168,11 @@ actorCodec =
         |> Codec.field "pivot" .pivot Vector2.codec
         |> Codec.field "allowsScaling" .allowsScaling Codec.bool
         |> Codec.field "direction" .direction Direction.codec
-        |> Codec.field "description" .description Codec.string
         |> Codec.field "hitBox" .hitBox Geometry.rectCodec
         |> Codec.field "usePosition" .usePosition Vector2.codec
         |> Codec.field "useDirection" .useDirection Direction.codec
         |> Codec.field "visible" .visible Codec.bool
         |> Codec.field "interactive" .interactive Codec.bool
-        |> Codec.field "defaultVerb" .defaultVerb Verb.codec
         |> Codec.field "roomId" .roomId (Codec.maybe Codec.string)
         |> Codec.field "textColor" .textColor (Codec.map Engine.Helpers.stringToColor Engine.Helpers.colorToString Codec.string)
         |> Codec.buildObject 

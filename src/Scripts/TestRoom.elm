@@ -14,28 +14,27 @@ bear =
     Actor.template "Bear"
         Items.atlas
         Items.bearSprites
-        (Just Items.bearIcon)
         (itemScript |> onUse (\_ _ -> [ heroSay "I'd better not to touch it." ]))
 
 
 note =
-    Actor.template "Note" Items.atlas Items.noteSprites (Just Items.noteIcon) itemScript
+    Actor.template "Note" Items.atlas Items.noteSprites itemScript
 
 
 door =
-    Actor.template "Door" Items.atlas Items.doorSprites Nothing doorScript
+    Actor.template "Door" Items.atlas Items.doorSprites doorScript
 
 
 wallClock =
-    Actor.template "WallClock" Items.atlas Items.clockSprite Nothing itemScript
+    Actor.template "WallClock" Items.atlas Items.clockSprite itemScript
 
 
 door2 =
-    Actor.template "Door2" Items.atlas Items.doorSprites Nothing doorScript
+    Actor.template "Door2" Items.atlas Items.doorSprites doorScript
 
 
 door3 =
-    Actor.template "Door3" Items.atlas Items.doorSprites Nothing doorScript
+    Actor.template "Door3" Items.atlas Items.doorSprites doorScript
 
 
 {-| No `onTalk` override -- Sheriff's talk-to behavior now comes from
@@ -46,7 +45,7 @@ attaching Zak behavior ever fails for Sheriff specifically, this is the
 visible fallback ("I'd better not to bother him"), not a silent no-op.
 -}
 sheriff =
-    Actor.template "Sheriff" Hero.atlas Hero.heroSprites Nothing npcScript
+    Actor.template "Sheriff" Hero.atlas Hero.heroSprites npcScript
 
 
 room =

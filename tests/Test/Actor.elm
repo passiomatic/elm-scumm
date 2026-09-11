@@ -81,7 +81,7 @@ runScriptSuite =
                     ( changes, _ ) =
                         Actor.runScript Look actor (context state (Dict.singleton "Taylor" actor))
                 in
-                changes |> Expect.equal [ ActorSay Actor.heroId actor.description True ]
+                changes |> Expect.equal [ ActorSay Actor.heroId "Nothing special." True ]
         , test "a Zak table that doesn't define the invoked verb falls back to the Elm closure too, not an error" <|
             \_ ->
                 let
@@ -99,7 +99,7 @@ runScriptSuite =
                     ( changes, _ ) =
                         Actor.runScript Look actor (context state (Dict.singleton "Taylor" actor))
                 in
-                changes |> Expect.equal [ ActorSay Actor.heroId actor.description True ]
+                changes |> Expect.equal [ ActorSay Actor.heroId "Nothing special." True ]
         , test "a verb body raising a RuntimeError becomes a ScriptError, and zakState is left as it was before the call" <|
             \_ ->
                 let

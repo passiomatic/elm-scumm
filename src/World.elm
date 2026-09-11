@@ -46,7 +46,7 @@ actorTextures tagger =
 
 
 hero =
-    Actor.template Actor.heroId Hero.atlas Hero.heroSprites Nothing Api.emptyScript
+    Actor.template Actor.heroId Hero.atlas Hero.heroSprites Api.emptyScript
 
 
 {-| A minimal, invisible anchor actor whose only job is to be a valid
@@ -91,7 +91,7 @@ otherRoomId =
 
 
 murale =
-    Actor.template "Murale" Sprite.defaultAtlas Sprite.default Nothing Api.basicScript
+    Actor.template "Murale" Sprite.defaultAtlas Sprite.default Api.basicScript
 
 
 testRoom2 =

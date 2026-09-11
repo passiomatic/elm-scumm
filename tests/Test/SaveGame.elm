@@ -5,7 +5,6 @@ import AltMath.Vector2 exposing (vec2)
 import Color
 import Dict
 import Direction exposing (Direction(..))
-import Engine exposing (Verb(..))
 import Expect
 import Geometry
 import List.Zipper as Zipper
@@ -28,13 +27,11 @@ sampleState id =
     , pivot = vec2 0 0
     , allowsScaling = False
     , direction = North
-    , description = ""
     , hitBox = Geometry.rectZero
     , usePosition = vec2 0 0
     , useDirection = East
     , visible = True
     , interactive = True
-    , defaultVerb = Look
     , roomId = Just "TestRoom"
     , textColor = Color.white
     }
@@ -52,7 +49,7 @@ suite : Test
 suite =
     describe "SaveGame"
         [ describe "applyState"
-            [ test "overlays every ActorState field, leaving the template's atlas/icon/zakBehavior/motors untouched" <|
+            [ test "overlays every ActorState field, leaving the template's atlas/zakBehavior/motors untouched" <|
                 \_ ->
                     let
                         template =
@@ -73,7 +70,6 @@ suite =
                         , \_ -> result.roomId |> Expect.equal (Just "TestRoom")
                         , \_ -> result.textColor |> Expect.equal Color.white
                         , \_ -> result.atlas |> Expect.equal template.atlas
-                        , \_ -> result.icon |> Expect.equal template.icon
                         , \_ -> result.zakBehavior |> Expect.equal template.zakBehavior
                         , \_ -> result.motors |> Expect.equal template.motors
                         ]

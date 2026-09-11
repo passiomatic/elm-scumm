@@ -1024,7 +1024,14 @@ playingUpdate msg model =
                         let
                             verb =
                                 if event.button == SecondButton then
-                                    target.defaultVerb
+                                    -- Every actor's `defaultVerb` was always
+                                    -- `Look` (`Actor.make`'s own hardcoded
+                                    -- value, no setter ever existed to vary
+                                    -- it) -- the field itself carried no
+                                    -- information, so right-click just
+                                    -- resolves to the one value it could
+                                    -- ever have been.
+                                    Look
 
                                 else
                                     model.currentVerb

@@ -22,21 +22,17 @@ module Actor exposing
     , setAtlas
     , setBalloon
     , setCloseScript
-    , setDescription
     , setDirection
     , setHitBox
     , setInteractive
     , setLookAtScript
     , setName
     , setOpenScript
-    , setPickUpScript
-    , setIcon
     , setPivot
     , setPosition
     , setRoom
     , setScript
     , setSprites
-    , setTalkScript
     , setUseDirection
     , setUsePosition
     , setUseScript
@@ -69,7 +65,7 @@ import Html as H exposing (..)
 import Html.Attributes as A
 import List.Zipper as Zipper exposing (Zipper)
 import Room
-import Sprite exposing (Atlas(..), Frame, Sprite(..))
+import Sprite exposing (Atlas(..), Sprite(..))
 import Time exposing (Posix)
 import Verb
 import Zak.Interpreter as Interpreter
@@ -122,11 +118,6 @@ setDirection direction actor =
     { actor | direction = direction }
 
 
-setDescription : String -> Actor -> Actor
-setDescription description actor =
-    { actor | description = description }
-
-
 setHitBox : Rect -> Actor -> Actor
 setHitBox rect actor =
     { actor | hitBox = rect }
@@ -155,11 +146,6 @@ setInteractive value actor =
 setVisible : Bool -> Actor -> Actor
 setVisible value actor =
     { actor | visible = value }
-
-
-setIcon : Maybe Frame -> Actor -> Actor
-setIcon value actor =
-    { actor | icon = value }
 
 
 setScript : Script -> Actor -> Actor
@@ -287,17 +273,14 @@ make id name =
     , pivot = Vector2.zero
     , allowsScaling = False
     , direction = East
-    , description = ""
     , hitBox = Geometry.rectZero
     , usePosition = Vector2.zero
     , useDirection = East
     , visible = True
     , interactive = True
-    , defaultVerb = Look
     , roomId = Nothing
     , atlas = Sprite.defaultAtlas
     , sprites = Sprite.default
-    , icon = Nothing
     , scripts = defaultScripts
     , motors = []
     , textColor = Color.white
@@ -306,18 +289,17 @@ make id name =
 
 
 {-| Builds an actor "blueprint": an id-named actor carrying its atlas,
-sprites, icon and script, with every other field at `make`'s own runtime
+sprites and script, with every other field at `make`'s own runtime
 defaults (position zero, no room, etc.) — real per-instance values (position,
 room, direction, ...) get overlaid later by `SaveGame.applyState`. `name`
 defaults to `id`, same as `make`; real per-instance names come from the save
 data too.
 -}
-template : ActorId -> Atlas -> Zipper ( Int, Sprite ) -> Maybe Frame -> Script -> Actor
-template id atlas sprites icon script =
+template : ActorId -> Atlas -> Zipper ( Int, Sprite ) -> Script -> Actor
+template id atlas sprites script =
     make id id
         |> setAtlas atlas
         |> setSprites sprites
-        |> setIcon icon
         |> setScript script
 
 
@@ -329,7 +311,7 @@ defaultScripts : Script
 defaultScripts =
     Script
         { walkTo = \_ _ -> []
-        , lookAt = \target _ -> [ say target.description ]
+        , lookAt = \_ _ -> [ say "Nothing special." ]
         , use = \_ _ -> [ say "It doesn't seem to work." ]
         , useWith = \_ _ _ -> [ say "Nice try." ]
         , talkTo = \_ _ -> []
@@ -363,15 +345,6 @@ setCloseScript : (Actor -> ScriptContext -> List WorldChange) -> Script -> Scrip
 setCloseScript fn (Script script) =
     Script { script | close = fn }
 
-
-setPickUpScript : (Actor -> ScriptContext -> List WorldChange) -> Script -> Script
-setPickUpScript fn (Script script) =
-    Script { script | pickUp = fn }
-
-
-setTalkScript : (Actor -> ScriptContext -> List WorldChange) -> Script -> Script
-setTalkScript fn (Script script) =
-    Script { script | talkTo = fn }
 
 
 

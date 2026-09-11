@@ -36,7 +36,7 @@ import Geometry exposing (Rect)
 import Graph exposing (Graph, Node, NodeContext)
 import List.Zipper as Zipper exposing (Zipper)
 import Set exposing (Set)
-import Sprite exposing (Atlas(..), Frame, Sprite(..))
+import Sprite exposing (Atlas(..), Sprite(..))
 import Zak.Runtime exposing (Value)
 
 
@@ -64,17 +64,14 @@ type alias Actor =
     , pivot : Vec2
     , allowsScaling : Bool
     , direction : Direction
-    , description : String
     , hitBox : Rect
     , usePosition : Vec2
     , useDirection : Direction
     , visible : Bool
     , interactive : Bool
-    , defaultVerb : Verb
     , roomId : Maybe RoomId
     , atlas : Atlas
     , sprites : Zipper ( Int, Sprite )
-    , icon : Maybe Frame
     , scripts : Script
     , motors : List Motor
     , textColor : Color

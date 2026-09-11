@@ -4,7 +4,7 @@ import Engine.Actor as Actor
 import AltMath.Vector2 exposing (vec2)
 import Color
 import Dict
-import Direction exposing (Direction(..))
+import Engine.Direction exposing (Direction(..))
 import Expect
 import Geometry
 import List.Zipper as Zipper
@@ -26,10 +26,10 @@ sampleState id =
     , zOrder = 1
     , pivot = vec2 0 0
     , allowsScaling = False
-    , direction = North
+    , direction = Back
     , hotspot = Geometry.rectZero
     , usePosition = vec2 0 0
-    , useDirection = East
+    , useDirection = Right
     , visible = True
     , interactive = True
     , roomId = Just "TestRoom"
@@ -66,7 +66,7 @@ suite =
                     Expect.all
                         [ \_ -> result.name |> Expect.equal "Renamed"
                         , \_ -> result.position |> Expect.equal (vec2 5 5)
-                        , \_ -> result.direction |> Expect.equal North
+                        , \_ -> result.direction |> Expect.equal Back
                         , \_ -> result.roomId |> Expect.equal (Just "TestRoom")
                         , \_ -> result.textColor |> Expect.equal Color.white
                         , \_ -> result.atlas |> Expect.equal template.atlas

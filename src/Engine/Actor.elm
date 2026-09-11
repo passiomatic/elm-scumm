@@ -69,9 +69,8 @@ import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorId, Motor(..), RoomId, Verb(..), WorldChange(..))
-import Engine.Direction
+import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Load as Load
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
 import Geometry exposing (Rect)
@@ -327,7 +326,7 @@ objectActor roomId roomHeight object =
         |> setInteractive (object.kind == Scene.Default)
         |> setHotspot (toAdditiveHotspot (Maybe.withDefault Geometry.rectZero object.hotspot))
         |> setUsePosition (toAdditiveOffset (Maybe.withDefault Vector2.zero object.usePosition))
-        |> setUseDirection (object.useDirection |> Maybe.map toOldDirection |> Maybe.withDefault East)
+        |> setUseDirection (Maybe.withDefault Right object.useDirection)
 
 
 {-| Converts a floor-up local `hotspot` rect (`position.y` measured
@@ -352,33 +351,6 @@ top-down-additive offset `Actor.usePosition`/`absUsePosition` expect:
 toAdditiveOffset : Vec2 -> Vec2
 toAdditiveOffset offset =
     vec2 offset.x -offset.y
-
-
-{-| `ObjectEntry.useDirection` is authored in DeloresDev's own
-`Front/Right/Back/Left` vocabulary (`Engine.Direction`) -- `Actor`
-itself still carries the *old* `North/East/South/West` vocabulary
-(`Direction`, this module's own `direction`/`useDirection` fields),
-deliberately not migrated (a real, separate, deferred piece of work --
-see this codebase's own plan history). This is the narrow, one-off
-conversion needed at the point of construction here, not a reopening of
-that migration -- the exact inverse of `Main.elm`'s own `poseSuffix`,
-which maps the old vocabulary onto DeloresDev's for picking her
-animation pose.
--}
-toOldDirection : Engine.Direction.Direction -> Direction
-toOldDirection direction =
-    case direction of
-        Engine.Direction.Front ->
-            South
-
-        Engine.Direction.Back ->
-            North
-
-        Engine.Direction.Right ->
-            East
-
-        Engine.Direction.Left ->
-            West
 
 
 absHotspot : Actor -> Rect
@@ -416,10 +388,10 @@ make id name =
     , zOrder = 1
     , pivot = Vector2.zero
     , allowsScaling = False
-    , direction = East
+    , direction = Right
     , hotspot = Geometry.rectZero
     , usePosition = Vector2.zero
-    , useDirection = East
+    , useDirection = Right
     , visible = True
     , interactive = True
     , roomId = Nothing

@@ -8,7 +8,7 @@ import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec, Error, Value)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Direction exposing (Direction(..))
+import Engine.Direction as Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorId, Room, RoomId)
 import Engine.Helpers
 import Geometry exposing (Rect)

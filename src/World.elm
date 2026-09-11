@@ -5,7 +5,6 @@ import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Artwork.Hero as Hero
 import Canvas.Texture as Texture exposing (Texture)
 import Dict exposing (Dict)
-import Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorId, Room, RoomId, WorldChange(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)

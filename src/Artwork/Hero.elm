@@ -1,7 +1,6 @@
 module Artwork.Hero exposing (..)
 
 import Artwork.HeroFrames as Frames
-import Direction exposing (Direction(..))
 import List.Zipper as Zipper exposing (Zipper)
 import Sprite exposing (Sprite(..), Side(..), Atlas(..))
 

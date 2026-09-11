@@ -8,7 +8,6 @@ import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorId)
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)

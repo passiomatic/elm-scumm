@@ -10,8 +10,8 @@ import Canvas.Settings.Advanced as Advanced
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorId, Room, RoomId, Scale, Verb(..), WorldChange(..))
+import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Actor as Actor
 import Engine.Animation as Animation exposing (Animation)
 import Engine.Assets as Assets exposing (LoadStatus)
@@ -496,41 +496,32 @@ deloresCostumeName =
     "DeloresAnimation"
 
 
-{-| Maps this codebase's *placeholder-rendering* `Direction`
-(`North/East/South/West`, `src/Direction.elm` -- what `Actor.direction`
-is typed as today, set by `Actor.walkTo` via `Vector2.toDirection`) onto
-DeloresDev's own real animation-name suffix and whether it needs
-mirroring. `South` (moving toward camera)/`North` (away) line up with
-DeloresDev's `Front`/`Back`; `East` is `Right`. **`West`/"Left" has no
-real art at all** -- checked directly against every one of the 98 real
-entries in `Animation/DeloresAnimation.json`: exactly three directional
-suffixes exist per verb (`_front`/`_back`/`_right`), never `_left` --
-so `West` reuses the real `_right` frame with `flip = True`
-(`Scene.frameEntity`'s own `flip` parameter mirrors it in place).
-
-Deliberately still the *old* `Direction` vocabulary, not
-`Engine.Direction` (`Front/Right/Back/Left`, the more descriptive,
-DeloresDev-native module `Engine.Scene.ObjectEntry.useDirection` already
-uses) -- migrating `Actor.direction` itself to that vocabulary is real,
-worthwhile follow-up work (investigated concretely, not just assumed
-away: it would also touch `Sprite.elm`'s mirroring/frame-indexing,
-`Artwork/Hero.elm`'s hardcoded sprite-`Zipper` keys, and `SaveGame.elm`'s
-codec, and affects every actor sharing `Hero.heroSprites`, not just
-Delores) -- deliberately deferred rather than done piecemeal here.
+{-| Maps `Actor.direction` (`Engine.Direction`, `Front/Right/Back/Left`
+-- the same vocabulary `Engine.Scene.ObjectEntry.useDirection` already
+used, and the only `Direction` type left in this codebase now that
+`Actor.direction` itself was migrated onto it) onto DeloresDev's own
+real animation-name suffix and whether it needs mirroring. `Front`
+(moving toward camera)/`Back` (away) line up directly; `Right` is
+`"right"`. **`Left` has no real art at all** -- checked directly against
+every one of the 98 real entries in `Animation/DeloresAnimation.json`:
+exactly three directional suffixes exist per verb (`_front`/`_back`/
+`_right`), never `_left` -- so `Left` reuses the real `_right` frame
+with `flip = True` (`Scene.frameEntity`'s own `flip` parameter mirrors
+it in place).
 -}
 poseSuffix : Direction -> ( String, Bool )
 poseSuffix direction =
     case direction of
-        South ->
+        Front ->
             ( "front", False )
 
-        North ->
+        Back ->
             ( "back", False )
 
-        East ->
+        Right ->
             ( "right", False )
 
-        West ->
+        Left ->
             ( "right", True )
 
 

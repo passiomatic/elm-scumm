@@ -20,7 +20,7 @@ import Canvas exposing (Renderable)
 import Canvas.Settings as Settings exposing (Setting)
 import Canvas.Settings.Advanced as Settings exposing (Transform)
 import Canvas.Texture as Texture exposing (Texture)
-import Direction exposing (Direction(..))
+import Engine.Direction as Direction exposing (Direction)
 import List.Zipper as Zipper exposing (Zipper)
 import Time exposing (Posix)
 
@@ -117,10 +117,10 @@ renderHelp dir scaleFactor side position pivot frame =
 
         s =
             case ( dir, side ) of
-                ( West, Right ) ->
+                ( Direction.Left, Right ) ->
                     Settings.scale -scaleFactor scaleFactor
 
-                ( East, Left ) ->
+                ( Direction.Right, Left ) ->
                     Settings.scale -scaleFactor scaleFactor
 
                 _ ->

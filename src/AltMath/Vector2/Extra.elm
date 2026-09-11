@@ -11,7 +11,7 @@ module AltMath.Vector2.Extra exposing
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Canvas exposing (Point)
 import Codec exposing (Codec)
-import Direction exposing (Direction(..))
+import Engine.Direction exposing (Direction(..))
 import Round
 
 
@@ -33,16 +33,16 @@ toString value =
 toDirection : Vec2 -> Direction
 toDirection v =
     if v.x >= 0.5 then
-        East
+        Right
 
     else if v.x <= -0.5 then
-        West
+        Left
 
     else if v.x < 0.5 && v.x > -0.5 && v.y < 0 then
-        North
+        Back
 
     else
-        South
+        Front
 
 
 round_ : Vec2 -> Vec2

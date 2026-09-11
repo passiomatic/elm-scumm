@@ -1802,37 +1802,6 @@ renderActors time scaling actors =
 
 
 
--- renderBalloon : PlayingModel -> Html Msg
--- renderBalloon { balloon, viewport, actors } =
---     case balloon of
---         Balloon data ->
---             let
---                 actor =
---                     Actor.getSafe data.actorId actors
---                 position =
---                     -- Put balloon a bit higher than actor
---                     Vector2.add actor.position (vec2 (actor.hitBox.width / 2) -8)
---                 actorName =
---                     if actor.id == Actor.heroId then
---                         ""
---                     else
---                         actor.name ++ ": "
---                 p =
---                     Vector2.sub position (Viewport.translation viewport)
---                         |> Vector2.scale sceneScaling
---             in
---             H.div
---                 [ A.class "balloon"
---                 , A.style "top" (String.fromFloat p.y ++ "px")
---                 , A.style "left" (String.fromFloat p.x ++ "px")
---                 , A.style "color" (Color.toCssString data.color)
---                 ]
---                 [ H.div [ A.class "balloon__content" ] [ H.text (actorName ++ data.text) ]
---                 ]
---         Silent ->
---             H.text ""
-
-
 renderBalloons : PlayingModel -> List (Html Msg)
 renderBalloons model =
     let

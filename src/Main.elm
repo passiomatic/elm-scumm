@@ -878,8 +878,8 @@ tryStartPlaying loading =
 
                         Err _ ->
                             -- As if Engine.Boot's sources had defined nothing -- every
-                            -- actor/room just keeps using its Elm `Script`/closure
-                            -- fallback, same as before this module existed.
+                            -- actor/room just keeps using `Actor.elmDispatch`'s generic
+                            -- fallback replies, same as before this module existed.
                             modelWithActors
 
                 -- Delores's real costume, fetched once here (not gating

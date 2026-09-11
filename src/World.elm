@@ -9,7 +9,6 @@ import Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorId, Room, RoomId, WorldChange(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
-import Scripts.Api as Api exposing (..)
 import Sprite exposing (Atlas(..), Sprite(..))
 
 
@@ -43,7 +42,7 @@ actorTextures tagger =
 
 
 hero =
-    Actor.template Actor.heroId Hero.atlas Hero.heroSprites Api.emptyScript
+    Actor.template Actor.heroId Hero.atlas Hero.heroSprites
 
 
 {-| A minimal, invisible anchor actor whose only job is to be a valid

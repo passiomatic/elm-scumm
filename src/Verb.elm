@@ -83,7 +83,7 @@ aren't independently confirmed by any existing content (`Walk`/`UseWith`/
 `Talk`/`Open`/`Close` never appear as verb fields there yet). Used by
 `Actor.runScript`'s Zak-dispatch branch to find which field of a
 `define_actor`-returned table to call, before ever falling back to
-`Engine.Script`'s own Elm closures.
+`Actor.elmDispatch`'s generic replies.
 -}
 zakField : Verb -> String
 zakField verb =

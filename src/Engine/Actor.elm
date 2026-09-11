@@ -24,23 +24,17 @@ module Engine.Actor exposing
     , setAllowsScaling
     , setAtlas
     , setBalloon
-    , setCloseScript
     , setDirection
     , setHotspot
     , setInteractive
-    , setLookAtScript
     , setName
-    , setOpenScript
     , setPivot
     , setPosition
     , setRoom
-    , setScript
     , setSprites
     , setUseDirection
     , setUsePosition
-    , setUseScript
     , setVisible
-    , setWalkScript
     , setZakBehavior
     , silence
     , spriteIndex
@@ -76,7 +70,7 @@ import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Direction exposing (Direction(..))
-import Engine exposing (Actor, ActorId, Motor(..), RoomId, Script(..), ScriptContext, Verb(..), WorldChange(..))
+import Engine exposing (Actor, ActorId, Motor(..), RoomId, Verb(..), WorldChange(..))
 import Engine.Direction
 import Engine.Load as Load
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
@@ -168,16 +162,11 @@ setVisible value actor =
     { actor | visible = value }
 
 
-setScript : Script -> Actor -> Actor
-setScript value actor =
-    { actor | scripts = value }
-
-
 {-| Attaches the Zak table `define_actor` returned for this actor —
 `runScript` reads verb fields off it (via `Verb.zakField`) before ever
-falling back to `scripts`' own Elm closures. `Nothing` (every actor's
+falling back to `elmDispatch`'s generic replies. `Nothing` (every actor's
 default, see `make`/`fromDef`) means "no Zak behavior at all, use the
-Elm closures" — there is no third state.
+generic replies" — there is no third state.
 -}
 setZakBehavior : Value -> Actor -> Actor
 setZakBehavior value actor =
@@ -426,69 +415,24 @@ make id name =
     , roomId = Nothing
     , atlas = Sprite.defaultAtlas
     , sprites = Sprite.default
-    , scripts = defaultScripts
     , motors = []
     , textColor = Color.white
     , zakBehavior = Nothing
     }
 
 
-{-| Builds an actor "blueprint": an id-named actor carrying its atlas,
-sprites and script, with every other field at `make`'s own runtime
-defaults (position zero, no room, etc.) — real per-instance values (position,
+{-| Builds an actor "blueprint": an id-named actor carrying its atlas and
+sprites, with every other field at `make`'s own runtime defaults
+(position zero, no room, etc.) — real per-instance values (position,
 room, direction, ...) get overlaid later by `SaveGame.applyState`. `name`
 defaults to `id`, same as `make`; real per-instance names come from the save
 data too.
 -}
-template : ActorId -> Atlas -> Zipper ( Int, Sprite ) -> Script -> Actor
-template id atlas sprites script =
+template : ActorId -> Atlas -> Zipper ( Int, Sprite ) -> Actor
+template id atlas sprites =
     make id id
         |> setAtlas atlas
         |> setSprites sprites
-        |> setScript script
-
-
-
--- SCRIPT
-
-
-defaultScripts : Script
-defaultScripts =
-    Script
-        { walkTo = \_ _ -> []
-        , lookAt = \_ _ -> [ say "Nothing special." ]
-        , use = \_ _ -> [ say "It doesn't seem to work." ]
-        , useWith = \_ _ _ -> [ say "Nice try." ]
-        , talkTo = \_ _ -> []
-        , pickUp = \_ _ -> [ say "I cannot pick that up." ]
-        , open = \_ _ -> [ say "It doesn't seem to open." ]
-        , close = \_ _ -> [ say "I cannot close that." ]
-        }
-
-
-setLookAtScript : (Actor -> ScriptContext -> List WorldChange) -> Script -> Script
-setLookAtScript fn (Script script) =
-    Script { script | lookAt = fn }
-
-
-setUseScript : (Actor -> ScriptContext -> List WorldChange) -> Script -> Script
-setUseScript fn (Script script) =
-    Script { script | use = fn }
-
-
-setWalkScript : (Actor -> ScriptContext -> List WorldChange) -> Script -> Script
-setWalkScript fn (Script script) =
-    Script { script | walkTo = fn }
-
-
-setOpenScript : (Actor -> ScriptContext -> List WorldChange) -> Script -> Script
-setOpenScript fn (Script script) =
-    Script { script | open = fn }
-
-
-setCloseScript : (Actor -> ScriptContext -> List WorldChange) -> Script -> Script
-setCloseScript fn (Script script) =
-    Script { script | close = fn }
 
 
 
@@ -497,7 +441,7 @@ setCloseScript fn (Script script) =
 
 {-| Runs `verb` against `target`. Zak-first: if `target.zakBehavior` is
 set and its table defines the field `Verb.zakField verb` names, that Zak
-function runs instead of `target.scripts`' own Elm closures — see
+function runs instead of `elmDispatch`'s generic replies — see
 `zakDispatch`'s own doc for exactly when that applies and when it falls
 through. The room-approach wrapping below (walk the hero to `target`
 first, unless it's an inventory item) applies to *either* source
@@ -521,7 +465,7 @@ runScript verb target model =
                     result
 
                 Nothing ->
-                    ( elmDispatch verb target model, model.zakState )
+                    ( elmDispatch verb, model.zakState )
     in
     case target.roomId of
         Just roomId ->
@@ -537,46 +481,43 @@ runScript verb target model =
             ( changes, zakState )
 
 
-elmDispatch : Verb -> Actor -> { a | actors : Dict ActorId Actor } -> List WorldChange
-elmDispatch verb target model =
-    let
-        context =
-            { actors = model.actors
-            }
-
-        scripts =
-            case target.scripts of
-                Script scripts_ ->
-                    scripts_
-    in
+{-| The generic fallback reply for a verb Zak doesn't handle -- used to
+be a per-actor, closure-based `Actor.scripts` field (settable via
+`Scripts.Api`'s `onLook`/`onUse`/... combinators), but every actor's real
+behavior lives in Zak now (`define_actor`'s own verb fields), which left
+`scripts` permanently at its one `defaultScripts` value for every actor
+in the live game -- confirmed dead (`Scripts.Api`/`Scripts.Shared`/
+`Scripts.BaseCorridor1` removed alongside it, all unreachable from
+`World.elm` once `hero`/`dinerDoor` no longer needed a `Script` to
+construct). These plain replies are the only thing that value ever
+contributed, so they're inlined directly here, independent of `target`.
+-}
+elmDispatch : Verb -> List WorldChange
+elmDispatch verb =
     case verb of
         Look ->
-            scripts.lookAt target context
+            [ say "Nothing special." ]
 
         Use ->
-            scripts.use target context
+            [ say "It doesn't seem to work." ]
 
-        UseWith otherId ->
-            let
-                other =
-                    getSafe otherId model.actors
-            in
-            scripts.useWith target other context
+        UseWith _ ->
+            [ say "Nice try." ]
 
         Talk ->
-            scripts.talkTo target context
+            []
 
         Walk ->
-            scripts.walkTo target context
+            []
 
         PickUp ->
-            scripts.pickUp target context
+            [ say "I cannot pick that up." ]
 
         Open ->
-            scripts.open target context
+            [ say "It doesn't seem to open." ]
 
         Close ->
-            scripts.close target context
+            [ say "I cannot close that." ]
 
 
 {-| `Nothing` means "not Zak-dispatchable, use `elmDispatch` instead" —
@@ -585,7 +526,7 @@ all; it's a `UseWith` and the *other* actor has no `zakBehavior`; or its
 table simply doesn't define `Verb.zakField verb` (legal — Zak's own
 "structural presence" model, `design/Engine Implementation.md`'s "Verbs"
 section — an actor can define only some verbs and fall back to
-`defaultScripts`' generic replies for the rest). Only once a real Zak
+`elmDispatch`'s generic replies for the rest). Only once a real Zak
 function value is actually found does this call it.
 -}
 zakDispatch : Verb -> Actor -> { a | actors : Dict ActorId Actor, zakState : State } -> Maybe ( List WorldChange, State )
@@ -603,11 +544,9 @@ zakDispatch verb target model =
 
 
 {-| The arguments a Zak verb function gets: `self` always, plus (for
-`UseWith` only) the other actor's own table too, self first — matching
-`elmDispatch`'s existing `scripts.useWith target other context` argument
-order. `Nothing` if `UseWith`'s other actor has no `zakBehavior` of its
-own — inferred, not confirmed against any real two-actor verb example in
-this repo yet.
+`UseWith` only) the other actor's own table too, self first. `Nothing`
+if `UseWith`'s other actor has no `zakBehavior` of its own — inferred,
+not confirmed against any real two-actor verb example in this repo yet.
 -}
 verbArgs : Verb -> Value -> Dict ActorId Actor -> Maybe (List Value)
 verbArgs verb selfValue actors =

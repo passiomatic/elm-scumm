@@ -5,8 +5,6 @@ module Engine exposing
     , Room
     , RoomId
     , Scale
-    , Script(..)
-    , ScriptContext
     , SignalId
     , TalkingData
     , Verb(..)
@@ -72,7 +70,6 @@ type alias Actor =
     , roomId : Maybe RoomId
     , atlas : Atlas
     , sprites : Zipper ( Int, Sprite )
-    , scripts : Script
     , motors : List Motor
     , textColor : Color
     , zakBehavior : Maybe Value
@@ -100,26 +97,6 @@ type alias TalkingData =
     , timeout : Float
     , wait : Bool
     }
-
-
-type alias ScriptContext =
-    { actors : Dict ActorId Actor
-    }
-
-
-{-| Connect an actor to verb logic.
--}
-type Script
-    = Script
-        { walkTo : Actor -> ScriptContext -> List WorldChange
-        , lookAt : Actor -> ScriptContext -> List WorldChange
-        , use : Actor -> ScriptContext -> List WorldChange
-        , useWith : Actor -> Actor -> ScriptContext -> List WorldChange
-        , talkTo : Actor -> ScriptContext -> List WorldChange
-        , pickUp : Actor -> ScriptContext -> List WorldChange
-        , open : Actor -> ScriptContext -> List WorldChange
-        , close : Actor -> ScriptContext -> List WorldChange
-        }
 
 
 -- type Capability

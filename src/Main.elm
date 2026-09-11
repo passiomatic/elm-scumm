@@ -553,13 +553,77 @@ deloresAnimationName actor =
     prefix ++ "_" ++ suffix
 
 
-{-| The one rig layer this step draws -- every other real layer
-(`head1`-`head6`'s lip-sync visemes, `blink`) is out of scope here (see
-this codebase's own plan history).
+{-| The torso/limbs rig layer, always drawn when it resolves. **Does
+not include the head at all** -- discovered live, not assumed: `body`'s
+own trimmed content only occupies roughly the lower half of the shared
+per-animation canvas (checked directly against real screen coordinates
+while debugging `blink`'s own positioning below), leaving the upper
+half -- where a head belongs -- genuinely empty unless `deloresHeadLayerName`
+is composited alongside it. `head1`-`head6`'s other 5 lip-sync visemes,
+`eyes_left`/`eyes_right`, hats are still out of scope (see this
+codebase's own plan history).
 -}
 deloresBodyLayerName : String
 deloresBodyLayerName =
     "body"
+
+
+{-| The base head layer -- every real animation checked
+(`stand_front`/`stand_back`/`stand_right`/`walk_front`) has exactly one
+`head1` entry, always present, always 1 frame for `stand_*` (multi-frame
+matching `body`'s own frame count for `walk_*`). This is the *neutral*
+head pose (closed/resting mouth) -- `head2`-`head6` are the other 5
+lip-sync viseme mouth-shapes, swapped in during dialogue in the real
+engine; still out of scope here (no talk-driven anything yet). Composited
+directly on top of `body` (`deloresZOrder + 1`) -- discovered live that
+`body` alone leaves this whole region empty (see `deloresBodyLayerName`'s
+own doc), so this is a required companion to `body`, not an optional
+extra.
+-}
+deloresHeadLayerName : String
+deloresHeadLayerName =
+    "head1"
+
+
+{-| The one additional layer composited on top of `deloresHeadLayerName`
+-- DeloresDev's own idle "blink" behavior (`watchBlink` in the real
+engine: a scripted layer-visibility toggle, not baked into any
+animation's frame data). **Not universal** -- checked directly against
+`Animation/DeloresAnimation.json`: present for `stand_front`/`stand_right`,
+absent for `stand_back` (no eyes visible from behind) and every `walk_*`
+(never authored for walking) -- `deloresLayerFrame` naturally resolves to
+`Nothing` wherever it doesn't exist, same as any other missing layer.
+-}
+deloresBlinkLayerName : String
+deloresBlinkLayerName =
+    "blink"
+
+
+{-| How often a blink starts, and how long the closed-eyes frame stays
+up -- picked, not measured: no real timing data exists for this (it's a
+runtime script behavior in the original engine, not animation data).
+Both are plain milliseconds so `isBlinking` can stay a pure function of
+the wall clock, matching `deloresLayerFrame`'s own frame-cycling style --
+no stored timer, no `Msg`, no subscription.
+-}
+blinkPeriodMs : Int
+blinkPeriodMs =
+    4000
+
+
+blinkDurationMs : Int
+blinkDurationMs =
+    120
+
+
+{-| Whether the wall clock currently falls inside a blink's brief
+"eyes closed" window -- a pure, stateless read of `model.lastFrameTime`,
+not a stored per-actor timer. Deliberately not randomized and not gated
+on `Actor.isTalking` -- both real refinements, both separate, later work.
+-}
+isBlinking : Posix -> Bool
+isBlinking time =
+    modBy blinkPeriodMs (Time.posixToMillis time) < blinkDurationMs
 
 
 {-| Playback rate when neither the layer nor the animation itself sets
@@ -580,28 +644,32 @@ Delores drawing in front of every background layer/object but behind
 `near_foreground`/`mid_foreground`, the same "actors sit between
 background and foreground" rule this engine already enforced via two
 separate DOM-stacked WebGL canvases, now expressed as one shared sort
-key instead.
+key instead. Her `head1`/`blink` layers use `deloresZOrder + 1`/`+ 2`
+respectively -- same "actor slot," just guaranteed to paint in that
+order on top of `body` (`head1` on `body`, `blink` on `head1`).
 -}
 deloresZOrder : Int
 deloresZOrder =
     5000
 
 
-{-| Delores's current frame -- finds `animationName`'s (`deloresAnimationName`'s
-own result, threaded in by the caller) `deloresBodyLayerName` layer,
-picks the frame the wall clock currently lands on (same
+{-| A named layer's current frame within a named animation -- picks the
+frame the wall clock currently lands on (same
 `Time.posixToMillis time // frameDuration` modulo scheme `Sprite.elm`'s
 own `render` already uses for every other actor), and resolves it
 against the loaded sheet. `Nothing` if the animation/layer don't exist,
 the layer has no frames, or the resolved frame name isn't in `sheet` --
-any of which just means Delores doesn't render this frame, not a crash.
+any of which just means nothing composites for that layer this frame,
+not a crash. Shared by `deloresEntity` for both `deloresBodyLayerName`
+(always) and `deloresBlinkLayerName` (conditionally) -- the same
+resolution logic, just a different layer name.
 -}
-deloresPoseFrame : Posix -> SpriteSheet -> String -> List Animation -> Maybe SpriteSheet.FrameGeometry
-deloresPoseFrame time sheet animationName animations =
+deloresLayerFrame : Posix -> SpriteSheet -> String -> String -> List Animation -> Maybe SpriteSheet.FrameGeometry
+deloresLayerFrame time sheet animationName layerName animations =
     animations
         |> List.filter (\animation -> animation.name == animationName)
         |> List.head
-        |> Maybe.andThen (\animation -> animation.layers |> List.filter (\layer -> layer.name == deloresBodyLayerName) |> List.head)
+        |> Maybe.andThen (\animation -> animation.layers |> List.filter (\layer -> layer.name == layerName) |> List.head)
         |> Maybe.andThen
             (\layer ->
                 case layer.frames of
@@ -1440,33 +1508,53 @@ mouseOptions =
     }
 
 
-{-| Delores's own `(Int, Entity)`, if everything needed to draw her this
-frame has actually loaded: her `CostumeAssets` (Step 1's own loading
-cascade), her live `Actor` (for `position`), and a resolvable current
-frame (`deloresPoseFrame`). `Nothing` at any of those -- e.g. her costume
-hasn't finished loading yet, or (structurally impossible today, but not
-assumed away) she has no live `Actor` at all -- just means she isn't
-added to this frame's entity list, not a crash. Not gated on which room
-she's actually in: the caller (`sceneView`) only calls this for a room
-that already has `Just SceneAssets`, and Delores is the only actor ever
-placed in such a room today (see this codebase's own plan history).
+{-| Delores's own entities for this frame (`body` + `head1`, plus
+conditionally `blink` -- 0, 2, or 3 total), if everything needed to draw
+her has actually loaded: her `CostumeAssets` (Step 1's own loading
+cascade) and her live
+`Actor` (for `position`/`direction`/`isWalking`). `[]` when either hasn't
+resolved -- e.g. her costume hasn't finished loading yet, or
+(structurally impossible today, but not assumed away) she has no live
+`Actor` at all -- just means she isn't added to this frame's entity list,
+not a crash. Not gated on which room she's actually in: the caller
+(`sceneView`) only calls this for a room that already has
+`Just SceneAssets`, and Delores is the only actor ever placed in such a
+room today (see this codebase's own plan history).
 -}
-deloresEntity : Mat4 -> Vec2 -> PlayingModel -> Maybe ( Int, WebGL.Entity )
+deloresEntity : Mat4 -> Vec2 -> PlayingModel -> List ( Int, WebGL.Entity )
 deloresEntity projectionMatrix camera model =
     case ( loadedCostumeAssets deloresCostumeName model, Actor.get Actor.heroId model.actors ) of
         ( Just costumeAssets, Just actor ) ->
             let
                 ( _, flip ) =
                     poseSuffix actor.direction
+
+                animationName =
+                    deloresAnimationName actor
+
+                buildEntity zOrder geometry =
+                    ( zOrder, Scene.frameEntity projectionMatrix camera costumeAssets.texture actor.position flip geometry )
+
+                body =
+                    deloresLayerFrame model.lastFrameTime costumeAssets.spriteSheet animationName deloresBodyLayerName costumeAssets.animations
+                        |> Maybe.map (buildEntity deloresZOrder)
+
+                head =
+                    deloresLayerFrame model.lastFrameTime costumeAssets.spriteSheet animationName deloresHeadLayerName costumeAssets.animations
+                        |> Maybe.map (buildEntity (deloresZOrder + 1))
+
+                blink =
+                    if isBlinking model.lastFrameTime && not (Actor.isWalking actor) then
+                        deloresLayerFrame model.lastFrameTime costumeAssets.spriteSheet animationName deloresBlinkLayerName costumeAssets.animations
+                            |> Maybe.map (buildEntity (deloresZOrder + 2))
+
+                    else
+                        Nothing
             in
-            deloresPoseFrame model.lastFrameTime costumeAssets.spriteSheet (deloresAnimationName actor) costumeAssets.animations
-                |> Maybe.map
-                    (\geometry ->
-                        ( deloresZOrder, Scene.frameEntity projectionMatrix camera costumeAssets.texture actor.position flip geometry )
-                    )
+            List.filterMap identity [ body, head, blink ]
 
         _ ->
-            Nothing
+            []
 
 
 sceneView : PlayingModel -> Html Msg
@@ -1558,8 +1646,9 @@ sceneView model =
 
                         -- One combined, fully z-sorted list -- the
                         -- scene's own entities plus Delores's own
-                        -- entity (if she has one to draw this frame),
-                        -- sorted together by the shared numeric sort
+                        -- entities (`body` + `head1`, plus,
+                        -- conditionally, `blink` -- see `deloresEntity`'s
+                        -- own doc), sorted together by the shared numeric sort
                         -- key both carry. Replaces the old
                         -- `entitiesBehindActors`/`entitiesInFrontOfActors`
                         -- pair (and their two separate, DOM-stacked
@@ -1568,7 +1657,7 @@ sceneView model =
                         -- entities in this same list instead.
                         entities =
                             (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture assets.spriteSheet assets.scene
-                                ++ (deloresEntity projectionMatrix cameraOffset model |> Maybe.map List.singleton |> Maybe.withDefault [])
+                                ++ deloresEntity projectionMatrix cameraOffset model
                             )
                                 |> List.sortBy Tuple.first
                                 |> List.map Tuple.second

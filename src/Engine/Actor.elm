@@ -276,14 +276,24 @@ goes through the Canvas `renderActors` path (`visible = False` skips it
 entirely).
 
 Only fields that matter to the *logic* layer are actually mapped:
-`position`, `hotspot`/`interactive` (from `object.hotspot`, `Nothing` for
-`Prop`/`Spot` kinds -- gates `findAt`'s click hit-test for the first
-time with real, authored geometry instead of an always-empty rect), and
+`position`, `hotspot` (from `object.hotspot`, `Geometry.rectZero` when
+absent), `interactive` (from `object.kind` -- see below), and
 `usePosition`/`useDirection` (from `object.usePosition`/`.useDirection`,
-for `runScript`'s own walk-up-to-use approach). Never branches on
-`object.kind` itself -- every mapped field already comes from data
-presence, matching how `Engine.Scene`'s own rendering logic never reads
-`kind` either.
+for `runScript`'s own walk-up-to-use approach).
+
+`interactive = (object.kind == Scene.Default)`, not `object.hotspot /=
+Nothing` -- the two agree for `Prop`/`Spot` (neither ever carries a
+`hotspot` at all, per `ObjectKind`'s own field table) but *not* for
+`Trigger`: it does carry a `hotspot`, yet per `ObjectKind`'s own doc
+(grounded in `Overview.md`/`engines/twp`) that's "invisible zone objects
+used for camera/logic triggers," not a player-clickable verb hotspot --
+hotspot-presence alone would have wrongly made a `Trigger` object
+interactive the first time one gets ported (no `Diner.json` object is
+`Trigger` today, so this was latent, not yet observed live). `Default`
+is the only kind `Overview.md` itself calls "fully interactive (verbs,
+animations)," so this is the one place `objectActor` does branch on
+`object.kind` on purpose, unlike `Engine.Scene`'s own rendering logic,
+which never reads `kind` at all.
 
 `roomHeight` (the scene's own `size.y`) is needed for more than just the
 anchor: `object.position.y` is authored "height above the floor," not
@@ -314,7 +324,7 @@ objectActor roomId roomHeight object =
         |> setPosition (Vector2.vec2 object.position.x (Scene.objectPositionY roomHeight object))
         |> setRoom roomId
         |> setVisible False
-        |> setInteractive (object.hotspot /= Nothing)
+        |> setInteractive (object.kind == Scene.Default)
         |> setHotspot (toAdditiveHotspot (Maybe.withDefault Geometry.rectZero object.hotspot))
         |> setUsePosition (toAdditiveOffset (Maybe.withDefault Vector2.zero object.usePosition))
         |> setUseDirection (object.useDirection |> Maybe.map toOldDirection |> Maybe.withDefault East)

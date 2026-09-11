@@ -57,7 +57,7 @@ sceneStub objects =
     , ambientLight = Color.rgba 0 0 0 0
     , layers = []
     , objects = objects
-    , roomSize = Vec2 1 1
+    , size = Vec2 1 1
     , scaling = []
     , walkboxes = []
     }
@@ -85,7 +85,7 @@ suite =
                             { "name": "triggerTest", "kind": "Trigger", "hotspot": {"position": {"x": 127, "y": -33}, "width": 107, "height": 18}, "position": {"x": 160, "y": 90}, "usePosition": {"x": 185, "y": -30}, "useDirection": "Front", "zOrder": 90 },
                             { "name": "bankTellerSpot", "kind": "Spot", "position": {"x": 306, "y": 84}, "useDirection": "Front" }
                         ],
-                        "roomSize": {"x": 624, "y": 180},
+                        "size": {"x": 624, "y": 180},
                         "scaling": ["1.2@0", "1.0@58", ".85@78"],
                         "walkboxes": [
                             { "polygon": "(266,75);(363,75)" }
@@ -152,10 +152,10 @@ suite =
                         |> Result.map (.objects >> List.drop 3 >> List.head)
                         |> Expect.equal
                             (Ok (Just (ObjectEntry "bankTellerSpot" Spot (Vec2 306 84) Nothing Nothing (Just Front) Nothing [])))
-            , test "roomSize decodes via the same AltMath.Vector2.Extra.codec used everywhere else, no bespoke Vec2 codec needed" <|
+            , test "size decodes via the same AltMath.Vector2.Extra.codec used everywhere else, no bespoke Vec2 codec needed" <|
                 \_ ->
                     decode sample
-                        |> Result.map .roomSize
+                        |> Result.map .size
                         |> Expect.equal (Ok (Vec2 624 180))
             , test "scaling stays a raw, unparsed list of \"scale@y\" strings" <|
                 \_ ->
@@ -180,7 +180,7 @@ suite =
                             "ambientLight": "#00000000",
                             "layers": [],
                             "objects": [],
-                            "roomSize": {"x": 1, "y": 1},
+                            "size": {"x": 1, "y": 1},
                             "scaling": [],
                             "walkboxes": [],
                             "some_field_this_codec_has_never_heard_of": { "nested": true }
@@ -271,10 +271,10 @@ suite =
                                 >> List.map .name
                             )
                         |> Expect.equal (Ok [ "full", "gone" ])
-            , test "roomSize" <|
+            , test "size" <|
                 \_ ->
                     decode BankFixture.json
-                        |> Result.map .roomSize
+                        |> Result.map .size
                         |> Expect.equal (Ok (Vec2 624 180))
             , test "scaling: all three real breakpoints, none dropped" <|
                 \_ ->
@@ -335,14 +335,14 @@ suite =
                         |> Expect.equal Nothing
             ]
         , describe "toRoom" <|
-            [ test "id/width/height come straight from name/roomSize" <|
+            [ test "id/width/height come straight from name/size" <|
                 \_ ->
                     let
                         base =
                             sceneStub []
 
                         scene =
-                            { base | name = "Diner", roomSize = Vec2 480 180 }
+                            { base | name = "Diner", size = Vec2 480 180 }
 
                         room =
                             Scene.toRoom scene

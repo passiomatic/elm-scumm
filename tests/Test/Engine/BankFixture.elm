@@ -14,7 +14,7 @@ proves**: counts that used to describe the complete file (44 objects,
 13/12/1/18 by kind, 18 objects with animations/28 entries total) now
 describe this trimmed slice instead (5 objects, 2/1/1/1 by kind, 3 objects
 with animations/5 entries total) -- see that describe block's own updated
-wording. Layers/roomSize/scaling stay the real, complete ones (small
+wording. Layers/size/scaling stay the real, complete ones (small
 enough not to bother trimming).
 -}
 
@@ -207,7 +207,7 @@ json =
             }
         }
     ],
-    "roomSize": {
+    "size": {
         "x": 624,
         "y": 180
     },

@@ -49,7 +49,7 @@ import Zak.Runtime exposing (Env, State)
 {-| Fallback logical room height (room-space px), used only for a room
 with no real `Scene` (`TestRoom`/`TestRoom2`, matching `Room.roomHeight`)
 or whose `SceneAssets` haven't loaded yet -- every other room uses its
-own authored `Scene.roomSize.y` instead (`canvasHeightFor`).
+own authored `Scene.size.y` instead (`canvasHeightFor`).
 -}
 defaultCanvasHeight : Float
 defaultCanvasHeight =
@@ -89,7 +89,7 @@ sceneScalingFor maybeAssets =
         |> Maybe.withDefault defaultSceneScaling
 
 
-{-| The current room's own authored height (`Scene.roomSize.y`) if
+{-| The current room's own authored height (`Scene.size.y`) if
 loaded, `defaultCanvasHeight` otherwise -- the camera window always
 shows a room's *full* height (no vertical letterboxing/panning), so this
 is also literally the logical window height passed to `Viewport`.
@@ -97,7 +97,7 @@ is also literally the logical window height passed to `Viewport`.
 canvasHeightFor : Maybe SceneAssets -> Float
 canvasHeightFor maybeAssets =
     maybeAssets
-        |> Maybe.map (\assets -> assets.scene.roomSize.y)
+        |> Maybe.map (\assets -> assets.scene.size.y)
         |> Maybe.withDefault defaultCanvasHeight
 
 
@@ -406,7 +406,7 @@ initPlaying windowWidth dinerScene dinerSpriteSheet =
             toFloat dinerScene.roomScale
 
         height =
-            dinerScene.roomSize.y
+            dinerScene.size.y
 
         width =
             canvasWidthFor windowWidth scaling

@@ -76,7 +76,7 @@ over:**
   - **Wiped:** `roomBounds` (the scene-level one — unrelated to
     `ObjectEntry.hotspot`'s own rect, `Geometry.Rect` now, see the
     "Resolved" bullet below) has been removed entirely — field, codec,
-    and `Bank.json` key. Not because it was redundant with `roomSize`:
+    and `Bank.json` key. Not because it was redundant with `size`:
     a real room (`Bathroom.wimpy`,
     checked directly, not just `Overview.md`'s transcription) has
     `room_bounds` extent `320×240` against `room_size` `320×180` — genuinely
@@ -84,7 +84,7 @@ over:**
     "Cross-checking against a real, related engine" section found the
     real `engines/twp` engine never parses `room_bounds` into `Room` at
     all (zero matches anywhere in that engine's source) — camera bounds
-    come from `roomSize` alone. Kept-around-just-in-case geometry that a
+    come from `size` alone. Kept-around-just-in-case geometry that a
     real, related engine demonstrably never uses isn't worth the field.
   - `scaling` is a JSON array of `"scale@y"` strings (e.g. `"1.2@0"`,
     three breakpoints in `Bank.json`). `Engine.Scale` — already used by
@@ -102,14 +102,18 @@ over:**
     level. Kept as a plain `String` (`Walkbox`); parsing it into real
     points is a separate, not-yet-written step, the same as `polygon`'s
     sibling issues above.
-  - **Resolved:** `roomSize` decodes via the same `AltMath.Vector2.Extra
-    .codec` `SaveGame.elm`/`Geometry.elm` already use for every other
-    `Vec2` in this codebase — a JSON _object_ (`{"x": ..., "y": ...}`),
-    not a `[x, y]` array. `Bank.json` was changed to match (originally
-    ported from `.wimpy`'s own `(x,y)` tuple syntax as a 2-element array,
-    per the earlier, now-superseded conversion). `objects[].position`/
-    `usePosition` were converted the same way, for the same benefit, once
-    `ObjectEntry` (below) needed them.
+  - **Resolved:** `size` (the JSON key was `roomSize` until this got
+    renamed too, alongside the Elm-side field, to drop the redundant
+    "room" prefix now that a scene-wide vocabulary migration is under
+    way — see `design/...`/this module's own `Scene` vs `Room` framing)
+    decodes via the same `AltMath.Vector2.Extra.codec` `SaveGame.elm`/
+    `Geometry.elm` already use for every other `Vec2` in this codebase —
+    a JSON _object_ (`{"x": ..., "y": ...}`), not a `[x, y]` array.
+    `Bank.json` was changed to match (originally ported from `.wimpy`'s
+    own `(x,y)` tuple syntax as a 2-element array, per the earlier,
+    now-superseded conversion). `objects[].position`/`usePosition` were
+    converted the same way, for the same benefit, once `ObjectEntry`
+    (below) needed them.
   - **Resolved: `hotspot` decodes as `Geometry.Rect`, not a bespoke
     corner-pair type.** `.wimpy`'s own `hotspot: ((minX,minY),(maxX,maxY))`
     shape is a genuine reparametrization of `Rect`'s own `{position,
@@ -192,7 +196,7 @@ type alias Scene =
     , ambientLight : Color
     , layers : List LayerEntry
     , objects : List ObjectEntry
-    , roomSize : Vec2
+    , size : Vec2
     , scaling : List String
     , walkboxes : List Walkbox
     }
@@ -255,7 +259,7 @@ encode this via presence of separate `prop`/`spot`/`trigger` keys — but
 instead (`"kind": "Prop"`, etc., decoded by `objectKindCodec`, below),
 the same `Codec.enum Codec.string [...]` reshaping `Engine.Direction.codec`
 already does — matching this module's own established pattern of
-reshaping `Bank.json` away from `.wimpy`'s raw syntax (`roomSize`/
+reshaping `Bank.json` away from `.wimpy`'s raw syntax (`size`/
 `objects[].position` got the same treatment, see this module's own doc
 above) rather than keeping a presence-based decoder just because that's
 how the source data looked.
@@ -388,7 +392,7 @@ sceneCodec sheet =
         |> Codec.field "ambientLight" .ambientLight colorCodec
         |> Codec.field "layers" .layers (Codec.list layerCodec)
         |> Codec.field "objects" .objects (Codec.list (objectEntryCodec sheet))
-        |> Codec.field "roomSize" .roomSize Vector2.codec
+        |> Codec.field "size" .size Vector2.codec
         |> Codec.field "scaling" .scaling (Codec.list Codec.string)
         |> Codec.field "walkboxes" .walkboxes (Codec.list walkboxCodec)
         |> Codec.buildObject
@@ -563,8 +567,8 @@ toRoom scene =
             Room.make scene.name
     in
     { room
-        | width = scene.roomSize.x
-        , height = scene.roomSize.y
+        | width = scene.size.x
+        , height = scene.size.y
         , scaling = parseScaling scene.scaling
     }
 
@@ -652,7 +656,7 @@ viewSceneLayer camera imageUrl sheet scene keep =
             [ layersMatching keep scene
                 |> List.map (viewParallaxLayer camera imageUrl sheet)
             , objectsMatching keep scene
-                |> List.map (viewObjectPure camera scene.roomSize.y imageUrl sheet)
+                |> List.map (viewObjectPure camera scene.size.y imageUrl sheet)
             ]
         )
 
@@ -1003,7 +1007,7 @@ entitiesFor projection camera atlas sheet scene keep =
         [ layersMatching keep scene
             |> List.map (\layer -> ( layerZIndex layer.zOrder, layerEntity projection camera atlas sheet layer ))
         , objectsMatching keep scene
-            |> List.filterMap (objectEntity projection camera atlas sheet scene.roomSize.y)
+            |> List.filterMap (objectEntity projection camera atlas sheet scene.size.y)
         ]
         -- Sorted by the exact same numeric key the CSS renderer's own
         -- `z-index` already encodes (`layerZIndex`/`objectZIndex`), NOT

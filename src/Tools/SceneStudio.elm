@@ -64,7 +64,7 @@ room's own top-left origin — not centered, confirmed by the same
 `scenegraph.cpp`** (`ParallaxNode::drawCore`, `x + frame.spriteSourceSize.left`
 starting from `x = 0`): a layer's untrimmed source canvas anchors flush
 to the room's `(0, 0)`, the same as the background, so a layer wider
-than `roomSize` (all 4 real ones are — e.g. `near_foreground` is 732px
+than `size` (all 4 real ones are — e.g. `near_foreground` is 732px
 against a 624px room) simply overflows past the room's own bounds at
 `cameraX = 0`, clipped by the room stage's own `overflow: hidden`,
 exactly like it would in the real engine once `cameraX` starts moving
@@ -1208,7 +1208,7 @@ rectText rect =
         ++ String.fromFloat rect.height
 
 
-{-| The room stage, at native pixel size (`roomSize`, unscaled) with
+{-| The room stage, at native pixel size (`size`, unscaled) with
 `overflow: hidden` -- clipping any layer wider than the room itself the
 same way the real engine's own camera bounds would -- then magnified by
 the current `zoom` (from `Model`, defaulting to `roomScale`, see
@@ -1241,17 +1241,17 @@ viewScene zoom selectedObjectName hiddenLayerZOrders scene sheet =
         selectedMarkers =
             scene.objects
                 |> List.filter (\object -> Just object.name == selectedObjectName)
-                |> List.concatMap (viewObjectMarkers scene.roomSize.y)
+                |> List.concatMap (viewObjectMarkers scene.size.y)
     in
     div
-        [ style "width" (px (scene.roomSize.x * zoom))
-        , style "height" (px (scene.roomSize.y * zoom))
+        [ style "width" (px (scene.size.x * zoom))
+        , style "height" (px (scene.size.y * zoom))
         ]
         [ div
             [ id sceneStageId
             , style "position" "relative"
-            , style "width" (px scene.roomSize.x)
-            , style "height" (px scene.roomSize.y)
+            , style "width" (px scene.size.x)
+            , style "height" (px scene.size.y)
             , style "overflow" "hidden"
             , style "transform" ("scale(" ++ String.fromFloat zoom ++ ")")
             , style "transform-origin" "top left"
@@ -1259,7 +1259,7 @@ viewScene zoom selectedObjectName hiddenLayerZOrders scene sheet =
             , on "click" (Decode.map2 ClickedScene (Decode.field "clientX" Decode.float) (Decode.field "clientY" Decode.float))
             ]
             (List.map (viewParallaxLayer imageUrl sheet) visibleLayers
-                ++ List.map (viewObject scene.roomSize.y selectedObjectName imageUrl sheet) scene.objects
+                ++ List.map (viewObject scene.size.y selectedObjectName imageUrl sheet) scene.objects
                 ++ selectedMarkers
             )
         ]
@@ -1682,7 +1682,7 @@ smallestObjectAt : Float -> Float -> Scene -> SpriteSheet -> Maybe String
 smallestObjectAt roomX roomY scene sheet =
     scene.objects
         |> List.filter (\object -> object.kind == Default)
-        |> List.filterMap (objectHitRect scene.roomSize.y sheet)
+        |> List.filterMap (objectHitRect scene.size.y sheet)
         |> List.filter (\rect -> hitRectContains rect roomX roomY)
         |> List.Extra.minimumBy (\rect -> rect.width * rect.height)
         |> Maybe.map .name

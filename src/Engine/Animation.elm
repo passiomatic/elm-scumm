@@ -82,7 +82,7 @@ DeloresDev's own `"{x,y}"` vector-string encoding (594 real occurrences,
 all plain integer pairs, checked) doesn't match `AltMath.Vector2.Extra
 .codec`'s `{"x": ..., "y": ...}` object shape directly — so, the same
 reshaping this session has applied to `Bank.json` repeatedly
-(`roomSize`/`roomBounds`/`objects[].position`/`kind`), `Animation/
+(`size`/`roomBounds`/`objects[].position`/`kind`), `Animation/
 DeloresAnimation.json` was changed to the object shape instead, letting
 `offsets` reuse the one shared `Vec2` codec rather than a bespoke
 string parser.

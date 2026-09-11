@@ -154,7 +154,7 @@ def convert(source):
     out["objects"] = [convert_object(o) for o in source["objects"]]
     # room_bounds dropped -- see the sanity check in __main__ below,
     # which refuses to drop it silently if it ever isn't just room_size.
-    out["roomSize"] = vec2(source["room_size"])
+    out["size"] = vec2(source["room_size"])
     out["scaling"] = list(source.get("scaling", []))
     out["walkboxes"] = [OrderedDict([("polygon", w["polygon"])]) for w in source.get("walkboxes", [])]
     return out

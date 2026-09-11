@@ -134,13 +134,22 @@ follow dt target ({ offset, width, height } as viewport) =
                 0
 
         deltaY =
-            -- Check if target is moving torwards top/bottom edges
-            -- if target.y < (offset.y + minDistanceFromEdgeY) then
-            --     target.y - (offset.y + minDistanceFromEdgeX)
-            -- else if target.y > (offset.y + height - minDistanceFromEdgeY) then
-            --     target.y - (offset.y + height - minDistanceFromEdgeX)
-            -- else
-            0
+            -- Check if target is moving towards top/bottom edges -- same
+            -- shape as `deltaX` above, `width`/`minDistanceFromEdgeX`
+            -- swapped for `height`/`minDistanceFromEdgeY`. (This was
+            -- previously commented out with `minDistanceFromEdgeX` still
+            -- used in both return expressions below -- a copy/paste bug
+            -- that would have moved the camera vertically by the
+            -- *horizontal* dead-zone width, fixed here alongside
+            -- uncommenting.)
+            if target.y < (offset.y + minDistanceFromEdgeY) then
+                target.y - (offset.y + minDistanceFromEdgeY)
+
+            else if target.y > (offset.y + height - minDistanceFromEdgeY) then
+                target.y - (offset.y + height - minDistanceFromEdgeY)
+
+            else
+                0
     in
     if deltaX == 0 && deltaY == 0 then
         -- No movement since previous frame

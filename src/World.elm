@@ -9,10 +9,7 @@ import Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorId, Room, RoomId, WorldChange(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
-import Room
 import Scripts.Api as Api exposing (..)
-import Scripts.TestRoom as TestRoom
--- import Scripts.TestRoom as BaseCorridor1
 import Sprite exposing (Atlas(..), Sprite(..))
 
 
@@ -68,14 +65,6 @@ dinerDoor =
 actors : Dict ActorId Actor
 actors =
     [ hero
-    , TestRoom.bear
-    , TestRoom.note
-    , TestRoom.door
-    , TestRoom.wallClock
-    , TestRoom.door2
-    , TestRoom.door3
-    , TestRoom.sheriff
-    , murale
     , dinerDoor
     ]
         |> List.map (\actor -> ( actor.id, actor ))
@@ -86,28 +75,16 @@ actors =
 -- ROOMS
 
 
-otherRoomId =
-    "TestRoom2"
-
-
-murale =
-    Actor.template "Murale" Sprite.defaultAtlas Sprite.default Api.basicScript
-
-
-testRoom2 =
-    Room.make otherRoomId
-        |> Room.setArtworkUrl "./art/TestRoom2.png"
-        |> Room.setEnterScript (\_ -> [ wait 0.5, heroSayNoWait "Is anybody here?" ])
-
-
 {-| `dinerRoom` (built from `Diner.json`'s real geometry via
-`Engine.Scene.toRoom`, decoded once at boot in `Main.elm`) is the new
-default/first room -- `TestRoom`/`TestRoom2` stay reachable, just no
-longer the game's own starting point.
+`Engine.Scene.toRoom`, decoded once at boot in `Main.elm`) is the game's
+only room today -- `TestRoom`/`TestRoom2` (the original placeholder
+Canvas-rendered rooms, `Sheriff`/`bear`/`note`/doors/wall clock included)
+were removed once Diner became the real, WebGL-rendered room this
+project actually develops/tests against.
 -}
 rooms : Room -> Zipper Room
 rooms dinerRoom =
-    Zipper.fromCons dinerRoom [ TestRoom.room, testRoom2 ]
+    Zipper.singleton dinerRoom
 
 
 

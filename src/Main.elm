@@ -48,9 +48,13 @@ import Zak.Runtime exposing (Env, State)
 
 
 {-| Fallback logical room height (room-space px), used only for a room
-with no real `Scene` (`TestRoom`/`TestRoom2`, matching `Room.roomHeight`)
-or whose `SceneAssets` haven't loaded yet -- every other room uses its
-own authored `Scene.size.y` instead (`canvasHeightFor`).
+with no real `Scene` at all (matching `Room.roomHeight`) or whose
+`SceneAssets` haven't loaded yet -- every other room uses its own
+authored `Scene.size.y` instead (`canvasHeightFor`). No real room lacks a
+`Scene` today (`TestRoom`/`TestRoom2`, the last ones that did, were
+removed once Diner became this project's own dev/test room) -- kept as a
+structural fallback, not dead code, since `Room.make`'s own default is
+still a `Scene`-less `Room`.
 -}
 defaultCanvasHeight : Float
 defaultCanvasHeight =
@@ -215,11 +219,10 @@ sceneAssetsFor roomId model =
 
 
 {-| `sceneAssetsFor`, collapsed to a `Maybe` -- `Just` only once `Loaded`
-(a room still loading, failed, or never requested at all -- e.g.
-`TestRoom`/`TestRoom2`, which have no real `Scene` at all -- all become
-`Nothing` alike). What `sceneView`'s WebGL branch and `resizeViewportAndHud`
-both actually want: "is there a real scene to render/size against right
-now, yes or no."
+(a room still loading, failed, never requested at all, or with no real
+`Scene` at all -- all become `Nothing` alike). What `sceneView`'s WebGL
+branch and `resizeViewportAndHud` both actually want: "is there a real
+scene to render/size against right now, yes or no."
 -}
 loadedSceneAssets : RoomId -> PlayingModel -> Maybe SceneAssets
 loadedSceneAssets roomId model =
@@ -1587,9 +1590,13 @@ sceneView model =
         -- once her room has `Just SceneAssets` -- excluded here so she
         -- doesn't draw twice (see `deloresEntity`'s own doc for why this
         -- is safe: she's the only actor ever placed in a WebGL room
-        -- today). A room with no `Scene` at all (`TestRoom`) never takes
-        -- this branch, and keeps drawing every one of its own actors via
-        -- `Canvas` exactly as before.
+        -- today). A room with no `Scene` at all never takes this branch,
+        -- and keeps drawing every one of its own actors via `Canvas`
+        -- exactly as before (no such room exists in `World.actors`/
+        -- `World.rooms` today, now that `TestRoom`/`TestRoom2` -- the
+        -- last ones that did -- have been removed; this stays the real
+        -- fallback path, not dead code, for whatever the next
+        -- Canvas-only room turns out to be).
         canvasActors =
             case maybeSceneAssets of
                 Just _ ->

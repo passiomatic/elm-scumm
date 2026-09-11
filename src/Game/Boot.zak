@@ -1,14 +1,16 @@
 # ----------------------------------------------------------------------------
 #
-#  Tentative: the first real actor moved out of Elm (src/Scripts/TestRoom.elm's
-#  `sheriff`) and into Zak, to prove the "Zak path" end to end. Unlike
-#  design/Bank.zak's pretend-natives experiment, this uses only natives that
-#  actually exist today (Actor.say_line, Thread.start/wait_for, define_actor).
+#  Tentative: this file is where a real actor's Zak identity/behavior gets
+#  defined, proving the "Zak path" end to end -- Actor.runScript tries a
+#  matching Zak table first, per verb, only falling through to an actor's
+#  own Elm `Script` closures when a verb field is missing.
 #
-#  Only `verb_talkto` is defined -- Sheriff's other verbs (Look, Use, ...)
-#  still fall back to whatever src/Scripts/TestRoom.elm's own Elm `Script`
-#  provides: Actor.runScript tries Zak first, per verb, and only falls
-#  through to the Elm closures when a verb field is missing.
+#  Used to also define `Sheriff` (the first real actor moved out of Elm this
+#  way, living in `src/Scripts/TestRoom.elm`) -- removed alongside
+#  `TestRoom`/`TestRoom2` once Diner (Delores's own real, WebGL-rendered
+#  room) became this project's actual dev/test room and those placeholder
+#  Canvas rooms/actors were deleted. `Delores`, below, is the only real
+#  actor left.
 #
 #  Later: this file grows into the real Boot.zak manifest design/Engine
 #  Implementation.md's "World loading" section describes
@@ -59,15 +61,4 @@ let Delores = define_actor("Delores", {
     name = "Delores",
     talk_color = "#bd8cbfff",
     default_costume = "DeloresAnimation"
-})
-
-let Sheriff = define_actor("Sheriff", {
-    verb_talkto = function(self):
-        Thread.start(function():
-            Actor.say_line("Busy day, uh?", Delores)
-            Thread.wait_for(1.4)
-            Actor.say_line("Get lost. We don't like strangers here.", self)
-        end)
-        return nil
-    end
 })

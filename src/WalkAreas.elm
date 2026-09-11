@@ -4,38 +4,6 @@ import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Graph exposing (Graph) 
 import Pathfinding exposing (WalkPath)
 
-walkPathTestRoom: WalkPath
-walkPathTestRoom = {
-    outerLoop = 
-        [   
-            (0, vec2 5 119),
-            (1, vec2 5 187),
-            (2, vec2 44 165),
-            (3, vec2 80 186),
-            (4, vec2 316 187),
-            (5, vec2 314 117),
-            (6, vec2 268 136),
-            (7, vec2 231 118)
-            ]
-    , innerLoop = 
-        [
-            
-                (-1, vec2 148 145),
-                (-2, vec2 184 122),
-                (-3, vec2 225 120),
-                (-4, vec2 246 147),
-                (-5, vec2 233 185),
-                (-6, vec2 188 186)
-                
-        ]    
-    }
-
-walkTestRoom: Graph Vec2 ()
-walkTestRoom =
-    Graph.empty 
-        |> Pathfinding.build walkPathTestRoom.outerLoop 
-        |> Pathfinding.buildInner walkPathTestRoom.innerLoop
-    
 walkPathBaseCorridor1: WalkPath
 walkPathBaseCorridor1 = {
     outerLoop = 

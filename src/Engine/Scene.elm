@@ -7,8 +7,8 @@ module Engine.Scene exposing
     , Walkbox
     , bind
     , codec
-    , entitiesBehindActors
-    , entitiesInFrontOfActors
+    , entitiesWithZOrder
+    , frameEntity
     , layersMatching
     , objectsMatching
     , toRoom
@@ -778,17 +778,22 @@ offset scheme is checked against.
 -}
 zIndexFor : Int -> String
 zIndexFor zOrder =
-    String.fromInt (layerZIndex zOrder)
+    String.fromInt (layerZOrder zOrder)
 
 
-{-| The numeric core of `zIndexFor`, factored out so `entitiesFor` (the
-WebGL renderer) can sort by the exact same total order the CSS renderer
-already gets "for free" via `z-index` -- WebGL has no such thing, so
-draw-order (ascending `layerZIndex`/`objectZIndex`, back-to-front) is
-what stands in for it there.
+{-| The numeric core of `zIndexFor`, factored out so `entitiesWithZOrder`
+(the WebGL renderer) can sort by the exact same total order the CSS
+renderer already gets "for free" via `z-index` -- WebGL has no such
+thing, so draw-order (ascending `layerZOrder`/`objectZOrder`,
+back-to-front) is what stands in for it there. Named `*ZOrder`, not
+`*ZIndex` -- unlike `zIndexFor`/`objectZIndexFor` (which really do
+produce a CSS `z-index` string), this is a general-purpose numeric sort
+key with nothing CSS-specific about it; `Scene.zOrder`/`LayerEntry.zOrder`/
+`ObjectEntry.zOrder` already establish "z-order" as this codebase's own
+vocabulary for the underlying concept.
 -}
-layerZIndex : Int -> Int
-layerZIndex zOrder =
+layerZOrder : Int -> Int
+layerZOrder zOrder =
     if zOrder < 0 then
         10000 - zOrder
 
@@ -805,14 +810,15 @@ safely below the foreground layers' huge offset -- see
 -}
 objectZIndexFor : Int -> String
 objectZIndexFor zOrder =
-    String.fromInt (objectZIndex zOrder)
+    String.fromInt (objectZOrder zOrder)
 
 
-{-| The numeric core of `objectZIndexFor` -- see `layerZIndex`'s own doc
-for why `entitiesFor` needs this as a plain `Int`, not a CSS string.
+{-| The numeric core of `objectZIndexFor` -- see `layerZOrder`'s own doc
+for why `entitiesWithZOrder` needs this as a plain `Int`, not a CSS
+string.
 -}
-objectZIndex : Int -> Int
-objectZIndex zOrder =
+objectZOrder : Int -> Int
+objectZOrder zOrder =
     1000 - zOrder
 
 
@@ -960,38 +966,44 @@ toGL v =
     V2.vec2 v.x v.y
 
 
-{-| The WebGL equivalent of `viewBehindActors` -- same partitioning
-(`zOrder >= 0`), same camera-alignment contract, but returning
-`WebGL.Entity`s (for `WebGL.toHtml`/`toHtmlWith`) instead of `Html msg`.
+{-| Every one of this `Scene`'s own entities -- every layer (its own
+tiles batched into one mesh, since a layer's tiles never need to
+individually interleave in z-order with anything else) plus one entity
+per renderable object (kept separate, *not* batched into one big objects
+mesh, specifically so each object's own `zOrder` still determines its
+individual place in the draw-order sequence relative to every layer --
+batching them would silently break z-ordering for any object whose
+`zOrder` falls between two layers, even though nothing in today's real
+scenes happens to exercise that case) -- each tagged with its own sort
+key (`layerZOrder`/`objectZOrder`), **unsorted and unsplit**.
+
+Replaces the old `entitiesBehindActors`/`entitiesInFrontOfActors` pair --
+their whole reason to exist was partitioning entities around a
+DOM-stacked `Canvas` actor layer sandwiched between two WebGL canvases.
+Now that actors render as real entities within this same list (see
+`Main.elm`'s own `sceneView`), that split serves no purpose: the caller
+appends its own `(Int, Entity)` pairs (actors) to what this returns,
+sorts the combined list by the tagged key, and draws everything through
+one `WebGL.toHtmlWith` call. `Scene` itself stays actor-agnostic here --
+it has no idea an actor exists, it just hands back "my own stuff, each
+tagged with where it belongs in the draw order."
+
 `projection` is the caller's own orthographic matrix (see `Uniforms`'
 doc) -- built once per frame in `Main.elm`, not here, since it depends on
 the canvas' own logical size, nothing this module knows about.
--}
-entitiesBehindActors : Mat4 -> Vec2 -> Texture -> SpriteSheet -> Scene -> List Entity
-entitiesBehindActors projection camera atlas sheet scene =
-    entitiesFor projection camera atlas sheet scene (\zOrder -> zOrder >= 0)
 
-
-{-| The WebGL equivalent of `viewInFrontOfActors` (`zOrder < 0`) -- see
-`entitiesBehindActors`' own doc for everything else.
--}
-entitiesInFrontOfActors : Mat4 -> Vec2 -> Texture -> SpriteSheet -> Scene -> List Entity
-entitiesInFrontOfActors projection camera atlas sheet scene =
-    entitiesFor projection camera atlas sheet scene (\zOrder -> zOrder < 0)
-
-
-{-| One entity per layer (its own tiles batched into one mesh, since a
-layer's tiles never need to individually interleave in z-order with
-anything else) plus one entity per renderable object (kept separate,
-*not* batched into one big objects mesh, specifically so each object's
-own `zOrder` still determines its individual place in the draw-order
-sequence relative to every layer -- batching them would silently break
-z-ordering for any object whose `zOrder` falls between two layers, even
-though nothing in today's real scenes happens to exercise that case).
 Draw order alone determines what's on top (`entityFor` disables depth
 testing) -- matching the CSS renderer's own `z-index`-is-just-a-sort-key
-semantics exactly, just expressed as list order instead of a CSS
-property.
+semantics exactly, just expressed as a sortable tag instead of a CSS
+property. Concretely, and why the tag can't just be list order or raw
+`zOrder`: Diner's `sky` (zOrder 2) and `hills` (zOrder 1) both sit
+alongside `background` (zOrder 0) in `scene.layers`/`background`, but
+`layerZOrder` maps those to -2/-1/0 respectively, so `sky` (furthest
+back) must draw *first* and `background` *last* -- the reverse of
+sorting by raw `zOrder` ascending, which would draw `background` first
+and `sky` last, painting the sky gradient over the whole room. Confirmed
+live: that exact bug was what made the floor render as a smeared
+gradient before this sort key existed.
 
 Deliberately not optimized yet: every mesh here is rebuilt from scratch
 on every call (i.e. every `view`), which the `elm-explorations/webgl`
@@ -1001,32 +1013,14 @@ this. Correctness first, matching this project's own established
 precedent (see the original WebGL-migration plan's own object-count
 reasoning) -- revisit if this is ever measured to matter.
 -}
-entitiesFor : Mat4 -> Vec2 -> Texture -> SpriteSheet -> Scene -> (Int -> Bool) -> List Entity
-entitiesFor projection camera atlas sheet scene keep =
+entitiesWithZOrder : Mat4 -> Vec2 -> Texture -> SpriteSheet -> Scene -> List ( Int, Entity )
+entitiesWithZOrder projection camera atlas sheet scene =
     List.concat
-        [ layersMatching keep scene
-            |> List.map (\layer -> ( layerZIndex layer.zOrder, layerEntity projection camera atlas sheet layer ))
-        , objectsMatching keep scene
+        [ allSceneLayers scene
+            |> List.map (\layer -> ( layerZOrder layer.zOrder, layerEntity projection camera atlas sheet layer ))
+        , scene.objects
             |> List.filterMap (objectEntity projection camera atlas sheet scene.size.y)
         ]
-        -- Sorted by the exact same numeric key the CSS renderer's own
-        -- `z-index` already encodes (`layerZIndex`/`objectZIndex`), NOT
-        -- by JSON array order or raw `zOrder` -- WebGL draw order is
-        -- literally what determines paint order here (no `z-index`
-        -- equivalent exists), and neither "layers array then objects
-        -- array" nor "sort layers by their own raw `zOrder`" produces
-        -- that order correctly. Concretely: Diner's `sky` (zOrder 2) and
-        -- `hills` (zOrder 1) both land in `entitiesBehindActors`'
-        -- `zOrder >= 0` set alongside `background` (zOrder 0) --
-        -- `layerZIndex` maps those to -2/-1/0 respectively, so `sky`
-        -- (furthest back) must draw *first* and `background` *last* --
-        -- the reverse of sorting by raw `zOrder` ascending, which would
-        -- draw `background` first and `sky` last, painting the sky
-        -- gradient over the whole room. Confirmed live: that exact bug
-        -- was what made the floor render as a smeared gradient before
-        -- this sort existed.
-        |> List.sortBy Tuple.first
-        |> List.map Tuple.second
 
 
 layerEntity : Mat4 -> Vec2 -> Texture -> SpriteSheet -> LayerEntry -> Entity
@@ -1064,8 +1058,8 @@ gating -- `Trigger`/`Spot`, an object with no `animations`, or a frame
 name the sheet doesn't have all resolve to `Nothing` here too). Anchors
 the same way `viewObjectPure` does: `position` is the sprite's own
 *center*, `objectPositionY` flips the floor-up Y convention to top-down.
-Returns the object's own `objectZIndex` alongside its `Entity` -- see
-`entitiesFor`'s own doc for why every object needs to carry its
+Returns the object's own `objectZOrder` alongside its `Entity` -- see
+`entitiesWithZOrder`'s own doc for why every object needs to carry its
 individual sort key rather than just relying on array order.
 -}
 objectEntity : Mat4 -> Vec2 -> Texture -> SpriteSheet -> Float -> ObjectEntry -> Maybe ( Int, Entity )
@@ -1074,22 +1068,49 @@ objectEntity projection camera atlas sheet roomHeight object =
         |> Maybe.map
             (\( zOrder, geometry ) ->
                 let
-                    ( atlasWidth, atlasHeight ) =
-                        atlasSize atlas
-
-                    originX =
-                        object.position.x - geometry.sourceSize.x / 2
-
-                    originY =
-                        objectPositionY roomHeight object - geometry.sourceSize.y / 2
-
-                    mesh =
-                        WebGL.triangles (quad atlasWidth atlasHeight originX originY geometry)
+                    anchor =
+                        Vector2.vec2 object.position.x (objectPositionY roomHeight object)
                 in
                 -- Objects don't carry their own `parallax` (same implicit
                 -- `parallax = 1` `viewObjectPure`'s own doc already notes).
-                ( objectZIndex zOrder, entityFor projection camera 1 atlas mesh )
+                ( objectZOrder zOrder, frameEntity projection camera atlas anchor geometry )
             )
+
+
+{-| Builds one entity for a single frame, anchored at a world-space point
+(`anchor`) -- the frame's own `sourceSize` box centered on that point,
+same convention `objectEntity` already uses for scene objects. Exposed
+(rather than kept internal) so `Main.elm` can build an entity for an
+actor's current animation frame the same way, without duplicating the
+`quad`/`entityFor`/`atlasSize` plumbing -- see this codebase's own plan
+history for why an actor needs this: it renders as a real entity within
+this same WebGL scene now, not via a separate `Canvas`-drawn sprite.
+
+Deliberately the *simpler* of two anchor concepts in this codebase:
+`Sprite.elm`'s Canvas rendering anchors via an authored, per-actor
+`pivot` plus a `scaleFactor`/direction-flip transform, calibrated against
+placeholder art's own dimensions -- a different, more specific thing
+than what's needed here. This `anchor` is just "the point this frame's
+`sourceSize` box is centered on," nothing calibrated -- good enough to
+render *something* recognizable; expect it to need real per-actor
+calibration once more than a first pass matters.
+-}
+frameEntity : Mat4 -> Vec2 -> Texture -> Vec2 -> FrameGeometry -> Entity
+frameEntity projection camera atlas anchor geometry =
+    let
+        ( atlasWidth, atlasHeight ) =
+            atlasSize atlas
+
+        originX =
+            anchor.x - geometry.sourceSize.x / 2
+
+        originY =
+            anchor.y - geometry.sourceSize.y / 2
+
+        mesh =
+            WebGL.triangles (quad atlasWidth atlasHeight originX originY geometry)
+    in
+    entityFor projection camera 1 atlas mesh
 
 
 entityFor : Mat4 -> Vec2 -> Float -> Texture -> Mesh Vertex -> Entity

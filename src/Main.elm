@@ -1,7 +1,7 @@
 module Main exposing (main)
 
 import Actor
-import AltMath.Vector2 as Vector2
+import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Browser
 import Browser.Dom
@@ -492,6 +492,89 @@ worth generalizing once a second actor needs a costume too.
 deloresCostumeName : String
 deloresCostumeName =
     "DeloresAnimation"
+
+
+{-| The one animation Delores renders this step -- hardcoded, not chosen
+by any real per-actor "current animation" concept (that's separate,
+later work -- see this codebase's own plan history). `"stand_front"` is
+a real name in `Animation/DeloresAnimation.json`.
+-}
+deloresAnimationName : String
+deloresAnimationName =
+    "stand_front"
+
+
+{-| The one rig layer this step draws -- every other real layer
+(`head1`-`head6`'s lip-sync visemes, `blink`) is out of scope here (see
+this codebase's own plan history).
+-}
+deloresBodyLayerName : String
+deloresBodyLayerName =
+    "body"
+
+
+{-| Playback rate when neither the layer nor the animation itself sets
+`fps` -- same fallback, and same value, `Tools/AnimationStudio.elm`'s own
+`defaultFps` already uses for the identical gap.
+-}
+defaultAnimationFps : Float
+defaultAnimationFps =
+    8
+
+
+{-| Delores's own numeric WebGL sort key -- a fixed constant sitting
+between every real object's `objectZOrder` range (`1000 - zOrder`, always
+positive for real data) and the foreground layers' `layerZOrder` range
+(`10000 - zOrder`, only reached by `zOrder < 0`) -- see
+`Engine.Scene.entitiesWithZOrder`'s own doc for that scheme. This keeps
+Delores drawing in front of every background layer/object but behind
+`near_foreground`/`mid_foreground`, the same "actors sit between
+background and foreground" rule this engine already enforced via two
+separate DOM-stacked WebGL canvases, now expressed as one shared sort
+key instead.
+-}
+deloresZOrder : Int
+deloresZOrder =
+    5000
+
+
+{-| Delores's current frame -- finds `deloresAnimationName`'s own
+`deloresBodyLayerName` layer, picks the frame the wall clock currently
+lands on (same `Time.posixToMillis time // frameDuration` modulo scheme
+`Sprite.elm`'s own `render` already uses for every other actor), and
+resolves it against the loaded sheet. `Nothing` if the animation/layer
+don't exist, the layer has no frames, or the resolved frame name isn't
+in `sheet` -- any of which just means Delores doesn't render this frame,
+not a crash.
+-}
+deloresPoseFrame : Posix -> SpriteSheet -> List Animation -> Maybe SpriteSheet.FrameGeometry
+deloresPoseFrame time sheet animations =
+    animations
+        |> List.filter (\animation -> animation.name == deloresAnimationName)
+        |> List.head
+        |> Maybe.andThen (\animation -> animation.layers |> List.filter (\layer -> layer.name == deloresBodyLayerName) |> List.head)
+        |> Maybe.andThen
+            (\layer ->
+                case layer.frames of
+                    [] ->
+                        Nothing
+
+                    frames ->
+                        let
+                            fps =
+                                layer.fps
+                                    |> Maybe.map toFloat
+                                    |> Maybe.withDefault defaultAnimationFps
+
+                            frameDuration =
+                                round (1000 / fps)
+
+                            index =
+                                modBy (List.length frames) (Time.posixToMillis time // frameDuration)
+                        in
+                        frames |> List.drop index |> List.head
+            )
+        |> Maybe.andThen (\frameName -> SpriteSheet.frame frameName sheet)
 
 
 getSaveGameData : String -> Cmd Msg
@@ -1308,6 +1391,31 @@ mouseOptions =
     }
 
 
+{-| Delores's own `(Int, Entity)`, if everything needed to draw her this
+frame has actually loaded: her `CostumeAssets` (Step 1's own loading
+cascade), her live `Actor` (for `position`), and a resolvable current
+frame (`deloresPoseFrame`). `Nothing` at any of those -- e.g. her costume
+hasn't finished loading yet, or (structurally impossible today, but not
+assumed away) she has no live `Actor` at all -- just means she isn't
+added to this frame's entity list, not a crash. Not gated on which room
+she's actually in: the caller (`sceneView`) only calls this for a room
+that already has `Just SceneAssets`, and Delores is the only actor ever
+placed in such a room today (see this codebase's own plan history).
+-}
+deloresEntity : Mat4 -> Vec2 -> PlayingModel -> Maybe ( Int, WebGL.Entity )
+deloresEntity projectionMatrix camera model =
+    case ( loadedCostumeAssets deloresCostumeName model, Actor.get Actor.heroId model.actors ) of
+        ( Just costumeAssets, Just actor ) ->
+            deloresPoseFrame model.lastFrameTime costumeAssets.spriteSheet costumeAssets.animations
+                |> Maybe.map
+                    (\geometry ->
+                        ( deloresZOrder, Scene.frameEntity projectionMatrix camera costumeAssets.texture actor.position geometry )
+                    )
+
+        _ ->
+            Nothing
+
+
 sceneView : PlayingModel -> Html Msg
 sceneView model =
     let
@@ -1318,14 +1426,29 @@ sceneView model =
             Engine.actorsInRoom (Just room.id) model.actors
 
         -- A room whose real `Scene`/`SpriteSheet`/`Texture` have all
-        -- loaded renders via WebGL (`Engine.Scene.entitiesBehindActors`/
-        -- `entitiesInFrontOfActors`) instead of `Room.render`'s flat-PNG/
-        -- placeholder `Canvas` drawing. Every other room (no matching
-        -- `Scene` at all, or still loading/failed -- see
-        -- `requestSceneAssets`) falls back to that `Canvas` path
-        -- unchanged.
+        -- loaded renders via one fully z-sorted WebGL canvas (`Engine
+        -- .Scene.entitiesWithZOrder`, combined with Delores's own entity
+        -- below) instead of `Room.render`'s flat-PNG/placeholder `Canvas`
+        -- drawing. Every other room (no matching `Scene` at all, or
+        -- still loading/failed -- see `requestSceneAssets`) falls back
+        -- to that `Canvas` path unchanged.
         maybeSceneAssets =
             loadedSceneAssets room.id model
+
+        -- Delores renders as a real WebGL entity, not a `Canvas` sprite,
+        -- once her room has `Just SceneAssets` -- excluded here so she
+        -- doesn't draw twice (see `deloresEntity`'s own doc for why this
+        -- is safe: she's the only actor ever placed in a WebGL room
+        -- today). A room with no `Scene` at all (`TestRoom`) never takes
+        -- this branch, and keeps drawing every one of its own actors via
+        -- `Canvas` exactly as before.
+        canvasActors =
+            case maybeSceneAssets of
+                Just _ ->
+                    actors |> List.filter (\actor -> actor.id /= Actor.heroId)
+
+                Nothing ->
+                    actors
 
         -- The camera window itself: `scaling` is the current room's own
         -- authored pixels-per-unit (`sceneScalingFor`), `height` its own
@@ -1373,7 +1496,35 @@ sceneView model =
         (List.concat
             [ case maybeSceneAssets of
                 Just assets ->
-                    [ webglLayer -1 physicalWidth physicalHeight (Scene.entitiesBehindActors (projection width height) (Viewport.translation model.viewport) assets.texture assets.spriteSheet assets.scene) ]
+                    let
+                        cameraOffset =
+                            Viewport.translation model.viewport
+
+                        projectionMatrix =
+                            projection width height
+
+                        -- One combined, fully z-sorted list -- the
+                        -- scene's own entities plus Delores's own
+                        -- entity (if she has one to draw this frame),
+                        -- sorted together by the shared numeric sort
+                        -- key both carry. Replaces the old
+                        -- `entitiesBehindActors`/`entitiesInFrontOfActors`
+                        -- pair (and their two separate, DOM-stacked
+                        -- WebGL canvases sandwiching the `Canvas`
+                        -- actor layer) -- actors now render as real
+                        -- entities in this same list instead.
+                        entities =
+                            (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture assets.spriteSheet assets.scene
+                                ++ (deloresEntity projectionMatrix cameraOffset model |> Maybe.map List.singleton |> Maybe.withDefault [])
+                            )
+                                |> List.sortBy Tuple.first
+                                |> List.map Tuple.second
+                    in
+                    -- Negative: sits behind the `Canvas` element below,
+                    -- which (for a WebGL room) now only ever draws
+                    -- `Fx`/`Hud` -- both meant to sit on top of the
+                    -- whole scene, Delores included.
+                    [ webglLayer -1 physicalWidth physicalHeight entities ]
 
                 Nothing ->
                     []
@@ -1399,7 +1550,7 @@ sceneView model =
 
                             Nothing ->
                                 Room.render room model.textures
-                        , renderActors model.lastFrameTime room.scaling actors
+                        , renderActors model.lastFrameTime room.scaling canvasActors
                         , Fx.render model.fx width height
                         ]
                     , Canvas.group
@@ -1410,12 +1561,6 @@ sceneView model =
                         [ Hud.render model ]
                     ]
               ]
-            , case maybeSceneAssets of
-                Just assets ->
-                    [ webglLayer 1 physicalWidth physicalHeight (Scene.entitiesInFrontOfActors (projection width height) (Viewport.translation model.viewport) assets.texture assets.spriteSheet assets.scene) ]
-
-                Nothing ->
-                    []
             , renderBalloons model
             ]
         )

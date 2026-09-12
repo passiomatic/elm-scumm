@@ -31,6 +31,7 @@ import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 as Mat4 exposing (Mat4)
 -- import Pathfinding
+import Random
 import Room
 import Set exposing (Set)
 import Sprite exposing (Atlas(..))
@@ -441,6 +442,7 @@ type alias LoadingModel =
     , dinerSpriteSheet : LoadStatus SpriteSheet
     , zakSources : List (LoadStatus String)
     , windowWidth : Float
+    , randomSeedMillis : Int
     }
 
 
@@ -695,9 +697,11 @@ init () =
         , dinerSpriteSheet = Assets.Loading
         , zakSources = List.map (always Assets.Loading) Boot.sourceUrls
         , windowWidth = defaultWindowWidth
+        , randomSeedMillis = 0
         }
     , Cmd.batch
         (getWindowWidth
+            :: Task.perform GotRandomSeed Time.now
             :: Assets.fetchJson (sceneUrl startingRoomId) Scene.codec (SceneReceived startingRoomId)
             :: Assets.fetchJson (spriteSheetUrl startingRoomId) SpriteSheet.codec (SpriteSheetReceived startingRoomId)
             :: List.indexedMap
@@ -786,6 +790,7 @@ type Msg
     | GLTextureReceived String (Result GLTexture.Error GLTexture.Texture)
     | ZakSourceReceived Int (Result Http.Error String)
     | GotWindowWidth Float
+    | GotRandomSeed Posix
     | WindowResized Int Int
 
 
@@ -833,6 +838,9 @@ loadingUpdate msg model =
         ( GotWindowWidth width, Loading loading ) ->
             ( Loading { loading | windowWidth = width }, Cmd.none )
 
+        ( GotRandomSeed time, Loading loading ) ->
+            ( Loading { loading | randomSeedMillis = Time.posixToMillis time }, Cmd.none )
+
         ( WindowResized width _, Loading loading ) ->
             ( Loading { loading | windowWidth = toFloat width }, Cmd.none )
 
@@ -860,7 +868,12 @@ tryStartPlaying loading =
             let
                 modelWithActors =
                     initPlaying loading.windowWidth dinerScene dinerSpriteSheet
-                        |> (\model -> { model | actors = Dict.union World.actors (Actor.objectActors dinerScene.name dinerScene) })
+                        |> (\model ->
+                                { model
+                                    | actors = Dict.union World.actors (Actor.objectActors dinerScene.name dinerScene)
+                                    , zakState = reseedZakState loading.randomSeedMillis model.zakState
+                                }
+                           )
 
                 newModel =
                     case Boot.attachBehaviors zakSources modelWithActors.zakEnv modelWithActors.zakState modelWithActors.actors modelWithActors.rooms of
@@ -888,6 +901,23 @@ tryStartPlaying loading =
 
         _ ->
             ( Loading loading, Cmd.none )
+
+
+{-| `Zak.Interpreter.initialWorld` (called once, inside `initPlaying`) is
+pure, so `zakState.randomSeed` always starts from the same fixed default
+(`Zak.Interpreter.seedState`'s own `Random.initialSeed 0`) -- harmless
+for loading itself (nothing in this game's boot-time `enter`/`exit`
+hooks calls a `Random.*` native), but real entropy for actual gameplay
+has to come from somewhere the interpreter itself can't reach. `millis`
+is `loading.randomSeedMillis`, populated by `GotRandomSeed`/`Time.now`
+(fired alongside every other `init` `Cmd`) well before either real
+`.zak` source or scene asset finishes its own HTTP round trip, so this
+almost always overwrites the fixed default with real entropy before the
+player can do anything that would call a `Random.*` native itself.
+-}
+reseedZakState : Int -> State -> State
+reseedZakState millis zakState =
+    { zakState | randomSeed = Random.initialSeed millis }
 
 
 playingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )

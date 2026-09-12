@@ -41,6 +41,7 @@ on (not a compiler-enforced one) rather than a guarantee.
 
 import Array exposing (Array)
 import Dict exposing (Dict)
+import Random
 import Set exposing (Set)
 import Zak.AST exposing (Block, Expr, Position)
 
@@ -421,6 +422,7 @@ type alias State =
     , nextThreadId : ThreadId
     , pendingLogs : List LogEntry
     , pendingEffects : List Effect
+    , randomSeed : Random.Seed
     }
 
 

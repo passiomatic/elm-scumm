@@ -968,16 +968,16 @@ return counter_a()"""
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
             , test "for over a non-array" <|
                 \_ ->
-                    -- id 8, not 1: run's six seeded NativeNamespaces
-                    -- (Array, Debug, Math, String, Table, Thread — `type`
-                    -- is a plain function, no cell) each get a heap cell
-                    -- during initialStateFull (ids 1-6, alphabetical
+                    -- id 9, not 1: run's seven seeded NativeNamespaces
+                    -- (Array, Debug, Math, Random, String, Table, Thread —
+                    -- `type` is a plain function, no cell) each get a heap
+                    -- cell during initialStateFull (ids 1-7, alphabetical
                     -- Dict.foldl order), before this script's own `for`
-                    -- ever runs — id 0 is globals, id 7 is the top-level
+                    -- ever runs — id 0 is globals, id 8 is the top-level
                     -- block's own frame, so `{ a = 1 }`'s table cell lands
-                    -- on 8
+                    -- on 9
                     run noNatives "for x in { a = 1 }:\nend"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VTable 8 })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VTable 9 })))
             , test "reading a field that doesn't exist" <|
                 \_ ->
                     I.runExpr noNatives "{ x = 1 }.y"
@@ -1016,15 +1016,15 @@ return counter_a()"""
                         |> Expect.equal (Err (RuntimeError (NotAnInteger { index = 2.5 })))
             , test "[index] assignment on a non-array" <|
                 \_ ->
-                    -- id 8, not 1: run's six seeded NativeNamespaces
-                    -- (Array, Debug, Math, String, Table, Thread — `type`
-                    -- is a plain function, no cell) each get a heap cell
-                    -- during initialStateFull (ids 1-6, alphabetical
+                    -- id 9, not 1: run's seven seeded NativeNamespaces
+                    -- (Array, Debug, Math, Random, String, Table, Thread —
+                    -- `type` is a plain function, no cell) each get a heap
+                    -- cell during initialStateFull (ids 1-7, alphabetical
                     -- Dict.foldl order), before this script's own `let r`
-                    -- ever runs — id 0 is globals, id 7 is the top-level
-                    -- block's own frame, so r's table cell lands on 8
+                    -- ever runs — id 0 is globals, id 8 is the top-level
+                    -- block's own frame, so r's table cell lands on 9
                     run noNatives "let r = { x = 1 }\nr[0] = 99"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VTable 8 })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VTable 9 })))
             , test "calling a non-function" <|
                 \_ ->
                     I.runExpr noNatives "(1)(2)"

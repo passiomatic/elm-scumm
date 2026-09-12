@@ -40,12 +40,14 @@ instead of flooding the global scope with every individual name.
 
 import Array exposing (Array)
 import Dict exposing (Dict)
+import Random
 import Set
 import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Block, Expr(..), PathSegment(..), Position, PositionedStatement, Statement(..), UnaryOp(..))
 import Zak.Debug as ZakDebug
 import Zak.Globals as Globals
 import Zak.Math as Math
 import Zak.Parser as Parser
+import Zak.Random as ZakRandom
 import Zak.Thread as Thread
 import Zak.Runtime
     exposing
@@ -308,7 +310,7 @@ seedState : Dict String NativeValue -> State
 seedState natives =
     let
         ( resolvedNatives, state1 ) =
-            resolveNatives { heap = Dict.empty, arrayHeap = Dict.empty, constNames = Dict.empty, nextId = 1, threads = Dict.empty, nextThreadId = 0, pendingLogs = [], pendingEffects = [] } natives
+            resolveNatives { heap = Dict.empty, arrayHeap = Dict.empty, constNames = Dict.empty, nextId = 1, threads = Dict.empty, nextThreadId = 0, pendingLogs = [], pendingEffects = [], randomSeed = Random.initialSeed 0 } natives
 
         globals =
             resolvedNatives
@@ -319,23 +321,25 @@ seedState natives =
     { state1 | heap = Dict.insert 0 globals state1.heap }
 
 
-{-| `Math`/`String`/`Debug`/the bare global (`type`) — everything
-`design/Zak Built-in Functions.md` documents beyond `Array`/`Table`.
-Unlike `builtinNatives` below, nothing about these needs to share
-implementation with any dedicated syntax, so there's no *technical*
-reason they couldn't live in a caller-supplied `natives` dict instead —
-they're unconditional here purely as a design choice about what a "real
-program" (`run`/`initialWorld`/`runIncremental`) should be able to
-assume, deliberately not extended to `runExpr` (see that function's own
-doc). Precedence mirrors `Zak.Math`/`Zak.Globals`/`Zak.String`/
-`Zak.Debug`'s own declaration order; none of the four share any keys, so
-the order doesn't actually matter today.
+{-| `Math`/`String`/`Debug`/`Random`/the bare global (`type`) — everything
+`design/Zak Built-in Functions.md` documents beyond `Array`/`Table`
+(`Random` is documented in `design/Random Functions.md` instead, its own
+usage-ranked page). Unlike `builtinNatives` below, nothing about these
+needs to share implementation with any dedicated syntax, so there's no
+*technical* reason they couldn't live in a caller-supplied `natives` dict
+instead — they're unconditional here purely as a design choice about
+what a "real program" (`run`/`initialWorld`/`runIncremental`) should be
+able to assume, deliberately not extended to `runExpr` (see that
+function's own doc). Precedence mirrors `Zak.Math`/`Zak.Globals`/
+`Zak.String`/`Zak.Debug`/`Zak.Random`'s own declaration order; none of
+the five share any keys, so the order doesn't actually matter today.
 -}
 stdlibNatives : Dict String NativeValue
 stdlibNatives =
     Dict.union (Dict.union Math.natives Globals.natives) ZakString.natives
         |> Dict.union threadNatives
         |> Dict.union ZakDebug.natives
+        |> Dict.union ZakRandom.natives
 
 
 {-| One `Thread` namespace table (named `Threading` prior to this

@@ -2,20 +2,30 @@ module World exposing (..)
 
 import Engine.Actor as Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
-import Artwork.Hero as Hero
 import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, Room, RoomId, WorldChange(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
-import Sprite exposing (Sprite(..))
 
 
 
 -- ACTORS
 
 
+{-| Delores herself -- her placeholder Canvas-era sprite art
+(`Artwork.Hero`/`Artwork.HeroFrames`) was deleted once she moved onto the
+real WebGL costume pipeline (`Main.elm`'s `deloresEntity`, driven by
+`Animation/DeloresAnimation.json`, not `Actor.sprites` at all) -- so
+`hero` no longer needs `Actor.template`'s real-sprite-sheet parameter,
+just a plain `Actor.make` like `dinerDoor` below gets. `Sprite.default`
+(the fallback single-sprite zipper `Actor.make` already seeds every actor
+with) is a harmless placeholder for the `sprites` field's own
+direction-index bookkeeping (`walkTo`/`ActorSetSprite`/`SaveGame`), which
+stays real and load-bearing independent of what actually paints pixels.
+-}
+hero : Actor
 hero =
-    Actor.template Actor.heroId Hero.heroSprites
+    Actor.make Actor.heroId Actor.heroId
 
 
 {-| A minimal, invisible anchor actor whose only job is to be a valid

@@ -19,9 +19,9 @@ type Direction
 
 {-| Matches the old `Direction` module's own numbering
 (`North=1,East=2,South=3,West=4`) under this type's constructor names,
-so `Sprite.indexFromVector`/`Artwork.Hero.heroSprites`'s hardcoded
-sprite-`Zipper` keys and `SaveGame.applyState`'s sprite-restore logic
-keep working unchanged now that this is the only `Direction` type left.
+so `Sprite.indexFromVector`'s hardcoded sprite-`Zipper` keys and
+`SaveGame.applyState`'s sprite-restore logic keep working unchanged now
+that this is the only `Direction` type left.
 -}
 toInt : Direction -> Int
 toInt direction =

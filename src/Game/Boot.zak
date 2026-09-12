@@ -62,3 +62,27 @@ let Delores = define_actor("Delores", {
     talk_color = "#bd8cbfff",
     default_costume = "DeloresAnimation"
 })
+
+# The real engine's own `ROOT(master_verb_list)` (`VerbHelpers.dinky:11-64`),
+# ported verbatim -- same 57 entries, same order, just underscored per this
+# project's own naming convention (`verb_look_at`, not `verb_lookat`).
+# Pure data, no consumer yet: the real list is only ever read to order the
+# right-click popup menu (`openVerbsFor`), which this engine doesn't have
+# yet (deferred -- see `design/Engine Implementation.md`). Availability of
+# any given verb on any given object is never gated by this list at all,
+# in either engine -- it's purely structural presence of a `verb_`-prefixed
+# field (`VerbHelpers.dinky`'s `registerVerbs`).
+const master_verb_list = [
+    "verb_default", "verb_use", "verb_walk_to", "verb_look_at", "verb_look_in",
+    "verb_look_at_far", "verb_examine", "verb_check", "verb_drop_in", "verb_leave",
+    "verb_enter", "verb_read", "verb_unlock", "verb_kick", "verb_open",
+    "verb_pry_open", "verb_close", "verb_fill", "verb_empty", "verb_take_photo",
+    "verb_pick_up", "verb_take", "verb_talk_to", "verb_give_to", "verb_instant",
+    "verb_flip", "verb_put_on", "verb_burn_in", "verb_dial", "verb_push",
+    "verb_pull", "verb_pull_down", "verb_push_right", "verb_push_left", "verb_turn_on",
+    "verb_turn_off", "verb_climb", "verb_spin", "verb_turn", "verb_flush",
+    "verb_unlock_with", "verb_vandalize_with", "verb_smell", "verb_activate", "verb_jab_with",
+    "verb_dissolve", "verb_loosen", "verb_tighten", "verb_show", "verb_take_from",
+    "verb_scrape", "verb_toss", "verb_drink", "verb_lick", "verb_repair",
+    "verb_eat", "verb_dance"
+]

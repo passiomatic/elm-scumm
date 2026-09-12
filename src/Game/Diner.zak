@@ -39,7 +39,7 @@
 #      cross-room navigation exists yet (AStreet.zak/MainStreet.zak
 #      already document this same gap for their own doors). Its one line
 #      below is flavor text repurposed from the real `photo_name`, not a
-#      verbatim port -- the real object has no `verb_lookat` of its own at
+#      verbatim port -- the real object has no `verb_look_at` of its own at
 #      all, only the unportable door fields.
 #    - radio's real VERB(empty) (needs Inventory.glass/.screwdriver -- no
 #      inventory-item system) and VERB(dance) (starts a whole
@@ -86,35 +86,35 @@ let Diner = define_scene("Diner", {
     # matching Diner.dinky's real structure.
 
     hotDog1 = define_object("hotDog1", {
-        verb_lookat = function(self):
+        verb_look_at = function(self):
             Actor.say_line("It's a Kobe beef hot dog.", Delores)
             return nil
         end
     }),
 
     hotDog2 = define_object("hotDog2", {
-        verb_lookat = function(self):
+        verb_look_at = function(self):
             Actor.say_line("It's a Swiss pork hot dog.", Delores)
             return nil
         end
     }),
 
     hotDog3 = define_object("hotDog3", {
-        verb_lookat = function(self):
+        verb_look_at = function(self):
             Actor.say_line("It's a herb and chicken hot dog.", Delores)
             return nil
         end
     }),
 
     hotDog4 = define_object("hotDog4", {
-        verb_lookat = function(self):
+        verb_look_at = function(self):
             Actor.say_line("It's a French mustard and kale veggie dog.", Delores)
             return nil
         end
     }),
 
     MainStreetDoor = define_object("MainStreetDoor", {
-        verb_lookat = function(self):
+        verb_look_at = function(self):
             Actor.say_line("It's the door to Main Street.", Delores)
             return nil
         end
@@ -122,7 +122,8 @@ let Diner = define_scene("Diner", {
 
     radio = define_object("radio", {
         state = "off",
-        verb_lookat = function(self):
+        default_verb = "verb_use",
+        verb_look_at = function(self):
             if self.state == "on":
                 Actor.say_line("It's tuned to KSCUM. As it should be!", Delores)
             else:
@@ -143,7 +144,7 @@ let Diner = define_scene("Diner", {
     }),
 
     menu = define_object("menu", {
-        verb_lookat = function(self):
+        verb_look_at = function(self):
             Thread.start(function():
                 Actor.say_line("Fancy stuff! All kinds of gourmet hot dogs.", Delores)
                 Thread.wait_for(1.6)
@@ -154,7 +155,7 @@ let Diner = define_scene("Diner", {
     }),
 
     fireballsObject = define_object("fireballsObject", {
-        verb_lookat = function(self):
+        verb_look_at = function(self):
             Thread.start(function():
                 Actor.say_line("That's a lot of fire!", Delores)
                 Thread.wait_for(1.2)

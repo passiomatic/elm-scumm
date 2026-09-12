@@ -2,11 +2,12 @@ module Test.Actor exposing (suite)
 
 import AltMath.Vector2 exposing (vec2)
 import Dict exposing (Dict)
-import Engine exposing (Actor, Verb(..), WorldChange(..))
+import Engine exposing (Actor, WorldChange(..))
 import Engine.Actor as Actor
 import Engine.Natives as Natives
 import Expect
 import Test exposing (Test, describe, test)
+import Verb
 import Zak.Interpreter as I
 import Zak.Runtime exposing (State, Value(..))
 
@@ -54,7 +55,7 @@ runScriptSuite =
                         runWithState
                             """
                             return define_actor("Taylor", {
-                                verb_talkto = function(self):
+                                verb_talk_to = function(self):
                                     Actor.say_line("Hello!", self)
                                     return nil
                                 end
@@ -65,7 +66,7 @@ runScriptSuite =
                         Actor.make "Taylor" "Taylor" |> Actor.setZakBehavior value
 
                     ( changes, _ ) =
-                        Actor.runScript Talk actor (context state (Dict.singleton "Taylor" actor))
+                        Actor.runScript Verb.talk_to Nothing actor (context state (Dict.singleton "Taylor" actor))
                 in
                 changes |> Expect.equal [ ActorSay "Taylor" "Hello!" False ]
         , test "zakBehavior = Nothing still runs the old Elm closure -- zero regression for every existing actor" <|
@@ -78,9 +79,9 @@ runScriptSuite =
                         Actor.make "Taylor" "Taylor"
 
                     ( changes, _ ) =
-                        Actor.runScript Look actor (context state (Dict.singleton "Taylor" actor))
+                        Actor.runScript Verb.look_at Nothing actor (context state (Dict.singleton "Taylor" actor))
                 in
-                changes |> Expect.equal [ ActorSay Actor.heroId "Nothing special." True ]
+                changes |> Expect.equal [ ActorSay Actor.heroId "Nothing happens." True ]
         , test "a Zak table that doesn't define the invoked verb falls back to the Elm closure too, not an error" <|
             \_ ->
                 let
@@ -88,7 +89,7 @@ runScriptSuite =
                         runWithState
                             """
                             return define_actor("Taylor", {
-                                verb_talkto = function(self): return nil end
+                                verb_talk_to = function(self): return nil end
                             })
                             """
 
@@ -96,9 +97,9 @@ runScriptSuite =
                         Actor.make "Taylor" "Taylor" |> Actor.setZakBehavior value
 
                     ( changes, _ ) =
-                        Actor.runScript Look actor (context state (Dict.singleton "Taylor" actor))
+                        Actor.runScript Verb.look_at Nothing actor (context state (Dict.singleton "Taylor" actor))
                 in
-                changes |> Expect.equal [ ActorSay Actor.heroId "Nothing special." True ]
+                changes |> Expect.equal [ ActorSay Actor.heroId "Nothing happens." True ]
         , test "a verb body raising a RuntimeError becomes a ScriptError, and zakState is left as it was before the call" <|
             \_ ->
                 let
@@ -106,7 +107,7 @@ runScriptSuite =
                         runWithState
                             """
                             return define_actor("Taylor", {
-                                verb_talkto = function(self): return this_name_is_undefined end
+                                verb_talk_to = function(self): return this_name_is_undefined end
                             })
                             """
 
@@ -114,7 +115,7 @@ runScriptSuite =
                         Actor.make "Taylor" "Taylor" |> Actor.setZakBehavior value
 
                     ( changes, newZakState ) =
-                        Actor.runScript Talk actor (context state (Dict.singleton "Taylor" actor))
+                        Actor.runScript Verb.talk_to Nothing actor (context state (Dict.singleton "Taylor" actor))
                 in
                 Expect.all
                     [ \_ ->
@@ -134,7 +135,7 @@ runScriptSuite =
                         runWithState
                             """
                             return define_actor("Taylor", {
-                                verb_talkto = function(self):
+                                verb_talk_to = function(self):
                                     Thread.wait_for(1.0)
                                     return nil
                                 end
@@ -145,7 +146,7 @@ runScriptSuite =
                         Actor.make "Taylor" "Taylor" |> Actor.setZakBehavior value
 
                     ( changes, _ ) =
-                        Actor.runScript Talk actor (context state (Dict.singleton "Taylor" actor))
+                        Actor.runScript Verb.talk_to Nothing actor (context state (Dict.singleton "Taylor" actor))
                 in
                 case changes of
                     [ ScriptError message ] ->

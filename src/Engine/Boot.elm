@@ -5,9 +5,9 @@ and handed in by the caller (see `Main.elm`'s `LoadingModel.zakSources`/
 `Engine.Assets.fetchText`) once, at boot, into one shared world, then
 attaches whatever it defined to the matching Elm `Actor`/`Room` values --
 the last missing piece of "the Zak path": `Actor.zakDispatch`/
-`Verb.zakField`/`Engine.Actor`'s natives, and `Scene.runEnter`/`runExit`,
-have all been live and tested, but nothing ever actually populated a real
-actor's or room's `zakBehavior` in the running game until this module.
+`Engine.Actor`'s natives, and `Scene.runEnter`/`runExit`, have all been
+live and tested, but nothing ever actually populated a real actor's or
+room's `zakBehavior` in the running game until this module.
 
 Used to keep a hand-maintained *compiled-in* copy of `Boot.zak`/
 `Diner.zak`'s own content here instead of fetching the real files --

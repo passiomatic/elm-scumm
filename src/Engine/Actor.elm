@@ -12,6 +12,7 @@ module Engine.Actor exposing
     , isCloseTo
     , isTalking
     , isWalking
+    , defaultVerb
     , make
     , natives
     , objectActor
@@ -69,7 +70,7 @@ import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, Motor(..), RoomId, Verb(..), WorldChange(..), inventoryId)
+import Engine exposing (Actor, ActorId, Motor(..), RoomId, VerbId, WorldChange(..), inventoryId)
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Load as Load
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
@@ -161,10 +162,10 @@ setVisible value actor =
 
 
 {-| Attaches the Zak table `define_actor` returned for this actor —
-`runScript` reads verb fields off it (via `Verb.zakField`) before ever
-falling back to `elmDispatch`'s generic replies. `Nothing` (every actor's
-default, see `make`/`fromDef`) means "no Zak behavior at all, use the
-generic replies" — there is no third state.
+`runScript` reads verb fields off it directly (the `VerbId` string *is*
+the field name) before ever falling back to `elmDispatch`'s generic
+replies. `Nothing` (every actor's default, see `make`/`fromDef`) means "no
+Zak behavior at all, use the generic replies" — there is no third state.
 -}
 setZakBehavior : Value -> Actor -> Actor
 setZakBehavior value actor =
@@ -420,15 +421,16 @@ template id atlas sprites =
 -- SCRIPT
 
 
-{-| Runs `verb` against `target`. Zak-first: if `target.zakBehavior` is
-set and its table defines the field `Verb.zakField verb` names, that Zak
-function runs instead of `elmDispatch`'s generic replies — see
-`zakDispatch`'s own doc for exactly when that applies and when it falls
-through. The room-approach wrapping below (walk the hero to `target`
-first, unless it's an inventory item) applies to *either* source
-uniformly, which is exactly why the branch lives inside this function
-rather than as a separate wrapper `Main.elm` would need to call around
-both paths in the right order.
+{-| Runs `verb` (a `VerbId` string, optionally paired with `noun2` -- a
+second target, e.g. the armed inventory item in a "use X with" flow) against
+`target`. Zak-first: if `target.zakBehavior` is set and its table defines a
+field named `verb`, that Zak function runs instead of `elmDispatch`'s
+generic reply — see `zakDispatch`'s own doc for exactly when that applies
+and when it falls through. The room-approach wrapping below (walk the hero
+to `target` first, unless it's an inventory item) applies to *either*
+source uniformly, which is exactly why the branch lives inside this
+function rather than as a separate wrapper `Main.elm` would need to call
+around both paths in the right order.
 
 Widened to `zakState` (not just `actors`) and to return the resulting
 `State` alongside `changes`, since a Zak-dispatched verb can mutate its
@@ -437,11 +439,11 @@ own table (Zak `Table`s mutate in place, same heap cell) and can queue
 already has `zakState` on `PlayingModel`, this was just never threaded
 through before.
 -}
-runScript : Verb -> Actor -> { a | actors : Dict ActorId Actor, zakState : State } -> ( List WorldChange, State )
-runScript verb target model =
+runScript : VerbId -> Maybe ActorId -> Actor -> { a | actors : Dict ActorId Actor, zakState : State } -> ( List WorldChange, State )
+runScript verb noun2 target model =
     let
         ( changes, zakState ) =
-            case zakDispatch verb target model of
+            case zakDispatch verb noun2 target model of
                 Just result ->
                     result
 
@@ -462,82 +464,91 @@ runScript verb target model =
             ( changes, zakState )
 
 
-{-| The generic fallback reply for a verb Zak doesn't handle -- used to
-be a per-actor, closure-based `Actor.scripts` field (settable via
-`Scripts.Api`'s `onLook`/`onUse`/... combinators), but every actor's real
-behavior lives in Zak now (`define_actor`'s own verb fields), which left
-`scripts` permanently at its one `defaultScripts` value for every actor
-in the live game -- confirmed dead (`Scripts.Api`/`Scripts.Shared`/
-`Scripts.BaseCorridor1` removed alongside it, all unreachable from
-`World.elm` once `hero`/`dinerDoor` no longer needed a `Script` to
-construct). These plain replies are the only thing that value ever
-contributed, so they're inlined directly here, independent of `target`.
+{-| The generic fallback reply for any verb Zak doesn't handle -- one
+universal message, regardless of which `VerbId` was invoked, since a
+`VerbId` is now an open string rather than a closed type this could
+`case` over. Used to be a per-verb `case` ("Nothing special.", "It
+doesn't seem to work.", "I cannot pick that up.", ...), but that only
+ever made sense for a fixed, known set of verbs -- a custom object-specific
+verb (e.g. `Bank.zak`'s `verb_dial`) has no sensible per-verb wording to
+pick anyway, so one shared reply covers every case uniformly.
 -}
-elmDispatch : Verb -> List WorldChange
-elmDispatch verb =
-    case verb of
-        Look ->
-            [ say "Nothing special." ]
-
-        Use ->
-            [ say "It doesn't seem to work." ]
-
-        UseWith _ ->
-            [ say "Nice try." ]
-
-        Talk ->
-            []
-
-        Walk ->
-            []
-
-        PickUp ->
-            [ say "I cannot pick that up." ]
-
-        Open ->
-            [ say "It doesn't seem to open." ]
-
-        Close ->
-            [ say "I cannot close that." ]
+elmDispatch : VerbId -> List WorldChange
+elmDispatch _ =
+    [ say "Nothing happens." ]
 
 
 {-| `Nothing` means "not Zak-dispatchable, use `elmDispatch` instead" —
 three separate ways that can happen: `target` has no `zakBehavior` at
-all; it's a `UseWith` and the *other* actor has no `zakBehavior`; or its
-table simply doesn't define `Verb.zakField verb` (legal — Zak's own
+all; `noun2` names an actor with no `zakBehavior` of its own; or the
+table simply doesn't define a field named `verb` (legal — Zak's own
 "structural presence" model, `design/Engine Implementation.md`'s "Verbs"
 section — an actor can define only some verbs and fall back to
-`elmDispatch`'s generic replies for the rest). Only once a real Zak
+`elmDispatch`'s generic reply for the rest). Only once a real Zak
 function value is actually found does this call it.
 -}
-zakDispatch : Verb -> Actor -> { a | actors : Dict ActorId Actor, zakState : State } -> Maybe ( List WorldChange, State )
-zakDispatch verb target model =
+zakDispatch : VerbId -> Maybe ActorId -> Actor -> { a | actors : Dict ActorId Actor, zakState : State } -> Maybe ( List WorldChange, State )
+zakDispatch verb noun2 target model =
     target.zakBehavior
         |> Maybe.andThen
             (\selfValue ->
-                verbArgs verb selfValue model.actors
+                verbArgs noun2 selfValue model.actors
                     |> Maybe.andThen
                         (\args ->
-                            Load.readField model.zakState selfValue (Verb.zakField verb)
+                            Load.readField model.zakState selfValue verb
                                 |> Maybe.map (\fnValue -> callVerb model.zakState fnValue args)
                         )
             )
 
 
-{-| The arguments a Zak verb function gets: `self` always, plus (for
-`UseWith` only) the other actor's own table too, self first. `Nothing`
-if `UseWith`'s other actor has no `zakBehavior` of its own — inferred,
-not confirmed against any real two-actor verb example in this repo yet.
+{-| The arguments a Zak verb function gets: `self` always, plus (when
+`noun2` is present) the other actor's own table too, self first. `Nothing`
+if `noun2`'s actor has no `zakBehavior` of its own — inferred, not
+confirmed against any real two-actor verb example in this repo yet.
 -}
-verbArgs : Verb -> Value -> Dict ActorId Actor -> Maybe (List Value)
-verbArgs verb selfValue actors =
-    case verb of
-        UseWith otherId ->
+verbArgs : Maybe ActorId -> Value -> Dict ActorId Actor -> Maybe (List Value)
+verbArgs noun2 selfValue actors =
+    case noun2 of
+        Just otherId ->
             (getSafe otherId actors).zakBehavior
                 |> Maybe.map (\otherValue -> [ selfValue, otherValue ])
 
-        _ ->
+        Nothing ->
             Just [ selfValue ]
+
+
+{-| The `VerbId` a left-click on `target` should run when nothing is
+currently armed (see `Main.elm`'s `armedUseWith`) -- matches the real
+engine's own two-tier resolution (`VerbHelpers.dinky`'s `registerVerbs`/
+generic fallback, `design/Engine Implementation.md`): (1) no
+`zakBehavior` at all -> `Verb.look_at`; (2) the table itself names a
+`default_verb` field (an author override, e.g. `radio`'s `verb_use`) ->
+that string, used directly, no validation needed since it's already a
+plain `VerbId`; (3) otherwise, the narrow generic chain the real engine
+uses when no `default_verb` is set -- `Verb.look_at` if the table defines
+it, else `Verb.walk_to` if it defines that, else `Verb.look_at` regardless
+(so a plain, undefined actor/object still gets a sensible click response).
+-}
+defaultVerb : Actor -> State -> VerbId
+defaultVerb actor state =
+    case actor.zakBehavior of
+        Nothing ->
+            Verb.look_at
+
+        Just selfValue ->
+            case Load.readField state selfValue "default_verb" of
+                Just (VString verbId) ->
+                    verbId
+
+                _ ->
+                    if Load.readField state selfValue Verb.look_at /= Nothing then
+                        Verb.look_at
+
+                    else if Load.readField state selfValue Verb.walk_to /= Nothing then
+                        Verb.walk_to
+
+                    else
+                        Verb.look_at
 
 
 {-| Calls an already-resolved Zak verb function and drains whatever

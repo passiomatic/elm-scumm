@@ -10,7 +10,7 @@ import Canvas.Settings.Advanced as Advanced
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, Room, RoomId, Scale, Verb(..), WorldChange(..), inventoryId)
+import Engine exposing (Actor, ActorId, Room, RoomId, Scale, WorldChange(..), inventoryId)
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Actor as Actor
 import Engine.Animation as Animation exposing (Animation)
@@ -117,7 +117,7 @@ canvasWidthFor windowWidth scaling =
 
 
 type alias PlayingModel =
-    { currentVerb : Verb
+    { armedUseWith : Maybe ActorId
     , verbLine : String
     , rooms : Zipper Room
     , actors : Dict ActorId Actor
@@ -743,7 +743,7 @@ initPlaying windowWidth dinerScene dinerSpriteSheet =
         width =
             canvasWidthFor windowWidth scaling
     in
-    { currentVerb = Walk
+    { armedUseWith = Nothing
     , verbLine = ""
     , rooms = World.rooms (Scene.toRoom dinerScene)
     , actors = Dict.empty
@@ -777,8 +777,7 @@ initPlaying windowWidth dinerScene dinerSpriteSheet =
 
 
 type Msg
-    = VerbClicked Verb
-    | AnimationFrame Posix
+    = AnimationFrame Posix
     | RoomTextureLoaded String (Maybe Texture)
     | ActorTextureLoaded String (Maybe Texture)
     | MouseClicked Event
@@ -994,17 +993,39 @@ playingUpdate msg model =
             in
             case Actor.findAt roomPoint foundActors of
                 target :: _ ->
-                    -- Found an actor under the cursor
+                    -- Found an actor under the cursor -- the label previews
+                    -- whichever verb a left-click would actually run: the
+                    -- armed "use X with" item if one is held, otherwise the
+                    -- target's own resolved default verb.
+                    let
+                        ( verbId, noun2 ) =
+                            case model.armedUseWith of
+                                Just itemId ->
+                                    ( Verb.use_with, Just itemId )
+
+                                Nothing ->
+                                    ( Actor.defaultVerb target model.zakState, Nothing )
+                    in
                     ( { model
-                        | verbLine = Verb.line model.currentVerb model.actors ++ " " ++ target.name
+                        | verbLine = Verb.line verbId noun2 model.actors ++ " " ++ target.name
                       }
                     , Cmd.none
                     )
 
                 [] ->
-                    ( { model | verbLine = Verb.line model.currentVerb model.actors }
-                    , Cmd.none
-                    )
+                    -- Nothing under the cursor -- no verb bar means no verb
+                    -- to preview, except a still-armed "use X with" item,
+                    -- which stays visible as a reminder until it's used.
+                    case model.armedUseWith of
+                        Just itemId ->
+                            ( { model | verbLine = Verb.line Verb.use_with (Just itemId) model.actors }
+                            , Cmd.none
+                            )
+
+                        Nothing ->
+                            ( { model | verbLine = "" }
+                            , Cmd.none
+                            )
 
         MouseClicked event ->
             let
@@ -1028,42 +1049,58 @@ playingUpdate msg model =
                 case Actor.findAt roomPoint foundActors of
                     target :: _ ->
                         -- Found a clicked actor
-                        let
-                            verb =
-                                if event.button == SecondButton then
-                                    -- Every actor's `defaultVerb` was always
-                                    -- `Look` (`Actor.make`'s own hardcoded
-                                    -- value, no setter ever existed to vary
-                                    -- it) -- the field itself carried no
-                                    -- information, so right-click just
-                                    -- resolves to the one value it could
-                                    -- ever have been.
-                                    Look
-
-                                else
-                                    model.currentVerb
-                        in
-                        if inInventory && verb == Use then
-                            -- Trigger Use X with...
-                            let
-                                newVerb =
-                                    UseWith target.id
-                            in
-                            ( { model
-                                | currentVerb = newVerb
-                                , verbLine = Verb.line newVerb model.actors
-                              }
-                            , Cmd.none
-                            )
-
-                        else
+                        if event.button == SecondButton then
+                            -- Right-click always resolves to a look -- the
+                            -- popup verb list this would normally open (the
+                            -- real engine's `openVerbsFor`) is deferred.
                             let
                                 ( changes, newZakState ) =
-                                    Actor.runScript verb target model
+                                    Actor.runScript Verb.look_at Nothing target model
                             in
                             ( { model | pendingChanges = changes, zakState = newZakState }
                             , Cmd.none
                             )
+
+                        else
+                            case model.armedUseWith of
+                                Nothing ->
+                                    let
+                                        verb =
+                                            Actor.defaultVerb target model.zakState
+                                    in
+                                    if inInventory && verb == Verb.use then
+                                        -- Arm "use X with..." -- the next
+                                        -- click, on any target, uses this
+                                        -- item with it.
+                                        ( { model
+                                            | armedUseWith = Just target.id
+                                            , verbLine = Verb.line Verb.use_with (Just target.id) model.actors
+                                          }
+                                        , Cmd.none
+                                        )
+
+                                    else
+                                        let
+                                            ( changes, newZakState ) =
+                                                Actor.runScript verb Nothing target model
+                                        in
+                                        ( { model | pendingChanges = changes, zakState = newZakState }
+                                        , Cmd.none
+                                        )
+
+                                Just itemId ->
+                                    -- Consume the armed item against this
+                                    -- target, then un-arm -- otherwise, with
+                                    -- no verb bar left to reset it, every
+                                    -- click afterward would stay stuck in
+                                    -- "use X with" mode forever.
+                                    let
+                                        ( changes, newZakState ) =
+                                            Actor.runScript Verb.use_with (Just itemId) target model
+                                    in
+                                    ( { model | pendingChanges = changes, zakState = newZakState, armedUseWith = Nothing }
+                                    , Cmd.none
+                                    )
 
                     [] ->
                         -- Clicked on room instead
@@ -1090,13 +1127,6 @@ playingUpdate msg model =
 
             else
                 ( model, Cmd.none )
-
-        VerbClicked newVerb ->
-            ( { model
-                | currentVerb = newVerb
-              }
-            , Cmd.none
-            )
 
         ActorTextureLoaded url maybeTexture ->
             let
@@ -1495,7 +1525,6 @@ playingView model =
     H.main_ []
         [ H.div [ A.class "room" ]
             [ sceneView model
-            , hudView model
             ]
         ]
 
@@ -1929,36 +1958,6 @@ renderHotspot scaling translation actor =
 --             ]
 --         , Canvas.circle ( c.x, c.y ) r
 --         ]
-
-
-hudView model =
-    H.div
-        [ A.class ""
-        ]
-        [ -- H.div [ A.class "verb-line" ] [ H.text model.verbLine ]
-          H.div
-            [ A.class "hud"
-            ]
-            [ H.div [ A.class "hud__verbs" ] (verbsView model.currentVerb)
-
-            -- , H.div [ A.class "hud__inventory" ] (inventoryView items)
-            ]
-        ]
-
-
-verbsView current =
-    List.map
-        (\tagger ->
-            H.button
-                [ A.type_ "button"
-                , A.classList
-                    [ ( "current", tagger == current )
-                    ]
-                , Mouse.onClick (\_ -> VerbClicked tagger)
-                ]
-                [ H.text (Verb.name tagger) ]
-        )
-        Verb.verbs
 
 
 subscriptions : Model -> Sub Msg

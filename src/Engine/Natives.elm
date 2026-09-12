@@ -86,17 +86,22 @@ retired — an open point, not designed or implemented here, same as
 implement `define_actor` against `design/Bank.zak`'s real content, not
 just its committed example):
 
-  - `Bank.zak` names its verbs `verb_lookat`/`verb_dial`/`verb_kick`, not
-    `talk_to` — inconsistent with `design/Overview.md`'s own example.
-    Unresolved; this module doesn't take a side, since it does no
-    verb-specific work at all yet.
-  - `Bank.zak`'s `verb_dial`/`verb_kick` are custom, game-specific verbs
-    with no equivalent in `Engine.Verb`, which is a closed 8-variant
-    custom type (`Walk | Look | Use | UseWith | Talk | PickUp | Open |
-    Close` — `Engine.elm:204-212`). Opening it to arbitrary verb names
-    touches `Engine/Actor.elm`/`Engine.elm`/`Editor.elm`/`Main.elm`/
-    `SaveGame.elm`/`Verb.elm` (45 references total) — a real, separate
-    change, not attempted here.
+  - `Bank.zak` names its verbs `verb_lookat`/`verb_dial`/`verb_kick`
+    (solid spelling, no underscore) — this project's own port instead
+    uses underscored compound names (`verb_look_at`), a deliberate
+    divergence from the real source, not an inconsistency to resolve.
+    `design/Bank.zak` itself is design-only content, never actually
+    loaded by the live game (unlike `src/Game/Diner.zak`, which already
+    uses the underscored convention) — still unreconciled, but harmless
+    since nothing runs it.
+  - **Resolved**: `Bank.zak`'s `verb_dial`/`verb_kick` are custom,
+    game-specific verbs — `Engine.Verb` used to be a closed 8-variant
+    type with no room for them (`Walk | Look | Use | UseWith | Talk |
+    PickUp | Open | Close`). It's now `Engine.VerbId`, a plain `String`
+    alias (matching `ActorId`/`RoomId`'s own convention) — a custom verb
+    is just a `VerbId` with no dedicated constant, flowing through
+    `Engine.Actor.runScript`/`zakDispatch` exactly like any of `Verb.elm`'s
+    own named ones. See that module and `Engine.Actor.defaultVerb`.
 
 -}
 

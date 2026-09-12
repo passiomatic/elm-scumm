@@ -36,7 +36,6 @@ module Engine.Actor exposing
     , setZakBehavior
     , silence
     , spriteIndex
-    , template
     , update
     , walkTo
     )
@@ -387,19 +386,6 @@ make id name =
     , textColor = Color.white
     , zakBehavior = Nothing
     }
-
-
-{-| Builds an actor "blueprint": an id-named actor carrying its sprites,
-with every other field at `make`'s own runtime defaults (position zero,
-no room, etc.) — real per-instance values (position, room, direction,
-...) get overlaid later by `SaveGame.applyState`. `name` defaults to
-`id`, same as `make`; real per-instance names come from the save data
-too.
--}
-template : ActorId -> Zipper ( Int, Sprite ) -> Actor
-template id sprites =
-    make id id
-        |> setSprites sprites
 
 
 

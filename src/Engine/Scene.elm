@@ -481,7 +481,7 @@ objectKindCodec =
 `id`/`width`/`height`/`scaling` come from real fields. `enter`/`exit`
 stay `make`'s own no-op closures -- real behavior arrives later via
 `setZakBehavior` once a `define_scene` table for this same room has been
-run and matched by id, the same two-step shape `Actor.template`/
+run and matched by id, the same two-step shape `Actor.make`/
 `Actor.setZakBehavior` already follow for actors.
 
 **Temporary bridge, not a permanent parallel structure**: once the real

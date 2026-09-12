@@ -10,6 +10,7 @@ nav:
   - Debug: Debug.md
   - Global functions: Global.md
   - Math: Math.md
+  - Random: Random.md
   - String: String.md
   - Table: Table.md
   - Thread: Thread.md

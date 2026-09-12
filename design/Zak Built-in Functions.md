@@ -216,6 +216,35 @@ String.format("100%%", [])                              -- "100%" (no placeholde
 String.format("%s and %s", ["a"])                      -- error: 2 placeholders, 1 argument
 ```
 
+## Random
+
+DeloresDev's real random-function API — `random`/`randomodds`/`randomfrom`, ranked against the full 49-file real game corpus in `design/Random Functions.md` (three functions cover ~99% of actual use; `randomseed`'s introspection form and the `FLIPCOIN` macro are skipped as genuinely unused there) — under one `Random` namespace, unconditional in a real program the same way `Math`/`String`/`Debug` are, absent from `runExpr` for the same reason those are.
+
+Built directly on `elm/random`'s own real primitives (`Random.float`/`Random.uniform`/`Random.weighted`), not reimplemented from scratch — but the names below are Zak's own, not copied from `elm/random`'s naming: Zak calls its numeric type `"number"` (`type(1) == "number"`), never `"float"`, so this namespace says `Random.number` rather than something that would read as `Random.float` and leak Elm-internal vocabulary into Zak's own.
+
+| Function | Description | Mutation / return |
+|---|---|---|
+| `Random.number(start, end)` | A random number in `[start, end]`, inclusive. Always a plain Zak `Number` — DeloresDev's real `random` returns an `int` or a `float` depending on its argument types, a distinction Zak's own `Number` has no room for. | read-only |
+| `Random.pick(array)` | A random element of `array`, picked with equal probability. Errors (`EmptyArray`) on an empty `array`, the same as `Array.pop` does for the same degenerate input. | read-only |
+| `Random.odds(p)` | `true` with probability `p`, `false` with probability `1 - p` — `p` is a plain 0.0–1.0 probability, not a weight or a ratio. `Random.odds(0.5)` is a fair coin flip; `Random.odds(0)`/`Random.odds(1)` are always `false`/`true`. | read-only |
+
+```
+Random.number(1, 10)          -- a number between 1 and 10
+Random.number(0.0, 1.0)       -- a number between 0 and 1
+
+let choices = ["a", "b", "c"]
+Random.pick(choices)          -- "a", "b", or "c", each equally likely
+
+Random.odds(0.75)             -- true 75% of the time, false 25% of the time
+if Random.odds(0.5):
+    ...                        -- a fair coin flip
+end
+```
+
+DeloresDev's real `randomfrom` has two forms — variadic arguments (`randomfrom(a, b, c)`) or a single array/table — that collapse into one here: `Random.pick` only ever takes an array. A caller with loose values just wraps them: `Random.pick([a, b, c])` in place of `randomfrom(a, b, c)` — sidesteps building Zak's first true variadic native for a case a caller can always work around instead (see `design/Random Functions.md`).
+
+Every draw comes from one running `Random.Seed`, threaded through the interpreter's own `State` (`Zak.Runtime.State.randomSeed`) exactly the way `Array`/`Table` heap ids or `Thread`'s own scheduler counters already are — deterministic within one script (same sequence of calls, same sequence of results, every time) unless the embedding game reseeds it with real entropy itself. `Main.elm` does exactly that, once, at boot (`Zak.Interpreter.initialWorld` is pure and always starts from the same fixed seed, so real entropy has to come from outside it).
+
 ## Thread
 
 Everything else on this page runs to completion the moment it's called — there's no way for a script to pause partway through and pick up again later. `Thread` is the one exception: it's how a script spawns an independent, *suspendable* thread, and how that thread (and only that thread) can actually pause itself — for a fixed amount of time, or until another thread finishes — and be resumed later, exactly where it left off. Confirmed against the real reference engine's own C++ source (ScummVM's `engines/twp`, a genuine reimplementation of this same lineage): a native call that *starts* something (walking, talking, a background thread) is always fire-and-continue, never blocking on its own; waiting for it to finish is always a second, separate, explicit call. Named in Zak's own snake_case, not the reference engine's original camelCase (`breakhere`/`breaktime`/`breakwhile*`, `startthread`) — see "Naming: `yield`, not `break`" below for why.

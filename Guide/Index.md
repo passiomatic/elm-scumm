@@ -10,6 +10,7 @@ This is the built-in function reference: everything a Zak script can call withou
 - [Debug](Debug.md) — logging and assertions
 - [Global functions](Global.md) — `type`, not grouped under any namespace
 - [Math](Math.md) — trigonometry, rounding, `pi`
+- [Random](Random.md) — random numbers, picks, and weighted coin flips
 - [String](String.md) — string inspection and formatting
 - [Table](Table.md) — named-field collections, callable spellings of `.field` access
 - [Thread](Thread.md) — cooperative background threads

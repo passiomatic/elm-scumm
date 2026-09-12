@@ -270,6 +270,8 @@ A **leading** `_` carries a conventional meaning too, the same way it does in Py
 
 `true`, `false`, and `nil` are not reserved words — they're ordinary values, pre-bound to those names in the outermost scope before any script runs, the same way a built-in function name is. Since they're just bindings like any other, they follow the same scoping rules as everything else in "Names, bindings, and scope" above: a script's own `let true = ...` would shadow the built-in `true` for the rest of that scope, rather than being rejected outright.
 
+Unlike an ordinary `let`-bound global, though, `true`/`false`/`nil` are bound as `const` in that outermost scope — a bare `true = ...` reaching all the way down to it (no matching `let`/`const` anywhere closer) is a `ConstReassigned` error, guarding against the classic typo of accidentally repointing what `true` means for the rest of the program, rather than silently succeeding. This only guards *reassignment*: shadowing via `let true = ...` in a nested scope, described just above, is completely unaffected — that creates a fresh binding in its own scope, never touching the outermost one at all.
+
 For example, these are all valid identifiers:
 
 ```

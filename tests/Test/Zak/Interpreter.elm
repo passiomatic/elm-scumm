@@ -496,6 +496,26 @@ return Array.length(a)"""
                   , Just (VNumber 3)
                   )
                 ]
+        , describe "run: true/false/nil are const at the top level — reassignment errors, shadowing doesn't" <|
+            List.map (testValue (run noNatives))
+                [ -- a bare reassignment reaching all the way to the seeded
+                  -- global is blocked (exact RuntimeError shape pinned down
+                  -- separately, in "exact RuntimeError returned" below)
+                  ( "true = false\nreturn true", Nothing )
+                , ( "nil = 1\nreturn nil", Nothing )
+
+                -- shadowing via let is completely unaffected -- a nested
+                -- `let true = ...` never touches the outermost frame's
+                -- constNames at all, it's a brand new binding
+                , ( """let x = true
+if true:
+    let true = false
+    x = true
+end
+return x"""
+                  , Just (VBool False)
+                  )
+                ]
         , describe "run: else if — pure parser sugar (desugars to a nested if), so this is really an end-to-end proof the desugaring is wired correctly, not new interpreter behavior" <|
             List.map (testValue (run noNatives))
                 [ ( "if false:\n    return 1\nelse if true:\n    return 2\nend", Just (VNumber 2) )
@@ -950,6 +970,10 @@ return counter_a()"""
                 \_ ->
                     run noNatives "const x = 1\nx = 2"
                         |> Expect.equal (Err (RuntimeError (ConstReassigned "x")))
+            , test "reassigning true is a ConstReassigned error, same as any other const" <|
+                \_ ->
+                    run noNatives "true = false"
+                        |> Expect.equal (Err (RuntimeError (ConstReassigned "true")))
             , test "ordering two booleans is a hard error — no invented Bool ordering" <|
                 \_ ->
                     I.runExpr noNatives "true < false"

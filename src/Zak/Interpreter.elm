@@ -306,6 +306,19 @@ initialStateFull natives =
     seedState (Dict.union builtinNatives (Dict.union stdlibNatives natives))
 
 
+{-| `true`/`false`/`nil` are const in frame 0, so a bare `true = ...`
+reaching all the way down to this frame is a `ConstReassigned` error
+rather than silently repointing what every later `true` in the program
+means — the typo-guard the original `const` open point named as a
+motivating case. `natives` (`Array`/`Table`/`Math`/... ) deliberately
+stay out of `constNames` for now, not because they're any less
+"built-in" than `true`/`false`/`nil`, just a smaller, more conservative
+first step. This only blocks *reassignment*: a script's own
+`let true = ...` in a nested scope still shadows the built-in exactly as
+before (see "Names, bindings, and scope" in `design/Zak Language
+Implementation.md`) — that's a new binding in a child frame, `defineVar`
+never even looks at frame 0's `constNames`.
+-}
 seedState : Dict String NativeValue -> State
 seedState natives =
     let
@@ -318,7 +331,10 @@ seedState natives =
                 |> Dict.insert "false" (VBool False)
                 |> Dict.insert "nil" VNil
     in
-    { state1 | heap = Dict.insert 0 globals state1.heap }
+    { state1
+        | heap = Dict.insert 0 globals state1.heap
+        , constNames = Dict.insert 0 (Set.fromList [ "true", "false", "nil" ]) state1.constNames
+    }
 
 
 {-| `Math`/`String`/`Debug`/`Random`/the bare global (`type`) — everything

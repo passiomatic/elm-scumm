@@ -17,15 +17,21 @@
 #
 #  Diner.dinky's own 49 DEFINE_OBJECTs -- checked the whole file directly,
 #  not assumed: only 8 of them have any real behavior at all in the source
-#  game (MainStreetDoor, hotDog1-4, radio, menu, fireballsObject, below,
-#  each now a real `define_actor` matching the id `Engine.Actor
-#  .objectActors` already stamped onto its own Diner.json geometry).
-#  hotDogMachine/fireball/fireball1-6/star1-3/starB1-2 are bare `{}` in the
-#  real source too -- nothing to port. Everything else in Diner.json's 49
-#  objects (counter, kitchen, CashRegister, counterLights, doorLights,
-#  smoke, flies, every *Spot marker) has no DEFINE_OBJECT in the real game
-#  at all -- pure geometry/navigation markers there too, so they keep the
-#  generic `defaultScripts` fallback same as any other undefined actor.
+#  game (MainStreetDoor, hotDog1-4, radio, menu, fireballsObject, below),
+#  each now a real `define_object` nested directly inside this scene's own
+#  table -- matching Diner.dinky's own real structure (every object sits as
+#  a sibling field inside the one DEFINE_ROOM("Diner", {...}) table, not as
+#  a separate top-level definition), rather than the flat top-level `let`s
+#  this file used before Engine.Boot.attachAll learned to discover a
+#  define_object nested inside a define_scene's own fields. Each id still
+#  matches the id `Engine.Actor.objectActors` already stamped onto its own
+#  Diner.json geometry. hotDogMachine/fireball/fireball1-6/star1-3/starB1-2
+#  are bare `{}` in the real source too -- nothing to port. Everything else
+#  in Diner.json's 49 objects (counter, kitchen, CashRegister,
+#  counterLights, doorLights, smoke, flies, every *Spot marker) has no
+#  DEFINE_OBJECT in the real game at all -- pure geometry/navigation
+#  markers there too, so they keep the generic `defaultScripts` fallback
+#  same as any other undefined actor.
 #
 #  What's deliberately NOT ported, and why (all pre-existing engine gaps,
 #  not new ones this creates):
@@ -72,87 +78,89 @@ let Diner = define_scene("Diner", {
     end,
     exit = function(self):
         return nil
-    end
-})
-
-# ----------------------------------------------------------------------------
-# Objects -- see this file's own header for exactly what's ported and why.
-
-let hotDog1 = define_actor("hotDog1", {
-    verb_lookat = function(self):
-        Actor.say_line("It's a Kobe beef hot dog.", Delores)
-        return nil
-    end
-})
-
-let hotDog2 = define_actor("hotDog2", {
-    verb_lookat = function(self):
-        Actor.say_line("It's a Swiss pork hot dog.", Delores)
-        return nil
-    end
-})
-
-let hotDog3 = define_actor("hotDog3", {
-    verb_lookat = function(self):
-        Actor.say_line("It's a herb and chicken hot dog.", Delores)
-        return nil
-    end
-})
-
-let hotDog4 = define_actor("hotDog4", {
-    verb_lookat = function(self):
-        Actor.say_line("It's a French mustard and kale veggie dog.", Delores)
-        return nil
-    end
-})
-
-let MainStreetDoor = define_actor("MainStreetDoor", {
-    verb_lookat = function(self):
-        Actor.say_line("It's the door to Main Street.", Delores)
-        return nil
-    end
-})
-
-let radio = define_actor("radio", {
-    state = "off",
-    verb_lookat = function(self):
-        if self.state == "on":
-            Actor.say_line("It's tuned to KSCUM. As it should be!", Delores)
-        else:
-            Actor.say_line("Needs more KSCUM!", Delores)
-        end
-        return nil
     end,
-    verb_use = function(self):
-        if self.state == "on":
-            self.state = "off"
-            Actor.say_line("You turn the radio off.", Delores)
-        else:
-            self.state = "on"
-            Actor.say_line("You turn the radio on.", Delores)
+
+    # ------------------------------------------------------------------
+    # Objects -- see this file's own header for exactly what's ported and
+    # why. Nested here, as direct sibling fields of the room's own table,
+    # matching Diner.dinky's real structure.
+
+    hotDog1 = define_object("hotDog1", {
+        verb_lookat = function(self):
+            Actor.say_line("It's a Kobe beef hot dog.", Delores)
+            return nil
         end
-        return nil
-    end
-})
+    }),
 
-let menu = define_actor("menu", {
-    verb_lookat = function(self):
-        Thread.start(function():
-            Actor.say_line("Fancy stuff! All kinds of gourmet hot dogs.", Delores)
-            Thread.wait_for(1.6)
-            Actor.say_line("Quality sure has gone up since Dave and Sandy won all those awards.", Delores)
-        end)
-        return nil
-    end
-})
+    hotDog2 = define_object("hotDog2", {
+        verb_lookat = function(self):
+            Actor.say_line("It's a Swiss pork hot dog.", Delores)
+            return nil
+        end
+    }),
 
-let fireballsObject = define_actor("fireballsObject", {
-    verb_lookat = function(self):
-        Thread.start(function():
-            Actor.say_line("That's a lot of fire!", Delores)
-            Thread.wait_for(1.2)
-            Actor.say_line("Looks dangerous! Anything for a story.", Delores)
-        end)
-        return nil
-    end
+    hotDog3 = define_object("hotDog3", {
+        verb_lookat = function(self):
+            Actor.say_line("It's a herb and chicken hot dog.", Delores)
+            return nil
+        end
+    }),
+
+    hotDog4 = define_object("hotDog4", {
+        verb_lookat = function(self):
+            Actor.say_line("It's a French mustard and kale veggie dog.", Delores)
+            return nil
+        end
+    }),
+
+    MainStreetDoor = define_object("MainStreetDoor", {
+        verb_lookat = function(self):
+            Actor.say_line("It's the door to Main Street.", Delores)
+            return nil
+        end
+    }),
+
+    radio = define_object("radio", {
+        state = "off",
+        verb_lookat = function(self):
+            if self.state == "on":
+                Actor.say_line("It's tuned to KSCUM. As it should be!", Delores)
+            else:
+                Actor.say_line("Needs more KSCUM!", Delores)
+            end
+            return nil
+        end,
+        verb_use = function(self):
+            if self.state == "on":
+                self.state = "off"
+                Actor.say_line("You turn the radio off.", Delores)
+            else:
+                self.state = "on"
+                Actor.say_line("You turn the radio on.", Delores)
+            end
+            return nil
+        end
+    }),
+
+    menu = define_object("menu", {
+        verb_lookat = function(self):
+            Thread.start(function():
+                Actor.say_line("Fancy stuff! All kinds of gourmet hot dogs.", Delores)
+                Thread.wait_for(1.6)
+                Actor.say_line("Quality sure has gone up since Dave and Sandy won all those awards.", Delores)
+            end)
+            return nil
+        end
+    }),
+
+    fireballsObject = define_object("fireballsObject", {
+        verb_lookat = function(self):
+            Thread.start(function():
+                Actor.say_line("That's a lot of fire!", Delores)
+                Thread.wait_for(1.2)
+                Actor.say_line("Looks dangerous! Anything for a story.", Delores)
+            end)
+            return nil
+        end
+    })
 })

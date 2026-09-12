@@ -44,7 +44,13 @@ testSources =
         end,
         exit = function(self):
             return nil
-        end
+        end,
+        hotDog1 = define_object("hotDog1", {
+            verb_lookat = function(self):
+                Actor.say_line("It's a hot dog.", Hero)
+                return nil
+            end
+        })
     })
     """
     ]
@@ -177,6 +183,34 @@ suite =
                                 Room.runEnter diner Actor.heroId newState
                         in
                         changes |> Expect.notEqual []
+
+                    Err err ->
+                        Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+        , test "a define_object nested inside the Diner scene's own table (not a top-level let) still attaches, by recursing into the scene's fields" <|
+            \_ ->
+                let
+                    actors =
+                        Dict.fromList
+                            [ ( "$Hero", Actor.make "$Hero" "The hero" )
+                            , ( "Sheriff", Actor.make "Sheriff" "Sheriff" )
+                            , ( "hotDog1", Actor.make "hotDog1" "hotDog1" )
+                            ]
+                in
+                case freshWorld actors of
+                    Ok ( newActors, _, newState ) ->
+                        case Dict.get "hotDog1" newActors of
+                            Just hotDog1 ->
+                                Expect.all
+                                    [ \_ -> hotDog1.zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just "hotDog1")
+                                    , \_ ->
+                                        hotDog1.zakBehavior
+                                            |> Maybe.andThen (\v -> Load.readField newState v "verb_lookat")
+                                            |> Expect.notEqual Nothing
+                                    ]
+                                    ()
+
+                            Nothing ->
+                                Expect.fail "expected hotDog1 to survive attachBehaviors"
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)

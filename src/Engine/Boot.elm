@@ -36,8 +36,9 @@ import Engine exposing (Actor, ActorId, Room, RoomId)
 import Engine.Load as Load
 import List.Zipper as Zipper exposing (Zipper)
 import Room
+import Set exposing (Set)
 import Zak.Interpreter as Interpreter
-import Zak.Runtime exposing (Env(..), State)
+import Zak.Runtime exposing (Env(..), State, Value(..))
 
 
 {-| Every real `.zak` file this boots into the shared world, in the fixed
@@ -67,12 +68,19 @@ about HTTP.
 No `return`-ed manifest needed: every top-level `let` any of `sources`
 writes lands in the one heap-backed frame `env` points to (`Env frameId
 _`) -- reading `state.heap` at that id back out, after running everything,
-gives every top-level name defined so far, filtered down to real
-actor/scene tables via the already-existing `Engine.Load.actorId`. Each
-entry is checked against the actors `Dict` first, then against the rooms
-`Zipper` -- the same `_id` stamp is used by both `define_actor` and
-`define_scene`, so nothing here needs to know in advance which kind of
-thing a given name turns out to be.
+gives every top-level name defined so far. Each top-level value is then
+searched recursively (`collectNested`, below) for further `_id`-stamped
+tables sitting as *its own* fields -- e.g. a `define_object(...)` nested
+inside a `define_scene`'s own table, matching real Dinky's own nesting
+convention (`Diner.dinky`'s `hotDog1 = DEFINE_OBJECT({...})` sitting
+inside `DEFINE_ROOM("Diner", {...})`) -- not just top-level `let`s
+themselves. Every candidate found, at any depth, is filtered down to real
+actor/scene tables via the already-existing `Engine.Load.actorId` and
+checked against the actors `Dict` first, then against the rooms
+`Zipper` -- the same `_id` stamp is used by `define_actor`/`define_scene`/
+`define_object` alike, so nothing here needs to know in advance which
+kind of thing a given name turns out to be, or how deeply nested it was
+written.
 
 An id `sources` defines with no matching Elm actor or room, or an
 actor/room with no matching Zak definition, is left exactly as it was --
@@ -104,9 +112,13 @@ attachAll env state actors rooms =
                 worldFrame =
                     Dict.get frameId state.heap |> Maybe.withDefault Dict.empty
 
+                candidates =
+                    Dict.values worldFrame
+                        |> List.concatMap (collectNested state Set.empty)
+
                 ( newActors, newRooms ) =
-                    Dict.foldl
-                        (\_ value ( accActors, accRooms ) ->
+                    List.foldl
+                        (\value ( accActors, accRooms ) ->
                             case Load.actorId state value of
                                 Just id ->
                                     if Dict.member id accActors then
@@ -119,9 +131,40 @@ attachAll env state actors rooms =
                                     ( accActors, accRooms )
                         )
                         ( actors, rooms )
-                        worldFrame
+                        candidates
             in
             ( newActors, newRooms, state )
+
+
+{-| `value` itself, plus every `VTable` reachable by recursively walking
+its own fields (`Engine.Load.fields`) -- so `attachAll` can discover a
+`define_object(...)` sitting as a field *inside* a `define_scene`'s own
+table (a real, top-level-bound value already), not just top-level `let`
+bindings themselves. `visited` guards against an accidental table cycle
+(a script assigning `t.self = t`) turning this into an infinite loop --
+structurally impossible for any real `DEFINE_ROOM`-shaped content, but
+cheap to guard regardless, matching this module's own "structural
+presence, no hard error" precedent elsewhere. Harmless for every actor
+with no such nested fields (Delores, Sheriff, ...): `Load.fields` just
+returns their ordinary verb/data fields, none of which are themselves
+`_id`-stamped tables, so nothing extra gets attached for them.
+-}
+collectNested : State -> Set Int -> Value -> List Value
+collectNested state visited value =
+    case value of
+        VTable id ->
+            if Set.member id visited then
+                []
+
+            else
+                value
+                    :: (Load.fields state value
+                            |> Dict.values
+                            |> List.concatMap (collectNested state (Set.insert id visited))
+                       )
+
+        _ ->
+            []
 
 
 updateRoomById : RoomId -> (Room -> Room) -> Zipper Room -> Zipper Room

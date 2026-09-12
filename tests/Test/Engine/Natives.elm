@@ -130,4 +130,38 @@ suite =
                         |> Result.mapError dropRuntimePosition
                         |> Expect.equal (Err (RuntimeError (UndefinedName "define_scene")))
             ]
+        , describe "define_object -- a real, distinct native (not an alias for define_actor), currently the same stub shape" <|
+            [ test "stamps the given name onto the table as _id" <|
+                \_ ->
+                    run "let o = define_object(\"hotDog1\", { name = \"hot dog\" })\nreturn o._id"
+                        |> Expect.equal (Ok (VString "hotDog1"))
+            , test "every other field on the table passes through untouched" <|
+                \_ ->
+                    run "let o = define_object(\"hotDog1\", { name = \"hot dog\" })\nreturn o.name"
+                        |> Expect.equal (Ok (VString "hot dog"))
+            , test "a verb_-prefixed hook is preserved and callable, matching Diner.zak's own nested define_object(...) shape" <|
+                \_ ->
+                    run """
+                        let o = define_object("hotDog1", {
+                            verb_lookat = function(self):
+                                return "It's a hot dog."
+                            end
+                        })
+                        return o.verb_lookat(o)
+                        """
+                        |> Expect.equal (Ok (VString "It's a hot dog."))
+            , test "wrong argument count is an ordinary WrongArgCount, same as define_actor/define_scene" <|
+                \_ ->
+                    run "return define_object(\"hotDog1\")"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            , test "a non-table second argument is a NotATable, same as define_actor/define_scene -- nothing bespoke" <|
+                \_ ->
+                    run "return define_object(\"hotDog1\", 1)"
+                        |> Expect.equal (Err (RuntimeError (NotATable (VNumber 1) "_id")))
+            , test "define_object is not part of the language's own stdlib either" <|
+                \_ ->
+                    I.run Dict.empty "return define_object(\"hotDog1\", { name = \"hot dog\" })"
+                        |> Result.mapError dropRuntimePosition
+                        |> Expect.equal (Err (RuntimeError (UndefinedName "define_object")))
+            ]
         ]

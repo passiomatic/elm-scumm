@@ -66,6 +66,22 @@ here. A nested table under a `define_scene` call might not need
 flattening _by_ `define_scene` at all — the Elm-side loader could do the
 same post-load promotion instead, once it exists.
 
+**`define_object` is now a real, distinct native — matching Dinky's own
+`DEFINE_OBJECT`/`DEFINE_ACTOR`/`DEFINE_ROOM` three-way split, rather than
+overloading `define_actor` for both real actors and generic room
+objects.** Currently the exact same stub shape as `define_actor`/
+`define_scene` (stamp `_id`, hand the table back unchanged) — for the
+same reason `define_scene` is: nothing here needs it to do more yet.
+**The intended, not-yet-built difference**: `define_object` should
+eventually supply *default* verb behavior — the generic "Nothing
+special."/"It doesn't seem to work." replies `Engine.Actor.elmDispatch`
+currently hardcodes in Elm for any verb an object's own table doesn't
+define a handler for. Moving that into `define_object` itself (as
+Zak-authored defaults merged onto the table, rather than an Elm
+case-expression) is the direction, so `elmDispatch` can eventually be
+retired — an open point, not designed or implemented here, same as
+`define_scene`'s own flattening question above.
+
 **Known, deliberately deferred gaps** (surfaced by actually trying to
 implement `define_actor` against `design/Bank.zak`'s real content, not
 just its committed example):
@@ -101,6 +117,15 @@ natives =
                 """
           )
         , ( "define_scene"
+          , NativeZakExpr
+                """
+                function(name, table):
+                    table._id = name
+                    return table
+                end
+                """
+          )
+        , ( "define_object"
           , NativeZakExpr
                 """
                 function(name, table):

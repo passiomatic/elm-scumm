@@ -41,6 +41,7 @@ on (not a compiler-enforced one) rather than a guarantee.
 
 import Array exposing (Array)
 import Dict exposing (Dict)
+import Set exposing (Set)
 import Zak.AST exposing (Block, Expr, Position)
 
 
@@ -84,7 +85,7 @@ to change at all for it to exist — every one of them still just builds a
 plain leaf error the same way it always has; the wrapping happens exactly
 once, after the fact, at the one place that actually knows *which*
 statement was executing. See `execStatements`' own doc for why a wrapper
-here (rather than adding a position field to every one of the other 14
+here (rather than adding a position field to every one of the other 16
 constructors, or to every `Zak.AST.Expr`/`Statement` node) is enough to
 report a genuinely useful position for every runtime error, not just a
 constant "start of the script" one, at a fraction of the structural cost.
@@ -92,6 +93,7 @@ constant "start of the script" one, at a fraction of the structural cost.
 type RuntimeError
     = UndefinedName String
     | AlreadyDefined String
+    | ConstReassigned String
     | UndefinedField String
     | NotATable Value String
     | NotAFunction Value
@@ -398,10 +400,22 @@ describing what was asked for, and let `Zak.Interpreter.drainEffects` +
 the embedder do the rest. Nothing under `src/Zak/*` ever inspects `name`
 or interprets `args` — doing so would mean this module (still meant to
 work for *any* embedding game) knowing about one specific game's verbs.
+
+`constNames` tracks which names in which scope frame were declared with
+`const` rather than `let` — a separate, narrow side-structure rather
+than a change to `Heap`'s own `Dict String Value` value type, deliberately:
+`Heap` backs *every* scope frame (`let` bindings, function parameters,
+for-loop variables), not just `const` ones, so widening its value type
+to carry const-ness would add a field every ordinary variable lookup has
+to thread through, for a distinction only a bare reassignment ever needs
+to check. Consulted from exactly one place, `Zak.Interpreter`'s
+`assignVar` — a `let` binding never appears here at all, since `let`
+never marks anything in it in the first place.
 -}
 type alias State =
     { heap : Heap
     , arrayHeap : ArrayHeap
+    , constNames : Dict Int (Set String)
     , nextId : Int
     , threads : Dict ThreadId Thread
     , nextThreadId : ThreadId

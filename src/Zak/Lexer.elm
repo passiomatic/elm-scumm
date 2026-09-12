@@ -99,7 +99,7 @@ and reserved words" section of `design/Zak Language Implementation.md`).
 reservedWords : Set String
 reservedWords =
     Set.fromList
-        [ "let", "if", "else", "end", "while", "for", "in", "return"
+        [ "let", "const", "if", "else", "end", "while", "for", "in", "return"
         , "and", "or", "not", "function", "break", "continue"
         ]
 

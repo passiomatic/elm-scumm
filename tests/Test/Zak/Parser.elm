@@ -165,6 +165,9 @@ normalizeStatement stmt =
         Let name valueExpr ->
             Let name (normalizeExpr valueExpr)
 
+        Const name valueExpr ->
+            Const name (normalizeExpr valueExpr)
+
         Assign target rhsExpr ->
             Assign (normalizeAssignTarget target) (normalizeExpr rhsExpr)
 
@@ -453,6 +456,18 @@ let b = 2"""
                 -- the reserved-word check applies to the whole identifier
                 -- including the suffix, so "let?" is not the "let" keyword
                 , ( "let let? = 5", Just [ Let "let?" (NumberLiteral 5) ] )
+                ]
+        , describe "statement: const (a direct structural copy of let, own reserved keyword)" <|
+            List.map testProgram
+                [ ( "const x = 1", Just [ Const "x" (NumberLiteral 1) ] )
+                , ( "const x = 1 + 2", Just [ Const "x" (Binary Add (NumberLiteral 1) (NumberLiteral 2)) ] )
+
+                -- accepts any expression, same as let -- deliberately not
+                -- restricted to literals the way Squirrel's own const is
+                , ( "const t = { x = 1 }", Just [ Const "t" (TableLiteral [ ( "x", NumberLiteral 1 ) ]) ] )
+
+                -- "const" is now reserved, the same way "let" already is
+                , ( "let const = 5", Nothing )
                 ]
         , describe "statement: assignment vs expr-statement" <|
             List.map testProgram

@@ -65,6 +65,7 @@ type alias Position =
 
 type Statement
     = Let String Expr
+    | Const String Expr
     | Assign AssignTarget Expr
     | If Expr Block (Maybe Block)
     | While Expr Block

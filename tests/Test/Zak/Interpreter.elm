@@ -438,6 +438,64 @@ return count"""
                   , Just (VNumber 5)
                   )
                 ]
+        , describe "run: const — exactly like let, except a bare reassignment is a hard error" <|
+            List.map (testValue (run noNatives))
+                [ ( "const x = 1\nreturn x", Just (VNumber 1) )
+
+                -- reassigning a const is an error (exact RuntimeError shape
+                -- pinned down separately, in "exact RuntimeError returned"
+                -- below)
+                , ( "const x = 1\nx = 2", Nothing )
+
+                -- shadowing works exactly like let's own — a nested `let`
+                -- with the same name doesn't touch the outer const at all,
+                -- it's a brand new binding
+                , ( """const x = 1
+if true:
+    let x = 2
+    return x
+end"""
+                  , Just (VNumber 2)
+                  )
+
+                -- scoped exactly like let, not Squirrel's own const (which
+                -- leaks past its enclosing function entirely) -- a const
+                -- declared inside a function body is gone once it returns
+                , ( """let f = function():
+    const x = 1
+    return x
+end
+f()
+return x"""
+                  , Nothing
+                  )
+
+                -- const accepts any expression, not just a literal --
+                -- deliberately not carrying over Squirrel's own
+                -- literals-only restriction
+                , ( """const greet = function(name): return "hi " ++ name end
+return greet("Taylor")"""
+                  , Just (VString "hi Taylor")
+                  )
+
+                -- shallow, JS-style const: rebinding the name is blocked,
+                -- but mutating a const-bound table's own field is not --
+                -- that's a field write, not a reassignment of `t` itself
+                , ( """const t = { x = 1 }
+t.x = 2
+return t.x"""
+                  , Just (VNumber 2)
+                  )
+
+                -- same shallow-mutation argument, array side: Array.push
+                -- mutates the array cell a const-bound name points at, it
+                -- never rebinds the name
+                , ( """const a = [1, 2]
+Array.push(3, a)
+return Array.length(a)"""
+                  , Just (VNumber 3)
+                  )
+                ]
         , describe "run: else if — pure parser sugar (desugars to a nested if), so this is really an end-to-end proof the desugaring is wired correctly, not new interpreter behavior" <|
             List.map (testValue (run noNatives))
                 [ ( "if false:\n    return 1\nelse if true:\n    return 2\nend", Just (VNumber 2) )
@@ -888,6 +946,10 @@ return counter_a()"""
                 \_ ->
                     run noNatives "x = 1"
                         |> Expect.equal (Err (RuntimeError (UndefinedName "x")))
+            , test "reassigning a const-declared name" <|
+                \_ ->
+                    run noNatives "const x = 1\nx = 2"
+                        |> Expect.equal (Err (RuntimeError (ConstReassigned "x")))
             , test "ordering two booleans is a hard error — no invented Bool ordering" <|
                 \_ ->
                     I.runExpr noNatives "true < false"

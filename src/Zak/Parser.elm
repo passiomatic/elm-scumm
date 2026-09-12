@@ -133,6 +133,7 @@ statement : Bool -> Parser Statement
 statement insideLoop =
     P.oneOf
         [ letStmt
+        , constStmt
         , ifStmt insideLoop
         , whileStmt
         , forStmt
@@ -147,6 +148,21 @@ letStmt : Parser Statement
 letStmt =
     P.succeed Let
         |. L.keyword "let"
+        |= L.identifier
+        |. L.symbol "="
+        |= P.lazy (\_ -> expr)
+
+
+{-| `const name = expr` — a direct structural copy of `letStmt` above,
+differing only in the keyword and the AST constructor it builds.
+Unambiguous with `letStmt` the same way every other statement-starting
+keyword already is: both start by consuming their own reserved word, so
+`P.oneOf` never needs to backtrack between them.
+-}
+constStmt : Parser Statement
+constStmt =
+    P.succeed Const
+        |. L.keyword "const"
         |= L.identifier
         |. L.symbol "="
         |= P.lazy (\_ -> expr)

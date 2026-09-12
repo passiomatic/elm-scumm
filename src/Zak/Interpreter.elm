@@ -40,6 +40,7 @@ instead of flooding the global scope with every individual name.
 
 import Array exposing (Array)
 import Dict exposing (Dict)
+import Set
 import Zak.AST exposing (AssignTarget(..), BinaryOp(..), Block, Expr(..), PathSegment(..), Position, PositionedStatement, Statement(..), UnaryOp(..))
 import Zak.Debug as ZakDebug
 import Zak.Globals as Globals
@@ -307,7 +308,7 @@ seedState : Dict String NativeValue -> State
 seedState natives =
     let
         ( resolvedNatives, state1 ) =
-            resolveNatives { heap = Dict.empty, arrayHeap = Dict.empty, nextId = 1, threads = Dict.empty, nextThreadId = 0, pendingLogs = [], pendingEffects = [] } natives
+            resolveNatives { heap = Dict.empty, arrayHeap = Dict.empty, constNames = Dict.empty, nextId = 1, threads = Dict.empty, nextThreadId = 0, pendingLogs = [], pendingEffects = [] } natives
 
         globals =
             resolvedNatives
@@ -760,6 +761,11 @@ execStatement env state statement =
             evalExpr env state valueExpr
                 |> Result.andThen (\( value, state1 ) -> defineVar env state1 name value)
                 |> Result.map (\state1 -> ( Done Normal, state1 ))
+
+        Const name valueExpr ->
+            evalExpr env state valueExpr
+                |> Result.andThen (\( value, state1 ) -> defineVar env state1 name value)
+                |> Result.map (\state1 -> ( Done Normal, markConst env state1 name ))
 
         Assign target rhsExpr ->
             evalExpr env state rhsExpr
@@ -1659,9 +1665,36 @@ defineVar (Env frameId _) state name value =
         Ok { state | heap = Dict.insert frameId (Dict.insert name value frame) state.heap }
 
 
+{-| `const`: marks `name`, in the *same* frame `defineVar` just bound it
+in, as reassignment-proof — called only after `defineVar` has already
+succeeded, so this never needs to fail itself (the frame is guaranteed
+to already hold `name` by the time this runs). Kept as a separate step
+from `defineVar` rather than folded into it (e.g. via a `Bool`/`mode`
+parameter) specifically so `const`'s own "already defined in this
+scope"/shadowing behavior is *identical* to `let`'s, by construction —
+both funnel through the exact same `defineVar`, so there's no second
+copy of that logic to keep in sync.
+-}
+markConst : Env -> State -> String -> State
+markConst (Env frameId _) state name =
+    { state
+        | constNames =
+            Dict.update frameId
+                (Maybe.withDefault Set.empty >> Set.insert name >> Just)
+                state.constNames
+    }
+
+
 {-| Bare `name = expr`: walks outward through the scope chain to the
 nearest frame that already has `name`, and updates it there — never
-creates a new binding (that's what `let` is for).
+creates a new binding (that's what `let`/`const` are for). A `const`-marked
+name in the frame that owns it is the one thing that turns this into a
+hard error instead — checked only here, the single place a bare-name
+reassignment can ever happen; `t.field = value`/`a[0] = value` (a
+non-empty `AssignTarget` path) never reach this function at all (see
+`execAssign` below), which is exactly why mutating a `const`-bound
+table's/array's own *contents* is still allowed — only rebinding the
+name itself isn't.
 -}
 assignVar : Env -> State -> String -> Value -> Result RuntimeError State
 assignVar (Env frameId parent) state name value =
@@ -1670,7 +1703,11 @@ assignVar (Env frameId parent) state name value =
             Dict.get frameId state.heap |> Maybe.withDefault Dict.empty
     in
     if Dict.member name frame then
-        Ok { state | heap = Dict.insert frameId (Dict.insert name value frame) state.heap }
+        if isConst frameId name state then
+            Err (ConstReassigned name)
+
+        else
+            Ok { state | heap = Dict.insert frameId (Dict.insert name value frame) state.heap }
 
     else
         case parent of
@@ -1679,6 +1716,13 @@ assignVar (Env frameId parent) state name value =
 
             Nothing ->
                 Err (UndefinedName name)
+
+
+isConst : Int -> String -> State -> Bool
+isConst frameId name state =
+    Dict.get frameId state.constNames
+        |> Maybe.map (Set.member name)
+        |> Maybe.withDefault False
 
 
 

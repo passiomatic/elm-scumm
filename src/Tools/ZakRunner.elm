@@ -593,6 +593,9 @@ describeRuntimeError runtimeError =
         AlreadyDefined name ->
             "“" ++ name ++ "” is already defined in this scope"
 
+        ConstReassigned name ->
+            "“" ++ name ++ "” is const and cannot be reassigned"
+
         UndefinedField field ->
             "there is no field named “" ++ field ++ "”"
 

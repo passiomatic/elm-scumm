@@ -240,6 +240,26 @@ Because functions are values that can be handed off and called far from where th
 
 A `let` binding is transient: it exists only for the current run of its enclosing block or function, and disappears afterward. Anything meant to persist across separate runs of a script has to live somewhere else — a table field, for instance — rather than in a `let`.
 
+`const` introduces a new name exactly the same way `let` does — same syntax, same scoping, same shadowing, and it accepts any expression a `let` would (a literal, a table, a function, a computed value):
+
+```
+const max_health = 100
+```
+
+The one difference: writing to that name again with bare `=` is a hard error, rather than an ordinary reassignment.
+
+```
+max_health = 50  -- error: “max_health” is const and cannot be reassigned
+```
+
+Everything else about `let` above — block scoping, shadowing, closures capturing it, disappearing at the end of its block — applies to `const` unchanged; a name declared `const` inside a function is just as gone after that function returns as a `let` would be, unlike Squirrel's own `const`, which ignores scope entirely and leaks to the top level. The error only fires for rebinding the name itself — a `const`-bound table's or array's own contents can still be written to, since that's a field/index write, not a reassignment of the name:
+
+```
+const player = { hp = 100 }
+player.hp = 90    -- fine: mutates the table player points at
+player = { }      -- error: reassigns the name itself
+```
+
 ### Identifiers and reserved words
 
 A name (for a `let` binding, a function parameter, or anything else user-chosen) starts with a letter or underscore and continues with letters, digits, or underscores, optionally ending in a single `?` or `!`. It cannot be one of the reserved words: `let`, `if`, `else`, `end`, `while`, `for`, `in`, `break`, `continue`, `return`, `function`, `and`, `or`, `not`. These are the only names special-cased at the tokenizer level, since they're part of the grammar itself.
@@ -657,7 +677,7 @@ parameter         ::= identifier [ "=" expression ]
 
 * ~~**Trailing commas.** `table-literal` allows an optional trailing comma after the last field (matching the style already used in examples, e.g. `look_at = function(self): ... end,`); `array-literal`, `arguments`, and `parameters` don't yet allow one. Worth deciding whether all four should agree.~~ **Resolved:** the other way — dropped everywhere, not extended everywhere. `table-literal`/`array-literal`/`arguments`/`parameters` now share one `commaSeparated` parser helper (`Zak.Parser`) that requires an item after every comma, no exceptions; a trailing comma anywhere (`[1, 2,]`, `{ x = 1, }`, `f(1, 2,)`, `function(a, b,): ... end`) is a syntax error. Not worth having in only one position for consistency's sake, and not worth the added grammar/parser surface to have everywhere either.
 * ~~**Comments** have no lexical rule yet — still an open item from earlier.~~ **Resolved:** see the "Comments" section near the top of this document and the `comment` rule in the lexical grammar above — `#` to end of line, no separate multi-line form.
-* Open point, not yet decided: a `const` binding form, as a read-only complement to `let`. Among other things, this could eventually be used to protect `true`/`false`/`nil`/built-ins from accidental shadowing, if that turns out to matter in practice.
+* ~~Open point, not yet decided: a `const` binding form, as a read-only complement to `let`. Among other things, this could eventually be used to protect `true`/`false`/`nil`/built-ins from accidental shadowing, if that turns out to matter in practice.~~ **Resolved:** see "Names, bindings, and scope" above — `const name = expr`, scoped and shadowed exactly like `let`, accepting any expression. The only real design question was which reference language's `const` to follow, and the two obvious candidates disagreed with each other on both axes, confirmed by actually running each rather than assumed: Squirrel's own `const` (Zak's primary porting reference) is a compile-time, scope-ignoring symbol restricted to scalar literals — declared inside a function, it's still visible at the top level afterward, and a table/array/computed-expression value is a hard compile error there. Zak's `const` deliberately doesn't carry over either restriction, following JS's model instead (block-scoped like any other binding, any value) — copying Squirrel's own scope-leaking behavior would have made `const` behave differently from `let` in Zak's own scoping model, which reads as more surprising *inside* Zak than diverging from the reference does.
 * Open point, not yet decided: now that arrays have identity like tables (see "Arrays" above), does `==` compare them by identity (matching tables) or by contents (matching Python's list `==`)? Not addressed in "Comparison operators" above.
 * Open point, not yet settled: `Array.pop` on an empty array currently raises a hard error (`EmptyArray`), matching Squirrel's own `pop` (verified against its source, which throws rather than returning null) and Zak's existing preference for a hard error over a silently-forgiving result on a degenerate input (division by zero, an out-of-bounds index, a non-integer index all work this way already). But returning `nil` instead — closer to JS/Ruby's own convention for their equivalent — is still on the table, especially for a "drain a queue until empty" idiom where checking length before every pop, or catching a hard error, is more ceremony than a plain `if popped == nil:` check would be. Not decided either way yet.
 * Open point, not yet decided: should `if`/`while`/`and`/`or`/`not` accept *any* value (Python/Lua/Squirrel-style truthy/falsy), not just a real `Bool`? Raised against the "Third validation pass" section's ternary finding below — a truthy check would let `cond and a or b` stand in for a ternary with no new operator at all, which is exactly the kind of "prefer an existing construct over new syntax" outcome this manual's own design goals ask for. Two real reasons this isn't a clear win, though, not just a style preference:

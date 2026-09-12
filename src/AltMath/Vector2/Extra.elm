@@ -3,13 +3,11 @@ module AltMath.Vector2.Extra exposing
     , perpDot
     , round_
     , toDirection
-    , toPoint
     , toString
     , zero
     )
 
-import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
-import Canvas exposing (Point)
+import AltMath.Vector2 exposing (Vec2, vec2)
 import Codec exposing (Codec)
 import Engine.Direction exposing (Direction(..))
 import Round
@@ -18,11 +16,6 @@ import Round
 zero : Vec2
 zero =
     vec2 0 0
-
-
-toPoint : Vec2 -> Point
-toPoint v =
-    ( v.x, v.y )
 
 
 toString : Vec2 -> String

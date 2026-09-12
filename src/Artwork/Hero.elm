@@ -2,10 +2,7 @@ module Artwork.Hero exposing (..)
 
 import Artwork.HeroFrames as Frames
 import List.Zipper as Zipper exposing (Zipper)
-import Sprite exposing (Sprite(..), Side(..), Atlas(..))
-
-atlas =
-    FromUrl "./art/hero.png"
+import Sprite exposing (Sprite(..), Side(..))
 
 
 heroSprites : Zipper ( Int, Sprite )

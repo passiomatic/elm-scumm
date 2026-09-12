@@ -2,7 +2,6 @@ module Engine.Actor exposing
     ( absHotspot
     , absPivot
     , absUsePosition
-    , dimensions
     , findAt
     , get
     , getSafe
@@ -19,11 +18,9 @@ module Engine.Actor exposing
     , objectActors
     , placeIntoRoom
     , removeFromRoom
-    , render
     , renderBalloon
     , runScript
     , setAllowsScaling
-    , setAtlas
     , setBalloon
     , setDirection
     , setHotspot
@@ -64,10 +61,6 @@ module's own history was.
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
-import Canvas exposing (Point, Renderable)
-import Canvas.Settings as Settings
-import Canvas.Settings.Text as Text
-import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, Motor(..), RoomId, VerbId, WorldChange(..), inventoryId)
@@ -78,8 +71,7 @@ import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A
 import List.Zipper as Zipper exposing (Zipper)
-import Sprite exposing (Atlas(..), Sprite(..))
-import Time exposing (Posix)
+import Sprite exposing (Sprite(..))
 import Verb
 import Zak.Interpreter as Interpreter
 import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
@@ -144,11 +136,6 @@ setRoom roomId actor =
 setSprites : Zipper ( Int, Sprite ) -> Actor -> Actor
 setSprites sprites actor =
     { actor | sprites = sprites }
-
-
-setAtlas : Atlas -> Actor -> Actor
-setAtlas value actor =
-    { actor | atlas = value }
 
 
 setInteractive : Bool -> Actor -> Actor
@@ -395,7 +382,6 @@ make id name =
     , visible = True
     , interactive = True
     , roomId = Nothing
-    , atlas = Sprite.defaultAtlas
     , sprites = Sprite.default
     , motors = []
     , textColor = Color.white
@@ -403,17 +389,16 @@ make id name =
     }
 
 
-{-| Builds an actor "blueprint": an id-named actor carrying its atlas and
-sprites, with every other field at `make`'s own runtime defaults
-(position zero, no room, etc.) — real per-instance values (position,
-room, direction, ...) get overlaid later by `SaveGame.applyState`. `name`
-defaults to `id`, same as `make`; real per-instance names come from the save
-data too.
+{-| Builds an actor "blueprint": an id-named actor carrying its sprites,
+with every other field at `make`'s own runtime defaults (position zero,
+no room, etc.) — real per-instance values (position, room, direction,
+...) get overlaid later by `SaveGame.applyState`. `name` defaults to
+`id`, same as `make`; real per-instance names come from the save data
+too.
 -}
-template : ActorId -> Atlas -> Zipper ( Int, Sprite ) -> Actor
-template id atlas sprites =
+template : ActorId -> Zipper ( Int, Sprite ) -> Actor
+template id sprites =
     make id id
-        |> setAtlas atlas
         |> setSprites sprites
 
 
@@ -591,38 +576,6 @@ sayWithActor actorId text =
 -- RENDERING
 
 
-render : Posix -> Float -> Actor -> Renderable
-render time scaleFactor actor =
-    let
-        ( _, sprite ) =
-            Zipper.current actor.sprites
-    in
-    case actor.atlas of
-        Loaded texture ->
-            Sprite.render actor.direction time scaleFactor actor.position actor.pivot sprite texture
-
-        _ ->
-            let
-                position =
-                    Vector2.toPoint actor.position
-            in
-            -- Display a fallback purple block when missing texture
-            Canvas.group []
-                [ Canvas.shapes [ Settings.fill Color.purple ] [ Canvas.rect position actor.hotspot.width actor.hotspot.height ]
-                , renderLabel actor.id position
-                ]
-
-
-renderLabel : String -> Point -> Renderable
-renderLabel text ( x, y ) =
-    Canvas.text
-        [ Text.font { size = 8, family = "system-ui, sans-serif" }
-        , Settings.fill Color.darkBlue
-        ]
-        ( x, y - 4 )
-        text
-
-
 {-| `sceneScaling` is the current room's own pixels-per-unit factor
 (`Main.elm`'s `sceneScalingFor`, derived from `Engine.Scene.Scene.roomScale`)
 -- a parameter, not a hardcoded constant, since it varies per room
@@ -695,29 +648,6 @@ getSafe id actors =
 
         Nothing ->
             make "$actor-not-found" "Actor not found"
-
-
-{-| Actor width and height using current sprite.
--}
-dimensions : Actor -> { width : Float, height : Float }
-dimensions actor =
-    case actor.atlas of
-        Loaded texture ->
-            let
-                ( _, sprite ) =
-                    Zipper.current actor.sprites
-            in
-            case sprite of
-                Animated anim ->
-                    Texture.sprite (Tuple.first anim.frames) texture
-                        |> Texture.dimensions
-
-                Still frame _ ->
-                    Texture.sprite frame texture
-                        |> Texture.dimensions
-
-        _ ->
-            { width = 0, height = 0 }
 
 
 {-| Check if actor is close enough to target

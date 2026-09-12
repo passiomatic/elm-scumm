@@ -49,7 +49,7 @@ suite : Test
 suite =
     describe "SaveGame"
         [ describe "applyState"
-            [ test "overlays every ActorState field, leaving the template's atlas/zakBehavior/motors untouched" <|
+            [ test "overlays every ActorState field, leaving the template's zakBehavior/motors untouched" <|
                 \_ ->
                     let
                         template =
@@ -69,7 +69,6 @@ suite =
                         , \_ -> result.direction |> Expect.equal Back
                         , \_ -> result.roomId |> Expect.equal (Just "TestRoom")
                         , \_ -> result.textColor |> Expect.equal Color.white
-                        , \_ -> result.atlas |> Expect.equal template.atlas
                         , \_ -> result.zakBehavior |> Expect.equal template.zakBehavior
                         , \_ -> result.motors |> Expect.equal template.motors
                         ]
@@ -105,11 +104,7 @@ suite =
                     in
                     case Dict.get "Note" result.actors of
                         Just actor ->
-                            Expect.all
-                                [ \_ -> actor.position |> Expect.equal (vec2 9 9)
-                                , \_ -> actor.atlas |> Expect.equal template.atlas
-                                ]
-                                ()
+                            actor.position |> Expect.equal (vec2 9 9)
 
                         Nothing ->
                             Expect.fail "expected the template-only Note actor to survive restore untouched"

@@ -3,37 +3,11 @@ module World exposing (..)
 import Engine.Actor as Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Artwork.Hero as Hero
-import Canvas.Texture as Texture exposing (Texture)
 import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, Room, RoomId, WorldChange(..))
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
-import Sprite exposing (Atlas(..), Sprite(..))
-
-
-
--- TEXTURES
-
-
-roomTextures : Zipper Room -> (String -> Maybe Texture -> msg) -> List (Texture.Source msg)
-roomTextures roomsZipper tagger =
-    Zipper.map (\r -> Texture.loadFromImageUrl r.artworkUrl (tagger r.artworkUrl)) roomsZipper
-        |> Zipper.toList
-
-
-actorTextures : (String -> Maybe Texture -> msg) -> List (Texture.Source msg)
-actorTextures tagger =
-    Dict.values actors
-        |> List.foldl
-            (\a accum ->
-                case a.atlas of
-                    FromUrl url ->
-                        Texture.loadFromImageUrl url (tagger url) :: accum
-
-                    _ ->
-                        accum
-            )
-            []
+import Sprite exposing (Sprite(..))
 
 
 
@@ -41,7 +15,7 @@ actorTextures tagger =
 
 
 hero =
-    Actor.template Actor.heroId Hero.atlas Hero.heroSprites
+    Actor.template Actor.heroId Hero.heroSprites
 
 
 {-| A minimal, invisible anchor actor whose only job is to be a valid

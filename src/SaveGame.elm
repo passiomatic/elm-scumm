@@ -74,9 +74,9 @@ fromActor id actor =
 
 {-| Overlays a save file's per-instance fields onto an already-fully-formed
 `Actor` (one of `World.actors`' template actors, carrying its real
-atlas/sprites/zakBehavior) -- everything `ActorState` doesn't
-carry (atlas, the sprites zipper's underlying frames,
-zakBehavior, motors) is left exactly as `actor` already had it.
+sprites/zakBehavior) -- everything `ActorState` doesn't
+carry (the sprites zipper's underlying frames, zakBehavior, motors) is
+left exactly as `actor` already had it.
 -}
 applyState : ActorState -> Actor -> Actor
 applyState state actor =

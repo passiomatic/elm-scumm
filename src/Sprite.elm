@@ -1,51 +1,38 @@
 module Sprite exposing
     ( Animation
-    , Atlas(..)
     , Frame
     , Side(..)
     , Sprite(..)
     , default
-    , defaultAtlas
     , indexFromVector
-    , render
     , walkIndex
     )
 
-{-| Game sprites.
+{-| Game sprites -- pure data (direction-indexed frame/animation selection),
+no rendering. Canvas-based rendering (`render`/`renderHelp`/`frameAt`,
+`Atlas`/`defaultAtlas`/`defaultTexture`) was dropped alongside the rest of
+this codebase's `Canvas` removal: actor rendering goes through the WebGL
+entity pipeline now (`Engine.Scene.frameEntity`, driving Delores's own
+costume via `Main.elm`'s `deloresEntity`) -- what's left here is only the
+`sprites : Zipper (Int, Sprite)` selection logic still genuinely read by
+non-rendering actor state (`Engine.Actor.walkTo`/`placeIntoRoom`, the
+`ActorSetSprite` `WorldChange`, `SaveGame.restore`'s sprite-index
+preservation).
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
-import Canvas exposing (Renderable)
-import Canvas.Settings as Settings exposing (Setting)
-import Canvas.Settings.Advanced as Settings exposing (Transform)
-import Canvas.Texture as Texture exposing (Texture)
-import Engine.Direction as Direction exposing (Direction)
+import Engine.Direction as Direction
 import List.Zipper as Zipper exposing (Zipper)
-import Time exposing (Posix)
 
 
 walkIndex =
     10
 
 
-defaultTexture =
-    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABUAAAAVCAYAAACpF6WWAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAhElEQVQ4jdXVMQ7AIAgFUOgdnTyfCx7yd2piGoFvagf/rC+iEBWA9N4hm1JKUTEz7IyZ4dp1wjGHo02V2uytm6IVSOGmKhXzpnHLj+AIDFEPzsAUfcMMSKEjzIA0+oBsV6ToeEIWDtFZyQzsotEdZrA7UdmjRLA7UUyWJ+pLzkH1jz/qBilRns9n2FZRAAAAAElFTkSuQmCC"
-
-
-defaultAtlas =
-    FromUrl defaultTexture
-
-
 type Sprite
     = Animated Animation
     | Still Frame Side
-
-
-type Atlas
-    = FromUrl String
-    | Loaded Texture
-    -- | Error_ String
 
 
 {-| Side the sprite is drawn.
@@ -80,65 +67,3 @@ default =
 indexFromVector : Vec2 -> Int
 indexFromVector =
     Vector2.toDirection >> Direction.toInt
-
-
-render : Direction -> Posix -> Float -> Vec2 -> Vec2 -> Sprite -> Texture -> Renderable
-render dir time scaleFactor position pivot sprite atlas =
-    case sprite of
-        Animated anim ->
-            let
-                index =
-                    modBy anim.frameCount (Time.posixToMillis time // anim.frameDuration)
-
-                sprite_ =
-                    Texture.sprite (frameAt index anim.frames) atlas
-            in
-            renderHelp dir scaleFactor anim.side position pivot sprite_
-
-        Still frame side ->
-            let
-                f =
-                    Texture.sprite frame atlas
-            in
-            renderHelp dir scaleFactor side position pivot f
-
-
-renderHelp : Direction -> Float -> Side -> Vec2 -> Vec2 -> Texture -> Renderable
-renderHelp dir scaleFactor side position pivot frame =
-    let
-        -- { width, height } =
-        --     Texture.dimensions frame      
-
-        absPivot =
-            Vector2.add position pivot
-
-        t =
-            Settings.translate absPivot.x absPivot.y
-
-        s =
-            case ( dir, side ) of
-                ( Direction.Left, Right ) ->
-                    Settings.scale -scaleFactor scaleFactor
-
-                ( Direction.Right, Left ) ->
-                    Settings.scale -scaleFactor scaleFactor
-
-                _ ->
-                    Settings.scale scaleFactor scaleFactor
-    in
-    -- Transformation is always applied to the origin, so:
-    --   translate to the frame pivot, apply scaling and
-    --   draw it back at its top left corner
-    Canvas.texture [ Settings.transform [ t, s ] ] ( -pivot.x, -pivot.y ) frame
-
-
-frameAt : Int -> ( Frame, List Frame ) -> Frame
-frameAt index ( head, rest ) =
-    case index of
-        0 ->
-            head
-
-        _ ->
-            List.drop (index - 1) rest
-                |> List.head
-                |> Maybe.withDefault head

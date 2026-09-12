@@ -9,7 +9,6 @@ module Geometry exposing
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
-import Canvas exposing (Point)
 import Codec exposing (Codec)
 
 
@@ -37,7 +36,7 @@ lerp start end fraction =
     (end - start) * fraction + start
 
 
-toVec2 : Point -> Vec2
+toVec2 : ( Float, Float ) -> Vec2
 toVec2 ( x, y ) =
     vec2 x y
 

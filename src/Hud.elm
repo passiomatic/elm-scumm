@@ -1,26 +1,9 @@
-module Hud exposing (init, nextItemPosition, render)
+module Hud exposing (init, nextItemPosition, view)
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
-import AltMath.Vector2.Extra as Vector2
-import Canvas exposing (Point, Renderable)
-import Canvas.Settings as Settings
-import Canvas.Settings.Text as Text
-import Canvas.Texture as Texture exposing (Texture)
-import Color exposing (Color)
-import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId)
 import Geometry exposing (Rect)
-import List.Zipper as Zipper exposing (Zipper)
-import Phosphor exposing (export)
-import Sprite exposing (Atlas(..))
-
-
-fontFamily =
-    "Invasion, system-ui, sans-serif"
-
-
-verbFontSize =
-    6
+import Html as H exposing (Html)
+import Html.Attributes as A
 
 
 iconSize =
@@ -39,40 +22,43 @@ gap =
     3
 
 
-backgroundColor =
-    Color.rgba 0 0 0 0.6
-
-
 init : Float -> Float -> Rect
 init width height =
     Rect (vec2 margin (height - margin - padding * 2 - iconSize)) (width - margin * 2) (padding * 2 + iconSize)
 
 
-{-| Inventory items (the icon row `Engine.inventory actors` would supply)
-are deliberately not rendered -- not needed for now. The verb line and
-its backing bar still render; `hud`'s own geometry is still used for
-hit-testing (`Main.elm`'s `MouseMoved`), independent of what's drawn.
+{-| The verb-line text, as a plain screen-fixed `Html` overlay -- moved
+off `Canvas.text` alongside this codebase's own `Canvas` removal. Inventory
+items (the icon row `Engine.inventory actors` would supply) and the HUD's
+own background bar are still deliberately not rendered -- not needed for
+now; `hud`'s own geometry is still used for hit-testing (`Main.elm`'s
+`MouseMoved`/`MouseClicked`), independent of what's drawn here.
+
+`scaling` is the current room's own pixels-per-unit factor (`Main.elm`'s
+`sceneScalingFor`) -- the HUD text doesn't move with the camera (unlike
+room content), so unlike `Engine.Actor.renderBalloon`'s screen-position
+math, no viewport-translation subtraction is needed here, only scaling.
+Positioned via the existing, previously-unused `.verb-line` CSS class
+(`app.css`) for font/size/color, matching `.balloon`'s own
+class-driven-styling precedent rather than duplicating those as inline
+styles.
 -}
-render : { a | hud : Rect, actors : Dict ActorId Actor, verbLine : String } -> Renderable
-render { hud, actors, verbLine } =
-    Canvas.group []
-        -- Put verb line on top
-        [ renderTextAt (vec2 (margin + hud.width / 2) (hud.position.y - 3)) verbLine
-        -- , Canvas.shapes [ Settings.fill backgroundColor ]
-        --     [ Canvas.rect (Vector2.toPoint hud.position) hud.width hud.height
-        --     ]
+view : Float -> { a | hud : Rect, verbLine : String } -> Html msg
+view scaling { hud, verbLine } =
+    let
+        position =
+            vec2 (margin + hud.width / 2) (hud.position.y - 3)
+                |> Vector2.scale scaling
+    in
+    H.div
+        [ A.class "verb-line"
+        , A.style "position" "absolute"
+        , A.style "left" (String.fromFloat position.x ++ "px")
+        , A.style "top" (String.fromFloat position.y ++ "px")
+        , A.style "transform" "translate(-50%, -100%)"
+        , A.style "white-space" "nowrap"
         ]
-
-
-renderTextAt : Vec2 -> String -> Renderable
-renderTextAt position text =
-    Canvas.text
-        [ Text.font { size = verbFontSize, family = fontFamily }
-        , Text.align Text.Center
-        , Settings.fill Color.white
-        ]
-        (Vector2.toPoint position)
-        text
+        [ H.text verbLine ]
 
 
 nextItemPosition : Rect -> Int -> Vec2

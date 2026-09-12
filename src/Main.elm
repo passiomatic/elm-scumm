@@ -5,12 +5,9 @@ import AltMath.Vector2.Extra as Vector2
 import Browser
 import Browser.Dom
 import Browser.Events as E
-import Canvas exposing (..)
-import Canvas.Settings.Advanced as Advanced
-import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, Room, RoomId, Scale, WorldChange(..), inventoryId)
+import Engine exposing (Actor, ActorId, Room, RoomId, WorldChange(..), inventoryId)
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Actor as Actor
 import Engine.Animation as Animation exposing (Animation)
@@ -33,7 +30,6 @@ import Math.Matrix4 as Mat4 exposing (Mat4)
 -- import Pathfinding
 import Random
 import Set exposing (Set)
-import Sprite exposing (Atlas(..))
 import Task
 import Time exposing (Posix)
 import Verb
@@ -123,7 +119,6 @@ type alias PlayingModel =
     , actors : Dict ActorId Actor
 
     -- , signals : Set SignalId
-    , textures : Dict String Texture
     , pendingChanges : List WorldChange
     , runLock : Int
     , lastFrameTime : Posix
@@ -749,7 +744,6 @@ initPlaying windowWidth dinerScene dinerSpriteSheet =
     , actors = Dict.empty
 
     -- , signals = Set.empty
-    , textures = Dict.empty
     , pendingChanges = World.startupScript
     , runLock = 0
     , lastFrameTime = Time.millisToPosix 0
@@ -778,8 +772,6 @@ initPlaying windowWidth dinerScene dinerSpriteSheet =
 
 type Msg
     = AnimationFrame Posix
-    | RoomTextureLoaded String (Maybe Texture)
-    | ActorTextureLoaded String (Maybe Texture)
     | MouseClicked Event
     | MouseMoved Event
     | SceneReceived RoomId (Result Http.Error Scene)
@@ -1127,45 +1119,6 @@ playingUpdate msg model =
 
             else
                 ( model, Cmd.none )
-
-        ActorTextureLoaded url maybeTexture ->
-            let
-                newActors =
-                    Dict.map
-                        (\_ actor ->
-                            case actor.atlas of
-                                FromUrl value ->
-                                    if value == url then
-                                        case maybeTexture of
-                                            Just texture ->
-                                                { actor | atlas = Loaded texture }
-
-                                            _ ->
-                                                -- @@TODO Turn into atlas = Atlas.Error "Cannot load..."
-                                                actor
-
-                                    else
-                                        actor
-
-                                _ ->
-                                    actor
-                        )
-                        model.actors
-            in
-            ( { model | actors = newActors }, Cmd.none )
-
-        RoomTextureLoaded name maybeTexture ->
-            let
-                newTextures =
-                    case maybeTexture of
-                        Just texture ->
-                            Dict.insert name texture model.textures
-
-                        Nothing ->
-                            -- Debug.log ("Cannot find texture " ++ name) model.textures
-                            model.textures
-            in
-            ( { model | textures = newTextures }, Cmd.none )
 
         SceneReceived roomId (Ok scene) ->
             -- Records the result, then immediately triggers the next
@@ -1529,21 +1482,6 @@ playingView model =
         ]
 
 
-canvasOptions : Int -> Int -> Zipper Room -> { width : Int, height : Int, textures : List (Texture.Source Msg) }
-canvasOptions physicalWidth physicalHeight rooms =
-    let
-        textures =
-            List.concat
-                [ World.roomTextures rooms RoomTextureLoaded
-                , World.actorTextures ActorTextureLoaded
-                ]
-    in
-    { width = physicalWidth
-    , height = physicalHeight
-    , textures = textures
-    }
-
-
 mouseOptions : EventOptions
 mouseOptions =
     { stopPropagation = True
@@ -1606,36 +1544,17 @@ sceneView model =
         room =
             Zipper.current model.rooms
 
-        actors =
-            Engine.actorsInRoom (Just room.id) model.actors
-
         -- A room whose real `Scene`/`SpriteSheet`/`Texture` have all
         -- loaded renders via one fully z-sorted WebGL canvas (`Engine
         -- .Scene.entitiesWithZOrder`, combined with Delores's own entity
-        -- below). Every other room (no matching `Scene` at all, or
-        -- still loading/failed -- see `requestSceneAssets`) draws
-        -- nothing here -- `Room.render`'s old flat-PNG/placeholder
-        -- `Canvas` fallback was dropped, not kept, once `Room.elm`
-        -- itself was merged away.
+        -- and `Fx`'s own entities). Every other room (no matching
+        -- `Scene` at all, or still loading/failed -- see
+        -- `requestSceneAssets`) draws nothing here -- no room in
+        -- `World.rooms` is ever scene-less today (`TestRoom`/`TestRoom2`,
+        -- the last ones that were, have been removed), so this is a
+        -- brief loading-window gap, not a real fallback path.
         maybeSceneAssets =
             loadedSceneAssets room.id model
-
-        -- Delores renders as a real WebGL entity, not a `Canvas` sprite,
-        -- once her room has `Just SceneAssets` -- excluded here so she
-        -- doesn't draw twice (see `deloresEntity`'s own doc for why this
-        -- is safe: she's the only actor ever placed in a WebGL room
-        -- today). A room with no `Scene` at all never takes this branch,
-        -- and keeps drawing every one of its own actors via `Canvas`
-        -- exactly as before (no such room exists in `World.actors`/
-        -- `World.rooms` today, now that `TestRoom`/`TestRoom2` -- the
-        -- last ones that did -- have been removed).
-        canvasActors =
-            case maybeSceneAssets of
-                Just _ ->
-                    actors |> List.filter (\actor -> actor.id /= Actor.heroId)
-
-                Nothing ->
-                    actors
 
         -- The camera window itself: `scaling` is the current room's own
         -- authored pixels-per-unit (`sceneScalingFor`), `height` its own
@@ -1645,8 +1564,8 @@ sceneView model =
         -- actual width at that scaling (`canvasWidthFor`) -- spanning
         -- the full page width is the point (`model.windowWidth`), not a
         -- fixed size. `physicalWidth`/`physicalHeight` are that same
-        -- window in real screen pixels -- both canvases' own backing
-        -- buffers, so their pixels line up 1:1.
+        -- window in real screen pixels -- the WebGL canvas' own backing
+        -- buffer, and (see below) this wrapper's own CSS box.
         scaling =
             sceneScalingFor maybeSceneAssets
 
@@ -1661,24 +1580,29 @@ sceneView model =
 
         physicalHeight =
             round (height * scaling)
-
-        attrs =
-            [ A.class "room__canvas"
-            , A.tabindex 0
-            , Mouse.onClick MouseClicked
-            , Mouse.onWithOptions "contextmenu" mouseOptions MouseClicked
-            , Mouse.onMove MouseMoved
-            ]
     in
     H.div
-        [ A.style "position" "relative"
+        [ A.class "room__canvas"
+        , A.style "position" "relative"
 
         -- Establishes a real stacking context (position:relative alone
-        -- doesn't) so the negative/positive z-index scene layers below
-        -- stay scoped to *this* wrapper -- without it, a negative
-        -- z-index child can escape to the page's own root stacking
-        -- context instead of just sitting behind this wrapper's canvas.
+        -- doesn't) so the WebGL canvas' own `position: absolute` stays
+        -- scoped to *this* wrapper rather than escaping to the page's
+        -- own root stacking context.
         , A.style "z-index" "0"
+
+        -- With the old `Canvas.toHtmlWith` element gone, nothing else
+        -- here sits in normal document flow (the WebGL canvas below is
+        -- `position: absolute`, contributing no size of its own to a
+        -- parent) -- so this wrapper needs its own explicit size,
+        -- otherwise it collapses to zero and every mouse-offset/overlay
+        -- calculation below breaks.
+        , A.style "width" (String.fromInt physicalWidth ++ "px")
+        , A.style "height" (String.fromInt physicalHeight ++ "px")
+        , A.tabindex 0
+        , Mouse.onClick MouseClicked
+        , Mouse.onWithOptions "contextmenu" mouseOptions MouseClicked
+        , Mouse.onMove MouseMoved
         ]
         (List.concat
             [ case maybeSceneAssets of
@@ -1691,16 +1615,12 @@ sceneView model =
                             projection width height
 
                         -- One combined, fully z-sorted list -- the
-                        -- scene's own entities plus Delores's own
-                        -- entities (`body` + `head1`, plus,
-                        -- conditionally, `blink` -- see `deloresEntity`'s
-                        -- own doc), sorted together by the shared numeric sort
-                        -- key both carry. Replaces the old
-                        -- `entitiesBehindActors`/`entitiesInFrontOfActors`
-                        -- pair (and their two separate, DOM-stacked
-                        -- WebGL canvases sandwiching the `Canvas`
-                        -- actor layer) -- actors now render as real
-                        -- entities in this same list instead.
+                        -- scene's own entities, Delores's own entities
+                        -- (`body` + `head1`, plus, conditionally, `blink`
+                        -- -- see `deloresEntity`'s own doc), and `Fx`'s
+                        -- own full-screen overlay entities (always drawn
+                        -- last, see `Fx.fxZOrder`), sorted together by
+                        -- the shared numeric sort key all three carry.
                         entities =
                             (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture assets.spriteSheet assets.scene
                                 ++ deloresEntity projectionMatrix cameraOffset model
@@ -1709,51 +1629,11 @@ sceneView model =
                                 |> List.sortBy Tuple.first
                                 |> List.map Tuple.second
                     in
-                    -- Negative: sits behind the `Canvas` element below,
-                    -- which (for a WebGL room) now only ever draws
-                    -- `Fx`/`Hud` -- both meant to sit on top of the
-                    -- whole scene, Delores included.
-                    [ webglLayer -1 physicalWidth physicalHeight entities ]
+                    [ webglLayer physicalWidth physicalHeight entities ]
 
                 Nothing ->
                     []
-            , [ Canvas.toHtmlWith
-                    (canvasOptions physicalWidth physicalHeight model.rooms)
-                    attrs
-                    [ Canvas.group
-                        [ Advanced.transform
-                            -- It is important to first scale *then* translate
-                            --   so we can keep logical (game) px values while
-                            --   doing viewport movement.
-                            [ Advanced.scale scaling scaling
-                            , Viewport.toTransform model.viewport
-                            ]
-                        , Advanced.imageSmoothing False
-                        ]
-                        [ case maybeSceneAssets of
-                            Just _ ->
-                                -- Big enough to cover the whole visible
-                                -- (and panned-past) room regardless of
-                                -- how wide the page/window is.
-                                Canvas.clear ( -width * 2, -height * 2 ) (width * 5) (height * 5)
-
-                            Nothing ->
-                                -- No Canvas-rendered fallback any more (`Room.render`
-                                -- was dropped along with the rest of `Room.elm`'s own
-                                -- Canvas-drawing code, per this codebase's direction
-                                -- of dropping Canvas rendering entirely) -- a
-                                -- Scene-less room just draws nothing here.
-                                Canvas.group [] []
-                        , renderActors model.lastFrameTime room.scaling canvasActors
-                        ]
-                    , Canvas.group
-                        -- Do not move HUD with viewport
-                        [ Advanced.transform [ Advanced.scale scaling scaling ]
-                        , Advanced.imageSmoothing False
-                        ]
-                        [ Hud.render model ]
-                    ]
-              ]
+            , [ Hud.view scaling model ]
             , renderBalloons model
             , renderHotspots model
             ]
@@ -1777,23 +1657,22 @@ projection width height =
     Mat4.makeOrtho2D 0 width height 0
 
 
-{-| One WebGL canvas layer, stacked at the exact same position as the
-`elm-canvas` canvas it shares the DOM with (`position: absolute; top:0;
-left:0`) -- `zIndex < 0` paints behind the `Canvas`-drawn actors,
-`zIndex > 0` in front, per ordinary CSS stacking rules (`.room__canvas`'s
-own CSS sets no `position`/`z-index` of its own, and `.balloon`'s
-`z-index: 10` sits safely above either). `physicalWidth`/`physicalHeight`
-must exactly match `canvasOptions`' own `Canvas.toHtmlWith` buffer size
-so the two canvases' pixels line up 1:1 -- `projection` alone (mapping
-the logical camera window to the whole clip-space window) is what makes
-the GPU upscale to fill it, no CSS `transform: scale(...)` needed.
-`display: block` avoids the couple of stray pixels of whitespace a
-`<canvas>`'s default `display: inline` leaves below it (`.room__canvas
-canvas`'s own CSS rule sets this for the `elm-canvas` canvas already;
-this one isn't inside that selector, so it needs its own).
+{-| The one WebGL canvas layer, filling its wrapper `div` exactly
+(`position: absolute; top:0; left:0`, matching `sceneView`'s own
+explicit `width`/`height` on that wrapper) -- `pointer-events: none` so
+clicks/hover pass through to the wrapper `div`'s own mouse listeners
+(`sceneView` attaches those to the wrapper directly, not this canvas).
+`physicalWidth`/`physicalHeight` are the canvas' real backing-buffer
+size; `projection` alone (mapping the logical camera window to the whole
+clip-space window) is what makes the GPU upscale to fill it, no CSS
+`transform: scale(...)` needed. `display: block` avoids the couple of
+stray pixels of whitespace a `<canvas>`'s default `display: inline`
+leaves below it (`.room__canvas canvas`'s own CSS rule already sets this
+via `app.css`, since this canvas is now a descendant of the
+`room__canvas`-classed wrapper).
 -}
-webglLayer : Int -> Int -> Int -> List WebGL.Entity -> Html Msg
-webglLayer zIndex physicalWidth physicalHeight entities =
+webglLayer : Int -> Int -> List WebGL.Entity -> Html Msg
+webglLayer physicalWidth physicalHeight entities =
     WebGL.toHtmlWith
         [ WebGL.alpha True, WebGL.clearColor 0 0 0 0 ]
         [ A.width physicalWidth
@@ -1801,7 +1680,6 @@ webglLayer zIndex physicalWidth physicalHeight entities =
         , A.style "position" "absolute"
         , A.style "top" "0"
         , A.style "left" "0"
-        , A.style "z-index" (String.fromInt zIndex)
         , A.style "pointer-events" "none"
         , A.style "display" "block"
         ]
@@ -1810,49 +1688,12 @@ webglLayer zIndex physicalWidth physicalHeight entities =
 
 {-| A sprite sheet's atlas image (`SpriteSheets/<image>`, per its own
 `meta.image`) -- a plain CSS `background-image` URL the browser fetches
-itself, no separate `Http.get`/`Canvas.Texture` needed for the pixels
-themselves, only for the sheet's own frame-rect JSON (`spriteSheetUrl`).
+itself, no separate `Http.get` needed for the pixels themselves, only
+for the sheet's own frame-rect JSON (`spriteSheetUrl`).
 -}
 imageUrlFor : SpriteSheet -> String
 imageUrlFor spriteSheet =
     "./SpriteSheets/" ++ spriteSheet.image
-
-
-{-| Sort actors using pivot Y position leveraging the painter algo.
--}
-renderActors : Posix -> Scale -> List Actor -> Renderable
-renderActors time scaling actors =
-    actors
-        |> List.filterMap
-            (\actor ->
-                if actor.visible then
-                    let
-                        -- Take absolute pivot position as reference
-                        pivotPosition =
-                            Actor.absPivot actor
-
-                        scaleFactor =
-                            if actor.allowsScaling then
-                                let
-                                    fraction =
-                                        (pivotPosition.y - scaling.minY) / (scaling.maxY - scaling.minY)
-                                in
-                                Geometry.lerp scaling.minScale scaling.maxScale fraction
-                                    |> clamp scaling.minScale scaling.maxScale
-
-                            else
-                                1.0
-                    in
-                    -- Use zOrder as multipler to move forward actor regardless of Y positiion
-                    Just ( pivotPosition.y * actor.zOrder, Actor.render time scaleFactor actor )
-
-                else
-                    Nothing
-            )
-        |> List.sortBy (\( y, _ ) -> y)
-        |> List.map Tuple.second
-        |> Canvas.group []
-
 
 
 renderBalloons : PlayingModel -> List (Html Msg)
@@ -1942,22 +1783,6 @@ renderHotspot scaling translation actor =
             ]
             [ H.text actor.id ]
         ]
-
-
--- renderCamera : Camera -> Renderable
--- renderCamera c =
---     let
---         r =
---             6
---     in
---     Canvas.shapes [ Setting.stroke Color.darkOrange ]
---         [ Canvas.path ( c.x, c.y - r / 2 )
---             [ Canvas.lineTo ( c.x, c.y + r / 2 )
---             , Canvas.moveTo ( c.x - r / 2, c.y )
---             , Canvas.lineTo ( c.x + r / 2, c.y )
---             ]
---         , Canvas.circle ( c.x, c.y ) r
---         ]
 
 
 subscriptions : Model -> Sub Msg

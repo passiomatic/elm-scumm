@@ -25,8 +25,6 @@ See `Engine.Actor`/`Engine.Scene` for helper functions that work with these type
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
-import Canvas exposing (Point, Renderable)
-import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Engine.Direction exposing (Direction(..))
@@ -34,7 +32,7 @@ import Fx exposing (..)
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Set exposing (Set)
-import Sprite exposing (Atlas(..), Sprite(..))
+import Sprite exposing (Sprite(..))
 import Zak.Runtime exposing (Value)
 
 
@@ -68,7 +66,6 @@ type alias Actor =
     , visible : Bool
     , interactive : Bool
     , roomId : Maybe RoomId
-    , atlas : Atlas
     , sprites : Zipper ( Int, Sprite )
     , motors : List Motor
     , textColor : Color

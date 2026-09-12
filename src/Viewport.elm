@@ -3,7 +3,6 @@ module Viewport exposing
     , init
     , resize
     , setFollowMode
-    , toTransform
     , translation
     , update
     )
@@ -14,7 +13,6 @@ module Viewport exposing
 import Engine.Actor as Actor
 import AltMath.Vector2 as Vec2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
-import Canvas.Settings.Advanced as Advanced exposing (Transform)
 import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId)
 
@@ -178,12 +176,3 @@ translation { maxDeltaX, maxDeltaY, offset } =
             min maxDeltaY (max 0 offset.y)
     in
     vec2 tx ty
-
-
-toTransform : Viewport -> Transform
-toTransform viewport =
-    let
-        t =
-            translation viewport
-    in
-    Advanced.translate -t.x -t.y

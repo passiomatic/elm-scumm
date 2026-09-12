@@ -1199,9 +1199,9 @@ kind of value.
 -}
 rectText : Rect -> String
 rectText rect =
-    String.fromFloat rect.position.x
+    String.fromFloat rect.x
         ++ ";"
-        ++ String.fromFloat rect.position.y
+        ++ String.fromFloat rect.y
         ++ " W"
         ++ String.fromFloat rect.width
         ++ " H"
@@ -1374,7 +1374,7 @@ not guessed: selecting `wallClock` there draws its `hotspot` rectangle
 correctly high up on the wall around the clock face, while its (quite
 different) `usePosition`/`usePosition2` markers land on the floor in
 front of it. Plugging `wallClock`'s real numbers
-(`position.y = 149`, `hotspot.position.y = -12`, `hotspot.height = 25`)
+(`position.y = 149`, `hotspot.y = -12`, `hotspot.height = 25`)
 through as-authored floor-up coordinates and flipping only at the very
 end (`roomHeight - worldY`) lands the hotspot box at CSS `y = 18..43`
 out of a `180`-tall room -- 10-24% down from the ceiling, exactly where
@@ -1392,7 +1392,7 @@ objectPositionY roomHeight object =
     roomHeight - object.position.y
 
 
-{-| A local, floor-up Y offset (`hotspot.position.y`, `usePosition.y`,
+{-| A local, floor-up Y offset (`hotspot.y`, `usePosition.y`,
 ...) converted straight to CSS -- built on `objectPositionY` exactly
 the way that function's own doc derives the hotspot example
 (`objectPositionY roomHeight object` _is_ "where local `y = 0` lands in
@@ -1444,8 +1444,8 @@ viewHotspotMarker : Float -> ObjectEntry -> Rect -> Html msg
 viewHotspotMarker roomHeight object hotspot =
     div
         [ style "position" "absolute"
-        , style "left" (px (object.position.x + hotspot.position.x))
-        , style "top" (px (localYToCssY roomHeight object (hotspot.position.y + hotspot.height)))
+        , style "left" (px (object.position.x + hotspot.x))
+        , style "top" (px (localYToCssY roomHeight object (hotspot.y + hotspot.height)))
         , style "width" (px hotspot.width)
         , style "height" (px hotspot.height)
         , style "box-sizing" "border-box"

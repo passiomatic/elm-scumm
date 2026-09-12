@@ -82,9 +82,9 @@ suite =
                             { "name": ["near_foreground"], "parallax": 1.35, "zOrder": -2 }
                         ],
                         "objects": [
-                            { "name": "wallClock", "kind": "Default", "hotspot": {"position": {"x": -14, "y": -12}, "width": 27, "height": 25}, "position": {"x": 218, "y": 149}, "usePosition": {"x": -4, "y": -79}, "useDirection": "Back", "zOrder": 142, "animations": [{"name": "closed", "frames": ["bank_clock3", "bank_clock2", "bank_clock1"]}, {"name": "open", "frames": ["bank_clock1", "bank_clock2", "bank_clock3"]}] },
+                            { "name": "wallClock", "kind": "Default", "hotspot": {"x": -14, "y": -12, "width": 27, "height": 25}, "position": {"x": 218, "y": 149}, "usePosition": {"x": -4, "y": -79}, "useDirection": "Back", "zOrder": 142, "animations": [{"name": "closed", "frames": ["bank_clock3", "bank_clock2", "bank_clock1"]}, {"name": "open", "frames": ["bank_clock1", "bank_clock2", "bank_clock3"]}] },
                             { "name": "bankRope", "kind": "Prop", "position": {"x": 271, "y": 120}, "zOrder": 62 },
-                            { "name": "triggerTest", "kind": "Trigger", "hotspot": {"position": {"x": 127, "y": -33}, "width": 107, "height": 18}, "position": {"x": 160, "y": 90}, "usePosition": {"x": 185, "y": -30}, "useDirection": "Front", "zOrder": 90 },
+                            { "name": "triggerTest", "kind": "Trigger", "hotspot": {"x": 127, "y": -33, "width": 107, "height": 18}, "position": {"x": 160, "y": 90}, "usePosition": {"x": 185, "y": -30}, "useDirection": "Front", "zOrder": 90 },
                             { "name": "bankTellerSpot", "kind": "Spot", "position": {"x": 306, "y": 84}, "useDirection": "Front" }
                         ],
                         "size": {"x": 624, "y": 180},
@@ -133,7 +133,7 @@ suite =
                                         Default
                                         (Vec2 218 149)
                                         (Just (Vec2 -4 -79))
-                                        (Just (Rect (Vec2 -14 -12) 27 25))
+                                        (Just (Rect -14 -12 27 25))
                                         (Just Back)
                                         (Just 142)
                                         [ Animation "Bank" "closed" Nothing Nothing [ "bank_clock3", "bank_clock2", "bank_clock1" ] []
@@ -245,7 +245,7 @@ suite =
                                     Default
                                     (Vec2 218 149)
                                     (Just (Vec2 -4 -79))
-                                    (Just (Rect (Vec2 -14 -12) 27 25))
+                                    (Just (Rect -14 -12 27 25))
                                     (Just Back)
                                     (Just 142)
                                     [ Animation "Bank" "closed" Nothing Nothing [ "bank_clock3", "bank_clock2", "bank_clock1" ] []

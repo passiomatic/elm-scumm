@@ -174,10 +174,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -14,
-                    "y": -12
-                },
+                "x": -14,
+                "y": -12,
                 "width": 27,
                 "height": 25
             },
@@ -213,10 +211,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -9,
-                    "y": -10
-                },
+                "x": -9,
+                "y": -10,
                 "width": 17,
                 "height": 21
             },
@@ -240,10 +236,8 @@
             "usedir2": "Back",
             "zOrder": 49,
             "hotspot": {
-                "position": {
-                    "x": -7,
-                    "y": -24
-                },
+                "x": -7,
+                "y": -24,
                 "width": 78,
                 "height": 38
             },
@@ -302,10 +296,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -21,
-                    "y": -57
-                },
+                "x": -21,
+                "y": -57,
                 "width": 41,
                 "height": 117
             },
@@ -329,10 +321,8 @@
             "usedir2": "Back",
             "zOrder": 88,
             "hotspot": {
-                "position": {
-                    "x": -25,
-                    "y": -26
-                },
+                "x": -25,
+                "y": -26,
                 "width": 62,
                 "height": 50
             },
@@ -355,10 +345,8 @@
             "useDirection": "Back",
             "zOrder": 99,
             "hotspot": {
-                "position": {
-                    "x": -8,
-                    "y": -8
-                },
+                "x": -8,
+                "y": -8,
                 "width": 16,
                 "height": 16
             },
@@ -377,10 +365,8 @@
             "useDirection": "Back",
             "zOrder": 136,
             "hotspot": {
-                "position": {
-                    "x": -7,
-                    "y": 59
-                },
+                "x": -7,
+                "y": 59,
                 "width": 14,
                 "height": 15
             },
@@ -425,10 +411,8 @@
             "useDirection": "Front",
             "zOrder": 90,
             "hotspot": {
-                "position": {
-                    "x": 127,
-                    "y": -33
-                },
+                "x": 127,
+                "y": -33,
                 "width": 107,
                 "height": 18
             },
@@ -473,10 +457,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -4,
-                    "y": -5
-                },
+                "x": -4,
+                "y": -5,
                 "width": 8,
                 "height": 12
             },
@@ -526,10 +508,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -7,
-                    "y": -7
-                },
+                "x": -7,
+                "y": -7,
                 "width": 21,
                 "height": 15
             },
@@ -586,10 +566,8 @@
             "useDirection": "Back",
             "zOrder": 85,
             "hotspot": {
-                "position": {
-                    "x": -28,
-                    "y": 31
-                },
+                "x": -28,
+                "y": 31,
                 "width": 22,
                 "height": 7
             },
@@ -670,10 +648,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -6,
-                    "y": -5
-                },
+                "x": -6,
+                "y": -5,
                 "width": 12,
                 "height": 9
             },
@@ -713,10 +689,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -9,
-                    "y": -7
-                },
+                "x": -9,
+                "y": -7,
                 "width": 19,
                 "height": 14
             },
@@ -820,10 +794,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -10,
-                    "y": -34
-                },
+                "x": -10,
+                "y": -34,
                 "width": 22,
                 "height": 32
             },

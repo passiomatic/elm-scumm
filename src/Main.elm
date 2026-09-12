@@ -1756,7 +1756,7 @@ renderHotspot scaling translation actor =
             Actor.absHotspot actor
 
         p =
-            Vector2.sub rect.position translation
+            Vector2.sub (Vector2.vec2 rect.x rect.y) translation
                 |> Vector2.scale scaling
     in
     H.div

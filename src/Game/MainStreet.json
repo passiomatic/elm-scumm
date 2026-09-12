@@ -239,10 +239,8 @@
             "useDirection": "Left",
             "zOrder": 120,
             "hotspot": {
-                "position": {
-                    "x": -172,
-                    "y": -124
-                },
+                "x": -172,
+                "y": -124,
                 "width": 32,
                 "height": 247
             },
@@ -261,10 +259,8 @@
             "useDirection": "Back",
             "zOrder": 114,
             "hotspot": {
-                "position": {
-                    "x": 92,
-                    "y": -5
-                },
+                "x": 92,
+                "y": -5,
                 "width": 59,
                 "height": 155
             },
@@ -284,10 +280,8 @@
             "usedir2": "Back",
             "zOrder": 116,
             "hotspot": {
-                "position": {
-                    "x": 22,
-                    "y": -51
-                },
+                "x": 22,
+                "y": -51,
                 "width": 71,
                 "height": 81
             },
@@ -330,10 +324,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -22,
-                    "y": -38
-                },
+                "x": -22,
+                "y": -38,
                 "width": 42,
                 "height": 77
             },
@@ -352,10 +344,8 @@
             "useDirection": "Back",
             "zOrder": 122,
             "hotspot": {
-                "position": {
-                    "x": -21,
-                    "y": -19
-                },
+                "x": -21,
+                "y": -19,
                 "width": 32,
                 "height": 83
             },
@@ -374,10 +364,8 @@
             "useDirection": "Back",
             "zOrder": 114,
             "hotspot": {
-                "position": {
-                    "x": -17,
-                    "y": -29
-                },
+                "x": -17,
+                "y": -29,
                 "width": 111,
                 "height": 158
             },
@@ -412,10 +400,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -25,
-                    "y": -37
-                },
+                "x": -25,
+                "y": -37,
                 "width": 51,
                 "height": 65
             },
@@ -434,10 +420,8 @@
             "useDirection": "Right",
             "zOrder": 114,
             "hotspot": {
-                "position": {
-                    "x": 92,
-                    "y": -117
-                },
+                "x": 92,
+                "y": -117,
                 "width": 40,
                 "height": 247
             },
@@ -476,10 +460,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -22,
-                    "y": -21
-                },
+                "x": -22,
+                "y": -21,
                 "width": 42,
                 "height": 59
             },
@@ -499,10 +481,8 @@
             "usedir2": "Back",
             "zOrder": 88,
             "hotspot": {
-                "position": {
-                    "x": -296,
-                    "y": -11
-                },
+                "x": -296,
+                "y": -11,
                 "width": 113,
                 "height": 49
             },
@@ -537,10 +517,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -7,
-                    "y": -3
-                },
+                "x": -7,
+                "y": -3,
                 "width": 12,
                 "height": 7
             },
@@ -567,10 +545,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -20,
-                    "y": -11
-                },
+                "x": -20,
+                "y": -11,
                 "width": 37,
                 "height": 20
             },
@@ -746,10 +722,8 @@
             "useDirection": "Back",
             "zOrder": 112,
             "hotspot": {
-                "position": {
-                    "x": -8,
-                    "y": 43
-                },
+                "x": -8,
+                "y": 43,
                 "width": 34,
                 "height": 24
             },
@@ -768,10 +742,8 @@
             "useDirection": "Right",
             "zOrder": 105,
             "hotspot": {
-                "position": {
-                    "x": -4,
-                    "y": 60
-                },
+                "x": -4,
+                "y": 60,
                 "width": 33,
                 "height": 27
             },
@@ -790,10 +762,8 @@
             "useDirection": "Back",
             "zOrder": 111,
             "hotspot": {
-                "position": {
-                    "x": -22,
-                    "y": 57
-                },
+                "x": -22,
+                "y": 57,
                 "width": 36,
                 "height": 13
             },
@@ -812,10 +782,8 @@
             "useDirection": "Back",
             "zOrder": 114,
             "hotspot": {
-                "position": {
-                    "x": -23,
-                    "y": -14
-                },
+                "x": -23,
+                "y": -14,
                 "width": 43,
                 "height": 62
             },
@@ -834,10 +802,8 @@
             "useDirection": "Back",
             "zOrder": 112,
             "hotspot": {
-                "position": {
-                    "x": -57,
-                    "y": 9
-                },
+                "x": -57,
+                "y": 9,
                 "width": 42,
                 "height": 29
             },
@@ -856,10 +822,8 @@
             "useDirection": "Back",
             "zOrder": 112,
             "hotspot": {
-                "position": {
-                    "x": 20,
-                    "y": -14
-                },
+                "x": 20,
+                "y": -14,
                 "width": 36,
                 "height": 73
             },
@@ -878,10 +842,8 @@
             "useDirection": "Back",
             "zOrder": 114,
             "hotspot": {
-                "position": {
-                    "x": 35,
-                    "y": -25
-                },
+                "x": 35,
+                "y": -25,
                 "width": 41,
                 "height": 82
             },
@@ -900,10 +862,8 @@
             "useDirection": "Front",
             "zOrder": 80,
             "hotspot": {
-                "position": {
-                    "x": -100,
-                    "y": -28
-                },
+                "x": -100,
+                "y": -28,
                 "width": 189,
                 "height": 191
             },
@@ -943,10 +903,8 @@
             "useDirection": "Front",
             "zOrder": 73,
             "hotspot": {
-                "position": {
-                    "x": -72,
-                    "y": -8
-                },
+                "x": -72,
+                "y": -8,
                 "width": 121,
                 "height": 176
             },
@@ -965,10 +923,8 @@
             "useDirection": "Front",
             "zOrder": 123,
             "hotspot": {
-                "position": {
-                    "x": -227,
-                    "y": -33
-                },
+                "x": -227,
+                "y": -33,
                 "width": 182,
                 "height": 106
             },
@@ -987,10 +943,8 @@
             "useDirection": "Front",
             "zOrder": 124,
             "hotspot": {
-                "position": {
-                    "x": -16,
-                    "y": -41
-                },
+                "x": -16,
+                "y": -41,
                 "width": 187,
                 "height": 90
             },
@@ -1022,10 +976,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -10,
-                    "y": -9
-                },
+                "x": -10,
+                "y": -9,
                 "width": 18,
                 "height": 19
             },
@@ -1061,10 +1013,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -10,
-                    "y": -15
-                },
+                "x": -10,
+                "y": -15,
                 "width": 19,
                 "height": 33
             },
@@ -1100,10 +1050,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -10,
-                    "y": -15
-                },
+                "x": -10,
+                "y": -15,
                 "width": 20,
                 "height": 30
             },
@@ -1135,10 +1083,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -10,
-                    "y": -14
-                },
+                "x": -10,
+                "y": -14,
                 "width": 20,
                 "height": 24
             },
@@ -1175,10 +1121,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -13,
-                    "y": -19
-                },
+                "x": -13,
+                "y": -19,
                 "width": 23,
                 "height": 38
             },
@@ -1254,10 +1198,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -7,
-                    "y": 4
-                },
+                "x": -7,
+                "y": 4,
                 "width": 11,
                 "height": 15
             },
@@ -1285,10 +1227,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -9,
-                    "y": -5
-                },
+                "x": -9,
+                "y": -5,
                 "width": 17,
                 "height": 11
             },
@@ -1315,10 +1255,8 @@
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -14,
-                    "y": -9
-                },
+                "x": -14,
+                "y": -9,
                 "width": 26,
                 "height": 20
             },
@@ -1337,10 +1275,8 @@
             "useDirection": "Front",
             "zOrder": 51,
             "hotspot": {
-                "position": {
-                    "x": -222,
-                    "y": -19
-                },
+                "x": -222,
+                "y": -19,
                 "width": 406,
                 "height": 43
             },
@@ -1359,10 +1295,8 @@
             "useDirection": "Front",
             "zOrder": 56,
             "hotspot": {
-                "position": {
-                    "x": -179,
-                    "y": -20
-                },
+                "x": -179,
+                "y": -20,
                 "width": 407,
                 "height": 25
             },
@@ -1407,10 +1341,8 @@
             "useDirection": "Front",
             "zOrder": 75,
             "hotspot": {
-                "position": {
-                    "x": -1,
-                    "y": -22
-                },
+                "x": -1,
+                "y": -22,
                 "width": 69,
                 "height": 42
             },
@@ -1429,10 +1361,8 @@
             "useDirection": "Front",
             "zOrder": 70,
             "hotspot": {
-                "position": {
-                    "x": -280,
-                    "y": -22
-                },
+                "x": -280,
+                "y": -22,
                 "width": 1167,
                 "height": 81
             },
@@ -1472,10 +1402,8 @@
             "useDirection": "Front",
             "zOrder": 120,
             "hotspot": {
-                "position": {
-                    "x": -1656,
-                    "y": -175
-                },
+                "x": -1656,
+                "y": -175,
                 "width": 211,
                 "height": 296
             },
@@ -1515,10 +1443,8 @@
             "useDirection": "Front",
             "zOrder": 120,
             "hotspot": {
-                "position": {
-                    "x": -1231,
-                    "y": -141
-                },
+                "x": -1231,
+                "y": -141,
                 "width": 357,
                 "height": 285
             },
@@ -1555,10 +1481,8 @@
             "useDirection": "Front",
             "zOrder": 65,
             "hotspot": {
-                "position": {
-                    "x": -71,
-                    "y": -42
-                },
+                "x": -71,
+                "y": -42,
                 "width": 109,
                 "height": 114
             },
@@ -1587,10 +1511,8 @@
             "usedir2": "Back",
             "zOrder": 144,
             "hotspot": {
-                "position": {
-                    "x": -83,
-                    "y": -10
-                },
+                "x": -83,
+                "y": -10,
                 "width": 22,
                 "height": 37
             },
@@ -3120,10 +3042,8 @@
             "usedir2": "Back",
             "zOrder": 120,
             "hotspot": {
-                "position": {
-                    "x": -14,
-                    "y": -21
-                },
+                "x": -14,
+                "y": -21,
                 "width": 86,
                 "height": 65
             },
@@ -3169,10 +3089,8 @@
             "useDirection": "Front",
             "zOrder": 120,
             "hotspot": {
-                "position": {
-                    "x": -217,
-                    "y": -99
-                },
+                "x": -217,
+                "y": -99,
                 "width": 190,
                 "height": 136
             },

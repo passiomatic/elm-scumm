@@ -24,7 +24,7 @@ gap =
 
 init : Float -> Float -> Rect
 init width height =
-    Rect (vec2 margin (height - margin - padding * 2 - iconSize)) (width - margin * 2) (padding * 2 + iconSize)
+    Rect margin (height - margin - padding * 2 - iconSize) (width - margin * 2) (padding * 2 + iconSize)
 
 
 {-| The verb-line text, as a plain screen-fixed `Html` overlay -- moved
@@ -47,7 +47,7 @@ view : Float -> { a | hud : Rect, verbLine : String } -> Html msg
 view scaling { hud, verbLine } =
     let
         position =
-            vec2 (margin + hud.width / 2) (hud.position.y - 3)
+            vec2 (margin + hud.width / 2) (hud.y - 3)
                 |> Vector2.scale scaling
     in
     H.div
@@ -62,12 +62,12 @@ view scaling { hud, verbLine } =
 
 
 nextItemPosition : Rect -> Int -> Vec2
-nextItemPosition { position } count =
+nextItemPosition rect count =
     let
         x =
-            position.x + padding + toFloat count * (iconSize + gap)
+            rect.x + padding + toFloat count * (iconSize + gap)
 
         y =
-            position.y + padding
+            rect.y + padding
     in
     vec2 x y

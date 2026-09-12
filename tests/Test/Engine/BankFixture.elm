@@ -99,10 +99,8 @@ json =
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -14,
-                    "y": -12
-                },
+                "x": -14,
+                "y": -12,
                 "width": 27,
                 "height": 25
             },
@@ -138,10 +136,8 @@ json =
                 }
             ],
             "hotspot": {
-                "position": {
-                    "x": -9,
-                    "y": -10
-                },
+                "x": -9,
+                "y": -10,
                 "width": 17,
                 "height": 21
             },
@@ -181,10 +177,8 @@ json =
             "useDirection": "Front",
             "zOrder": 90,
             "hotspot": {
-                "position": {
-                    "x": 127,
-                    "y": -33
-                },
+                "x": 127,
+                "y": -33,
                 "width": 107,
                 "height": 18
             },

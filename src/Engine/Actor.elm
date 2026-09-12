@@ -289,7 +289,7 @@ plain top-down room-space Y the way `Actor.position` is everywhere else
 `Engine.Scene`'s own object rendering already applies before anchoring a
 frame.
 
-`hotspot.position`/`usePosition` are floor-up *local offsets* too --
+`hotspot`'s own `x`/`y`/`usePosition` are floor-up *local offsets* too --
 confirmed directly against `Tools/SceneStudio.elm`'s own
 `localYToCssY`/`viewHotspotMarker`/`usePositionCss` (the tool the user
 confirmed draws these correctly), which computes each marker's top-down
@@ -316,18 +316,18 @@ objectActor roomId roomHeight object =
         |> setUseDirection (Maybe.withDefault Right object.useDirection)
 
 
-{-| Converts a floor-up local `hotspot` rect (`position.y` measured
-upward from the rect's own bottom edge, per `ObjectEntry`/`Scene.json`)
-into the plain top-down-additive rect `Actor.hotspot`/`absHotspot`
-expect: `x` is untouched (never flipped), and `y` becomes
-`-(position.y + height)` so that `actor.position.y + y` (the generic,
+{-| Converts a floor-up local `hotspot` rect (`y` measured upward from the
+rect's own bottom edge, per `ObjectEntry`/`Scene.json`) into the plain
+top-down-additive rect `Actor.hotspot`/`absHotspot` expect: `x` is
+untouched (never flipped, so it doesn't even need restating here), and
+`y` becomes `-(y + height)` so that `actor.position.y + y` (the generic,
 unchanged `absHotspot` formula) lands exactly where
-`SceneStudio.localYToCssY roomHeight object (position.y + height)`
-already proves correct.
+`SceneStudio.localYToCssY roomHeight object (y + height)` already proves
+correct.
 -}
 toAdditiveHotspot : Rect -> Rect
 toAdditiveHotspot rect =
-    { rect | position = vec2 rect.position.x -(rect.position.y + rect.height) }
+    { rect | y = -(rect.y + rect.height) }
 
 
 {-| Converts a floor-up local offset (`usePosition`) into the plain
@@ -346,7 +346,7 @@ absHotspot actor =
         rect =
             actor.hotspot
     in
-    { rect | position = vec2 (actor.position.x + rect.position.x) (actor.position.y + rect.position.y) }
+    { rect | x = actor.position.x + rect.x, y = actor.position.y + rect.y }
 
 
 absPivot : Actor -> Vec2

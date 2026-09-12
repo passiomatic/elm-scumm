@@ -10,7 +10,7 @@ import Canvas.Settings.Advanced as Advanced
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, Room, RoomId, Scale, Verb(..), WorldChange(..))
+import Engine exposing (Actor, ActorId, Room, RoomId, Scale, Verb(..), WorldChange(..), inventoryId)
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Actor as Actor
 import Engine.Animation as Animation exposing (Animation)
@@ -32,7 +32,6 @@ import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 as Mat4 exposing (Mat4)
 -- import Pathfinding
 import Random
-import Room
 import Set exposing (Set)
 import Sprite exposing (Atlas(..))
 import Task
@@ -47,12 +46,12 @@ import Zak.Runtime exposing (Env, State)
 
 
 {-| Fallback logical room height (room-space px), used only for a room
-with no real `Scene` at all (matching `Room.roomHeight`) or whose
-`SceneAssets` haven't loaded yet -- every other room uses its own
+with no real `Scene` at all (matching `Scene.make`'s own private default
+height) or whose `SceneAssets` haven't loaded yet -- every other room uses its own
 authored `Scene.size.y` instead (`canvasHeightFor`). No real room lacks a
 `Scene` today (`TestRoom`/`TestRoom2`, the last ones that did, were
 removed once Diner became this project's own dev/test room) -- kept as a
-structural fallback, not dead code, since `Room.make`'s own default is
+structural fallback, not dead code, since `Scene.make`'s own default is
 still a `Scene`-less `Room`.
 -}
 defaultCanvasHeight : Float
@@ -1291,7 +1290,7 @@ applyChangesHelp dt changes model =
                                         -- Set new item position so we mantain insert order
                                         --   and we can keep clicking within inventory too
                                         a
-                                            |> Actor.setRoom Room.inventoryId
+                                            |> Actor.setRoom inventoryId
                                             |> Actor.setPosition newPosition
                                     )
                                     model.actors
@@ -1326,7 +1325,7 @@ applyChangesHelp dt changes model =
                         in
                         case door.roomId of
                             Just roomId ->
-                                case Room.find roomId model.rooms of
+                                case Scene.find roomId model.rooms of
                                     Just newRooms ->
                                         let
                                             room =
@@ -1351,10 +1350,10 @@ applyChangesHelp dt changes model =
                                             -- Queue changes found in room "exit" and "enter" scripts
                                             -- (Zak-first, same fallback shape Actor.runScript uses)
                                             ( exitChanges, zakState1 ) =
-                                                Room.runExit room actorId model.zakState
+                                                Scene.runExit room actorId model.zakState
 
                                             ( enterChanges, zakState2 ) =
-                                                Room.runEnter room actorId zakState1
+                                                Scene.runEnter room actorId zakState1
 
                                             nextChanges =
                                                 List.concat [ rest, exitChanges, [ StartFx Fx.blindsUp ], enterChanges ]
@@ -1584,10 +1583,11 @@ sceneView model =
         -- A room whose real `Scene`/`SpriteSheet`/`Texture` have all
         -- loaded renders via one fully z-sorted WebGL canvas (`Engine
         -- .Scene.entitiesWithZOrder`, combined with Delores's own entity
-        -- below) instead of `Room.render`'s flat-PNG/placeholder `Canvas`
-        -- drawing. Every other room (no matching `Scene` at all, or
-        -- still loading/failed -- see `requestSceneAssets`) falls back
-        -- to that `Canvas` path unchanged.
+        -- below). Every other room (no matching `Scene` at all, or
+        -- still loading/failed -- see `requestSceneAssets`) draws
+        -- nothing here -- `Room.render`'s old flat-PNG/placeholder
+        -- `Canvas` fallback was dropped, not kept, once `Room.elm`
+        -- itself was merged away.
         maybeSceneAssets =
             loadedSceneAssets room.id model
 
@@ -1599,9 +1599,7 @@ sceneView model =
         -- and keeps drawing every one of its own actors via `Canvas`
         -- exactly as before (no such room exists in `World.actors`/
         -- `World.rooms` today, now that `TestRoom`/`TestRoom2` -- the
-        -- last ones that did -- have been removed; this stays the real
-        -- fallback path, not dead code, for whatever the next
-        -- Canvas-only room turns out to be).
+        -- last ones that did -- have been removed).
         canvasActors =
             case maybeSceneAssets of
                 Just _ ->
@@ -1710,7 +1708,12 @@ sceneView model =
                                 Canvas.clear ( -width * 2, -height * 2 ) (width * 5) (height * 5)
 
                             Nothing ->
-                                Room.render room model.textures
+                                -- No Canvas-rendered fallback any more (`Room.render`
+                                -- was dropped along with the rest of `Room.elm`'s own
+                                -- Canvas-drawing code, per this codebase's direction
+                                -- of dropping Canvas rendering entirely) -- a
+                                -- Scene-less room just draws nothing here.
+                                Canvas.group [] []
                         , renderActors model.lastFrameTime room.scaling canvasActors
                         , Fx.render model.fx width height
                         ]

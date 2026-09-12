@@ -13,6 +13,7 @@ module Engine exposing
     , actorsInRoom
     , broadcast
     , inventory
+    , inventoryId
     , lock
     , release
     , updateActor
@@ -20,7 +21,7 @@ module Engine exposing
     )
 
 {-| Core game engine types. We put everything here to avoid circular imports.
-See Actor.elm and Room.elm files for helper functions that work with these types.
+See `Engine.Actor`/`Engine.Scene` for helper functions that work with these types.
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
@@ -31,7 +32,6 @@ import Dict exposing (Dict)
 import Engine.Direction exposing (Direction(..))
 import Fx exposing (..)
 import Geometry exposing (Rect)
-import Graph exposing (Graph, Node, NodeContext)
 import List.Zipper as Zipper exposing (Zipper)
 import Set exposing (Set)
 import Sprite exposing (Atlas(..), Sprite(..))
@@ -116,7 +116,6 @@ type alias Room =
     { id : RoomId
     , width : Float
     , height : Float
-    , walkGraph : Graph Vec2 ()
     , artworkUrl : String
     , scaling : Scale
     , enter : ActorId -> List WorldChange

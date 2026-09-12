@@ -5,7 +5,7 @@ and handed in by the caller (see `Main.elm`'s `LoadingModel.zakSources`/
 `Engine.Assets.fetchText`) once, at boot, into one shared world, then
 attaches whatever it defined to the matching Elm `Actor`/`Room` values --
 the last missing piece of "the Zak path": `Actor.zakDispatch`/
-`Verb.zakField`/`Engine.Actor`'s natives, and `Room.runEnter`/`runExit`,
+`Verb.zakField`/`Engine.Actor`'s natives, and `Scene.runEnter`/`runExit`,
 have all been live and tested, but nothing ever actually populated a real
 actor's or room's `zakBehavior` in the running game until this module.
 
@@ -34,8 +34,8 @@ import Engine.Actor as Actor
 import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, Room, RoomId)
 import Engine.Load as Load
+import Engine.Scene as Scene
 import List.Zipper as Zipper exposing (Zipper)
-import Room
 import Set exposing (Set)
 import Zak.Interpreter as Interpreter
 import Zak.Runtime exposing (Env(..), State, Value(..))
@@ -60,7 +60,7 @@ sourceUrls =
 as returned by `Zak.Interpreter.initialWorld` and threaded through every
 `runIncremental` call since), then attaches whatever got defined to the
 matching Elm `Actor` (by id) or `Room` (by id) via
-`Actor.setZakBehavior`/`Room.setZakBehavior`. `sources` is expected to be
+`Actor.setZakBehavior`/`Scene.setZakBehavior`. `sources` is expected to be
 the real file contents named by `sourceUrls`, already fetched, in that
 same order -- this function itself does no fetching and knows nothing
 about HTTP.
@@ -125,7 +125,7 @@ attachAll env state actors rooms =
                                         ( Dict.update id (Maybe.map (Actor.setZakBehavior value)) accActors, accRooms )
 
                                     else
-                                        ( accActors, updateRoomById id (Room.setZakBehavior value) accRooms )
+                                        ( accActors, updateRoomById id (Scene.setZakBehavior value) accRooms )
 
                                 Nothing ->
                                     ( accActors, accRooms )

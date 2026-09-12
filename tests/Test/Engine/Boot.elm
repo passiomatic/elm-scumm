@@ -5,9 +5,9 @@ import Engine.Actor as Actor
 import Engine.Boot as Boot
 import Engine.Load as Load
 import Engine.Natives as Natives
+import Engine.Scene as Scene
 import Expect
 import List.Zipper as Zipper
-import Room
 import Test exposing (Test, describe, test)
 import Zak.Interpreter as I
 import Zak.Runtime exposing (Value(..))
@@ -65,7 +65,7 @@ freshWorld actors =
             I.initialWorld (Dict.union Natives.natives Actor.natives)
 
         rooms =
-            Zipper.singleton (Room.make "Diner")
+            Zipper.singleton (Scene.make "Diner")
     in
     Boot.attachBehaviors testSources env state actors rooms
 
@@ -164,7 +164,7 @@ suite =
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
-        , test "calling the Diner room's enter hook via Room.runEnter queues a say_line effect" <|
+        , test "calling the Diner room's enter hook via Scene.runEnter queues a say_line effect" <|
             \_ ->
                 let
                     actors =
@@ -180,7 +180,7 @@ suite =
                                 Zipper.current newRooms
 
                             ( changes, _ ) =
-                                Room.runEnter diner Actor.heroId newState
+                                Scene.runEnter diner Actor.heroId newState
                         in
                         changes |> Expect.notEqual []
 

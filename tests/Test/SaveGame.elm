@@ -5,10 +5,10 @@ import AltMath.Vector2 exposing (vec2)
 import Color
 import Dict
 import Engine.Direction exposing (Direction(..))
+import Engine.Scene as Scene
 import Expect
 import Geometry
 import List.Zipper as Zipper
-import Room
 import SaveGame
 import Test exposing (Test, describe, test)
 import Zak.Runtime exposing (Value(..))
@@ -42,7 +42,7 @@ emptySaveGame =
 
 
 emptyModel =
-    { rooms = Zipper.singleton (Room.make "TestRoom"), actors = Dict.empty }
+    { rooms = Zipper.singleton (Scene.make "TestRoom"), actors = Dict.empty }
 
 
 suite : Test

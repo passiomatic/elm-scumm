@@ -69,7 +69,7 @@ import Canvas.Settings.Text as Text
 import Canvas.Texture as Texture exposing (Texture)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, Motor(..), RoomId, Verb(..), WorldChange(..))
+import Engine exposing (Actor, ActorId, Motor(..), RoomId, Verb(..), WorldChange(..), inventoryId)
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Load as Load
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
@@ -77,7 +77,6 @@ import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A
 import List.Zipper as Zipper exposing (Zipper)
-import Room
 import Sprite exposing (Atlas(..), Sprite(..))
 import Time exposing (Posix)
 import Verb
@@ -451,7 +450,7 @@ runScript verb target model =
     in
     case target.roomId of
         Just roomId ->
-            if roomId == Room.inventoryId then
+            if roomId == inventoryId then
                 -- Do not approach an inventory item
                 ( changes, zakState )
 

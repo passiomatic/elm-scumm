@@ -6,10 +6,17 @@ module Engine.Scene exposing
     , Walkbox
     , codec
     , entitiesWithZOrder
+    , find
     , frameEntity
     , layersMatching
+    , make
     , objectPositionY
     , objectsMatching
+    , runEnter
+    , runExit
+    , setEnterScript
+    , setExitScript
+    , setZakBehavior
     , toRoom
     , viewBehindActors
     , viewInFrontOfActors
@@ -169,19 +176,22 @@ import Color exposing (Color)
 import Engine.Animation as Animation exposing (Animation)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Helpers
-import Engine exposing (Room, Scale)
+import Engine exposing (ActorId, Room, RoomId, Scale, WorldChange(..))
+import Engine.Load as Load
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Geometry exposing (Rect)
 import Html exposing (Html, div, text)
 import Html.Attributes exposing (style)
 import Json.Decode as Decode
 import Json.Encode as Encode
+import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 as Mat4 exposing (Mat4)
 import Math.Vector2 as V2
-import Room
 import WebGL exposing (Entity, Mesh, Shader)
 import WebGL.Settings.Blend as Blend
 import WebGL.Texture as Texture exposing (Texture)
+import Zak.Interpreter as Interpreter
+import Zak.Runtime exposing (State, Value(..))
 
 
 type alias Scene =
@@ -468,16 +478,11 @@ objectKindCodec =
 
 
 {-| Builds a real, playable `Engine.Room` from a `Scene`'s geometry --
-`id`/`width`/`height`/`scaling` come from real fields; `walkGraph` stays
-`Graph.empty` (turning `walkboxes`'s raw polygon strings into an actual
-navigation graph is separate, unstarted work) and `artworkUrl` stays `""`
-(no real-art rendering yet -- renders as `Room.render`'s own existing
-purple-placeholder-plus-label fallback until the layered/sprite-sheet
-Canvas renderer lands). `enter`/`exit` stay `Room.make`'s own no-op
-closures -- real behavior arrives later via `Room.setZakBehavior` once a
-`define_scene` table for this same room has been run and matched by id,
-the same two-step shape `Actor.template`/`Actor.setZakBehavior` already
-follow for actors.
+`id`/`width`/`height`/`scaling` come from real fields. `enter`/`exit`
+stay `make`'s own no-op closures -- real behavior arrives later via
+`setZakBehavior` once a `define_scene` table for this same room has been
+run and matched by id, the same two-step shape `Actor.template`/
+`Actor.setZakBehavior` already follow for actors.
 
 **Temporary bridge, not a permanent parallel structure**: once the real
 layered/sprite-sheet renderer lands, `Engine.Room` and `Engine.Scene`
@@ -490,13 +495,137 @@ toRoom : Scene -> Room
 toRoom scene =
     let
         room =
-            Room.make scene.name
+            make scene.name
     in
     { room
         | width = scene.size.x
         , height = scene.size.y
         , scaling = parseScaling scene.scaling
     }
+
+
+
+-- ROOM LIFECYCLE (moved here from the now-deleted src/Room.elm, once a
+-- separate thin helper layer over the `Engine.Room` type -- see this
+-- module's own doc for why `Engine.Room`/`Engine.Scene` are converging,
+-- and `toRoom`'s own doc for what's still deliberately left as a
+-- temporary bridge rather than a full unification just yet).
+
+
+{-| A default, empty `Room` -- real per-instance values (`width`/
+`height`/`scaling`) get overlaid by `toRoom` once a real `Scene` exists;
+`enter`/`exit`/`zakBehavior` stay these defaults until `setEnterScript`/
+`setExitScript`/`setZakBehavior` (or, in practice, `Engine.Boot.attachAll`
+matching a `define_scene` table by id) replace them.
+-}
+make : RoomId -> Room
+make id =
+    { id = id
+    , width = 320
+    , height = defaultRoomHeight
+    , artworkUrl = ""
+    , scaling = Scale 0.9 118 1.0 defaultRoomHeight
+    , enter = \_ -> []
+    , exit = \_ -> []
+    , zakBehavior = Nothing
+    }
+
+
+{-| `make`'s own placeholder height, before any real `Scene` data
+overwrites it (`toRoom`) -- unrelated to this module's own `roomHeight`
+*parameter* name used elsewhere (`objectPositionY`, `viewObjectPure`,
+`objectEntity`), which is always a real room's actual, current height,
+never this hardcoded default.
+-}
+defaultRoomHeight : Float
+defaultRoomHeight =
+    192
+
+
+setEnterScript : (ActorId -> List WorldChange) -> Room -> Room
+setEnterScript fn room =
+    { room | enter = fn }
+
+
+setExitScript : (ActorId -> List WorldChange) -> Room -> Room
+setExitScript fn room =
+    { room | exit = fn }
+
+
+{-| Attaches the Zak table `define_scene` returned for this room, the same
+role `Actor.setZakBehavior` plays for actors -- `runEnter`/`runExit` try a
+field on it (`"enter"`/`"exit"`) before ever falling back to this room's own
+`enter`/`exit` Elm closures.
+-}
+setZakBehavior : Value -> Room -> Room
+setZakBehavior value room =
+    { room | zakBehavior = Just value }
+
+
+{-| Runs this room's `enter` hook for `actorId` (the actor arriving) --
+Zak-first: if `room.zakBehavior` is set and its table defines an `"enter"`
+field, that Zak function runs (as `enter(self, from_door)`, matching
+Dinky's own `enter(from_door=null)` shape; `from_door` is always `VNil` for
+now -- no door carries its own Zak table yet), draining whatever effects it
+queues into `WorldChange`s the same way `Actor.callVerb` already does.
+Falls back to the room's own Elm `enter` closure otherwise, unchanged.
+-}
+runEnter : Room -> ActorId -> State -> ( List WorldChange, State )
+runEnter room actorId state =
+    case zakHook "enter" [ VNil ] room state of
+        Just result ->
+            result
+
+        Nothing ->
+            ( room.enter actorId, state )
+
+
+{-| Runs this room's `exit` hook -- same Zak-first/Elm-fallback shape as
+`runEnter`, but calling `exit(self)` with no extra argument, matching
+Dinky's own `exit()` shape.
+-}
+runExit : Room -> ActorId -> State -> ( List WorldChange, State )
+runExit room actorId state =
+    case zakHook "exit" [] room state of
+        Just result ->
+            result
+
+        Nothing ->
+            ( room.exit actorId, state )
+
+
+zakHook : String -> List Value -> Room -> State -> Maybe ( List WorldChange, State )
+zakHook fieldName extraArgs room state =
+    room.zakBehavior
+        |> Maybe.andThen
+            (\selfValue ->
+                Load.readField state selfValue fieldName
+                    |> Maybe.map (\fnValue -> callHook state fnValue (selfValue :: extraArgs))
+            )
+
+
+{-| Calls an already-resolved Zak `enter`/`exit` function and drains
+whatever effects it queued immediately, mirroring `Actor.callVerb` exactly
+(a `RuntimeError` becomes a `ScriptError`, leaving `state` as it was before
+this call).
+-}
+callHook : State -> Value -> List Value -> ( List WorldChange, State )
+callHook state fnValue args =
+    case Interpreter.call state fnValue args of
+        Ok ( _, state1 ) ->
+            let
+                ( effects, state2 ) =
+                    Interpreter.drainEffects state1
+            in
+            ( List.filterMap Load.toWorldChange effects, state2 )
+
+        Err error ->
+            ( [ ScriptError (Debug.toString error) ], state )
+
+
+find : RoomId -> Zipper Room -> Maybe (Zipper Room)
+find id rooms =
+    Zipper.findFirst (\room -> room.id == id) rooms
 
 
 {-| Parses `Scene.scaling`'s two `"<scale>@<y>"` strings (e.g. `"1.304@14"`,

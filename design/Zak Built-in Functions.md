@@ -41,6 +41,7 @@ Every function below follows one rule for whether it mutates (see "Arrays" in th
 | `Array.get_default(index, default, array)` | Like `Array.get`, but `default` instead of erroring if `index` is out of range. A non-integer `index`, or a non-`Array` `array`, is still a hard error — only an out-of-range index is softened. | read-only |
 | `Array.set(index, value, array)` | Sets `index` to `value`. | mutates `array`; returns `array` |
 | `Array.push(value, array)` | Appends `value` to the end of `array`. | mutates `array`, growing it by one; returns `array` |
+| `Array.append(other, array)` | Appends every element of `other` to the end of `array`, in order — `push` generalized to a whole array's worth of elements at once, not a pure combine (see the language reference's "Arrays" section for why). `other` is left untouched. | mutates `array`, growing it by `other`'s length; returns `array` |
 | `Array.pop(array)` | Removes and returns the last element of `array`. An empty `array` is currently an error, not `nil` — an open point, not a settled decision (see the language reference's "Arrays" section). | mutates `array`, shrinking it by one; returns **the removed value**, not `array` |
 | `Array.member?(value, array)` | True if `value` is present anywhere in `array`. Note this checks *element contents*, not an index — the `Table` counterpart, `Table.member?(name, table)`, checks a field *name* instead, the same way Python's `in` checks values on a list but keys on a dict. | read-only |
 | `Array.clone(array)` | A new array with the same elements as `array` — a shallow copy: top-level elements are independent afterward, but a nested array/table inside is still the same one, shared by reference. | pure; returns a new array |
@@ -65,7 +66,8 @@ Array.clone(a)                -- [1, 2, 3], a different array from a
 
 Array.set(0, 99, a)           -- a is now [99, 2, 3]
 Array.push(4, a)              -- a is now [99, 2, 3, 4]
-Array.pop(a)                  -- 4; a is now [99, 2, 3]
+Array.append([5, 6], a)       -- a is now [99, 2, 3, 4, 5, 6]
+Array.pop(a)                  -- 6; a is now [99, 2, 3, 4, 5]
 
 Array.map(function(x): return x * 2 end, a)              -- [198, 4, 6, 8]; a unchanged
 Array.filter(function(x): return x > 2 end, a)            -- [99, 3, 4]; a unchanged

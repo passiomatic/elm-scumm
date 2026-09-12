@@ -23,7 +23,7 @@ runExpr =
 
 suite : Test
 suite =
-    describe "Zak.Array (length, empty?, get, get_default, set, push, member?, clone, map, indexed_map, filter, foldl, foldr)"
+    describe "Zak.Array (length, empty?, get, get_default, set, push, append, member?, clone, map, indexed_map, filter, foldl, foldr)"
         [ describe "length" <|
             [ test "of an empty array" <|
                 \_ -> runExpr "Array.length([])" |> Expect.equal (Ok (VNumber 0))
@@ -179,6 +179,69 @@ suite =
             , test "wrong argument count" <|
                 \_ ->
                     runExpr "Array.push(1)"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            ]
+        , describe "append (mutating, in place — push generalized to a whole array's worth of elements)" <|
+            [ test "mutates the target array in place, visible through an alias" <|
+                \_ ->
+                    run
+                        """
+                        let a = [1, 2]
+                        let alias = a
+                        Array.append([3, 4], a)
+                        return Array.length(alias)
+                        """
+                        |> Expect.equal (Ok (VNumber 4))
+            , test "appends the other array's elements, in order, at the end" <|
+                \_ ->
+                    Expect.all
+                        [ \_ ->
+                            run "let a = [1, 2]\nArray.append([3, 4], a)\nreturn Array.get(2, a)"
+                                |> Expect.equal (Ok (VNumber 3))
+                        , \_ ->
+                            run "let a = [1, 2]\nArray.append([3, 4], a)\nreturn Array.get(3, a)"
+                                |> Expect.equal (Ok (VNumber 4))
+                        ]
+                        ()
+            , test "the other array is left untouched" <|
+                \_ ->
+                    run
+                        """
+                        let a = [1, 2]
+                        let other = [3, 4]
+                        Array.append(other, a)
+                        return Array.length(other)
+                        """
+                        |> Expect.equal (Ok (VNumber 2))
+            , test "returns the mutated target array itself, not the other one" <|
+                \_ ->
+                    run
+                        """
+                        let a = [1, 2]
+                        let b = Array.append([3, 4], a)
+                        return Array.length(b)
+                        """
+                        |> Expect.equal (Ok (VNumber 4))
+            , test "appending an empty array is a no-op, still returns the target" <|
+                \_ ->
+                    run
+                        """
+                        let a = [1, 2]
+                        Array.append([], a)
+                        return Array.length(a)
+                        """
+                        |> Expect.equal (Ok (VNumber 2))
+            , test "wrong argument type — the array being appended" <|
+                \_ ->
+                    runExpr "Array.append(1, [1, 2])"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
+            , test "wrong argument type — the target array" <|
+                \_ ->
+                    runExpr "Array.append([1, 2], 1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
+            , test "wrong argument count" <|
+                \_ ->
+                    runExpr "Array.append([1])"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             ]
         , describe "pop (mutating, in place — shrinks the array by one; returns the removed value, not the array)" <|

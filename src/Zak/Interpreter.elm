@@ -562,9 +562,10 @@ Per `design/Zak Built-in Functions.md`'s "Array"/"Table" sections:
 `Array` is a small, evidence-backed set sourced from Elm's own real
 `Array` module (not Squirrel's larger, duplicate-name-heavy one, and not
 Elm's `List`) — `length`, `empty?`, `get`, `get_default`, `set`, `push`,
-`member?`, `map`, `indexed_map`, `filter`, `foldl`, `foldr`, `clone`.
-Every function that mutates (`set`, `push`) always mutates — no separate
-copy-returning sibling, no `!` suffix (see "Arrays" and "Identifiers and
+`append`, `pop`, `member?`, `map`, `indexed_map`, `filter`, `foldl`,
+`foldr`, `clone`.
+Every function that mutates (`set`, `push`, `append`) always mutates — no
+separate copy-returning sibling, no `!` suffix (see "Arrays" and "Identifiers and
 reserved words" in the language reference for the full rule and its Ruby
 precedent). `Array.remove`/`remove_value` was considered and deliberately
 deferred: real precedent disagrees on whether it should remove one
@@ -588,6 +589,7 @@ builtinNatives =
                     , ( "get_default", NativeFunction arrayGetDefault )
                     , ( "set", NativeFunction arraySet )
                     , ( "push", NativeFunction arrayPush )
+                    , ( "append", NativeFunction arrayAppend )
                     , ( "pop", NativeFunction arrayPop )
                     , ( "member?", NativeFunction arrayMember )
                     , ( "clone", NativeFunction arrayClone )
@@ -1870,6 +1872,44 @@ arrayPush state args =
             Ok ( VArray id, state1 )
 
         [ _, other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Array.append(other, array)` — appends every element of `other` to
+the end of `array`, in order, mutating `array` directly and returning it
+— `Array.push` generalized from one element to many rather than a new
+category: it's still a targeted edit (the tail grows by exactly `other`'s
+elements, nothing ambiguous about what's changing), so it follows
+`push`'s own contract exactly rather than `map`/`filter`'s pure one.
+Verified directly against precedent first: Squirrel's own array analog,
+`extend`, mutates the same way (its `+` isn't even defined for arrays at
+all — a hard error); Ruby actually offers both under different names
+(`+` pure, `concat` mutating) — matching `push`'s own name and shape
+here, not `String.append`'s purity, since `array`/`other` are containers
+with identity, not plain values the way strings are (see "Arrays" in the
+language reference for why `String`/`Array` diverge on this).
+
+Argument order matches `push`'s `(value, array)` shape — the mutated
+target last, not `(array, other)` the way a purely-conceptual "a followed
+by b" reading might otherwise suggest.
+-}
+arrayAppend : State -> List Value -> Result RuntimeError ( Value, State )
+arrayAppend state args =
+    case args of
+        [ VArray otherId, VArray id ] ->
+            let
+                combined =
+                    Array.append (arrayContents state id) (arrayContents state otherId)
+            in
+            Ok ( VArray id, { state | arrayHeap = Dict.insert id combined state.arrayHeap } )
+
+        [ VArray _, other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        [ other, _ ] ->
             Err (TypeError { expected = "Array", got = other })
 
         _ ->

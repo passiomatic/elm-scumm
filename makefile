@@ -3,7 +3,7 @@ all: dev
 clean: 
 	rm -rf build/
 
-build: clean copy
+build: clean
 	elm make src/Main.elm --output build/app.js
 
 build-opt: clean copy
@@ -16,12 +16,6 @@ build-opt2: clean copy
 sprites: 
 	./texture-packer.py game/hero.json > ./src/Artwork/HeroFrames.elm
 	./texture-packer.py game/items.json > ./src/Artwork/ItemsFrames.elm
-
-walks:
-	./walk.py
-
-copy: 
-	cp ./game/*.png ./art
 
 dev: copy
 	npx elm-watch hot

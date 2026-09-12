@@ -1704,6 +1704,7 @@ sceneView model =
                         entities =
                             (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture assets.spriteSheet assets.scene
                                 ++ deloresEntity projectionMatrix cameraOffset model
+                                ++ Fx.entitiesWithZOrder projectionMatrix width height model.fx
                             )
                                 |> List.sortBy Tuple.first
                                 |> List.map Tuple.second
@@ -1744,7 +1745,6 @@ sceneView model =
                                 -- Scene-less room just draws nothing here.
                                 Canvas.group [] []
                         , renderActors model.lastFrameTime room.scaling canvasActors
-                        , Fx.render model.fx width height
                         ]
                     , Canvas.group
                         -- Do not move HUD with viewport

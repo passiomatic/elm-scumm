@@ -562,8 +562,8 @@ Per `design/Zak Built-in Functions.md`'s "Array"/"Table" sections:
 `Array` is a small, evidence-backed set sourced from Elm's own real
 `Array` module (not Squirrel's larger, duplicate-name-heavy one, and not
 Elm's `List`) — `length`, `empty?`, `get`, `get_default`, `set`, `push`,
-`member?`, `map`, `indexed_map`, `filter`, `foldl`, `foldr`. Every
-function that mutates (`set`, `push`) always mutates — no separate
+`member?`, `map`, `indexed_map`, `filter`, `foldl`, `foldr`, `clone`.
+Every function that mutates (`set`, `push`) always mutates — no separate
 copy-returning sibling, no `!` suffix (see "Arrays" and "Identifiers and
 reserved words" in the language reference for the full rule and its Ruby
 precedent). `Array.remove`/`remove_value` was considered and deliberately
@@ -573,7 +573,8 @@ value (Ruby's `delete`). `Table` covers what dot syntax structurally
 can't (a field name that's a runtime value rather than a literal
 identifier, `get`/`set`) plus a way to test/soften the hard error a
 missing field raises (`member?`/`get_default`) — kept in lockstep with
-`Array`'s own `member?`/`get_default` rather than only fixing one side.
+`Array`'s own `member?`/`get_default`/`clone` rather than only fixing one
+side.
 -}
 builtinNatives : Dict String NativeValue
 builtinNatives =
@@ -589,6 +590,7 @@ builtinNatives =
                     , ( "push", NativeFunction arrayPush )
                     , ( "pop", NativeFunction arrayPop )
                     , ( "member?", NativeFunction arrayMember )
+                    , ( "clone", NativeFunction arrayClone )
                     , ( "map", NativeFunction arrayMap )
                     , ( "indexed_map", NativeFunction arrayIndexedMap )
                     , ( "filter", NativeFunction arrayFilter )
@@ -605,6 +607,7 @@ builtinNatives =
                     , ( "get_default", NativeFunction tableGetDefault )
                     , ( "set", NativeFunction tableSet )
                     , ( "member?", NativeFunction tableMember )
+                    , ( "clone", NativeFunction tableClone )
                     ]
                 )
           )
@@ -1928,6 +1931,30 @@ arrayMember state args =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
+{-| `Array.clone(array)` — a new array with the same elements as `array`.
+Shallow, matching Squirrel's `clone`/Ruby's `dup`/`clone` and Lua's own
+manual-copy idiom, all verified directly: top-level elements are
+independent afterward, but a `VArray`/`VTable` element is just a heap
+id, so a nested array/table inside is still the *same* one, shared by
+reference — cloning never walks into it.
+-}
+arrayClone : State -> List Value -> Result RuntimeError ( Value, State )
+arrayClone state args =
+    case args of
+        [ VArray id ] ->
+            let
+                ( newId, state1 ) =
+                    allocArrayCell state (arrayContents state id)
+            in
+            Ok ( VArray newId, state1 )
+
+        [ other ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
 {-| `Array.map(fn, array)` — a whole-collection derivation: never mutates
 `array`, always allocates and returns a new one, same length. Calls `fn`
 once per element, threading `State` through since `fn` may itself touch
@@ -2250,3 +2277,26 @@ tableMember state args =
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Table.clone(table)` — same semantics as `Array.clone`, see its own
+doc; a new table with the same fields, shallow.
+-}
+tableClone : State -> List Value -> Result RuntimeError ( Value, State )
+tableClone state args =
+    case args of
+        [ VTable id ] ->
+            let
+                fields =
+                    Dict.get id state.heap |> Maybe.withDefault Dict.empty
+
+                ( newId, state1 ) =
+                    allocCell state
+            in
+            Ok ( VTable newId, { state1 | heap = Dict.insert newId fields state1.heap } )
+
+        [ other ] ->
+            Err (TypeError { expected = "Table", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })

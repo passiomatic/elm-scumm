@@ -23,7 +23,7 @@ runExpr =
 
 suite : Test
 suite =
-    describe "Zak.Array (length, empty?, get, get_default, set, push, member?, map, indexed_map, filter, foldl, foldr)"
+    describe "Zak.Array (length, empty?, get, get_default, set, push, member?, clone, map, indexed_map, filter, foldl, foldr)"
         [ describe "length" <|
             [ test "of an empty array" <|
                 \_ -> runExpr "Array.length([])" |> Expect.equal (Ok (VNumber 0))
@@ -225,6 +225,51 @@ suite =
                 \_ ->
                     runExpr "Array.member?(1)"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            ]
+        , describe "clone (pure — a shallow copy: independent at the top level, but a nested array/table is still shared)" <|
+            [ test "contents match right after cloning" <|
+                \_ ->
+                    runExpr "Array.get(1, Array.clone([1, 2, 3]))"
+                        |> Expect.equal (Ok (VNumber 2))
+            , test "a targeted edit on the clone doesn't touch the original" <|
+                \_ ->
+                    run
+                        """
+                        let a = [1, 2, 3]
+                        let b = Array.clone(a)
+                        Array.set(0, 99, b)
+                        return Array.get(0, a)
+                        """
+                        |> Expect.equal (Ok (VNumber 1))
+            , test "a targeted edit on the original doesn't touch the clone" <|
+                \_ ->
+                    run
+                        """
+                        let a = [1, 2, 3]
+                        let b = Array.clone(a)
+                        Array.set(0, 99, a)
+                        return Array.get(0, b)
+                        """
+                        |> Expect.equal (Ok (VNumber 1))
+            , test "a nested array is shared, not copied — the one behavior most likely to surprise" <|
+                \_ ->
+                    run
+                        """
+                        let inner = [1]
+                        let a = [inner]
+                        let b = Array.clone(a)
+                        Array.set(0, 99, Array.get(0, b))
+                        return Array.get(0, Array.get(0, a))
+                        """
+                        |> Expect.equal (Ok (VNumber 99))
+            , test "wrong argument type" <|
+                \_ ->
+                    runExpr "Array.clone(1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
+            , test "wrong argument count" <|
+                \_ ->
+                    runExpr "Array.clone([], [])"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
             ]
         , describe "map (pure, whole-collection derivation)" <|
             [ test "applies fn to every element, returning a new array" <|

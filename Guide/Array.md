@@ -76,6 +76,23 @@ Array.member?(2, [1, 2, 3])   -- true
 Array.member?(9, [1, 2, 3])   -- false
 ```
 
+## Array.clone(array)
+
+A new array with the same elements as `array` — a shallow copy. Top-level elements are independent afterward, but a nested array/table inside is still the *same* one, shared by reference.
+
+```
+let a = [1, 2, 3]
+let b = Array.clone(a)
+Array.set(0, 99, b)
+a   -- [1, 2, 3], unaffected
+
+let inner = [1]
+let c = [inner]
+let d = Array.clone(c)
+Array.set(0, 99, Array.get(0, d))
+c   -- [[99]] — the nested array was shared, not copied
+```
+
 ## Array.map(fn, array)
 
 A new array with `fn(element)` in place of every element. `array` itself is unchanged.

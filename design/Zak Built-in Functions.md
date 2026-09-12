@@ -29,7 +29,7 @@ Math.abs(-4)            -- 4
 
 ## Array
 
-Every function below follows one rule for whether it mutates (see "Arrays" in the language reference for the full explanation): a **targeted edit** — you already know exactly what's changing, a slot, an appended value, or the last element — mutates `array` directly, so every other reference to the same array sees the change; a **whole-collection derivation** — computed via a caller-supplied function over every element — never mutates, and always returns a new value instead. None of these get a `!` suffix: there's no plain/mutating pair to disambiguate for any of them, only ever one behavior per function. `Array.pop` is a targeted edit that *returns the removed value instead of the array* — the one place this table's return value doesn't follow the "mutators return the array itself" pattern `set`/`push` use, matching real precedent (JS, Python, Ruby, Lua, and Squirrel's own `pop` all return the popped element, not the container).
+Every function below follows one rule for whether it mutates (see "Arrays" in the language reference for the full explanation): a **targeted edit** — you already know exactly what's changing, a slot, an appended value, or the last element — mutates `array` directly, so every other reference to the same array sees the change; a **whole-collection derivation** — computed via a caller-supplied function over every element — never mutates, and always returns a new value instead. None of these get a `!` suffix: there's no plain/mutating pair to disambiguate for any of them, only ever one behavior per function. `Array.pop` is a targeted edit that *returns the removed value instead of the array* — the one place this table's return value doesn't follow the "mutators return the array itself" pattern `set`/`push` use, matching real precedent (JS, Python, Ruby, Lua, and Squirrel's own `pop` all return the popped element, not the container). `Array.clone` is a third, smaller case, neither of the above: pure like a derivation, but with no caller-supplied function at all — just a plain structural copy.
 
 `get`/`set` are bounds-checked: `index` must be `0 <= index < length(array)` — a negative or too-high `index` is an error, not `nil`. `index` must also be a whole number — `2.0` is fine (indistinguishable from `2`, since Zak has only one `Number` type), but a genuinely fractional value like `2.5` is an error rather than being silently rounded or truncated to a neighboring slot, the same way an out-of-bounds index is an error rather than clamping.
 
@@ -43,6 +43,7 @@ Every function below follows one rule for whether it mutates (see "Arrays" in th
 | `Array.push(value, array)` | Appends `value` to the end of `array`. | mutates `array`, growing it by one; returns `array` |
 | `Array.pop(array)` | Removes and returns the last element of `array`. An empty `array` is currently an error, not `nil` — an open point, not a settled decision (see the language reference's "Arrays" section). | mutates `array`, shrinking it by one; returns **the removed value**, not `array` |
 | `Array.member?(value, array)` | True if `value` is present anywhere in `array`. Note this checks *element contents*, not an index — the `Table` counterpart, `Table.member?(name, table)`, checks a field *name* instead, the same way Python's `in` checks values on a list but keys on a dict. | read-only |
+| `Array.clone(array)` | A new array with the same elements as `array` — a shallow copy: top-level elements are independent afterward, but a nested array/table inside is still the same one, shared by reference. | pure; returns a new array |
 | `Array.map(fn, array)` | A new array with `fn(element)` in place of every element. | pure; returns a new array, same length |
 | `Array.indexed_map(fn, array)` | Like `map`, but `fn` also receives each element's index: `fn(index, element)`. | pure; returns a new array, same length |
 | `Array.filter(predicate, array)` | A new array holding only the elements where `predicate(element)` is `true`. | pure; returns a new array |
@@ -60,6 +61,7 @@ Array.get(1, a)               -- 2
 Array.get_default(1, 0, a)   -- 2
 Array.get_default(9, 0, a)   -- 0 (index 9 is out of range, so the default)
 Array.member?(2, a)          -- true
+Array.clone(a)                -- [1, 2, 3], a different array from a
 
 Array.set(0, 99, a)           -- a is now [99, 2, 3]
 Array.push(4, a)              -- a is now [99, 2, 3, 4]
@@ -86,6 +88,7 @@ Dot syntax (`table.field`, `table.field = value`) already covers reading and wri
 | `Table.get_default(name, default, table)` | Like `Table.get`, but `default` instead of erroring if `name` isn't present. A non-`Table` `table` is still a hard error — only a missing field is softened. | read-only |
 | `Table.set(name, value, table)` | Sets the field named `name` to `value`, creating it if it doesn't already exist. | mutates `table`; returns `table` |
 | `Table.member?(name, table)` | True if `table` has a field named `name`. The only way to test for a field's presence without risking the error `get`/dot access would raise for a missing one. | read-only |
+| `Table.clone(table)` | A new table with the same fields as `table` — a shallow copy, same semantics as `Array.clone`: top-level fields are independent afterward, but a nested array/table inside is still the same one, shared by reference. | pure; returns a new table |
 
 ```
 let r = { x = 1 }
@@ -95,6 +98,7 @@ Table.set("y", 2, r)           -- r is now { x = 99, y = 2 }
 Table.member?("y", r)          -- true
 Table.member?("z", r)          -- false
 Table.get_default("z", 0, r)   -- 0 (no "z" field, so the default)
+Table.clone(r)                 -- { x = 99, y = 2 }, a different table from r
 ```
 
 ## Global functions

@@ -22,7 +22,7 @@ runExpr =
 
 suite : Test
 suite =
-    describe "Zak.Table (get, get_default, set, member?)"
+    describe "Zak.Table (get, get_default, set, member?, clone)"
         [ describe "get" <|
             [ test "reads an existing field" <|
                 \_ -> runExpr "Table.get(\"x\", { x = 1 })" |> Expect.equal (Ok (VNumber 1))
@@ -122,6 +122,60 @@ suite =
                 \_ ->
                     runExpr "Table.member?(\"x\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            ]
+        , describe "clone (pure — a shallow copy, same semantics as Array.clone)" <|
+            [ test "fields match right after cloning" <|
+                \_ ->
+                    runExpr "Table.get(\"x\", Table.clone({ x = 1 }))"
+                        |> Expect.equal (Ok (VNumber 1))
+            , test "a field write on the clone doesn't touch the original" <|
+                \_ ->
+                    run
+                        """
+                        let r = { x = 1 }
+                        let s = Table.clone(r)
+                        Table.set("x", 99, s)
+                        return Table.get("x", r)
+                        """
+                        |> Expect.equal (Ok (VNumber 1))
+            , test "a field write on the original doesn't touch the clone" <|
+                \_ ->
+                    run
+                        """
+                        let r = { x = 1 }
+                        let s = Table.clone(r)
+                        Table.set("x", 99, r)
+                        return Table.get("x", s)
+                        """
+                        |> Expect.equal (Ok (VNumber 1))
+            , test "a nested table field is shared, not copied — the one behavior most likely to surprise" <|
+                \_ ->
+                    run
+                        """
+                        let inner = { y = 1 }
+                        let r = { nested = inner }
+                        let s = Table.clone(r)
+                        Table.set("y", 99, Table.get("nested", s))
+                        return Table.get("y", Table.get("nested", r))
+                        """
+                        |> Expect.equal (Ok (VNumber 99))
+            , test "the clone is a genuinely different table, not == to the original" <|
+                \_ ->
+                    run
+                        """
+                        let r = { x = 1 }
+                        let s = Table.clone(r)
+                        return r == s
+                        """
+                        |> Expect.equal (Ok (VBool False))
+            , test "wrong argument type — TypeError, not NotATable (there's no field involved)" <|
+                \_ ->
+                    runExpr "Table.clone(1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Table", got = VNumber 1 })))
+            , test "wrong argument count" <|
+                \_ ->
+                    runExpr "Table.clone({}, {})"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
             ]
         , test "a script can still shadow Table itself with its own let, same as any other global" <|
             \_ ->

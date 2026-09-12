@@ -40,3 +40,20 @@ let r = { x = 1 }
 Table.member?("x", r)   -- true
 Table.member?("z", r)   -- false
 ```
+
+## Table.clone(table)
+
+A new table with the same fields as `table` — a shallow copy, same semantics as `Array.clone`. Top-level fields are independent afterward, but a nested array/table inside is still the *same* one, shared by reference.
+
+```
+let r = { x = 1 }
+let s = Table.clone(r)
+Table.set("x", 99, s)
+r   -- { x = 1 }, unaffected
+
+let inner = { y = 1 }
+let t = { nested = inner }
+let u = Table.clone(t)
+Table.set("y", 99, Table.get("nested", u))
+t   -- { nested = { y = 99 } } — the nested table was shared, not copied
+```

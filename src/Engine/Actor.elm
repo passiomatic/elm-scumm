@@ -43,13 +43,11 @@ module Engine.Actor exposing
     , setPlayingAnimation
     , setPosition
     , setRoom
-    , setSprites
     , setUseDirection
     , setUsePosition
     , setVisible
     , setZakBehavior
     , silence
-    , spriteIndex
     , update
     , walkTo
     )
@@ -78,15 +76,13 @@ import Color exposing (Color)
 import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, Motor(..), RoomId, VerbId, WorldChange(..), inventoryId)
 import Engine.Animation exposing (Animation)
-import Engine.Direction as Direction exposing (Direction(..))
+import Engine.Direction exposing (Direction(..))
 import Engine.Load as Load
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A
-import List.Zipper as Zipper exposing (Zipper)
-import Sprite exposing (Sprite(..))
 import Time exposing (Posix)
 import Verb
 import Zak.Interpreter as Interpreter
@@ -147,11 +143,6 @@ setHotspot rect actor =
 setRoom : RoomId -> Actor -> Actor
 setRoom roomId actor =
     { actor | roomId = Just roomId }
-
-
-setSprites : Zipper ( Int, Sprite ) -> Actor -> Actor
-setSprites sprites actor =
-    { actor | sprites = sprites }
 
 
 setInteractive : Bool -> Actor -> Actor
@@ -233,28 +224,14 @@ silence actor =
     }
 
 
-spriteIndex actor =
-    Zipper.current actor.sprites
-        |> Tuple.first
-
-
 removeFromRoom actor =
     { actor | roomId = Nothing }
 
 
 placeIntoRoom : Vec2 -> Direction -> RoomId -> Actor -> Actor
 placeIntoRoom position direction roomId actor =
-    let
-        index =
-            Direction.toInt direction
-
-        newSprites =
-            Zipper.findFirst (\( idx, _ ) -> idx == index) actor.sprites
-                |> Maybe.withDefault actor.sprites
-    in
     { actor
         | roomId = Just roomId
-        , sprites = newSprites
         , direction = direction
     }
         |> setPosition (Vector2.sub position actor.pivot)
@@ -410,7 +387,6 @@ make id name =
     , visible = True
     , interactive = True
     , roomId = Nothing
-    , sprites = Sprite.default
     , motors = []
     , textColor = Color.white
     , zakBehavior = Nothing
@@ -863,10 +839,10 @@ resolution logic, just a different layer name.
 
 `playState` picks which of two frame-index strategies applies:
 `Nothing` (every idle/walk/blink call today) keeps the original,
-eternally-looping-from-the-wall-clock behavior (same
-`Time.posixToMillis time // frameDuration` modulo scheme `Sprite.elm`'s
-own `render` already uses) -- correct for ambient animation that never
-"finishes." `Just { startTime, loop }` (a `play_animation`/
+eternally-looping-from-the-wall-clock behavior (a plain
+`Time.posixToMillis time // frameDuration` modulo) -- correct for
+ambient animation that never "finishes." `Just { startTime, loop }` (a
+`play_animation`/
 `loop_animation` override, `PlayingAnimation`) instead measures elapsed
 time *since that specific playback started*, and only wraps back to
 frame 0 (`modBy`) when `loop` -- otherwise it clamps to the last frame
@@ -987,21 +963,13 @@ walkTo target actor =
         d =
             Vector2.direction p actor.position
 
-        newIndex =
-            Sprite.indexFromVector d + Sprite.walkIndex
-
-        newSprites =
-            Zipper.findFirst (\( index, _ ) -> index == newIndex) actor.sprites
-                |> Maybe.withDefault actor.sprites
-
         data =
             { startingDir = d
             , target = p
             }
     in
     { actor
-        | sprites = newSprites
-        , direction = Vector2.toDirection d
+        | direction = Vector2.toDirection d
         , playingAnimation = Nothing
     }
         |> replaceMotor (Walking data)
@@ -1037,18 +1005,8 @@ updateWalking dt actor =
                 ( 0, moveTo dt data.startingDir actor )
 
             else
-                -- Stop and figure out idle direction
-                let
-                    newIndex =
-                        Sprite.indexFromVector data.startingDir
-
-                    newSprites =
-                        Zipper.findFirst (\( index, _ ) -> index == newIndex) actor.sprites
-                            |> Maybe.withDefault actor.sprites
-                in
-                ( -1
-                , removeMotor (Walking data) { actor | sprites = newSprites }
-                )
+                -- Stop
+                ( -1, removeMotor (Walking data) actor )
 
         Nothing ->
             ( 0, actor )

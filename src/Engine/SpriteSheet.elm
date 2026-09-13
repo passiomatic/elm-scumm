@@ -51,7 +51,7 @@ import AltMath.Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
 import Dict exposing (Dict)
-import Sprite exposing (Frame)
+import Geometry exposing (Rect)
 
 
 type alias SpriteSheet =
@@ -61,13 +61,16 @@ type alias SpriteSheet =
 
 
 {-| One atlas frame's full geometry — `frame` is the packed rect to crop
-from the atlas image (unchanged, `Sprite.Frame`); `offset`
-(TexturePacker's own `spriteSourceSize.x`/`.y`) is where that trimmed
-content sits within the sprite's original, untrimmed `sourceSize` canvas.
-To render a frame positioned correctly relative to its siblings — so a
-heavily-trimmed frame doesn't visually jump relative to a less-trimmed
-one — draw `frame` at `offset` inside a canvas sized to `sourceSize`, not
-at `(0,0)` inside a canvas sized to `frame`'s own width/height.
+from the atlas image (`Geometry.Rect`, reused verbatim rather than a
+bespoke type: TexturePacker's own `{x,y,w,h}` shape is already exactly
+`Rect`'s `{x,y,width,height}` once `w`/`h` are renamed, same as this
+codebase's own hotspot rects); `offset` (TexturePacker's own
+`spriteSourceSize.x`/`.y`) is where that trimmed content sits within the
+sprite's original, untrimmed `sourceSize` canvas. To render a frame
+positioned correctly relative to its siblings — so a heavily-trimmed
+frame doesn't visually jump relative to a less-trimmed one — draw `frame`
+at `offset` inside a canvas sized to `sourceSize`, not at `(0,0)` inside a
+canvas sized to `frame`'s own width/height.
 
 This formula needs no special-casing for whether TexturePacker actually
 trimmed a given frame: checked every untrimmed frame in both real files
@@ -78,7 +81,7 @@ gives the right (identity) answer, which is why `trimmed` itself doesn't
 need decoding at all.
 -}
 type alias FrameGeometry =
-    { frame : Frame
+    { frame : Rect
     , offset : Vec2
     , sourceSize : Vec2
     }
@@ -151,13 +154,13 @@ frameGeometryCodec =
         |> Codec.buildObject
 
 
-{-| `w`/`h` in the JSON, matching `Sprite.Frame`'s existing `width`/
+{-| `w`/`h` in the JSON, matching `Geometry.Rect`'s existing `width`/
 `height` field names -- the same kind of JSON-key-to-Elm-field rename
 `Engine.Scene`'s `layers[].zOrder` already does.
 -}
-frameRectCodec : Codec Frame
+frameRectCodec : Codec Rect
 frameRectCodec =
-    Codec.object Frame
+    Codec.object Rect
         |> Codec.field "x" .x Codec.float
         |> Codec.field "y" .y Codec.float
         |> Codec.field "w" .width Codec.float

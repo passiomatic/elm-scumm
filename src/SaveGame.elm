@@ -74,21 +74,11 @@ fromActor id actor =
 
 {-| Overlays a save file's per-instance fields onto an already-fully-formed
 `Actor` (one of `World.actors`' template actors, carrying its real
-sprites/zakBehavior) -- everything `ActorState` doesn't
-carry (the sprites zipper's underlying frames, zakBehavior, motors) is
-left exactly as `actor` already had it.
+zakBehavior) -- everything `ActorState` doesn't carry (zakBehavior,
+motors, playingAnimation) is left exactly as `actor` already had it.
 -}
 applyState : ActorState -> Actor -> Actor
 applyState state actor =
-    let
-        spriteIndex =
-            Direction.toInt state.direction
-
-        -- Try to restore sprite index from save game, assuming an "idle" state
-        newSprites =
-            Zipper.findFirst (\( idx, _ ) -> idx == spriteIndex) actor.sprites
-                |> Maybe.withDefault actor.sprites
-    in
     { actor
         | name = state.name
         , position = state.position
@@ -102,7 +92,6 @@ applyState state actor =
         , visible = state.visible
         , interactive = state.interactive
         , roomId = state.roomId
-        , sprites = newSprites
         , textColor = state.textColor
     }
 

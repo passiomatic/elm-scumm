@@ -31,9 +31,7 @@ import Dict exposing (Dict)
 import Engine.Direction exposing (Direction(..))
 import Fx exposing (..)
 import Geometry exposing (Rect)
-import List.Zipper as Zipper exposing (Zipper)
 import Set exposing (Set)
-import Sprite exposing (Sprite(..))
 import Time exposing (Posix)
 import Zak.Runtime exposing (Value)
 
@@ -68,7 +66,6 @@ type alias Actor =
     , visible : Bool
     , interactive : Bool
     , roomId : Maybe RoomId
-    , sprites : Zipper ( Int, Sprite )
     , motors : List Motor
     , textColor : Color
     , zakBehavior : Maybe Value
@@ -181,7 +178,6 @@ type WorldChange
     | ActorWalkTo ActorId Vec2 Bool
     | ActorPickUp ActorId
     | ActorSetDirection ActorId Direction
-    | ActorSetSprite ActorId Int
     | ActorPlayAnimation ActorId String Bool
     | ActorTagUpdate ActorId (Actor -> Actor)
     | ChangeRoom ActorId ActorId

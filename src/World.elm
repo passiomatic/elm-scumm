@@ -14,14 +14,10 @@ import List.Zipper as Zipper exposing (Zipper)
 
 {-| Delores herself -- her placeholder Canvas-era sprite art
 (`Artwork.Hero`/`Artwork.HeroFrames`) was deleted once she moved onto the
-real WebGL costume pipeline (`Main.elm`'s `deloresEntity`, driven by
-`Animation/DeloresAnimation.json`, not `Actor.sprites` at all) -- so
-`hero` no longer needs `Actor.template`'s real-sprite-sheet parameter,
-just a plain `Actor.make` like `dinerDoor` below gets. `Sprite.default`
-(the fallback single-sprite zipper `Actor.make` already seeds every actor
-with) is a harmless placeholder for the `sprites` field's own
-direction-index bookkeeping (`walkTo`/`ActorSetSprite`/`SaveGame`), which
-stays real and load-bearing independent of what actually paints pixels.
+real WebGL costume pipeline (`Main.elm`'s `costumeEntity`, driven by
+`Animation/DeloresAnimation.json` via her own `default_costume` Zak
+field) -- so `hero` no longer needs `Actor.template`'s real-sprite-sheet
+parameter, just a plain `Actor.make` like `dinerDoor` below gets.
 -}
 hero : Actor
 hero =

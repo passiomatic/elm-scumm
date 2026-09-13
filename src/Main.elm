@@ -1176,27 +1176,6 @@ applyChangesHelp dt changes model =
                                 -- Stop consuming changes and just show an error
                                 { model | pendingChanges = [ ScriptError ("Door " ++ door.id ++ " is not in room") ] }
 
-                    ActorSetSprite actorId spriteIndex ->
-                        let
-                            newActors =
-                                Engine.updateActor actorId
-                                    (\actor ->
-                                        let
-                                            newSprites =
-                                                case Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites of
-                                                    Just zipper ->
-                                                        zipper
-
-                                                    Nothing ->
-                                                        Zipper.first actor.sprites
-                                        in
-                                        { actor | sprites = newSprites }
-                                    )
-                                    model.actors
-                        in
-                        -- WorldChange exhausted, pop it from list and continue
-                        applyChangesHelp dt rest { model | actors = newActors }
-
                     ActorPlayAnimation actorId animationName loop ->
                         let
                             newActors =
@@ -1240,25 +1219,7 @@ applyChangesHelp dt changes model =
                     ActorSetDirection actorId direction ->
                         let
                             newActors =
-                                Engine.updateActor actorId
-                                    (\actor ->
-                                        let
-                                            spriteIndex =
-                                                Direction.toInt direction
-
-                                            newSprites =
-                                                case Zipper.findFirst (\( index, _ ) -> index == spriteIndex) actor.sprites of
-                                                    Just zipper ->
-                                                        zipper
-
-                                                    Nothing ->
-                                                        Zipper.first actor.sprites
-                                        in
-                                        actor
-                                            |> Actor.setDirection direction
-                                            |> Actor.setSprites newSprites
-                                    )
-                                    model.actors
+                                Engine.updateActor actorId (Actor.setDirection direction) model.actors
                         in
                         applyChangesHelp dt rest { model | actors = newActors }
 

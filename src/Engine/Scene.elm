@@ -1142,14 +1142,14 @@ actor's current animation frame the same way, without duplicating the
 history for why an actor needs this: it renders as a real entity within
 this same WebGL scene now, not via a separate `Canvas`-drawn sprite.
 
-Deliberately the *simpler* of two anchor concepts in this codebase:
-`Sprite.elm`'s Canvas rendering anchors via an authored, per-actor
-`pivot` plus a `scaleFactor`/direction-flip transform, calibrated against
-placeholder art's own dimensions -- a different, more specific thing
-than what's needed here. This `anchor` is just "the point this frame's
-`sourceSize` box is centered on," nothing calibrated -- good enough to
-render *something* recognizable; expect it to need real per-actor
-calibration once more than a first pass matters.
+Deliberately simpler than the old Canvas-era anchor concept this
+replaced (an authored, per-actor `pivot` plus a `scaleFactor`/
+direction-flip transform, calibrated against placeholder art's own
+dimensions, since deleted along with the rest of this codebase's `Canvas`
+removal): this `anchor` is just "the point this frame's `sourceSize` box
+is centered on," nothing calibrated -- good enough to render *something*
+recognizable; expect it to need real per-actor calibration once more than
+a first pass matters.
 
 `flip` passes straight through to `quad` -- see its own doc for exactly
 what mirroring does and doesn't do here.

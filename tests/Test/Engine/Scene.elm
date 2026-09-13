@@ -2,7 +2,6 @@ module Test.Engine.Scene exposing (suite)
 
 import AltMath.Vector2 exposing (Vec2)
 import Codec
-import Color
 import Dict
 import Engine exposing (WorldChange(..))
 import Engine.Actor as EngineActor
@@ -44,28 +43,6 @@ runWithState source =
 
         Err err ->
             Debug.todo ("test script failed to run: " ++ Debug.toString err)
-
-
-{-| A minimal `Scene` with only `objects` set to something interesting —
-every other field is a throwaway placeholder, since `bind` never
-reads them.
--}
-sceneStub : List ObjectEntry -> Scene
-sceneStub objects =
-    { name = "Bank"
-    , background = [ "background" ]
-    , sheet = "Bank"
-    , roomScale = 4
-    , ambientLight = Color.rgba 0 0 0 0
-    , layers = []
-    , objects = objects
-    , size = Vec2 1 1
-    , scaling = []
-    , walkboxes = []
-    , enter = \_ -> []
-    , exit = \_ -> []
-    , zakBehavior = Nothing
-    }
 
 
 suite : Test
@@ -422,56 +399,6 @@ suite =
                                 other ->
                                     Expect.fail ("expected a single ScriptError, got: " ++ Debug.toString other)
                         , \_ -> newState |> Expect.equal state
-                        ]
-                        ()
-            ]
-        , describe "layersMatching / objectsMatching (viewBehindActors/viewInFrontOfActors's own partitioning)" <|
-            let
-                -- Diner's own real layers (src/Game/Diner.json): two
-                -- foreground layers (negative zOrder) plus two behind the
-                -- background (positive zOrder).
-                dinerLayers =
-                    [ LayerEntry [ "near_foreground" ] 1.3 -2
-                    , LayerEntry [ "mid_foreground" ] 1.15 -1
-                    , LayerEntry [ "sky" ] 0.25 2
-                    , LayerEntry [ "hills" ] 0.75 1
-                    ]
-
-                kitchenGeometry =
-                    { name = "kitchen", kind = Default, position = Vec2 0 0, usePosition = Nothing, hotspot = Nothing, useDirection = Nothing, zOrder = Just 74, animations = [] }
-
-                spotGeometry =
-                    { name = "sandySpot", kind = Spot, position = Vec2 0 0, usePosition = Nothing, hotspot = Nothing, useDirection = Nothing, zOrder = Nothing, animations = [] }
-
-                scene =
-                    let
-                        base =
-                            sceneStub [ kitchenGeometry, spotGeometry ]
-                    in
-                    { base | background = [ "background" ], layers = dinerLayers }
-            in
-            [ test "the two negative-zOrder layers (near/mid_foreground) land in the \"in front\" bucket" <|
-                \_ ->
-                    Scene.layersMatching (\z -> z < 0) scene
-                        |> List.map .name
-                        |> Expect.equal [ [ "near_foreground" ], [ "mid_foreground" ] ]
-            , test "background and the two positive-zOrder layers (sky/hills) land in the \"behind\" bucket, sorted by zOrder" <|
-                \_ ->
-                    Scene.layersMatching (\z -> z >= 0) scene
-                        |> List.map .name
-                        |> Expect.equal [ [ "background" ], [ "hills" ], [ "sky" ] ]
-            , test "an object with a positive zOrder (kitchen) lands in the \"behind\" bucket, never the \"in front\" one" <|
-                \_ ->
-                    Expect.all
-                        [ \_ -> Scene.objectsMatching (\z -> z >= 0) scene |> List.map .name |> Expect.equal [ "kitchen" ]
-                        , \_ -> Scene.objectsMatching (\z -> z < 0) scene |> List.map .name |> Expect.equal []
-                        ]
-                        ()
-            , test "an object with no zOrder at all (a Spot) is excluded from both buckets" <|
-                \_ ->
-                    Expect.all
-                        [ \_ -> Scene.objectsMatching (\z -> z >= 0) scene |> List.map .name |> Expect.notEqual [ "kitchen", "sandySpot" ]
-                        , \_ -> Scene.objectsMatching (\z -> z < 0) scene |> List.map .name |> Expect.equal []
                         ]
                         ()
             ]

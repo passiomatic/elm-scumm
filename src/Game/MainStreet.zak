@@ -62,9 +62,8 @@
 #  another MainStreet <-> AStreet pair) -- separate, subsequent wiring
 #  work. `SpriteSheets/MainStreet.png`/`.json` do exist though (real
 #  TexturePacker output, same shape as Diner's and AStreet's own), so once
-#  wired, MainStreet is renderable via `Engine.Scene.viewBehindActors`/
-#  `viewInFrontOfActors` the same way Diner already is -- no separate art
-#  pipeline gap here.
+#  wired, MainStreet is renderable via `Engine.Scene.entitiesWithZOrder`
+#  the same way Diner already is -- no separate art pipeline gap here.
 #
 # ----------------------------------------------------------------------------
 

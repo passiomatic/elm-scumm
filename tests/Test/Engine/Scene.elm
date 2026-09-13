@@ -62,6 +62,9 @@ sceneStub objects =
     , size = Vec2 1 1
     , scaling = []
     , walkboxes = []
+    , enter = \_ -> []
+    , exit = \_ -> []
+    , zakBehavior = Nothing
     }
 
 
@@ -289,71 +292,36 @@ suite =
                         |> Result.map (.walkboxes >> List.length)
                         |> Expect.equal (Ok 3)
             ]
-        , describe "toRoom" <|
-            [ test "id/width/height come straight from name/size" <|
+        , describe "make / parseScaling (Engine.Room and Engine.Scene have converged onto this one type -- see Scene.elm's own doc)" <|
+            [ test "make defaults enter/exit to no-op closures and zakBehavior to Nothing -- real behavior is attached later, by id" <|
                 \_ ->
                     let
-                        base =
-                            sceneStub []
-
                         scene =
-                            { base | name = "Diner", size = Vec2 480 180 }
-
-                        room =
-                            Scene.toRoom scene
+                            Scene.make "Diner"
                     in
                     Expect.all
-                        [ \_ -> room.id |> Expect.equal "Diner"
-                        , \_ -> room.width |> Expect.equal 480
-                        , \_ -> room.height |> Expect.equal 180
+                        [ \_ -> scene.enter "$Hero" |> Expect.equal []
+                        , \_ -> scene.exit "$Hero" |> Expect.equal []
+                        , \_ -> scene.zakBehavior |> Expect.equal Nothing
                         ]
                         ()
-            , test "scaling's two \"<scale>@<y>\" strings become minScale/minY/maxScale/maxY, sorted by y regardless of source order" <|
+            , test "decoding a real scene defaults enter/exit/zakBehavior the same way make does -- they aren't in the JSON at all" <|
                 \_ ->
-                    let
-                        scene =
-                            let
-                                base =
-                                    sceneStub []
-                            in
-                            { base | scaling = [ ".80@82", "1.304@14" ] }
-
-                        room =
-                            Scene.toRoom scene
-                    in
-                    room.scaling
+                    decode BankFixture.json
+                        |> Result.map (\scene -> ( scene.enter "$Hero", scene.zakBehavior ))
+                        |> Expect.equal (Ok ( [], Nothing ))
+            , test "parseScaling: two \"<scale>@<y>\" strings become minScale/minY/maxScale/maxY, sorted by y regardless of source order" <|
+                \_ ->
+                    Scene.parseScaling [ ".80@82", "1.304@14" ]
                         |> Expect.equal { minScale = 1.304, minY = 14, maxScale = 0.8, maxY = 82 }
-            , test "more than two scaling points still resolves to the smallest/largest y, not the first two encountered" <|
+            , test "parseScaling: more than two scaling points still resolves to the smallest/largest y, not the first two encountered" <|
                 \_ ->
-                    let
-                        scene =
-                            let
-                                base =
-                                    sceneStub []
-                            in
-                            { base | scaling = [ "1.2@0", "1.0@58", ".85@78" ] }
-
-                        room =
-                            Scene.toRoom scene
-                    in
-                    room.scaling
+                    Scene.parseScaling [ "1.2@0", "1.0@58", ".85@78" ]
                         |> Expect.equal { minScale = 1.2, minY = 0, maxScale = 0.85, maxY = 78 }
-            , test "no scaling data at all falls back to a flat 1.0 scale, not a crash" <|
+            , test "parseScaling: no scaling data at all falls back to a flat 1.0 scale, not a crash" <|
                 \_ ->
-                    let
-                        scene =
-                            sceneStub []
-
-                        room =
-                            Scene.toRoom scene
-                    in
-                    room.scaling
+                    Scene.parseScaling []
                         |> Expect.equal { minScale = 1, minY = 0, maxScale = 1, maxY = 0 }
-            , test "zakBehavior stays Nothing -- real behavior is attached later, by id" <|
-                \_ ->
-                    Scene.toRoom (sceneStub [])
-                        |> .zakBehavior
-                        |> Expect.equal Nothing
             ]
         , describe "runEnter / runExit (Zak-first, Elm-closure fallback -- moved here from the now-deleted Test.Room)" <|
             [ test "no zakBehavior at all -- falls back to the room's own Elm enter closure" <|

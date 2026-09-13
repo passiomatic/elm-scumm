@@ -3,9 +3,8 @@ module Engine exposing
     , ActorId
     , Motor(..)
     , PlayingAnimation
-    , Room
-    , RoomId
     , Scale
+    , SceneId
     , SignalId
     , TalkingData
     , VerbId
@@ -65,7 +64,7 @@ type alias Actor =
     , useDirection : Direction
     , visible : Bool
     , interactive : Bool
-    , roomId : Maybe RoomId
+    , roomId : Maybe SceneId
     , motors : List Motor
     , textColor : Color
     , zakBehavior : Maybe Value
@@ -124,23 +123,11 @@ type alias TalkingData =
 --     | CanPickUp
 --     | CanTalk
 
--- ROOM
+-- SCENE
 
 
-type alias RoomId =
+type alias SceneId =
     String
-
-
-type alias Room =
-    { id : RoomId
-    , width : Float
-    , height : Float
-    , artworkUrl : String
-    , scaling : Scale
-    , enter : ActorId -> List WorldChange
-    , exit : ActorId -> List WorldChange
-    , zakBehavior : Maybe Value
-    }
 
 
 type alias Scale =
@@ -204,7 +191,7 @@ broadcast signalId model =
 -- HELPERS
 
 
-actorsInRoom : Maybe RoomId -> Dict ActorId Actor -> List Actor
+actorsInRoom : Maybe SceneId -> Dict ActorId Actor -> List Actor
 actorsInRoom maybeId actors =
     Dict.filter
         (\_ actor ->

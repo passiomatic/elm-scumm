@@ -74,7 +74,7 @@ import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, Motor(..), RoomId, VerbId, WorldChange(..), inventoryId)
+import Engine exposing (Actor, ActorId, Motor(..), SceneId, VerbId, WorldChange(..), inventoryId)
 import Engine.Animation exposing (Animation)
 import Engine.Direction exposing (Direction(..))
 import Engine.Load as Load
@@ -140,7 +140,7 @@ setHotspot rect actor =
     { actor | hotspot = rect }
 
 
-setRoom : RoomId -> Actor -> Actor
+setRoom : SceneId -> Actor -> Actor
 setRoom roomId actor =
     { actor | roomId = Just roomId }
 
@@ -228,7 +228,7 @@ removeFromRoom actor =
     { actor | roomId = Nothing }
 
 
-placeIntoRoom : Vec2 -> Direction -> RoomId -> Actor -> Actor
+placeIntoRoom : Vec2 -> Direction -> SceneId -> Actor -> Actor
 placeIntoRoom position direction roomId actor =
     { actor
         | roomId = Just roomId
@@ -248,7 +248,7 @@ that already-generic by-id attachment picks up a matching
 there. Replaces the old, never-wired-in `Engine.Scene.BoundObject`/`bind`
 design with a real `Actor` directly, rather than a separate bridge type.
 -}
-objectActors : RoomId -> Scene -> Dict ActorId Actor
+objectActors : SceneId -> Scene -> Dict ActorId Actor
 objectActors roomId scene =
     scene.objects
         |> List.map (objectActor roomId scene.size.y)
@@ -309,7 +309,7 @@ here, at construction, converting into that additive convention, rather
 than reworking `absHotspot`/`absUsePosition` themselves and risking
 those already-correct hand-authored actors.
 -}
-objectActor : RoomId -> Float -> ObjectEntry -> Actor
+objectActor : SceneId -> Float -> ObjectEntry -> Actor
 objectActor roomId roomHeight object =
     make object.name object.name
         |> setPosition (Vector2.vec2 object.position.x (Scene.objectPositionY roomHeight object))

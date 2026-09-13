@@ -19,7 +19,7 @@ Three different kinds of things, three different places:
 
 ## Geometry vs. behavior: keeping DeloresDev's split
 
-DeloresDev itself splits a room's *geometry* (`.wimpy` — background, bounds, `objects[]` with `pos`/`hotspot`/`animations`, `walkboxes[]`) from its *behavior* (`.dinky` — `enter`/`exit`, per-object verbs). We're keeping that split rather than folding it into Zak: geometry stays a separate JSON asset (a near-direct port of the `.wimpy` format — already fairly JSON-shaped, per `design/DeloresDev Engine Overview.md`'s own "Notes toward a web port"), and Zak's `define_scene` only ever supplies behavior, matching how `Room` in `Engine.elm` already looks (`enter`/`exit : ActorId -> List WorldChange`, no geometry fields Zak would need to populate).
+DeloresDev itself splits a room's *geometry* (`.wimpy` — background, bounds, `objects[]` with `pos`/`hotspot`/`animations`, `walkboxes[]`) from its *behavior* (`.dinky` — `enter`/`exit`, per-object verbs). We're keeping that split at the *content* level rather than folding it into Zak: geometry stays a separate JSON asset (a near-direct port of the `.wimpy` format — already fairly JSON-shaped, per `design/DeloresDev Engine Overview.md`'s own "Notes toward a web port"), and Zak's `define_scene` only ever supplies behavior. (The Elm-side split this used to entail — a separate `Room` type in `Engine.elm` carrying `enter`/`exit : ActorId -> List WorldChange`, distinct from `Engine.Scene.Scene`'s own geometry fields — has since converged: `Scene` now carries both, `Room` is gone.)
 
 ## `define_scene` / `define_actor`
 

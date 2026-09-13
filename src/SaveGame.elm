@@ -9,8 +9,9 @@ import Codec exposing (Codec, Error, Value)
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Engine.Direction as Direction exposing (Direction(..))
-import Engine exposing (Actor, ActorId, Room, RoomId)
+import Engine exposing (Actor, ActorId, SceneId)
 import Engine.Helpers
+import Engine.Scene exposing (Scene)
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 
@@ -48,7 +49,7 @@ type alias ActorState =
     , useDirection : Direction
     , visible : Bool
     , interactive : Bool
-    , roomId : Maybe RoomId
+    , roomId : Maybe SceneId
     , textColor : Color
     }
 
@@ -96,7 +97,7 @@ applyState state actor =
     }
 
 
-restore : Dict ActorId Actor -> SaveGame -> { a | rooms : Zipper Room, actors : Dict ActorId Actor } -> { a | rooms : Zipper Room, actors : Dict ActorId Actor }
+restore : Dict ActorId Actor -> SaveGame -> { a | rooms : Zipper Scene, actors : Dict ActorId Actor } -> { a | rooms : Zipper Scene, actors : Dict ActorId Actor }
 restore templates saveGame model =
     let
         newActors =
@@ -109,14 +110,14 @@ restore templates saveGame model =
                 Dict.empty
 
         newRooms =
-            Zipper.findFirst (\room -> room.id == saveGame.currentRoomId) model.rooms
+            Zipper.findFirst (\room -> room.name == saveGame.currentRoomId) model.rooms
                 -- Fallback to first room
                 |> Maybe.withDefault model.rooms
     in
     { model | rooms = newRooms, actors = newActors }
 
 
-toString : { a | rooms : Zipper Room, actors : Dict ActorId Actor } -> String
+toString : { a | rooms : Zipper Scene, actors : Dict ActorId Actor } -> String
 toString model =
     let
         actors =
@@ -130,7 +131,7 @@ toString model =
         data =
             { schemaVersion = schemaVersion
             , actors = actors
-            , currentRoomId = room.id
+            , currentRoomId = room.name
             , thumbnailUrl = ""
             }
     in

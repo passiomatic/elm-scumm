@@ -77,7 +77,7 @@ Deep-dive into the SCUMM-8 wiki on how doors work and how two rooms get linked t
   * `change_room(new_room, fade)` — switches the active room, running the old room's `exit()` then the new room's `enter()`.
   * `come_out_door(from_door, to_door, fade_effect)` — the door-specific helper: checks `from_door` is open, calls `change_room` under the hood, and places the (selected) actor at `to_door`'s own position/facing in the destination room — i.e. the entry point is derived from the destination door object itself, not a separate spawn marker.
 * Full pattern: two paired door objects (one per room), each with `class_door` + `target_door` pointing at its counterpart; the door's "open"/"walkto" verb calls `come_out_door(thisDoor, thisDoor.target_door, fadeEffect)`.
-* This maps cleanly onto our code: `Engine.Room` already has `enter`/`exit` script hooks matching SCUMM-8's room `enter()`/`exit()`. A door-as-entity would need a `targetDoor` reference to its paired door, whichever way the Actor/Object type-unification open point lands.
+* This maps cleanly onto our code: `Engine.Scene` already has `enter`/`exit` script hooks matching SCUMM-8's room `enter()`/`exit()` (the `Room`/`Scene` type split this used to bridge has since converged onto `Scene` alone). A door-as-entity would need a `targetDoor` reference to its paired door, whichever way the Actor/Object type-unification open point lands.
 
 # On scripting: verbs, actors, and built-in functions
 

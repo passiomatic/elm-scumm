@@ -3,7 +3,8 @@ module World exposing (..)
 import Engine.Actor as Actor
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, Room, RoomId, WorldChange(..))
+import Engine exposing (Actor, ActorId, WorldChange(..))
+import Engine.Scene exposing (Scene)
 import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 
@@ -70,16 +71,15 @@ actors =
 -- ROOMS
 
 
-{-| `dinerRoom` (built from `Diner.json`'s real geometry via
-`Engine.Scene.toRoom`, decoded once at boot in `Main.elm`) is the game's
-only room today -- `TestRoom`/`TestRoom2` (the original placeholder
-Canvas-rendered rooms, `Sheriff`/`bear`/`note`/doors/wall clock included)
-were removed once Diner became the real, WebGL-rendered room this
-project actually develops/tests against.
+{-| `dinerScene` (`Diner.json`'s real geometry, decoded once at boot in
+`Main.elm`) is the game's only scene today -- `TestRoom`/`TestRoom2` (the
+original placeholder Canvas-rendered rooms, `Sheriff`/`bear`/`note`/doors/
+wall clock included) were removed once Diner became the real,
+WebGL-rendered scene this project actually develops/tests against.
 -}
-rooms : Room -> Zipper Room
-rooms dinerRoom =
-    Zipper.singleton dinerRoom
+rooms : Scene -> Zipper Scene
+rooms dinerScene =
+    Zipper.singleton dinerScene
 
 
 

@@ -7,7 +7,7 @@ import Browser.Dom
 import Browser.Events as E
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, Room, RoomId, WorldChange(..), inventoryId)
+import Engine exposing (Actor, ActorId, SceneId, WorldChange(..), inventoryId)
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Actor as Actor
 import Engine.Animation as Animation exposing (Animation)
@@ -41,14 +41,13 @@ import Zak.Interpreter as Interpreter
 import Zak.Runtime exposing (Env, State, Value(..))
 
 
-{-| Fallback logical room height (room-space px), used only for a room
-with no real `Scene` at all (matching `Scene.make`'s own private default
-height) or whose `SceneAssets` haven't loaded yet -- every other room uses its own
+{-| Fallback logical room height (room-space px), used only while a room's
+`SceneAssets` haven't loaded yet -- every other room uses its own
 authored `Scene.size.y` instead (`canvasHeightFor`). No real room lacks a
 `Scene` today (`TestRoom`/`TestRoom2`, the last ones that did, were
 removed once Diner became this project's own dev/test room) -- kept as a
-structural fallback, not dead code, since `Scene.make`'s own default is
-still a `Scene`-less `Room`.
+structural fallback, not dead code, matching `Scene.make`'s own default
+size.
 -}
 defaultCanvasHeight : Float
 defaultCanvasHeight =
@@ -115,7 +114,7 @@ canvasWidthFor windowWidth scaling =
 type alias PlayingModel =
     { armedUseWith : Maybe ActorId
     , verbLine : String
-    , rooms : Zipper Room
+    , rooms : Zipper Scene
     , actors : Dict ActorId Actor
 
     -- , signals : Set SignalId
@@ -130,7 +129,7 @@ type alias PlayingModel =
     , zakState : State
 
     -- Rendering assets for whichever rooms/costumes have been visited
-    -- so far. `scenes` is keyed by `RoomId` (a `Scene` is inherently
+    -- so far. `scenes` is keyed by `SceneId` (a `Scene` is inherently
     -- room-specific) and `costumeAnimations` by costume name (a rig's
     -- animation list is inherently costume-specific, e.g.
     -- `"DeloresAnimation"`) -- but `spriteSheets`/`glTextures` are keyed
@@ -148,11 +147,11 @@ type alias PlayingModel =
     -- costume is fetched once at `tryStartPlaying` time (see
     -- `costumeUrl`) -- all cached here so nothing already `Loaded` ever
     -- re-fetches. Split into separate dicts (rather than one
-    -- `Dict RoomId (LoadStatus SceneAssets)`) because each stage only
+    -- `Dict SceneId (LoadStatus SceneAssets)`) because each stage only
     -- learns its own next key/URL once the previous one has decoded --
     -- `sceneAssetsFor`/`costumeAssetsFor` combine them with
     -- `Assets.map2` on lookup instead of storing them pre-joined.
-    , scenes : Dict RoomId (LoadStatus Scene)
+    , scenes : Dict SceneId (LoadStatus Scene)
     , costumeAnimations : Dict String (LoadStatus (List Animation))
     , spriteSheets : Dict String (LoadStatus SpriteSheet)
     , glTextures : Dict String (LoadStatus GLTexture.Texture)
@@ -193,7 +192,7 @@ otherwise (including a room nothing has requested yet, via `Dict.get`'s
 `spriteSheets`/`glTextures` are keyed by *sheet name*, which isn't even
 known until the `Scene` itself has decoded.
 -}
-sceneAssetsFor : RoomId -> PlayingModel -> LoadStatus SceneAssets
+sceneAssetsFor : SceneId -> PlayingModel -> LoadStatus SceneAssets
 sceneAssetsFor roomId model =
     case Dict.get roomId model.scenes |> Maybe.withDefault Assets.NotAsked of
         Assets.Loaded scene ->
@@ -217,7 +216,7 @@ sceneAssetsFor roomId model =
 branch and `resizeViewportAndHud` both actually want: "is there a real
 scene to render/size against right now, yes or no."
 -}
-loadedSceneAssets : RoomId -> PlayingModel -> Maybe SceneAssets
+loadedSceneAssets : SceneId -> PlayingModel -> Maybe SceneAssets
 loadedSceneAssets roomId model =
     case sceneAssetsFor roomId model of
         Assets.Loaded assets ->
@@ -312,7 +311,7 @@ stages as a safety net for the starting room specifically (pre-seeded
 own handler, which is what normally triggers them) -- see
 `SceneReceived`'s own doc.
 -}
-requestSceneAssets : RoomId -> PlayingModel -> ( PlayingModel, Cmd Msg )
+requestSceneAssets : SceneId -> PlayingModel -> ( PlayingModel, Cmd Msg )
 requestSceneAssets roomId model =
     let
         ( newScenes, sceneCmd ) =
@@ -384,17 +383,17 @@ resizeViewportAndHud windowWidth model =
             Zipper.current model.rooms
 
         scaling =
-            sceneScalingFor (loadedSceneAssets room.id model)
+            sceneScalingFor (loadedSceneAssets room.name model)
 
         height =
-            canvasHeightFor (loadedSceneAssets room.id model)
+            canvasHeightFor (loadedSceneAssets room.name model)
 
         width =
             canvasWidthFor windowWidth scaling
     in
     { model
         | windowWidth = windowWidth
-        , viewport = Viewport.resize width height room.width room.height model.viewport
+        , viewport = Viewport.resize width height room.size.x room.size.y model.viewport
         , hud = Hud.init width height
     }
 
@@ -411,12 +410,12 @@ type Model
 
 {-| Several independent HTTP fetches have to all land before there's
 enough to build a `PlayingModel` at all: the starting room's real
-geometry (`Engine.Scene`, decoded from `sceneUrl startingRoomId`) and its
+geometry (`Engine.Scene`, decoded from `sceneUrl startingSceneId`) and its
 real sprite-sheet frame data (`Engine.SpriteSheet`, needed to render that
 geometry at all), and every real `.zak` behavior source (`zakSources`,
 one per `Engine.Boot.sourceUrls`, in that same order) -- `tryStartPlaying`
 only actually starts the game once all of them are `Loaded`. Only
-`dinerScene`/`dinerSpriteSheet` concern `startingRoomId` specifically --
+`dinerScene`/`dinerSpriteSheet` concern `startingSceneId` specifically --
 every *other* room's `Scene`/`SpriteSheet` is fetched later, lazily, once
 it's actually entered (`PlayingModel.scenes`/`.spriteSheets`,
 `requestSceneAssets`).
@@ -443,8 +442,8 @@ type alias LoadingModel =
 {-| The room the game boots directly into -- matches `World.startupScript`'s
 own `ChangeRoom Actor.heroId "DinerDoor"`.
 -}
-startingRoomId : RoomId
-startingRoomId =
+startingSceneId : SceneId
+startingSceneId =
     "Diner"
 
 
@@ -455,7 +454,7 @@ sizeable data naturally suited to the async-fetch channel that already
 exists here. Every room's `Scene` lives at this same `src/Game/<id>.json`
 path, matching `Diner.json`/`MainStreet.json`/`AStreet.json` today.
 -}
-sceneUrl : RoomId -> String
+sceneUrl : SceneId -> String
 sceneUrl roomId =
     "./src/Game/" ++ roomId ++ ".json"
 
@@ -495,8 +494,8 @@ init () =
     , Cmd.batch
         (getWindowWidth
             :: Task.perform GotRandomSeed Time.now
-            :: Assets.fetchJson (sceneUrl startingRoomId) Scene.codec (SceneReceived startingRoomId)
-            :: Assets.fetchJson (spriteSheetUrl startingRoomId) SpriteSheet.codec (SpriteSheetReceived startingRoomId)
+            :: Assets.fetchJson (sceneUrl startingSceneId) Scene.codec (SceneReceived startingSceneId)
+            :: Assets.fetchJson (spriteSheetUrl startingSceneId) SpriteSheet.codec (SpriteSheetReceived startingSceneId)
             :: List.indexedMap
                 (\index url -> Assets.fetchText url (ZakSourceReceived index))
                 Boot.sourceUrls
@@ -539,7 +538,7 @@ initPlaying windowWidth dinerScene dinerSpriteSheet =
     in
     { armedUseWith = Nothing
     , verbLine = ""
-    , rooms = World.rooms (Scene.toRoom dinerScene)
+    , rooms = World.rooms dinerScene
     , actors = Dict.empty
 
     -- , signals = Set.empty
@@ -573,7 +572,7 @@ type Msg
     = AnimationFrame Posix
     | MouseClicked Event
     | MouseMoved Event
-    | SceneReceived RoomId (Result Http.Error Scene)
+    | SceneReceived SceneId (Result Http.Error Scene)
     | CostumeAnimationsReceived String (Result Http.Error (List Animation))
     | SpriteSheetReceived String (Result Http.Error SpriteSheet)
     | GLTextureReceived String (Result GLTexture.Error GLTexture.Texture)
@@ -750,7 +749,7 @@ playingUpdate msg model =
                     Zipper.current model.rooms
 
                 actors =
-                    Engine.actorsInRoom (Just room.id) model.actors
+                    Engine.actorsInRoom (Just room.name) model.actors
 
                 newModel =
                     List.foldl
@@ -779,7 +778,7 @@ playingUpdate msg model =
                 -- be fetched upfront like `initPlaying` still does for
                 -- the starting room.
                 ( modelWithAssetsRequested, assetsCmd ) =
-                    requestSceneAssets (Zipper.current newModel.rooms).id newModel
+                    requestSceneAssets (Zipper.current newModel.rooms).name newModel
             in
             ( { modelWithAssetsRequested | lastFrameTime = time }
             , assetsCmd
@@ -791,7 +790,7 @@ playingUpdate msg model =
                     Zipper.current model.rooms
 
                 roomPoint =
-                    toRoomPoint event.offsetPos (sceneScalingFor (loadedSceneAssets room.id model)) model.viewport
+                    toRoomPoint event.offsetPos (sceneScalingFor (loadedSceneAssets room.name model)) model.viewport
 
                 foundActors =
                     -- Rough check with HUD geometry first
@@ -799,7 +798,7 @@ playingUpdate msg model =
                         Engine.inventory model.actors
 
                     else
-                        Engine.actorsInRoom (Just room.id) model.actors
+                        Engine.actorsInRoom (Just room.name) model.actors
             in
             case Actor.findAt roomPoint foundActors of
                 target :: _ ->
@@ -843,7 +842,7 @@ playingUpdate msg model =
                     Zipper.current model.rooms
 
                 roomPoint =
-                    toRoomPoint event.offsetPos (sceneScalingFor (loadedSceneAssets room.id model)) model.viewport
+                    toRoomPoint event.offsetPos (sceneScalingFor (loadedSceneAssets room.name model)) model.viewport
 
                 ( inInventory, foundActors ) =
                     -- Rough check with HUD geometry first
@@ -851,7 +850,7 @@ playingUpdate msg model =
                         ( True, Engine.inventory model.actors )
 
                     else
-                        ( False, Engine.actorsInRoom (Just room.id) model.actors )
+                        ( False, Engine.actorsInRoom (Just room.name) model.actors )
             in
             -- Don't start another script if we still consuming
             --    changes from previous run
@@ -1142,7 +1141,7 @@ applyChangesHelp dt changes model =
                                                 canvasWidthFor model.windowWidth scaling
 
                                             newViewport =
-                                                Viewport.init width height room.width room.height
+                                                Viewport.init width height room.size.x room.size.y
                                                     |> Viewport.setFollowMode actorId
 
                                             newActors =
@@ -1367,7 +1366,7 @@ sceneView model =
         -- the last ones that were, have been removed), so this is a
         -- brief loading-window gap, not a real fallback path.
         maybeSceneAssets =
-            loadedSceneAssets room.id model
+            loadedSceneAssets room.name model
 
         -- The camera window itself: `scaling` is the current room's own
         -- authored pixels-per-unit (`sceneScalingFor`), `height` its own
@@ -1437,7 +1436,7 @@ sceneView model =
                         -- all three carry.
                         entities =
                             (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture assets.spriteSheet assets.scene
-                                ++ List.concatMap (costumeEntity projectionMatrix cameraOffset model) (Engine.actorsInRoom (Just room.id) model.actors)
+                                ++ List.concatMap (costumeEntity projectionMatrix cameraOffset model) (Engine.actorsInRoom (Just room.name) model.actors)
                                 ++ Fx.entitiesWithZOrder projectionMatrix width height model.fx
                             )
                                 |> List.sortBy Tuple.first
@@ -1517,7 +1516,7 @@ renderBalloons model =
             Zipper.current model.rooms
 
         scaling =
-            sceneScalingFor (loadedSceneAssets room.id model)
+            sceneScalingFor (loadedSceneAssets room.name model)
 
         translation =
             Viewport.translation model.viewport
@@ -1553,12 +1552,12 @@ renderHotspots model =
                 Zipper.current model.rooms
 
             scaling =
-                sceneScalingFor (loadedSceneAssets room.id model)
+                sceneScalingFor (loadedSceneAssets room.name model)
 
             translation =
                 Viewport.translation model.viewport
         in
-        Engine.actorsInRoom (Just room.id) model.actors
+        Engine.actorsInRoom (Just room.name) model.actors
             |> List.filter (\actor -> actor.hotspot /= Geometry.rectZero)
             |> List.map (renderHotspot scaling translation)
 

@@ -56,8 +56,8 @@ testSources =
     ]
 
 
-{-| A fresh world plus a `Zipper Room` containing just a bare "Diner" room
-(no matching Elm-side Zak behavior test needs the room's own other fields).
+{-| A fresh world plus a `Zipper Scene` containing just a bare "Diner" scene
+(no matching Elm-side Zak behavior test needs the scene's own other fields).
 -}
 freshWorld actors =
     let

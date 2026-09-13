@@ -3,11 +3,11 @@ module Engine.Boot exposing (attachBehaviors, sourceUrls)
 {-| Runs every real `.zak` source named in `sourceUrls`, fetched over HTTP
 and handed in by the caller (see `Main.elm`'s `LoadingModel.zakSources`/
 `Engine.Assets.fetchText`) once, at boot, into one shared world, then
-attaches whatever it defined to the matching Elm `Actor`/`Room` values --
+attaches whatever it defined to the matching Elm `Actor`/`Scene` values --
 the last missing piece of "the Zak path": `Actor.zakDispatch`/
 `Engine.Actor`'s natives, and `Scene.runEnter`/`runExit`, have all been
 live and tested, but nothing ever actually populated a real actor's or
-room's `zakBehavior` in the running game until this module.
+scene's `zakBehavior` in the running game until this module.
 
 Used to keep a hand-maintained *compiled-in* copy of `Boot.zak`/
 `Diner.zak`'s own content here instead of fetching the real files --
@@ -32,9 +32,9 @@ purity boundary instead of blurring it.
 
 import Engine.Actor as Actor
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, Room, RoomId)
+import Engine exposing (Actor, ActorId, SceneId)
 import Engine.Load as Load
-import Engine.Scene as Scene
+import Engine.Scene as Scene exposing (Scene)
 import List.Zipper as Zipper exposing (Zipper)
 import Set exposing (Set)
 import Zak.Interpreter as Interpreter
@@ -59,7 +59,7 @@ sourceUrls =
 {-| Runs every given source, in order, into the given world (`env`/`state`,
 as returned by `Zak.Interpreter.initialWorld` and threaded through every
 `runIncremental` call since), then attaches whatever got defined to the
-matching Elm `Actor` (by id) or `Room` (by id) via
+matching Elm `Actor` (by id) or `Scene` (by id) via
 `Actor.setZakBehavior`/`Scene.setZakBehavior`. `sources` is expected to be
 the real file contents named by `sourceUrls`, already fetched, in that
 same order -- this function itself does no fetching and knows nothing
@@ -87,7 +87,7 @@ actor/room with no matching Zak definition, is left exactly as it was --
 same "structural presence, no hard error" precedent
 `Engine.Load.toWorldChange` already follows for effects.
 -}
-attachBehaviors : List String -> Env -> State -> Dict ActorId Actor -> Zipper Room -> Result Interpreter.Error ( Dict ActorId Actor, Zipper Room, State )
+attachBehaviors : List String -> Env -> State -> Dict ActorId Actor -> Zipper Scene -> Result Interpreter.Error ( Dict ActorId Actor, Zipper Scene, State )
 attachBehaviors sources env state actors rooms =
     runAll env state sources
         |> Result.map (\finalState -> attachAll env finalState actors rooms)
@@ -104,7 +104,7 @@ runAll env state remaining =
                 |> Result.andThen (\( _, state1 ) -> runAll env state1 rest)
 
 
-attachAll : Env -> State -> Dict ActorId Actor -> Zipper Room -> ( Dict ActorId Actor, Zipper Room, State )
+attachAll : Env -> State -> Dict ActorId Actor -> Zipper Scene -> ( Dict ActorId Actor, Zipper Scene, State )
 attachAll env state actors rooms =
     case env of
         Env frameId _ ->
@@ -167,11 +167,11 @@ collectNested state visited value =
             []
 
 
-updateRoomById : RoomId -> (Room -> Room) -> Zipper Room -> Zipper Room
+updateRoomById : SceneId -> (Scene -> Scene) -> Zipper Scene -> Zipper Scene
 updateRoomById id fn rooms =
     Zipper.map
         (\room ->
-            if room.id == id then
+            if room.name == id then
                 fn room
 
             else

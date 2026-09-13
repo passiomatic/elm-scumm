@@ -2,21 +2,33 @@ module Engine.Actor exposing
     ( absHotspot
     , absPivot
     , absUsePosition
+    , animationName
+    , blinkDurationMs
+    , blinkLayerName
+    , blinkPeriodMs
+    , bodyLayerName
+    , costumeName
+    , costumeZOrder
+    , defaultAnimationFps
     , findAt
     , get
     , getSafe
     , getTalking
     , getWalking
+    , headLayerName
     , heroId
+    , isBlinking
     , isCloseTo
     , isTalking
     , isWalking
     , defaultVerb
+    , layerFrame
     , make
     , natives
     , objectActor
     , objectActors
     , placeIntoRoom
+    , poseSuffix
     , removeFromRoom
     , renderBalloon
     , runScript
@@ -63,14 +75,17 @@ import AltMath.Vector2.Extra as Vector2
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, Motor(..), RoomId, VerbId, WorldChange(..), inventoryId)
+import Engine.Animation exposing (Animation)
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Load as Load
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
+import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A
 import List.Zipper as Zipper exposing (Zipper)
 import Sprite exposing (Sprite(..))
+import Time exposing (Posix)
 import Verb
 import Zak.Interpreter as Interpreter
 import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
@@ -599,6 +614,242 @@ renderBalloon sceneScaling actor translation =
 
         Nothing ->
             H.text ""
+
+
+
+-- COSTUME
+
+
+{-| An actor's own costume name, read straight off its Zak identity --
+`actor.zakBehavior`'s `default_costume` field (`Delores`/`Coroner`'s own
+real `define_actor(..., { default_costume = "..." })` in `Boot.zak`) --
+rather than any hardcoded per-actor name. `Nothing` for any actor with no
+`zakBehavior` at all, or none whose table defines this field (every
+scene-object actor, `dinerDoor`, ...) -- same as "no costume" today. A
+second actor needing a costume needs no new Elm code at all, just its own
+real `default_costume` field plus a real costume JSON asset -- see
+`Main.elm`'s `costumeEntity`/`tryStartPlaying`, which both consume this
+generically.
+-}
+costumeName : State -> Actor -> Maybe String
+costumeName zakState actor =
+    actor.zakBehavior
+        |> Maybe.andThen (\value -> Load.readField zakState value "default_costume")
+        |> Maybe.andThen
+            (\value ->
+                case value of
+                    VString name ->
+                        Just name
+
+                    _ ->
+                        Nothing
+            )
+
+
+{-| Maps `Actor.direction` (`Engine.Direction`, `Front/Right/Back/Left`
+-- the same vocabulary `Engine.Scene.ObjectEntry.useDirection` already
+used, and the only `Direction` type left in this codebase now that
+`Actor.direction` itself was migrated onto it) onto DeloresDev's own
+real animation-name suffix and whether it needs mirroring. `Front`
+(moving toward camera)/`Back` (away) line up directly; `Right` is
+`"right"`. **`Left` has no real art at all** -- checked directly against
+every one of the 98 real entries in `Animation/DeloresAnimation.json`:
+exactly three directional suffixes exist per verb (`_front`/`_back`/
+`_right`), never `_left` -- so `Left` reuses the real `_right` frame
+with `flip = True` (`Scene.frameEntity`'s own `flip` parameter mirrors
+it in place).
+-}
+poseSuffix : Direction -> ( String, Bool )
+poseSuffix direction =
+    case direction of
+        Front ->
+            ( "front", False )
+
+        Back ->
+            ( "back", False )
+
+        Right ->
+            ( "right", False )
+
+        Left ->
+            ( "right", True )
+
+
+{-| Any costumed actor's current animation name -- a real function of its
+own live `Actor` state (`.direction`/`isWalking`), not a hardcoded
+constant, and not specific to any one actor -- still not a name any
+script/native can request (`playAnimation`-equivalent, separate later
+work).
+-}
+animationName : Actor -> String
+animationName actor =
+    let
+        ( suffix, _ ) =
+            poseSuffix actor.direction
+
+        prefix =
+            if isWalking actor then
+                "walk"
+
+            else
+                "stand"
+    in
+    prefix ++ "_" ++ suffix
+
+
+{-| The torso/limbs rig layer, always drawn when it resolves, for any
+costumed actor -- shared rig-layer-naming convention across this asset
+pipeline, checked against both `DeloresAnimation.json` and
+`CoronerAnimation.json`, not something specific to Delores's own body.
+Not coded anywhere in the Dinky/JSON data itself -- a real, load-bearing
+engine-side convention, so it's hardcoded here rather than left implicit.
+**Does not include the head at all** -- discovered live, not assumed:
+`body`'s own trimmed content only occupies roughly the lower half of the
+shared per-animation canvas (checked directly against real screen
+coordinates while debugging `blink`'s own positioning below), leaving the
+upper half -- where a head belongs -- genuinely empty unless
+`headLayerName` is composited alongside it. `head1`-`head6`'s other 5
+lip-sync visemes, `eyes_left`/`eyes_right`, hats are still out of scope
+(see this codebase's own plan history).
+-}
+bodyLayerName : String
+bodyLayerName =
+    "body"
+
+
+{-| The base head layer -- every real Delores animation checked
+(`stand_front`/`stand_back`/`stand_right`/`walk_front`) has exactly one
+`head1` entry, always present, always 1 frame for `stand_*` (multi-frame
+matching `body`'s own frame count for `walk_*`); the Coroner's own real
+`CoronerAnimation.json` follows the identical `head1`-`head6` convention.
+This is the *neutral* head pose (closed/resting mouth) -- `head2`-`head6`
+are the other 5 lip-sync viseme mouth-shapes, swapped in during dialogue
+in the real engine; still out of scope here (no talk-driven anything
+yet). Composited directly on top of `body` (`costumeZOrder + 1`) --
+discovered live that `body` alone leaves this whole region empty (see
+`bodyLayerName`'s own doc), so this is a required companion to `body`,
+not an optional extra.
+-}
+headLayerName : String
+headLayerName =
+    "head1"
+
+
+{-| The one additional layer composited on top of `headLayerName` --
+DeloresDev's own idle "blink" behavior (`watchBlink` in the real engine: a
+scripted layer-visibility toggle, not baked into any animation's frame
+data). **Not universal** -- checked directly against
+`Animation/DeloresAnimation.json`: present for `stand_front`/`stand_right`,
+absent for `stand_back` (no eyes visible from behind) and every `walk_*`
+(never authored for walking) -- `layerFrame` naturally resolves to
+`Nothing` wherever it doesn't exist, same as any other missing layer.
+-}
+blinkLayerName : String
+blinkLayerName =
+    "blink"
+
+
+{-| How often a blink starts, and how long the closed-eyes frame stays
+up -- picked, not measured: no real timing data exists for this (it's a
+runtime script behavior in the original engine, not animation data).
+Both are plain milliseconds so `isBlinking` can stay a pure function of
+the wall clock, matching `layerFrame`'s own frame-cycling style -- no
+stored timer, no `Msg`, no subscription.
+-}
+blinkPeriodMs : Int
+blinkPeriodMs =
+    4000
+
+
+blinkDurationMs : Int
+blinkDurationMs =
+    120
+
+
+{-| Whether the wall clock currently falls inside a blink's brief
+"eyes closed" window -- a pure, stateless read of the current time, not a
+stored per-actor timer. Deliberately not randomized and not gated on
+`isTalking` -- both real refinements, both separate, later work.
+-}
+isBlinking : Posix -> Bool
+isBlinking time =
+    modBy blinkPeriodMs (Time.posixToMillis time) < blinkDurationMs
+
+
+{-| Playback rate when neither the layer nor the animation itself sets
+`fps` -- same fallback, and same value, `Tools/AnimationStudio.elm`'s own
+`defaultFps` already uses for the identical gap.
+-}
+defaultAnimationFps : Float
+defaultAnimationFps =
+    8
+
+
+{-| Any costumed actor's own numeric WebGL sort key -- a fixed constant
+sitting between every real object's `objectZOrder` range (`1000 - zOrder`,
+always positive for real data) and the foreground layers' `layerZOrder`
+range (`10000 - zOrder`, only reached by `zOrder < 0`) -- see
+`Engine.Scene.entitiesWithZOrder`'s own doc for that scheme. This keeps
+a costumed actor drawing in front of every background layer/object but
+behind `near_foreground`/`mid_foreground`, the same "actors sit between
+background and foreground" rule this engine already enforced via two
+separate DOM-stacked WebGL canvases, now expressed as one shared sort
+key instead. Its `head1`/`blink` layers use `costumeZOrder + 1`/`+ 2`
+respectively -- same "actor slot," just guaranteed to paint in that
+order on top of `body` (`head1` on `body`, `blink` on `head1`).
+
+**Known, deliberately deferred limitation**: every costumed actor shares
+this one fixed sort key today -- two of them overlapping on screen would
+draw in an arbitrary (list-order) relative sequence rather than a real
+Y-sorted one. Not fixed here: a real actor-vs-actor Y-sort is a separate
+concern from making costume rendering data-driven, and the Coroner's own
+placement (`World.elm`) is deliberately positioned clear of Delores so
+this doesn't bite in practice yet.
+-}
+costumeZOrder : Int
+costumeZOrder =
+    5000
+
+
+{-| A named layer's current frame within a named animation -- picks the
+frame the wall clock currently lands on (same
+`Time.posixToMillis time // frameDuration` modulo scheme `Sprite.elm`'s
+own `render` already uses for every other actor), and resolves it
+against the loaded sheet. `Nothing` if the animation/layer don't exist,
+the layer has no frames, or the resolved frame name isn't in `sheet` --
+any of which just means nothing composites for that layer this frame,
+not a crash. Shared by `Main.elm`'s `costumeEntity` for both `bodyLayerName`
+(always) and `blinkLayerName` (conditionally) -- the same resolution
+logic, just a different layer name.
+-}
+layerFrame : Posix -> SpriteSheet -> String -> String -> List Animation -> Maybe SpriteSheet.FrameGeometry
+layerFrame time sheet animationName_ layerName animations =
+    animations
+        |> List.filter (\animation -> animation.name == animationName_)
+        |> List.head
+        |> Maybe.andThen (\animation -> animation.layers |> List.filter (\layer -> layer.name == layerName) |> List.head)
+        |> Maybe.andThen
+            (\layer ->
+                case layer.frames of
+                    [] ->
+                        Nothing
+
+                    frames ->
+                        let
+                            fps =
+                                layer.fps
+                                    |> Maybe.map toFloat
+                                    |> Maybe.withDefault defaultAnimationFps
+
+                            frameDuration =
+                                round (1000 / fps)
+
+                            index =
+                                modBy (List.length frames) (Time.posixToMillis time // frameDuration)
+                        in
+                        frames |> List.drop index |> List.head
+            )
+        |> Maybe.andThen (\frameName -> SpriteSheet.frame frameName sheet)
 
 
 

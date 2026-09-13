@@ -38,7 +38,7 @@ import WebGL
 import WebGL.Texture as GLTexture
 import World
 import Zak.Interpreter as Interpreter
-import Zak.Runtime exposing (Env, State)
+import Zak.Runtime exposing (Env, State, Value(..))
 
 
 {-| Fallback logical room height (room-space px), used only for a room
@@ -482,207 +482,6 @@ costumeUrl name =
     "./Animation/" ++ name ++ ".json"
 
 
-{-| The only costume fetched today -- matches Delores's own
-`default_costume` field. Not yet read dynamically off her `zakBehavior`
-(same deliberate simplification `startingRoomId` already is for rooms);
-worth generalizing once a second actor needs a costume too.
--}
-deloresCostumeName : String
-deloresCostumeName =
-    "DeloresAnimation"
-
-
-{-| Maps `Actor.direction` (`Engine.Direction`, `Front/Right/Back/Left`
--- the same vocabulary `Engine.Scene.ObjectEntry.useDirection` already
-used, and the only `Direction` type left in this codebase now that
-`Actor.direction` itself was migrated onto it) onto DeloresDev's own
-real animation-name suffix and whether it needs mirroring. `Front`
-(moving toward camera)/`Back` (away) line up directly; `Right` is
-`"right"`. **`Left` has no real art at all** -- checked directly against
-every one of the 98 real entries in `Animation/DeloresAnimation.json`:
-exactly three directional suffixes exist per verb (`_front`/`_back`/
-`_right`), never `_left` -- so `Left` reuses the real `_right` frame
-with `flip = True` (`Scene.frameEntity`'s own `flip` parameter mirrors
-it in place).
--}
-poseSuffix : Direction -> ( String, Bool )
-poseSuffix direction =
-    case direction of
-        Front ->
-            ( "front", False )
-
-        Back ->
-            ( "back", False )
-
-        Right ->
-            ( "right", False )
-
-        Left ->
-            ( "right", True )
-
-
-{-| Delores's current animation name -- a real function of her own live
-`Actor` state now (`.direction`/`Actor.isWalking`), not a hardcoded
-constant -- still not a name any script/native can request
-(`playAnimation`-equivalent, separate later work).
--}
-deloresAnimationName : Actor -> String
-deloresAnimationName actor =
-    let
-        ( suffix, _ ) =
-            poseSuffix actor.direction
-
-        prefix =
-            if Actor.isWalking actor then
-                "walk"
-
-            else
-                "stand"
-    in
-    prefix ++ "_" ++ suffix
-
-
-{-| The torso/limbs rig layer, always drawn when it resolves. **Does
-not include the head at all** -- discovered live, not assumed: `body`'s
-own trimmed content only occupies roughly the lower half of the shared
-per-animation canvas (checked directly against real screen coordinates
-while debugging `blink`'s own positioning below), leaving the upper
-half -- where a head belongs -- genuinely empty unless `deloresHeadLayerName`
-is composited alongside it. `head1`-`head6`'s other 5 lip-sync visemes,
-`eyes_left`/`eyes_right`, hats are still out of scope (see this
-codebase's own plan history).
--}
-deloresBodyLayerName : String
-deloresBodyLayerName =
-    "body"
-
-
-{-| The base head layer -- every real animation checked
-(`stand_front`/`stand_back`/`stand_right`/`walk_front`) has exactly one
-`head1` entry, always present, always 1 frame for `stand_*` (multi-frame
-matching `body`'s own frame count for `walk_*`). This is the *neutral*
-head pose (closed/resting mouth) -- `head2`-`head6` are the other 5
-lip-sync viseme mouth-shapes, swapped in during dialogue in the real
-engine; still out of scope here (no talk-driven anything yet). Composited
-directly on top of `body` (`deloresZOrder + 1`) -- discovered live that
-`body` alone leaves this whole region empty (see `deloresBodyLayerName`'s
-own doc), so this is a required companion to `body`, not an optional
-extra.
--}
-deloresHeadLayerName : String
-deloresHeadLayerName =
-    "head1"
-
-
-{-| The one additional layer composited on top of `deloresHeadLayerName`
--- DeloresDev's own idle "blink" behavior (`watchBlink` in the real
-engine: a scripted layer-visibility toggle, not baked into any
-animation's frame data). **Not universal** -- checked directly against
-`Animation/DeloresAnimation.json`: present for `stand_front`/`stand_right`,
-absent for `stand_back` (no eyes visible from behind) and every `walk_*`
-(never authored for walking) -- `deloresLayerFrame` naturally resolves to
-`Nothing` wherever it doesn't exist, same as any other missing layer.
--}
-deloresBlinkLayerName : String
-deloresBlinkLayerName =
-    "blink"
-
-
-{-| How often a blink starts, and how long the closed-eyes frame stays
-up -- picked, not measured: no real timing data exists for this (it's a
-runtime script behavior in the original engine, not animation data).
-Both are plain milliseconds so `isBlinking` can stay a pure function of
-the wall clock, matching `deloresLayerFrame`'s own frame-cycling style --
-no stored timer, no `Msg`, no subscription.
--}
-blinkPeriodMs : Int
-blinkPeriodMs =
-    4000
-
-
-blinkDurationMs : Int
-blinkDurationMs =
-    120
-
-
-{-| Whether the wall clock currently falls inside a blink's brief
-"eyes closed" window -- a pure, stateless read of `model.lastFrameTime`,
-not a stored per-actor timer. Deliberately not randomized and not gated
-on `Actor.isTalking` -- both real refinements, both separate, later work.
--}
-isBlinking : Posix -> Bool
-isBlinking time =
-    modBy blinkPeriodMs (Time.posixToMillis time) < blinkDurationMs
-
-
-{-| Playback rate when neither the layer nor the animation itself sets
-`fps` -- same fallback, and same value, `Tools/AnimationStudio.elm`'s own
-`defaultFps` already uses for the identical gap.
--}
-defaultAnimationFps : Float
-defaultAnimationFps =
-    8
-
-
-{-| Delores's own numeric WebGL sort key -- a fixed constant sitting
-between every real object's `objectZOrder` range (`1000 - zOrder`, always
-positive for real data) and the foreground layers' `layerZOrder` range
-(`10000 - zOrder`, only reached by `zOrder < 0`) -- see
-`Engine.Scene.entitiesWithZOrder`'s own doc for that scheme. This keeps
-Delores drawing in front of every background layer/object but behind
-`near_foreground`/`mid_foreground`, the same "actors sit between
-background and foreground" rule this engine already enforced via two
-separate DOM-stacked WebGL canvases, now expressed as one shared sort
-key instead. Her `head1`/`blink` layers use `deloresZOrder + 1`/`+ 2`
-respectively -- same "actor slot," just guaranteed to paint in that
-order on top of `body` (`head1` on `body`, `blink` on `head1`).
--}
-deloresZOrder : Int
-deloresZOrder =
-    5000
-
-
-{-| A named layer's current frame within a named animation -- picks the
-frame the wall clock currently lands on (same
-`Time.posixToMillis time // frameDuration` modulo scheme `Sprite.elm`'s
-own `render` already uses for every other actor), and resolves it
-against the loaded sheet. `Nothing` if the animation/layer don't exist,
-the layer has no frames, or the resolved frame name isn't in `sheet` --
-any of which just means nothing composites for that layer this frame,
-not a crash. Shared by `deloresEntity` for both `deloresBodyLayerName`
-(always) and `deloresBlinkLayerName` (conditionally) -- the same
-resolution logic, just a different layer name.
--}
-deloresLayerFrame : Posix -> SpriteSheet -> String -> String -> List Animation -> Maybe SpriteSheet.FrameGeometry
-deloresLayerFrame time sheet animationName layerName animations =
-    animations
-        |> List.filter (\animation -> animation.name == animationName)
-        |> List.head
-        |> Maybe.andThen (\animation -> animation.layers |> List.filter (\layer -> layer.name == layerName) |> List.head)
-        |> Maybe.andThen
-            (\layer ->
-                case layer.frames of
-                    [] ->
-                        Nothing
-
-                    frames ->
-                        let
-                            fps =
-                                layer.fps
-                                    |> Maybe.map toFloat
-                                    |> Maybe.withDefault defaultAnimationFps
-
-                            frameDuration =
-                                round (1000 / fps)
-
-                            index =
-                                modBy (List.length frames) (Time.posixToMillis time // frameDuration)
-                        in
-                        frames |> List.drop index |> List.head
-            )
-        |> Maybe.andThen (\frameName -> SpriteSheet.frame frameName sheet)
-
-
 init : () -> ( Model, Cmd Msg )
 init () =
     ( Loading
@@ -876,15 +675,34 @@ tryStartPlaying loading =
                             -- fallback replies, same as before this module existed.
                             modelWithActors
 
-                -- Delores's real costume, fetched once here (not gating
-                -- `Playing` on it finishing, same treatment scene textures
-                -- already get) -- there's no per-frame "which costume is
+                -- Every distinct real costume any actor actually references
+                -- (`Actor.costumeName`, off each one's own now-attached
+                -- `zakBehavior`), fetched once here -- not gating `Playing`
+                -- on any of them finishing, same treatment scene textures
+                -- already get. Generalizes what used to be a single
+                -- hardcoded fetch of Delores's own costume alone: a second
+                -- actor with its own `default_costume` (the Coroner) gets
+                -- its costume fetched the same way, automatically, with no
+                -- new code here. There's no per-frame "which costume is
                 -- current" re-check the way rooms have, so this is the
-                -- only place this fetch ever gets triggered.
-                ( modelWithCostumeRequested, costumeCmd ) =
-                    ( { newModel | costumeAnimations = Dict.singleton deloresCostumeName Assets.Loading }
-                    , Assets.fetchJson (costumeUrl deloresCostumeName) Animation.codec (CostumeAnimationsReceived deloresCostumeName)
-                    )
+                -- only place any of these fetches ever get triggered.
+                costumeNames =
+                    Dict.values newModel.actors
+                        |> List.filterMap (Actor.costumeName newModel.zakState)
+                        |> List.unique
+
+                modelWithCostumeRequested =
+                    { newModel
+                        | costumeAnimations =
+                            costumeNames
+                                |> List.map (\name -> ( name, Assets.Loading ))
+                                |> Dict.fromList
+                    }
+
+                costumeCmd =
+                    costumeNames
+                        |> List.map (\name -> Assets.fetchJson (costumeUrl name) Animation.codec (CostumeAnimationsReceived name))
+                        |> Cmd.batch
             in
             -- Ready to play
             ( Playing modelWithCostumeRequested, costumeCmd )
@@ -1489,52 +1307,58 @@ mouseOptions =
     }
 
 
-{-| Delores's own entities for this frame (`body` + `head1`, plus
+{-| An actor's own costume entities for this frame (`body` + `head1`, plus
 conditionally `blink` -- 0, 2, or 3 total), if everything needed to draw
-her has actually loaded: her `CostumeAssets` (Step 1's own loading
-cascade) and her live
-`Actor` (for `position`/`direction`/`isWalking`). `[]` when either hasn't
-resolved -- e.g. her costume hasn't finished loading yet, or
-(structurally impossible today, but not assumed away) she has no live
-`Actor` at all -- just means she isn't added to this frame's entity list,
-not a crash. Not gated on which room she's actually in: the caller
-(`sceneView`) only calls this for a room that already has
-`Just SceneAssets`, and Delores is the only actor ever placed in such a
-room today (see this codebase's own plan history).
+it has actually loaded: its own `CostumeAssets` (resolved generically via
+`Actor.costumeName`/`loadedCostumeAssets`, not a hardcoded name) and its
+live `Actor` (for `position`/`direction`/`isWalking`, already in hand --
+the caller iterates real `Actor`s directly now, not a hardcoded lookup).
+`[]` whenever any of that doesn't resolve -- no costume field on this
+actor's `zakBehavior` at all, or its costume assets haven't finished
+loading yet -- just means it isn't added to this frame's entity list, not
+a crash. Called once per actor in the current room (`sceneView`), so any
+actor with a real `default_costume` gets full costume rendering "for
+free" -- this used to be Delores-specific (`deloresEntity`, hardcoded to
+`Actor.heroId`/`deloresCostumeName`); now it's the generic mechanism both
+she and the Coroner (`World.elm`) render through identically. The
+costume-rendering conventions themselves (`Actor.bodyLayerName`/
+`Actor.animationName`/etc.) live in `Engine.Actor`, not here -- they're
+engine-side knowledge no Dinky/JSON data encodes, not `Main.elm`-specific
+rendering glue.
 -}
-deloresEntity : Mat4 -> Vec2 -> PlayingModel -> List ( Int, WebGL.Entity )
-deloresEntity projectionMatrix camera model =
-    case ( loadedCostumeAssets deloresCostumeName model, Actor.get Actor.heroId model.actors ) of
-        ( Just costumeAssets, Just actor ) ->
+costumeEntity : Mat4 -> Vec2 -> PlayingModel -> Actor -> List ( Int, WebGL.Entity )
+costumeEntity projectionMatrix camera model actor =
+    case Actor.costumeName model.zakState actor |> Maybe.andThen (\name -> loadedCostumeAssets name model) of
+        Just costumeAssets ->
             let
                 ( _, flip ) =
-                    poseSuffix actor.direction
+                    Actor.poseSuffix actor.direction
 
                 animationName =
-                    deloresAnimationName actor
+                    Actor.animationName actor
 
                 buildEntity zOrder geometry =
                     ( zOrder, Scene.frameEntity projectionMatrix camera costumeAssets.texture actor.position flip geometry )
 
                 body =
-                    deloresLayerFrame model.lastFrameTime costumeAssets.spriteSheet animationName deloresBodyLayerName costumeAssets.animations
-                        |> Maybe.map (buildEntity deloresZOrder)
+                    Actor.layerFrame model.lastFrameTime costumeAssets.spriteSheet animationName Actor.bodyLayerName costumeAssets.animations
+                        |> Maybe.map (buildEntity Actor.costumeZOrder)
 
                 head =
-                    deloresLayerFrame model.lastFrameTime costumeAssets.spriteSheet animationName deloresHeadLayerName costumeAssets.animations
-                        |> Maybe.map (buildEntity (deloresZOrder + 1))
+                    Actor.layerFrame model.lastFrameTime costumeAssets.spriteSheet animationName Actor.headLayerName costumeAssets.animations
+                        |> Maybe.map (buildEntity (Actor.costumeZOrder + 1))
 
                 blink =
-                    if isBlinking model.lastFrameTime && not (Actor.isWalking actor) then
-                        deloresLayerFrame model.lastFrameTime costumeAssets.spriteSheet animationName deloresBlinkLayerName costumeAssets.animations
-                            |> Maybe.map (buildEntity (deloresZOrder + 2))
+                    if Actor.isBlinking model.lastFrameTime && not (Actor.isWalking actor) then
+                        Actor.layerFrame model.lastFrameTime costumeAssets.spriteSheet animationName Actor.blinkLayerName costumeAssets.animations
+                            |> Maybe.map (buildEntity (Actor.costumeZOrder + 2))
 
                     else
                         Nothing
             in
             List.filterMap identity [ body, head, blink ]
 
-        _ ->
+        Nothing ->
             []
 
 
@@ -1615,15 +1439,16 @@ sceneView model =
                             projection width height
 
                         -- One combined, fully z-sorted list -- the
-                        -- scene's own entities, Delores's own entities
-                        -- (`body` + `head1`, plus, conditionally, `blink`
-                        -- -- see `deloresEntity`'s own doc), and `Fx`'s
-                        -- own full-screen overlay entities (always drawn
-                        -- last, see `Fx.fxZOrder`), sorted together by
-                        -- the shared numeric sort key all three carry.
+                        -- scene's own entities, every costumed actor's own
+                        -- entities in this room (`body` + `head1`, plus,
+                        -- conditionally, `blink` -- see `costumeEntity`'s
+                        -- own doc), and `Fx`'s own full-screen overlay
+                        -- entities (always drawn last, see `Fx.fxZOrder`),
+                        -- sorted together by the shared numeric sort key
+                        -- all three carry.
                         entities =
                             (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture assets.spriteSheet assets.scene
-                                ++ deloresEntity projectionMatrix cameraOffset model
+                                ++ List.concatMap (costumeEntity projectionMatrix cameraOffset model) (Engine.actorsInRoom (Just room.id) model.actors)
                                 ++ Fx.entitiesWithZOrder projectionMatrix width height model.fx
                             )
                                 |> List.sortBy Tuple.first

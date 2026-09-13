@@ -41,7 +41,7 @@ coroner : Actor
 coroner =
     Actor.make "Coroner" "Coroner"
         |> Actor.setRoom "Diner"
-        |> Actor.setPosition (vec2 400 140)
+        |> Actor.setPosition (vec2 330 140)
 
 
 {-| A minimal, invisible anchor actor whose only job is to be a valid

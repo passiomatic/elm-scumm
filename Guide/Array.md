@@ -60,7 +60,7 @@ Array.push(4, a)   -- a is now [1, 2, 3, 4]
 
 ## Array.append(other, array)
 
-Appends every element of `other` to the end of `array`, in order, mutating `array`. `other` itself is left untouched. Note the order: the array being mutated is last, matching `Array.push`/`Array.set` — not first, the way `String.append(a, b)` might suggest.
+Appends every element of `other` to the end of `array`, in order, mutating `array`. `other` itself is left untouched. Note the order: the array being mutated is last, matching `Array.push`/`Array.set`.
 
 ```
 let a = [1, 2]

@@ -63,6 +63,41 @@ let Delores = define_actor("Delores", {
     default_costume = "DeloresAnimation"
 })
 
+# The second real actor, matching the real game's own `.dinky` source
+# directly (`DEFINE_ACTOR("coroner", { name = TEXT(11034,"Coroner"),
+# talk_color = 0xdbd64a, jibber_sid = SOUNDID(jibber_coroner),
+# default_costume = "CoronerAnimation", default_verb = "verb_talkto",
+# article = TEXT(12353,"the"), no_yack_face = YES, bad_story = [...],
+# function init() {...}, VERB(talkto) {...}, function endYack() {...},
+# function triggerSound(sound) {...} })`, `Scripts/Defines/
+# DefineActors.dinky:147-169`). Same porting rule Delores's own entry
+# above already follows: `name`/`talk_color`/`default_costume` transfer
+# (the real `0xdbd64a` RGB int reshaped into `"#rrggbbaa"`); `default_verb`
+# transfers too (renamed `"verb_talkto"` -> `"verb_talk_to"`, this
+# project's own underscored convention) since `Engine.Actor.defaultVerb`
+# already resolves an arbitrary `default_verb` string generically -- it
+# just falls through to `elmDispatch`'s generic "Nothing happens." reply
+# for now, same as any actor with no matching verb handler defined, not a
+# half-built feature. `jibber_sid`/`article`/`no_yack_face`/`bad_story`
+# and the `init`/`VERB(talkto)`/`endYack`/`triggerSound` bodies are
+# dialogue/yack/sound machinery this engine doesn't have at all yet, so
+# none of it ports -- same treatment Delores's own untransferable real
+# fields already got.
+#
+# Placed in Diner via `World.elm`'s own `coroner` actor (not the
+# Coroner's real room -- `CoronersOffice` isn't a real, playable room in
+# this engine yet) purely so there's a second, live, costumed actor to
+# validate the actor-costume-rendering generalization end to end --
+# `Boot.zak`'s own doc above already calls Delores's presence here
+# "tentative, proving the mechanism," not a finished recreation; this is
+# the same kind of deliberate placeholder placement, not a narrative claim.
+let Coroner = define_actor("Coroner", {
+    name = "Coroner",
+    talk_color = "#dbd64aff",
+    default_costume = "CoronerAnimation",
+    default_verb = "verb_talk_to"
+})
+
 # The real engine's own `ROOT(master_verb_list)` (`VerbHelpers.dinky:11-64`),
 # ported verbatim -- same 57 entries, same order, just underscored per this
 # project's own naming convention (`verb_look_at`, not `verb_lookat`).

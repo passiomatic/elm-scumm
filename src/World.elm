@@ -28,6 +28,22 @@ hero =
     Actor.make Actor.heroId Actor.heroId
 
 
+{-| The second real, costumed actor -- exists purely to prove actor-costume
+rendering (`Main.elm`'s `costumeEntity`/`actorCostumeName`) is genuinely
+data-driven off a `default_costume` Zak field, not hardcoded to Delores.
+Placed directly in Diner (not his real room, `CoronersOffice`, which
+isn't a playable room in this engine yet) at a fixed floor position clear
+of the counter objects and Delores's own starting spot -- a deliberate,
+temporary placement for testing, matching `Boot.zak`'s own "tentative,
+proving the mechanism" precedent for Delores's own content.
+-}
+coroner : Actor
+coroner =
+    Actor.make "Coroner" "Coroner"
+        |> Actor.setRoom "Diner"
+        |> Actor.setPosition (vec2 400 140)
+
+
 {-| A minimal, invisible anchor actor whose only job is to be a valid
 `ChangeRoom` target (`ChangeRoom` looks up a door-shaped actor and reads
 *its own* `roomId` to know where to send the traveling actor, then places
@@ -47,6 +63,7 @@ dinerDoor =
 actors : Dict ActorId Actor
 actors =
     [ hero
+    , coroner
     , dinerDoor
     ]
         |> List.map (\actor -> ( actor.id, actor ))

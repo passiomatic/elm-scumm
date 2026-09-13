@@ -7,7 +7,7 @@ module Viewport exposing
     , update
     )
 
-{-| The viewport represents a "window" into a room and allows to scroll within it.
+{-| The viewport represents a "window" into a scene and allows to scroll within it.
 -}
 
 import Engine.Actor as Actor

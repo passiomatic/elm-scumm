@@ -5,7 +5,7 @@ import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, WorldChange(..))
 import Engine.Scene exposing (Scene)
-import Geometry exposing (Rect)
+import Engine.Geometry as Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 
 

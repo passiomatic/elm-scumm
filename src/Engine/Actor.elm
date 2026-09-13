@@ -80,7 +80,7 @@ import Engine.Direction exposing (Direction(..))
 import Engine.Load as Load
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
-import Geometry exposing (Rect)
+import Engine.Geometry as Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A
 import Time exposing (Posix)

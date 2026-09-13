@@ -24,7 +24,7 @@ outcome instead of something to remember to special-case.
 -}
 
 import Color exposing (Color)
-import Geometry
+import Engine.Geometry as Geometry
 import Math.Matrix4 exposing (Mat4)
 import Math.Vector2 as V2
 import Math.Vector4 as V4

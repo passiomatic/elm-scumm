@@ -5,7 +5,7 @@ import Codec
 import Dict
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Expect
-import Geometry exposing (Rect)
+import Engine.Geometry as Geometry exposing (Rect)
 import Json.Decode
 import Test exposing (Test, describe, test)
 import Test.Engine.DeloresSpriteSheetFixture as DeloresSpriteSheetFixture

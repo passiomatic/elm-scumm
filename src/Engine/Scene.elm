@@ -113,7 +113,7 @@ over:**
     "room" prefix now that a scene-wide vocabulary migration is under
     way — see `design/...`/this module's own `Scene` vs `Room` framing)
     decodes via the same `AltMath.Vector2.Extra.codec` `SaveGame.elm`/
-    `Geometry.elm` already use for every other `Vec2` in this codebase —
+    `Engine.Geometry` already use for every other `Vec2` in this codebase —
     a JSON _object_ (`{"x": ..., "y": ...}`), not a `[x, y]` array.
     `Bank.json` was changed to match (originally ported from `.wimpy`'s
     own `(x,y)` tuple syntax as a 2-element array, per the earlier,
@@ -179,7 +179,7 @@ import Engine.Helpers
 import Engine exposing (ActorId, Scale, SceneId, WorldChange(..))
 import Engine.Load as Load
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
-import Geometry exposing (Rect)
+import Engine.Geometry as Geometry exposing (Rect)
 import Html exposing (Html, div, text)
 import Html.Attributes exposing (style)
 import Json.Decode as Decode

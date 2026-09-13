@@ -1,7 +1,7 @@
 module Hud exposing (init, nextItemPosition, view)
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
-import Geometry exposing (Rect)
+import Engine.Geometry as Geometry exposing (Rect)
 import Html as H exposing (Html)
 import Html.Attributes as A
 

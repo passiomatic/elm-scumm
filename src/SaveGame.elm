@@ -12,7 +12,7 @@ import Engine.Direction as Direction exposing (Direction(..))
 import Engine exposing (Actor, ActorId, SceneId)
 import Engine.Helpers
 import Engine.Scene exposing (Scene)
-import Geometry exposing (Rect)
+import Engine.Geometry as Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 
 

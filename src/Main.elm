@@ -18,7 +18,7 @@ import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Fx exposing (Fx)
-import Geometry exposing (Rect)
+import Engine.Geometry as Geometry exposing (Rect)
 import Html as H exposing (Html)
 import Html.Attributes as A
 import Html.Events.Extra.Mouse as Mouse exposing (Button(..), Event, EventOptions)

@@ -51,7 +51,7 @@ import AltMath.Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
 import Dict exposing (Dict)
-import Geometry exposing (Rect)
+import Engine.Geometry as Geometry exposing (Rect)
 
 
 type alias SpriteSheet =

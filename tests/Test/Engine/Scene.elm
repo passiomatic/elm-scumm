@@ -11,7 +11,7 @@ import Engine.Direction exposing (Direction(..))
 import Engine.Helpers
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene, Walkbox)
-import Geometry exposing (Rect)
+import Engine.Geometry as Geometry exposing (Rect)
 import Expect
 import Json.Decode
 import Test exposing (Test, describe, test)

@@ -1,4 +1,4 @@
-module Geometry exposing
+module Engine.Geometry exposing
     ( Rect
     , isPointInside
     , lerp

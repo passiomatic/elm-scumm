@@ -7,7 +7,7 @@ import Dict
 import Engine.Direction exposing (Direction(..))
 import Engine.Scene as Scene
 import Expect
-import Geometry
+import Engine.Geometry as Geometry
 import List.Zipper as Zipper
 import SaveGame
 import Test exposing (Test, describe, test)

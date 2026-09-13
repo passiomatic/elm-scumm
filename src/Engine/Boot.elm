@@ -49,7 +49,8 @@ in this same order, to `attachBehaviors`.
 -}
 sourceUrls : List String
 sourceUrls =
-    [ "./src/Game/Boot.zak"
+    [ "./src/Game/Helpers.zak"
+    , "./src/Game/Boot.zak"
     , "./src/Game/Diner.zak"
     , "./src/Game/AStreet.zak"
     , "./src/Game/MainStreet.zak"

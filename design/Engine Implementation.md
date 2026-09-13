@@ -34,6 +34,40 @@ define_actor(name, table)
 
 Both take a `String` name (mapping directly onto `RoomId`/`ActorId`, both plain `String` in `Engine.elm` — `Engine.Scene`'s own `SceneId`, if it ever needs one distinct from `RoomId`, isn't decided yet either) and a Zak table describing behavior — `enter`/`exit` for scenes, verbs/hooks for actors, nested `define_object(...)` calls for a scene's own objects.
 
+DeloresDev has this function, we should have something similar:
+
+```
+function _defineActor(name, actor) {
+	if (!is_string(name)) {
+		error("Actor name isn't a string")
+	}
+	if (!is_table(actor)) {
+		error("Actor "+name+" isn't a valid table.")
+	}
+	if (name in roottable()) {
+		error("Actor "+name+" already defined.")
+	}
+	setdelegate(actor, base_actor)
+	roottable()[name] <- actor
+
+	if ("min_use_dist" !in actor) min_use_dist <- MIN_USE_DIST
+	if ("min_talk_dist" !in actor) min_talk_dist <- MIN_TALK_DIST
+	if ("cantReach" !in actor) {
+		actor.cantReach <- function() {
+			sayLine(SAY(11869,"I can't reach that."))
+		}
+	}
+	createActor(name, actor, actor?.default_costume)
+	actor.hideLayers()
+	actorHotspot(actor, point(-18,0), point(18,70))
+	if (is_function(actor?.init)) {
+		actor.init()
+	}
+	registerVerbs(actor)
+	return actor
+}
+```
+
 **Nesting vs. the runtime model.** DeloresDev nests an object's definition inside its owning room's own literal (`wallClock = DEFINE_OBJECT({...})` sitting inside `DEFINE_ROOM`'s table). The actual Elm model has no such nesting — `actors : Dict ActorId Actor` is one flat dictionary (`Main.elm`), with each actor pointing back at its room via `roomId : Maybe RoomId`. Decision: keep the nested literal for *authoring* (it reads naturally, and `design/Bank.zak` already assumes it) — `define_scene` flattens each nested object into its own `Dict` entry at registration time, setting `roomId` to the scene's own name. **Not implemented yet — `define_scene` is currently a stub** (see below): it does no flattening at all, a nested `define_object(...)`-shaped field just stays a plain nested field on the returned table, untouched. Good enough to load a scene's own top-level fields (`enter`/`exit`, whatever else) and to have something real to design the flattening step against; `define_object` itself doesn't exist yet either.
 
 **`define_actor` needed no `pendingChanges`/`WorldChange` at all — that whole mechanism turned out to belong to a different, later problem.** The original plan (give Zak's `State` a `pendingChanges : List WorldChange` field, have every game-native append to it, read it back out after running a verb) was designed for *verb handlers* — `walk_to`/`say_line`/`object_state` calls made *during play*, when a verb actually fires. `define_actor` isn't that: per `design/Overview.md`'s own restriction, it's "only valid in a world/actor-definition context... not callable from a runtime verb script" — a *loading-time* registration call, with nothing to communicate to a live, already-running game at all. Its only job is to normalize a Zak table into something the Elm-side loader can read back out later — which needs no channel to the outside world, no `Actor`/`Engine`/`Room` import, and critically, no accumulator anywhere: `Zak.Runtime.State` is deliberately game-agnostic (nothing game-specific belongs in it — the same reasoning that kept `Zak.Stdlib`, since removed, from being "about game stuff"), so a native accumulating game data inside it isn't an option without breaking that boundary. Instead:

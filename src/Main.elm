@@ -1197,6 +1197,16 @@ applyChangesHelp dt changes model =
                         -- WorldChange exhausted, pop it from list and continue
                         applyChangesHelp dt rest { model | actors = newActors }
 
+                    ActorPlayAnimation actorId animationName loop ->
+                        let
+                            newActors =
+                                Engine.updateActor actorId (Actor.setPlayingAnimation animationName loop model.lastFrameTime) model.actors
+                        in
+                        -- Fire-and-continue, same as ActorSay/ActorWalkTo --
+                        -- Actor.play_animation/loop_animation have no
+                        -- blocking argument at the Zak level at all.
+                        applyChangesHelp dt rest { model | actors = newActors }
+
                     ActorTagUpdate actorId fn ->
                         let
                             newActors =
@@ -1334,23 +1344,41 @@ costumeEntity projectionMatrix camera model actor =
                 ( _, flip ) =
                     Actor.poseSuffix actor.direction
 
+                -- A `play_animation`/`loop_animation` override takes
+                -- priority over the direction/`isWalking`-derived default,
+                -- resolved against this actor's own real costume data
+                -- (exact name first, else direction-suffixed --
+                -- `Actor.resolveAnimationName`).
                 animationName =
-                    Actor.animationName actor
+                    case actor.playingAnimation of
+                        Just playing ->
+                            Actor.resolveAnimationName costumeAssets.animations actor.direction playing.name
+
+                        Nothing ->
+                            Actor.animationName actor
+
+                -- `Nothing` (today's eternally-looping-from-wall-clock
+                -- behavior) unless a played animation is active, in which
+                -- case frames are measured relative to when *that*
+                -- playback started, freezing on the last frame when it
+                -- isn't set to loop (`Actor.layerFrame`'s own doc).
+                playState =
+                    actor.playingAnimation |> Maybe.map (\playing -> { startTime = playing.startTime, loop = playing.loop })
 
                 buildEntity zOrder geometry =
                     ( zOrder, Scene.frameEntity projectionMatrix camera costumeAssets.texture actor.position flip geometry )
 
                 body =
-                    Actor.layerFrame model.lastFrameTime costumeAssets.spriteSheet animationName Actor.bodyLayerName costumeAssets.animations
+                    Actor.layerFrame model.lastFrameTime playState costumeAssets.spriteSheet animationName Actor.bodyLayerName costumeAssets.animations
                         |> Maybe.map (buildEntity Actor.costumeZOrder)
 
                 head =
-                    Actor.layerFrame model.lastFrameTime costumeAssets.spriteSheet animationName Actor.headLayerName costumeAssets.animations
+                    Actor.layerFrame model.lastFrameTime playState costumeAssets.spriteSheet animationName Actor.headLayerName costumeAssets.animations
                         |> Maybe.map (buildEntity (Actor.costumeZOrder + 1))
 
                 blink =
-                    if Actor.isBlinking model.lastFrameTime && not (Actor.isWalking actor) then
-                        Actor.layerFrame model.lastFrameTime costumeAssets.spriteSheet animationName Actor.blinkLayerName costumeAssets.animations
+                    if Actor.isBlinking model.lastFrameTime && not (Actor.isWalking actor) && actor.playingAnimation == Nothing then
+                        Actor.layerFrame model.lastFrameTime playState costumeAssets.spriteSheet animationName Actor.blinkLayerName costumeAssets.animations
                             |> Maybe.map (buildEntity (Actor.costumeZOrder + 2))
 
                     else

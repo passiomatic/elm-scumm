@@ -31,6 +31,7 @@ module Engine.Actor exposing
     , poseSuffix
     , removeFromRoom
     , renderBalloon
+    , resolveAnimationName
     , runScript
     , setAllowsScaling
     , setBalloon
@@ -39,6 +40,7 @@ module Engine.Actor exposing
     , setInteractive
     , setName
     , setPivot
+    , setPlayingAnimation
     , setPosition
     , setRoom
     , setSprites
@@ -171,6 +173,18 @@ Zak behavior at all, use the generic replies" — there is no third state.
 setZakBehavior : Value -> Actor -> Actor
 setZakBehavior value actor =
     { actor | zakBehavior = Just value }
+
+
+{-| Starts (or replaces) a `play_animation`/`loop_animation` override --
+`startTime` is stamped from the current frame's own clock by the caller
+(`Main.elm`'s `applyChangesHelp`, the only real call site), so
+`layerFrame`'s own elapsed-time-since-start math lines up with when this
+specific playback actually began, not some arbitrary point in an eternal
+wall-clock cycle the way idle/walk animations use.
+-}
+setPlayingAnimation : String -> Bool -> Posix -> Actor -> Actor
+setPlayingAnimation name loop startTime actor =
+    { actor | playingAnimation = Just { name = name, loop = loop, startTime = startTime } }
 
 
 textSpeed =
@@ -400,6 +414,7 @@ make id name =
     , motors = []
     , textColor = Color.white
     , zakBehavior = Nothing
+    , playingAnimation = Nothing
     }
 
 
@@ -675,11 +690,13 @@ poseSuffix direction =
             ( "right", True )
 
 
-{-| Any costumed actor's current animation name -- a real function of its
-own live `Actor` state (`.direction`/`isWalking`), not a hardcoded
-constant, and not specific to any one actor -- still not a name any
-script/native can request (`playAnimation`-equivalent, separate later
-work).
+{-| Any costumed actor's *default* animation name -- a real function of
+its own live `Actor` state (`.direction`/`isWalking`), not a hardcoded
+constant, and not specific to any one actor. Only the default: an actor
+with a `playingAnimation` override active (`Actor.play_animation`/
+`loop_animation`) should resolve through `resolveAnimationName` instead,
+using this only as what a real walk (`walkTo`, which clears any override)
+falls back to.
 -}
 animationName : Actor -> String
 animationName actor =
@@ -695,6 +712,31 @@ animationName actor =
                 "stand"
     in
     prefix ++ "_" ++ suffix
+
+
+{-| Resolves a `play_animation`/`loop_animation`-requested name against a
+costume's own real animation list, exactly matching the real reference
+engine's own two-step rule (`engines/twp/object.cpp`'s `Object::play`/
+`suffix()`, checked directly against the real ScummVM source): try `name`
+as a **literal exact match first** (covers a full name like `"kick_back"`);
+only if no such `Animation.name` exists does it append the actor's
+current-direction suffix (`poseSuffix`) and use that instead (covers a
+bare convenience name like `"kick"`/`"stand"`/`"reach_med"`). Doesn't
+itself guarantee the suffixed fallback exists either -- `layerFrame`
+already fails soft on an unresolvable name, same as any other missing
+animation/layer.
+-}
+resolveAnimationName : List Animation -> Direction -> String -> String
+resolveAnimationName animations direction name =
+    if List.any (\animation -> animation.name == name) animations then
+        name
+
+    else
+        let
+            ( suffix, _ ) =
+                poseSuffix direction
+        in
+        name ++ "_" ++ suffix
 
 
 {-| The torso/limbs rig layer, always drawn when it resolves, for any
@@ -811,19 +853,28 @@ costumeZOrder =
     5000
 
 
-{-| A named layer's current frame within a named animation -- picks the
-frame the wall clock currently lands on (same
+{-| A named layer's current frame within a named animation, and resolves
+it against the loaded sheet. `Nothing` if the animation/layer don't
+exist, the layer has no frames, or the resolved frame name isn't in
+`sheet` -- any of which just means nothing composites for that layer this
+frame, not a crash. Shared by `Main.elm`'s `costumeEntity` for both
+`bodyLayerName` (always) and `blinkLayerName` (conditionally) -- the same
+resolution logic, just a different layer name.
+
+`playState` picks which of two frame-index strategies applies:
+`Nothing` (every idle/walk/blink call today) keeps the original,
+eternally-looping-from-the-wall-clock behavior (same
 `Time.posixToMillis time // frameDuration` modulo scheme `Sprite.elm`'s
-own `render` already uses for every other actor), and resolves it
-against the loaded sheet. `Nothing` if the animation/layer don't exist,
-the layer has no frames, or the resolved frame name isn't in `sheet` --
-any of which just means nothing composites for that layer this frame,
-not a crash. Shared by `Main.elm`'s `costumeEntity` for both `bodyLayerName`
-(always) and `blinkLayerName` (conditionally) -- the same resolution
-logic, just a different layer name.
+own `render` already uses) -- correct for ambient animation that never
+"finishes." `Just { startTime, loop }` (a `play_animation`/
+`loop_animation` override, `PlayingAnimation`) instead measures elapsed
+time *since that specific playback started*, and only wraps back to
+frame 0 (`modBy`) when `loop` -- otherwise it clamps to the last frame
+once played through once, i.e. freezes there, per this project's own
+"freeze on last frame, no auto-revert" decision.
 -}
-layerFrame : Posix -> SpriteSheet -> String -> String -> List Animation -> Maybe SpriteSheet.FrameGeometry
-layerFrame time sheet animationName_ layerName animations =
+layerFrame : Posix -> Maybe { startTime : Posix, loop : Bool } -> SpriteSheet -> String -> String -> List Animation -> Maybe SpriteSheet.FrameGeometry
+layerFrame time playState sheet animationName_ layerName animations =
     animations
         |> List.filter (\animation -> animation.name == animationName_)
         |> List.head
@@ -844,8 +895,28 @@ layerFrame time sheet animationName_ layerName animations =
                             frameDuration =
                                 round (1000 / fps)
 
+                            frameCount =
+                                List.length frames
+
+                            rawIndex =
+                                case playState of
+                                    Nothing ->
+                                        Time.posixToMillis time // frameDuration
+
+                                    Just { startTime } ->
+                                        (Time.posixToMillis time - Time.posixToMillis startTime) // frameDuration
+
                             index =
-                                modBy (List.length frames) (Time.posixToMillis time // frameDuration)
+                                case playState of
+                                    Nothing ->
+                                        modBy frameCount rawIndex
+
+                                    Just { loop } ->
+                                        if loop then
+                                            modBy frameCount rawIndex
+
+                                        else
+                                            clamp 0 (frameCount - 1) rawIndex
                         in
                         frames |> List.drop index |> List.head
             )
@@ -901,7 +972,10 @@ walkSpeed =
     vec2 110 110
 
 
-{-| Start moving actor to target position.
+{-| Start moving actor to target position. Clears any `playingAnimation`
+override -- a real walk always wins back over a played gesture, matching
+how "walk" already implicitly takes priority over "stand" (`animationName`'s
+own `isWalking` check).
 -}
 walkTo : Vec2 -> Actor -> Actor
 walkTo target actor =
@@ -928,6 +1002,7 @@ walkTo target actor =
     { actor
         | sprites = newSprites
         , direction = Vector2.toDirection d
+        , playingAnimation = Nothing
     }
         |> replaceMotor (Walking data)
 
@@ -1122,6 +1197,8 @@ natives =
                 [ ( "say_line", NativeFunction sayLine )
                 , ( "shut_up", NativeFunction shutUp )
                 , ( "walk_to", NativeFunction walkToNative )
+                , ( "play_animation", NativeFunction playAnimation )
+                , ( "loop_animation", NativeFunction loopAnimation )
                 ]
             )
         )
@@ -1201,6 +1278,58 @@ walkToNative state args =
 
                 _ ->
                     Err (TypeError { expected = "a { x, y } table and an actor table", got = targetValue })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.play_animation(animation, actor)` — queues a `"play_animation"`
+effect naming `actor`'s id and the raw `animation` name as given. Not
+resolved here -- `animation` is only matched against the actor's own real
+costume data (exact name first, else direction-suffixed, see
+`resolveAnimationName`) once it's actually applied, at render time
+(`Main.elm`'s `costumeEntity`), since that's the only place the costume's
+own animation list is in scope. Same shape as `sayLine`: operand first,
+`actor` last.
+-}
+playAnimation : State -> List Value -> Result RuntimeError ( Value, State )
+playAnimation state args =
+    case args of
+        [ VString name, actorValue ] ->
+            case Load.actorId state actorValue of
+                Just actorId ->
+                    Ok ( VNil, pushEffect "play_animation" [ VString actorId, VString name ] state )
+
+                Nothing ->
+                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.loop_animation(animation, actor)` — identical to `playAnimation`
+except for the effect name, translated to `loop = True` by
+`Engine.Load.toWorldChange`. Zak has no optional arguments (see
+`design/Actor Functions.md`'s own note on the real `playAnimation(actor,
+animation[,loop])` signature this splits in two), so looping gets its own
+function rather than a trailing boolean.
+-}
+loopAnimation : State -> List Value -> Result RuntimeError ( Value, State )
+loopAnimation state args =
+    case args of
+        [ VString name, actorValue ] ->
+            case Load.actorId state actorValue of
+                Just actorId ->
+                    Ok ( VNil, pushEffect "loop_animation" [ VString actorId, VString name ] state )
+
+                Nothing ->
+                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "String", got = other })
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })

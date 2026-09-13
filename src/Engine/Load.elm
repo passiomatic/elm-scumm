@@ -130,5 +130,11 @@ toWorldChange effect =
         ( "shut_up", [] ) ->
             Just SilenceAllActors
 
+        ( "play_animation", [ VString id, VString name ] ) ->
+            Just (ActorPlayAnimation id name False)
+
+        ( "loop_animation", [ VString id, VString name ] ) ->
+            Just (ActorPlayAnimation id name True)
+
         _ ->
             Nothing

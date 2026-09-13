@@ -152,6 +152,14 @@ suite =
                 \_ ->
                     Load.toWorldChange { name = "shut_up", args = [] }
                         |> Expect.equal (Just SilenceAllActors)
+            , test "play_animation" <|
+                \_ ->
+                    Load.toWorldChange { name = "play_animation", args = [ VString "Taylor", VString "kick_back" ] }
+                        |> Expect.equal (Just (ActorPlayAnimation "Taylor" "kick_back" False))
+            , test "loop_animation -- same as play_animation, just loop = True" <|
+                \_ ->
+                    Load.toWorldChange { name = "loop_animation", args = [ VString "Taylor", VString "flip_coin_front" ] }
+                        |> Expect.equal (Just (ActorPlayAnimation "Taylor" "flip_coin_front" True))
             , test "an unrecognized name is Nothing, not an error -- nothing left running to raise one against" <|
                 \_ ->
                     Load.toWorldChange { name = "fly_to_the_moon", args = [] }
@@ -205,5 +213,37 @@ suite =
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal [ SilenceAllActors ]
+            , test "Actor.play_animation drains into an ActorPlayAnimation WorldChange, loop = False" <|
+                \_ ->
+                    let
+                        ( _, state ) =
+                            runWorldWithActor
+                                """
+                                let taylor = define_actor("Taylor", { health = 100 })
+                                Actor.play_animation("kick_back", taylor)
+                                return nil
+                                """
+
+                        ( effects, _ ) =
+                            I.drainEffects state
+                    in
+                    List.filterMap Load.toWorldChange effects
+                        |> Expect.equal [ ActorPlayAnimation "Taylor" "kick_back" False ]
+            , test "Actor.loop_animation drains into an ActorPlayAnimation WorldChange, loop = True" <|
+                \_ ->
+                    let
+                        ( _, state ) =
+                            runWorldWithActor
+                                """
+                                let taylor = define_actor("Taylor", { health = 100 })
+                                Actor.loop_animation("flip_coin_front", taylor)
+                                return nil
+                                """
+
+                        ( effects, _ ) =
+                            I.drainEffects state
+                    in
+                    List.filterMap Load.toWorldChange effects
+                        |> Expect.equal [ ActorPlayAnimation "Taylor" "flip_coin_front" True ]
             ]
         ]

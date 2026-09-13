@@ -2,6 +2,8 @@ module Test.Engine.Actor exposing (suite)
 
 import Dict
 import Engine.Actor as Actor
+import Engine.Animation exposing (Animation)
+import Engine.Direction exposing (Direction(..))
 import Engine.Natives as Natives
 import Expect
 import Test exposing (Test, describe, test)
@@ -36,7 +38,7 @@ dropRuntimePosition error =
 
 suite : Test
 suite =
-    describe "Engine.Actor (say_line/shut_up/walk_to -- queue an Effect, never touch the game directly)"
+    describe "Engine.Actor (say_line/shut_up/walk_to/play_animation/loop_animation -- queue an Effect, never touch the game directly)"
         [ describe "Actor.say_line(text, actor)" <|
             [ test "queues a say_line effect naming the actor's id and the text" <|
                 \_ ->
@@ -121,6 +123,74 @@ suite =
                     runWithState "return Actor.walk_to({ x = 1, y = 2 })"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             ]
+        , describe "Actor.play_animation(animation, actor)" <|
+            [ test "queues a play_animation effect naming the actor's id and the animation name" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let taylor = define_actor("Taylor", { health = 100 })
+                            Actor.play_animation("kick_back", taylor)
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            state.pendingEffects
+                                |> Expect.equal [ { name = "play_animation", args = [ VString "Taylor", VString "kick_back" ] } ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "wrong first argument type" <|
+                \_ ->
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.play_animation(1, taylor)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
+            , test "an actor argument with no id field is a TypeError, not a crash" <|
+                \_ ->
+                    case runWithState "return Actor.play_animation(\"kick_back\", { health = 100 })" of
+                        Err (RuntimeError (TypeError { expected })) ->
+                            Expect.equal "an actor table (with an id field)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithState "return Actor.play_animation(\"kick_back\")"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            ]
+        , describe "Actor.loop_animation(animation, actor)" <|
+            [ test "queues a loop_animation effect naming the actor's id and the animation name" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let taylor = define_actor("Taylor", { health = 100 })
+                            Actor.loop_animation("flip_coin_front", taylor)
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            state.pendingEffects
+                                |> Expect.equal [ { name = "loop_animation", args = [ VString "Taylor", VString "flip_coin_front" ] } ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "wrong first argument type" <|
+                \_ ->
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.loop_animation(1, taylor)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
+            , test "an actor argument with no id field is a TypeError, not a crash" <|
+                \_ ->
+                    case runWithState "return Actor.loop_animation(\"flip_coin_front\", { health = 100 })" of
+                        Err (RuntimeError (TypeError { expected })) ->
+                            Expect.equal "an actor table (with an id field)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithState "return Actor.loop_animation(\"flip_coin_front\")"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            ]
         , test "multiple calls accumulate in call order, not reversed" <|
             \_ ->
                 case
@@ -144,4 +214,28 @@ suite =
                 I.run Dict.empty "return Actor.say_line(\"Hi\", nil)"
                     |> Result.mapError dropRuntimePosition
                     |> Expect.equal (Err (RuntimeError (UndefinedName "Actor")))
+        , describe "Actor.resolveAnimationName (exact-match-then-direction-suffix, ported from the real engine's own Object::play/suffix())" <|
+            let
+                animations =
+                    [ Animation "Test" "kick_back" Nothing Nothing [] []
+                    , Animation "Test" "stand_front" Nothing Nothing [] []
+                    ]
+            in
+            [ test "a literal exact match is used as-is, no suffix appended" <|
+                \_ ->
+                    Actor.resolveAnimationName animations Back "kick_back"
+                        |> Expect.equal "kick_back"
+            , test "a bare base name with no exact match falls through to the direction-suffixed variant" <|
+                \_ ->
+                    Actor.resolveAnimationName animations Back "kick"
+                        |> Expect.equal "kick_back"
+            , test "Left has no real art -- reuses the Right suffix, matching poseSuffix's own mirroring rule" <|
+                \_ ->
+                    Actor.resolveAnimationName animations Left "kick"
+                        |> Expect.equal "kick_right"
+            , test "a name that resolves to neither an exact match nor a real suffixed variant still returns a (best-effort, unresolvable) suffixed name -- layerFrame fails soft on it, not this function" <|
+                \_ ->
+                    Actor.resolveAnimationName animations Front "nonexistent"
+                        |> Expect.equal "nonexistent_front"
+            ]
         ]

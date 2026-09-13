@@ -2,6 +2,7 @@ module Engine exposing
     ( Actor
     , ActorId
     , Motor(..)
+    , PlayingAnimation
     , Room
     , RoomId
     , Scale
@@ -33,6 +34,7 @@ import Geometry exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 import Set exposing (Set)
 import Sprite exposing (Sprite(..))
+import Time exposing (Posix)
 import Zak.Runtime exposing (Value)
 
 
@@ -70,6 +72,29 @@ type alias Actor =
     , motors : List Motor
     , textColor : Color
     , zakBehavior : Maybe Value
+    , playingAnimation : Maybe PlayingAnimation
+    }
+
+
+{-| An actor's own current, explicitly-requested animation override --
+set by `Actor.play_animation`/`Actor.loop_animation` (`Engine.Actor.
+setPlayingAnimation`), overriding the direction/`isWalking`-derived
+default (`Engine.Actor.animationName`) until something else changes it: a
+new `play_animation`/`loop_animation` call, or the actor starting to walk
+(`Engine.Actor.walkTo` clears it). Not a `Motor` -- a played animation
+blocks nothing and needs no per-tick `dt` advancement the way `Walking`/
+`Talking` do (see `Motor`'s own doc); freeze-vs-loop is computed
+statelessly from `startTime` at render time instead (`Engine.Actor.
+layerFrame`). `loop = False` freezes on the animation's own last frame
+once it's played through once -- no auto-revert-to-idle, by design (see
+this session's own plan history for why: no plumbing exists today to
+know a costume's own frame-count/fps from inside `Actor.update`, and nothing
+evidences the real engine needing it either).
+-}
+type alias PlayingAnimation =
+    { name : String
+    , loop : Bool
+    , startTime : Posix
     }
 
 
@@ -157,6 +182,7 @@ type WorldChange
     | ActorPickUp ActorId
     | ActorSetDirection ActorId Direction
     | ActorSetSprite ActorId Int
+    | ActorPlayAnimation ActorId String Bool
     | ActorTagUpdate ActorId (Actor -> Actor)
     | ChangeRoom ActorId ActorId
     | ScriptError String

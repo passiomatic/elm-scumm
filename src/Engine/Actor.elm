@@ -1085,8 +1085,9 @@ rigEntities projectionMatrix camera time costumeAssets actor =
 
 {-| A single flat frame -- an object's own animation, no rig layers, no
 direction/walking-derived default (a static object has neither): whatever
-`actor.playingAnimation` names (`Actor.play_animation`/`loop_animation`/
-`Object.state`), else `defaultFlatAnimationName`'s own fallback.
+`actor.playingAnimation` names (`Actor.play_animation`/`loop_animation`,
+already fully generic over any actor, object included), else
+`defaultFlatAnimationName`'s own fallback.
 -}
 flatEntity : Mat4 -> Vec2 -> Posix -> CostumeAssets -> Actor -> List ( Int, Entity )
 flatEntity projectionMatrix camera time costumeAssets actor =

@@ -84,6 +84,22 @@ type alias Actor =
        existed." Set by `Actor.set_costume` (`Engine.Actor.setCostume`).
     -}
     , currentCostume : Maybe String
+
+    {- This actor's own WebGL draw-order sort key -- reintroduced
+       deliberately (a same-session earlier cleanup removed it as
+       confirmed-dead, since nothing read it at the time) once
+       `Engine.Actor.toEntity` needed a real per-actor value to draw with,
+       rather than either a hardcoded costume constant or a value
+       recomputed from a scene object it might not even have access to.
+       `Actor.make`'s default is the real costumed-actor constant
+       (`Engine.Actor.costumeZOrder`); `Engine.Actor.objectActor` sets it
+       from the object's own authored `ObjectEntry.zOrder`, scaled through
+       the existing `Engine.Scene.objectZOrder` -- the numeric-range
+       scheme itself is unchanged, just relocated onto `Actor` instead of
+       recomputed every render call. See `design/Engine Implementation.md`'s
+       "Costume" section for the full reasoning.
+    -}
+    , zOrder : Int
     }
 
 

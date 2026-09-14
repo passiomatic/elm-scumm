@@ -1,5 +1,6 @@
 module Engine.Actor exposing
-    ( absAnchor
+    ( CostumeAssets
+    , absAnchor
     , absHotspot
     , absUsePosition
     , animationName
@@ -11,6 +12,7 @@ module Engine.Actor exposing
     , costumeZOrder
     , defaultAnimationFps
     , findAt
+    , flatAnimationFrame
     , get
     , getSafe
     , getTalking
@@ -46,8 +48,10 @@ module Engine.Actor exposing
     , setRoom
     , setUseDirection
     , setUsePosition
+    , setZOrder
     , setZakBehavior
     , silence
+    , toEntity
     , update
     , walkTo
     )
@@ -82,8 +86,11 @@ import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.Geometry as Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A
+import Math.Matrix4 exposing (Mat4)
 import Time exposing (Posix)
 import Verb
+import WebGL exposing (Entity)
+import WebGL.Texture exposing (Texture)
 import Zak.Interpreter as Interpreter
 import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
 
@@ -244,21 +251,27 @@ objectActors roomId scene =
         |> Dict.fromList
 
 
-{-| Visually, this actor is inert: the object it represents is already
-drawn by `Engine.Scene`'s own WebGL rendering (driven by `ObjectEntry`'s
-own geometry/animations, not a costume at all -- the same split Delores's
-own real costume rendering already established, gated on
-`Actor.costumeName` resolving to `Nothing` for an object-actor).
-`anchor`/`direction`/`motors` are left at `make`'s own defaults on
-purpose -- confirmed dead reads for any actor that never resolves a
-costume (a `vec2 0 0` `sourceSize` makes `anchor` a no-op regardless, see
-`anchorOffset`'s own doc).
+{-| **No longer visually inert** -- this actor's own costume resolution
+(`Actor.costumeName`) still resolves `Nothing` (an object-actor has no
+`default_costume` field), but `Main.elm`'s own costume-resolution step
+falls back to this object's `ObjectEntry.animations` (its own room's
+already-loaded sheet/texture) once `costumeName` comes up empty, so it
+renders through the exact same `Actor.toEntity` every costumed actor
+does -- see `design/Engine Implementation.md`'s "Costume" section.
+`anchor`/`direction`/`motors` are still left at `make`'s own defaults --
+confirmed dead reads for any actor whose resolved costume has no
+`layers` (every object-sourced one): a `vec2 0 0` `sourceSize` makes
+`anchor` a no-op regardless (see `anchorOffset`'s own doc), and there's
+no rig-layer walk/direction pose to select for a flat animation either.
 
-Only fields that matter to the *logic* layer are actually mapped:
-`position`, `hotspot` (from `object.hotspot`, `Geometry.rectZero` when
-absent), `interactive` (from `object.kind` -- see below), and
-`usePosition`/`useDirection` (from `object.usePosition`/`.useDirection`,
-for `runScript`'s own walk-up-to-use approach).
+Fields that matter to the *logic* layer are mapped: `position`, `hotspot`
+(from `object.hotspot`, `Geometry.rectZero` when absent), `interactive`
+(from `object.kind` -- see below), `usePosition`/`useDirection` (from
+`object.usePosition`/`.useDirection`, for `runScript`'s own
+walk-up-to-use approach), and `zOrder` (from `object.zOrder`, scaled
+through `Engine.Scene.objectZOrder` -- the one field that *is* now about
+rendering, needed since `Actor.toEntity` has no `ObjectEntry` of its own
+to read a zOrder off).
 
 `interactive = (object.kind == Scene.Default)`, not `object.hotspot /=
 Nothing` -- the two agree for `Prop`/`Spot` (neither ever carries a
@@ -306,6 +319,7 @@ objectActor roomId roomHeight object =
         |> setHotspot (toAdditiveHotspot (Maybe.withDefault Geometry.rectZero object.hotspot))
         |> setUsePosition (toAdditiveOffset (Maybe.withDefault Vector2.zero object.usePosition))
         |> setUseDirection (Maybe.withDefault Right object.useDirection)
+        |> setZOrder (Maybe.withDefault costumeZOrder (Maybe.map Scene.objectZOrder object.zOrder))
 
 
 {-| Converts a floor-up local `hotspot` rect (`y` measured upward from the
@@ -391,6 +405,7 @@ make id name =
     , zakBehavior = Nothing
     , playingAnimation = Nothing
     , currentCostume = Nothing
+    , zOrder = costumeZOrder
     }
 
 
@@ -661,6 +676,16 @@ setCostume name actor =
     { actor | currentCostume = Just name }
 
 
+{-| Sets `actor.zOrder` -- `Engine.Actor.objectActor`'s own use (from an
+object's authored `ObjectEntry.zOrder`, scaled through `Engine.Scene.
+objectZOrder`) is the only real caller today; costumed actors keep
+`Actor.make`'s own `costumeZOrder` default instead.
+-}
+setZOrder : Int -> Actor -> Actor
+setZOrder zOrder actor =
+    { actor | zOrder = zOrder }
+
+
 {-| Maps `Actor.direction` (`Engine.Direction`, `Front/Right/Back/Left`
 -- the same vocabulary `Engine.Scene.ObjectEntry.useDirection` already
 used, and the only `Direction` type left in this codebase now that
@@ -853,25 +878,72 @@ costumeZOrder =
     5000
 
 
-{-| A named layer's current frame within a named animation, and resolves
-it against the loaded sheet. `Nothing` if the animation/layer don't
-exist, the layer has no frames, or the resolved frame name isn't in
-`sheet` -- any of which just means nothing composites for that layer this
-frame, not a crash. Shared by `Main.elm`'s `costumeEntity` for both
-`bodyLayerName` (always) and `blinkLayerName` (conditionally) -- the same
-resolution logic, just a different layer name.
+{-| The shared "given a plain frame-name list, an fps, the wall clock, and
+an optional playback override, which frame name is current" arithmetic --
+factored out of `layerFrame` (below) so `flatAnimationFrame` (an object's
+own flat animation, no named-layer nesting) can reuse the exact same
+timing/looping rules instead of a second copy of them.
 
-`playState` picks which of two frame-index strategies applies:
 `Nothing` (every idle/walk/blink call today) keeps the original,
 eternally-looping-from-the-wall-clock behavior (a plain
 `Time.posixToMillis time // frameDuration` modulo) -- correct for
 ambient animation that never "finishes." `Just { startTime, loop }` (a
-`play_animation`/
-`loop_animation` override, `PlayingAnimation`) instead measures elapsed
-time *since that specific playback started*, and only wraps back to
-frame 0 (`modBy`) when `loop` -- otherwise it clamps to the last frame
-once played through once, i.e. freezes there, per this project's own
-"freeze on last frame, no auto-revert" decision.
+`play_animation`/`loop_animation` override, `PlayingAnimation`) instead
+measures elapsed time *since that specific playback started*, and only
+wraps back to frame 0 (`modBy`) when `loop` -- otherwise it clamps to the
+last frame once played through once, i.e. freezes there, per this
+project's own "freeze on last frame, no auto-revert" decision.
+-}
+frameNameAt : Posix -> Maybe { startTime : Posix, loop : Bool } -> Maybe Int -> List String -> Maybe String
+frameNameAt time playState fps frames =
+    case frames of
+        [] ->
+            Nothing
+
+        _ ->
+            let
+                fpsValue =
+                    fps
+                        |> Maybe.map toFloat
+                        |> Maybe.withDefault defaultAnimationFps
+
+                frameDuration =
+                    round (1000 / fpsValue)
+
+                frameCount =
+                    List.length frames
+
+                rawIndex =
+                    case playState of
+                        Nothing ->
+                            Time.posixToMillis time // frameDuration
+
+                        Just { startTime } ->
+                            (Time.posixToMillis time - Time.posixToMillis startTime) // frameDuration
+
+                index =
+                    case playState of
+                        Nothing ->
+                            modBy frameCount rawIndex
+
+                        Just { loop } ->
+                            if loop then
+                                modBy frameCount rawIndex
+
+                            else
+                                clamp 0 (frameCount - 1) rawIndex
+            in
+            frames |> List.drop index |> List.head
+
+
+{-| A named layer's current frame within a named animation, and resolves
+it against the loaded sheet. `Nothing` if the animation/layer don't
+exist, the layer has no frames, or the resolved frame name isn't in
+`sheet` -- any of which just means nothing composites for that layer this
+frame, not a crash. Shared by `toEntity`'s own rig compositing for
+`bodyLayerName` (always) and `blinkLayerName` (conditionally) -- the same
+resolution logic, just a different layer name. See `frameNameAt`'s own
+doc for the actual timing/looping rules this delegates to.
 -}
 layerFrame : Posix -> Maybe { startTime : Posix, loop : Bool } -> SpriteSheet -> String -> String -> List Animation -> Maybe SpriteSheet.FrameGeometry
 layerFrame time playState sheet animationName_ layerName animations =
@@ -879,48 +951,177 @@ layerFrame time playState sheet animationName_ layerName animations =
         |> List.filter (\animation -> animation.name == animationName_)
         |> List.head
         |> Maybe.andThen (\animation -> animation.layers |> List.filter (\layer -> layer.name == layerName) |> List.head)
-        |> Maybe.andThen
-            (\layer ->
-                case layer.frames of
-                    [] ->
-                        Nothing
-
-                    frames ->
-                        let
-                            fps =
-                                layer.fps
-                                    |> Maybe.map toFloat
-                                    |> Maybe.withDefault defaultAnimationFps
-
-                            frameDuration =
-                                round (1000 / fps)
-
-                            frameCount =
-                                List.length frames
-
-                            rawIndex =
-                                case playState of
-                                    Nothing ->
-                                        Time.posixToMillis time // frameDuration
-
-                                    Just { startTime } ->
-                                        (Time.posixToMillis time - Time.posixToMillis startTime) // frameDuration
-
-                            index =
-                                case playState of
-                                    Nothing ->
-                                        modBy frameCount rawIndex
-
-                                    Just { loop } ->
-                                        if loop then
-                                            modBy frameCount rawIndex
-
-                                        else
-                                            clamp 0 (frameCount - 1) rawIndex
-                        in
-                        frames |> List.drop index |> List.head
-            )
+        |> Maybe.andThen (\layer -> frameNameAt time playState layer.fps layer.frames)
         |> Maybe.andThen (\frameName -> SpriteSheet.frame frameName sheet)
+
+
+{-| A named *flat* animation's current frame -- the object-sourced
+counterpart to `layerFrame`, for a costume whose animations are flat
+(`frames` populated, `layers` empty, confirmed true of every real
+per-object entry checked -- see `Engine.Animation`'s own doc) rather than
+a rig. No named-layer lookup at all: the animation's own `frames` list
+*is* what gets cycled through, via the same `frameNameAt` arithmetic
+`layerFrame` uses.
+-}
+flatAnimationFrame : Posix -> Maybe { startTime : Posix, loop : Bool } -> SpriteSheet -> String -> List Animation -> Maybe SpriteSheet.FrameGeometry
+flatAnimationFrame time playState sheet animationName_ animations =
+    animations
+        |> List.filter (\animation -> animation.name == animationName_)
+        |> List.head
+        |> Maybe.andThen (\animation -> frameNameAt time playState animation.fps animation.frames)
+        |> Maybe.andThen (\frameName -> SpriteSheet.frame frameName sheet)
+
+
+{-| An actor's own costume bundle for this frame: the resolved animation
+list (rig-layered for a real costumed actor, flat for an object -- see
+`toEntity`'s own doc for how that's told apart), and the sprite
+sheet/texture its frames crop from. `Main.elm`'s job is resolving which
+of the two sources (a fetched `Animation/<Name>.json` costume, or a
+room's own `ObjectEntry.animations`) applies for a given actor; this
+type is deliberately source-agnostic, just "whatever ended up resolving."
+-}
+type alias CostumeAssets =
+    { animations : List Animation
+    , spriteSheet : SpriteSheet
+    , texture : Texture
+    }
+
+
+{-| Whether `animations` is a costumed actor's real rig (composited
+layers -- `body`/`head1`/`blink`) or an object's own flat animation list
+(a plain frame sequence, no named layers at all) -- confirmed true of
+every real per-object entry checked (`Engine.Animation`'s own doc).
+Structural, not a stored flag: an empty `animations` list (shouldn't
+happen -- `Main.elm`'s own resolution step only builds a `CostumeAssets`
+once it has at least one) falls through to the flat path, same as any
+other animation that happens to have no layers.
+-}
+isRigCostume : List Animation -> Bool
+isRigCostume animations =
+    List.any (\animation -> not (List.isEmpty animation.layers)) animations
+
+
+{-| An actor's own entities for this frame -- `body`/`head1`, plus
+conditionally `blink` (0-3 total, a real costumed actor's rig), or a
+single flat frame (an object's own animation) -- whichever `costumeAssets`
+turns out to be. `[]` only if the resolved animation name itself doesn't
+resolve to a real frame (an unauthored name, or the sheet doesn't have
+it) -- `costumeAssets` itself is assumed already-resolved by the caller
+(`Main.elm`), the same "only called once something real is known to
+exist" contract `Engine.Scene`'s own `frameEntity` already follows.
+
+Called once per actor in the current room (`Main.elm`'s `sceneView`), so
+any actor with a real costume -- fetched (`default_costume`/
+`Actor.set_costume`) or its own room-embedded `ObjectEntry.animations`
+-- gets full rendering "for free": this used to be `Main.elm`'s own
+`costumeEntity`, actor-only (an object always fell through to a
+completely separate, static-only path, `Engine.Scene.objectEntity`/
+`renderableFrame`, since deleted) -- see `design/Engine Implementation.md`'s
+"Costume" section for the full unification this closes.
+-}
+toEntity : Mat4 -> Vec2 -> Posix -> CostumeAssets -> Actor -> List ( Int, Entity )
+toEntity projectionMatrix camera time costumeAssets actor =
+    if isRigCostume costumeAssets.animations then
+        rigEntities projectionMatrix camera time costumeAssets actor
+
+    else
+        flatEntity projectionMatrix camera time costumeAssets actor
+
+
+{-| The composited rig -- `body` (always), `head1` (always), `blink`
+(conditionally) -- the direct move of what used to be `Main.elm`'s own
+`costumeEntity`, generalized only in reading `actor.zOrder` instead of
+the hardcoded `costumeZOrder` constant directly (same numeric value for
+any actor that never calls `Actor.set_costume`/isn't an object --
+`Actor.make`'s own default).
+-}
+rigEntities : Mat4 -> Vec2 -> Posix -> CostumeAssets -> Actor -> List ( Int, Entity )
+rigEntities projectionMatrix camera time costumeAssets actor =
+    let
+        ( _, flip ) =
+            poseSuffix actor.direction
+
+        -- A `play_animation`/`loop_animation` override takes priority
+        -- over the direction/`isWalking`-derived default, resolved
+        -- against this actor's own real costume data (exact name first,
+        -- else direction-suffixed -- `resolveAnimationName`).
+        animationName_ =
+            case actor.playingAnimation of
+                Just playing ->
+                    resolveAnimationName costumeAssets.animations actor.direction playing.name
+
+                Nothing ->
+                    animationName actor
+
+        -- `Nothing` (today's eternally-looping-from-wall-clock behavior)
+        -- unless a played animation is active, in which case frames are
+        -- measured relative to when *that* playback started, freezing on
+        -- the last frame when it isn't set to loop (`layerFrame`'s own
+        -- doc).
+        playState =
+            actor.playingAnimation |> Maybe.map (\playing -> { startTime = playing.startTime, loop = playing.loop })
+
+        buildEntity zOrder geometry =
+            ( zOrder, Scene.frameEntity projectionMatrix camera costumeAssets.texture actor.position flip geometry )
+
+        body =
+            layerFrame time playState costumeAssets.spriteSheet animationName_ bodyLayerName costumeAssets.animations
+                |> Maybe.map (buildEntity actor.zOrder)
+
+        head =
+            layerFrame time playState costumeAssets.spriteSheet animationName_ headLayerName costumeAssets.animations
+                |> Maybe.map (buildEntity (actor.zOrder + 1))
+
+        blink =
+            if isBlinking time && not (isWalking actor) && actor.playingAnimation == Nothing then
+                layerFrame time playState costumeAssets.spriteSheet animationName_ blinkLayerName costumeAssets.animations
+                    |> Maybe.map (buildEntity (actor.zOrder + 2))
+
+            else
+                Nothing
+    in
+    List.filterMap identity [ body, head, blink ]
+
+
+{-| A single flat frame -- an object's own animation, no rig layers, no
+direction/walking-derived default (a static object has neither): whatever
+`actor.playingAnimation` names (`Actor.play_animation`/`loop_animation`/
+`Object.state`), else `defaultFlatAnimationName`'s own fallback.
+-}
+flatEntity : Mat4 -> Vec2 -> Posix -> CostumeAssets -> Actor -> List ( Int, Entity )
+flatEntity projectionMatrix camera time costumeAssets actor =
+    let
+        animationName_ =
+            case actor.playingAnimation of
+                Just playing ->
+                    playing.name
+
+                Nothing ->
+                    defaultFlatAnimationName costumeAssets.animations
+
+        playState =
+            actor.playingAnimation |> Maybe.map (\playing -> { startTime = playing.startTime, loop = playing.loop })
+    in
+    flatAnimationFrame time playState costumeAssets.spriteSheet animationName_ costumeAssets.animations
+        |> Maybe.map (\geometry -> ( actor.zOrder, Scene.frameEntity projectionMatrix camera costumeAssets.texture actor.position False geometry ))
+        |> Maybe.map List.singleton
+        |> Maybe.withDefault []
+
+
+{-| Which animation an object shows before anything ever plays one for it
+-- real `objectState`'s own words: "If state is null, it plays the
+'default' animation." An animation literally named `"default"` if one
+exists, else the first one in the list -- preserves the exact fallback
+every object had before any of this existed (`Engine.Scene`'s old
+`renderableFrame` always took `List.head`).
+-}
+defaultFlatAnimationName : List Animation -> String
+defaultFlatAnimationName animations =
+    if List.any (\animation -> animation.name == "default") animations then
+        "default"
+
+    else
+        animations |> List.head |> Maybe.map .name |> Maybe.withDefault ""
 
 
 

@@ -10,6 +10,7 @@ module Engine.Scene exposing
     , frameEntity
     , make
     , objectPositionY
+    , objectZOrder
     , parseScaling
     , runEnter
     , runExit
@@ -707,26 +708,15 @@ camera, same direction as `layerZOrder`), offset by a constant
 safely below the foreground layers' huge offset -- see
 `Tools/SceneStudio.elm`'s own `objectZIndexFor` doc for the live evidence
 (`Diner`'s `hotDog*`/`kitchen` pair) this scheme is checked against.
+Applied once, at promotion time, by `Engine.Actor.objectActor` (onto its
+own `Actor.zOrder`) -- not read per-render-call the way it used to be
+here, now that object rendering goes through `Engine.Actor.toEntity`
+alongside every other actor (see this module's own `entitiesWithZOrder`
+doc).
 -}
 objectZOrder : Int -> Int
 objectZOrder zOrder =
     1000 - zOrder
-
-
-{-| An object's `zOrder` and its first animation's first frame's
-geometry, only when every step actually resolves to something real --
-gates out `Trigger`/`Spot` (no `zOrder`), objects with no `animations` at
-all, and any animation with an empty `frames` list or a frame name the
-sheet doesn't actually have.
--}
-renderableFrame : SpriteSheet -> ObjectEntry -> Maybe ( Int, FrameGeometry )
-renderableFrame sheet object =
-    case ( object.zOrder, List.head object.animations |> Maybe.andThen (.frames >> List.head) ) of
-        ( Just zOrder, Just frameName ) ->
-            SpriteSheet.frame frameName sheet |> Maybe.map (\geometry -> ( zOrder, geometry ))
-
-        _ ->
-            Nothing
 
 
 
@@ -825,27 +815,32 @@ toGL v =
     V2.vec2 v.x v.y
 
 
-{-| Every one of this `Scene`'s own entities -- every layer (its own
-tiles batched into one mesh, since a layer's tiles never need to
-individually interleave in z-order with anything else) plus one entity
-per renderable object (kept separate, *not* batched into one big objects
-mesh, specifically so each object's own `zOrder` still determines its
-individual place in the draw-order sequence relative to every layer --
-batching them would silently break z-ordering for any object whose
-`zOrder` falls between two layers, even though nothing in today's real
-scenes happens to exercise that case) -- each tagged with its own sort
-key (`layerZOrder`/`objectZOrder`), **unsorted and unsplit**.
+{-| Every one of this `Scene`'s own _layer_ entities (its own tiles
+batched into one mesh, since a layer's tiles never need to individually
+interleave in z-order with anything else) -- each tagged with its own
+sort key (`layerZOrder`), **unsorted**.
+
+**No longer renders `scene.objects` at all** -- that used to be this
+function's other half (`objectEntity`/`renderableFrame`, both deleted),
+a static, first-frame-only render taken straight off `ObjectEntry.
+animations`, entirely disconnected from Zak. Every scene object is
+already promoted into a real `Actor` (`Engine.Actor.objectActors`), so
+`Main.elm`'s own per-actor loop (`Engine.Actor.toEntity`, fed by its own
+costume-resolution step) already draws every one of them, live and
+Zak-driven, exactly the same way it draws Delores/Coroner -- see
+`design/Engine Implementation.md`'s "Costume" section. Duplicating that
+rendering here too would double-draw every object.
 
 Replaces the old `entitiesBehindActors`/`entitiesInFrontOfActors` pair --
 their whole reason to exist was partitioning entities around a
 DOM-stacked `Canvas` actor layer sandwiched between two WebGL canvases.
-Now that actors render as real entities within this same list (see
-`Main.elm`'s own `sceneView`), that split serves no purpose: the caller
-appends its own `(Int, Entity)` pairs (actors) to what this returns,
-sorts the combined list by the tagged key, and draws everything through
-one `WebGL.toHtmlWith` call. `Scene` itself stays actor-agnostic here --
-it has no idea an actor exists, it just hands back "my own stuff, each
-tagged with where it belongs in the draw order."
+Now that actors (and objects) render as real entities within this same
+combined list (see `Main.elm`'s own `sceneView`), that split serves no
+purpose: the caller appends its own `(Int, Entity)` pairs to what this
+returns, sorts the combined list by the tagged key, and draws everything
+through one `WebGL.toHtmlWith` call. `Scene` itself stays actor-agnostic
+here -- it has no idea an actor exists, it just hands back "my own
+stuff, each tagged with where it belongs in the draw order."
 
 `projection` is the caller's own orthographic matrix (see `Uniforms`'
 doc) -- built once per frame in `Main.elm`, not here, since it depends on
@@ -874,12 +869,8 @@ reasoning) -- revisit if this is ever measured to matter.
 -}
 entitiesWithZOrder : Mat4 -> Vec2 -> Texture -> SpriteSheet -> Scene -> List ( Int, Entity )
 entitiesWithZOrder projection camera atlas sheet scene =
-    List.concat
-        [ allSceneLayers scene
-            |> List.map (\layer -> ( layerZOrder layer.zOrder, layerEntity projection camera atlas sheet layer ))
-        , scene.objects
-            |> List.filterMap (objectEntity projection camera atlas sheet scene.size.y)
-        ]
+    allSceneLayers scene
+        |> List.map (\layer -> ( layerZOrder layer.zOrder, layerEntity projection camera atlas sheet layer ))
 
 
 layerEntity : Mat4 -> Vec2 -> Texture -> SpriteSheet -> LayerEntry -> Entity
@@ -912,29 +903,6 @@ tilesMesh atlas sheet names =
     List.foldl step ( 0, [] ) names |> Tuple.second |> WebGL.triangles
 
 
-{-| One object, if it has anything to show (`renderableFrame`'s own
-gating -- `Trigger`/`Spot`, an object with no `animations`, or a frame
-name the sheet doesn't have all resolve to `Nothing` here too). `position`
-is the sprite's own *center*, `objectPositionY` flips the floor-up Y
-convention to top-down. Returns the object's own `objectZOrder` alongside
-its `Entity` -- see `entitiesWithZOrder`'s own doc for why every object
-needs to carry its individual sort key rather than just relying on array
-order.
--}
-objectEntity : Mat4 -> Vec2 -> Texture -> SpriteSheet -> Float -> ObjectEntry -> Maybe ( Int, Entity )
-objectEntity projection camera atlas sheet roomHeight object =
-    renderableFrame sheet object
-        |> Maybe.map
-            (\( zOrder, geometry ) ->
-                let
-                    anchor =
-                        Vector2.vec2 object.position.x (objectPositionY roomHeight object)
-                in
-                -- Objects don't carry their own `parallax` (same implicit
-                -- `parallax = 1` `viewObjectPure`'s own doc already notes)
-                -- or their own mirroring -- objects never flip today.
-                ( objectZOrder zOrder, frameEntity projection camera atlas anchor False geometry )
-            )
 
 
 {-| Builds one entity for a single frame, anchored at a world-space point

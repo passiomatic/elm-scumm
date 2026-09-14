@@ -170,19 +170,6 @@ type alias SceneAssets =
     }
 
 
-{-| An actor costume's full bundle -- the decoded rig (every named
-animation, e.g. `"walk_front"`/`"stand_right"`), its matching sprite
-sheet's frame data, and the loaded WebGL texture those frames crop from.
-Not drawn anywhere yet (that's separate, later work) -- this step only
-gets it loaded and `Loaded`.
--}
-type alias CostumeAssets =
-    { animations : List Animation
-    , spriteSheet : SpriteSheet
-    , texture : GLTexture.Texture
-    }
-
-
 {-| Looks up a room's `SceneAssets`: `Loaded` only once the `Scene`
 itself is `Loaded` *and* the `SpriteSheet`/`Texture` its own `sheet`
 names have landed too, `Failed` if any of the three has, `Loading`
@@ -233,13 +220,13 @@ sheet-keyed `spriteSheets`/`glTextures` lookup -- literally the same two
 dicts a `Scene` looks its own sheet up in, per this module's own
 "share the SpriteSheet/Texture dicts" design.
 -}
-costumeAssetsFor : String -> PlayingModel -> LoadStatus CostumeAssets
+costumeAssetsFor : String -> PlayingModel -> LoadStatus Actor.CostumeAssets
 costumeAssetsFor name model =
     case Dict.get name model.costumeAnimations |> Maybe.withDefault Assets.NotAsked of
         Assets.Loaded animations ->
             case List.head animations |> Maybe.map .sheet of
                 Just sheet ->
-                    Assets.map2 (CostumeAssets animations)
+                    Assets.map2 (Actor.CostumeAssets animations)
                         (Dict.get sheet model.spriteSheets |> Maybe.withDefault Assets.NotAsked)
                         (Dict.get sheet model.glTextures |> Maybe.withDefault Assets.NotAsked)
 
@@ -259,7 +246,7 @@ costumeAssetsFor name model =
 {-| `costumeAssetsFor`, collapsed to a `Maybe` -- same reasoning as
 `loadedSceneAssets`.
 -}
-loadedCostumeAssets : String -> PlayingModel -> Maybe CostumeAssets
+loadedCostumeAssets : String -> PlayingModel -> Maybe Actor.CostumeAssets
 loadedCostumeAssets name model =
     case costumeAssetsFor name model of
         Assets.Loaded assets ->
@@ -1363,74 +1350,58 @@ mouseOptions =
     }
 
 
-{-| An actor's own costume entities for this frame (`body` + `head1`, plus
-conditionally `blink` -- 0, 2, or 3 total), if everything needed to draw
-it has actually loaded: its own `CostumeAssets` (resolved generically via
-`Actor.costumeName`/`loadedCostumeAssets`, not a hardcoded name) and its
-live `Actor` (for `position`/`direction`/`isWalking`, already in hand --
-the caller iterates real `Actor`s directly now, not a hardcoded lookup).
-`[]` whenever any of that doesn't resolve -- no costume field on this
-actor's `zakBehavior` at all, or its costume assets haven't finished
-loading yet -- just means it isn't added to this frame's entity list, not
-a crash. Called once per actor in the current room (`sceneView`), so any
-actor with a real `default_costume` gets full costume rendering "for
-free" -- this used to be Delores-specific (`deloresEntity`, hardcoded to
-`Actor.heroId`/`deloresCostumeName`); now it's the generic mechanism both
-she and the Coroner (`World.elm`) render through identically. The
-costume-rendering conventions themselves (`Actor.bodyLayerName`/
-`Actor.animationName`/etc.) live in `Engine.Actor`, not here -- they're
-engine-side knowledge no Dinky/JSON data encodes, not `Main.elm`-specific
-rendering glue.
+{-| Resolves an actor's own costume assets for this frame, regardless of
+which of the two real sources applies: a separately-fetched, Zak-named
+costume (`Actor.costumeName` resolving `default_costume`/`Actor.
+set_costume`'s own runtime override -- the existing `loadedCostumeAssets`
+lookup, unchanged), or -- once that comes up empty -- this actor's own
+room-embedded `ObjectEntry.animations`, found by id in the current room's
+already-loaded `sceneAssets.scene.objects` and reusing that same room's
+already-loaded `spriteSheet`/`texture` (no new fetch: an object's own
+animations were already decoded as part of its scene's JSON). `Nothing`
+for a plain hotspot/spot marker (no costume, no matching object with
+animations either) -- same as today, just now covering both sources
+generically. See `design/Engine Implementation.md`'s "Costume" section.
 -}
-costumeEntity : Mat4 -> Vec2 -> PlayingModel -> Actor -> List ( Int, WebGL.Entity )
-costumeEntity projectionMatrix camera model actor =
+resolveCostumeAssets : PlayingModel -> SceneAssets -> Actor -> Maybe Actor.CostumeAssets
+resolveCostumeAssets model sceneAssets actor =
     case Actor.costumeName model.zakState actor |> Maybe.andThen (\name -> loadedCostumeAssets name model) of
         Just costumeAssets ->
-            let
-                ( _, flip ) =
-                    Actor.poseSuffix actor.direction
+            Just costumeAssets
 
-                -- A `play_animation`/`loop_animation` override takes
-                -- priority over the direction/`isWalking`-derived default,
-                -- resolved against this actor's own real costume data
-                -- (exact name first, else direction-suffixed --
-                -- `Actor.resolveAnimationName`).
-                animationName =
-                    case actor.playingAnimation of
-                        Just playing ->
-                            Actor.resolveAnimationName costumeAssets.animations actor.direction playing.name
+        Nothing ->
+            sceneAssets.scene.objects
+                |> List.filter (\object -> object.name == actor.id)
+                |> List.head
+                |> Maybe.andThen
+                    (\object ->
+                        case object.animations of
+                            [] ->
+                                Nothing
 
-                        Nothing ->
-                            Actor.animationName actor
+                            animations ->
+                                Just { animations = animations, spriteSheet = sceneAssets.spriteSheet, texture = sceneAssets.texture }
+                    )
 
-                -- `Nothing` (today's eternally-looping-from-wall-clock
-                -- behavior) unless a played animation is active, in which
-                -- case frames are measured relative to when *that*
-                -- playback started, freezing on the last frame when it
-                -- isn't set to loop (`Actor.layerFrame`'s own doc).
-                playState =
-                    actor.playingAnimation |> Maybe.map (\playing -> { startTime = playing.startTime, loop = playing.loop })
 
-                buildEntity zOrder geometry =
-                    ( zOrder, Scene.frameEntity projectionMatrix camera costumeAssets.texture actor.position flip geometry )
-
-                body =
-                    Actor.layerFrame model.lastFrameTime playState costumeAssets.spriteSheet animationName Actor.bodyLayerName costumeAssets.animations
-                        |> Maybe.map (buildEntity Actor.costumeZOrder)
-
-                head =
-                    Actor.layerFrame model.lastFrameTime playState costumeAssets.spriteSheet animationName Actor.headLayerName costumeAssets.animations
-                        |> Maybe.map (buildEntity (Actor.costumeZOrder + 1))
-
-                blink =
-                    if Actor.isBlinking model.lastFrameTime && not (Actor.isWalking actor) && actor.playingAnimation == Nothing then
-                        Actor.layerFrame model.lastFrameTime playState costumeAssets.spriteSheet animationName Actor.blinkLayerName costumeAssets.animations
-                            |> Maybe.map (buildEntity (Actor.costumeZOrder + 2))
-
-                    else
-                        Nothing
-            in
-            List.filterMap identity [ body, head, blink ]
+{-| An actor's own entities for this frame -- resolves its `CostumeAssets`
+(`resolveCostumeAssets`, covering both a fetched costume and a room's own
+object animations) then delegates the actual entity-building to
+`Engine.Actor.toEntity`, the same "resolve which assets apply here,
+build entities in `Engine.*`" split `Engine.Scene`'s own `frameEntity`/
+`objectEntity` already established. `[]` whenever nothing resolves at
+all -- no costume field on this actor's `zakBehavior`, no matching room
+object with animations either, or the resolved costume's assets haven't
+finished loading yet. Called once per actor in the current room
+(`sceneView`), so any actor with a real costume -- fetched or
+room-embedded -- gets full rendering "for free," costumed actor and
+object alike.
+-}
+actorEntities : Mat4 -> Vec2 -> PlayingModel -> SceneAssets -> Actor -> List ( Int, WebGL.Entity )
+actorEntities projectionMatrix camera model sceneAssets actor =
+    case resolveCostumeAssets model sceneAssets actor of
+        Just costumeAssets ->
+            Actor.toEntity projectionMatrix camera model.lastFrameTime costumeAssets actor
 
         Nothing ->
             []
@@ -1512,17 +1483,18 @@ sceneView model =
                         projectionMatrix =
                             projection width height
 
-                        -- One combined, fully z-sorted list -- the
-                        -- scene's own entities, every costumed actor's own
-                        -- entities in this room (`body` + `head1`, plus,
-                        -- conditionally, `blink` -- see `costumeEntity`'s
+                        -- One combined, fully z-sorted list -- the scene's
+                        -- own layer entities, every actor's own entities in
+                        -- this room (costumed characters *and* objects
+                        -- alike, both routed through `actorEntities`/
+                        -- `Engine.Actor.toEntity` -- see that function's
                         -- own doc), and `Fx`'s own full-screen overlay
                         -- entities (always drawn last, see `Fx.fxZOrder`),
                         -- sorted together by the shared numeric sort key
                         -- all three carry.
                         entities =
                             (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture assets.spriteSheet assets.scene
-                                ++ List.concatMap (costumeEntity projectionMatrix cameraOffset model) (Engine.actorsInRoom (Just room.name) model.actors)
+                                ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (Engine.actorsInRoom (Just room.name) model.actors)
                                 ++ Fx.entitiesWithZOrder projectionMatrix width height model.fx
                             )
                                 |> List.sortBy Tuple.first

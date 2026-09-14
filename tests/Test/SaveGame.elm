@@ -2,7 +2,6 @@ module Test.SaveGame exposing (suite)
 
 import Engine.Actor as Actor
 import AltMath.Vector2 exposing (vec2)
-import Color
 import Dict
 import Engine.Direction exposing (Direction(..))
 import Engine.Scene as Scene
@@ -23,17 +22,13 @@ sampleState id =
     { id = id
     , name = "Renamed"
     , position = vec2 5 5
-    , zOrder = 1
     , anchor = vec2 0 0
-    , allowsScaling = False
     , direction = Back
     , hotspot = Geometry.rectZero
     , usePosition = vec2 0 0
     , useDirection = Right
-    , visible = True
     , interactive = True
     , roomId = Just "TestRoom"
-    , textColor = Color.white
     }
 
 
@@ -68,7 +63,6 @@ suite =
                         , \_ -> result.position |> Expect.equal (vec2 5 5)
                         , \_ -> result.direction |> Expect.equal Back
                         , \_ -> result.roomId |> Expect.equal (Just "TestRoom")
-                        , \_ -> result.textColor |> Expect.equal Color.white
                         , \_ -> result.zakBehavior |> Expect.equal template.zakBehavior
                         , \_ -> result.motors |> Expect.equal template.motors
                         ]

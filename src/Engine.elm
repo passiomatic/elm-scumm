@@ -25,7 +25,6 @@ See `Engine.Actor`/`Engine.Scene` for helper functions that work with these type
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
-import Color exposing (Color)
 import Dict exposing (Dict)
 import Engine.Direction exposing (Direction(..))
 import Fx exposing (..)
@@ -55,7 +54,6 @@ type alias Actor =
     { id : ActorId
     , name : String
     , position : Vec2
-    , zOrder : Float
 
     {- A normalized 0..1 ratio (not pixels) describing where on the
        actor's own rendered costume `position` is anchored -- default
@@ -68,16 +66,13 @@ type alias Actor =
        resolves a `(0,0)` size, making the anchor a no-op, same as today.
     -}
     , anchor : Vec2
-    , allowsScaling : Bool
     , direction : Direction
     , hotspot : Rect
     , usePosition : Vec2
     , useDirection : Direction
-    , visible : Bool
     , interactive : Bool
     , roomId : Maybe SceneId
     , motors : List Motor
-    , textColor : Color
     , zakBehavior : Maybe Value
     , playingAnimation : Maybe PlayingAnimation
     }

@@ -39,8 +39,8 @@
 # "DeloresAnimation", footstep_sound = SOUNDID(footstep_normal), ... })`).
 # `name`/`talk_color`/`default_costume` are ported (the real `0xbd8cbf`
 # RGB int reshaped into this codebase's own `"#rrggbbaa"` hex-string
-# convention, `Engine.Helpers.stringToColor`/`SaveGame.elm`'s
-# `Actor.textColor`); `jibber_sid`/`footstep_sound`/`triggerSound` are
+# convention, `Engine.Helpers.stringToColor`); `jibber_sid`/
+# `footstep_sound`/`triggerSound` are
 # deliberately NOT ported -- there is no sound engine, no `SOUNDID`, and
 # no per-frame animation-trigger dispatch anywhere in this codebase yet,
 # so there's nothing for them to attach to.
@@ -51,7 +51,9 @@
 # yet: `Engine.Boot.attachAll` only ever attaches a whole `zakBehavior`
 # table to the matching Elm `Actor`, it doesn't harvest individual fields
 # like `name`/`talk_color`/`default_costume` into the real `Actor.name`/
-# `.textColor`/rendering data. So this only fixes Delores's *identity* in
+# rendering data (`talk_color` isn't read anywhere at all today -- `Actor`
+# no longer even has a `textColor` field to harvest it into). So this
+# only fixes Delores's *identity* in
 # the Zak world to match the real source -- she still renders as
 # whatever placeholder sprite `World.hero`/`Artwork/Hero.elm` provides
 # until the real costume (`Animation/DeloresAnimation.json` +

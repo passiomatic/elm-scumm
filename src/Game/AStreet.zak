@@ -48,10 +48,9 @@
 #  Wired into the live game via Engine.Boot -- this file is fetched for
 #  real (Engine.Assets.fetchText, per Engine.Boot.sourceUrls), not a
 #  compiled-in copy. Still not yet true: an actual door connecting
-#  AStreet and MainStreet
-#  (MainStreet's front-door object triggering a `ChangeRoom` here, and an
-#  anchor actor here playing the "mainStreetDoor" role `World.dinerDoor`
-#  plays for Diner) -- both are separate, subsequent wiring work.
+#  AStreet and MainStreet, real, clickable in-game traversal via the
+#  promoted door object-actors both scenes' own JSON geometry already
+#  provides -- separate, subsequent wiring work.
 #
 # ----------------------------------------------------------------------------
 

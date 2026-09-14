@@ -4,11 +4,14 @@ module Engine.Helpers exposing
     , stringToColor
     )
 
-{-| Shared hex-string `Color` conversions — extracted from `SaveGame.elm`'s
-own private `colorToString`/`stringToColor` (originally written just for
-`Actor.textColor`) since `Engine.Scene.ambientLight` needs the exact same
-kind of round-trip, and duplicating the logic per-caller wasn't worth it.
-`SaveGame.elm` now calls these too, instead of keeping its own copy.
+{-| Shared hex-string `Color` conversions — originally extracted from
+`SaveGame.elm`'s own private `colorToString`/`stringToColor` (written for
+the now-removed `Actor.textColor`, dead weight since nothing ever read
+`talk_color` back out of Zak into it) since `Engine.Scene.ambientLight`
+needs the exact same kind of round-trip, and duplicating the logic
+per-caller wasn't worth it. `SaveGame.elm` no longer has a color field of
+its own to encode, so `Engine.Scene` is this module's only real caller
+today.
 
 Encodes/decodes `avh4/elm-color`'s `Color` as a CSS-style hex string, using
 `rtfeldman/elm-hex` (byte <-> hex-digit-pair) and `Bitwise` (extracting each

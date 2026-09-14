@@ -70,11 +70,10 @@ over:**
     so — the same reshaping this module's other "Resolved" bullets already
     describe — `Bank.json` was changed to use `#rrggbbaa` hex instead
     (`"#a18993ff"`), decoded via `Engine.Helpers.stringToColor`/
-    `colorToString`, the same hex codec `SaveGame.elm`'s `Actor.textColor`
-    already used (extracted there into `Engine.Helpers` specifically so
-    both could share it, with alpha added since `SaveGame.elm`'s original
-    version was RGB-only). `color1`/`color2` (once `lights` is tackled)
-    can reuse the same codec.
+    `colorToString` (originally extracted from `SaveGame.elm`'s own
+    private hex codec, written for the now-removed `Actor.textColor`,
+    with alpha added since that original version was RGB-only).
+    `color1`/`color2` (once `lights` is tackled) can reuse the same codec.
   - **Wiped:** `roomBounds` (the scene-level one — unrelated to
     `ObjectEntry.hotspot`'s own rect, `Geometry.Rect` now, see the
     "Resolved" bullet below) has been removed entirely — field, codec,
@@ -148,11 +147,11 @@ over:**
     already uses — so `objectEntryCodec` is now an ordinary `Codec.object`
     composition too, no hand-built `Codec.build` needed.
 
-`layers[].zOrder` (renamed here from `zsort`, matching both the JSON's
-own field name and `Engine.elm`'s existing `Actor.zOrder : Float`) is the
-one place a JSON key and an Elm field name were still deliberately kept
-in sync by renaming the _Elm_ side, not just decoding under a different
-name — every other field above already had a matching camelCase JSON key
+`layers[].zOrder` (renamed here from `zsort`, matching the JSON's own
+field name) is the one place a JSON key and an Elm field name were still
+deliberately kept in sync by renaming the _Elm_ side, not just decoding
+under a different name — every other field above already had a matching
+camelCase JSON key
 to decode from directly.
 
 **`objects[]` no longer merges with a `define_scene` table's own fields
@@ -424,8 +423,7 @@ sceneCodec sheet =
         |> Codec.buildObject
 
 
-{-| `#rrggbb`/`#rrggbbaa` hex, via `Engine.Helpers` — the same codec
-`SaveGame.elm`'s `Actor.textColor` uses.
+{-| `#rrggbb`/`#rrggbbaa` hex, via `Engine.Helpers`.
 -}
 colorCodec : Codec Color
 colorCodec =

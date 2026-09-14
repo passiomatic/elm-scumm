@@ -18,7 +18,7 @@ import List.Zipper as Zipper exposing (Zipper)
 real WebGL costume pipeline (`Main.elm`'s `costumeEntity`, driven by
 `Animation/DeloresAnimation.json` via her own `default_costume` Zak
 field) -- so `hero` no longer needs `Actor.template`'s real-sprite-sheet
-parameter, just a plain `Actor.make` like `dinerDoor` below gets.
+parameter, just a plain `Actor.make`.
 -}
 hero : Actor
 hero =
@@ -41,27 +41,10 @@ coroner =
         |> Actor.setPosition (vec2 330 140)
 
 
-{-| A minimal, invisible anchor actor whose only job is to be a valid
-`ChangeRoom` target (`ChangeRoom` looks up a door-shaped actor and reads
-*its own* `roomId` to know where to send the traveling actor, then places
-them at its use position/direction) -- there's no real "Diner door" Actor
-yet (object-to-Actor promotion is separately out of scope, see
-`Engine.Scene.BoundObject`'s own doc), so this stands in for it.
--}
-dinerDoor : Actor
-dinerDoor =
-    Actor.make "DinerDoor" "DinerDoor"
-        |> Actor.setRoom "Diner"
-        |> Actor.setInteractive False
-        |> Actor.setVisible False
-        |> Actor.setUsePosition (vec2 240 90)
-
-
 actors : Dict ActorId Actor
 actors =
     [ hero
     , coroner
-    , dinerDoor
     ]
         |> List.map (\actor -> ( actor.id, actor ))
         |> Dict.fromList
@@ -86,6 +69,13 @@ rooms dinerScene =
 -- GAME START
 
 
+{-| No hand-rolled anchor actor needed for this: `MainStreetDoor` is the
+real, promoted door object-actor already sitting in Diner (from
+`Diner.json`'s own geometry, via `Engine.Actor.objectActors`) -- its own
+`roomId` ("Diner") and real `usePosition`/`useDirection` are exactly what
+`ChangeRoom`'s handler needs to place Delores at boot, the same way it
+would for a real in-game door traversal.
+-}
 startupScript : List WorldChange
 startupScript =
-    [ ChangeRoom Actor.heroId "DinerDoor" ]
+    [ ChangeRoom Actor.heroId "MainStreetDoor" ]

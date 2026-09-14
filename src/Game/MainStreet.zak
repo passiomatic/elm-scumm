@@ -57,10 +57,11 @@
 #
 #  Wired into the live game via Engine.Boot -- this file is fetched for
 #  real (Engine.Assets.fetchText, per Engine.Boot.sourceUrls), not a
-#  compiled-in copy. Still not yet true: any actual doors (a
-#  MainStreet <-> Diner anchor-actor pair like `World.dinerDoor`, and
-#  another MainStreet <-> AStreet pair) -- separate, subsequent wiring
-#  work. `SpriteSheets/MainStreet.png`/`.json` do exist though (real
+#  compiled-in copy. Still not yet true: any actual doors (real,
+#  clickable in-game traversal between MainStreet <-> Diner and
+#  MainStreet <-> AStreet, via the promoted door object-actors both
+#  scenes' own JSON geometry already provides) -- separate, subsequent
+#  wiring work. `SpriteSheets/MainStreet.png`/`.json` do exist though (real
 #  TexturePacker output, same shape as Diner's and AStreet's own), so once
 #  wired, MainStreet is renderable via `Engine.Scene.entitiesWithZOrder`
 #  the same way Diner already is -- no separate art pipeline gap here.

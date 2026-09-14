@@ -33,7 +33,6 @@ module Engine.Actor exposing
     , renderBalloon
     , resolveAnimationName
     , runScript
-    , setAllowsScaling
     , setBalloon
     , setDirection
     , setHotspot
@@ -45,7 +44,6 @@ module Engine.Actor exposing
     , setRoom
     , setUseDirection
     , setUsePosition
-    , setVisible
     , setZakBehavior
     , silence
     , update
@@ -72,7 +70,6 @@ module's own history was.
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
-import Color exposing (Color)
 import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, Motor(..), SceneId, VerbId, WorldChange(..), inventoryId)
 import Engine.Animation exposing (Animation)
@@ -125,11 +122,6 @@ setAnchor anchor actor =
     { actor | anchor = anchor }
 
 
-setAllowsScaling : Bool -> Actor -> Actor
-setAllowsScaling value actor =
-    { actor | allowsScaling = value }
-
-
 setDirection : Direction -> Actor -> Actor
 setDirection direction actor =
     { actor | direction = direction }
@@ -148,11 +140,6 @@ setRoom roomId actor =
 setInteractive : Bool -> Actor -> Actor
 setInteractive value actor =
     { actor | interactive = value }
-
-
-setVisible : Bool -> Actor -> Actor
-setVisible value actor =
-    { actor | visible = value }
 
 
 {-| Attaches the Zak table `define_actor` returned for this actor —
@@ -188,12 +175,6 @@ setBalloon text wait actor =
         timeout =
             max 0.7 (toFloat (String.length text) * textSpeed)
 
-        -- color =
-        --     -- @@TODO use Actor.textColor
-        --     if actor.id == heroId then
-        --         Color.white
-        --     else
-        --         Color.yellow
         data =
             { text = text
             , timeout = timeout
@@ -261,15 +242,14 @@ objectActors roomId scene =
         |> Dict.fromList
 
 
-{-| Visually, this actor is inert: it stays `visible = False` since the
-object it represents is already drawn by `Engine.Scene`'s own WebGL
-rendering (driven by `ObjectEntry`'s own geometry/animations, not a
-costume at all -- the same split Delores's own real costume rendering
-already established, gated on `Actor.costumeName` resolving to `Nothing`
-for an object-actor). `anchor`/`allowsScaling`/`zOrder`/`direction`/
-`textColor`/`motors` are left at `make`'s own defaults on purpose --
-confirmed dead reads for any actor that never resolves a costume (a
-`vec2 0 0` `sourceSize` makes `anchor` a no-op regardless, see
+{-| Visually, this actor is inert: the object it represents is already
+drawn by `Engine.Scene`'s own WebGL rendering (driven by `ObjectEntry`'s
+own geometry/animations, not a costume at all -- the same split Delores's
+own real costume rendering already established, gated on
+`Actor.costumeName` resolving to `Nothing` for an object-actor).
+`anchor`/`direction`/`motors` are left at `make`'s own defaults on
+purpose -- confirmed dead reads for any actor that never resolves a
+costume (a `vec2 0 0` `sourceSize` makes `anchor` a no-op regardless, see
 `anchorOffset`'s own doc).
 
 Only fields that matter to the *logic* layer are actually mapped:
@@ -320,7 +300,6 @@ objectActor roomId roomHeight object =
     make object.name object.name
         |> setPosition (Vector2.vec2 object.position.x (Scene.objectPositionY roomHeight object))
         |> setRoom roomId
-        |> setVisible False
         |> setInteractive (object.kind == Scene.Default)
         |> setHotspot (toAdditiveHotspot (Maybe.withDefault Geometry.rectZero object.hotspot))
         |> setUsePosition (toAdditiveOffset (Maybe.withDefault Vector2.zero object.usePosition))
@@ -399,18 +378,14 @@ make id name =
     { id = id
     , name = name
     , position = Vector2.zero
-    , zOrder = 1
     , anchor = vec2 0.5 1.0
-    , allowsScaling = False
     , direction = Right
     , hotspot = Geometry.rectZero
     , usePosition = Vector2.zero
     , useDirection = Right
-    , visible = True
     , interactive = True
     , roomId = Nothing
     , motors = []
-    , textColor = Color.white
     , zakBehavior = Nothing
     , playingAnimation = Nothing
     }
@@ -620,7 +595,6 @@ renderBalloon sceneScaling actor translation =
                 [ A.class "balloon"
                 , A.style "top" (String.fromFloat p.y ++ "px")
                 , A.style "left" (String.fromFloat p.x ++ "px")
-                , A.style "color" (Color.toCssString actor.textColor)
                 ]
                 [ H.div [ A.class "balloon__content" ] [ H.text (actorName ++ data.text) ]
                 ]
@@ -638,7 +612,7 @@ renderBalloon sceneScaling actor translation =
 real `define_actor(..., { default_costume = "..." })` in `Boot.zak`) --
 rather than any hardcoded per-actor name. `Nothing` for any actor with no
 `zakBehavior` at all, or none whose table defines this field (every
-scene-object actor, `dinerDoor`, ...) -- same as "no costume" today. A
+scene-object actor, e.g. `MainStreetDoor`) -- same as "no costume" today. A
 second actor needing a costume needs no new Elm code at all, just its own
 real `default_costume` field plus a real costume JSON asset -- see
 `Main.elm`'s `costumeEntity`/`tryStartPlaying`, which both consume this

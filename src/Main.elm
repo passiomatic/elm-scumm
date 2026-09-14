@@ -455,7 +455,7 @@ type alias LoadingModel =
 
 
 {-| The room the game boots directly into -- matches `World.startupScript`'s
-own `ChangeRoom Actor.heroId "DinerDoor"`.
+own `ChangeRoom Actor.heroId "MainStreetDoor"`.
 -}
 startingSceneId : SceneId
 startingSceneId =

@@ -2,43 +2,45 @@
 
 Named-field collections. A table is a reference, not a plain value, the same as an array. Dot syntax (`table.field`, `table.field = value`) already covers reading and writing a field for most cases — the functions below are a callable spelling of the same two operations, needed when the field name itself is a runtime value rather than a literal identifier.
 
-## Table.get(name, table)
+`table` comes first in every function below, matching `Array`'s own argument order (see the "Array" page for why).
+
+## Table.get(table, name)
 
 Value of the field named `name` (a `String`) on `table`. Errors if the field doesn't exist, same as reading `table.name` would.
 
 ```
 let r = { x = 1 }
-Table.get("x", r)   -- 1
+Table.get(r, "x")   -- 1
 ```
 
-## Table.get_default(name, default, table)
+## Table.get_default(table, name, default)
 
 Like `Table.get`, but returns `default` instead of erroring if `name` isn't present.
 
 ```
 let r = { x = 1 }
-Table.get_default("x", 0, r)   -- 1
-Table.get_default("z", 0, r)   -- 0 (no "z" field, so the default)
+Table.get_default(r, "x", 0)   -- 1
+Table.get_default(r, "z", 0)   -- 0 (no "z" field, so the default)
 ```
 
-## Table.set(name, value, table)
+## Table.set(table, name, value)
 
 Sets the field named `name` to `value`, creating it if it doesn't already exist.
 
 ```
 let r = { x = 1 }
-Table.set("x", 99, r)   -- r is now { x = 99 }
-Table.set("y", 2, r)    -- r is now { x = 99, y = 2 }
+Table.set(r, "x", 99)   -- r is now { x = 99 }
+Table.set(r, "y", 2)    -- r is now { x = 99, y = 2 }
 ```
 
-## Table.member?(name, table)
+## Table.member?(table, name)
 
 True if `table` has a field named `name`. The only way to test for a field's presence without risking the error `get`/dot access would raise for a missing one.
 
 ```
 let r = { x = 1 }
-Table.member?("x", r)   -- true
-Table.member?("z", r)   -- false
+Table.member?(r, "x")   -- true
+Table.member?(r, "z")   -- false
 ```
 
 ## Table.clone(table)
@@ -48,12 +50,12 @@ A new table with the same fields as `table` — a shallow copy, same semantics a
 ```
 let r = { x = 1 }
 let s = Table.clone(r)
-Table.set("x", 99, s)
+Table.set(s, "x", 99)
 r   -- { x = 1 }, unaffected
 
 let inner = { y = 1 }
 let t = { nested = inner }
 let u = Table.clone(t)
-Table.set("y", 99, Table.get("nested", u))
+Table.set(Table.get(u, "nested"), "y", 99)
 t   -- { nested = { y = 99 } } — the nested table was shared, not copied
 ```

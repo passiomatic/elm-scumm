@@ -154,12 +154,12 @@ let MainStreet = define_scene("MainStreet", {
         # as Bank.zak's own `star1`/`starB1` loop.
         let star_offset = 983
         for i in Array.range(1, 66):
-            let star = Table.get("star" ++ String.from(i), self)
+            let star = Table.get(self, "star" ++ String.from(i))
             object_offset(star, { x = star_offset, y = 0 })
             twinkle_star(star, 0.01, 0.1, random(0, 0.3), random(0.6, 1))
         end
         for i in Array.range(1, 12):
-            let star = Table.get("starB" ++ String.from(i), self)
+            let star = Table.get(self, "starB" ++ String.from(i))
             object_offset(star, { x = star_offset, y = 0 })
             twinkle_star(star, 0.05, 0.3, 0, 1)
         end

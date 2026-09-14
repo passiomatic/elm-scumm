@@ -240,7 +240,7 @@ suite =
                     run noNatives
                         """
                         let f = function(a, list=[]):
-                            Array.push(a, list)
+                            Array.push(list, a)
                             return Array.length(list)
                         end
                         let one = f(1)
@@ -491,7 +491,7 @@ return t.x"""
                 -- mutates the array cell a const-bound name points at, it
                 -- never rebinds the name
                 , ( """const a = [1, 2]
-Array.push(3, a)
+Array.push(a, 3)
 return Array.length(a)"""
                   , Just (VNumber 3)
                   )
@@ -648,7 +648,7 @@ let count = 0
 for x in a:
     count = count + 1
     if count == 1:
-        Array.push(3, a)
+        Array.push(a, 3)
     end
 end
 return count"""
@@ -660,7 +660,7 @@ for x in a:
     if x == 3:
         break
     end
-    Array.push(x, seen)
+    Array.push(seen, x)
 end
 return Array.length(seen)"""
                   , Just (VNumber 2)
@@ -671,7 +671,7 @@ for x in a:
     if x == 3:
         continue
     end
-    Array.push(x, seen)
+    Array.push(seen, x)
 end
 return Array.length(seen)"""
                   , Just (VNumber 4)
@@ -897,7 +897,7 @@ return counter_a()"""
                         |> Expect.equal (Ok (VBool True))
             , test "Array/Table are seeded by Interpreter.run itself, even with zero natives passed in" <|
                 \_ ->
-                    run noNatives "return Array.length([1, 2, 3]) + Table.get(\"x\", { x = 1 })"
+                    run noNatives "return Array.length([1, 2, 3]) + Table.get({ x = 1 }, \"x\")"
                         |> Expect.equal (Ok (VNumber 4))
             , test "a caller cannot override the built-in Array/Table — builtinNatives always wins, same protection true/false/nil get" <|
                 \_ ->
@@ -908,7 +908,7 @@ return counter_a()"""
                                 , ( "Table", NativeFunction (\state _ -> Ok ( VNumber 999, state )) )
                                 ]
                     in
-                    run natives "return Array.length([1, 2, 3]) + Table.get(\"x\", { x = 1 })"
+                    run natives "return Array.length([1, 2, 3]) + Table.get({ x = 1 }, \"x\")"
                         |> Expect.equal (Ok (VNumber 4))
             , test "Math/String/Debug/type are also seeded by Interpreter.run itself, even with zero natives passed in — full coverage of each lives in Test.Zak.Math/Test.Zak.String/Test.Zak.Debug/Test.Zak.Globals" <|
                 \_ ->

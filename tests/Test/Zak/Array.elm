@@ -48,66 +48,66 @@ suite =
                     runExpr "Array.empty?(1)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
             ]
-        , describe "get" <|
+        , describe "get (array first, matching every other Array function — index/predicate/fn operands after)" <|
             [ test "first, middle, and last element" <|
                 \_ ->
                     Expect.all
-                        [ \_ -> runExpr "Array.get(0, [10, 20, 30])" |> Expect.equal (Ok (VNumber 10))
-                        , \_ -> runExpr "Array.get(1, [10, 20, 30])" |> Expect.equal (Ok (VNumber 20))
-                        , \_ -> runExpr "Array.get(2, [10, 20, 30])" |> Expect.equal (Ok (VNumber 30))
+                        [ \_ -> runExpr "Array.get([10, 20, 30], 0)" |> Expect.equal (Ok (VNumber 10))
+                        , \_ -> runExpr "Array.get([10, 20, 30], 1)" |> Expect.equal (Ok (VNumber 20))
+                        , \_ -> runExpr "Array.get([10, 20, 30], 2)" |> Expect.equal (Ok (VNumber 30))
                         ]
                         ()
             , test "negative index is out of bounds — no Python-style \"from the end\"" <|
                 \_ ->
-                    runExpr "Array.get(-1, [10, 20, 30])"
+                    runExpr "Array.get([10, 20, 30], -1)"
                         |> Expect.equal (Err (RuntimeError (IndexOutOfBounds { index = -1, length = 3 })))
             , test "index == length is still out of bounds" <|
                 \_ ->
-                    runExpr "Array.get(3, [10, 20, 30])"
+                    runExpr "Array.get([10, 20, 30], 3)"
                         |> Expect.equal (Err (RuntimeError (IndexOutOfBounds { index = 3, length = 3 })))
             , test "wrong first argument type" <|
                 \_ ->
-                    runExpr "Array.get(\"x\", [1])"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
+                    runExpr "Array.get(1, 0)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
             , test "wrong second argument type" <|
                 \_ ->
-                    runExpr "Array.get(0, 1)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
+                    runExpr "Array.get([1], \"x\")"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
             , test "wrong argument count" <|
                 \_ ->
-                    runExpr "Array.get(0)"
+                    runExpr "Array.get([1])"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             , test "a whole-number float is fine, indistinguishable from an integer literal" <|
-                \_ -> runExpr "Array.get(2.0, [10, 20, 30])" |> Expect.equal (Ok (VNumber 30))
+                \_ -> runExpr "Array.get([10, 20, 30], 2.0)" |> Expect.equal (Ok (VNumber 30))
             , test "a fractional index is a hard error, not silently rounded" <|
                 \_ ->
-                    runExpr "Array.get(2.5, [10, 20, 30])"
+                    runExpr "Array.get([10, 20, 30], 2.5)"
                         |> Expect.equal (Err (RuntimeError (NotAnInteger { index = 2.5 })))
             ]
         , describe "get_default (like get, but an out-of-range index returns the default instead of erroring)" <|
             [ test "in-range index, ignoring the default" <|
-                \_ -> runExpr "Array.get_default(1, 0, [10, 20, 30])" |> Expect.equal (Ok (VNumber 20))
+                \_ -> runExpr "Array.get_default([10, 20, 30], 1, 0)" |> Expect.equal (Ok (VNumber 20))
             , test "negative index returns the default instead of erroring" <|
-                \_ -> runExpr "Array.get_default(-1, 0, [10, 20, 30])" |> Expect.equal (Ok (VNumber 0))
+                \_ -> runExpr "Array.get_default([10, 20, 30], -1, 0)" |> Expect.equal (Ok (VNumber 0))
             , test "index == length returns the default instead of erroring" <|
-                \_ -> runExpr "Array.get_default(3, 0, [10, 20, 30])" |> Expect.equal (Ok (VNumber 0))
+                \_ -> runExpr "Array.get_default([10, 20, 30], 3, 0)" |> Expect.equal (Ok (VNumber 0))
             , test "default can be any type, independent of the array's own element type" <|
-                \_ -> runExpr "Array.get_default(9, \"none\", [10, 20, 30])" |> Expect.equal (Ok (VString "none"))
+                \_ -> runExpr "Array.get_default([10, 20, 30], 9, \"none\")" |> Expect.equal (Ok (VString "none"))
             , test "wrong first argument type" <|
                 \_ ->
-                    runExpr "Array.get_default(\"x\", 0, [1])"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
-            , test "wrong third argument type" <|
-                \_ ->
-                    runExpr "Array.get_default(0, 99, 1)"
+                    runExpr "Array.get_default(1, 0, 99)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
+            , test "wrong second argument type" <|
+                \_ ->
+                    runExpr "Array.get_default([1], \"x\", 0)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
             , test "wrong argument count" <|
                 \_ ->
-                    runExpr "Array.get_default(0, 99)"
+                    runExpr "Array.get_default([1], 0)"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
             , test "a fractional index is still a hard error — only an out-of-range index is softened" <|
                 \_ ->
-                    runExpr "Array.get_default(2.5, 0, [10, 20, 30])"
+                    runExpr "Array.get_default([10, 20, 30], 2.5, 0)"
                         |> Expect.equal (Err (RuntimeError (NotAnInteger { index = 2.5 })))
             ]
         , describe "set (mutating, in place — no pure sibling, no ! suffix)" <|
@@ -117,8 +117,8 @@ suite =
                         """
                         let a = [1, 2, 3]
                         let b = a
-                        Array.set(0, 99, a)
-                        return Array.get(0, b)
+                        Array.set(a, 0, 99)
+                        return Array.get(b, 0)
                         """
                         |> Expect.equal (Ok (VNumber 99))
             , test "returns the array itself" <|
@@ -126,21 +126,21 @@ suite =
                     run
                         """
                         let a = [1, 2, 3]
-                        let b = Array.set(0, 99, a)
-                        return Array.get(0, b)
+                        let b = Array.set(a, 0, 99)
+                        return Array.get(b, 0)
                         """
                         |> Expect.equal (Ok (VNumber 99))
             , test "out of bounds is an error, same as get" <|
                 \_ ->
-                    runExpr "Array.set(-1, 99, [1, 2, 3])"
+                    runExpr "Array.set([1, 2, 3], -1, 99)"
                         |> Expect.equal (Err (RuntimeError (IndexOutOfBounds { index = -1, length = 3 })))
             , test "wrong argument count" <|
                 \_ ->
-                    runExpr "Array.set(0, 99)"
+                    runExpr "Array.set([1, 2, 3], 0)"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
             , test "a fractional index is a hard error, not silently rounded" <|
                 \_ ->
-                    runExpr "Array.set(2.5, 99, [1, 2, 3])"
+                    runExpr "Array.set([1, 2, 3], 2.5, 99)"
                         |> Expect.equal (Err (RuntimeError (NotAnInteger { index = 2.5 })))
             ]
         , describe "push (mutating, in place — grows the array by one)" <|
@@ -150,7 +150,7 @@ suite =
                         """
                         let a = [1, 2, 3]
                         let b = a
-                        Array.push(4, a)
+                        Array.push(a, 4)
                         return Array.length(b)
                         """
                         |> Expect.equal (Ok (VNumber 4))
@@ -159,8 +159,8 @@ suite =
                     run
                         """
                         let a = [1, 2, 3]
-                        Array.push(4, a)
-                        return Array.get(3, a)
+                        Array.push(a, 4)
+                        return Array.get(a, 3)
                         """
                         |> Expect.equal (Ok (VNumber 4))
             , test "returns the array itself" <|
@@ -168,13 +168,13 @@ suite =
                     run
                         """
                         let a = [1, 2, 3]
-                        let b = Array.push(4, a)
-                        return Array.get(3, b)
+                        let b = Array.push(a, 4)
+                        return Array.get(b, 3)
                         """
                         |> Expect.equal (Ok (VNumber 4))
             , test "wrong argument type" <|
                 \_ ->
-                    runExpr "Array.push(1, 2)"
+                    runExpr "Array.push(2, 1)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 2 })))
             , test "wrong argument count" <|
                 \_ ->
@@ -188,7 +188,7 @@ suite =
                         """
                         let a = [1, 2]
                         let alias = a
-                        Array.append([3, 4], a)
+                        Array.append(a, [3, 4])
                         return Array.length(alias)
                         """
                         |> Expect.equal (Ok (VNumber 4))
@@ -196,10 +196,10 @@ suite =
                 \_ ->
                     Expect.all
                         [ \_ ->
-                            run "let a = [1, 2]\nArray.append([3, 4], a)\nreturn Array.get(2, a)"
+                            run "let a = [1, 2]\nArray.append(a, [3, 4])\nreturn Array.get(a, 2)"
                                 |> Expect.equal (Ok (VNumber 3))
                         , \_ ->
-                            run "let a = [1, 2]\nArray.append([3, 4], a)\nreturn Array.get(3, a)"
+                            run "let a = [1, 2]\nArray.append(a, [3, 4])\nreturn Array.get(a, 3)"
                                 |> Expect.equal (Ok (VNumber 4))
                         ]
                         ()
@@ -209,7 +209,7 @@ suite =
                         """
                         let a = [1, 2]
                         let other = [3, 4]
-                        Array.append(other, a)
+                        Array.append(a, other)
                         return Array.length(other)
                         """
                         |> Expect.equal (Ok (VNumber 2))
@@ -218,7 +218,7 @@ suite =
                     run
                         """
                         let a = [1, 2]
-                        let b = Array.append([3, 4], a)
+                        let b = Array.append(a, [3, 4])
                         return Array.length(b)
                         """
                         |> Expect.equal (Ok (VNumber 4))
@@ -227,15 +227,15 @@ suite =
                     run
                         """
                         let a = [1, 2]
-                        Array.append([], a)
+                        Array.append(a, [])
                         return Array.length(a)
                         """
                         |> Expect.equal (Ok (VNumber 2))
-            , test "wrong argument type — the array being appended" <|
+            , test "wrong argument type — the target array" <|
                 \_ ->
                     runExpr "Array.append(1, [1, 2])"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
-            , test "wrong argument type — the target array" <|
+            , test "wrong argument type — the array being appended" <|
                 \_ ->
                     runExpr "Array.append([1, 2], 1)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
@@ -277,12 +277,12 @@ suite =
             ]
         , describe "member?" <|
             [ test "true when the value is present" <|
-                \_ -> runExpr "Array.member?(2, [1, 2, 3])" |> Expect.equal (Ok (VBool True))
+                \_ -> runExpr "Array.member?([1, 2, 3], 2)" |> Expect.equal (Ok (VBool True))
             , test "false when the value is absent" <|
-                \_ -> runExpr "Array.member?(9, [1, 2, 3])" |> Expect.equal (Ok (VBool False))
+                \_ -> runExpr "Array.member?([1, 2, 3], 9)" |> Expect.equal (Ok (VBool False))
             , test "wrong argument type" <|
                 \_ ->
-                    runExpr "Array.member?(1, 2)"
+                    runExpr "Array.member?(2, 1)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 2 })))
             , test "wrong argument count" <|
                 \_ ->
@@ -292,7 +292,7 @@ suite =
         , describe "clone (pure — a shallow copy: independent at the top level, but a nested array/table is still shared)" <|
             [ test "contents match right after cloning" <|
                 \_ ->
-                    runExpr "Array.get(1, Array.clone([1, 2, 3]))"
+                    runExpr "Array.get(Array.clone([1, 2, 3]), 1)"
                         |> Expect.equal (Ok (VNumber 2))
             , test "a targeted edit on the clone doesn't touch the original" <|
                 \_ ->
@@ -300,8 +300,8 @@ suite =
                         """
                         let a = [1, 2, 3]
                         let b = Array.clone(a)
-                        Array.set(0, 99, b)
-                        return Array.get(0, a)
+                        Array.set(b, 0, 99)
+                        return Array.get(a, 0)
                         """
                         |> Expect.equal (Ok (VNumber 1))
             , test "a targeted edit on the original doesn't touch the clone" <|
@@ -310,8 +310,8 @@ suite =
                         """
                         let a = [1, 2, 3]
                         let b = Array.clone(a)
-                        Array.set(0, 99, a)
-                        return Array.get(0, b)
+                        Array.set(a, 0, 99)
+                        return Array.get(b, 0)
                         """
                         |> Expect.equal (Ok (VNumber 1))
             , test "a nested array is shared, not copied — the one behavior most likely to surprise" <|
@@ -321,8 +321,8 @@ suite =
                         let inner = [1]
                         let a = [inner]
                         let b = Array.clone(a)
-                        Array.set(0, 99, Array.get(0, b))
-                        return Array.get(0, Array.get(0, a))
+                        Array.set(Array.get(b, 0), 0, 99)
+                        return Array.get(Array.get(a, 0), 0)
                         """
                         |> Expect.equal (Ok (VNumber 99))
             , test "wrong argument type" <|
@@ -340,8 +340,8 @@ suite =
                     run
                         """
                         let a = [1, 2, 3]
-                        let b = Array.map(function(x): return x * 2 end, a)
-                        return Array.get(1, b)
+                        let b = Array.map(a, function(x): return x * 2 end)
+                        return Array.get(b, 1)
                         """
                         |> Expect.equal (Ok (VNumber 4))
             , test "does not mutate the original array" <|
@@ -349,17 +349,17 @@ suite =
                     run
                         """
                         let a = [1, 2, 3]
-                        Array.map(function(x): return x * 2 end, a)
-                        return Array.get(0, a)
+                        Array.map(a, function(x): return x * 2 end)
+                        return Array.get(a, 0)
                         """
                         |> Expect.equal (Ok (VNumber 1))
             , test "preserves length" <|
                 \_ ->
-                    runExpr "Array.length(Array.map(function(x): return x end, [1, 2, 3]))"
+                    runExpr "Array.length(Array.map([1, 2, 3], function(x): return x end))"
                         |> Expect.equal (Ok (VNumber 3))
             , test "wrong argument type" <|
                 \_ ->
-                    runExpr "Array.map(function(x): return x end, 1)"
+                    runExpr "Array.map(1, function(x): return x end)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
             , test "wrong argument count" <|
                 \_ ->
@@ -369,11 +369,11 @@ suite =
         , describe "indexed_map (pure, whole-collection derivation)" <|
             [ test "fn receives (index, element)" <|
                 \_ ->
-                    runExpr "Array.get(2, Array.indexed_map(function(i, x): return i + x end, [10, 20, 30]))"
+                    runExpr "Array.get(Array.indexed_map([10, 20, 30], function(i, x): return i + x end), 2)"
                         |> Expect.equal (Ok (VNumber 32))
             , test "wrong argument type" <|
                 \_ ->
-                    runExpr "Array.indexed_map(function(i, x): return x end, 1)"
+                    runExpr "Array.indexed_map(1, function(i, x): return x end)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
             , test "wrong argument count" <|
                 \_ ->
@@ -383,24 +383,24 @@ suite =
         , describe "filter (pure, whole-collection derivation)" <|
             [ test "keeps only elements where the predicate is true" <|
                 \_ ->
-                    runExpr "Array.length(Array.filter(function(x): return x > 2 end, [1, 2, 3, 4]))"
+                    runExpr "Array.length(Array.filter([1, 2, 3, 4], function(x): return x > 2 end))"
                         |> Expect.equal (Ok (VNumber 2))
             , test "does not mutate the original array" <|
                 \_ ->
                     run
                         """
                         let a = [1, 2, 3, 4]
-                        Array.filter(function(x): return x > 2 end, a)
+                        Array.filter(a, function(x): return x > 2 end)
                         return Array.length(a)
                         """
                         |> Expect.equal (Ok (VNumber 4))
             , test "predicate must return a Bool" <|
                 \_ ->
-                    runExpr "Array.filter(function(x): return x end, [1])"
+                    runExpr "Array.filter([1], function(x): return x end)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Bool", got = VNumber 1 })))
             , test "wrong argument type" <|
                 \_ ->
-                    runExpr "Array.filter(function(x): return true end, 1)"
+                    runExpr "Array.filter(1, function(x): return true end)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
             , test "wrong argument count" <|
                 \_ ->
@@ -410,29 +410,29 @@ suite =
         , describe "foldl (pure, reduces left to right)" <|
             [ test "fn takes (element, accumulator), matching Elm's order" <|
                 \_ ->
-                    runExpr "Array.foldl(function(x, acc): return acc ++ x end, \"\", [\"a\", \"b\", \"c\"])"
+                    runExpr "Array.foldl([\"a\", \"b\", \"c\"], function(x, acc): return acc ++ x end, \"\")"
                         |> Expect.equal (Ok (VString "abc"))
             , test "wrong argument type" <|
                 \_ ->
-                    runExpr "Array.foldl(function(x, acc): return acc end, 0, 1)"
+                    runExpr "Array.foldl(1, function(x, acc): return acc end, 0)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
             , test "wrong argument count" <|
                 \_ ->
-                    runExpr "Array.foldl(function(x, acc): return acc end, 0)"
+                    runExpr "Array.foldl([1], function(x, acc): return acc end)"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
             ]
         , describe "foldr (pure, reduces right to left)" <|
             [ test "folds in the opposite order from foldl" <|
                 \_ ->
-                    runExpr "Array.foldr(function(x, acc): return acc ++ x end, \"\", [\"a\", \"b\", \"c\"])"
+                    runExpr "Array.foldr([\"a\", \"b\", \"c\"], function(x, acc): return acc ++ x end, \"\")"
                         |> Expect.equal (Ok (VString "cba"))
             , test "wrong argument type" <|
                 \_ ->
-                    runExpr "Array.foldr(function(x, acc): return acc end, 0, 1)"
+                    runExpr "Array.foldr(1, function(x, acc): return acc end, 0)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
             , test "wrong argument count" <|
                 \_ ->
-                    runExpr "Array.foldr(function(x, acc): return acc end, 0)"
+                    runExpr "Array.foldr([1], function(x, acc): return acc end)"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
             ]
         , describe "range (pure, a constructor — inclusive both ends, matching Elm's real List.range)" <|
@@ -441,7 +441,7 @@ suite =
                     run
                         """
                         let r = Array.range(3, 6)
-                        return Array.length(r) == 4 and Array.get(0, r) == 3 and Array.get(3, r) == 6
+                        return Array.length(r) == 4 and Array.get(r, 0) == 3 and Array.get(r, 3) == 6
                         """
                         |> Expect.equal (Ok (VBool True))
             , test "range(3, 3) == [3]" <|
@@ -449,7 +449,7 @@ suite =
                     run
                         """
                         let r = Array.range(3, 3)
-                        return Array.length(r) == 1 and Array.get(0, r) == 3
+                        return Array.length(r) == 1 and Array.get(r, 0) == 3
                         """
                         |> Expect.equal (Ok (VBool True))
             , test "range(6, 3) == [] — empty, not an error, when lo > hi" <|

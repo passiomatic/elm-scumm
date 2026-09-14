@@ -116,13 +116,13 @@ let CoronersOffice = define_scene("CoronersOffice", {
     # inventing one now would be overreach.
     add_coroner_drawer_verbs = function(self, drawer):
         drawer.drawer_verbs = true
-        if not Table.member?("verb_lookat", drawer):  # NOTE: was `"verb_lookat" !in drawer` -- Zak has no `in`/`!in` operator, Table.member? already covers the capability (see design/Zak Language Implementation.md's own "it would be good to have an in operator" note)
+        if not Table.member?(drawer, "verb_lookat"):  # NOTE: was `"verb_lookat" !in drawer` -- Zak has no `in`/`!in` operator, Table.member? already covers the capability (see design/Zak Language Implementation.md's own "it would be good to have an in operator" note)
             drawer.verb_lookat = function(self):
                 Actor.say_line("Just a drawer.", delores)
             end
             drawer.verb_lookin = function(self):
                 if self.state == "open":
-                    if Table.member?("boris_drawer", self) and self.boris_drawer:  # NOTE: was `this?.boris_drawer` -- Zak has no null-safe `?.`; Table.member? is the mitigation design/Zak Language Implementation.md already settled on
+                    if Table.member?(self, "boris_drawer") and self.boris_drawer:  # NOTE: was `this?.boris_drawer` -- Zak has no null-safe `?.`; Table.member? is the mitigation design/Zak Language Implementation.md already settled on
                         Actor.say_line("Just the odd coroner report about the murder of Boris.", delores)
                         Actor.say_line("Which couldn't have happened.", delores)
                     else:

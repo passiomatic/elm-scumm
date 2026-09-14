@@ -143,18 +143,21 @@ stringReverse state args =
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-{-| `String.replace(needle, replacement, string)` — argument order
-matches `Array.get_default(index, default, array)`/
-`Table.get_default(name, default, table)`: operands first, the value
-being operated on last. Elm's own `String.replace before after string`
-already puts its subject last, so this needed no reordering, just a
-rename (`needle`/`replacement` read clearer than `before`/`after` for
-what these actually are). Wraps Elm's `String.replace` directly —
-literal substring replacement, no regex, replacing every occurrence,
-not just the first.
+{-| `String.replace(string, needle, replacement)` — the subject first,
+matching `String.append`/`String.format`'s own argument order (and real
+precedent: Lua's `string.gsub(s, pattern, repl)` puts its subject first
+too, confirmed directly). Not the target-last order this used to have —
+that was borrowed from `Array.get_default`/`Table.get_default`, back
+when `Array`/`Table` themselves put their own target last; now that
+they've moved to target-first (see "Arrays"/"Tables" in the language
+reference for the fuller history), keeping `replace` target-last would
+have made it the one `String` function that disagreed with its own
+siblings, for no reason tied to `String` itself. Wraps Elm's
+`String.replace` directly — literal substring replacement, no regex,
+replacing every occurrence, not just the first.
 
 Deliberately reuses Elm's behavior verbatim on an empty `needle`, rather
-than special-casing it into an error: `String.replace("", "-", "abc")`
+than special-casing it into an error: `String.replace("abc", "", "-")`
 returns `"a-b-c"`, inserting `replacement` between every character
 (Elm's own `join after (split before string)`, and JS's
 `"abc".split("")` underneath that, is where this comes from). Surprising
@@ -168,16 +171,16 @@ guarded against.
 stringReplace : State -> List Value -> Result RuntimeError ( Value, State )
 stringReplace state args =
     case args of
-        [ VString needle, VString replacement, VString string ] ->
+        [ VString string, VString needle, VString replacement ] ->
             Ok ( VString (String.replace needle replacement string), state )
 
-        [ VString _, VString _, other ] ->
+        [ other, VString _, VString _ ] ->
             Err (TypeError { expected = "String", got = other })
 
-        [ VString _, other, _ ] ->
+        [ _, VString _, other ] ->
             Err (TypeError { expected = "String", got = other })
 
-        [ other, _, _ ] ->
+        [ _, other, _ ] ->
             Err (TypeError { expected = "String", got = other })
 
         _ ->
@@ -189,15 +192,15 @@ String-only (unlike Elm's polymorphic `(++)`), so this needs no
 type-widening, just a callable spelling of the same operation. The one
 thing `++` genuinely can't do that this can: Zak operators are
 grammar-level, never reified as a callable `Value` — there's no way to
-write `Array.foldr(++, "", strings)`, since `++` isn't an expression on
+write `Array.foldr(strings, ++, "")`, since `++` isn't an expression on
 its own — so `String.append` is the only way to hand
 string-concatenation to something like `Array.foldr` as a first-class
 function argument, the same reason `Table.get`/`Array.get` exist
 alongside `.field`/`[index]` syntax rather than only duplicating it.
 Note it composes with `Array.foldr`, not `Array.foldl`: `foldl`'s
 callback convention is `fn(element, accumulator)`, so
-`Array.foldl(String.append, "", ["a","b","c"])` gives `"cba"`, not
-`"abc"` — only `Array.foldr(String.append, "", ["a","b","c"])` gives the
+`Array.foldl(["a","b","c"], String.append, "")` gives `"cba"`, not
+`"abc"` — only `Array.foldr(["a","b","c"], String.append, "")` gives the
 expected `"abc"`.
 -}
 stringAppend : State -> List Value -> Result RuntimeError ( Value, State )

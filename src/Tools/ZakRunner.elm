@@ -387,7 +387,7 @@ let double = function(x):
 end
 
 let numbers = [1, 2, 3, 4, 5]
-return Array.map(double, numbers)"""
+return Array.map(numbers, double)"""
 
 
 actorTableExample : String

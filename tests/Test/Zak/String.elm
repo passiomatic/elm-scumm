@@ -107,28 +107,28 @@ suite =
                     runExpr "String.reverse(\"a\", \"b\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
             ]
-        , describe "replace (needle, replacement, string — operands first, subject last, matching Array.get_default/Table.get_default)" <|
+        , describe "replace (string, needle, replacement — subject first, matching String.append/String.format and Lua's string.gsub)" <|
             [ test "replaces every occurrence, not just the first" <|
-                \_ -> runExpr "String.replace(\"a\", \"o\", \"banana\")" |> Expect.equal (Ok (VString "bonono"))
+                \_ -> runExpr "String.replace(\"banana\", \"a\", \"o\")" |> Expect.equal (Ok (VString "bonono"))
             , test "no occurrence at all leaves the string unchanged" <|
-                \_ -> runExpr "String.replace(\"z\", \"o\", \"banana\")" |> Expect.equal (Ok (VString "banana"))
+                \_ -> runExpr "String.replace(\"banana\", \"z\", \"o\")" |> Expect.equal (Ok (VString "banana"))
             , test "an empty needle inserts replacement between every character — mirrors Elm's String.replace verbatim, not guarded against" <|
-                \_ -> runExpr "String.replace(\"\", \"-\", \"abc\")" |> Expect.equal (Ok (VString "a-b-c"))
+                \_ -> runExpr "String.replace(\"abc\", \"\", \"-\")" |> Expect.equal (Ok (VString "a-b-c"))
             , test "wrong first argument type" <|
                 \_ ->
-                    runExpr "String.replace(1, \"o\", \"banana\")"
+                    runExpr "String.replace(1, \"a\", \"o\")"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
             , test "wrong second argument type" <|
                 \_ ->
-                    runExpr "String.replace(\"a\", 1, \"banana\")"
+                    runExpr "String.replace(\"banana\", 1, \"o\")"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
             , test "wrong third argument type" <|
                 \_ ->
-                    runExpr "String.replace(\"a\", \"o\", 1)"
+                    runExpr "String.replace(\"banana\", \"a\", 1)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
             , test "wrong argument count" <|
                 \_ ->
-                    runExpr "String.replace(\"a\", \"o\")"
+                    runExpr "String.replace(\"banana\", \"a\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
             ]
         , describe "append (a callable spelling of ++, mainly useful as a first-class function value)" <|
@@ -143,7 +143,7 @@ suite =
                         ()
             , test "usable as a first-class function value via Array.foldr (not foldl — see the source doc comment)" <|
                 \_ ->
-                    run "return Array.foldr(String.append, \"\", [\"a\", \"b\", \"c\"])"
+                    run "return Array.foldr([\"a\", \"b\", \"c\"], String.append, \"\")"
                         |> Expect.equal (Ok (VString "abc"))
             , test "wrong first argument type" <|
                 \_ ->

@@ -35,7 +35,7 @@ https://github.com/scummvm/scummvm/tree/master/engines/twp
 
 Create a project, coupled with a mini game as demo/showcase, which renders the game in the browser, perhaps via SVG. The project will include a simple scripting language, called **Zak** (after Zak McKracken), to trigger game changes after user interaction. 
 
-A nice open-source project which implemenent SCUMM for the Pico-8 "fantasy console" is https://github.com/Liquidream/scumm-8. Please take a look at the wiki (https://github.com/Liquidream/scumm-8/wiki) which describes the main ideas in greater detail. One thing I don't like about SCUMM-8 nomenclature is the use of "room", whereas I prefer "scene", which is a more generic term. 
+One thing I don't like about the classic SCUMM nomenclature is the use of "room", whereas I prefer "scene", which is a more generic term. 
 
 In our project the in-browser game comes with a graphical editor to move, inspect the room objects, and write verb scripts. Developers can switch from game to editor mode via a button in the UI.
 
@@ -45,7 +45,7 @@ We need to implement the savegame feature too, to save and restore, a game in a 
 
 I have several open points about the architecture above that I haven't figured out yet.
 
-* What is and how the inventory is managed? Is it associated to each impersonable actor? How does SCUMM-8 handle this?
+* What is and how the inventory is managed? Is it associated to each impersonable actor? How does DeloresDev/TWP handle this?
 * Do we really need to differentiate between actors and objects with a distinct Elm type? 
 * There are a lot of grey areas when it comes to scripting: how much of the game can be scripted? Which UI game elements can be maniupaled via script? I can imagine that each actor, object and camera can be influenced by a single script. This can be detailed later.
 * We need a clever way to encode scene pathfinding and describe scene "walkable" areas. Please ask me for great Elm packages to deal with this. 
@@ -69,21 +69,17 @@ Update: `elm-astar` actually ships two APIs — the grid-specific `AStar.findPat
 
 # On doors and linking scenes
 
-Deep-dive into the SCUMM-8 wiki on how doors work and how two rooms get linked together:
+(Previously sketched here as a "deep-dive into the SCUMM-8 wiki" — that project is an unrelated Pico-8 fan clone, not evidence about DeloresDev/TWP at all, and none of its specific names/shapes below turned out to be real. Replaced with primary-source findings from DeloresDev's own real `.dinky` source and ScummVM's real `engines/twp` — the two actual references this project follows. Full research recap, and the plan for reimplementing this in Zak plus a real `actorAt`, lives in `design/Engine Implementation.md`'s own room-lifecycle section.)
 
-* A door is just an object with `class_door` added to its `classes` list — "will allow easy linking to other rooms using `target_door` property."
-* Rooms are NOT linked by room-id + spawn coordinate. Instead **two door objects reference each other**: each door's `target_door` property points at the door object standing on the other side, e.g. `me.target_door = obj_hall_door_library`.
-* Two functions drive the actual transition:
-  * `change_room(new_room, fade)` — switches the active room, running the old room's `exit()` then the new room's `enter()`.
-  * `come_out_door(from_door, to_door, fade_effect)` — the door-specific helper: checks `from_door` is open, calls `change_room` under the hood, and places the (selected) actor at `to_door`'s own position/facing in the destination room — i.e. the entry point is derived from the destination door object itself, not a separate spawn marker.
-* Full pattern: two paired door objects (one per room), each with `class_door` + `target_door` pointing at its counterpart; the door's "open"/"walkto" verb calls `come_out_door(thisDoor, thisDoor.target_door, fadeEffect)`.
-* This maps cleanly onto our code: `Engine.Scene` already has `enter`/`exit` script hooks matching SCUMM-8's room `enter()`/`exit()` (the `Room`/`Scene` type split this used to bridge has since converged onto `Scene` alone). A door-as-entity would need a `targetDoor` reference to its paired door, whichever way the Actor/Object type-unification open point lands.
+* **DeloresDev**: doors link via a plain `to_door = @OtherRoom.doorObject` field (not a `class_door`/`target_door` capability-flag pair). The real transition entry point is `exitRoomFromDoor(from_door, to_door)` (`Scripts/Helpers/SystemHelpers.dinky`), which resolves the destination room from `to_door._room_id`, calls the native `enterRoom(room, to_door)`, then instantly places the actor with `actorAt(selectedActor, to_door)`, faces them, and moves the camera — all as explicit, separate steps, not one `change_room(new_room, fade)` call. There's no `fade` parameter anywhere: DeloresDev never fades an ordinary door transition (just a hard camera cut plus a small dust-speck flourish); fades that do exist are hand-authored per-cutscene around a bare `enterRoom(...)` call.
+* **TWP** (ScummVM's real, modern reimplementation) confirms the same shape from the engine side: `TwpEngine::enterRoom(room, door=nullptr)` is the one real entry point, calling `exitRoom(_room)` on the outgoing room first, then swapping state, then (only if a door was given) placing the actor, then firing the new room's own `enter()`. `enterRoomFromDoor(doorObject)` is the script-exposed wrapper. Room `enter`/`exit` aren't a distinct C++ concept at all — they're the exact same generic "look up and call a same-named closure on this table" mechanism used for every object, which is exactly what `Engine.Scene.runEnter`/`runExit`'s Zak-first dispatch already does.
+* Both real engines also have an `actorAt(actor, [room,] pos|object|actor)` native — an instant teleport/reparent, never a walk, and (per TWP's C++ source) a *separate* mechanism from the room-enter/exit hooks: it can trigger an actor-level enter/exit hook when it moves an actor into/out of whatever room is currently active, but it never calls the *room's* own `enter()`/`exit()`. This is the function this project still needs to implement — see `design/Engine Implementation.md`.
 
 # On scripting: verbs, actors, and built-in functions
 
 These are decisions about how Zak (the scripting language — see `design/Zak Language Implementation.md` for the language itself) plugs into the game engine specifically. They're deliberately out of scope for the language reference manual, which only covers the language proper, not game-specific integration.
 
-* **A player-facing verb (look, use, talk-to, pick-up, ...) is just a function-valued field on the actor/object's own table** — there is no separate "verb script" form. When the player invokes a verb, the engine calls that field as a function, passing the actor's own table in as `self`. `self` plays the role SCUMM-8's implicit `me` would have played, but explicit rather than magic. This resolves the original Actor/ActorDef open point above: an actor is just a table, full stop — its "verbs" and its "slots" are both just fields, some of which happen to hold functions.
+* **A player-facing verb (look, use, talk-to, pick-up, ...) is just a function-valued field on the actor/object's own table** — there is no separate "verb script" form. When the player invokes a verb, the engine calls that field as a function, passing the actor's own table in as `self`, explicit rather than magic. This resolves the original Actor/ActorDef open point above: an actor is just a table, full stop — its "verbs" and its "slots" are both just fields, some of which happen to hold functions.
 * **`define_actor(name, table)`** is the built-in function that adds a new actor to the game, e.g. `define_actor("Taylor", { health = 100, talk_to = function(self): ... end })`. It is only valid in a world/actor-definition context — the same place the initial roster of actors and their starting fields gets declared, akin to the "init savegame" mentioned above — and is not callable from a runtime verb script. There is no separate restriction on a verb script adding a *field* to an already-defined actor, though: an actor is just a table, and `design/Zak Language Implementation.md`'s "Tables" now lets assignment to any table create a new field, not only update an existing one — the same as every field on any other table. `define_actor` itself staying world-definition-only is a different, unrelated restriction (it's the one that adds a whole new *actor* to the game, not a field to one).
 * **Built-in functions perform actions on actors/objects and change global game state** (scene, camera, ...), e.g.:
   ```
@@ -92,7 +88,7 @@ These are decisions about how Zak (the scripting language — see `design/Zak La
   camera_follow(Taylor)          -- camera follows Taylor's movements
   wait_for_message()             -- a zero-argument call, for symmetry
   ```
-  These will roughly map to the SCUMM-8 "functions" listed at https://github.com/Liquidream/scumm-8/wiki/SCUMM-8-API%3A-Functions — built-in and user-defined functions share one namespace. This catalog is still to be designed in full once the engine integration actually happens; the examples above are illustrative, not final.
+  These will roughly map to DeloresDev's own real actor/verb functions (see `design/Actor Functions.md`'s ranked catalog of real usage) and TWP's own script bindings — built-in and user-defined functions share one namespace. This catalog is still to be designed in full once the engine integration actually happens; the examples above are illustrative, not final.
 
 
 

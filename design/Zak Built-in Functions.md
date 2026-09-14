@@ -29,6 +29,8 @@ Math.abs(-4)            -- 4
 
 ## Array
 
+**`array` comes first, in every function below.** This wasn't always true — `array` used to come *last*, by analogy with Elm's own `Array.append other array`-style signatures. That analogy didn't actually hold: Elm's own last-argument convention only pays off because Elm curries and has `|>`, neither of which Zak has, while both of Zak's real reference languages put the target first (Lua's `table.insert(t, pos, value)`/`string.gsub(s, pat, repl)`; Squirrel's dot-method-call, `a.append(x)`, receiver first via the position before the dot — both verified directly, not assumed). Moved to match that real precedent instead (see "Arrays"/"Tables" in the language reference for the fuller history).
+
 Every function below follows one rule for whether it mutates (see "Arrays" in the language reference for the full explanation): a **targeted edit** — you already know exactly what's changing, a slot, an appended value, or the last element — mutates `array` directly, so every other reference to the same array sees the change; a **whole-collection derivation** — computed via a caller-supplied function over every element — never mutates, and always returns a new value instead. None of these get a `!` suffix: there's no plain/mutating pair to disambiguate for any of them, only ever one behavior per function. `Array.pop` is a targeted edit that *returns the removed value instead of the array* — the one place this table's return value doesn't follow the "mutators return the array itself" pattern `set`/`push` use, matching real precedent (JS, Python, Ruby, Lua, and Squirrel's own `pop` all return the popped element, not the container). `Array.clone` is a third, smaller case, neither of the above: pure like a derivation, but with no caller-supplied function at all — just a plain structural copy.
 
 `get`/`set` are bounds-checked: `index` must be `0 <= index < length(array)` — a negative or too-high `index` is an error, not `nil`. `index` must also be a whole number — `2.0` is fine (indistinguishable from `2`, since Zak has only one `Number` type), but a genuinely fractional value like `2.5` is an error rather than being silently rounded or truncated to a neighboring slot, the same way an out-of-bounds index is an error rather than clamping.
@@ -37,41 +39,41 @@ Every function below follows one rule for whether it mutates (see "Arrays" in th
 |---|---|---|
 | `Array.length(array)` | Number of elements in `array`. | read-only |
 | `Array.empty?(array)` | True if `array` has no elements. | read-only |
-| `Array.get(index, array)` | Element at `index` (0-based). | read-only |
-| `Array.get_default(index, default, array)` | Like `Array.get`, but `default` instead of erroring if `index` is out of range. A non-integer `index`, or a non-`Array` `array`, is still a hard error — only an out-of-range index is softened. | read-only |
-| `Array.set(index, value, array)` | Sets `index` to `value`. | mutates `array`; returns `array` |
-| `Array.push(value, array)` | Appends `value` to the end of `array`. | mutates `array`, growing it by one; returns `array` |
-| `Array.append(other, array)` | Appends every element of `other` to the end of `array`, in order — `push` generalized to a whole array's worth of elements at once, not a pure combine (see the language reference's "Arrays" section for why). `other` is left untouched. | mutates `array`, growing it by `other`'s length; returns `array` |
+| `Array.get(array, index)` | Element at `index` (0-based). | read-only |
+| `Array.get_default(array, index, default)` | Like `Array.get`, but `default` instead of erroring if `index` is out of range. A non-integer `index`, or a non-`Array` `array`, is still a hard error — only an out-of-range index is softened. | read-only |
+| `Array.set(array, index, value)` | Sets `index` to `value`. | mutates `array`; returns `array` |
+| `Array.push(array, value)` | Appends `value` to the end of `array`. | mutates `array`, growing it by one; returns `array` |
+| `Array.append(array, other)` | Appends every element of `other` to the end of `array`, in order — `push` generalized to a whole array's worth of elements at once, not a pure combine (see the language reference's "Arrays" section for why). `other` is left untouched. | mutates `array`, growing it by `other`'s length; returns `array` |
 | `Array.pop(array)` | Removes and returns the last element of `array`. An empty `array` is currently an error, not `nil` — an open point, not a settled decision (see the language reference's "Arrays" section). | mutates `array`, shrinking it by one; returns **the removed value**, not `array` |
-| `Array.member?(value, array)` | True if `value` is present anywhere in `array`. Note this checks *element contents*, not an index — the `Table` counterpart, `Table.member?(name, table)`, checks a field *name* instead, the same way Python's `in` checks values on a list but keys on a dict. | read-only |
+| `Array.member?(array, value)` | True if `value` is present anywhere in `array`. Note this checks *element contents*, not an index — the `Table` counterpart, `Table.member?(table, name)`, checks a field *name* instead, the same way Python's `in` checks values on a list but keys on a dict. | read-only |
 | `Array.clone(array)` | A new array with the same elements as `array` — a shallow copy: top-level elements are independent afterward, but a nested array/table inside is still the same one, shared by reference. | pure; returns a new array |
-| `Array.map(fn, array)` | A new array with `fn(element)` in place of every element. | pure; returns a new array, same length |
-| `Array.indexed_map(fn, array)` | Like `map`, but `fn` also receives each element's index: `fn(index, element)`. | pure; returns a new array, same length |
-| `Array.filter(predicate, array)` | A new array holding only the elements where `predicate(element)` is `true`. | pure; returns a new array |
-| `Array.foldl(fn, initial, array)` | Reduces `array` to a single value, left to right: `fn(element, accumulator)`, starting from `initial`. | pure; returns a value, not necessarily an array |
-| `Array.foldr(fn, initial, array)` | Like `foldl`, but right to left. | pure; returns a value, not necessarily an array |
+| `Array.map(array, fn)` | A new array with `fn(element)` in place of every element. | pure; returns a new array, same length |
+| `Array.indexed_map(array, fn)` | Like `map`, but `fn` also receives each element's index: `fn(index, element)`. | pure; returns a new array, same length |
+| `Array.filter(array, predicate)` | A new array holding only the elements where `predicate(element)` is `true`. | pure; returns a new array |
+| `Array.foldl(array, fn, initial)` | Reduces `array` to a single value, left to right: `fn(element, accumulator)`, starting from `initial`. | pure; returns a value, not necessarily an array |
+| `Array.foldr(array, fn, initial)` | Like `foldl`, but right to left. | pure; returns a value, not necessarily an array |
 | `Array.range(lo, hi)` | A new array of consecutive integers from `lo` to `hi`, inclusive of both. | pure; returns a new array |
 
-`Array.range` doesn't fit the mutate/derive split above — there's no existing array to edit or derive from, it's a constructor. It's empty, not an error, when `lo > hi` (`Array.range(6, 3) == []`), matching Elm's own `List.range` exactly.
+`Array.range` doesn't fit the mutate/derive split above — there's no existing array to edit or derive from, it's a constructor (and no `array` argument to put first, either). It's empty, not an error, when `lo > hi` (`Array.range(6, 3) == []`), matching Elm's own `List.range` exactly.
 
 ```
 let a = [1, 2, 3]
 Array.length(a)              -- 3
 Array.empty?(a)               -- false
-Array.get(1, a)               -- 2
-Array.get_default(1, 0, a)   -- 2
-Array.get_default(9, 0, a)   -- 0 (index 9 is out of range, so the default)
-Array.member?(2, a)          -- true
+Array.get(a, 1)               -- 2
+Array.get_default(a, 1, 0)   -- 2
+Array.get_default(a, 9, 0)   -- 0 (index 9 is out of range, so the default)
+Array.member?(a, 2)          -- true
 Array.clone(a)                -- [1, 2, 3], a different array from a
 
-Array.set(0, 99, a)           -- a is now [99, 2, 3]
-Array.push(4, a)              -- a is now [99, 2, 3, 4]
-Array.append([5, 6], a)       -- a is now [99, 2, 3, 4, 5, 6]
+Array.set(a, 0, 99)           -- a is now [99, 2, 3]
+Array.push(a, 4)              -- a is now [99, 2, 3, 4]
+Array.append(a, [5, 6])       -- a is now [99, 2, 3, 4, 5, 6]
 Array.pop(a)                  -- 6; a is now [99, 2, 3, 4, 5]
 
-Array.map(function(x): return x * 2 end, a)              -- [198, 4, 6, 8]; a unchanged
-Array.filter(function(x): return x > 2 end, a)            -- [99, 3, 4]; a unchanged
-Array.foldl(function(x, acc): return acc + x end, 0, a)   -- 108
+Array.map(a, function(x): return x * 2 end)              -- [198, 4, 6, 8]; a unchanged
+Array.filter(a, function(x): return x > 2 end)            -- [99, 3, 4]; a unchanged
+Array.foldl(a, function(x, acc): return acc + x end, 0)   -- 108
 
 Array.range(3, 6)            -- [3, 4, 5, 6]
 Array.range(3, 3)            -- [3]
@@ -80,26 +82,26 @@ Array.range(6, 3)            -- []
 
 ## Table
 
-Dot syntax (`table.field`, `table.field = value`) already covers reading and writing a field — see "Tables" in the language reference. `Table.get`/`Table.set` exist only for the one thing dot syntax structurally can't do: a field name that's a runtime value rather than a literal identifier, e.g. `Table.get(field_name_variable, actor)`. Behavior-wise they're not a different pair of rules, just a callable spelling of the same two operations: `Table.get` errors if the field doesn't exist, same as reading `table.field` does; `Table.set` always mutates in place, creating the field if it's missing, same as assigning `table.field = value` does — the same targeted-edit-mutates rule `Array.set`/`Array.push` follow.
+Dot syntax (`table.field`, `table.field = value`) already covers reading and writing a field — see "Tables" in the language reference. `Table.get`/`Table.set` exist only for the one thing dot syntax structurally can't do: a field name that's a runtime value rather than a literal identifier, e.g. `Table.get(actor, field_name_variable)`. Behavior-wise they're not a different pair of rules, just a callable spelling of the same two operations: `Table.get` errors if the field doesn't exist, same as reading `table.field` does; `Table.set` always mutates in place, creating the field if it's missing, same as assigning `table.field = value` does — the same targeted-edit-mutates rule `Array.set`/`Array.push` follow. `table` comes first here too, same reasoning and history as `Array`'s own move, above.
 
 `member?`/`get_default` exist for the opposite reason — not a computed field name, but a way to avoid the hard error a missing field otherwise raises (see "No null-safe/optional field access" in `design/Zak Language Implementation.md`). Zak has no exception handling, so `Table.get`/dot access erroring on a missing field is otherwise impossible to probe for or recover from at all. Kept in lockstep with `Array`'s own `member?`/`get_default` rather than only fixing this on one side — see `Array`'s own note above for why `member?` means something slightly different per container (values for `Array`, field names for `Table`) without it being an inconsistency.
 
 | Function | Description | Mutation / return |
 |---|---|---|
-| `Table.get(name, table)` | Value of the field named `name` (a `String`) on `table`. | read-only |
-| `Table.get_default(name, default, table)` | Like `Table.get`, but `default` instead of erroring if `name` isn't present. A non-`Table` `table` is still a hard error — only a missing field is softened. | read-only |
-| `Table.set(name, value, table)` | Sets the field named `name` to `value`, creating it if it doesn't already exist. | mutates `table`; returns `table` |
-| `Table.member?(name, table)` | True if `table` has a field named `name`. The only way to test for a field's presence without risking the error `get`/dot access would raise for a missing one. | read-only |
+| `Table.get(table, name)` | Value of the field named `name` (a `String`) on `table`. | read-only |
+| `Table.get_default(table, name, default)` | Like `Table.get`, but `default` instead of erroring if `name` isn't present. A non-`Table` `table` is still a hard error — only a missing field is softened. | read-only |
+| `Table.set(table, name, value)` | Sets the field named `name` to `value`, creating it if it doesn't already exist. | mutates `table`; returns `table` |
+| `Table.member?(table, name)` | True if `table` has a field named `name`. The only way to test for a field's presence without risking the error `get`/dot access would raise for a missing one. | read-only |
 | `Table.clone(table)` | A new table with the same fields as `table` — a shallow copy, same semantics as `Array.clone`: top-level fields are independent afterward, but a nested array/table inside is still the same one, shared by reference. | pure; returns a new table |
 
 ```
 let r = { x = 1 }
-Table.get("x", r)              -- 1
-Table.set("x", 99, r)          -- r is now { x = 99 }
-Table.set("y", 2, r)           -- r is now { x = 99, y = 2 }
-Table.member?("y", r)          -- true
-Table.member?("z", r)          -- false
-Table.get_default("z", 0, r)   -- 0 (no "z" field, so the default)
+Table.get(r, "x")              -- 1
+Table.set(r, "x", 99)          -- r is now { x = 99 }
+Table.set(r, "y", 2)           -- r is now { x = 99, y = 2 }
+Table.member?(r, "y")          -- true
+Table.member?(r, "z")          -- false
+Table.get_default(r, "z", 0)   -- 0 (no "z" field, so the default)
 Table.clone(r)                 -- { x = 99, y = 2 }, a different table from r
 ```
 
@@ -163,18 +165,18 @@ Every function below is pure, with no mutating form and no `!` suffix for any of
 | `String.length(string)` | Number of characters in `string`. Counts UTF-16 code units, not user-perceived characters: an astral-plane character (most emoji) is stored as a surrogate pair and counts as 2 — inherited directly from Elm's own `String.length`, not adjusted for here. | read-only |
 | `String.empty?(string)` | True if `string` has no characters. Naming matches `Array.empty?` exactly — no `is_`/`has_` prefix. | read-only |
 | `String.reverse(string)` | `string`, reversed. Inherited directly from Elm's own `String.reverse`: surrogate-pair aware (an emoji reverses as one whole unit, not two swapped halves), but not grapheme-cluster aware (a base character plus a separate combining-diacritic code point can still come back scrambled). | pure; returns a new string |
-| `String.replace(needle, replacement, string)` | `string`, with every occurrence of `needle` swapped for `replacement`. Argument order matches `Array.get_default`/`Table.get_default`: operands first, the string being operated on last. | pure; returns a new string |
-| `String.append(a, b)` | `a`, with `b` appended. A callable spelling of `a ++ b` — its main reason to exist is that Zak operators aren't reified as callable values, so this is the one way to pass string-concatenation as a function argument, e.g. `Array.foldr(String.append, "", list_of_strings)` (note: `foldr`, not `foldl` — `foldl`'s `fn(element, accumulator)` order builds the result backwards). | pure; returns a new string |
+| `String.replace(string, needle, replacement)` | `string`, with every occurrence of `needle` swapped for `replacement`. Subject first, matching `String.append`/`String.format` and real precedent (Lua's `string.gsub(s, pattern, repl)`) — not target-last the way this used to read, back when `Array`/`Table` put their own target last too (see "Arrays" in the language reference for that history). | pure; returns a new string |
+| `String.append(a, b)` | `a`, with `b` appended. A callable spelling of `a ++ b` — its main reason to exist is that Zak operators aren't reified as callable values, so this is the one way to pass string-concatenation as a function argument, e.g. `Array.foldr(list_of_strings, String.append, "")` (note: `foldr`, not `foldl` — `foldl`'s `fn(element, accumulator)` order builds the result backwards). | pure; returns a new string |
 | `String.format(format, args)` | Substitutes each `%s`/`%d`/`%f`/`%%` in `format`, in order, with values from `args` (an `Array`). See "String.format" below for the full rules. | pure; returns a new string |
 
-An empty `needle` in `String.replace` is deliberately **not** a special case: `String.replace("", "-", "abc")` returns `"a-b-c"`, inserting `replacement` between every character, exactly matching Elm's own `String.replace` (built from `join after (split before string)`, and from JS's own `"abc".split("")` underneath that). Surprising on first read, but this is a real, deterministic value, not a corrupted or undefined one — unlike a zero divisor or an empty-array `pop`, which *are* hard errors — so it stays in the same "inherited from Elm, documented rather than guarded against" bucket as `Math.round`'s tie-breaking or `Array.range`'s `lo > hi` case, rather than the "hard error on a degenerate input" bucket those two are in.
+An empty `needle` in `String.replace` is deliberately **not** a special case: `String.replace("abc", "", "-")` returns `"a-b-c"`, inserting `replacement` between every character, exactly matching Elm's own `String.replace` (built from `join after (split before string)`, and from JS's own `"abc".split("")` underneath that). Surprising on first read, but this is a real, deterministic value, not a corrupted or undefined one — unlike a zero divisor or an empty-array `pop`, which *are* hard errors — so it stays in the same "inherited from Elm, documented rather than guarded against" bucket as `Math.round`'s tie-breaking or `Array.range`'s `lo > hi` case, rather than the "hard error on a degenerate input" bucket those two are in.
 
 ```
 String.length("hello")               -- 5
 String.empty?("")                    -- true
 String.reverse("hello")              -- "olleh"
-String.replace("a", "o", "banana")   -- "bonono"
-String.replace("", "-", "abc")       -- "a-b-c" (a replacement between every character, not one at each end)
+String.replace("banana", "a", "o")   -- "bonono"
+String.replace("abc", "", "-")       -- "a-b-c" (a replacement between every character, not one at each end)
 String.append("foo", "bar")          -- "foobar", same as "foo" ++ "bar"
 ```
 

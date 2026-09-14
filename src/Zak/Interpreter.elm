@@ -1797,13 +1797,13 @@ arrayEmpty state args =
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-{-| `Array.get(index, array)` — a callable spelling of `array[index]`,
+{-| `Array.get(array, index)` — a callable spelling of `array[index]`,
 delegating to the same `getArrayIndex` that backs it.
 -}
 arrayGet : State -> List Value -> Result RuntimeError ( Value, State )
 arrayGet state args =
     case args of
-        [ indexValue, arrayValue ] ->
+        [ arrayValue, indexValue ] ->
             getArrayIndex state arrayValue indexValue
                 |> Result.map (\value -> ( value, state ))
 
@@ -1811,7 +1811,7 @@ arrayGet state args =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| `Array.get_default(index, default, array)` — like `Array.get`, but
+{-| `Array.get_default(array, index, default)` — like `Array.get`, but
 returns `default` instead of raising `IndexOutOfBounds` when `index` is
 out of range. Only the bounds check is softened: a non-integer `index`
 (`wholeNumberIndex`) or a non-`Array` `array` is still a hard error, the
@@ -1823,7 +1823,7 @@ Functions.md`'s own Array/Table parity rule.
 arrayGetDefault : State -> List Value -> Result RuntimeError ( Value, State )
 arrayGetDefault state args =
     case args of
-        [ VNumber indexFloat, default, VArray id ] ->
+        [ VArray id, VNumber indexFloat, default ] ->
             wholeNumberIndex indexFloat
                 |> Result.map
                     (\index ->
@@ -1832,23 +1832,23 @@ arrayGetDefault state args =
                         )
                     )
 
-        [ VNumber _, _, other ] ->
+        [ other, VNumber _, _ ] ->
             Err (TypeError { expected = "Array", got = other })
 
-        [ other, _, _ ] ->
+        [ _, other, _ ] ->
             Err (TypeError { expected = "Number", got = other })
 
         _ ->
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-{-| `Array.set(index, value, array)` — a callable spelling of `array[index]
+{-| `Array.set(array, index, value)` — a callable spelling of `array[index]
 = value`, delegating to the same `setArrayIndex` that backs it.
 -}
 arraySet : State -> List Value -> Result RuntimeError ( Value, State )
 arraySet state args =
     case args of
-        [ indexValue, value, arrayValue ] ->
+        [ arrayValue, indexValue, value ] ->
             setArrayIndex state arrayValue indexValue value
                 |> Result.map (\state1 -> ( arrayValue, state1 ))
 
@@ -1856,7 +1856,7 @@ arraySet state args =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-{-| `Array.push(value, array)` — a targeted edit, same as `Array.set`:
+{-| `Array.push(array, value)` — a targeted edit, same as `Array.set`:
 always mutates `array` directly, growing it by one, and returns the array
 itself. No bounds to check — appending is always valid, unlike `set`. No
 dedicated syntax of its own (unlike `get`/`set`), so this is its only form.
@@ -1864,21 +1864,21 @@ dedicated syntax of its own (unlike `get`/`set`), so this is its only form.
 arrayPush : State -> List Value -> Result RuntimeError ( Value, State )
 arrayPush state args =
     case args of
-        [ value, VArray id ] ->
+        [ VArray id, value ] ->
             let
                 state1 =
                     { state | arrayHeap = Dict.insert id (Array.push value (arrayContents state id)) state.arrayHeap }
             in
             Ok ( VArray id, state1 )
 
-        [ _, other ] ->
+        [ other, _ ] ->
             Err (TypeError { expected = "Array", got = other })
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| `Array.append(other, array)` — appends every element of `other` to
+{-| `Array.append(array, other)` — appends every element of `other` to
 the end of `array`, in order, mutating `array` directly and returning it
 — `Array.push` generalized from one element to many rather than a new
 category: it's still a targeted edit (the tail grows by exactly `other`'s
@@ -1892,14 +1892,20 @@ here, not `String.append`'s purity, since `array`/`other` are containers
 with identity, not plain values the way strings are (see "Arrays" in the
 language reference for why `String`/`Array` diverge on this).
 
-Argument order matches `push`'s `(value, array)` shape — the mutated
-target last, not `(array, other)` the way a purely-conceptual "a followed
-by b" reading might otherwise suggest.
+Argument order matches every other mutating `Array` function — the
+target first, the same position `push`/`set` already use — which also
+means it now agrees with `String.append`/Elm's own `Array.append`:
+argument order *is* content order, `array`'s own elements followed by
+`other`'s, with no reversal to remember (see "Arrays" in the language
+reference for the fuller history of this — target-last was tried first,
+by analogy with Elm, before the analogy itself was found not to hold:
+Elm's own last-argument convention is a consequence of currying + `|>`,
+neither of which Zak has).
 -}
 arrayAppend : State -> List Value -> Result RuntimeError ( Value, State )
 arrayAppend state args =
     case args of
-        [ VArray otherId, VArray id ] ->
+        [ VArray id, VArray otherId ] ->
             let
                 combined =
                     Array.append (arrayContents state id) (arrayContents state otherId)
@@ -1961,10 +1967,10 @@ arrayPop state args =
 arrayMember : State -> List Value -> Result RuntimeError ( Value, State )
 arrayMember state args =
     case args of
-        [ value, VArray id ] ->
+        [ VArray id, value ] ->
             Ok ( VBool (arrayContents state id |> Array.toList |> List.any (valuesEqual value)), state )
 
-        [ _, other ] ->
+        [ other, _ ] ->
             Err (TypeError { expected = "Array", got = other })
 
         _ ->
@@ -1995,7 +2001,7 @@ arrayClone state args =
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-{-| `Array.map(fn, array)` — a whole-collection derivation: never mutates
+{-| `Array.map(array, fn)` — a whole-collection derivation: never mutates
 `array`, always allocates and returns a new one, same length. Calls `fn`
 once per element, threading `State` through since `fn` may itself touch
 the heap (e.g. it could allocate more arrays/tables of its own).
@@ -2003,7 +2009,7 @@ the heap (e.g. it could allocate more arrays/tables of its own).
 arrayMap : State -> List Value -> Result RuntimeError ( Value, State )
 arrayMap state args =
     case args of
-        [ fn, VArray id ] ->
+        [ VArray id, fn ] ->
             mapValues state fn (Array.toList (arrayContents state id))
                 |> Result.map
                     (\( mapped, state1 ) ->
@@ -2014,7 +2020,7 @@ arrayMap state args =
                         ( VArray newId, state2 )
                     )
 
-        [ _, other ] ->
+        [ other, _ ] ->
             Err (TypeError { expected = "Array", got = other })
 
         _ ->
@@ -2041,14 +2047,14 @@ mapValues state fn values =
                     )
 
 
-{-| `Array.indexed_map(fn, array)` — like `Array.map`, but `fn` also
+{-| `Array.indexed_map(array, fn)` — like `Array.map`, but `fn` also
 receives each element's index (`fn(index, element)`), matching Elm's
 `indexedMap` signature order.
 -}
 arrayIndexedMap : State -> List Value -> Result RuntimeError ( Value, State )
 arrayIndexedMap state args =
     case args of
-        [ fn, VArray id ] ->
+        [ VArray id, fn ] ->
             indexedMapValues state fn (Array.toIndexedList (arrayContents state id))
                 |> Result.map
                     (\( mapped, state1 ) ->
@@ -2059,7 +2065,7 @@ arrayIndexedMap state args =
                         ( VArray newId, state2 )
                     )
 
-        [ _, other ] ->
+        [ other, _ ] ->
             Err (TypeError { expected = "Array", got = other })
 
         _ ->
@@ -2082,7 +2088,7 @@ indexedMapValues state fn indexedValues =
                     )
 
 
-{-| `Array.filter(predicate, array)` — a whole-collection derivation: never
+{-| `Array.filter(array, predicate)` — a whole-collection derivation: never
 mutates `array`, always allocates and returns a new one holding only the
 elements `predicate` returned `true` for. `predicate` must return a `Bool`,
 same as any other Boolean-position value in the language (see the `if`/
@@ -2091,7 +2097,7 @@ same as any other Boolean-position value in the language (see the `if`/
 arrayFilter : State -> List Value -> Result RuntimeError ( Value, State )
 arrayFilter state args =
     case args of
-        [ predicate, VArray id ] ->
+        [ VArray id, predicate ] ->
             filterValues state predicate (Array.toList (arrayContents state id))
                 |> Result.map
                     (\( filtered, state1 ) ->
@@ -2102,7 +2108,7 @@ arrayFilter state args =
                         ( VArray newId, state2 )
                     )
 
-        [ _, other ] ->
+        [ other, _ ] ->
             Err (TypeError { expected = "Array", got = other })
 
         _ ->
@@ -2133,7 +2139,7 @@ filterValues state predicate values =
                     )
 
 
-{-| `Array.foldl(fn, initial, array)` — left-to-right reduction to a single
+{-| `Array.foldl(array, fn, initial)` — left-to-right reduction to a single
 value; never mutates `array`, and its result isn't necessarily an array at
 all (e.g. summing to a `Number`). `fn` takes `(element, accumulator)`,
 matching Elm's own `foldl`/`foldr` argument order, not Squirrel's reversed
@@ -2142,27 +2148,27 @@ matching Elm's own `foldl`/`foldr` argument order, not Squirrel's reversed
 arrayFoldl : State -> List Value -> Result RuntimeError ( Value, State )
 arrayFoldl state args =
     case args of
-        [ fn, initial, VArray id ] ->
+        [ VArray id, fn, initial ] ->
             foldValues state fn initial (Array.toList (arrayContents state id))
 
-        [ _, _, other ] ->
+        [ other, _, _ ] ->
             Err (TypeError { expected = "Array", got = other })
 
         _ ->
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-{-| `Array.foldr(fn, initial, array)` — same as `Array.foldl`, but folds
+{-| `Array.foldr(array, fn, initial)` — same as `Array.foldl`, but folds
 right-to-left; implemented by reversing the element order first and
 reusing the same left-to-right walk.
 -}
 arrayFoldr : State -> List Value -> Result RuntimeError ( Value, State )
 arrayFoldr state args =
     case args of
-        [ fn, initial, VArray id ] ->
+        [ VArray id, fn, initial ] ->
             foldValues state fn initial (List.reverse (Array.toList (arrayContents state id)))
 
-        [ _, _, other ] ->
+        [ other, _, _ ] ->
             Err (TypeError { expected = "Array", got = other })
 
         _ ->
@@ -2222,42 +2228,42 @@ arrayRange state args =
 -- can't express at all.
 
 
-{-| `Table.get(name, table)` — a callable spelling of `table.name`,
+{-| `Table.get(table, name)` — a callable spelling of `table.name`,
 delegating to the same `getTableField` that backs it.
 -}
 tableGet : State -> List Value -> Result RuntimeError ( Value, State )
 tableGet state args =
     case args of
-        [ VString name, tableValue ] ->
+        [ tableValue, VString name ] ->
             getTableField state tableValue name
                 |> Result.map (\value -> ( value, state ))
 
-        [ other, _ ] ->
+        [ _, other ] ->
             Err (TypeError { expected = "String", got = other })
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| `Table.set(name, value, table)` — a callable spelling of
+{-| `Table.set(table, name, value)` — a callable spelling of
 `table.name = value`, delegating to the same `setTableField` that backs
 it (which creates `name` if it doesn't already exist).
 -}
 tableSet : State -> List Value -> Result RuntimeError ( Value, State )
 tableSet state args =
     case args of
-        [ VString name, value, tableValue ] ->
+        [ tableValue, VString name, value ] ->
             setTableField state tableValue name value
                 |> Result.map (\state1 -> ( tableValue, state1 ))
 
-        [ other, _, _ ] ->
+        [ _, other, _ ] ->
             Err (TypeError { expected = "String", got = other })
 
         _ ->
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-{-| `Table.get_default(name, default, table)` — like `Table.get`, but
+{-| `Table.get_default(table, name, default)` — like `Table.get`, but
 returns `default` instead of raising `UndefinedField` when `name` isn't
 present on `table`. The callable equivalent of Squirrel's `?.`/`??`
 combined (see "No null-safe/optional field access" in `design/Zak
@@ -2269,7 +2275,7 @@ missing *field* gets the default, not a wrong-typed target.
 tableGetDefault : State -> List Value -> Result RuntimeError ( Value, State )
 tableGetDefault state args =
     case args of
-        [ VString name, default, VTable id ] ->
+        [ VTable id, VString name, default ] ->
             let
                 value =
                     Dict.get id state.heap
@@ -2278,17 +2284,17 @@ tableGetDefault state args =
             in
             Ok ( value, state )
 
-        [ VString name, _, other ] ->
+        [ other, VString name, _ ] ->
             Err (NotATable other name)
 
-        [ other, _, _ ] ->
+        [ _, other, _ ] ->
             Err (TypeError { expected = "String", got = other })
 
         _ ->
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-{-| `Table.member?(name, table)` — true if `table` has a field named
+{-| `Table.member?(table, name)` — true if `table` has a field named
 `name`, without ever raising `UndefinedField` the way `.name`/`Table.get`
 would for a missing one. The only way a script can test for a field's
 presence at all, since Zak has no exception handling to probe for that
@@ -2300,7 +2306,7 @@ it checks a different thing on each side (element *contents* for
 tableMember : State -> List Value -> Result RuntimeError ( Value, State )
 tableMember state args =
     case args of
-        [ VString name, VTable id ] ->
+        [ VTable id, VString name ] ->
             let
                 hasField =
                     Dict.get id state.heap
@@ -2309,10 +2315,10 @@ tableMember state args =
             in
             Ok ( VBool hasField, state )
 
-        [ VString name, other ] ->
+        [ other, VString name ] ->
             Err (NotATable other name)
 
-        [ other, _ ] ->
+        [ _, other ] ->
             Err (TypeError { expected = "String", got = other })
 
         _ ->

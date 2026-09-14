@@ -44,12 +44,12 @@ String.empty?("hi")  -- false
 String.reverse("hello")   -- "olleh"
 ```
 
-## String.replace(needle, replacement, string)
+## String.replace(string, needle, replacement)
 
 `string`, with every occurrence of `needle` swapped for `replacement`.
 
 ```
-String.replace("a", "o", "banana")   -- "bonono"
+String.replace("banana", "a", "o")   -- "bonono"
 ```
 
 ## String.append(a, b)

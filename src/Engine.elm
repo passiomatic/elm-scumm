@@ -148,12 +148,6 @@ type alias TalkingData =
     }
 
 
--- type Capability
---     = CanInteract
---     | CanWalk
---     | CanPickUp
---     | CanTalk
-
 -- SCENE
 
 

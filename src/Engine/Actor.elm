@@ -82,6 +82,7 @@ import Engine.Animation exposing (Animation)
 import Engine.Direction exposing (Direction(..))
 import Engine.Load as Load
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
+import Engine.Shaders as Shaders
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.Geometry as Geometry exposing (Rect)
 import Html as H exposing (..)
@@ -696,7 +697,7 @@ real animation-name suffix and whether it needs mirroring. `Front`
 every one of the 98 real entries in `Animation/DeloresAnimation.json`:
 exactly three directional suffixes exist per verb (`_front`/`_back`/
 `_right`), never `_left` -- so `Left` reuses the real `_right` frame
-with `flip = True` (`Scene.frameEntity`'s own `flip` parameter mirrors
+with `flip = True` (`Shaders.frameEntity`'s own `flip` parameter mirrors
 it in place).
 -}
 poseSuffix : Direction -> ( String, Bool )
@@ -1062,7 +1063,7 @@ rigEntities projectionMatrix camera time costumeAssets actor =
             actor.playingAnimation |> Maybe.map (\playing -> { startTime = playing.startTime, loop = playing.loop })
 
         buildEntity zOrder geometry =
-            ( zOrder, Scene.frameEntity projectionMatrix camera costumeAssets.texture actor.position flip geometry )
+            ( zOrder, Shaders.frameEntity projectionMatrix camera costumeAssets.texture actor.position flip geometry )
 
         body =
             layerFrame time playState costumeAssets.spriteSheet animationName_ bodyLayerName costumeAssets.animations
@@ -1104,7 +1105,7 @@ flatEntity projectionMatrix camera time costumeAssets actor =
             actor.playingAnimation |> Maybe.map (\playing -> { startTime = playing.startTime, loop = playing.loop })
     in
     flatAnimationFrame time playState costumeAssets.spriteSheet animationName_ costumeAssets.animations
-        |> Maybe.map (\geometry -> ( actor.zOrder, Scene.frameEntity projectionMatrix camera costumeAssets.texture actor.position False geometry ))
+        |> Maybe.map (\geometry -> ( actor.zOrder, Shaders.frameEntity projectionMatrix camera costumeAssets.texture actor.position False geometry ))
         |> Maybe.map List.singleton
         |> Maybe.withDefault []
 

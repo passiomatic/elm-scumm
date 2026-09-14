@@ -7,9 +7,9 @@ combined, sorted entity list `Main.elm`'s `sceneView` already builds from
 visual to move off the old `Canvas` renderer.
 
 Deliberately its own small shader pair, not a reuse of
-`Engine.Scene`'s textured one: a blind is a flat color, no atlas/UV
+`Engine.Shaders`' textured one: a blind is a flat color, no atlas/UV
 needed, and -- the actual point -- `Uniforms` here carries no
-`cameraOffset`/`parallax` at all, unlike `Engine.Scene.Uniforms`. That
+`cameraOffset`/`parallax` at all, unlike `Engine.Shaders.Uniforms`. That
 absence is what makes this screen-fixed (matching `Hud.render`'s own
 screen-fixed Canvas transform) rather than scrolling with the room the
 way `Engine.Scene`'s own entities correctly do -- discovered while
@@ -91,7 +91,7 @@ update dt model =
 {-| Plain screen-space pixels (top-left origin, X right, Y down -- the
 same logical camera-window space `projection` itself maps to clip space,
 see `Main.elm`'s own `projection` builder) -- no `uv`, unlike
-`Engine.Scene.Vertex`: every vertex of a blinds mesh samples the same
+`Engine.Shaders.Vertex`: every vertex of a blinds mesh samples the same
 flat `Uniforms.color`, not a texture.
 -}
 type alias Vertex =

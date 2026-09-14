@@ -4,6 +4,7 @@ module Engine.SpriteSheet exposing
     , codec
     , frame
     , resolveFrames
+    , sourceSize
     )
 
 {-| A packed texture atlas — `SpriteSheets/<Name>.json`, paired with
@@ -94,6 +95,20 @@ type alias FrameGeometry =
 frame : String -> SpriteSheet -> Maybe FrameGeometry
 frame name sheet =
     Dict.get name sheet.frames
+
+
+{-| Any one frame's `sourceSize` -- every frame in a real costume sheet
+shares the exact same one (confirmed against `SpriteSheets/Delores.json`:
+414 frames, a single distinct `sourceSize`), so there's no "which frame"
+to choose between; `Nothing` only for a literally-empty sheet. Exists so
+callers that just need "this costume's own pixel canvas size" (e.g.
+`Main.elm`'s `actorSize`, for `Engine.Actor`'s anchor math) don't have to
+resolve a specific animation/layer/frame first just to read a value
+that's the same for all of them.
+-}
+sourceSize : SpriteSheet -> Maybe Vec2
+sourceSize sheet =
+    sheet.frames |> Dict.values |> List.head |> Maybe.map .sourceSize
 
 
 {-| `frame` for a whole `Engine.Animation.Animation`/`Layer`'s `frames`

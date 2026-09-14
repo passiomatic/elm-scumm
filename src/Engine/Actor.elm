@@ -1,6 +1,6 @@
 module Engine.Actor exposing
-    ( absHotspot
-    , absPivot
+    ( absAnchor
+    , absHotspot
     , absUsePosition
     , animationName
     , blinkDurationMs
@@ -38,8 +38,8 @@ module Engine.Actor exposing
     , setDirection
     , setHotspot
     , setInteractive
+    , setAnchor
     , setName
-    , setPivot
     , setPlayingAnimation
     , setPosition
     , setRoom
@@ -120,9 +120,9 @@ setUseDirection value actor =
     { actor | useDirection = value }
 
 
-setPivot : Vec2 -> Actor -> Actor
-setPivot pivot actor =
-    { actor | pivot = pivot }
+setAnchor : Vec2 -> Actor -> Actor
+setAnchor anchor actor =
+    { actor | anchor = anchor }
 
 
 setAllowsScaling : Bool -> Actor -> Actor
@@ -228,13 +228,18 @@ removeFromRoom actor =
     { actor | roomId = Nothing }
 
 
-placeIntoRoom : Vec2 -> Direction -> SceneId -> Actor -> Actor
-placeIntoRoom position direction roomId actor =
+{-| `sourceSize` is the actor's own rendered costume size (pixels), used to
+resolve `actor.anchor`'s normalized ratio -- see `anchorOffset`'s own doc.
+`vec2 0 0` for an actor with no costume, a no-op (matches this function's
+own pre-anchor behavior).
+-}
+placeIntoRoom : Vec2 -> Vec2 -> Direction -> SceneId -> Actor -> Actor
+placeIntoRoom sourceSize position direction roomId actor =
     { actor
         | roomId = Just roomId
         , direction = direction
     }
-        |> setPosition (Vector2.sub position actor.pivot)
+        |> setPosition (Vector2.sub position (anchorOffset sourceSize actor))
 
 
 {-| One real `Actor` per `scene.objects[]` entry, keyed by id -- closes
@@ -258,13 +263,14 @@ objectActors roomId scene =
 
 {-| Visually, this actor is inert: it stays `visible = False` since the
 object it represents is already drawn by `Engine.Scene`'s own WebGL
-rendering (driven by `ObjectEntry`'s own geometry/animations, not
-`Actor.atlas`/`sprites` at all -- the same split Delores's own real
-costume already established). `pivot`/`allowsScaling`/`zOrder`/`atlas`/
-`sprites`/`direction`/`textColor`/`motors` are left at `make`'s own
-defaults on purpose -- confirmed dead reads for any actor that never
-goes through the Canvas `renderActors` path (`visible = False` skips it
-entirely).
+rendering (driven by `ObjectEntry`'s own geometry/animations, not a
+costume at all -- the same split Delores's own real costume rendering
+already established, gated on `Actor.costumeName` resolving to `Nothing`
+for an object-actor). `anchor`/`allowsScaling`/`zOrder`/`direction`/
+`textColor`/`motors` are left at `make`'s own defaults on purpose --
+confirmed dead reads for any actor that never resolves a costume (a
+`vec2 0 0` `sourceSize` makes `anchor` a no-op regardless, see
+`anchorOffset`'s own doc).
 
 Only fields that matter to the *logic* layer are actually mapped:
 `position`, `hotspot` (from `object.hotspot`, `Geometry.rectZero` when
@@ -354,13 +360,29 @@ absHotspot actor =
     { rect | x = actor.position.x + rect.x, y = actor.position.y + rect.y }
 
 
-absPivot : Actor -> Vec2
-absPivot actor =
-    let
-        p =
-            actor.pivot
-    in
-    vec2 (actor.position.x + p.x) (actor.position.y + p.y)
+{-| `actor.anchor` is a normalized 0..1 ratio, not a pixel offset -- see
+`Engine.Actor`'s own field doc. Resolved against `sourceSize` (the
+costume's own pixel dimensions, uniform across every frame of a given
+costume -- confirmed against real `SpriteSheets/Delores.json`), *not*
+against `sourceSize / 2`: `frameEntity` already centers a rendered frame
+on `actor.position`, so the offset from that center to the ratio point is
+`sourceSize * (anchor - 0.5)` -- e.g. the default `(0.5, 1.0)` (bottom
+-center/"feet") works out to `(0, +sourceSize.y / 2)`, half the sprite's
+height *below* `position` in this engine's Y-down room space. `vec2 0 0`
+for `sourceSize` (no costume) always resolves to `(0,0)` regardless of
+`anchor`, matching this function's pre-anchor no-op behavior exactly.
+-}
+anchorOffset : Vec2 -> Actor -> Vec2
+anchorOffset sourceSize actor =
+    vec2 (sourceSize.x * (actor.anchor.x - 0.5)) (sourceSize.y * (actor.anchor.y - 0.5))
+
+
+{-| Where `actor.anchor` currently sits in room space -- see
+`anchorOffset`'s own doc for what `sourceSize` needs to be and why.
+-}
+absAnchor : Vec2 -> Actor -> Vec2
+absAnchor sourceSize actor =
+    Vector2.add actor.position (anchorOffset sourceSize actor)
 
 
 absUsePosition : Actor -> Vec2
@@ -378,7 +400,7 @@ make id name =
     , name = name
     , position = Vector2.zero
     , zOrder = 1
-    , pivot = Vector2.zero
+    , anchor = vec2 0.5 1.0
     , allowsScaling = False
     , direction = Right
     , hotspot = Geometry.rectZero
@@ -934,11 +956,12 @@ getSafe id actors =
             make "$actor-not-found" "Actor not found"
 
 
-{-| Check if actor is close enough to target
+{-| Check if actor is close enough to target -- `sourceSize` is the
+actor's own rendered costume size (pixels), see `anchorOffset`'s own doc.
 -}
-isCloseTo : Vec2 -> Actor -> Bool
-isCloseTo target actor =
-    Vector2.distance (absPivot actor) target < 2.0
+isCloseTo : Vec2 -> Vec2 -> Actor -> Bool
+isCloseTo sourceSize target actor =
+    Vector2.distance (absAnchor sourceSize actor) target < 2.0
 
 
 {-| Pixels/sec.
@@ -951,14 +974,15 @@ walkSpeed =
 {-| Start moving actor to target position. Clears any `playingAnimation`
 override -- a real walk always wins back over a played gesture, matching
 how "walk" already implicitly takes priority over "stand" (`animationName`'s
-own `isWalking` check).
+own `isWalking` check). `sourceSize` is the actor's own rendered costume
+size (pixels), see `anchorOffset`'s own doc.
 -}
-walkTo : Vec2 -> Actor -> Actor
-walkTo target actor =
+walkTo : Vec2 -> Vec2 -> Actor -> Actor
+walkTo sourceSize target actor =
     let
-        -- Honor actor's pivot
+        -- Honor actor's anchor
         p =
-            Vector2.sub target actor.pivot
+            Vector2.sub target (anchorOffset sourceSize actor)
 
         d =
             Vector2.direction p actor.position
@@ -1219,8 +1243,8 @@ another actor is designed but not implemented yet (see
 `design/Engine Implementation.md`'s own open point on this).
 
 Named `walkToNative`, not `walkTo` — this module's own public
-`walkTo : Vec2 -> Actor -> Actor` (actor movement, above) already owns
-that name; the two used to live in separate, same-named-by-coincidence
+`walkTo : Vec2 -> Vec2 -> Actor -> Actor` (actor movement, above) already
+owns that name; the two used to live in separate, same-named-by-coincidence
 modules, and merging them into one surfaced the clash. This is the one
 rename it took to resolve it, rather than touching the public API's own
 name (used throughout the codebase) for an internal Zak-native handler

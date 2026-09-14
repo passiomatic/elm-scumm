@@ -4,6 +4,7 @@ import AltMath.Vector2 exposing (vec2)
 import Dict exposing (Dict)
 import Engine exposing (Actor, WorldChange(..))
 import Engine.Actor as Actor
+import Engine.Direction exposing (Direction(..))
 import Engine.Natives as Natives
 import Expect
 import Test exposing (Test, describe, test)
@@ -42,7 +43,7 @@ context zakState actors =
 
 suite : Test
 suite =
-    Test.concat [ runScriptSuite, motorsSuite ]
+    Test.concat [ runScriptSuite, motorsSuite, anchorSuite ]
 
 
 runScriptSuite : Test
@@ -170,7 +171,7 @@ motorsSuite =
             \_ ->
                 let
                     actor0 =
-                        Actor.make "hero" "Hero" |> Actor.walkTo (vec2 10 0)
+                        Actor.make "hero" "Hero" |> Actor.walkTo (vec2 0 0) (vec2 10 0)
 
                     ( runlock1, actor1 ) =
                         Actor.update 1.0 actor0
@@ -211,7 +212,7 @@ motorsSuite =
                 let
                     actor0 =
                         Actor.make "hero" "Hero"
-                            |> Actor.walkTo (vec2 10 0)
+                            |> Actor.walkTo (vec2 0 0) (vec2 10 0)
                             |> Actor.setBalloon "Hi" False
 
                     ( runlock1, actor1 ) =
@@ -238,4 +239,56 @@ motorsSuite =
                     , \_ -> ( Actor.isWalking actor4, Actor.isTalking actor4 ) |> Expect.equal ( False, False )
                     ]
                     ()
+        ]
+
+
+{-| Exercises `Actor.anchor`'s default `(0.5, 1.0)` (bottom-center/"feet")
+against a real costume size (`SpriteSheets/Delores.json`'s own, uniform
+across all 414 frames: `64x100`) -- confirms the math worked out in the
+anchor-rename plan: a walk/click target lands the actor's *feet*, not its
+sprite-center, and `(0,0)` (no costume) stays a no-op, matching this
+project's behavior before the anchor was ever given a real value.
+-}
+anchorSuite : Test
+anchorSuite =
+    describe "Actor.anchor (default bottom-center, resolved against a real costume size)"
+        [ test "a fresh actor's absAnchor sits half the costume's height below its position" <|
+            \_ ->
+                Actor.make "hero" "Hero"
+                    |> Actor.absAnchor (vec2 64 100)
+                    |> Expect.equal (vec2 0 50)
+        , test "walkTo aims the Walking motor's target so absAnchor will land exactly on the click target, not raw position -- feet at the target, not sprite-center" <|
+            \_ ->
+                let
+                    actor =
+                        Actor.make "hero" "Hero" |> Actor.walkTo (vec2 64 100) (vec2 100 200)
+                in
+                Actor.getWalking actor
+                    |> Maybe.map .target
+                    |> Expect.equal (Just (vec2 100 150))
+        , test "placeIntoRoom (instant, e.g. via a door) places position so absAnchor lands exactly on the target" <|
+            \_ ->
+                Actor.make "hero" "Hero"
+                    |> Actor.placeIntoRoom (vec2 64 100) (vec2 100 200) Front "Diner"
+                    |> Actor.absAnchor (vec2 64 100)
+                    |> Expect.equal (vec2 100 200)
+        , test "isCloseTo checks the resolved anchor point, not raw position" <|
+            \_ ->
+                let
+                    target =
+                        vec2 100 200
+
+                    arrived =
+                        Actor.make "hero" "Hero" |> Actor.placeIntoRoom (vec2 64 100) target Front "Diner"
+                in
+                Expect.all
+                    [ \_ -> Actor.isCloseTo (vec2 64 100) target arrived |> Expect.equal True
+                    , \_ -> Actor.isCloseTo (vec2 64 100) target (Actor.make "hero" "Hero") |> Expect.equal False
+                    ]
+                    ()
+        , test "an actor with no costume (size (0,0)) sees no anchor adjustment at all" <|
+            \_ ->
+                Actor.make "hero" "Hero"
+                    |> Actor.absAnchor (vec2 0 0)
+                    |> Expect.equal (vec2 0 0)
         ]

@@ -41,7 +41,7 @@ type alias ActorState =
     , name : String
     , position : Vec2
     , zOrder : Float
-    , pivot : Vec2
+    , anchor : Vec2
     , allowsScaling : Bool
     , direction : Direction
     , hotspot : Rect
@@ -60,7 +60,7 @@ fromActor id actor =
     , name = actor.name
     , position = actor.position
     , zOrder = actor.zOrder
-    , pivot = actor.pivot
+    , anchor = actor.anchor
     , allowsScaling = actor.allowsScaling
     , direction = actor.direction
     , hotspot = actor.hotspot
@@ -84,7 +84,7 @@ applyState state actor =
         | name = state.name
         , position = state.position
         , zOrder = state.zOrder
-        , pivot = state.pivot
+        , anchor = state.anchor
         , allowsScaling = state.allowsScaling
         , direction = state.direction
         , hotspot = state.hotspot
@@ -155,7 +155,7 @@ actorCodec =
         |> Codec.field "name" .name Codec.string
         |> Codec.field "position" .position Vector2.codec
         |> Codec.field "zOrder" .zOrder Codec.float
-        |> Codec.field "pivot" .pivot Vector2.codec
+        |> Codec.field "anchor" .anchor Vector2.codec
         |> Codec.field "allowsScaling" .allowsScaling Codec.bool
         |> Codec.field "direction" .direction Direction.codec
         |> Codec.field "hotspot" .hotspot Geometry.rectCodec

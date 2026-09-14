@@ -24,7 +24,7 @@ sampleState id =
     , name = "Renamed"
     , position = vec2 5 5
     , zOrder = 1
-    , pivot = vec2 0 0
+    , anchor = vec2 0 0
     , allowsScaling = False
     , direction = Back
     , hotspot = Geometry.rectZero
@@ -55,7 +55,7 @@ suite =
                         template =
                             Actor.make "Bear" "Bear"
                                 |> Actor.setZakBehavior VNil
-                                |> Actor.walkTo (vec2 1 1)
+                                |> Actor.walkTo (vec2 0 0) (vec2 1 1)
 
                         state =
                             sampleState "Bear"

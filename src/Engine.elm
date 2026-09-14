@@ -56,7 +56,18 @@ type alias Actor =
     , name : String
     , position : Vec2
     , zOrder : Float
-    , pivot : Vec2
+
+    {- A normalized 0..1 ratio (not pixels) describing where on the
+       actor's own rendered costume `position` is anchored -- default
+       `(0.5, 1.0)` is bottom-center ("feet"). Mirrors TWP's own
+       `Node::_anchorNorm` (DeloresDev's `actorOffset`/TWP's
+       `actorRenderOffset` is a different, dynamic render-nudge concept,
+       not this). Resolved against the costume's actual pixel size
+       (`Engine.Actor.anchorOffset`/`absAnchor`) only where that size is
+       known (`Main.elm`'s `actorSize`) -- an actor with no costume at all
+       resolves a `(0,0)` size, making the anchor a no-op, same as today.
+    -}
+    , anchor : Vec2
     , allowsScaling : Bool
     , direction : Direction
     , hotspot : Rect

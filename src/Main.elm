@@ -269,6 +269,21 @@ loadedCostumeAssets name model =
             Nothing
 
 
+{-| An actor's own rendered size (pixels) -- `vec2 0 0` for an actor with
+no costume (or whose costume hasn't loaded yet), which makes
+`Engine.Actor`'s anchor math a no-op, same as before the anchor existed.
+Named around the actor, not the costume lookup that happens to resolve
+it, since that's the concept every caller (`Actor.walkTo`/`placeIntoRoom`/
+`absAnchor`/`isCloseTo`) actually cares about.
+-}
+actorSize : PlayingModel -> Actor -> Vec2
+actorSize model actor =
+    Actor.costumeName model.zakState actor
+        |> Maybe.andThen (\name -> loadedCostumeAssets name model)
+        |> Maybe.andThen (\assets -> SpriteSheet.sourceSize assets.spriteSheet)
+        |> Maybe.withDefault (Vector2.vec2 0 0)
+
+
 {-| Fetches a sheet's `SpriteSheet` frame data if `model.spriteSheets`
 doesn't already have it `Loading`/`Loaded`/`Failed` -- shared by both the
 scene cascade (`requestSceneAssets`) and the costume cascade
@@ -765,7 +780,7 @@ playingUpdate msg model =
                         actors
                         |> Fx.update dt
                         |> applyChanges dt
-                        |> Viewport.update dt
+                        |> Viewport.update dt (actorSize model)
                         |> tickZak dt
 
                 -- Whichever room is current after this tick's `ChangeRoom`
@@ -917,7 +932,7 @@ playingUpdate msg model =
                             changes =
                                 case Actor.get Actor.heroId model.actors of
                                     Just hero ->
-                                        if Actor.isCloseTo roomPoint hero then
+                                        if Actor.isCloseTo (actorSize model hero) roomPoint hero then
                                             []
 
                                         else
@@ -1099,9 +1114,14 @@ applyChangesHelp dt changes model =
 
                     ActorWalkTo actorId target wait ->
                         let
+                            size =
+                                Actor.get actorId model.actors
+                                    |> Maybe.map (actorSize model)
+                                    |> Maybe.withDefault (Vector2.vec2 0 0)
+
                             newActors =
                                 Engine.updateActor actorId
-                                    (Actor.walkTo target)
+                                    (Actor.walkTo size target)
                                     model.actors
 
                             newModel =
@@ -1144,8 +1164,13 @@ applyChangesHelp dt changes model =
                                                 Viewport.init width height room.size.x room.size.y
                                                     |> Viewport.setFollowMode actorId
 
+                                            size =
+                                                Actor.get actorId model.actors
+                                                    |> Maybe.map (actorSize model)
+                                                    |> Maybe.withDefault (Vector2.vec2 0 0)
+
                                             newActors =
-                                                Engine.updateActor actorId (Actor.placeIntoRoom (Actor.absUsePosition door) (Direction.opposite door.useDirection) roomId) model.actors
+                                                Engine.updateActor actorId (Actor.placeIntoRoom size (Actor.absUsePosition door) (Direction.opposite door.useDirection) roomId) model.actors
 
                                             -- Queue changes found in room "exit" and "enter" scripts
                                             -- (Zak-first, same fallback shape Actor.runScript uses)

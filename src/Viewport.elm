@@ -98,13 +98,18 @@ setFollowMode actorId viewport =
     { viewport | mode = Follow actorId }
 
 
-update : Float -> { a | actors : Dict ActorId Actor, viewport : Viewport } -> { a | actors : Dict ActorId Actor, viewport : Viewport }
-update dt ({ viewport, actors } as model) =
+{-| `actorSize` resolves an actor's own rendered costume size (pixels),
+needed for `Actor.absAnchor` -- supplied by the caller (`Main.elm`'s own
+`actorSize`) rather than looked up here, so this module doesn't need to
+know about costume assets/`PlayingModel` at all.
+-}
+update : Float -> (Actor -> Vec2) -> { a | actors : Dict ActorId Actor, viewport : Viewport } -> { a | actors : Dict ActorId Actor, viewport : Viewport }
+update dt actorSize ({ viewport, actors } as model) =
     case viewport.mode of
         Follow actorId ->
             case Actor.get actorId actors of
                 Just actor ->
-                    { model | viewport = follow dt (Actor.absPivot actor) viewport }
+                    { model | viewport = follow dt (Actor.absAnchor (actorSize actor) actor) viewport }
 
                 Nothing ->
                     -- Do not move camera at all

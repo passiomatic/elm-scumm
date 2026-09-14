@@ -40,6 +40,7 @@ module Engine.Actor exposing
     , setInteractive
     , setAnchor
     , setName
+    , setCostume
     , setPlayingAnimation
     , setPosition
     , setRoom
@@ -389,6 +390,7 @@ make id name =
     , motors = []
     , zakBehavior = Nothing
     , playingAnimation = Nothing
+    , currentCostume = Nothing
     }
 
 
@@ -608,19 +610,35 @@ renderBalloon sceneScaling actor translation =
 -- COSTUME
 
 
-{-| An actor's own costume name, read straight off its Zak identity --
-`actor.zakBehavior`'s `default_costume` field (`Delores`/`Coroner`'s own
-real `define_actor(..., { default_costume = "..." })` in `Boot.zak`) --
-rather than any hardcoded per-actor name. `Nothing` for any actor with no
-`zakBehavior` at all, or none whose table defines this field (every
-scene-object actor, e.g. `MainStreetDoor`) -- same as "no costume" today. A
-second actor needing a costume needs no new Elm code at all, just its own
-real `default_costume` field plus a real costume JSON asset -- see
-`Main.elm`'s `costumeEntity`/`tryStartPlaying`, which both consume this
-generically.
+{-| An actor's own costume name -- `actor.currentCostume` (an explicit
+runtime override, set by `Actor.set_costume`/`setCostume`, the exact same
+override-shape `playingAnimation` already is for animation names) if one
+is set, else `defaultCostumeName`'s own static, Zak-identity-derived
+read. A second actor needing a costume needs no new Elm code at all, just
+its own real `default_costume` field plus a real costume JSON asset --
+see `Main.elm`'s `costumeEntity`/`tryStartPlaying`, which both consume
+this generically.
 -}
 costumeName : State -> Actor -> Maybe String
 costumeName zakState actor =
+    case actor.currentCostume of
+        Just name ->
+            Just name
+
+        Nothing ->
+            defaultCostumeName zakState actor
+
+
+{-| `actor.zakBehavior`'s `default_costume` field (`Delores`/`Coroner`'s
+own real `define_actor(..., { default_costume = "..." })` in `Boot.zak`)
+-- rather than any hardcoded per-actor name. `Nothing` for any actor with
+no `zakBehavior` at all, or none whose table defines this field (every
+scene-object actor, e.g. `MainStreetDoor`) -- same as "no costume" today.
+What `costumeName` (above) falls back to once `currentCostume` has
+nothing to say.
+-}
+defaultCostumeName : State -> Actor -> Maybe String
+defaultCostumeName zakState actor =
     actor.zakBehavior
         |> Maybe.andThen (\value -> Load.readField zakState value "default_costume")
         |> Maybe.andThen
@@ -632,6 +650,15 @@ costumeName zakState actor =
                     _ ->
                         Nothing
             )
+
+
+{-| Sets `actor.currentCostume` -- `Actor.set_costume`'s own effect
+application (`Main.elm`'s `applyChangesHelp`, `ActorSetCostume`), mirrors
+`setPlayingAnimation`'s shape.
+-}
+setCostume : String -> Actor -> Actor
+setCostume name actor =
+    { actor | currentCostume = Just name }
 
 
 {-| Maps `Actor.direction` (`Engine.Direction`, `Front/Right/Back/Left`
@@ -1157,6 +1184,7 @@ natives =
                 , ( "play_animation", NativeFunction playAnimation )
                 , ( "loop_animation", NativeFunction loopAnimation )
                 , ( "actor_at", NativeFunction actorAtNative )
+                , ( "set_costume", NativeFunction setCostumeNative )
                 ]
             )
         )
@@ -1257,6 +1285,34 @@ playAnimation state args =
             case Load.actorId state actorValue of
                 Just actorId ->
                     Ok ( VNil, pushEffect "play_animation" [ VString actorId, VString name ] state )
+
+                Nothing ->
+                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.set_costume(costume, actor)` — queues a `"set_costume"` effect
+naming `actor`'s id and the new costume name, mirroring `playAnimation`'s
+own shape (operand first, actor last — a live, verb-execution-time call,
+matching real `actorCostume`'s own 3 call sites: swap to a special
+costume for a scripted sequence, swap back afterward, both via this same
+native). `Main.elm`'s `applyChangesHelp` (`ActorSetCostume`) is what
+actually sets `actor.currentCostume`, the same "queue an effect, never
+touch the game directly" shape every other native in this section
+follows.
+-}
+setCostumeNative : State -> List Value -> Result RuntimeError ( Value, State )
+setCostumeNative state args =
+    case args of
+        [ VString name, actorValue ] ->
+            case Load.actorId state actorValue of
+                Just actorId ->
+                    Ok ( VNil, pushEffect "set_costume" [ VString actorId, VString name ] state )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })

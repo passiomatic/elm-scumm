@@ -317,6 +317,41 @@ requestTexture sheet spriteSheet model =
     ( { model | glTextures = newTextures }, cmd )
 
 
+{-| Fetches every distinct real costume any actor currently references
+(`Actor.costumeName`, off each one's own `zakBehavior`/`currentCostume`)
+that `model.costumeAnimations` doesn't already have `Loading`/`Loaded`/
+`Failed` -- a no-op otherwise (`Assets.request`'s own idempotency, the
+same "safe to call every frame" shape `requestSceneAssets` already
+relies on), so this is called both once at `tryStartPlaying` (when
+`costumeAnimations` starts empty, fetching every actor's own
+`default_costume`) and every frame thereafter (see `AnimationFrame`) --
+the latter is what makes a brand-new name `Actor.set_costume` references
+for the first time actually get fetched, since nothing else re-checks
+this once the game is already `Playing`.
+-}
+requestCostumeAssets : PlayingModel -> ( PlayingModel, Cmd Msg )
+requestCostumeAssets model =
+    let
+        costumeNames =
+            Dict.values model.actors
+                |> List.filterMap (Actor.costumeName model.zakState)
+                |> List.unique
+
+        ( newCostumeAnimations, cmds ) =
+            List.foldl
+                (\name ( statuses, accumCmds ) ->
+                    let
+                        ( newStatuses, cmd ) =
+                            Assets.request name statuses (\_ -> Assets.fetchJson (costumeUrl name) Animation.codec (CostumeAnimationsReceived name))
+                    in
+                    ( newStatuses, cmd :: accumCmds )
+                )
+                ( model.costumeAnimations, [] )
+                costumeNames
+    in
+    ( { model | costumeAnimations = newCostumeAnimations }, Cmd.batch cmds )
+
+
 {-| Fetches a room's `Scene` if `model.scenes` doesn't already have it
 `Loading`/`Loaded`/`Failed` -- a no-op otherwise, so this is safe to call
 every time a room becomes current (see `AnimationFrame`) without ever
@@ -693,34 +728,8 @@ tryStartPlaying loading =
                             -- fallback replies, same as before this module existed.
                             modelWithActors
 
-                -- Every distinct real costume any actor actually references
-                -- (`Actor.costumeName`, off each one's own now-attached
-                -- `zakBehavior`), fetched once here -- not gating `Playing`
-                -- on any of them finishing, same treatment scene textures
-                -- already get. Generalizes what used to be a single
-                -- hardcoded fetch of Delores's own costume alone: a second
-                -- actor with its own `default_costume` (the Coroner) gets
-                -- its costume fetched the same way, automatically, with no
-                -- new code here. There's no per-frame "which costume is
-                -- current" re-check the way rooms have, so this is the
-                -- only place any of these fetches ever get triggered.
-                costumeNames =
-                    Dict.values newModel.actors
-                        |> List.filterMap (Actor.costumeName newModel.zakState)
-                        |> List.unique
-
-                modelWithCostumeRequested =
-                    { newModel
-                        | costumeAnimations =
-                            costumeNames
-                                |> List.map (\name -> ( name, Assets.Loading ))
-                                |> Dict.fromList
-                    }
-
-                costumeCmd =
-                    costumeNames
-                        |> List.map (\name -> Assets.fetchJson (costumeUrl name) Animation.codec (CostumeAnimationsReceived name))
-                        |> Cmd.batch
+                ( modelWithCostumeRequested, costumeCmd ) =
+                    requestCostumeAssets newModel
             in
             -- Ready to play
             ( Playing modelWithCostumeRequested, costumeCmd )
@@ -796,11 +805,19 @@ playingUpdate msg model =
                 -- its rendering assets, instead of every room needing to
                 -- be fetched upfront like `initPlaying` still does for
                 -- the starting room.
-                ( modelWithAssetsRequested, assetsCmd ) =
+                ( modelWithSceneAssetsRequested, sceneAssetsCmd ) =
                     requestSceneAssets (Zipper.current newModel.rooms).name newModel
+
+                -- Cheap/no-op unless some actor's resolved costume name
+                -- (its own `default_costume`, or a fresh `Actor.set_costume`
+                -- override this very tick) isn't already being fetched --
+                -- see `requestCostumeAssets`'s own doc for why this has to
+                -- be checked every frame, not just once at boot.
+                ( modelWithAssetsRequested, costumeAssetsCmd ) =
+                    requestCostumeAssets modelWithSceneAssetsRequested
             in
             ( { modelWithAssetsRequested | lastFrameTime = time }
-            , assetsCmd
+            , Cmd.batch [ sceneAssetsCmd, costumeAssetsCmd ]
             )
 
         MouseMoved event ->
@@ -1237,6 +1254,21 @@ applyChangesHelp dt changes model =
                             newActors =
                                 Engine.updateActor actorId (\a -> Actor.placeIntoRoom (actorSize model a) pos a.direction roomId a) model.actors
                         in
+                        applyChangesHelp dt rest { model | actors = newActors }
+
+                    ActorSetCostume actorId name ->
+                        let
+                            newActors =
+                                Engine.updateActor actorId (Actor.setCostume name) model.actors
+                        in
+                        -- Fire-and-continue, same as ActorPlayAnimation --
+                        -- Actor.set_costume has no blocking argument at the
+                        -- Zak level either. Fetching `name`'s own costume
+                        -- assets, if this is the first time anything's
+                        -- referenced it, is `requestCostumeAssets`'s job
+                        -- (called every frame, see AnimationFrame), not
+                        -- this case's -- `applyChangesHelp` itself has no
+                        -- `Cmd` to return.
                         applyChangesHelp dt rest { model | actors = newActors }
 
                     ActorTagUpdate actorId fn ->

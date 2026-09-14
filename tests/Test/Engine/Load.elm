@@ -172,6 +172,10 @@ suite =
                 \_ ->
                     Load.toWorldChange { name = "actor_at", args = [ VString "Taylor", VString "Diner", VNumber 10, VNumber 20 ] }
                         |> Expect.equal (Just (ActorPlaceAt "Taylor" "Diner" (Vector2.vec2 10 20)))
+            , test "set_costume" <|
+                \_ ->
+                    Load.toWorldChange { name = "set_costume", args = [ VString "Taylor", VString "DeloresDancingAnimation" ] }
+                        |> Expect.equal (Just (ActorSetCostume "Taylor" "DeloresDancingAnimation"))
             , test "an unrecognized name is Nothing, not an error -- nothing left running to raise one against" <|
                 \_ ->
                     Load.toWorldChange { name = "fly_to_the_moon", args = [] }
@@ -257,6 +261,22 @@ suite =
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal [ CreateActor "Taylor" taylor, ActorPlayAnimation "Taylor" "flip_coin_front" True ]
+            , test "Actor.set_costume drains into an ActorSetCostume WorldChange, alongside the create_actor effect define_actor already queues" <|
+                \_ ->
+                    let
+                        ( taylor, state ) =
+                            runWorldWithActor
+                                """
+                                let taylor = define_actor("Taylor", { health = 100 })
+                                Actor.set_costume("DeloresDancingAnimation", taylor)
+                                return taylor
+                                """
+
+                        ( effects, _ ) =
+                            I.drainEffects state
+                    in
+                    List.filterMap Load.toWorldChange effects
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorSetCostume "Taylor" "DeloresDancingAnimation" ]
             , test "define_actor drains into a CreateActor WorldChange -- Engine.Natives.defineActor pushing its own create_actor effect" <|
                 \_ ->
                     let

@@ -200,6 +200,42 @@ suite =
                     runWithState "return Actor.loop_animation(\"flip_coin_front\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             ]
+        , describe "Actor.set_costume(costume, actor)" <|
+            [ test "queues a set_costume effect naming the actor's id and the new costume name" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let taylor = define_actor("Taylor", { health = 100 })
+                            Actor.set_costume("DeloresDancingAnimation", taylor)
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            -- define_actor above also queues its own create_actor effect --
+                            -- filtered out here, this test is only about set_costume's own effect.
+                            List.filter (\e -> e.name /= "create_actor") state.pendingEffects
+                                |> Expect.equal [ { name = "set_costume", args = [ VString "Taylor", VString "DeloresDancingAnimation" ] } ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "wrong first argument type" <|
+                \_ ->
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.set_costume(1, taylor)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
+            , test "an actor argument with no id field is a TypeError, not a crash" <|
+                \_ ->
+                    case runWithState "return Actor.set_costume(\"DeloresDancingAnimation\", { health = 100 })" of
+                        Err (RuntimeError (TypeError { expected })) ->
+                            Expect.equal "an actor table (with an id field)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithState "return Actor.set_costume(\"DeloresDancingAnimation\")"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            ]
         , describe "Actor.actor_at(actor, room, position) -- actor-first, unlike say_line/walk_to's operand-first convention, matching real actorAt(actor, room, x, y)" <|
             [ test "queues an actor_at effect naming the actor's id, the room's id, and the position" <|
                 \_ ->

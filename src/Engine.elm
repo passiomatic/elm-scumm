@@ -75,6 +75,15 @@ type alias Actor =
     , motors : List Motor
     , zakBehavior : Maybe Value
     , playingAnimation : Maybe PlayingAnimation
+
+    {- Which costume this actor is *currently* wearing, overriding the
+       static `default_costume` read off `zakBehavior` (`Engine.Actor.
+       costumeName`) -- the exact same override-shape `playingAnimation`
+       above already is for animation names. `Nothing` (the default) means
+       "whatever `default_costume` says, same as before this field
+       existed." Set by `Actor.set_costume` (`Engine.Actor.setCostume`).
+    -}
+    , currentCostume : Maybe String
     }
 
 
@@ -176,6 +185,7 @@ type WorldChange
     | ChangeRoom ActorId ActorId
     | CreateActor ActorId Value
     | ActorPlaceAt ActorId SceneId Vec2
+    | ActorSetCostume ActorId String
     | ScriptError String
     | Wait Float
     | StartFx Fx

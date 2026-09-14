@@ -439,10 +439,14 @@ No save data is fetched at boot anymore -- `game/init.json` used to be
 (its every entry was already stale: actor ids from the removed `TestRoom`,
 `"$Hero"` predating the real `Delores` rename, `SaveGame.restore`'s own
 "unmatched id survives untouched" semantics meant it never actually
-overrode anything for a *live* actor either) -- `World.actors`/
-`Actor.objectActors` alone build every actor `PlayingModel` starts with.
-`SaveGame.elm` itself stays, unused for now, real scaffolding for a
-future actual save/load feature rather than removed outright.
+overrode anything for a *live* actor either) -- `Actor.objectActors`
+(scene geometry) plus whatever `Engine.Boot.attachBehaviors` creates by
+running Zak (real, scripted actors like Delores/Coroner -- see
+`Engine.Natives.defineActor`'s own doc) together build every actor
+`PlayingModel` starts with; there's no hand-authored `World.actors` list
+at all anymore. `SaveGame.elm` itself stays, unused for now, real
+scaffolding for a future actual save/load feature rather than removed
+outright.
 -}
 type alias LoadingModel =
     { message : String
@@ -673,7 +677,7 @@ tryStartPlaying loading =
                     initPlaying loading.windowWidth dinerScene dinerSpriteSheet
                         |> (\model ->
                                 { model
-                                    | actors = Dict.union World.actors (Actor.objectActors dinerScene.name dinerScene)
+                                    | actors = Actor.objectActors dinerScene.name dinerScene
                                     , zakState = reseedZakState loading.randomSeedMillis model.zakState
                                 }
                            )
@@ -1215,6 +1219,24 @@ applyChangesHelp dt changes model =
                         -- Fire-and-continue, same as ActorSay/ActorWalkTo --
                         -- Actor.play_animation/loop_animation have no
                         -- blocking argument at the Zak level at all.
+                        applyChangesHelp dt rest { model | actors = newActors }
+
+                    CreateActor _ _ ->
+                        -- Only ever fires at boot, drained/applied directly by
+                        -- Engine.Boot.attachBehaviors before Playing even
+                        -- starts (see its own applyBootChange) -- if this
+                        -- effect somehow reaches a live PlayingModel instead
+                        -- (a script calling Actor.define_actor(...) mid-game,
+                        -- not currently a supported thing to do), there's no
+                        -- live equivalent yet, so it's a no-op here rather
+                        -- than a crash.
+                        applyChangesHelp dt rest model
+
+                    ActorPlaceAt actorId roomId pos ->
+                        let
+                            newActors =
+                                Engine.updateActor actorId (\a -> Actor.placeIntoRoom (actorSize model a) pos a.direction roomId a) model.actors
+                        in
                         applyChangesHelp dt rest { model | actors = newActors }
 
                     ActorTagUpdate actorId fn ->

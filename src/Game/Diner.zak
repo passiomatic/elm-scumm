@@ -165,3 +165,9 @@ let Diner = define_scene("Diner", {
         end
     })
 })
+
+# Coroner has no `default_costume`/door to walk through of his own -- unlike
+# Delores (placed via the boot ChangeRoom mechanism, World.elm's
+# startupScript), he just needs a fixed spot in his usual room. See
+# Boot.zak's own comment next to `let Coroner = define_actor(...)`.
+Actor.actor_at(Coroner, Diner, { x = 330, y = 140 })

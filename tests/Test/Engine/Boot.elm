@@ -1,5 +1,6 @@
 module Test.Engine.Boot exposing (suite)
 
+import AltMath.Vector2 as Vector2
 import Dict
 import Engine.Actor as Actor
 import Engine.Boot as Boot
@@ -119,18 +120,25 @@ suite =
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
-        , test "an actor id a source defines with no matching entry in the given actors dict is silently ignored" <|
+        , test "define_actor genuinely creates a real actor even with no matching entry in the given actors dict -- create_actor, not a match-by-id-only mechanism" <|
             \_ ->
                 let
-                    -- Neither "$Hero" nor "Sheriff" present at all.
+                    -- Neither "$Hero" nor "Sheriff" present beforehand -- both are
+                    -- still defined by testSources' own define_actor calls, so
+                    -- Engine.Natives.defineActor's create_actor effect (drained and
+                    -- applied by this module's own applyBootChange) creates them
+                    -- regardless, exactly as it would for the real game's own
+                    -- Boot.zak/Diner.zak (see this module's own doc).
                     actors =
                         Dict.singleton "Note" (Actor.make "Note" "Note")
                 in
                 case freshWorld actors of
-                    Ok ( newActors, _, _ ) ->
+                    Ok ( newActors, _, newState ) ->
                         Expect.all
-                            [ \_ -> Dict.size newActors |> Expect.equal 1
+                            [ \_ -> Dict.size newActors |> Expect.equal 3
                             , \_ -> Dict.get "Note" newActors |> Maybe.map .zakBehavior |> Expect.equal (Just Nothing)
+                            , \_ -> Dict.get "$Hero" newActors |> Maybe.andThen .zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just "$Hero")
+                            , \_ -> Dict.get "Sheriff" newActors |> Maybe.andThen .zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just "Sheriff")
                             ]
                             ()
 
@@ -211,6 +219,41 @@ suite =
 
                             Nothing ->
                                 Expect.fail "expected hotDog1 to survive attachBehaviors"
+
+                    Err err ->
+                        Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+        , test "create_actor + actor_at together: a freshly-defined actor with no pre-existing entry at all ends up placed in a real room, at a real position -- the real create_actor/actor_at boot flow, matching Coroner's own Diner.zak/Boot.zak setup" <|
+            \_ ->
+                let
+                    sources =
+                        [ """
+                        let Coroner = define_actor("Coroner", { name = "Coroner" })
+                        let Diner = define_scene("Diner", {})
+                        """
+                        , """
+                        Actor.actor_at(Coroner, Diner, { x = 330, y = 140 })
+                        """
+                        ]
+
+                    ( env, state ) =
+                        I.initialWorld (Dict.union Natives.natives Actor.natives)
+
+                    rooms =
+                        Zipper.singleton (Scene.make "Diner")
+                in
+                case Boot.attachBehaviors sources env state Dict.empty rooms of
+                    Ok ( newActors, _, newState ) ->
+                        case Dict.get "Coroner" newActors of
+                            Just coroner ->
+                                Expect.all
+                                    [ \_ -> coroner.zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just "Coroner")
+                                    , \_ -> coroner.roomId |> Expect.equal (Just "Diner")
+                                    , \_ -> coroner.position |> Expect.equal (Vector2.vec2 330 140)
+                                    ]
+                                    ()
+
+                            Nothing ->
+                                Expect.fail "expected Coroner to have been created by define_actor's own create_actor effect"
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)

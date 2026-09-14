@@ -32,7 +32,7 @@ purity boundary instead of blurring it.
 
 import Engine.Actor as Actor
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, SceneId)
+import Engine exposing (Actor, ActorId, SceneId, WorldChange(..))
 import Engine.Load as Load
 import Engine.Scene as Scene exposing (Scene)
 import List.Zipper as Zipper exposing (Zipper)
@@ -91,7 +91,53 @@ same "structural presence, no hard error" precedent
 attachBehaviors : List String -> Env -> State -> Dict ActorId Actor -> Zipper Scene -> Result Interpreter.Error ( Dict ActorId Actor, Zipper Scene, State )
 attachBehaviors sources env state actors rooms =
     runAll env state sources
-        |> Result.map (\finalState -> attachAll env finalState actors rooms)
+        |> Result.map
+            (\finalState ->
+                let
+                    ( effects, drainedState ) =
+                        Interpreter.drainEffects finalState
+
+                    newActors =
+                        List.foldl applyBootChange actors (List.filterMap Load.toWorldChange effects)
+                in
+                attachAll env drainedState newActors rooms
+            )
+
+
+{-| Drains whatever effects running every `sources` file queued (real
+actors are now *created* by running Zak, not seeded by `World.elm` --
+see `Engine.Natives.defineActor`'s own doc) and applies the two that make
+sense at boot, directly against the `Dict ActorId Actor` this module
+already threads through -- there's no `PlayingModel` yet to route these
+through `Main.elm`'s `applyChangesHelp` the way a live, in-game effect
+would be. Reuses `Zak.Interpreter.drainEffects`/`Engine.Load.toWorldChange`
+verbatim, the exact same functions `Actor.callVerb`/`Main.elm`'s `tickZak`
+already use for that live-play path.
+
+Anything else a `.zak` file's own top-level code happened to push (it
+shouldn't, but nothing stops it) is silently ignored here -- the same
+"structural presence, no hard error" precedent this module already
+follows for everything else. `ActorPlaceAt` here is deliberately
+anchor-naive (a raw position set, no `anchorOffset` adjustment) --
+costume assets haven't been fetched yet at this point in boot (that
+happens later, in `Main.elm`'s `tryStartPlaying`), so there's no real
+`sourceSize` to resolve anyway. The same `WorldChange` gets a full,
+anchor-aware application later, in `Main.elm`'s `applyChangesHelp`, for
+any live, in-game `Actor.actor_at` call -- Elm's own exhaustiveness check
+requires that branch to exist regardless of whether boot-time placement
+ever uses it.
+-}
+applyBootChange : WorldChange -> Dict ActorId Actor -> Dict ActorId Actor
+applyBootChange change actors =
+    case change of
+        CreateActor id value ->
+            Dict.insert id (Actor.make id id |> Actor.setZakBehavior value) actors
+
+        ActorPlaceAt actorId roomId pos ->
+            Dict.update actorId (Maybe.map (\a -> { a | roomId = Just roomId, position = pos })) actors
+
+        _ ->
+            actors
 
 
 runAll : Env -> State -> List String -> Result Interpreter.Error State

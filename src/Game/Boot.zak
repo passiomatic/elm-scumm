@@ -86,13 +86,14 @@ let Delores = define_actor("Delores", {
 # none of it ports -- same treatment Delores's own untransferable real
 # fields already got.
 #
-# Placed in Diner via `World.elm`'s own `coroner` actor (not the
-# Coroner's real room -- `CoronersOffice` isn't a real, playable room in
-# this engine yet) purely so there's a second, live, costumed actor to
-# validate the actor-costume-rendering generalization end to end --
-# `Boot.zak`'s own doc above already calls Delores's presence here
-# "tentative, proving the mechanism," not a finished recreation; this is
-# the same kind of deliberate placeholder placement, not a narrative claim.
+# Placed in Diner via `Diner.zak`'s own `Actor.actor_at(Coroner, Diner, ...)`
+# call, once he's defined here (not the Coroner's real room --
+# `CoronersOffice` isn't a real, playable room in this engine yet) purely so
+# there's a second, live, costumed actor to validate the
+# actor-costume-rendering generalization end to end -- `Boot.zak`'s own doc
+# above already calls Delores's presence here "tentative, proving the
+# mechanism," not a finished recreation; this is the same kind of
+# deliberate placeholder placement, not a narrative claim.
 let Coroner = define_actor("Coroner", {
     name = "Coroner",
     talk_color = "#dbd64aff",

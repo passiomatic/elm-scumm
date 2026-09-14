@@ -136,5 +136,11 @@ toWorldChange effect =
         ( "loop_animation", [ VString id, VString name ] ) ->
             Just (ActorPlayAnimation id name True)
 
+        ( "create_actor", [ VString name, table ] ) ->
+            Just (CreateActor name table)
+
+        ( "actor_at", [ VString subjectId, VString roomId, VNumber x, VNumber y ] ) ->
+            Just (ActorPlaceAt subjectId roomId (Vector2.vec2 x y))
+
         _ ->
             Nothing

@@ -13,6 +13,19 @@ run source =
     I.run Natives.natives source |> Result.mapError dropRuntimePosition
 
 
+{-| Unlike `run`, keeps the final `State` around -- needed to assert on
+`state.pendingEffects` after a `define_actor` call, the same reason
+`Test.Engine.Actor`/`Test.Engine.Scene` have their own `runWithState`.
+-}
+runWithState : String -> Result Error ( Value, Runtime.State )
+runWithState source =
+    let
+        ( env, state ) =
+            I.initialWorld Natives.natives
+    in
+    I.runIncremental env state source |> Result.mapError dropRuntimePosition
+
+
 dropRuntimePosition : Error -> Error
 dropRuntimePosition error =
     case error of
@@ -71,10 +84,23 @@ suite =
                 \_ ->
                     run "return define_actor(\"Taylor\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
-            , test "a non-table second argument is a NotATable, from the plain `table._id = name` assignment inside define_actor -- nothing bespoke" <|
+            , test "a non-table second argument is a TypeError -- define_actor is a NativeFunction now, checking its own argument shape before any heap write happens" <|
                 \_ ->
                     run "return define_actor(\"Taylor\", 1)"
-                        |> Expect.equal (Err (RuntimeError (NotATable (VNumber 1) "_id")))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "a table", got = VNumber 1 })))
+            , test "queues a create_actor effect naming the actor's id and the table itself -- Engine.Boot.attachBehaviors is what actually creates the live Actor from this, see Engine.Natives.defineActor's own doc" <|
+                \_ ->
+                    case runWithState "let a = define_actor(\"Taylor\", { health = 100 })\nreturn nil" of
+                        Ok ( _, state ) ->
+                            case List.map .name state.pendingEffects of
+                                [ "create_actor" ] ->
+                                    Expect.pass
+
+                                other ->
+                                    Expect.fail ("expected exactly one create_actor effect, got: " ++ Debug.toString other)
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
             , test "define_actor is not part of the language's own stdlib -- absent unless a caller wires Engine.Natives.natives in, unlike Math/String/print/type" <|
                 \_ ->
                     I.run Dict.empty "return define_actor(\"Taylor\", { health = 100 })"

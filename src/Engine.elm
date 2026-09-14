@@ -174,6 +174,8 @@ type WorldChange
     | ActorPlayAnimation ActorId String Bool
     | ActorTagUpdate ActorId (Actor -> Actor)
     | ChangeRoom ActorId ActorId
+    | CreateActor ActorId Value
+    | ActorPlaceAt ActorId SceneId Vec2
     | ScriptError String
     | Wait Float
     | StartFx Fx

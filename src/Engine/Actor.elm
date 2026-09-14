@@ -29,6 +29,7 @@ module Engine.Actor exposing
     , objectActors
     , placeIntoRoom
     , poseSuffix
+    , pushEffect
     , removeFromRoom
     , renderBalloon
     , resolveAnimationName
@@ -1155,6 +1156,7 @@ natives =
                 , ( "walk_to", NativeFunction walkToNative )
                 , ( "play_animation", NativeFunction playAnimation )
                 , ( "loop_animation", NativeFunction loopAnimation )
+                , ( "actor_at", NativeFunction actorAtNative )
                 ]
             )
         )
@@ -1289,3 +1291,52 @@ loopAnimation state args =
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.actor_at(actor, room, position)` — queues an `"actor_at"`
+effect placing `actor` into `room` at `position` (a `{ x = ..., y = ... }`
+table, same shape `walk_to`'s own target already uses). Actor-first
+argument order, unlike `say_line`/`walk_to`'s "operand first, actor last"
+convention -- this mirrors real `actorAt(actor, room, x, y)` directly
+(DeloresDev/TWP both put the actor first here), and is a
+definition-time-adjacent native like `define_actor`/`create_actor`, not a
+verb-execution one.
+
+Deliberately just this one real shape -- not the full, polymorphic
+`actorAt` both reference engines have (spot lookups, a 2-arg
+"reposition within the current room" form, live in-game NPC placement).
+This is only what's needed to place a freshly-`create_actor`'d actor
+during boot (see `Engine.Boot.attachBehaviors`'s own new drain-and-apply
+step) -- the fuller version is separate, deferred work.
+-}
+actorAtNative : State -> List Value -> Result RuntimeError ( Value, State )
+actorAtNative state args =
+    case args of
+        [ actorValue, roomValue, posValue ] ->
+            let
+                resolved =
+                    Maybe.map4 (\actorId roomId x y -> { actorId = actorId, roomId = roomId, x = x, y = y })
+                        (Load.actorId state actorValue)
+                        (Load.actorId state roomValue)
+                        (numberField state posValue "x")
+                        (numberField state posValue "y")
+            in
+            case resolved of
+                Just { actorId, roomId, x, y } ->
+                    Ok ( VNil, pushEffect "actor_at" [ VString actorId, VString roomId, VNumber x, VNumber y ] state )
+
+                Nothing ->
+                    Err (TypeError { expected = "an actor table, a room table, and a { x, y } position table", got = actorValue })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+numberField : State -> Value -> String -> Maybe Float
+numberField state value fieldName =
+    case Load.readField state value fieldName of
+        Just (VNumber n) ->
+            Just n
+
+        _ ->
+            Nothing

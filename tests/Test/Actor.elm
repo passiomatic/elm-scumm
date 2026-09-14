@@ -69,7 +69,12 @@ runScriptSuite =
                     ( changes, _ ) =
                         Actor.runScript Verb.talk_to Nothing actor (context state (Dict.singleton "Taylor" actor))
                 in
-                changes |> Expect.equal [ ActorSay "Taylor" "Hello!" False ]
+                -- define_actor above also queues its own create_actor effect
+                -- (Engine.Natives.defineActor), still pending on `state` when
+                -- runScript drains it alongside whatever the verb itself queues --
+                -- filtered out here, this test is only about the verb's own effect.
+                List.filter (\c -> c /= CreateActor "Taylor" value) changes
+                    |> Expect.equal [ ActorSay "Taylor" "Hello!" False ]
         , test "zakBehavior = Nothing still runs the old Elm closure -- zero regression for every existing actor" <|
             \_ ->
                 let

@@ -51,7 +51,10 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            state.pendingEffects
+                            -- define_actor above also queues its own create_actor effect
+                            -- (Engine.Natives.defineActor) -- filtered out here since this
+                            -- test is only about say_line's own effect.
+                            List.filter (\e -> e.name /= "create_actor") state.pendingEffects
                                 |> Expect.equal [ { name = "say_line", args = [ VString "Taylor", VString "Hi there!" ] } ]
 
                         Err err ->
@@ -99,7 +102,9 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            state.pendingEffects
+                            -- define_actor above also queues its own create_actor effect --
+                            -- filtered out here, this test is only about walk_to's own effect.
+                            List.filter (\e -> e.name /= "create_actor") state.pendingEffects
                                 |> Expect.equal [ { name = "walk_to", args = [ VNumber 10, VNumber 20, VString "Taylor" ] } ]
 
                         Err err ->
@@ -135,7 +140,9 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            state.pendingEffects
+                            -- define_actor above also queues its own create_actor effect --
+                            -- filtered out here, this test is only about play_animation's own effect.
+                            List.filter (\e -> e.name /= "create_actor") state.pendingEffects
                                 |> Expect.equal [ { name = "play_animation", args = [ VString "Taylor", VString "kick_back" ] } ]
 
                         Err err ->
@@ -169,7 +176,9 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            state.pendingEffects
+                            -- define_actor above also queues its own create_actor effect --
+                            -- filtered out here, this test is only about loop_animation's own effect.
+                            List.filter (\e -> e.name /= "create_actor") state.pendingEffects
                                 |> Expect.equal [ { name = "loop_animation", args = [ VString "Taylor", VString "flip_coin_front" ] } ]
 
                         Err err ->
@@ -191,6 +200,74 @@ suite =
                     runWithState "return Actor.loop_animation(\"flip_coin_front\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             ]
+        , describe "Actor.actor_at(actor, room, position) -- actor-first, unlike say_line/walk_to's operand-first convention, matching real actorAt(actor, room, x, y)" <|
+            [ test "queues an actor_at effect naming the actor's id, the room's id, and the position" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let taylor = define_actor("Taylor", { health = 100 })
+                            let diner = define_scene("Diner", {})
+                            Actor.actor_at(taylor, diner, { x = 10, y = 20 })
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            -- define_actor above also queues its own create_actor effect --
+                            -- filtered out here, this test is only about actor_at's own effect.
+                            List.filter (\e -> e.name /= "create_actor") state.pendingEffects
+                                |> Expect.equal [ { name = "actor_at", args = [ VString "Taylor", VString "Diner", VNumber 10, VNumber 20 ] } ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "an actor argument with no id field is a TypeError, not a crash" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let diner = define_scene("Diner", {})
+                            return Actor.actor_at({ health = 100 }, diner, { x = 10, y = 20 })
+                            """
+                    of
+                        Err (RuntimeError (TypeError { expected })) ->
+                            Expect.equal "an actor table, a room table, and a { x, y } position table" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "a room argument with no id field is a TypeError, not a crash" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let taylor = define_actor("Taylor", { health = 100 })
+                            return Actor.actor_at(taylor, { name = "nope" }, { x = 10, y = 20 })
+                            """
+                    of
+                        Err (RuntimeError (TypeError { expected })) ->
+                            Expect.equal "an actor table, a room table, and a { x, y } position table" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "a position table missing x/y is a TypeError, not a crash" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let taylor = define_actor("Taylor", { health = 100 })
+                            let diner = define_scene("Diner", {})
+                            return Actor.actor_at(taylor, diner, { nope = 1 })
+                            """
+                    of
+                        Err (RuntimeError (TypeError { expected })) ->
+                            Expect.equal "an actor table, a room table, and a { x, y } position table" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithState "return Actor.actor_at(1, 2)"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
+            ]
         , test "multiple calls accumulate in call order, not reversed" <|
             \_ ->
                 case
@@ -204,8 +281,10 @@ suite =
                         """
                 of
                     Ok ( _, state ) ->
+                        -- define_actor's own create_actor effect lands first, matching
+                        -- real push order -- still proves accumulation isn't reversed.
                         List.map .name state.pendingEffects
-                            |> Expect.equal [ "say_line", "walk_to", "shut_up" ]
+                            |> Expect.equal [ "create_actor", "say_line", "walk_to", "shut_up" ]
 
                     Err err ->
                         Expect.fail ("expected success, got: " ++ Debug.toString err)

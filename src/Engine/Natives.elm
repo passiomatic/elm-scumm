@@ -106,20 +106,15 @@ just its committed example):
 -}
 
 import Dict exposing (Dict)
-import Zak.Runtime exposing (NativeValue(..))
+import Engine.Actor as Actor
+import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
 
 
 natives : Dict String NativeValue
 natives =
     Dict.fromList
         [ ( "define_actor"
-          , NativeZakExpr
-                """
-                function(name, table):
-                    table._id = name
-                    return table
-                end
-                """
+          , NativeFunction defineActor
           )
         , ( "define_scene"
           , NativeZakExpr
@@ -140,3 +135,48 @@ natives =
                 """
           )
         ]
+
+
+{-| `define_actor(name, table)` — no longer a pure structural passthrough:
+real DeloresDev source settles that actor *definition* and *creation* are
+the same script-level act (`Scripts/Helpers/ActorHelpers.dinky`'s
+`_defineActor`, which every real `DEFINE_ACTOR(...)` call runs, stamps
+the table's identity *and* calls a real engine native,
+`createActor(name, actor, actor?.default_costume)`, right there in the
+middle of defining it — there is no separate host-side step that
+hand-seeds an actor's existence the way `World.elm` used to here).
+
+Stamps `_id` via a direct heap write — the same "read/write `state.heap`
+directly" pattern `Engine.Load.readField`/`Engine.Boot.collectNested`
+already use, not a new one — mirroring exactly what the old
+`NativeZakExpr`'s own `table._id = name` assignment did, just from Elm
+instead of from a Zak-level assignment. Then pushes a `"create_actor"`
+effect naming this same table, the same way `Actor.say_line`/`walk_to`
+already push effects that become `WorldChange`s — `Engine.Boot`'s own
+`attachBehaviors` is what actually drains this one and inserts a real
+`Engine.Actor` into `model.actors`, since that's a *loading-time*
+concern, not a live verb-execution one (see this module's own doc above
+for why `define_actor` otherwise needs no `pendingChanges`/`WorldChange`
+machinery at all).
+-}
+defineActor : State -> List Value -> Result RuntimeError ( Value, State )
+defineActor state args =
+    case args of
+        [ VString name, (VTable id) as table ] ->
+            let
+                fields =
+                    Dict.get id state.heap |> Maybe.withDefault Dict.empty
+
+                stateWithId =
+                    { state | heap = Dict.insert id (Dict.insert "_id" (VString name) fields) state.heap }
+            in
+            Ok ( table, Actor.pushEffect "create_actor" [ VString name, table ] stateWithId )
+
+        [ VString _, other ] ->
+            Err (TypeError { expected = "a table", got = other })
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })

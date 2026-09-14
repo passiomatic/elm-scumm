@@ -160,6 +160,18 @@ suite =
                 \_ ->
                     Load.toWorldChange { name = "loop_animation", args = [ VString "Taylor", VString "flip_coin_front" ] }
                         |> Expect.equal (Just (ActorPlayAnimation "Taylor" "flip_coin_front" True))
+            , test "create_actor" <|
+                \_ ->
+                    let
+                        ( value, _ ) =
+                            runWorld "return { health = 100 }"
+                    in
+                    Load.toWorldChange { name = "create_actor", args = [ VString "Taylor", value ] }
+                        |> Expect.equal (Just (CreateActor "Taylor" value))
+            , test "actor_at" <|
+                \_ ->
+                    Load.toWorldChange { name = "actor_at", args = [ VString "Taylor", VString "Diner", VNumber 10, VNumber 20 ] }
+                        |> Expect.equal (Just (ActorPlaceAt "Taylor" "Diner" (Vector2.vec2 10 20)))
             , test "an unrecognized name is Nothing, not an error -- nothing left running to raise one against" <|
                 \_ ->
                     Load.toWorldChange { name = "fly_to_the_moon", args = [] }
@@ -170,38 +182,38 @@ suite =
                         |> Expect.equal Nothing
             ]
         , describe "toWorldChange, end to end -- the one test that proves the whole bridge, not just its two halves in isolation" <|
-            [ test "Actor.say_line drains into an ActorSay WorldChange" <|
+            [ test "Actor.say_line drains into an ActorSay WorldChange, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let
-                        ( _, state ) =
+                        ( taylor, state ) =
                             runWorldWithActor
                                 """
                                 let taylor = define_actor("Taylor", { health = 100 })
                                 Actor.say_line("Hi there!", taylor)
-                                return nil
+                                return taylor
                                 """
 
                         ( effects, _ ) =
                             I.drainEffects state
                     in
                     List.filterMap Load.toWorldChange effects
-                        |> Expect.equal [ ActorSay "Taylor" "Hi there!" False ]
-            , test "Actor.walk_to drains into an ActorWalkTo WorldChange" <|
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorSay "Taylor" "Hi there!" False ]
+            , test "Actor.walk_to drains into an ActorWalkTo WorldChange, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let
-                        ( _, state ) =
+                        ( taylor, state ) =
                             runWorldWithActor
                                 """
                                 let taylor = define_actor("Taylor", { health = 100 })
                                 Actor.walk_to({ x = 10, y = 20 }, taylor)
-                                return nil
+                                return taylor
                                 """
 
                         ( effects, _ ) =
                             I.drainEffects state
                     in
                     List.filterMap Load.toWorldChange effects
-                        |> Expect.equal [ ActorWalkTo "Taylor" (Vector2.vec2 10 20) False ]
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorWalkTo "Taylor" (Vector2.vec2 10 20) False ]
             , test "Actor.shut_up drains into a SilenceAllActors WorldChange" <|
                 \_ ->
                     let
@@ -213,37 +225,65 @@ suite =
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal [ SilenceAllActors ]
-            , test "Actor.play_animation drains into an ActorPlayAnimation WorldChange, loop = False" <|
+            , test "Actor.play_animation drains into an ActorPlayAnimation WorldChange, loop = False, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let
-                        ( _, state ) =
+                        ( taylor, state ) =
                             runWorldWithActor
                                 """
                                 let taylor = define_actor("Taylor", { health = 100 })
                                 Actor.play_animation("kick_back", taylor)
-                                return nil
+                                return taylor
                                 """
 
                         ( effects, _ ) =
                             I.drainEffects state
                     in
                     List.filterMap Load.toWorldChange effects
-                        |> Expect.equal [ ActorPlayAnimation "Taylor" "kick_back" False ]
-            , test "Actor.loop_animation drains into an ActorPlayAnimation WorldChange, loop = True" <|
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorPlayAnimation "Taylor" "kick_back" False ]
+            , test "Actor.loop_animation drains into an ActorPlayAnimation WorldChange, loop = True, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let
-                        ( _, state ) =
+                        ( taylor, state ) =
                             runWorldWithActor
                                 """
                                 let taylor = define_actor("Taylor", { health = 100 })
                                 Actor.loop_animation("flip_coin_front", taylor)
-                                return nil
+                                return taylor
                                 """
 
                         ( effects, _ ) =
                             I.drainEffects state
                     in
                     List.filterMap Load.toWorldChange effects
-                        |> Expect.equal [ ActorPlayAnimation "Taylor" "flip_coin_front" True ]
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorPlayAnimation "Taylor" "flip_coin_front" True ]
+            , test "define_actor drains into a CreateActor WorldChange -- Engine.Natives.defineActor pushing its own create_actor effect" <|
+                \_ ->
+                    let
+                        ( taylor, state ) =
+                            runWorldWithActor "let taylor = define_actor(\"Taylor\", { health = 100 })\nreturn taylor"
+
+                        ( effects, _ ) =
+                            I.drainEffects state
+                    in
+                    List.filterMap Load.toWorldChange effects
+                        |> Expect.equal [ CreateActor "Taylor" taylor ]
+            , test "Actor.actor_at drains into an ActorPlaceAt WorldChange, alongside the create_actor effect define_actor already queues" <|
+                \_ ->
+                    let
+                        ( taylor, state ) =
+                            runWorldWithActor
+                                """
+                                let taylor = define_actor("Taylor", { health = 100 })
+                                let diner = define_scene("Diner", {})
+                                Actor.actor_at(taylor, diner, { x = 10, y = 20 })
+                                return taylor
+                                """
+
+                        ( effects, _ ) =
+                            I.drainEffects state
+                    in
+                    List.filterMap Load.toWorldChange effects
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorPlaceAt "Taylor" "Diner" (Vector2.vec2 10 20) ]
             ]
         ]

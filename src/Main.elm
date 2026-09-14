@@ -1142,6 +1142,13 @@ applyChangesHelp dt changes model =
                         let
                             door =
                                 Actor.getSafe doorId model.actors
+
+                            -- Captured before `room` below is reassigned to
+                            -- the destination scene -- `runExit` needs to
+                            -- fire on the scene actually being left, not on
+                            -- wherever we're headed.
+                            oldRoom =
+                                Zipper.current model.rooms
                         in
                         case door.roomId of
                             Just roomId ->
@@ -1175,7 +1182,7 @@ applyChangesHelp dt changes model =
                                             -- Queue changes found in room "exit" and "enter" scripts
                                             -- (Zak-first, same fallback shape Actor.runScript uses)
                                             ( exitChanges, zakState1 ) =
-                                                Scene.runExit room actorId model.zakState
+                                                Scene.runExit oldRoom actorId model.zakState
 
                                             ( enterChanges, zakState2 ) =
                                                 Scene.runEnter room actorId zakState1

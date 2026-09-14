@@ -65,3 +65,11 @@ end
 let callable? = function(value):
     return type(value) == "function"
 end
+
+# ----------------------------------------------------------------------------
+# Game helpers
+# ----------------------------------------------------------------------------
+
+let error = function(message):
+    Debug.assert(false, message)
+end

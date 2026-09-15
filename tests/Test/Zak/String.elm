@@ -158,7 +158,7 @@ suite =
                     runExpr "String.append(\"foo\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             ]
-        , describe "format (%s/%d/%f/%% substitution, exact arity, deferred flags/width/precision)" <|
+        , describe "format (%s/%d/%f/%x/%X/%% substitution, exact arity, deferred flags/width/precision)" <|
             [ test "the doc's own headline example: %d and %s mixed in one format" <|
                 \_ ->
                     runExpr "String.format(\"One %d and two %s\", [1, \"strings\"])"
@@ -179,6 +179,22 @@ suite =
                 \_ ->
                     runExpr "String.format(\"%f\", [5])"
                         |> Expect.equal (Ok (VString "5"))
+            , test "%x formats a positive value as lowercase hex" <|
+                \_ ->
+                    runExpr "String.format(\"%x\", [255])"
+                        |> Expect.equal (Ok (VString "ff"))
+            , test "%X formats a positive value as uppercase hex" <|
+                \_ ->
+                    runExpr "String.format(\"%X\", [255])"
+                        |> Expect.equal (Ok (VString "FF"))
+            , test "%x truncates a fractional value toward zero, not rounds" <|
+                \_ ->
+                    runExpr "String.format(\"%x\", [255.9])"
+                        |> Expect.equal (Ok (VString "ff"))
+            , test "%x on a negative value sign-prefixes rather than wrapping" <|
+                \_ ->
+                    runExpr "String.format(\"%x\", [-255])"
+                        |> Expect.equal (Ok (VString "-ff"))
             , test "%% is a literal percent sign and consumes no argument" <|
                 \_ ->
                     runExpr "String.format(\"100%%\", [])"
@@ -202,6 +218,14 @@ suite =
             , test "a non-Number argument to %f is a TypeError" <|
                 \_ ->
                     runExpr "String.format(\"%f\", [\"x\"])"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
+            , test "a non-Number argument to %x is a TypeError" <|
+                \_ ->
+                    runExpr "String.format(\"%x\", [\"x\"])"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
+            , test "a non-Number argument to %X is a TypeError" <|
+                \_ ->
+                    runExpr "String.format(\"%X\", [\"x\"])"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
             , test "an unknown directive is a hard error, not silently passed through" <|
                 \_ ->

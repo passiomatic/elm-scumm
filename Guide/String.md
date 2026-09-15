@@ -62,18 +62,21 @@ String.append("foo", "bar")   -- "foobar", same as "foo" ++ "bar"
 
 ## String.format(format, args)
 
-Substitutes each `%s`/`%d`/`%f`/`%%` in `format`, in order, with values from `args` (an `Array`). `args`' length must equal the number of placeholders exactly — both too few and too many are an error.
+Substitutes each `%s`/`%d`/`%f`/`%x`/`%X`/`%%` in `format`, in order, with values from `args` (an `Array`). `args`' length must equal the number of placeholders exactly — both too few and too many are an error.
 
 | Directive | Behavior |
 |---|---|
 | `%s` | Accepts any value, converted to its display form (same as `String.from`). |
 | `%d` | Accepts a `Number`. A fractional value is truncated toward zero, not rounded. |
 | `%f` | Accepts a `Number`, shown with its full value (no fixed decimal-place count yet). |
+| `%x` / `%X` | Accepts a `Number` — lowercase/uppercase hex, truncated toward zero like `%d`. A negative value is sign-prefixed (`"-ff"`), not shown as a fixed-width two's-complement pattern the way C/Squirrel/Lua's own `%x` would. |
 | `%%` | A literal `%` in the output. Consumes no argument. |
 
 ```
 String.format("One %d and two %s", [1, "strings"])   -- "One 1 and two strings"
 String.format("%d apples", [3.9])                     -- "3 apples" (truncated toward zero)
 String.format("%f meters", [3.14159])                 -- "3.14159 meters"
+String.format("%x / %X", [255, 255])                  -- "ff / FF"
+String.format("%x", [-255])                           -- "-ff" (sign-prefixed, not two's-complement)
 String.format("100%%", [])                            -- "100%"
 ```

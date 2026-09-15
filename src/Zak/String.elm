@@ -47,6 +47,7 @@ with `Zak.Math`/`Zak.Debug`/`Zak.Globals`) for `run`/`initialWorld`/
 
 import Array
 import Dict exposing (Dict)
+import Hex
 import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
 
 
@@ -219,14 +220,24 @@ stringAppend state args =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| `String.format(format, args)` — substitutes each `%s`/`%d`/`%f`/`%%` in
-`format`, in order, with values from `args` (an `Array`). Checked directly
-against Lua's own manual, Squirrel's real `sqstdstring.cpp` source, and
-Python's own docs before deciding what to leave out, not just what to
-include — see `design/Zak Built-in Functions.md`'s own "String.format"
-section for the full rationale (all three references ship a much larger
-`printf`-derived mini-language; this is a deliberately small slice of it:
-exactly these three directives, no flags/width/precision, nothing beyond).
+{-| `String.format(format, args)` — substitutes each `%s`/`%d`/`%f`/`%x`/
+`%X`/`%%` in `format`, in order, with values from `args` (an `Array`).
+Checked directly against Lua's own manual, Squirrel's real
+`sqstdstring.cpp` source, and Python's own docs before deciding what to
+leave out, not just what to include — see `design/Zak Built-in
+Functions.md`'s own "String.format" section for the full rationale (all
+three references ship a much larger `printf`-derived mini-language; this
+is a deliberately small slice of it: no flags/width/precision, nothing
+beyond these five directives).
+
+`%x`/`%X` (lowercase/uppercase hex) truncate toward zero like `%d`, then
+format via `Hex.toString` (`rtfeldman/elm-hex`). One deliberate divergence
+from Squirrel/Lua's own `%x`, confirmed directly (`format("%x", -1)` in
+real Squirrel prints the 64-bit two's-complement bit pattern, all `f`s):
+Zak's `Number` has no fixed integer width anywhere else in the language,
+so there's no principled width to wrap a negative value around — `%x`/`%X`
+sign-prefix instead (`String.format("%x", [-255]) == "-ff"`), exactly
+matching `Hex.toString`'s own behavior, not inventing a new rule.
 
 `args` is never optional — always exactly two arguments, even when
 `format` has no placeholders at all (`String.format("100%%", [])`, not
@@ -287,9 +298,9 @@ stringFormat state args =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| How many of `%s`/`%d`/`%f` appear in `format` — `%%` and an unknown
-directive both consume no argument, so neither counts here; an unknown
-directive is left for `substituteFormat` to actually report as
+{-| How many of `%s`/`%d`/`%f`/`%x`/`%X` appear in `format` — `%%` and an
+unknown directive both consume no argument, so neither counts here; an
+unknown directive is left for `substituteFormat` to actually report as
 `UnknownFormatDirective`, once the (unrelated) argument-count check this
 feeds has already passed.
 -}
@@ -309,6 +320,12 @@ countPlaceholders chars =
             1 + countPlaceholders rest
 
         '%' :: 'f' :: rest ->
+            1 + countPlaceholders rest
+
+        '%' :: 'x' :: rest ->
+            1 + countPlaceholders rest
+
+        '%' :: 'X' :: rest ->
             1 + countPlaceholders rest
 
         '%' :: _ :: rest ->
@@ -365,6 +382,28 @@ substituteFormat chars args =
 
                 [] ->
                     Debug.todo "String.format: %f with no argument left -- arg count was already checked"
+
+        '%' :: 'x' :: rest ->
+            case args of
+                (VNumber n) :: restArgs ->
+                    substituteFormat rest restArgs |> Result.map (\s -> Hex.toString (truncate n) ++ s)
+
+                other :: _ ->
+                    Err (TypeError { expected = "Number", got = other })
+
+                [] ->
+                    Debug.todo "String.format: %x with no argument left -- arg count was already checked"
+
+        '%' :: 'X' :: rest ->
+            case args of
+                (VNumber n) :: restArgs ->
+                    substituteFormat rest restArgs |> Result.map (\s -> String.toUpper (Hex.toString (truncate n)) ++ s)
+
+                other :: _ ->
+                    Err (TypeError { expected = "Number", got = other })
+
+                [] ->
+                    Debug.todo "String.format: %X with no argument left -- arg count was already checked"
 
         '%' :: directive :: _ ->
             Err (UnknownFormatDirective ("%" ++ String.fromChar directive))

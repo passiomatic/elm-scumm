@@ -196,6 +196,7 @@ type WorldChange
     | CreateActor ActorId Value
     | ActorPlaceAt ActorId SceneId Vec2
     | ActorSetCostume ActorId String
+    | ActorSetUsePosition ActorId Vec2 Direction
     | ScriptError String
     | Wait Float
     | StartFx Fx

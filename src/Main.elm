@@ -1258,6 +1258,13 @@ applyChangesHelp dt changes model =
                         -- `Cmd` to return.
                         applyChangesHelp dt rest { model | actors = newActors }
 
+                    ActorSetUsePosition actorId pos dir ->
+                        let
+                            newActors =
+                                Engine.updateActor actorId (Actor.setUsePosition pos >> Actor.setUseDirection dir) model.actors
+                        in
+                        applyChangesHelp dt rest { model | actors = newActors }
+
                     ActorTagUpdate actorId fn ->
                         let
                             newActors =

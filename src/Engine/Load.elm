@@ -41,6 +41,7 @@ evidenced case at a time, not speculatively.
 import AltMath.Vector2 as Vector2
 import Dict exposing (Dict)
 import Engine exposing (WorldChange(..))
+import Engine.Direction as Direction
 import Zak.Runtime exposing (Effect, State, Value(..))
 
 
@@ -141,6 +142,12 @@ toWorldChange effect =
 
         ( "set_costume", [ VString id, VString name ] ) ->
             Just (ActorSetCostume id name)
+
+        ( "face", [ VString id, VString dirString ] ) ->
+            Direction.fromString dirString |> Maybe.map (ActorSetDirection id)
+
+        ( "use_position", [ VString id, VNumber x, VNumber y, VString dirString ] ) ->
+            Direction.fromString dirString |> Maybe.map (ActorSetUsePosition id (Vector2.vec2 x y))
 
         _ ->
             Nothing

@@ -2,6 +2,7 @@ module Engine.Direction exposing
     ( Direction(..)
     , codec
     , directions
+    , fromString
     , name
     , opposite
     )
@@ -30,6 +31,36 @@ name direction =
 
         Left ->
             "Left"
+
+
+{-| The inverse of `name` -- the real, reusable bridge a Zak script needs
+to *name* a direction the same way this engine already represents
+`Direction` everywhere else (`codec`'s own JSON vocabulary), rather than
+each Zak-facing native inventing its own string convention. `Nothing` for
+anything that isn't one of the four real names, matching this project's
+established "structural presence, no crash" precedent for a native's own
+validation to turn into a real `TypeError` (see `Engine.Actor.faceNative`)
+rather than silently accepting garbage. `fromString (name d) == Just d`
+for every `d` in `directions` -- a real, tested round-trip property, not
+just an implementation detail.
+-}
+fromString : String -> Maybe Direction
+fromString value =
+    case value of
+        "Front" ->
+            Just Front
+
+        "Right" ->
+            Just Right
+
+        "Back" ->
+            Just Back
+
+        "Left" ->
+            Just Left
+
+        _ ->
+            Nothing
 
 
 opposite : Direction -> Direction

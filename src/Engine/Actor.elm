@@ -79,7 +79,7 @@ import AltMath.Vector2.Extra as Vector2
 import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, Motor(..), SceneId, VerbId, WorldChange(..), inventoryId)
 import Engine.Animation exposing (Animation)
-import Engine.Direction exposing (Direction(..))
+import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Load as Load
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
 import Engine.Shaders as Shaders
@@ -1429,6 +1429,8 @@ natives =
                 , ( "play_animation", NativeFunction playAnimation )
                 , ( "actor_at", NativeFunction actorAtNative )
                 , ( "set_costume", NativeFunction setCostumeNative )
+                , ( "face", NativeFunction faceNative )
+                , ( "use_position", NativeFunction usePositionNative )
                 ]
             )
         )
@@ -1603,6 +1605,98 @@ setCostumeNative state args =
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.face(actor, direction)` — queues a `"face"` effect naming
+`actor`'s id and the direction name, decoded via `Engine.Direction.
+fromString` (see this module's own doc on the real, reusable Direction
+encoding this reuses). An instant facing change -- folds together what
+DeloresDev's real API splits into two functions, `actorFace` (instant)
+and `actorTurnTo` (the same change animated "over 2 frames"): not worth
+a new tweening motor for a ~33ms difference, and both are otherwise
+identical (see `design/Actor Functions.md`). Also stands in for both
+functions' real `pos|object|actor` target forms -- genuinely used in
+real content (`actorTurnTo(delores, lenore)`, another actor;
+`actorFace(actor, objectUseDir(...))`, an object) but blocked on the
+same "how does a native resolve a polymorphic pos\|object\|actor target"
+question `walk_to`'s own `target` already has open -- direction-only for
+now, the same "smallest real slice" scope `walk_to` itself already
+follows.
+
+`Main.elm`'s `applyChangesHelp` (`ActorSetDirection`) is what actually
+sets `actor.direction` -- reusing a `WorldChange` that already exists and
+is already fully wired, since `Engine.Actor.runScript`'s own "face the
+target before running a verb" logic already produces one today; this
+native is the first thing that lets a script produce one *directly*.
+-}
+faceNative : State -> List Value -> Result RuntimeError ( Value, State )
+faceNative state args =
+    case args of
+        [ actorValue, VString dirString ] ->
+            case ( Load.actorId state actorValue, Direction.fromString dirString ) of
+                ( Just actorId, Just _ ) ->
+                    Ok ( VNil, pushEffect "face" [ VString actorId, VString dirString ] state )
+
+                ( Nothing, _ ) ->
+                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
+
+                ( _, Nothing ) ->
+                    Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = VString dirString })
+
+        [ _, other ] ->
+            Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.use_position(actor, position, direction)` — queues a
+`"use_position"` effect naming `actor`'s id and the real `usePosition`/
+`useDirection` pair to set. Both arguments are always required, unlike
+the real reference's own `actorUsePos(actor,pos[,facing])` (an optional
+trailing `facing`) -- every real call site checked is a 2-arg setter
+form, exclusively inside actor-*definition* blocks (`DefineActors.dinky`'s
+own `actorUsePos(willie, MainStreet.willieTalkSpot)`-style calls, the
+same definition-time-adjacent category `actor_at` already is), and
+`design/Actor Functions.md`'s own note settles requiring both: no real
+call site ever needed a position-without-a-direction update, and reading
+back "whatever direction the actor already has" to fill in an omitted
+one needs live actor state a native can't read today (the same
+query-function gap `is_actor_in_room`/`actor_position`/etc. are blocked
+on) -- sidestepped entirely by not needing it.
+
+`Actor.usePosition`/`.useDirection` are already real `Actor` fields
+(`setUsePosition`/`setUseDirection`, used today by `objectActor`'s own
+JSON-driven promotion) -- this is the first thing that lets a *costumed*
+actor (Delores/Coroner) set them via Zak at all; both stay at `Actor.
+make`'s defaults (`Vector2.zero`/`Right`) forever otherwise.
+-}
+usePositionNative : State -> List Value -> Result RuntimeError ( Value, State )
+usePositionNative state args =
+    case args of
+        [ actorValue, posValue, VString dirString ] ->
+            let
+                resolved =
+                    Maybe.map3 (\actorId x y -> { actorId = actorId, x = x, y = y })
+                        (Load.actorId state actorValue)
+                        (numberField state posValue "x")
+                        (numberField state posValue "y")
+            in
+            case ( resolved, Direction.fromString dirString ) of
+                ( Just { actorId, x, y }, Just _ ) ->
+                    Ok ( VNil, pushEffect "use_position" [ VString actorId, VNumber x, VNumber y, VString dirString ] state )
+
+                ( Nothing, _ ) ->
+                    Err (TypeError { expected = "an actor table and a { x, y } table", got = posValue })
+
+                ( _, Nothing ) ->
+                    Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = VString dirString })
+
+        [ _, _, other ] ->
+            Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
 
 
 {-| `Actor.actor_at(actor, room, position)` — queues an `"actor_at"`

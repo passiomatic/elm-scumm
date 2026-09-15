@@ -82,10 +82,10 @@ end
 # Constants
 # ----------------------------------------------------------------------------
 
-const BACK = 0
-const RIGHT = 1
-const FRONT = 2
-const LEFT = 3
+const BACK = 'Back'
+const RIGHT = 'Right'
+const FRONT = 'Front'
+const LEFT = 'Left'
 
 # TODO port into Zak code
 # function _defineActor(name, actor) {

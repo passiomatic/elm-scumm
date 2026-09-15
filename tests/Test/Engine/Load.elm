@@ -4,6 +4,7 @@ import AltMath.Vector2 as Vector2
 import Dict
 import Engine exposing (WorldChange(..))
 import Engine.Actor as Actor
+import Engine.Direction exposing (Direction(..))
 import Engine.Load as Load
 import Engine.Natives as Natives
 import Expect
@@ -176,6 +177,18 @@ suite =
                 \_ ->
                     Load.toWorldChange { name = "set_costume", args = [ VString "Taylor", VString "DeloresDancingAnimation" ] }
                         |> Expect.equal (Just (ActorSetCostume "Taylor" "DeloresDancingAnimation"))
+            , test "face" <|
+                \_ ->
+                    Load.toWorldChange { name = "face", args = [ VString "Taylor", VString "Back" ] }
+                        |> Expect.equal (Just (ActorSetDirection "Taylor" Back))
+            , test "face with an unrecognized direction string is Nothing, not a crash -- the native's own validation already means this doesn't happen in practice" <|
+                \_ ->
+                    Load.toWorldChange { name = "face", args = [ VString "Taylor", VString "Sideways" ] }
+                        |> Expect.equal Nothing
+            , test "use_position" <|
+                \_ ->
+                    Load.toWorldChange { name = "use_position", args = [ VString "Taylor", VNumber 10, VNumber 20, VString "Front" ] }
+                        |> Expect.equal (Just (ActorSetUsePosition "Taylor" (Vector2.vec2 10 20) Front))
             , test "an unrecognized name is Nothing, not an error -- nothing left running to raise one against" <|
                 \_ ->
                     Load.toWorldChange { name = "fly_to_the_moon", args = [] }
@@ -277,6 +290,38 @@ suite =
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal [ CreateActor "Taylor" taylor, ActorSetCostume "Taylor" "DeloresDancingAnimation" ]
+            , test "Actor.face drains into an ActorSetDirection WorldChange, alongside the create_actor effect define_actor already queues" <|
+                \_ ->
+                    let
+                        ( taylor, state ) =
+                            runWorldWithActor
+                                """
+                                let taylor = define_actor("Taylor", { health = 100 })
+                                Actor.face(taylor, "Back")
+                                return taylor
+                                """
+
+                        ( effects, _ ) =
+                            I.drainEffects state
+                    in
+                    List.filterMap Load.toWorldChange effects
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorSetDirection "Taylor" Back ]
+            , test "Actor.use_position drains into an ActorSetUsePosition WorldChange, alongside the create_actor effect define_actor already queues" <|
+                \_ ->
+                    let
+                        ( taylor, state ) =
+                            runWorldWithActor
+                                """
+                                let taylor = define_actor("Taylor", { health = 100 })
+                                Actor.use_position(taylor, { x = 10, y = 20 }, "Front")
+                                return taylor
+                                """
+
+                        ( effects, _ ) =
+                            I.drainEffects state
+                    in
+                    List.filterMap Load.toWorldChange effects
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorSetUsePosition "Taylor" (Vector2.vec2 10 20) Front ]
             , test "define_actor drains into a CreateActor WorldChange -- Engine.Natives.defineActor pushing its own create_actor effect" <|
                 \_ ->
                     let

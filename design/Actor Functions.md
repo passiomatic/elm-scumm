@@ -57,8 +57,12 @@ Everything at 1 or 0 uses is genuine long tail, with one caveat worth rememberin
 
 ## Suggested build order
 
-1. `say_line`, `play_animation`, `walk_to`, `actor_at` — covers the overwhelming majority of real script traffic; this is also exactly the effect-queue vocabulary the engine-integration gap analysis (point 2/3 in the "gluing Zak into the renderer" recap) already needs built regardless.
-2. `is_actor_in_room`, `turn_to`, `hide_layer`/`show_layer`, `use_pos`, `position`, `face` — second tier, worth adding once the first four prove the effect-queue/dispatch mechanism out.
+1. **Done, shipped, live-verified.** `say_line`, `play_animation` (unified with `loop_animation` once Zak got real default-argument support — see `design/Engine Implementation.md`'s "Costume" section), `walk_to`, `actor_at` — covered the overwhelming majority of real script traffic.
+2. **Narrowed and split once actually scoped against real usage, not just the doc's own descriptions — see `design/Engine Implementation.md`'s "Actor verb-execution natives" section for the full reasoning**:
+   - `face` — **done, shipped.** Folds `turn_to`/`face` into one instant facing change (direction-only; the real `pos|object|actor` target forms hit the same open "polymorphic target" question `walk_to`'s own `target` already has).
+   - `use_position` — **done, shipped.** Both position and direction always required (every real `actorUsePos` call site checked is the 2-arg setter form, definition-time-adjacent like `actor_at`).
+   - `is_actor_in_room`, `position`, `is_actor_walking`, `is_actor_talking` — **blocked, not a simple "build it" item**: all four are query functions needing a native to read live actor/room state, which `Zak.Runtime.State` has no capability for at all today (confirmed: no existing native, and no existing precedent anywhere in this codebase, reads anything beyond the Zak-only heap/threads/effects). A real, separate architecture question — not attempted alongside `face`/`use_position`.
+   - `hide_layer`/`show_layer` — **also blocked**: needs a generic "toggle any named layer's visibility" rendering mechanism; today's rendering only ever draws `body`/`head1`/conditionally-`blink` by fixed convention, no generic per-layer toggle exists.
 3. Everything else — build on demand, when an actual Zak script needs it, not speculatively.
 
-Naming here is illustrative (snake_case, following Zak's own convention — see `design/Zak Built-in Functions.md`'s "Naming: `yield`, not `break`" for why Zak departs from the reference engine's camelCase rather than porting names unexamined); the exact final names/signatures/namespace are still to be decided when implementation actually starts.
+Naming here is illustrative (snake_case, following Zak's own convention — see `design/Zak Built-in Functions.md`'s "Naming: `yield`, not `break`" for why Zak departs from the reference engine's camelCase rather than porting names unexamined); shipped names may differ slightly from a function's own real reference name where evidence justified it (`turn_to`/`face` → just `face`; `use_pos` → `use_position`, spelled out).

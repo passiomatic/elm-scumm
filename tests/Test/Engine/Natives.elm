@@ -1,6 +1,7 @@
 module Test.Engine.Natives exposing (suite)
 
 import Dict
+import Engine.Actor as Actor
 import Engine.Natives as Natives
 import Expect
 import Test exposing (Test, describe, test)
@@ -8,9 +9,15 @@ import Zak.Interpreter as I exposing (Error(..))
 import Zak.Runtime as Runtime exposing (RuntimeError(..), Value(..))
 
 
+{-| Seeded with `Engine.Actor.natives` too, not just `Engine.Natives.natives`
+-- `define_actor`'s own Zak source (`Engine/Natives.elm`) calls
+`Actor.set_hotspot`, so even a bare `define_actor(...)` call needs the
+`Actor` namespace in scope, the same reason `Test.Engine.Load`/
+`Test.Actor` already merge both dicts.
+-}
 run : String -> Result Error Value
 run source =
-    I.run Natives.natives source |> Result.mapError dropRuntimePosition
+    I.run (Dict.union Natives.natives Actor.natives) source |> Result.mapError dropRuntimePosition
 
 
 {-| Unlike `run`, keeps the final `State` around -- needed to assert on
@@ -21,7 +28,7 @@ runWithState : String -> Result Error ( Value, Runtime.State )
 runWithState source =
     let
         ( env, state ) =
-            I.initialWorld Natives.natives
+            I.initialWorld (Dict.union Natives.natives Actor.natives)
     in
     I.runIncremental env state source |> Result.mapError dropRuntimePosition
 
@@ -84,23 +91,91 @@ suite =
                 \_ ->
                     run "return define_actor(\"Taylor\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
-            , test "a non-table second argument is a TypeError -- define_actor is a NativeFunction now, checking its own argument shape before any heap write happens" <|
+            , test "a non-table second argument is a TypeError -- define_actor is real Zak source now, Table.each raising it against the caller's own argument, not a bespoke Elm check" <|
                 \_ ->
                     run "return define_actor(\"Taylor\", 1)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "a table", got = VNumber 1 })))
-            , test "queues a create_actor effect naming the actor's id and the table itself -- Engine.Boot.attachBehaviors is what actually creates the live Actor from this, see Engine.Natives.defineActor's own doc" <|
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Table", got = VNumber 1 })))
+            , test "queues create_actor then set_hotspot effects, in that order -- Engine.Boot.attachBehaviors drains create_actor into a live Actor; set_hotspot gives every actor a real clickable region by default, matching the real _defineActor's own unconditional actorHotspot(...) call" <|
                 \_ ->
                     case runWithState "let a = define_actor(\"Taylor\", { health = 100 })\nreturn nil" of
                         Ok ( _, state ) ->
-                            case List.map .name state.pendingEffects of
-                                [ "create_actor" ] ->
-                                    Expect.pass
-
-                                other ->
-                                    Expect.fail ("expected exactly one create_actor effect, got: " ++ Debug.toString other)
+                            List.map .name state.pendingEffects
+                                |> Expect.equal [ "create_actor", "set_hotspot" ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "gets talkColor/enter/exit from _base_actor even though the caller's table didn't define them" <|
+                \_ ->
+                    run """
+                        let a = define_actor("Taylor", { health = 100 })
+                        return a.talkColor(a)
+                        """
+                        |> Expect.equal (Ok (VString "#ffffffff"))
+            , test "talkColor reads the actor's own talk_color when it set one" <|
+                \_ ->
+                    run """
+                        let a = define_actor("Taylor", { talk_color = "#bd8cbfff" })
+                        return a.talkColor(a)
+                        """
+                        |> Expect.equal (Ok (VString "#bd8cbfff"))
+            , test "the caller's own field of the same name as a _base_actor field wins -- Table.each runs after the clone, overwriting the template's copy" <|
+                \_ ->
+                    run """
+                        let a = define_actor("Taylor", { enter = function(self): return "mine" end })
+                        return a.enter(a)
+                        """
+                        |> Expect.equal (Ok (VString "mine"))
+            , test "calls the actor's own init(self) once defined, before define_actor returns" <|
+                \_ ->
+                    run """
+                        let a = define_actor("Taylor", {
+                            health = 100,
+                            init = function(self):
+                                self.health = self.health + 1
+                                return nil
+                            end
+                        })
+                        return a.health
+                        """
+                        |> Expect.equal (Ok (VNumber 101))
+            , test "an actor with no init field defines cleanly, no extra call" <|
+                \_ ->
+                    run "let a = define_actor(\"Taylor\", { health = 100 })\nreturn a.health"
+                        |> Expect.equal (Ok (VNumber 100))
+            , test "an init field that isn't a function is not called -- matches the real is_function(actor?.init) guard" <|
+                \_ ->
+                    run "let a = define_actor(\"Taylor\", { init = 100 })\nreturn a.init"
+                        |> Expect.equal (Ok (VNumber 100))
+            , test "an effect init() itself queues (e.g. its own say_line) lands after create_actor/set_hotspot, in call order" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let a = define_actor("Taylor", {
+                                init = function(self):
+                                    Actor.say_line(self, "Hello!")
+                                    return nil
+                                end
+                            })
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            List.map .name state.pendingEffects
+                                |> Expect.equal [ "create_actor", "set_hotspot", "say_line" ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "a RuntimeError raised inside init() propagates out of the whole define_actor(...) call" <|
+                \_ ->
+                    run """
+                        return define_actor("Taylor", {
+                            init = function(self):
+                                return 1 + "nope"
+                            end
+                        })
+                        """
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "nope" })))
             , test "define_actor is not part of the language's own stdlib -- absent unless a caller wires Engine.Natives.natives in, unlike Math/String/print/type" <|
                 \_ ->
                     I.run Dict.empty "return define_actor(\"Taylor\", { health = 100 })"

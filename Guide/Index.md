@@ -4,7 +4,7 @@ Zak is a small, dynamically-typed scripting language for game logic — what hap
 
 This is the built-in function reference: everything a Zak script can call without the embedding game wiring anything up itself, grouped by namespace. Language basics — literals, operators, `if`/`while`/`for`, functions — will get their own pages here later; for now, this covers the standard library only.
 
-## Namespaces
+## Standard library fucntions
 
 - [Array](Array.md) — fixed-size, ordered, mutable collections
 - [Debug](Debug.md) — logging and assertions

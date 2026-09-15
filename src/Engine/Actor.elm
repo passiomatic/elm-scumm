@@ -1455,6 +1455,7 @@ natives =
                 , ( "use_position", NativeFunction usePositionNative )
                 , ( "stop_walking", NativeFunction stopWalkingNative )
                 , ( "walk_forward", NativeFunction walkForwardNative )
+                , ( "set_hotspot", NativeFunction setHotspotNative )
                 ]
             )
         )
@@ -1805,6 +1806,43 @@ actorAtNative state args =
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table, a room table, and a { x, y } position table", got = actorValue })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `Actor.set_hotspot(actor, top_left, bottom_right)` — queues a
+`"set_hotspot"` effect naming `actor`'s id and its clickable region as two
+corners (matching the real reference's own `actorHotspot(actor,
+point(-18,0), point(18,70))`). Closes a real, live gap: `Actor.hotspot`/
+`setHotspot`/`absHotspot` already exist and are load-bearing for click
+detection, but only JSON-driven objects (`objectActor`'s own promotion)
+ever get a real hotspot stamped -- a Zak-`define_actor`'d actor is stuck
+at `Actor.make`'s `hotspot = Geometry.rectZero` (i.e. unclickable)
+forever without this. `Engine.Load.toWorldChange` is what actually turns
+the two corners into a `Rect`; this native just validates and forwards
+them, the same "decode, don't compute" shape `use_position` already
+follows for its own position argument.
+-}
+setHotspotNative : State -> List Value -> Result RuntimeError ( Value, State )
+setHotspotNative state args =
+    case args of
+        [ actorValue, topLeft, bottomRight ] ->
+            let
+                resolved =
+                    Maybe.map5 (\actorId x1 y1 x2 y2 -> { actorId = actorId, x1 = x1, y1 = y1, x2 = x2, y2 = y2 })
+                        (Load.actorId state actorValue)
+                        (numberField state topLeft "x")
+                        (numberField state topLeft "y")
+                        (numberField state bottomRight "x")
+                        (numberField state bottomRight "y")
+            in
+            case resolved of
+                Just { actorId, x1, y1, x2, y2 } ->
+                    Ok ( VNil, pushEffect "set_hotspot" [ VString actorId, VNumber x1, VNumber y1, VNumber x2, VNumber y2 ] state )
+
+                Nothing ->
+                    Err (TypeError { expected = "an actor table and two { x, y } corner tables", got = topLeft })
 
         _ ->
             Err (WrongArgCount { expected = 3, got = List.length args })

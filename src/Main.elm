@@ -1165,6 +1165,9 @@ applyChangesHelp dt changes model =
                             Nothing ->
                                 applyChangesHelp dt rest model
 
+                    ActorSetHotspot actorId rect ->
+                        applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setHotspot rect) model.actors }
+
                     ChangeRoom actorId doorId ->
                         let
                             door =

@@ -10,17 +10,25 @@ caller wires this dict in explicitly (the same way any other game
 supplies its own natives), it's never merged in by `Zak.Interpreter`
 itself.
 
-**Neither `define_actor` nor `define_scene` needs any Elm code at all.**
-The original design for `define_actor` assumed a `NativeFunction` reading
-the table's heap-backed fields directly, to auto-pick a default verb and
-scan for a `verb_*` prefix (the one thing pure Zak genuinely can't do —
-there's no `Table.keys`). But `design/Overview.md`'s own committed
-example (`define_actor("Taylor", { health = 100, talk_to = function(self): ... end })`)
-doesn't touch verb-scanning at all — it's just "stamp an id onto a
-table and hand it back." That's fully expressible in Zak itself, so it's
-a `NativeZakExpr`, the same way `Math.abs` is Zak source rather than a
-`NativeFunction`. `define_scene` is currently the exact same shape, for
-the exact same reason — see its own stub-status note below.
+**`define_scene`/`define_object` need no Elm code at all** — just "stamp
+an id onto a table and hand it back," fully expressible in Zak itself, so
+both are a `NativeZakExpr`, the same way `Math.abs` is Zak source rather
+than a `NativeFunction`.
+
+**`define_actor` is different: real Zak source, but calling one small Elm
+primitive it genuinely can't do without.** Porting DeloresDev's own
+`ActorHelpers.dinky`'s `_defineActor` (the function every real
+`DEFINE_ACTOR(...)` call runs) settled this split: everything about
+*orchestrating* actor definition — merging a shared `_base_actor`
+template, giving every actor a default hotspot, calling the actor's own
+`init` if it defines one — is ordinary Zak, calling other already-real
+natives (`Table.clone`/`Table.each`/`Actor.set_hotspot`/`type`). Only
+stamping `_id` via a direct heap write and pushing the `create_actor`
+effect genuinely need raw `Zak.Runtime.State` access no Zak-level
+function has — that one small piece stays a `NativeFunction`,
+`_create_actor` (leading-underscore "semi-private" naming, see
+`Zak/Lexer.elm`'s identifier doc), called *from* `define_actor`'s own Zak
+body rather than replacing it.
 
 Also unlike `Zak.Math`, neither of these **accumulates anything
 anywhere** — no `Zak.Runtime.State` extension, no registry.
@@ -113,8 +121,41 @@ import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..)
 natives : Dict String NativeValue
 natives =
     Dict.fromList
-        [ ( "define_actor"
-          , NativeFunction defineActor
+        [ ( "_create_actor"
+          , NativeFunction createActorLowLevel
+          )
+        , ( "_base_actor"
+          , NativeZakExpr
+                """
+                {
+                    talkColor = function(self):
+                        if Table.member?(self, "talk_color"):
+                            return self.talk_color
+                        end
+                        return "#ffffffff"
+                    end,
+                    enter = function(self): return nil end,
+                    exit = function(self): return nil end
+                }
+                """
+          )
+        , ( "define_actor"
+          , NativeZakExpr
+                """
+                function(name, table):
+                    let actor = Table.clone(_base_actor)
+                    Table.each(table, function(key, value):
+                        Table.set(actor, key, value)
+                        return nil
+                    end)
+                    _create_actor(name, actor)
+                    Actor.set_hotspot(actor, { x = -18, y = 0 }, { x = 18, y = 70 })
+                    if Table.member?(actor, "init") and type(actor.init) == "function":
+                        actor.init(actor)
+                    end
+                    return actor
+                end
+                """
           )
         , ( "define_scene"
           , NativeZakExpr
@@ -137,30 +178,28 @@ natives =
         ]
 
 
-{-| `define_actor(name, table)` — no longer a pure structural passthrough:
-real DeloresDev source settles that actor *definition* and *creation* are
-the same script-level act (`Scripts/Helpers/ActorHelpers.dinky`'s
-`_defineActor`, which every real `DEFINE_ACTOR(...)` call runs, stamps
-the table's identity *and* calls a real engine native,
-`createActor(name, actor, actor?.default_costume)`, right there in the
-middle of defining it — there is no separate host-side step that
-hand-seeds an actor's existence the way `World.elm` used to here).
+{-| `_create_actor(name, table)` — the one piece of `define_actor`'s own
+Zak source (above) that genuinely can't be Zak itself: stamping `_id` via
+a direct heap write, and pushing the `"create_actor"` effect that
+`Engine.Boot`'s own `attachBehaviors` later drains into a real
+`Engine.Actor` in `model.actors`. Real DeloresDev source settles that
+actor *definition* and *creation* are the same script-level act
+(`Scripts/Helpers/ActorHelpers.dinky`'s `_defineActor`, which every real
+`DEFINE_ACTOR(...)` call runs, stamps the table's identity *and* calls a
+real engine native, `createActor(name, actor, actor?.default_costume)`,
+right there in the middle of defining it) — this is that same act, just
+split so only the raw-heap-access half stays in Elm; everything else
+`_defineActor` does (the shared `base_actor` merge, the default hotspot,
+calling `init`) is `define_actor`'s own Zak body instead.
 
-Stamps `_id` via a direct heap write — the same "read/write `state.heap`
-directly" pattern `Engine.Load.readField`/`Engine.Boot.collectNested`
-already use, not a new one — mirroring exactly what the old
-`NativeZakExpr`'s own `table._id = name` assignment did, just from Elm
-instead of from a Zak-level assignment. Then pushes a `"create_actor"`
-effect naming this same table, the same way `Actor.say_line`/`walk_to`
-already push effects that become `WorldChange`s — `Engine.Boot`'s own
-`attachBehaviors` is what actually drains this one and inserts a real
-`Engine.Actor` into `model.actors`, since that's a *loading-time*
-concern, not a live verb-execution one (see this module's own doc above
-for why `define_actor` otherwise needs no `pendingChanges`/`WorldChange`
-machinery at all).
+Leading-underscore name matches this codebase's own documented
+"semi-private" identifier convention (`Zak/Lexer.elm`'s identifier doc:
+"a leading `_` marks a 'semi-private' name by convention, e.g.
+`_soundid`") — callable directly, but not meant as a public
+`Actor.*`-style native; `define_actor` is the real entry point.
 -}
-defineActor : State -> List Value -> Result RuntimeError ( Value, State )
-defineActor state args =
+createActorLowLevel : State -> List Value -> Result RuntimeError ( Value, State )
+createActorLowLevel state args =
     case args of
         [ VString name, (VTable id) as table ] ->
             let

@@ -69,11 +69,12 @@ runScriptSuite =
                     ( changes, _ ) =
                         Actor.runScript Verb.talk_to Nothing actor (context state (Dict.singleton "Taylor" actor))
                 in
-                -- define_actor above also queues its own create_actor effect
-                -- (Engine.Natives.defineActor), still pending on `state` when
-                -- runScript drains it alongside whatever the verb itself queues --
-                -- filtered out here, this test is only about the verb's own effect.
-                List.filter (\c -> c /= CreateActor "Taylor" value) changes
+                -- define_actor above also queues its own create_actor + set_hotspot
+                -- effects (Engine.Natives.define_actor), still pending on `state`
+                -- when runScript drains them alongside whatever the verb itself
+                -- queues -- filtered out here, this test is only about the verb's
+                -- own effect.
+                List.filter (\c -> c /= CreateActor "Taylor" value && c /= ActorSetHotspot "Taylor" { x = -18, y = 0, width = 36, height = 70 }) changes
                     |> Expect.equal [ ActorSay "Taylor" "Hello!" False ]
         , test "zakBehavior = Nothing still runs the old Elm closure -- zero regression for every existing actor" <|
             \_ ->

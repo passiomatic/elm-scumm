@@ -155,5 +155,8 @@ toWorldChange effect =
         ( "walk_forward", [ VString id, VNumber distance ] ) ->
             Just (ActorWalkForward id distance)
 
+        ( "set_hotspot", [ VString id, VNumber x1, VNumber y1, VNumber x2, VNumber y2 ] ) ->
+            Just (ActorSetHotspot id { x = x1, y = y1, width = x2 - x1, height = y2 - y1 })
+
         _ ->
             Nothing

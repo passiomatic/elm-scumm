@@ -199,6 +199,7 @@ type WorldChange
     | ActorSetUsePosition ActorId Vec2 Direction
     | ActorStopWalking ActorId
     | ActorWalkForward ActorId Float
+    | ActorSetHotspot ActorId Rect
     | ScriptError String
     | Wait Float
     | StartFx Fx

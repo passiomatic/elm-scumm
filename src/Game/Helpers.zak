@@ -86,34 +86,3 @@ const BACK = 'Back'
 const RIGHT = 'Right'
 const FRONT = 'Front'
 const LEFT = 'Left'
-
-# TODO port into Zak code
-# function _defineActor(name, actor) {
-# 	if (!is_string(name)) {
-# 		error("Actor name isn't a string")
-# 	}
-# 	if (!is_table(actor)) {
-# 		error("Actor "+name+" isn't a valid table.")
-# 	}
-# 	if (name in roottable()) {
-# 		error("Actor "+name+" already defined.")
-# 	}
-# 	setdelegate(actor, base_actor)
-# 	roottable()[name] <- actor
-
-# 	if ("min_use_dist" !in actor) min_use_dist <- MIN_USE_DIST
-# 	if ("min_talk_dist" !in actor) min_talk_dist <- MIN_TALK_DIST
-# 	if ("cantReach" !in actor) {
-# 		actor.cantReach <- function() {
-# 			sayLine(SAY(11869,"I can't reach that."))
-# 		}
-# 	}
-# 	createActor(name, actor, actor?.default_costume)
-# 	actor.hideLayers()
-# 	actorHotspot(actor, point(-18,0), point(18,70))
-# 	if (is_function(actor?.init)) {
-# 		actor.init()
-# 	}
-# 	registerVerbs(actor)
-# 	return actor
-# }

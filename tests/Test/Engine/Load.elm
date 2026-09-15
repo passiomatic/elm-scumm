@@ -14,9 +14,12 @@ import Zak.Runtime exposing (State, Value(..))
 
 
 {-| Runs `source` against a fresh world seeded with `Engine.Natives.natives`
-(via `initialWorld`/`runIncremental`, not `run` — `run` discards `State`,
-and reading a defined actor back out needs it), returning the `( Value,
-State )` pair `Engine.Load`'s own functions expect. `Debug.todo` on a
+and `Engine.Actor.natives` (via `initialWorld`/`runIncremental`, not
+`run` — `run` discards `State`, and reading a defined actor back out
+needs it), returning the `( Value, State )` pair `Engine.Load`'s own
+functions expect. Both dicts are needed now that `define_actor`'s own
+Zak source calls `Actor.set_hotspot` — even a bare `define_actor(...)`
+call needs the `Actor` namespace in scope. `Debug.todo` on a
 parse/runtime failure is fine here: every case below is a fixed, known-good
 script, so a failure would be a bug in the test itself, not something a
 caller of `Engine.Load` needs to handle.
@@ -25,7 +28,7 @@ runWorld : String -> ( Value, State )
 runWorld source =
     let
         ( env, state1 ) =
-            I.initialWorld Natives.natives
+            I.initialWorld (Dict.union Natives.natives Actor.natives)
     in
     case I.runIncremental env state1 source of
         Ok result ->
@@ -197,6 +200,10 @@ suite =
                 \_ ->
                     Load.toWorldChange { name = "walk_forward", args = [ VString "Taylor", VNumber 50 ] }
                         |> Expect.equal (Just (ActorWalkForward "Taylor" 50))
+            , test "set_hotspot -- the two corners become a Rect, width/height computed from their difference" <|
+                \_ ->
+                    Load.toWorldChange { name = "set_hotspot", args = [ VString "Taylor", VNumber -18, VNumber 0, VNumber 18, VNumber 70 ] }
+                        |> Expect.equal (Just (ActorSetHotspot "Taylor" { x = -18, y = 0, width = 36, height = 70 }))
             , test "an unrecognized name is Nothing, not an error -- nothing left running to raise one against" <|
                 \_ ->
                     Load.toWorldChange { name = "fly_to_the_moon", args = [] }
@@ -222,7 +229,7 @@ suite =
                             I.drainEffects state
                     in
                     List.filterMap Load.toWorldChange effects
-                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorSay "Taylor" "Hi there!" False ]
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorSetHotspot "Taylor" { x = -18, y = 0, width = 36, height = 70 }, ActorSay "Taylor" "Hi there!" False ]
             , test "Actor.walk_to drains into an ActorWalkTo WorldChange, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let
@@ -238,7 +245,7 @@ suite =
                             I.drainEffects state
                     in
                     List.filterMap Load.toWorldChange effects
-                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorWalkTo "Taylor" (Vector2.vec2 10 20) False ]
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorSetHotspot "Taylor" { x = -18, y = 0, width = 36, height = 70 }, ActorWalkTo "Taylor" (Vector2.vec2 10 20) False ]
             , test "Actor.shut_up drains into a SilenceAllActors WorldChange" <|
                 \_ ->
                     let
@@ -265,7 +272,7 @@ suite =
                             I.drainEffects state
                     in
                     List.filterMap Load.toWorldChange effects
-                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorPlayAnimation "Taylor" "kick_back" False ]
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorSetHotspot "Taylor" { x = -18, y = 0, width = 36, height = 70 }, ActorPlayAnimation "Taylor" "kick_back" False ]
             , test "Actor.play_animation(actor, name, true) drains into an ActorPlayAnimation WorldChange, loop = True, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let
@@ -281,7 +288,7 @@ suite =
                             I.drainEffects state
                     in
                     List.filterMap Load.toWorldChange effects
-                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorPlayAnimation "Taylor" "flip_coin_front" True ]
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorSetHotspot "Taylor" { x = -18, y = 0, width = 36, height = 70 }, ActorPlayAnimation "Taylor" "flip_coin_front" True ]
             , test "Actor.set_costume drains into an ActorSetCostume WorldChange, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let
@@ -297,7 +304,7 @@ suite =
                             I.drainEffects state
                     in
                     List.filterMap Load.toWorldChange effects
-                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorSetCostume "Taylor" "DeloresDancingAnimation" ]
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorSetHotspot "Taylor" { x = -18, y = 0, width = 36, height = 70 }, ActorSetCostume "Taylor" "DeloresDancingAnimation" ]
             , test "Actor.face drains into an ActorSetDirection WorldChange, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let
@@ -313,7 +320,7 @@ suite =
                             I.drainEffects state
                     in
                     List.filterMap Load.toWorldChange effects
-                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorSetDirection "Taylor" Back ]
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorSetHotspot "Taylor" { x = -18, y = 0, width = 36, height = 70 }, ActorSetDirection "Taylor" Back ]
             , test "Actor.use_position drains into an ActorSetUsePosition WorldChange, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let
@@ -329,7 +336,7 @@ suite =
                             I.drainEffects state
                     in
                     List.filterMap Load.toWorldChange effects
-                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorSetUsePosition "Taylor" (Vector2.vec2 10 20) Front ]
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorSetHotspot "Taylor" { x = -18, y = 0, width = 36, height = 70 }, ActorSetUsePosition "Taylor" (Vector2.vec2 10 20) Front ]
             , test "Actor.stop_walking drains into an ActorStopWalking WorldChange, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let
@@ -345,7 +352,7 @@ suite =
                             I.drainEffects state
                     in
                     List.filterMap Load.toWorldChange effects
-                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorStopWalking "Taylor" ]
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorSetHotspot "Taylor" { x = -18, y = 0, width = 36, height = 70 }, ActorStopWalking "Taylor" ]
             , test "Actor.walk_forward drains into an ActorWalkForward WorldChange, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let
@@ -361,7 +368,7 @@ suite =
                             I.drainEffects state
                     in
                     List.filterMap Load.toWorldChange effects
-                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorWalkForward "Taylor" 50 ]
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorSetHotspot "Taylor" { x = -18, y = 0, width = 36, height = 70 }, ActorWalkForward "Taylor" 50 ]
             , test "define_actor drains into a CreateActor WorldChange -- Engine.Natives.defineActor pushing its own create_actor effect" <|
                 \_ ->
                     let
@@ -372,7 +379,7 @@ suite =
                             I.drainEffects state
                     in
                     List.filterMap Load.toWorldChange effects
-                        |> Expect.equal [ CreateActor "Taylor" taylor ]
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorSetHotspot "Taylor" { x = -18, y = 0, width = 36, height = 70 } ]
             , test "Actor.actor_at drains into an ActorPlaceAt WorldChange, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let
@@ -389,6 +396,6 @@ suite =
                             I.drainEffects state
                     in
                     List.filterMap Load.toWorldChange effects
-                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorPlaceAt "Taylor" "Diner" (Vector2.vec2 10 20) ]
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorSetHotspot "Taylor" { x = -18, y = 0, width = 36, height = 70 }, ActorPlaceAt "Taylor" "Diner" (Vector2.vec2 10 20) ]
             ]
         ]

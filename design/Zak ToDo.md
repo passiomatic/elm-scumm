@@ -7,3 +7,4 @@ Things to ponder to improve usability of the language.
 * Drop `for .. in` and add Array.each(ary, function(entry): ... end ) like Gleam 
 * Add a `in` operator to work with arrays _and_ tables `if 'some_value' in ary: ...` which desugars to `Array.member?`
 * Emit a log_warning if you try to shadow a const
+* Drop single quotes for strings - two way to obtain the same thing, not clear what is the net win having both ' and "

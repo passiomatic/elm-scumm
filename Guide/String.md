@@ -69,7 +69,7 @@ Substitutes each `%s`/`%d`/`%f`/`%x`/`%X`/`%%` in `format`, in order, with value
 | `%s` | Accepts any value, converted to its display form (same as `String.from`). |
 | `%d` | Accepts a `Number`. A fractional value is truncated toward zero, not rounded. |
 | `%f` | Accepts a `Number`, shown with its full value (no fixed decimal-place count yet). |
-| `%x` / `%X` | Accepts a `Number` — lowercase/uppercase hex, truncated toward zero like `%d`. A negative value is sign-prefixed (`"-ff"`), not shown as a fixed-width two's-complement pattern the way C/Squirrel/Lua's own `%x` would. |
+| `%x` / `%X` | Accepts a `Number` — lowercase/uppercase hex, truncated toward zero like `%d`. A negative value is sign-prefixed (`"-ff"`).
 | `%%` | A literal `%` in the output. Consumes no argument. |
 
 ```

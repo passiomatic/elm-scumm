@@ -149,5 +149,11 @@ toWorldChange effect =
         ( "use_position", [ VString id, VNumber x, VNumber y, VString dirString ] ) ->
             Direction.fromString dirString |> Maybe.map (ActorSetUsePosition id (Vector2.vec2 x y))
 
+        ( "stop_walking", [ VString id ] ) ->
+            Just (ActorStopWalking id)
+
+        ( "walk_forward", [ VString id, VNumber distance ] ) ->
+            Just (ActorWalkForward id distance)
+
         _ ->
             Nothing

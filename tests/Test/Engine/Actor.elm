@@ -320,6 +320,80 @@ suite =
                     runWithState "return Actor.use_position({ x = 1, y = 2 }, \"Front\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
             ]
+        , describe "Actor.stop_walking(actor) -- mirrors silence's own \"remove a specific motor kind\" shape, against Walking instead of Talking" <|
+            [ test "queues a stop_walking effect naming the actor's id" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let taylor = define_actor("Taylor", { health = 100 })
+                            Actor.stop_walking(taylor)
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            List.filter (\e -> e.name /= "create_actor") state.pendingEffects
+                                |> Expect.equal [ { name = "stop_walking", args = [ VString "Taylor" ] } ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "an actor argument with no id field is a TypeError, not a crash" <|
+                \_ ->
+                    case runWithState "return Actor.stop_walking({ health = 100 })" of
+                        Err (RuntimeError (TypeError { expected })) ->
+                            Expect.equal "an actor table (with an id field)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithState "return Actor.stop_walking()"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 0 })))
+            ]
+        , describe "Actor.walk_forward(actor, distance) -- carries only actor id + distance; live anchor/direction resolution happens at WorldChange-apply-time in Main.elm, not here (see the query-state gap this native deliberately sidesteps)" <|
+            [ test "queues a walk_forward effect naming the actor's id and the distance" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let taylor = define_actor("Taylor", { health = 100 })
+                            Actor.walk_forward(taylor, 50)
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            List.filter (\e -> e.name /= "create_actor") state.pendingEffects
+                                |> Expect.equal [ { name = "walk_forward", args = [ VString "Taylor", VNumber 50 ] } ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "a non-number distance is a TypeError, not a crash" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let taylor = define_actor("Taylor", { health = 100 })
+                            return Actor.walk_forward(taylor, "far")
+                            """
+                    of
+                        Err (RuntimeError (TypeError { expected })) ->
+                            Expect.equal "Number" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "an actor argument with no id field is a TypeError, not a crash" <|
+                \_ ->
+                    case runWithState "return Actor.walk_forward({ health = 100 }, 50)" of
+                        Err (RuntimeError (TypeError { expected })) ->
+                            Expect.equal "an actor table (with an id field)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithState "return Actor.walk_forward(50)"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            ]
         , describe "Actor.actor_at(actor, room, position) -- actor-first, consistent with every other native above, matching real actorAt(actor, room, x, y)" <|
             [ test "queues an actor_at effect naming the actor's id, the room's id, and the position" <|
                 \_ ->

@@ -1146,6 +1146,25 @@ applyChangesHelp dt changes model =
                         in
                         applyChangesHelp dt rest newModel
 
+                    ActorStopWalking actorId ->
+                        applyChangesHelp dt rest { model | actors = Engine.updateActor actorId Actor.stopWalking model.actors }
+
+                    ActorWalkForward actorId distance ->
+                        case Actor.get actorId model.actors of
+                            Just actor ->
+                                let
+                                    size =
+                                        actorSize model actor
+
+                                    target =
+                                        Vector2.add (Actor.absAnchor size actor)
+                                            (Vector2.scale distance (Vector2.fromDirection actor.direction))
+                                in
+                                applyChangesHelp dt (ActorWalkTo actorId target False :: rest) model
+
+                            Nothing ->
+                                applyChangesHelp dt rest model
+
                     ChangeRoom actorId doorId ->
                         let
                             door =

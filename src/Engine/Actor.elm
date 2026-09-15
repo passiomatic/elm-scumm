@@ -51,6 +51,7 @@ module Engine.Actor exposing
     , setZOrder
     , setZakBehavior
     , silence
+    , stopWalking
     , toEntity
     , update
     , walkTo
@@ -207,6 +208,27 @@ silence actor =
                 (\motor ->
                     case motor of
                         Talking _ ->
+                            False
+
+                        _ ->
+                            True
+                )
+                actor.motors
+    }
+
+
+{-| Removes any currently active `Walking` motor, leaving other motors (e.g.
+`Talking`) untouched -- the exact mirror of `silence`, against `Walking`
+instead. Backs `Actor.stop_walking(actor)`.
+-}
+stopWalking : Actor -> Actor
+stopWalking actor =
+    { actor
+        | motors =
+            List.filter
+                (\motor ->
+                    case motor of
+                        Walking _ ->
                             False
 
                         _ ->
@@ -1431,6 +1453,8 @@ natives =
                 , ( "set_costume", NativeFunction setCostumeNative )
                 , ( "face", NativeFunction faceNative )
                 , ( "use_position", NativeFunction usePositionNative )
+                , ( "stop_walking", NativeFunction stopWalkingNative )
+                , ( "walk_forward", NativeFunction walkForwardNative )
                 ]
             )
         )
@@ -1697,6 +1721,54 @@ usePositionNative state args =
 
         _ ->
             Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `Actor.stop_walking(actor)` — queues a `"stop_walking"` effect naming
+`actor`'s id. `Main.elm`'s own handler just removes the actor's current
+`Walking` motor (`stopWalking`, above), the exact mirror of how
+`SilenceAllActors` already stops talking via `silence`.
+-}
+stopWalkingNative : State -> List Value -> Result RuntimeError ( Value, State )
+stopWalkingNative state args =
+    case args of
+        [ actorValue ] ->
+            case Load.actorId state actorValue of
+                Just actorId ->
+                    Ok ( VNil, pushEffect "stop_walking" [ VString actorId ] state )
+
+                Nothing ->
+                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| `Actor.walk_forward(actor, distance)` — queues a `"walk_forward"`
+effect naming `actor`'s id and `distance`. Deliberately carries no
+position/direction of its own -- this native only ever sees `actor`'s
+static, author-time Zak table (never a live snapshot; see this module's
+own doc on the query-state gap), so resolving *where* "forward" actually
+points only happens where live actor state genuinely is in scope:
+`Main.elm`'s own `ActorWalkForward` case, which reads the actor's current
+anchor position and direction, then delegates into the existing
+`ActorWalkTo` case to avoid duplicating any walk-start logic.
+-}
+walkForwardNative : State -> List Value -> Result RuntimeError ( Value, State )
+walkForwardNative state args =
+    case args of
+        [ actorValue, VNumber distance ] ->
+            case Load.actorId state actorValue of
+                Just actorId ->
+                    Ok ( VNil, pushEffect "walk_forward" [ VString actorId, VNumber distance ] state )
+
+                Nothing ->
+                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
+
+        [ _, other ] ->
+            Err (TypeError { expected = "Number", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
 
 
 {-| `Actor.actor_at(actor, room, position)` — queues an `"actor_at"`

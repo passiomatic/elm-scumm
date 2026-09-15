@@ -189,6 +189,14 @@ suite =
                 \_ ->
                     Load.toWorldChange { name = "use_position", args = [ VString "Taylor", VNumber 10, VNumber 20, VString "Front" ] }
                         |> Expect.equal (Just (ActorSetUsePosition "Taylor" (Vector2.vec2 10 20) Front))
+            , test "stop_walking" <|
+                \_ ->
+                    Load.toWorldChange { name = "stop_walking", args = [ VString "Taylor" ] }
+                        |> Expect.equal (Just (ActorStopWalking "Taylor"))
+            , test "walk_forward" <|
+                \_ ->
+                    Load.toWorldChange { name = "walk_forward", args = [ VString "Taylor", VNumber 50 ] }
+                        |> Expect.equal (Just (ActorWalkForward "Taylor" 50))
             , test "an unrecognized name is Nothing, not an error -- nothing left running to raise one against" <|
                 \_ ->
                     Load.toWorldChange { name = "fly_to_the_moon", args = [] }
@@ -322,6 +330,38 @@ suite =
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal [ CreateActor "Taylor" taylor, ActorSetUsePosition "Taylor" (Vector2.vec2 10 20) Front ]
+            , test "Actor.stop_walking drains into an ActorStopWalking WorldChange, alongside the create_actor effect define_actor already queues" <|
+                \_ ->
+                    let
+                        ( taylor, state ) =
+                            runWorldWithActor
+                                """
+                                let taylor = define_actor("Taylor", { health = 100 })
+                                Actor.stop_walking(taylor)
+                                return taylor
+                                """
+
+                        ( effects, _ ) =
+                            I.drainEffects state
+                    in
+                    List.filterMap Load.toWorldChange effects
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorStopWalking "Taylor" ]
+            , test "Actor.walk_forward drains into an ActorWalkForward WorldChange, alongside the create_actor effect define_actor already queues" <|
+                \_ ->
+                    let
+                        ( taylor, state ) =
+                            runWorldWithActor
+                                """
+                                let taylor = define_actor("Taylor", { health = 100 })
+                                Actor.walk_forward(taylor, 50)
+                                return taylor
+                                """
+
+                        ( effects, _ ) =
+                            I.drainEffects state
+                    in
+                    List.filterMap Load.toWorldChange effects
+                        |> Expect.equal [ CreateActor "Taylor" taylor, ActorWalkForward "Taylor" 50 ]
             , test "define_actor drains into a CreateActor WorldChange -- Engine.Natives.defineActor pushing its own create_actor effect" <|
                 \_ ->
                     let

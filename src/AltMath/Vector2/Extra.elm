@@ -1,5 +1,6 @@
 module AltMath.Vector2.Extra exposing
     ( codec
+    , fromDirection
     , perpDot
     , round_
     , toDirection
@@ -36,6 +37,26 @@ toDirection v =
 
     else
         Front
+
+
+{-| The inverse of `toDirection`: a canonical unit vector for each direction,
+matching `toDirection`'s own sign convention (`+x = Right`, `-x = Left`,
+`-y = Back`, `+y = Front`).
+-}
+fromDirection : Direction -> Vec2
+fromDirection direction =
+    case direction of
+        Right ->
+            vec2 1 0
+
+        Left ->
+            vec2 -1 0
+
+        Back ->
+            vec2 0 -1
+
+        Front ->
+            vec2 0 1
 
 
 round_ : Vec2 -> Vec2

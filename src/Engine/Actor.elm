@@ -879,24 +879,37 @@ costumeZOrder =
     5000
 
 
-{-| The shared "given a plain frame-name list, an fps, the wall clock, and
-an optional playback override, which frame name is current" arithmetic --
-factored out of `layerFrame` (below) so `flatAnimationFrame` (an object's
-own flat animation, no named-layer nesting) can reuse the exact same
-timing/looping rules instead of a second copy of them.
+{-| The shared "given a plain frame-name list, an fps, the wall clock, an
+optional start time, and an already-resolved loop decision, which frame
+name is current" arithmetic -- factored out of `layerFrame` (below) so
+`flatAnimationFrame` (an object's own flat animation, no named-layer
+nesting) can reuse the exact same timing/looping rules instead of a
+second copy of them.
 
-`Nothing` (every idle/walk/blink call today) keeps the original,
-eternally-looping-from-the-wall-clock behavior (a plain
-`Time.posixToMillis time // frameDuration` modulo) -- correct for
-ambient animation that never "finishes." `Just { startTime, loop }` (a
-`play_animation` override, `PlayingAnimation`) instead
-measures elapsed time *since that specific playback started*, and only
-wraps back to frame 0 (`modBy`) when `loop` -- otherwise it clamps to the
-last frame once played through once, i.e. freezes there, per this
-project's own "freeze on last frame, no auto-revert" decision.
+`maybeStartTime`/`loop` are deliberately independent, not one bundled
+override -- conflating "no live `play_animation` override is active"
+with "so it must loop" was wrong for flat/object animations once their
+own authored `Animation.loop` needed consulting (see `flatAnimationFrame`'s
+own doc): the caller now resolves the *effective* loop decision itself,
+from whichever source(s) apply, and this function just acts on it.
+
+`Nothing, loop = True` (every idle/walk/blink call today, for a costumed
+actor's rig) keeps the original, eternally-looping-from-the-wall-clock
+behavior (a plain `Time.posixToMillis time // frameDuration` modulo) --
+correct for ambient animation that never "finishes." `Nothing, loop =
+False` (a flat/object animation, ambient, not authored to loop) shows
+its first frame statically -- there's no live playback to measure
+elapsed time against, and indexing a raw, ever-growing wall-clock offset
+into a short frame list would have `clamp` immediately bottom out on the
+*last* frame instead, not animate through it at all. `Just startTime`
+(a `play_animation` override, `PlayingAnimation`) measures elapsed time
+*since that specific playback started*, and only wraps back to frame 0
+(`modBy`) when `loop` -- otherwise it clamps to the last frame once
+played through once, i.e. freezes there, per this project's own "freeze
+on last frame, no auto-revert" decision.
 -}
-frameNameAt : Posix -> Maybe { startTime : Posix, loop : Bool } -> Maybe Int -> List String -> Maybe String
-frameNameAt time playState fps frames =
+frameNameAt : Posix -> Maybe Posix -> Bool -> Maybe Int -> List String -> Maybe String
+frameNameAt time maybeStartTime loop fps frames =
     case frames of
         [] ->
             Nothing
@@ -914,20 +927,20 @@ frameNameAt time playState fps frames =
                 frameCount =
                     List.length frames
 
-                rawIndex =
-                    case playState of
-                        Nothing ->
-                            Time.posixToMillis time // frameDuration
-
-                        Just { startTime } ->
-                            (Time.posixToMillis time - Time.posixToMillis startTime) // frameDuration
-
                 index =
-                    case playState of
+                    case maybeStartTime of
                         Nothing ->
-                            modBy frameCount rawIndex
+                            if loop then
+                                modBy frameCount (Time.posixToMillis time // frameDuration)
 
-                        Just { loop } ->
+                            else
+                                0
+
+                        Just startTime ->
+                            let
+                                rawIndex =
+                                    (Time.posixToMillis time - Time.posixToMillis startTime) // frameDuration
+                            in
                             if loop then
                                 modBy frameCount rawIndex
 
@@ -945,14 +958,20 @@ frame, not a crash. Shared by `toEntity`'s own rig compositing for
 `bodyLayerName` (always) and `blinkLayerName` (conditionally) -- the same
 resolution logic, just a different layer name. See `frameNameAt`'s own
 doc for the actual timing/looping rules this delegates to.
+
+Doesn't consult the matched `Animation`'s own `loop` field at all --
+`loop` here is exactly whatever the caller (`rigEntities`) already
+resolved (real rig data never carries an authored `loop`, confirmed
+against the real, complete `DeloresAnimation.json` -- see
+`Engine.Animation`'s own doc), unlike `flatAnimationFrame` below.
 -}
-layerFrame : Posix -> Maybe { startTime : Posix, loop : Bool } -> SpriteSheet -> String -> String -> List Animation -> Maybe SpriteSheet.FrameGeometry
-layerFrame time playState sheet animationName_ layerName animations =
+layerFrame : Posix -> Maybe Posix -> Bool -> SpriteSheet -> String -> String -> List Animation -> Maybe SpriteSheet.FrameGeometry
+layerFrame time maybeStartTime loop sheet animationName_ layerName animations =
     animations
         |> List.filter (\animation -> animation.name == animationName_)
         |> List.head
         |> Maybe.andThen (\animation -> animation.layers |> List.filter (\layer -> layer.name == layerName) |> List.head)
-        |> Maybe.andThen (\layer -> frameNameAt time playState layer.fps layer.frames)
+        |> Maybe.andThen (\layer -> frameNameAt time maybeStartTime loop layer.fps layer.frames)
         |> Maybe.andThen (\frameName -> SpriteSheet.frame frameName sheet)
 
 
@@ -963,13 +982,24 @@ per-object entry checked -- see `Engine.Animation`'s own doc) rather than
 a rig. No named-layer lookup at all: the animation's own `frames` list
 *is* what gets cycled through, via the same `frameNameAt` arithmetic
 `layerFrame` uses.
+
+**The one place `Animation.loop` (the authored JSON flag, real evidence:
+11 real occurrences across `hotDog1`-`4`/`fireball`/`fireball1`-`6` in
+`src/Game/Diner.json`) actually gets consulted**: the effective loop
+decision is `requestedLoop || animation.loop` -- matching the real
+reference engine's own formula exactly (`engines/twp/scenegraph.cpp:344`,
+`Anim::setAnim`: `_loop = loop || anim->loop;`). An explicit
+`Actor.play_animation(actor, name, true)` always loops regardless of
+authored data; an explicit `..., false)` (or omitted, same default)
+still loops if the animation's own data says it should -- nothing here
+ever *suppresses* an authored loop, only ever adds to it.
 -}
-flatAnimationFrame : Posix -> Maybe { startTime : Posix, loop : Bool } -> SpriteSheet -> String -> List Animation -> Maybe SpriteSheet.FrameGeometry
-flatAnimationFrame time playState sheet animationName_ animations =
+flatAnimationFrame : Posix -> Maybe Posix -> Bool -> SpriteSheet -> String -> List Animation -> Maybe SpriteSheet.FrameGeometry
+flatAnimationFrame time maybeStartTime requestedLoop sheet animationName_ animations =
     animations
         |> List.filter (\animation -> animation.name == animationName_)
         |> List.head
-        |> Maybe.andThen (\animation -> frameNameAt time playState animation.fps animation.frames)
+        |> Maybe.andThen (\animation -> frameNameAt time maybeStartTime (requestedLoop || animation.loop) animation.fps animation.frames)
         |> Maybe.andThen (\frameName -> SpriteSheet.frame frameName sheet)
 
 
@@ -1054,28 +1084,31 @@ rigEntities projectionMatrix camera time costumeAssets actor =
                 Nothing ->
                     animationName actor
 
-        -- `Nothing` (today's eternally-looping-from-wall-clock behavior)
-        -- unless a played animation is active, in which case frames are
-        -- measured relative to when *that* playback started, freezing on
-        -- the last frame when it isn't set to loop (`layerFrame`'s own
-        -- doc).
-        playState =
-            actor.playingAnimation |> Maybe.map (\playing -> { startTime = playing.startTime, loop = playing.loop })
+        -- No live playback -> no start time to measure elapsed time
+        -- against (`layerFrame`'s own doc). Loop: a costumed actor's rig
+        -- has no authored `loop` data of its own to consult (real rig
+        -- JSON never carries it), so idle/walk/blink always loop
+        -- (`True`) unless a live override says otherwise.
+        maybeStartTime =
+            actor.playingAnimation |> Maybe.map .startTime
+
+        loop =
+            actor.playingAnimation |> Maybe.map .loop |> Maybe.withDefault True
 
         buildEntity zOrder geometry =
             ( zOrder, Shaders.frameEntity projectionMatrix camera costumeAssets.texture actor.position flip geometry )
 
         body =
-            layerFrame time playState costumeAssets.spriteSheet animationName_ bodyLayerName costumeAssets.animations
+            layerFrame time maybeStartTime loop costumeAssets.spriteSheet animationName_ bodyLayerName costumeAssets.animations
                 |> Maybe.map (buildEntity actor.zOrder)
 
         head =
-            layerFrame time playState costumeAssets.spriteSheet animationName_ headLayerName costumeAssets.animations
+            layerFrame time maybeStartTime loop costumeAssets.spriteSheet animationName_ headLayerName costumeAssets.animations
                 |> Maybe.map (buildEntity (actor.zOrder + 1))
 
         blink =
             if isBlinking time && not (isWalking actor) && actor.playingAnimation == Nothing then
-                layerFrame time playState costumeAssets.spriteSheet animationName_ blinkLayerName costumeAssets.animations
+                layerFrame time maybeStartTime loop costumeAssets.spriteSheet animationName_ blinkLayerName costumeAssets.animations
                     |> Maybe.map (buildEntity (actor.zOrder + 2))
 
             else
@@ -1101,10 +1134,19 @@ flatEntity projectionMatrix camera time costumeAssets actor =
                 Nothing ->
                     defaultFlatAnimationName costumeAssets.animations
 
-        playState =
-            actor.playingAnimation |> Maybe.map (\playing -> { startTime = playing.startTime, loop = playing.loop })
+        maybeStartTime =
+            actor.playingAnimation |> Maybe.map .startTime
+
+        -- Unlike a rig's own idle default (always `True`), a flat/object
+        -- animation with no live override defaults to `False` here --
+        -- same default `Actor.play_animation` itself uses when its own
+        -- third argument is omitted -- and `flatAnimationFrame` ORs this
+        -- with the resolved animation's own authored `loop`, so an
+        -- object authored to loop still does, with no override active.
+        requestedLoop =
+            actor.playingAnimation |> Maybe.map .loop |> Maybe.withDefault False
     in
-    flatAnimationFrame time playState costumeAssets.spriteSheet animationName_ costumeAssets.animations
+    flatAnimationFrame time maybeStartTime requestedLoop costumeAssets.spriteSheet animationName_ costumeAssets.animations
         |> Maybe.map (\geometry -> ( actor.zOrder, Shaders.frameEntity projectionMatrix camera costumeAssets.texture actor.position False geometry ))
         |> Maybe.map List.singleton
         |> Maybe.withDefault []

@@ -54,18 +54,19 @@ what it should mean would be guessing.
 `"layers"` key at all in any of the 28 real entries checked), fitting
 `Animation`'s `frames`-without-`layers` shape exactly, with `Engine
 .Scene.Scene.sheet` denormalized onto each one the same way `codec`
-already denormalizes this module's own root `sheet`. **A real loss worth
-keeping a trace of**: `Bank.json`'s own per-object animation entries also
-have `loop`/`layer` keys (`loop: 1` once, on `trashcanFire`'s `"fire"`
-animation; `layer: 2` three times, all on debug `astar_*` pathfinding
-markers) — neither has a field on `Animation` to land in at all (this
-module's own `loop`/`frameIndex` gap, below, is about a *different* file
-entirely). Reusing `Animation` here means both are silently dropped on
-decode, same as any other unrecognized JSON key — not deferred-with-a-
-flag like `SpriteSheet`'s `rotated`, genuinely inexpressible without
-adding fields `Animation` doesn't otherwise need. Accepted deliberately
-given how thin that evidence already was (1 and 3 occurrences out of 28
-entries) — revisit if either turns out to matter later.
+already denormalizes this module's own root `sheet`. `Bank.json`'s own
+per-object animation entries also have `loop`/`layer` keys (`loop: 1`
+once, on `trashcanFire`'s `"fire"` animation; `layer: 2` three times, all
+on debug `astar_*` pathfinding markers). **`loop` is now decoded** (see
+`Animation.loop`, below) — resolved once real, non-hypothetical evidence
+showed up in `src/Game/Diner.json` (the scene the game actually loads,
+not this design-only reference asset): `loop: 1` appears 11 times there,
+across `hotDog1`-`4` and `fireball`/`fireball1`-`6`, and drives real
+ambient/default-animation looping now that objects render through the
+same live pipeline actors do (see `Engine.Actor.flatAnimationFrame`).
+`layer` stays undecoded — still genuinely inexpressible without a field
+`Animation` doesn't otherwise need, and still only ever seen on debug
+pathfinding markers, not real rendered content.
 
 **Also found while checking the real data, independent of the flattening
 question**: a top-level animation entry can carry `flags` too (e.g.
@@ -73,9 +74,10 @@ question**: a top-level animation entry can carry `flags` too (e.g.
 at that level at all) — missed in an earlier pass of this module, fixed
 here.
 
-**Still not decoded, no evidence of need**: `loop`/`frameIndex` — both
-real fields on `engines/twp`'s `ObjectAnimation`, but absent from every
-entry in the real, complete `DeloresAnimation.json` (checked).
+**Still not decoded, no evidence of need**: `frameIndex` — a real field
+on `engines/twp`'s `ObjectAnimation`, but absent from every entry in the
+real, complete `DeloresAnimation.json` (checked), and from every real
+`Diner.json` entry checked while adding `loop` too.
 
 **Resolved: `offsets` decode as real `Vec2`s, not raw strings.**
 DeloresDev's own `"{x,y}"` vector-string encoding (594 real occurrences,
@@ -139,6 +141,7 @@ type alias Animation =
     , flags : Maybe Int
     , frames : List String
     , layers : List Layer
+    , loop : Bool
     }
 
 
@@ -184,13 +187,27 @@ encodeAnimations animations =
 animationCodec : String -> Codec Animation
 animationCodec sheet =
     Codec.object
-        (\name fps flags frames layers -> Animation sheet name fps flags (Maybe.withDefault [] frames) (Maybe.withDefault [] layers))
+        (\name fps flags frames layers loop -> Animation sheet name fps flags (Maybe.withDefault [] frames) (Maybe.withDefault [] layers) (Maybe.withDefault False loop))
         |> Codec.field "name" .name Codec.string
         |> Codec.optionalField "fps" .fps Codec.int
         |> Codec.optionalField "flags" .flags Codec.int
         |> Codec.optionalField "frames" (Engine.Helpers.nonEmpty .frames) (Codec.list Codec.string)
         |> Codec.optionalField "layers" (Engine.Helpers.nonEmpty .layers) (Codec.list layerCodec)
+        |> Codec.optionalField "loop" (\a -> if a.loop then Just True else Nothing) loopCodec
         |> Codec.buildObject
+
+
+{-| Real per-object animation JSON entries carry `loop` as the integer
+`1`, present only when true -- never `0` (checked: every real occurrence
+found, `src/Game/Diner.json`'s `hotDog1`-`4`/`fireball`/`fireball1`-`6`,
+is `"loop": 1`, never present-and-false). This maps that convention onto
+a plain `Bool`, symmetric for encoding too. Real rig animations
+(`DeloresAnimation.json`) never carry this key at all -- `Maybe.withDefault
+False` in `animationCodec` above is what an absent field decodes to.
+-}
+loopCodec : Codec Bool
+loopCodec =
+    Codec.map ((==) 1) (\loop -> if loop then 1 else 0) Codec.int
 
 
 layerCodec : Codec Layer

@@ -320,8 +320,8 @@ suite =
         , describe "Actor.resolveAnimationName (exact-match-then-direction-suffix, ported from the real engine's own Object::play/suffix())" <|
             let
                 animations =
-                    [ Animation "Test" "kick_back" Nothing Nothing [] []
-                    , Animation "Test" "stand_front" Nothing Nothing [] []
+                    [ Animation "Test" "kick_back" Nothing Nothing [] [] False
+                    , Animation "Test" "stand_front" Nothing Nothing [] [] False
                     ]
             in
             [ test "a literal exact match is used as-is, no suffix appended" <|

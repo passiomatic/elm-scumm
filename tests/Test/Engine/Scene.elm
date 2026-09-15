@@ -116,8 +116,8 @@ suite =
                                         (Just (Rect -14 -12 27 25))
                                         (Just Back)
                                         (Just 142)
-                                        [ Animation "Bank" "closed" Nothing Nothing [ "bank_clock3", "bank_clock2", "bank_clock1" ] []
-                                        , Animation "Bank" "open" Nothing Nothing [ "bank_clock1", "bank_clock2", "bank_clock3" ] []
+                                        [ Animation "Bank" "closed" Nothing Nothing [ "bank_clock3", "bank_clock2", "bank_clock1" ] [] False
+                                        , Animation "Bank" "open" Nothing Nothing [ "bank_clock1", "bank_clock2", "bank_clock3" ] [] False
                                         ]
                                     )
                                 )
@@ -228,8 +228,8 @@ suite =
                                     (Just (Rect -14 -12 27 25))
                                     (Just Back)
                                     (Just 142)
-                                    [ Animation "Bank" "closed" Nothing Nothing [ "bank_clock3", "bank_clock2", "bank_clock1" ] []
-                                    , Animation "Bank" "open" Nothing Nothing [ "bank_clock1", "bank_clock2", "bank_clock3" ] []
+                                    [ Animation "Bank" "closed" Nothing Nothing [ "bank_clock3", "bank_clock2", "bank_clock1" ] [] False
+                                    , Animation "Bank" "open" Nothing Nothing [ "bank_clock1", "bank_clock2", "bank_clock3" ] [] False
                                     ]
                                 ]
                             )

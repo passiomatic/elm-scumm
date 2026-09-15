@@ -38,6 +38,7 @@ suite =
                             {
                                 "name": "walk_back",
                                 "fps": 6,
+                                "loop": 1,
                                 "layers": [
                                     {
                                         "name": "body",
@@ -101,6 +102,11 @@ suite =
                         |> Result.andThen (findLayer "head1" >> Result.fromMaybe "missing layer")
                         |> Result.map (\l -> { flags = l.flags, fps = l.fps, offsets = l.offsets, triggers = l.triggers })
                         |> Expect.equal (Ok { flags = Just 1, fps = Nothing, offsets = [], triggers = [] })
+            , test "loop: 1 decodes to True; an animation with no loop key at all decodes to False, not an error" <|
+                \_ ->
+                    decode sample
+                        |> Result.map (List.map (\a -> ( a.name, a.loop )))
+                        |> Expect.equal (Ok [ ( "walk_back", True ), ( "stand_front", False ) ])
             ]
         , describe "codec: decodes the real, converted Animation/DeloresAnimation.json" <|
             [ test "decodes successfully" <|
@@ -116,6 +122,11 @@ suite =
                     decode AnimationFixture.json
                         |> Result.map List.length
                         |> Expect.equal (Ok 101)
+            , test "loop is False for every real animation -- confirmed absent from real rig data, unlike flat per-object entries (Engine.Animation's own doc)" <|
+                \_ ->
+                    decode AnimationFixture.json
+                        |> Result.map (List.map .loop >> List.all not)
+                        |> Expect.equal (Ok True)
             , test "the first animation's real 10 layers, in file order" <|
                 \_ ->
                     decode AnimationFixture.json

@@ -22,7 +22,7 @@ runExpr =
 
 suite : Test
 suite =
-    describe "Zak.Table (get, get_default, set, member?, clone)"
+    describe "Zak.Table (get, get_default, set, member?, clone, each)"
         [ describe "get (table first, matching Array's own argument order)" <|
             [ test "reads an existing field" <|
                 \_ -> runExpr "Table.get({ x = 1 }, \"x\")" |> Expect.equal (Ok (VNumber 1))
@@ -176,6 +176,53 @@ suite =
                 \_ ->
                     runExpr "Table.clone({}, {})"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
+            ]
+        , describe "each (side effect per field — discards fn's return value; field order is Dict's natural order, not insertion order)" <|
+            [ test "visits every field exactly once" <|
+                \_ ->
+                    run
+                        """
+                        let copy = {}
+                        Table.each({ x = 1, y = 2 }, function(name, value):
+                            Table.set(copy, name, value)
+                        end)
+                        return Table.get(copy, "x") * 10 + Table.get(copy, "y")
+                        """
+                        |> Expect.equal (Ok (VNumber 12))
+            , test "an empty table is a no-op — fn is never called" <|
+                \_ ->
+                    run
+                        """
+                        let visited = []
+                        Table.each({}, function(name, value):
+                            Array.push(visited, name)
+                        end)
+                        return Array.length(visited)
+                        """
+                        |> Expect.equal (Ok (VNumber 0))
+            , test "the table itself is unchanged afterward" <|
+                \_ ->
+                    run
+                        """
+                        let r = { x = 1 }
+                        Table.each(r, function(name, value):
+                            value
+                        end)
+                        return Table.get(r, "x")
+                        """
+                        |> Expect.equal (Ok (VNumber 1))
+            , test "returns nil" <|
+                \_ ->
+                    runExpr "Table.each({ x = 1 }, function(name, value): value end)"
+                        |> Expect.equal (Ok VNil)
+            , test "wrong argument type" <|
+                \_ ->
+                    runExpr "Table.each(1, function(name, value): value end)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Table", got = VNumber 1 })))
+            , test "wrong argument count" <|
+                \_ ->
+                    runExpr "Table.each({ x = 1 })"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             ]
         , test "a script can still shadow Table itself with its own let, same as any other global" <|
             \_ ->

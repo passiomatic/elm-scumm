@@ -59,3 +59,7 @@ let u = Table.clone(t)
 Table.set(Table.get(u, "nested"), "y", 99)
 t   -- { nested = { y = 99 } } — the nested table was shared, not copied
 ```
+
+## Table.each(table, fn)
+
+Calls `fn(name, value)` once per field, in `Dict`'s natural (key-sorted, not insertion) order, for the side effect alone — discards whatever `fn` returns and never mutates `table`. An empty `table` is a no-op.

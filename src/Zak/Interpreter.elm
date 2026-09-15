@@ -562,8 +562,8 @@ Per `design/Zak Built-in Functions.md`'s "Array"/"Table" sections:
 `Array` is a small, evidence-backed set sourced from Elm's own real
 `Array` module (not Squirrel's larger, duplicate-name-heavy one, and not
 Elm's `List`) — `length`, `empty?`, `get`, `get_default`, `set`, `push`,
-`append`, `pop`, `member?`, `map`, `indexed_map`, `filter`, `foldl`,
-`foldr`, `clone`.
+`append`, `pop`, `member?`, `clone`, `each`, `map`, `indexed_map`,
+`filter`, `foldl`, `foldr`.
 Every function that mutates (`set`, `push`, `append`) always mutates — no
 separate copy-returning sibling, no `!` suffix (see "Arrays" and "Identifiers and
 reserved words" in the language reference for the full rule and its Ruby
@@ -593,6 +593,7 @@ builtinNatives =
                     , ( "pop", NativeFunction arrayPop )
                     , ( "member?", NativeFunction arrayMember )
                     , ( "clone", NativeFunction arrayClone )
+                    , ( "each", NativeFunction arrayEach )
                     , ( "map", NativeFunction arrayMap )
                     , ( "indexed_map", NativeFunction arrayIndexedMap )
                     , ( "filter", NativeFunction arrayFilter )
@@ -610,6 +611,7 @@ builtinNatives =
                     , ( "set", NativeFunction tableSet )
                     , ( "member?", NativeFunction tableMember )
                     , ( "clone", NativeFunction tableClone )
+                    , ( "each", NativeFunction tableEach )
                     ]
                 )
           )
@@ -2001,6 +2003,43 @@ arrayClone state args =
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
+{-| `Array.each(array, fn)` — calls `fn(value)` once per element, in
+order, discarding whatever it returns; never mutates `array`. For a side
+effect per element, not a transform — see `Array.map` for that. An empty
+`array` is a no-op: `fn` is never called, falling straight out of
+`eachValue`'s own base case below.
+-}
+arrayEach : State -> List Value -> Result RuntimeError ( Value, State )
+arrayEach state args =
+    case args of
+        [ VArray id, fn ] ->
+            eachValue state fn (Array.toList (arrayContents state id))
+                |> Result.map (\state1 -> ( VNil, state1 ))
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "Array", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `mapValues` (below) with the mapped results discarded rather than
+collected — same shape, kept separate since `mapValues` returns
+`List Value`, not `State`, and threading a throwaway accumulator through
+it would be less clear than this own three-line recursion.
+-}
+eachValue : State -> Value -> List Value -> Result RuntimeError State
+eachValue state fn values =
+    case values of
+        [] ->
+            Ok state
+
+        first :: rest ->
+            callFunction state fn [ first ]
+                |> Result.andThen (\( outcome, state1 ) -> requireDone outcome |> Result.map (\_ -> state1))
+                |> Result.andThen (\state1 -> eachValue state1 fn rest)
+
+
 {-| `Array.map(array, fn)` — a whole-collection derivation: never mutates
 `array`, always allocates and returns a new one, same length. Calls `fn`
 once per element, threading `State` through since `fn` may itself touch
@@ -2346,3 +2385,40 @@ tableClone state args =
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| `Table.each(table, fn)` — calls `fn(name, value)` once per field, in
+`Dict.toList`'s natural (key-sorted, not insertion) order, discarding
+whatever `fn` returns; never mutates `table`. An empty `table` is a
+no-op, same as `Array.each` on an empty array. Field order is a known,
+deliberately deferred gap here — see the open point in `design/Zak
+Language Implementation.md`.
+-}
+tableEach : State -> List Value -> Result RuntimeError ( Value, State )
+tableEach state args =
+    case args of
+        [ VTable id, fn ] ->
+            let
+                fields =
+                    Dict.get id state.heap |> Maybe.withDefault Dict.empty |> Dict.toList
+            in
+            eachField state fn fields
+                |> Result.map (\state1 -> ( VNil, state1 ))
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "Table", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+eachField : State -> Value -> List ( String, Value ) -> Result RuntimeError State
+eachField state fn fields =
+    case fields of
+        [] ->
+            Ok state
+
+        ( name, value ) :: rest ->
+            callFunction state fn [ VString name, value ]
+                |> Result.andThen (\( outcome, state1 ) -> requireDone outcome |> Result.map (\_ -> state1))
+                |> Result.andThen (\state1 -> eachField state1 fn rest)

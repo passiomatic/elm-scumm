@@ -31,7 +31,7 @@ Math.abs(-4)            -- 4
 
 **`array` comes first, in every function below.** This wasn't always true — `array` used to come *last*, by analogy with Elm's own `Array.append other array`-style signatures. That analogy didn't actually hold: Elm's own last-argument convention only pays off because Elm curries and has `|>`, neither of which Zak has, while both of Zak's real reference languages put the target first (Lua's `table.insert(t, pos, value)`/`string.gsub(s, pat, repl)`; Squirrel's dot-method-call, `a.append(x)`, receiver first via the position before the dot — both verified directly, not assumed). Moved to match that real precedent instead (see "Arrays"/"Tables" in the language reference for the fuller history).
 
-Every function below follows one rule for whether it mutates (see "Arrays" in the language reference for the full explanation): a **targeted edit** — you already know exactly what's changing, a slot, an appended value, or the last element — mutates `array` directly, so every other reference to the same array sees the change; a **whole-collection derivation** — computed via a caller-supplied function over every element — never mutates, and always returns a new value instead. None of these get a `!` suffix: there's no plain/mutating pair to disambiguate for any of them, only ever one behavior per function. `Array.pop` is a targeted edit that *returns the removed value instead of the array* — the one place this table's return value doesn't follow the "mutators return the array itself" pattern `set`/`push` use, matching real precedent (JS, Python, Ruby, Lua, and Squirrel's own `pop` all return the popped element, not the container). `Array.clone` is a third, smaller case, neither of the above: pure like a derivation, but with no caller-supplied function at all — just a plain structural copy.
+Every function below follows one rule for whether it mutates (see "Arrays" in the language reference for the full explanation): a **targeted edit** — you already know exactly what's changing, a slot, an appended value, or the last element — mutates `array` directly, so every other reference to the same array sees the change; a **whole-collection derivation** — computed via a caller-supplied function over every element — never mutates, and always returns a new value instead. None of these get a `!` suffix: there's no plain/mutating pair to disambiguate for any of them, only ever one behavior per function. `Array.pop` is a targeted edit that *returns the removed value instead of the array* — the one place this table's return value doesn't follow the "mutators return the array itself" pattern `set`/`push` use, matching real precedent (JS, Python, Ruby, Lua, and Squirrel's own `pop` all return the popped element, not the container). `Array.clone` is a third, smaller case, neither of the above: pure like a derivation, but with no caller-supplied function at all — just a plain structural copy. `Array.each` is a fourth case: a caller-supplied function over every element, like a derivation, but for the side effect alone — it never mutates `array` itself and returns `nil` rather than a new array, matching Gleam's own `list.each` ("calls a function for each element ..., discarding the return value") and Ruby's `each`.
 
 `get`/`set` are bounds-checked: `index` must be `0 <= index < length(array)` — a negative or too-high `index` is an error, not `nil`. `index` must also be a whole number — `2.0` is fine (indistinguishable from `2`, since Zak has only one `Number` type), but a genuinely fractional value like `2.5` is an error rather than being silently rounded or truncated to a neighboring slot, the same way an out-of-bounds index is an error rather than clamping.
 
@@ -47,6 +47,7 @@ Every function below follows one rule for whether it mutates (see "Arrays" in th
 | `Array.pop(array)` | Removes and returns the last element of `array`. An empty `array` is currently an error, not `nil` — an open point, not a settled decision (see the language reference's "Arrays" section). | mutates `array`, shrinking it by one; returns **the removed value**, not `array` |
 | `Array.member?(array, value)` | True if `value` is present anywhere in `array`. Note this checks *element contents*, not an index — the `Table` counterpart, `Table.member?(table, name)`, checks a field *name* instead, the same way Python's `in` checks values on a list but keys on a dict. | read-only |
 | `Array.clone(array)` | A new array with the same elements as `array` — a shallow copy: top-level elements are independent afterward, but a nested array/table inside is still the same one, shared by reference. | pure; returns a new array |
+| `Array.each(array, fn)` | Calls `fn(element)` once per element, in order, for the side effect alone — discards whatever `fn` returns. An empty `array` is a no-op. | read-only; returns `nil` |
 | `Array.map(array, fn)` | A new array with `fn(element)` in place of every element. | pure; returns a new array, same length |
 | `Array.indexed_map(array, fn)` | Like `map`, but `fn` also receives each element's index: `fn(index, element)`. | pure; returns a new array, same length |
 | `Array.filter(array, predicate)` | A new array holding only the elements where `predicate(element)` is `true`. | pure; returns a new array |
@@ -65,6 +66,7 @@ Array.get_default(a, 1, 0)   -- 2
 Array.get_default(a, 9, 0)   -- 0 (index 9 is out of range, so the default)
 Array.member?(a, 2)          -- true
 Array.clone(a)                -- [1, 2, 3], a different array from a
+Array.each(a, function(x): print(x) end)   -- prints 1, then 2, then 3; a unchanged
 
 Array.set(a, 0, 99)           -- a is now [99, 2, 3]
 Array.push(a, 4)              -- a is now [99, 2, 3, 4]
@@ -86,6 +88,8 @@ Dot syntax (`table.field`, `table.field = value`) already covers reading and wri
 
 `member?`/`get_default` exist for the opposite reason — not a computed field name, but a way to avoid the hard error a missing field otherwise raises (see "No null-safe/optional field access" in `design/Zak Language Implementation.md`). Zak has no exception handling, so `Table.get`/dot access erroring on a missing field is otherwise impossible to probe for or recover from at all. Kept in lockstep with `Array`'s own `member?`/`get_default` rather than only fixing this on one side — see `Array`'s own note above for why `member?` means something slightly different per container (values for `Array`, field names for `Table`) without it being an inconsistency.
 
+`each` is the other function kept in lockstep with `Array` — same signature shape (`table` first, callback last), same "side effect only, returns `nil`" contract. The one difference: it hands `fn` two arguments, `(name, value)`, not one, since a table field has both. Field order is `Dict`'s own natural (key-sorted) order, not insertion order — a known, currently-unresolved gap, see the open point in `design/Zak Language Implementation.md`.
+
 | Function | Description | Mutation / return |
 |---|---|---|
 | `Table.get(table, name)` | Value of the field named `name` (a `String`) on `table`. | read-only |
@@ -93,6 +97,7 @@ Dot syntax (`table.field`, `table.field = value`) already covers reading and wri
 | `Table.set(table, name, value)` | Sets the field named `name` to `value`, creating it if it doesn't already exist. | mutates `table`; returns `table` |
 | `Table.member?(table, name)` | True if `table` has a field named `name`. The only way to test for a field's presence without risking the error `get`/dot access would raise for a missing one. | read-only |
 | `Table.clone(table)` | A new table with the same fields as `table` — a shallow copy, same semantics as `Array.clone`: top-level fields are independent afterward, but a nested array/table inside is still the same one, shared by reference. | pure; returns a new table |
+| `Table.each(table, fn)` | Calls `fn(name, value)` once per field, in `Dict`'s natural (key-sorted, not insertion) order, for the side effect alone — discards whatever `fn` returns. An empty `table` is a no-op. | read-only; returns `nil` |
 
 ```
 let r = { x = 1 }
@@ -103,6 +108,10 @@ Table.member?(r, "y")          -- true
 Table.member?(r, "z")          -- false
 Table.get_default(r, "z", 0)   -- 0 (no "z" field, so the default)
 Table.clone(r)                 -- { x = 99, y = 2 }, a different table from r
+
+-- copy every field of one table onto another, e.g. an actor-defaults factory:
+let instance = Table.clone(base_actor)
+Table.each(actor, function(name, value): Table.set(instance, name, value) end)
 ```
 
 ## Global functions

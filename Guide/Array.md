@@ -104,6 +104,18 @@ Array.set(Array.get(d, 0), 0, 99)
 c   -- [[99]] — the nested array was shared, not copied
 ```
 
+## Array.each(array, fn)
+
+Calls `fn(element)` once per element, in order, for the side effect alone — discards whatever `fn` returns and never mutates `array`. An empty `array` is a no-op. For a transform, see `Array.map`.
+
+```
+Array.each([1, 2, 3], function(x): print(x) end)   -- prints 1, then 2, then 3
+
+let doubled = []
+Array.each([1, 2, 3], function(x): Array.push(doubled, x * 2) end)
+doubled   -- [2, 4, 6]
+```
+
 ## Array.map(array, fn)
 
 A new array with `fn(element)` in place of every element. `array` itself is unchanged.

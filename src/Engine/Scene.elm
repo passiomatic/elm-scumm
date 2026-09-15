@@ -13,6 +13,7 @@ module Engine.Scene exposing
     , parseScaling
     , runEnter
     , runExit
+    , scaleAt
     , setEnterScript
     , setExitScript
     , setZakBehavior
@@ -652,6 +653,30 @@ parseScalePoint entry =
 
         _ ->
             Nothing
+
+
+{-| The actual Y-position → scale lookup `parseScaling`'s own `Scale`
+exists for — real DeloresDev/`engines/twp` evidence (both checked
+directly): an actor's render scale is a piecewise-linear interpolation
+between a room's two calibration points, **clamped** outside the range
+(not extrapolated) -- `engines/twp`'s own `Scaling::getScaling` does the
+identical clamp-and-lerp. `minY == maxY` (`parseScaling`'s own fallback
+for no/unusable data, `{minScale=1,minY=0,maxScale=1,maxY=0}`) returns
+`minScale` rather than dividing by zero -- no real curve means no visual
+change, the same "structural, no hard crash" fallback this module's
+other decode helpers already follow.
+-}
+scaleAt : Scale -> Float -> Float
+scaleAt scale y =
+    if scale.maxY == scale.minY then
+        scale.minScale
+
+    else
+        let
+            t =
+                (y - scale.minY) / (scale.maxY - scale.minY) |> clamp 0 1
+        in
+        scale.minScale + t * (scale.maxScale - scale.minScale)
 
 
 

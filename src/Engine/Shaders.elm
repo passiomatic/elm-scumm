@@ -231,9 +231,21 @@ Deliberately simple: this `anchor` is just "the point this frame's
 
 `flip` passes straight through to `quad` -- see its own doc for exactly
 what mirroring does and doesn't do here.
+
+`scale` (1.0 = no change) grows/shrinks the sprite around `anchor`
+itself, not `quad`'s own unscaled geometry -- applied here, as a
+post-processing pass over the triangles `quad` already built, rather
+than threading it into `quad` itself: `quad` has a second real caller
+(`Engine.Scene`'s own tile/layer rendering, calling it directly, no
+`frameEntity` involved) with no scale concept at all, so `quad` stays
+scale-agnostic and unchanged. `Vertex.position` is `Math.Vector2.Vec2`
+(WebGL's own linear-algebra type, not this codebase's `AltMath.Vector2`)
+-- `V2.add`/`V2.sub`/`V2.scale` (confirmed real `elm-explorations/
+linear-algebra` API) do the `anchor + (position - anchor) * scale`
+transform directly in that space, converting `anchor` itself once.
 -}
-frameEntity : Mat4 -> Vec2 -> Texture -> Vec2 -> Bool -> FrameGeometry -> Entity
-frameEntity projection camera atlas anchor flip geometry =
+frameEntity : Mat4 -> Vec2 -> Texture -> Vec2 -> Float -> Bool -> FrameGeometry -> Entity
+frameEntity projection camera atlas anchor scale flip geometry =
     let
         ( atlasWidth, atlasHeight ) =
             atlasSize atlas
@@ -244,7 +256,19 @@ frameEntity projection camera atlas anchor flip geometry =
         originY =
             anchor.y - geometry.sourceSize.y / 2
 
+        anchorV2 =
+            V2.vec2 anchor.x anchor.y
+
+        scaleVertex vertex =
+            { vertex | position = V2.add anchorV2 (V2.scale scale (V2.sub vertex.position anchorV2)) }
+
+        scaleTriangle ( a, b, c ) =
+            ( scaleVertex a, scaleVertex b, scaleVertex c )
+
         mesh =
-            WebGL.triangles (quad atlasWidth atlasHeight originX originY flip geometry)
+            WebGL.triangles
+                (quad atlasWidth atlasHeight originX originY flip geometry
+                    |> List.map scaleTriangle
+                )
     in
     entityFor projection camera 1 atlas mesh

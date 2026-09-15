@@ -1369,7 +1369,7 @@ view model =
 playingView : PlayingModel -> Html Msg
 playingView model =
     H.main_ []
-        [ H.div [ A.class "room" ]
+        [ H.div [ A.class "scene" ]
             [ sceneView model
             ]
         ]
@@ -1428,12 +1428,31 @@ finished loading yet. Called once per actor in the current room
 (`sceneView`), so any actor with a real costume -- fetched or
 room-embedded -- gets full rendering "for free," costumed actor and
 object alike.
+
+Also resolves the real, room-driven render scale here -- `Engine.Scene.
+scaleAt`, fed `sceneAssets.scene.scaling` (parsed via `Scene.parseScaling`)
+and this actor's own anchor Y (`Actor.absAnchor size actor`, the "where
+this actor is actually standing" point `walkTo`/`isCloseTo`/`ChangeRoom`
+already use -- not raw `actor.position`, which differs from the anchor by
+a real, non-trivial amount for the default bottom-center anchor ratio).
+Computed uniformly for every actor, objects included -- cheap, pure
+arithmetic over 1-2 short strings, consistent with this codebase's
+existing "recompute per frame, don't cache" convention -- `Engine.Actor.
+toEntity`'s own internal branch is what actually decides whether it's
+used (only a real costumed actor's rig, never a static object).
 -}
 actorEntities : Mat4 -> Vec2 -> PlayingModel -> SceneAssets -> Actor -> List ( Int, WebGL.Entity )
 actorEntities projectionMatrix camera model sceneAssets actor =
     case resolveCostumeAssets model sceneAssets actor of
         Just costumeAssets ->
-            Actor.toEntity projectionMatrix camera model.lastFrameTime costumeAssets actor
+            let
+                size =
+                    actorSize model actor
+
+                scale =
+                    Scene.scaleAt (Scene.parseScaling sceneAssets.scene.scaling) (Actor.absAnchor size actor).y
+            in
+            Actor.toEntity projectionMatrix camera model.lastFrameTime costumeAssets scale actor
 
         Nothing ->
             []
@@ -1483,7 +1502,7 @@ sceneView model =
             round (height * scaling)
     in
     H.div
-        [ A.class "room__canvas"
+        [ A.class "scene__canvas"
         , A.style "position" "relative"
 
         -- Establishes a real stacking context (position:relative alone

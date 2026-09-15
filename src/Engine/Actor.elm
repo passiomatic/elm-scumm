@@ -1098,11 +1098,19 @@ any actor with a real costume -- fetched (`default_costume`/
 completely separate, static-only path, `Engine.Scene.objectEntity`/
 `renderableFrame`, since deleted) -- see `design/Engine Implementation.md`'s
 "Costume" section for the full unification this closes.
+
+`scale` (1.0 = no change) is resolved by the caller (`Main.elm`'s
+`actorEntities`, from the current room's real `scaling:` Y-curve --
+`Engine.Scene.scaleAt`/`parseScaling`) and only actually reaches
+`rigEntities` -- `flatEntity` (static room objects) never scales,
+matching the real engine's own behavior: DeloresDev/`engines/twp`'s
+automatic room-driven scale curve is specific to real, moving actors
+(`ActorNode`), not static room geometry.
 -}
-toEntity : Mat4 -> Vec2 -> Posix -> CostumeAssets -> Actor -> List ( Int, Entity )
-toEntity projectionMatrix camera time costumeAssets actor =
+toEntity : Mat4 -> Vec2 -> Posix -> CostumeAssets -> Float -> Actor -> List ( Int, Entity )
+toEntity projectionMatrix camera time costumeAssets scale actor =
     if isRigCostume costumeAssets.animations then
-        rigEntities projectionMatrix camera time costumeAssets actor
+        rigEntities projectionMatrix camera time costumeAssets scale actor
 
     else
         flatEntity projectionMatrix camera time costumeAssets actor
@@ -1114,16 +1122,18 @@ the direct move of what used to be `Main.elm`'s own `costumeEntity`,
 generalized first in reading `actor.zOrder` instead of the hardcoded
 `costumeZOrder` constant directly (same numeric value for any actor that
 never calls `Actor.set_costume`/isn't an object -- `Actor.make`'s own
-default), and now in drawing an actual, data-driven set of layers instead
+default), then in drawing an actual, data-driven set of layers instead
 of three hardcoded names (`body`/`head1`/`blink`) -- see
 `Actor.hide_layer`/`Actor.show_layer` and `_base_actor.
 hide_default_layers` (`Engine.Natives`) for why a real costume rig needs
 this at all: every layer a costume defines (all 6 head visemes, both
 hats, both eyes, `splash`, `blink`) exists in the resolved `Animation`
-and would otherwise all draw at once.
+and would otherwise all draw at once. Now also the one costume-rendering
+path that actually applies `scale` (`Shaders.frameEntity`'s own new
+parameter) -- see `toEntity`'s own doc for why.
 -}
-rigEntities : Mat4 -> Vec2 -> Posix -> CostumeAssets -> Actor -> List ( Int, Entity )
-rigEntities projectionMatrix camera time costumeAssets actor =
+rigEntities : Mat4 -> Vec2 -> Posix -> CostumeAssets -> Float -> Actor -> List ( Int, Entity )
+rigEntities projectionMatrix camera time costumeAssets scale actor =
     let
         ( _, flip ) =
             poseSuffix actor.direction
@@ -1152,7 +1162,7 @@ rigEntities projectionMatrix camera time costumeAssets actor =
             actor.playingAnimation |> Maybe.map .loop |> Maybe.withDefault True
 
         buildEntity zOrder geometry =
-            ( zOrder, Shaders.frameEntity projectionMatrix camera costumeAssets.texture actor.position flip geometry )
+            ( zOrder, Shaders.frameEntity projectionMatrix camera costumeAssets.texture actor.position scale flip geometry )
 
         layerEntity ( index, layer ) =
             frameNameAt time maybeStartTime loop layer.fps layer.frames
@@ -1196,7 +1206,7 @@ flatEntity projectionMatrix camera time costumeAssets actor =
             actor.playingAnimation |> Maybe.map .loop |> Maybe.withDefault False
     in
     flatAnimationFrame time maybeStartTime requestedLoop costumeAssets.spriteSheet animationName_ costumeAssets.animations
-        |> Maybe.map (\geometry -> ( actor.zOrder, Shaders.frameEntity projectionMatrix camera costumeAssets.texture actor.position False geometry ))
+        |> Maybe.map (\geometry -> ( actor.zOrder, Shaders.frameEntity projectionMatrix camera costumeAssets.texture actor.position 1.0 False geometry ))
         |> Maybe.map List.singleton
         |> Maybe.withDefault []
 

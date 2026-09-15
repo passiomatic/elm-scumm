@@ -299,6 +299,33 @@ suite =
                 \_ ->
                     Scene.parseScaling []
                         |> Expect.equal { minScale = 1, minY = 0, maxScale = 1, maxY = 0 }
+            , test "scaleAt: below the range clamps to minScale, not extrapolated" <|
+                \_ ->
+                    Scene.scaleAt { minScale = 1.304, minY = 14, maxScale = 0.8, maxY = 82 } 0
+                        |> Expect.within (Expect.Absolute 0.0001) 1.304
+            , test "scaleAt: above the range clamps to maxScale, not extrapolated" <|
+                \_ ->
+                    Scene.scaleAt { minScale = 1.304, minY = 14, maxScale = 0.8, maxY = 82 } 200
+                        |> Expect.within (Expect.Absolute 0.0001) 0.8
+            , test "scaleAt: the exact midpoint interpolates linearly" <|
+                \_ ->
+                    Scene.scaleAt { minScale = 1.304, minY = 14, maxScale = 0.8, maxY = 82 } 48
+                        |> Expect.within (Expect.Absolute 0.0001) ((1.304 + 0.8) / 2)
+            , test "scaleAt: minY == maxY (parseScaling's own no-data fallback) returns minScale, not a division by zero" <|
+                \_ ->
+                    Scene.scaleAt { minScale = 1, minY = 0, maxScale = 1, maxY = 0 } 42
+                        |> Expect.within (Expect.Absolute 0.0001) 1
+            , test "scaleAt fed Diner's own real parsed curve, at its two real calibration points -- a direct, evidenced regression check" <|
+                \_ ->
+                    let
+                        curve =
+                            Scene.parseScaling [ "1.304@14", ".80@82" ]
+                    in
+                    Expect.all
+                        [ \_ -> Scene.scaleAt curve 14 |> Expect.within (Expect.Absolute 0.0001) 1.304
+                        , \_ -> Scene.scaleAt curve 82 |> Expect.within (Expect.Absolute 0.0001) 0.8
+                        ]
+                        ()
             ]
         , describe "runEnter / runExit (Zak-first, Elm-closure fallback -- moved here from the now-deleted Test.Room)" <|
             [ test "no zakBehavior at all -- falls back to the room's own Elm enter closure" <|

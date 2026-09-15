@@ -78,6 +78,15 @@ let point = function(x, y):
     return { x=x, y=y }
 end
 
+# ----------------------------------------------------------------------------
+# Constants
+# ----------------------------------------------------------------------------
+
+const BACK = 0
+const RIGHT = 1
+const FRONT = 2
+const LEFT = 3
+
 # TODO port into Zak code
 # function _defineActor(name, actor) {
 # 	if (!is_string(name)) {

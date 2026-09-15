@@ -100,6 +100,23 @@ type alias Actor =
        "Costume" section for the full reasoning.
     -}
     , zOrder : Int
+
+    {- Named layers this actor's own costume rig should *not* draw this
+       frame, even though its resolved animation defines them -- every
+       layer draws by default unless named here (`Engine.Actor.
+       rigEntities`/`visibleLayers`). Mirrors DeloresDev's real
+       `actorHideLayer`/`actorShowLayer` pair directly: a costume rig
+       always carries every layer it was authored with (all head visemes,
+       hats, eyes, `blink`, ...), and nothing renders by default in the
+       real engine either -- `base_actor.hide_default_layers()` establishes
+       the actual baseline, once per actor at definition time. `Actor.make`'s
+       own default (`Set.empty`) would draw every layer at once if nothing
+       ever populated this -- `define_actor`'s own Zak source is what
+       actually keeps that from happening for a real, costumed actor. Set
+       by `Actor.hide_layer`/`Actor.show_layer` (`Engine.Actor.
+       setLayerVisible`).
+    -}
+    , hiddenLayers : Set String
     }
 
 
@@ -112,7 +129,7 @@ Not a `Motor` -- a played animation
 blocks nothing and needs no per-tick `dt` advancement the way `Walking`/
 `Talking` do (see `Motor`'s own doc); freeze-vs-loop is computed
 statelessly from `startTime` at render time instead (`Engine.Actor.
-layerFrame`). `loop = False` freezes on the animation's own last frame
+frameNameAt`). `loop = False` freezes on the animation's own last frame
 once it's played through once -- no auto-revert-to-idle, by design (see
 this session's own plan history for why: no plumbing exists today to
 know a costume's own frame-count/fps from inside `Actor.update`, and nothing
@@ -200,6 +217,7 @@ type WorldChange
     | ActorStopWalking ActorId
     | ActorWalkForward ActorId Float
     | ActorSetHotspot ActorId Rect
+    | ActorSetLayerVisible ActorId String Bool
     | ScriptError String
     | Wait Float
     | StartFx Fx

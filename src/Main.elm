@@ -1168,6 +1168,9 @@ applyChangesHelp dt changes model =
                     ActorSetHotspot actorId rect ->
                         applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setHotspot rect) model.actors }
 
+                    ActorSetLayerVisible actorId layer visible ->
+                        applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setLayerVisible layer visible) model.actors }
+
                     ChangeRoom actorId doorId ->
                         let
                             door =

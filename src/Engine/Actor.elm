@@ -24,7 +24,6 @@ module Engine.Actor exposing
     , isTalking
     , isWalking
     , defaultVerb
-    , layerFrame
     , make
     , natives
     , objectActor
@@ -41,6 +40,7 @@ module Engine.Actor exposing
     , setHotspot
     , setInteractive
     , setAnchor
+    , setLayerVisible
     , setName
     , setCostume
     , setPlayingAnimation
@@ -54,6 +54,7 @@ module Engine.Actor exposing
     , stopWalking
     , toEntity
     , update
+    , visibleLayers
     , walkTo
     )
 
@@ -79,7 +80,7 @@ import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, Motor(..), SceneId, VerbId, WorldChange(..), inventoryId)
-import Engine.Animation exposing (Animation)
+import Engine.Animation exposing (Animation, Layer)
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Load as Load
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
@@ -89,6 +90,7 @@ import Engine.Geometry as Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A
 import Math.Matrix4 exposing (Mat4)
+import Set exposing (Set)
 import Time exposing (Posix)
 import Verb
 import WebGL exposing (Entity)
@@ -141,6 +143,22 @@ setDirection direction actor =
 setHotspot : Rect -> Actor -> Actor
 setHotspot rect actor =
     { actor | hotspot = rect }
+
+
+{-| Backs `Actor.hide_layer`/`Actor.show_layer` -- `visible = False` hides
+`layer` (adds it to `hiddenLayers`), `visible = True` shows it (removes
+it). The one real primitive both natives share (`Engine.Actor.natives`'
+own doc), matching real DeloresDev evidence that `actorHideLayer`/
+`actorShowLayer(actor,layer[,state=true])` are the same underlying
+operation under two names.
+-}
+setLayerVisible : String -> Bool -> Actor -> Actor
+setLayerVisible layer visible actor =
+    if visible then
+        { actor | hiddenLayers = Set.remove layer actor.hiddenLayers }
+
+    else
+        { actor | hiddenLayers = Set.insert layer actor.hiddenLayers }
 
 
 setRoom : SceneId -> Actor -> Actor
@@ -430,6 +448,7 @@ make id name =
     , playingAnimation = Nothing
     , currentCostume = Nothing
     , zOrder = costumeZOrder
+    , hiddenLayers = Set.empty
     }
 
 
@@ -884,9 +903,14 @@ a costumed actor drawing in front of every background layer/object but
 behind `near_foreground`/`mid_foreground`, the same "actors sit between
 background and foreground" rule this engine already enforced via two
 separate DOM-stacked WebGL canvases, now expressed as one shared sort
-key instead. Its `head1`/`blink` layers use `costumeZOrder + 1`/`+ 2`
-respectively -- same "actor slot," just guaranteed to paint in that
-order on top of `body` (`head1` on `body`, `blink` on `head1`).
+key instead. Each of a costumed actor's own visible layers draws at
+`costumeZOrder + <its own index in the resolved animation's real layer
+list>` (`visibleLayers`/`rigEntities`) -- same "actor slot," just
+guaranteed to paint in the layer data's own real, authored order (`body`
+first, everything else composited on top of it in file order) rather
+than a hardcoded handful of offsets. Enormous headroom below the next
+band (`10000`) for this -- no collision risk even with every layer a
+real costume defines visible at once.
 
 **Known, deliberately deferred limitation**: every costumed actor shares
 this one fixed sort key today -- two of them overlapping on screen would
@@ -903,10 +927,10 @@ costumeZOrder =
 
 {-| The shared "given a plain frame-name list, an fps, the wall clock, an
 optional start time, and an already-resolved loop decision, which frame
-name is current" arithmetic -- factored out of `layerFrame` (below) so
-`flatAnimationFrame` (an object's own flat animation, no named-layer
-nesting) can reuse the exact same timing/looping rules instead of a
-second copy of them.
+name is current" arithmetic -- shared by `rigEntities` (a costumed
+actor's own resolved-layer frames) and `flatAnimationFrame` (an object's
+own flat animation, no named-layer nesting) so both reuse the exact same
+timing/looping rules instead of two separate copies of them.
 
 `maybeStartTime`/`loop` are deliberately independent, not one bundled
 override -- conflating "no live `play_animation` override is active"
@@ -972,33 +996,36 @@ frameNameAt time maybeStartTime loop fps frames =
             frames |> List.drop index |> List.head
 
 
-{-| A named layer's current frame within a named animation, and resolves
-it against the loaded sheet. `Nothing` if the animation/layer don't
-exist, the layer has no frames, or the resolved frame name isn't in
-`sheet` -- any of which just means nothing composites for that layer this
-frame, not a crash. Shared by `toEntity`'s own rig compositing for
-`bodyLayerName` (always) and `blinkLayerName` (conditionally) -- the same
-resolution logic, just a different layer name. See `frameNameAt`'s own
-doc for the actual timing/looping rules this delegates to.
+{-| Which of a resolved animation's own real `.layers` should draw this
+frame, paired with each one's own original index (needed for z-order --
+`rigEntities` -- and stable regardless of how many layers end up
+filtered out here). A layer draws unless it's named in `actor.
+hiddenLayers` -- `Actor.hide_layer`/`Actor.show_layer`'s whole reason to
+exist -- with one surviving special case: `blinkLayerName` additionally
+needs its own existing timing gate (a real, scripted idle behavior in
+DeloresDev, `watchBlink` -- not something author-controlled visibility
+alone should govern), the same condition `rigEntities` already checked
+inline before this was factored out. Every other layer only ever depends
+on `hiddenLayers`.
 
-Doesn't consult the matched `Animation`'s own `loop` field at all --
-`loop` here is exactly whatever the caller (`rigEntities`) already
-resolved (real rig data never carries an authored `loop`, confirmed
-against the real, complete `DeloresAnimation.json` -- see
-`Engine.Animation`'s own doc), unlike `flatAnimationFrame` below.
+Pure and `SpriteSheet`/WebGL-free on purpose, unlike `rigEntities`
+itself -- direct unit tests can hand this a hand-built `Animation`/
+`Actor` without needing a real texture/sprite sheet at all.
 -}
-layerFrame : Posix -> Maybe Posix -> Bool -> SpriteSheet -> String -> String -> List Animation -> Maybe SpriteSheet.FrameGeometry
-layerFrame time maybeStartTime loop sheet animationName_ layerName animations =
-    animations
-        |> List.filter (\animation -> animation.name == animationName_)
-        |> List.head
-        |> Maybe.andThen (\animation -> animation.layers |> List.filter (\layer -> layer.name == layerName) |> List.head)
-        |> Maybe.andThen (\layer -> frameNameAt time maybeStartTime loop layer.fps layer.frames)
-        |> Maybe.andThen (\frameName -> SpriteSheet.frame frameName sheet)
+visibleLayers : Posix -> Actor -> Animation -> List ( Int, Layer )
+visibleLayers time actor animation =
+    animation.layers
+        |> List.indexedMap Tuple.pair
+        |> List.filter
+            (\( _, layer ) ->
+                not (Set.member layer.name actor.hiddenLayers)
+                    && (layer.name /= blinkLayerName || (isBlinking time && not (isWalking actor) && actor.playingAnimation == Nothing))
+            )
 
 
 {-| A named *flat* animation's current frame -- the object-sourced
-counterpart to `layerFrame`, for a costume whose animations are flat
+counterpart to a costumed actor's own rig frames (`rigEntities`), for a
+costume whose animations are flat
 (`frames` populated, `layers` empty, confirmed true of every real
 per-object entry checked -- see `Engine.Animation`'s own doc) rather than
 a rig. No named-layer lookup at all: the animation's own `frames` list
@@ -1081,12 +1108,19 @@ toEntity projectionMatrix camera time costumeAssets actor =
         flatEntity projectionMatrix camera time costumeAssets actor
 
 
-{-| The composited rig -- `body` (always), `head1` (always), `blink`
-(conditionally) -- the direct move of what used to be `Main.elm`'s own
-`costumeEntity`, generalized only in reading `actor.zOrder` instead of
-the hardcoded `costumeZOrder` constant directly (same numeric value for
-any actor that never calls `Actor.set_costume`/isn't an object --
-`Actor.make`'s own default).
+{-| The composited rig -- every layer the resolved animation defines,
+minus whatever `actor.hiddenLayers` says to skip (`visibleLayers`) --
+the direct move of what used to be `Main.elm`'s own `costumeEntity`,
+generalized first in reading `actor.zOrder` instead of the hardcoded
+`costumeZOrder` constant directly (same numeric value for any actor that
+never calls `Actor.set_costume`/isn't an object -- `Actor.make`'s own
+default), and now in drawing an actual, data-driven set of layers instead
+of three hardcoded names (`body`/`head1`/`blink`) -- see
+`Actor.hide_layer`/`Actor.show_layer` and `_base_actor.
+hide_default_layers` (`Engine.Natives`) for why a real costume rig needs
+this at all: every layer a costume defines (all 6 head visemes, both
+hats, both eyes, `splash`, `blink`) exists in the resolved `Animation`
+and would otherwise all draw at once.
 -}
 rigEntities : Mat4 -> Vec2 -> Posix -> CostumeAssets -> Actor -> List ( Int, Entity )
 rigEntities projectionMatrix camera time costumeAssets actor =
@@ -1107,7 +1141,7 @@ rigEntities projectionMatrix camera time costumeAssets actor =
                     animationName actor
 
         -- No live playback -> no start time to measure elapsed time
-        -- against (`layerFrame`'s own doc). Loop: a costumed actor's rig
+        -- against (`frameNameAt`'s own doc). Loop: a costumed actor's rig
         -- has no authored `loop` data of its own to consult (real rig
         -- JSON never carries it), so idle/walk/blink always loop
         -- (`True`) unless a live override says otherwise.
@@ -1120,23 +1154,16 @@ rigEntities projectionMatrix camera time costumeAssets actor =
         buildEntity zOrder geometry =
             ( zOrder, Shaders.frameEntity projectionMatrix camera costumeAssets.texture actor.position flip geometry )
 
-        body =
-            layerFrame time maybeStartTime loop costumeAssets.spriteSheet animationName_ bodyLayerName costumeAssets.animations
-                |> Maybe.map (buildEntity actor.zOrder)
-
-        head =
-            layerFrame time maybeStartTime loop costumeAssets.spriteSheet animationName_ headLayerName costumeAssets.animations
-                |> Maybe.map (buildEntity (actor.zOrder + 1))
-
-        blink =
-            if isBlinking time && not (isWalking actor) && actor.playingAnimation == Nothing then
-                layerFrame time maybeStartTime loop costumeAssets.spriteSheet animationName_ blinkLayerName costumeAssets.animations
-                    |> Maybe.map (buildEntity (actor.zOrder + 2))
-
-            else
-                Nothing
+        layerEntity ( index, layer ) =
+            frameNameAt time maybeStartTime loop layer.fps layer.frames
+                |> Maybe.andThen (\frameName -> SpriteSheet.frame frameName costumeAssets.spriteSheet)
+                |> Maybe.map (buildEntity (actor.zOrder + index))
     in
-    List.filterMap identity [ body, head, blink ]
+    costumeAssets.animations
+        |> List.filter (\animation -> animation.name == animationName_)
+        |> List.head
+        |> Maybe.map (visibleLayers time actor >> List.filterMap layerEntity)
+        |> Maybe.withDefault []
 
 
 {-| A single flat frame -- an object's own animation, no rig layers, no
@@ -1456,6 +1483,8 @@ natives =
                 , ( "stop_walking", NativeFunction stopWalkingNative )
                 , ( "walk_forward", NativeFunction walkForwardNative )
                 , ( "set_hotspot", NativeFunction setHotspotNative )
+                , ( "hide_layer", NativeFunction hideLayerNative )
+                , ( "show_layer", NativeFunction showLayerNative )
                 ]
             )
         )
@@ -1846,6 +1875,72 @@ setHotspotNative state args =
 
         _ ->
             Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `Actor.hide_layer(actor, layer, state=true)` / `Actor.show_layer(actor,
+layer, state=true)` — real DeloresDev source confirms these are the same
+underlying "set this layer's visibility" primitive under two names, not
+independent operations: `IdleHelpers.dinky`'s `actorEyesLook` toggles
+`eyes_left`/`eyes_right` by flipping the same boolean (`YES`/`NO`) on the
+exact same `actorShowLayer(actor, layer, state)` call shape. `whenStateTrue`
+is what `state = true` (the default, when the third argument is omitted)
+means for *this* native — `True` for `show_layer` (omitted/`true` ->
+visible), `False` for `hide_layer` (omitted/`true` -> hidden); an explicit
+`state = false` always inverts it. One shared implementation rather than
+duplicating the 2-vs-3-argument dispatch twice; `hideLayerNative`/
+`showLayerNative` below just partially apply it.
+
+Same `[actor, layer]` / `[actor, layer, state]` dispatch shape
+`Actor.play_animation` already established, including its exact
+`WrongArgCount { expected = 3, ... }` fallback (the max arity) --
+`playAnimation`'s own doc explains why a `NativeFunction` needs this
+Elm-side arity handling instead of literal Zak default-argument syntax.
+
+Pushes a `"set_layer_visible"` effect naming `actor`'s id, `layer`, and
+the *resolved* `visible` boolean -- `Engine.Load.toWorldChange` and
+everything downstream only ever needs the final outcome, not which name
+or which direction of `state` produced it.
+-}
+layerVisibilityNative : Bool -> State -> List Value -> Result RuntimeError ( Value, State )
+layerVisibilityNative whenStateTrue state args =
+    case args of
+        [ actorValue, VString layer ] ->
+            layerVisibilityEffect state actorValue layer whenStateTrue
+
+        [ actorValue, VString layer, VBool stateArg ] ->
+            layerVisibilityEffect state actorValue layer (stateArg == whenStateTrue)
+
+        [ _, other ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        [ _, VString _, other ] ->
+            Err (TypeError { expected = "Bool", got = other })
+
+        [ _, other, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+layerVisibilityEffect : State -> Value -> String -> Bool -> Result RuntimeError ( Value, State )
+layerVisibilityEffect state actorValue layer visible =
+    case Load.actorId state actorValue of
+        Just actorId ->
+            Ok ( VNil, pushEffect "set_layer_visible" [ VString actorId, VString layer, VBool visible ] state )
+
+        Nothing ->
+            Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
+
+
+hideLayerNative : State -> List Value -> Result RuntimeError ( Value, State )
+hideLayerNative =
+    layerVisibilityNative False
+
+
+showLayerNative : State -> List Value -> Result RuntimeError ( Value, State )
+showLayerNative =
+    layerVisibilityNative True
 
 
 numberField : State -> Value -> String -> Maybe Float

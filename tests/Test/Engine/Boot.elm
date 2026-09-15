@@ -10,6 +10,7 @@ import Engine.Natives as Natives
 import Engine.Scene as Scene
 import Expect
 import List.Zipper as Zipper
+import Set
 import Test exposing (Test, describe, test)
 import Zak.Interpreter as I
 import Zak.Runtime exposing (Value(..))
@@ -159,6 +160,28 @@ suite =
                         Dict.get "Sheriff" newActors
                             |> Maybe.map .hotspot
                             |> Expect.notEqual (Just Geometry.rectZero)
+
+                    Err err ->
+                        Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+        , test "a boot-defined actor's hiddenLayers matches the real hide_default_layers baseline -- proves Engine.Boot.applyBootChange actually applies ActorSetLayerVisible at boot too, not just ActorSetHotspot (the exact same class of bug just fixed for hotspots)" <|
+            \_ ->
+                let
+                    actors =
+                        Dict.fromList
+                            [ ( "$Hero", Actor.make "$Hero" "The hero" )
+                            , ( "Sheriff", Actor.make "Sheriff" "Sheriff" )
+                            ]
+                in
+                case freshWorld actors of
+                    Ok ( newActors, _, _ ) ->
+                        Dict.get "Sheriff" newActors
+                            |> Maybe.map .hiddenLayers
+                            |> Expect.equal
+                                (Just
+                                    (Set.fromList
+                                        [ "foil_hat", "pirate_hat", "splash", "eyes_left", "eyes_right", "head2", "head3", "head4", "head5", "head6" ]
+                                    )
+                                )
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)

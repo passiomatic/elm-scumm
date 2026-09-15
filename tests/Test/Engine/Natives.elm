@@ -95,12 +95,12 @@ suite =
                 \_ ->
                     run "return define_actor(\"Taylor\", 1)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Table", got = VNumber 1 })))
-            , test "queues create_actor then set_hotspot effects, in that order -- Engine.Boot.attachBehaviors drains create_actor into a live Actor; set_hotspot gives every actor a real clickable region by default, matching the real _defineActor's own unconditional actorHotspot(...) call" <|
+            , test "queues create_actor, then hide_default_layers' 11 set_layer_visible effects, then set_hotspot, in that order -- Engine.Boot.attachBehaviors drains create_actor into a live Actor; set_hotspot gives every actor a real clickable region by default, matching the real _defineActor's own unconditional actorHotspot(...)/hideLayers() calls" <|
                 \_ ->
                     case runWithState "let a = define_actor(\"Taylor\", { health = 100 })\nreturn nil" of
                         Ok ( _, state ) ->
                             List.map .name state.pendingEffects
-                                |> Expect.equal [ "create_actor", "set_hotspot" ]
+                                |> Expect.equal ("create_actor" :: List.repeat 11 "set_layer_visible" ++ [ "set_hotspot" ])
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -125,6 +125,56 @@ suite =
                         return a.enter(a)
                         """
                         |> Expect.equal (Ok (VString "mine"))
+            , test "hide_default_layers is real and callable, matching its own real hidden-layer list" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let a = define_actor("Taylor", { health = 100 })
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            List.filter (\e -> e.name == "set_layer_visible") state.pendingEffects
+                                |> List.map .args
+                                |> Expect.equal
+                                    ([ ( "foil_hat", False )
+                                     , ( "pirate_hat", False )
+                                     , ( "splash", False )
+                                     , ( "eyes_left", False )
+                                     , ( "eyes_right", False )
+                                     , ( "head1", True )
+                                     , ( "head2", False )
+                                     , ( "head3", False )
+                                     , ( "head4", False )
+                                     , ( "head5", False )
+                                     , ( "head6", False )
+                                     ]
+                                        |> List.map (\( layer, visible ) -> [ VString "Taylor", VString layer, VBool visible ])
+                                    )
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "an actor's own hide_default_layers override wins -- same override semantics as enter/talkColor" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let a = define_actor("Taylor", {
+                                hide_default_layers = function(self):
+                                    Actor.hide_layer(self, "only_this_one")
+                                    return nil
+                                end
+                            })
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            List.filter (\e -> e.name == "set_layer_visible") state.pendingEffects
+                                |> Expect.equal [ { name = "set_layer_visible", args = [ VString "Taylor", VString "only_this_one", VBool False ] } ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
             , test "calls the actor's own init(self) once defined, before define_actor returns" <|
                 \_ ->
                     run """
@@ -162,7 +212,7 @@ suite =
                     of
                         Ok ( _, state ) ->
                             List.map .name state.pendingEffects
-                                |> Expect.equal [ "create_actor", "set_hotspot", "say_line" ]
+                                |> Expect.equal ("create_actor" :: List.repeat 11 "set_layer_visible" ++ [ "set_hotspot", "say_line" ])
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)

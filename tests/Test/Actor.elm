@@ -41,6 +41,29 @@ context zakState actors =
     { actors = actors, zakState = zakState }
 
 
+{-| `True` for every `WorldChange` `define_actor`'s own Zak source
+(`Engine.Natives`) unconditionally queues for any actor it defines --
+`CreateActor`, `hide_default_layers`'s 11 `ActorSetLayerVisible` calls,
+and `ActorSetHotspot` -- so a test asserting on some *other* effect a
+verb itself queued can filter these out without hand-matching every
+exact layer name/hotspot rect.
+-}
+isDefineActorNoise : WorldChange -> Bool
+isDefineActorNoise change =
+    case change of
+        CreateActor _ _ ->
+            True
+
+        ActorSetLayerVisible _ _ _ ->
+            True
+
+        ActorSetHotspot _ _ ->
+            True
+
+        _ ->
+            False
+
+
 suite : Test
 suite =
     Test.concat [ runScriptSuite, motorsSuite, anchorSuite ]
@@ -69,12 +92,13 @@ runScriptSuite =
                     ( changes, _ ) =
                         Actor.runScript Verb.talk_to Nothing actor (context state (Dict.singleton "Taylor" actor))
                 in
-                -- define_actor above also queues its own create_actor + set_hotspot
-                -- effects (Engine.Natives.define_actor), still pending on `state`
-                -- when runScript drains them alongside whatever the verb itself
-                -- queues -- filtered out here, this test is only about the verb's
-                -- own effect.
-                List.filter (\c -> c /= CreateActor "Taylor" value && c /= ActorSetHotspot "Taylor" { x = -18, y = 0, width = 36, height = 70 }) changes
+                -- define_actor above also queues its own create_actor/
+                -- hide_default_layers/set_hotspot effects (Engine.Natives.
+                -- define_actor), still pending on `state` when runScript
+                -- drains them alongside whatever the verb itself queues --
+                -- filtered out here, this test is only about the verb's own
+                -- effect.
+                List.filter (not << isDefineActorNoise) changes
                     |> Expect.equal [ ActorSay "Taylor" "Hello!" False ]
         , test "zakBehavior = Nothing still runs the old Elm closure -- zero regression for every existing actor" <|
             \_ ->

@@ -135,7 +135,21 @@ natives =
                         return "#ffffffff"
                     end,
                     enter = function(self): return nil end,
-                    exit = function(self): return nil end
+                    exit = function(self): return nil end,
+                    hide_default_layers = function(self):
+                        Actor.hide_layer(self, "foil_hat")
+                        Actor.hide_layer(self, "pirate_hat")
+                        Actor.hide_layer(self, "splash")
+                        Actor.hide_layer(self, "eyes_left")
+                        Actor.hide_layer(self, "eyes_right")
+                        Actor.show_layer(self, "head1")
+                        Actor.hide_layer(self, "head2")
+                        Actor.hide_layer(self, "head3")
+                        Actor.hide_layer(self, "head4")
+                        Actor.hide_layer(self, "head5")
+                        Actor.hide_layer(self, "head6")
+                        return nil
+                    end
                 }
                 """
           )
@@ -149,6 +163,7 @@ natives =
                         return nil
                     end)
                     _create_actor(name, actor)
+                    actor.hide_default_layers(actor)
                     Actor.set_hotspot(actor, { x = -18, y = 0 }, { x = 18, y = 70 })
                     if Table.member?(actor, "init") and type(actor.init) == "function":
                         actor.init(actor)

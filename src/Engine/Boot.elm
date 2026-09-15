@@ -156,6 +156,9 @@ applyBootChange change actors =
         ActorSetHotspot actorId rect ->
             Dict.update actorId (Maybe.map (Actor.setHotspot rect)) actors
 
+        ActorSetLayerVisible actorId layer visible ->
+            Dict.update actorId (Maybe.map (Actor.setLayerVisible layer visible)) actors
+
         _ ->
             actors
 

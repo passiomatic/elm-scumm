@@ -1,14 +1,26 @@
 module Test.Engine.Actor exposing (suite)
 
+import AltMath.Vector2 exposing (vec2)
 import Dict
 import Engine.Actor as Actor
-import Engine.Animation exposing (Animation)
+import Engine.Animation exposing (Animation, Layer)
 import Engine.Direction exposing (Direction(..))
 import Engine.Natives as Natives
 import Expect
+import Set
 import Test exposing (Test, describe, test)
+import Time
 import Zak.Interpreter as I exposing (Error(..))
 import Zak.Runtime as Runtime exposing (RuntimeError(..), State, Value(..))
+
+
+{-| A minimal `Layer` for `visibleLayers` tests -- only `name` varies per
+test, everything else is irrelevant to that function's own filtering
+logic (it never reads `fps`/`frames`/`offsets`/`triggers`).
+-}
+testLayer : String -> Layer
+testLayer name =
+    { name = name, flags = Nothing, fps = Nothing, frames = [], offsets = [], triggers = [] }
 
 
 {-| A fresh world seeded with both `Engine.Actor.natives` (the natives
@@ -54,7 +66,7 @@ suite =
                             -- define_actor above also queues its own create_actor effect
                             -- (Engine.Natives.defineActor) -- filtered out here since this
                             -- test is only about say_line's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
                                 |> Expect.equal [ { name = "say_line", args = [ VString "Taylor", VString "Hi there!" ] } ]
 
                         Err err ->
@@ -104,7 +116,7 @@ suite =
                         Ok ( _, state ) ->
                             -- define_actor above also queues its own create_actor effect --
                             -- filtered out here, this test is only about walk_to's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
                                 |> Expect.equal [ { name = "walk_to", args = [ VString "Taylor", VNumber 10, VNumber 20 ] } ]
 
                         Err err ->
@@ -142,7 +154,7 @@ suite =
                         Ok ( _, state ) ->
                             -- define_actor above also queues its own create_actor effect --
                             -- filtered out here, this test is only about play_animation's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
                                 |> Expect.equal [ { name = "play_animation", args = [ VString "Taylor", VString "kick_back", VBool False ] } ]
 
                         Err err ->
@@ -158,7 +170,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
                                 |> Expect.equal [ { name = "play_animation", args = [ VString "Taylor", VString "flip_coin_front", VBool True ] } ]
 
                         Err err ->
@@ -202,7 +214,7 @@ suite =
                         Ok ( _, state ) ->
                             -- define_actor above also queues its own create_actor effect --
                             -- filtered out here, this test is only about set_costume's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
                                 |> Expect.equal [ { name = "set_costume", args = [ VString "Taylor", VString "DeloresDancingAnimation" ] } ]
 
                         Err err ->
@@ -236,7 +248,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
                                 |> Expect.equal [ { name = "face", args = [ VString "Taylor", VString "Back" ] } ]
 
                         Err err ->
@@ -274,7 +286,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
                                 |> Expect.equal [ { name = "use_position", args = [ VString "Taylor", VNumber 10, VNumber 20, VString "Front" ] } ]
 
                         Err err ->
@@ -332,7 +344,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
                                 |> Expect.equal [ { name = "stop_walking", args = [ VString "Taylor" ] } ]
 
                         Err err ->
@@ -362,7 +374,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
                                 |> Expect.equal [ { name = "walk_forward", args = [ VString "Taylor", VNumber 50 ] } ]
 
                         Err err ->
@@ -441,6 +453,193 @@ suite =
                     runWithState "return Actor.set_hotspot({ x = -18, y = 0 }, { x = 18, y = 70 })"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
             ]
+        , describe "Actor.hide_layer(actor, layer, state=true) / Actor.show_layer(actor, layer, state=true) -- the same underlying \"set this layer's visibility\" primitive under two names, evidenced by IdleHelpers.dinky's actorEyesLook toggling eyes_left/eyes_right on the same call shape" <|
+            [ test "hide_layer(actor, layer), 2-arg default, hides" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let taylor = define_actor("Taylor", { health = 100 })
+                            Actor.hide_layer(taylor, "pirate_hat")
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            List.filter (\e -> e.name == "set_layer_visible") state.pendingEffects
+                                |> List.reverse
+                                |> List.head
+                                |> Expect.equal (Just { name = "set_layer_visible", args = [ VString "Taylor", VString "pirate_hat", VBool False ] })
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "show_layer(actor, layer), 2-arg default, shows" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let taylor = define_actor("Taylor", { health = 100 })
+                            Actor.show_layer(taylor, "pirate_hat")
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            List.filter (\e -> e.name == "set_layer_visible") state.pendingEffects
+                                |> List.reverse
+                                |> List.head
+                                |> Expect.equal (Just { name = "set_layer_visible", args = [ VString "Taylor", VString "pirate_hat", VBool True ] })
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "hide_layer(actor, layer, true) hides -- same as omitting state" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let taylor = define_actor("Taylor", { health = 100 })
+                            Actor.hide_layer(taylor, "pirate_hat", true)
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            List.filter (\e -> e.name == "set_layer_visible") state.pendingEffects
+                                |> List.reverse
+                                |> List.head
+                                |> Expect.equal (Just { name = "set_layer_visible", args = [ VString "Taylor", VString "pirate_hat", VBool False ] })
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "hide_layer(actor, layer, false) inverts -- shows" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let taylor = define_actor("Taylor", { health = 100 })
+                            Actor.hide_layer(taylor, "pirate_hat", false)
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            List.filter (\e -> e.name == "set_layer_visible") state.pendingEffects
+                                |> List.reverse
+                                |> List.head
+                                |> Expect.equal (Just { name = "set_layer_visible", args = [ VString "Taylor", VString "pirate_hat", VBool True ] })
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "show_layer(actor, layer, false) inverts -- hides" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let taylor = define_actor("Taylor", { health = 100 })
+                            Actor.show_layer(taylor, "pirate_hat", false)
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            List.filter (\e -> e.name == "set_layer_visible") state.pendingEffects
+                                |> List.reverse
+                                |> List.head
+                                |> Expect.equal (Just { name = "set_layer_visible", args = [ VString "Taylor", VString "pirate_hat", VBool False ] })
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "an actor argument with no id field is a TypeError, not a crash (hide_layer)" <|
+                \_ ->
+                    case runWithState "return Actor.hide_layer({ health = 100 }, \"pirate_hat\")" of
+                        Err (RuntimeError (TypeError { expected })) ->
+                            Expect.equal "an actor table (with an id field)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "a non-Bool third argument is a TypeError (show_layer)" <|
+                \_ ->
+                    case runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.show_layer(taylor, \"pirate_hat\", 1)" of
+                        Err (RuntimeError (TypeError { expected })) ->
+                            Expect.equal "Bool" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "a non-String second argument is a TypeError (hide_layer)" <|
+                \_ ->
+                    case runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.hide_layer(taylor, 1)" of
+                        Err (RuntimeError (TypeError { expected })) ->
+                            Expect.equal "String" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count (show_layer)" <|
+                \_ ->
+                    runWithState "return Actor.show_layer(\"pirate_hat\")"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 1 })))
+            ]
+        , describe "Actor.setLayerVisible (backs hide_layer/show_layer)" <|
+            [ test "visible = False adds the layer to hiddenLayers" <|
+                \_ ->
+                    Actor.make "Taylor" "Taylor"
+                        |> Actor.setLayerVisible "pirate_hat" False
+                        |> .hiddenLayers
+                        |> Set.member "pirate_hat"
+                        |> Expect.equal True
+            , test "visible = True removes it again" <|
+                \_ ->
+                    Actor.make "Taylor" "Taylor"
+                        |> Actor.setLayerVisible "pirate_hat" False
+                        |> Actor.setLayerVisible "pirate_hat" True
+                        |> .hiddenLayers
+                        |> Set.member "pirate_hat"
+                        |> Expect.equal False
+            ]
+        , describe "Actor.visibleLayers (pure -- which of a resolved animation's own layers should draw, no SpriteSheet/WebGL involved)" <|
+            [ test "a layer in hiddenLayers is excluded" <|
+                \_ ->
+                    let
+                        actor =
+                            Actor.make "Taylor" "Taylor" |> Actor.setLayerVisible "pirate_hat" False
+
+                        animation =
+                            { sheet = "", name = "stand_front", fps = Nothing, flags = Nothing, frames = [], loop = False, layers = [ testLayer "body", testLayer "pirate_hat" ] }
+                    in
+                    Actor.visibleLayers (Time.millisToPosix 0) actor animation
+                        |> List.map (\( _, layer ) -> layer.name)
+                        |> Expect.equal [ "body" ]
+            , test "every non-blink layer needs only the hiddenLayers check, no timing gate" <|
+                \_ ->
+                    let
+                        actor =
+                            Actor.make "Taylor" "Taylor"
+
+                        animation =
+                            { sheet = "", name = "stand_front", fps = Nothing, flags = Nothing, frames = [], loop = False, layers = [ testLayer "body", testLayer "head1" ] }
+                    in
+                    Actor.visibleLayers (Time.millisToPosix 0) actor animation
+                        |> List.map (\( _, layer ) -> layer.name)
+                        |> Expect.equal [ "body", "head1" ]
+            , test "blink is excluded even when not hidden, if its own timing gate says no (actor is walking)" <|
+                \_ ->
+                    let
+                        actor =
+                            Actor.make "Taylor" "Taylor" |> Actor.walkTo (vec2 0 0) (vec2 10 10)
+
+                        animation =
+                            { sheet = "", name = "stand_front", fps = Nothing, flags = Nothing, frames = [], loop = False, layers = [ testLayer "body", testLayer "blink" ] }
+                    in
+                    Actor.visibleLayers (Time.millisToPosix 0) actor animation
+                        |> List.map (\( _, layer ) -> layer.name)
+                        |> Expect.equal [ "body" ]
+            , test "original list index is preserved through filtering, not the post-filter position" <|
+                \_ ->
+                    let
+                        actor =
+                            Actor.make "Taylor" "Taylor" |> Actor.setLayerVisible "head1" False
+
+                        animation =
+                            { sheet = "", name = "stand_front", fps = Nothing, flags = Nothing, frames = [], loop = False, layers = [ testLayer "body", testLayer "head1", testLayer "pirate_hat" ] }
+                    in
+                    Actor.visibleLayers (Time.millisToPosix 0) actor animation
+                        |> List.map Tuple.first
+                        |> Expect.equal [ 0, 2 ]
+            ]
         , describe "Actor.actor_at(actor, room, position) -- actor-first, consistent with every other native above, matching real actorAt(actor, room, x, y)" <|
             [ test "queues an actor_at effect naming the actor's id, the room's id, and the position" <|
                 \_ ->
@@ -456,7 +655,7 @@ suite =
                         Ok ( _, state ) ->
                             -- define_actor above also queues its own create_actor effect --
                             -- filtered out here, this test is only about actor_at's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
                                 |> Expect.equal [ { name = "actor_at", args = [ VString "Taylor", VString "Diner", VNumber 10, VNumber 20 ] } ]
 
                         Err err ->
@@ -522,11 +721,16 @@ suite =
                         """
                 of
                     Ok ( _, state ) ->
-                        -- define_actor's own create_actor/set_hotspot effects land
+                        -- define_actor's own create_actor/hide_default_layers
+                        -- (11 set_layer_visible calls)/set_hotspot effects land
                         -- first, matching real push order -- still proves
                         -- accumulation isn't reversed.
                         List.map .name state.pendingEffects
-                            |> Expect.equal [ "create_actor", "set_hotspot", "say_line", "walk_to", "shut_up" ]
+                            |> Expect.equal
+                                ("create_actor"
+                                    :: List.repeat 11 "set_layer_visible"
+                                    ++ [ "set_hotspot", "say_line", "walk_to", "shut_up" ]
+                                )
 
                     Err err ->
                         Expect.fail ("expected success, got: " ++ Debug.toString err)

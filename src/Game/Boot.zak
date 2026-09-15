@@ -62,15 +62,7 @@
 let Delores = define_actor("Delores", {
     name = "Delores",
     talk_color = "#bd8cbfff",
-    default_costume = "DeloresAnimation",
-    init = function(self):
-        Actor.say_line(self, "Init ran!")
-        return nil
-    end,
-    verb_look_at = function(self):
-        Actor.say_line(self, "Hotspot works!")
-        return nil
-    end
+    default_costume = "DeloresAnimation"
 })
 
 # The second real actor, matching the real game's own `.dinky` source

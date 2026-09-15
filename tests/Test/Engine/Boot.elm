@@ -4,6 +4,7 @@ import AltMath.Vector2 as Vector2
 import Dict
 import Engine.Actor as Actor
 import Engine.Boot as Boot
+import Engine.Geometry as Geometry
 import Engine.Load as Load
 import Engine.Natives as Natives
 import Engine.Scene as Scene
@@ -141,6 +142,23 @@ suite =
                             , \_ -> Dict.get "Sheriff" newActors |> Maybe.andThen .zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just "Sheriff")
                             ]
                             ()
+
+                    Err err ->
+                        Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+        , test "a boot-defined actor gets a real, non-zero hotspot -- regression test for a real bug: applyBootChange originally had no ActorSetHotspot branch, silently dropping define_actor's own default set_hotspot effect at boot (only Main.elm's live applyChangesHelp handled it), so every boot-defined actor kept Actor.make's zero-size hotspot despite define_actor visibly 'setting' one" <|
+            \_ ->
+                let
+                    actors =
+                        Dict.fromList
+                            [ ( "$Hero", Actor.make "$Hero" "The hero" )
+                            , ( "Sheriff", Actor.make "Sheriff" "Sheriff" )
+                            ]
+                in
+                case freshWorld actors of
+                    Ok ( newActors, _, _ ) ->
+                        Dict.get "Sheriff" newActors
+                            |> Maybe.map .hotspot
+                            |> Expect.notEqual (Just Geometry.rectZero)
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)

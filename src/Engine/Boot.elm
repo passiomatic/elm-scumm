@@ -106,13 +106,30 @@ attachBehaviors sources env state actors rooms =
 
 {-| Drains whatever effects running every `sources` file queued (real
 actors are now *created* by running Zak, not seeded by `World.elm` --
-see `Engine.Natives.defineActor`'s own doc) and applies the two that make
+see `Engine.Natives.defineActor`'s own doc) and applies the ones that make
 sense at boot, directly against the `Dict ActorId Actor` this module
 already threads through -- there's no `PlayingModel` yet to route these
 through `Main.elm`'s `applyChangesHelp` the way a live, in-game effect
 would be. Reuses `Zak.Interpreter.drainEffects`/`Engine.Load.toWorldChange`
 verbatim, the exact same functions `Actor.callVerb`/`Main.elm`'s `tickZak`
 already use for that live-play path.
+
+**A real bug already happened here once, worth flagging so it doesn't
+happen again**: `define_actor`'s own Zak source unconditionally pushes a
+`set_hotspot` effect for every actor it defines (see `Engine.Natives`'s
+own doc), which drains to `ActorSetHotspot` here at boot the same way it
+does in `Main.elm`'s live path -- but this function's own `case` didn't
+originally have a branch for it, silently falling through to the `_ ->
+actors` wildcard, so every boot-defined actor (Delores, Coroner) kept a
+zero-size hotspot despite `define_actor` visibly "setting" one. Caught by
+live-clicking the running game, not by any test (every existing test
+here asserts on the `WorldChange` list itself, never on whether every
+`WorldChange` variant this module *could* receive has a real branch).
+**Any future `WorldChange` a Zak-side native can push before a
+`PlayingModel` exists needs a branch here too, not just in `Main.elm`'s
+`applyChangesHelp`** -- these are two separate consumers of the same
+`WorldChange` type, one for boot-time (this function), one for live play,
+and adding a case to one is not adding it to the other.
 
 Anything else a `.zak` file's own top-level code happened to push (it
 shouldn't, but nothing stops it) is silently ignored here -- the same
@@ -135,6 +152,9 @@ applyBootChange change actors =
 
         ActorPlaceAt actorId roomId pos ->
             Dict.update actorId (Maybe.map (\a -> { a | roomId = Just roomId, position = pos })) actors
+
+        ActorSetHotspot actorId rect ->
+            Dict.update actorId (Maybe.map (Actor.setHotspot rect)) actors
 
         _ ->
             actors

@@ -29,9 +29,9 @@ testSources =
     let Sheriff = define_actor("Sheriff", {
         verb_talkto = function(self):
             Thread.start(function():
-                Actor.say_line("Busy day, uh?", Hero)
+                Actor.say_line(Hero, "Busy day, uh?")
                 Thread.wait_for(1.4)
-                Actor.say_line("Get lost. We don't like strangers here.", self)
+                Actor.say_line(self, "Get lost. We don't like strangers here.")
             end)
             return nil
         end
@@ -40,7 +40,7 @@ testSources =
     , """
     let Diner = define_scene("Diner", {
         enter = function(self, from_door):
-            Actor.say_line("Something smells delicious.", Hero)
+            Actor.say_line(Hero, "Something smells delicious.")
             return nil
         end,
         exit = function(self):
@@ -48,7 +48,7 @@ testSources =
         end,
         hotDog1 = define_object("hotDog1", {
             verb_lookat = function(self):
-                Actor.say_line("It's a hot dog.", Hero)
+                Actor.say_line(Hero, "It's a hot dog.")
                 return nil
             end
         })

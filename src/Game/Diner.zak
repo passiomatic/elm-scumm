@@ -73,7 +73,7 @@
 
 let Diner = define_scene("Diner", {
     enter = function(self, from_door):
-        Actor.say_line("Something smells delicious.", Delores)
+        Actor.say_line(Delores, "Something smells delicious.")
         return nil
     end,
     exit = function(self):
@@ -87,35 +87,35 @@ let Diner = define_scene("Diner", {
 
     hotDog1 = define_object("hotDog1", {
         verb_look_at = function(self):
-            Actor.say_line("It's a Kobe beef hot dog.", Delores)
+            Actor.say_line(Delores, "It's a Kobe beef hot dog.")
             return nil
         end
     }),
 
     hotDog2 = define_object("hotDog2", {
         verb_look_at = function(self):
-            Actor.say_line("It's a Swiss pork hot dog.", Delores)
+            Actor.say_line(Delores, "It's a Swiss pork hot dog.")
             return nil
         end
     }),
 
     hotDog3 = define_object("hotDog3", {
         verb_look_at = function(self):
-            Actor.say_line("It's a herb and chicken hot dog.", Delores)
+            Actor.say_line(Delores, "It's a herb and chicken hot dog.")
             return nil
         end
     }),
 
     hotDog4 = define_object("hotDog4", {
         verb_look_at = function(self):
-            Actor.say_line("It's a French mustard and kale veggie dog.", Delores)
+            Actor.say_line(Delores, "It's a French mustard and kale veggie dog.")
             return nil
         end
     }),
 
     MainStreetDoor = define_object("MainStreetDoor", {
         verb_look_at = function(self):
-            Actor.say_line("It's the door to Main Street.", Delores)
+            Actor.say_line(Delores, "It's the door to Main Street.")
             return nil
         end
     }),
@@ -125,19 +125,19 @@ let Diner = define_scene("Diner", {
         default_verb = "verb_use",
         verb_look_at = function(self):
             if self.state == "on":
-                Actor.say_line("It's tuned to KSCUM. As it should be!", Delores)
+                Actor.say_line(Delores, "It's tuned to KSCUM. As it should be!")
             else:
-                Actor.say_line("Needs more KSCUM!", Delores)
+                Actor.say_line(Delores, "Needs more KSCUM!")
             end
             return nil
         end,
         verb_use = function(self):
             if self.state == "on":
                 self.state = "off"
-                Actor.say_line("You turn the radio off.", Delores)
+                Actor.say_line(Delores, "You turn the radio off.")
             else:
                 self.state = "on"
-                Actor.say_line("You turn the radio on.", Delores)
+                Actor.say_line(Delores, "You turn the radio on.")
             end
             return nil
         end
@@ -146,9 +146,9 @@ let Diner = define_scene("Diner", {
     menu = define_object("menu", {
         verb_look_at = function(self):
             Thread.start(function():
-                Actor.say_line("Fancy stuff! All kinds of gourmet hot dogs.", Delores)
+                Actor.say_line(Delores, "Fancy stuff! All kinds of gourmet hot dogs.")
                 Thread.wait_for(1.6)
-                Actor.say_line("Quality sure has gone up since Dave and Sandy won all those awards.", Delores)
+                Actor.say_line(Delores, "Quality sure has gone up since Dave and Sandy won all those awards.")
             end)
             return nil
         end
@@ -157,9 +157,9 @@ let Diner = define_scene("Diner", {
     fireballsObject = define_object("fireballsObject", {
         verb_look_at = function(self):
             Thread.start(function():
-                Actor.say_line("That's a lot of fire!", Delores)
+                Actor.say_line(Delores, "That's a lot of fire!")
                 Thread.wait_for(1.2)
-                Actor.say_line("Looks dangerous! Anything for a story.", Delores)
+                Actor.say_line(Delores, "Looks dangerous! Anything for a story.")
             end)
             return nil
         end

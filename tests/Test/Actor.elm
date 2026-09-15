@@ -57,7 +57,7 @@ runScriptSuite =
                             """
                             return define_actor("Taylor", {
                                 verb_talk_to = function(self):
-                                    Actor.say_line("Hello!", self)
+                                    Actor.say_line(self, "Hello!")
                                     return nil
                                 end
                             })

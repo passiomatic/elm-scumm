@@ -124,17 +124,14 @@ toWorldChange effect =
         ( "say_line", [ VString id, VString text ] ) ->
             Just (ActorSay id text False)
 
-        ( "walk_to", [ VNumber x, VNumber y, VString id ] ) ->
+        ( "walk_to", [ VString id, VNumber x, VNumber y ] ) ->
             Just (ActorWalkTo id (Vector2.vec2 x y) False)
 
         ( "shut_up", [] ) ->
             Just SilenceAllActors
 
-        ( "play_animation", [ VString id, VString name ] ) ->
-            Just (ActorPlayAnimation id name False)
-
-        ( "loop_animation", [ VString id, VString name ] ) ->
-            Just (ActorPlayAnimation id name True)
+        ( "play_animation", [ VString id, VString name, VBool loop ] ) ->
+            Just (ActorPlayAnimation id name loop)
 
         ( "create_actor", [ VString name, table ] ) ->
             Just (CreateActor name table)

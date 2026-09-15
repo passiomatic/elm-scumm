@@ -70,7 +70,7 @@
 
 let MainStreet = define_scene("MainStreet", {
     enter = function(self, from_door):
-        Actor.say_line("The diner's not far from here.", Delores)
+        Actor.say_line(Delores, "The diner's not far from here.")
         return nil
     end,
     exit = function(self):

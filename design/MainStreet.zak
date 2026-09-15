@@ -96,15 +96,15 @@ let MainStreet = define_scene("MainStreet", {
             # placeholder blocking waits -- see header note on wait_while_*
             wait_while(Global.taking_photo)
             actor_turn_to(willie, Direction.front)
-            Actor.walk_to(self.willie_talk_spot, selected_actor)
+            Actor.walk_to(selected_actor, self.willie_talk_spot)
             wait_while_walking(delores)
             start_yack(selected_actor, willie, "Willie")
             wait_while_yacking()
-            Actor.walk_to(self.willie_spot2, willie)
+            Actor.walk_to(willie, self.willie_spot2)
             Thread.wait_for(1.0)
             actor_turn_to(delores, Direction.right)
             wait_while_talking(willie)
-            Actor.say_line("Night Willie!", delores)
+            Actor.say_line(delores, "Night Willie!")
             wait_while_walking(willie)
             actor_at(willie, Void, { x = 0, y = 0 })
         end)
@@ -188,7 +188,7 @@ let MainStreet = define_scene("MainStreet", {
         no_photo = true,
 
         verb_walkto = function(self):
-            Actor.say_line("The street looks blocked off.", delores)
+            Actor.say_line(delores, "The street looks blocked off.")
         end
     }),
 
@@ -228,10 +228,10 @@ let MainStreet = define_scene("MainStreet", {
 
         verb_lookatfar = function(self):
             if self.is_water_source:
-                Actor.say_line("It's a very leaky fire hydrant.", delores)
+                Actor.say_line(delores, "It's a very leaky fire hydrant.")
             else:
-                Actor.say_line("No more leaks!", delores)
-                Actor.say_line("I could get a summer job with the Pigeon Sisters!", delores)  # NOTE: was ONCE(...) -- "say this bonus line only the first time" isn't designed on Actor.say_line at all; ported as always-said
+                Actor.say_line(delores, "No more leaks!")
+                Actor.say_line(delores, "I could get a summer job with the Pigeon Sisters!")  # NOTE: was ONCE(...) -- "say this bonus line only the first time" isn't designed on Actor.say_line at all; ported as always-said
             end
         end,
 
@@ -291,7 +291,7 @@ let MainStreet = define_scene("MainStreet", {
             if count < 4:
                 Actor.say_line(random_from(["Yikes! That really stinks.", "Gads! That smells!", "That sure is some stink!"]), delores)
             else:
-                Actor.say_line("Why do I keep smelling that!", delores)
+                Actor.say_line(delores, "Why do I keep smelling that!")
             end
         end,
 
@@ -308,7 +308,7 @@ let MainStreet = define_scene("MainStreet", {
                     Inventory.glass.filled_with(Inventory.glass, "water")
                     refresh_inventory()
                     play_animation(delores, "stand")
-                    Actor.say_line("That should do it.", delores)
+                    Actor.say_line(delores, "That should do it.")
                 end)
             end
         end
@@ -317,7 +317,7 @@ let MainStreet = define_scene("MainStreet", {
     fire_hydrant_trigger = {
         trigger_enter = function(self, actor):
             if MainStreet.fire_hydrant.smell_count == 0:
-                Actor.say_line("Wow! Something smells really bad.", delores)
+                Actor.say_line(delores, "Wow! Something smells really bad.")
                 MainStreet.fire_hydrant.smell_count = 1
             end
         end
@@ -353,7 +353,7 @@ let MainStreet = define_scene("MainStreet", {
         default_verb = "verb_walkto",
 
         verb_lookat = function(self):
-            Actor.say_line("Looks pretty dark down there.", delores)
+            Actor.say_line(delores, "Looks pretty dark down there.")
         end,
         verb_walkto = function(self):
             exit_room_from_door(self, Alleyway.main_street_door)
@@ -370,8 +370,8 @@ let MainStreet = define_scene("MainStreet", {
         to_door = function(): return Diner.main_street_door end,
 
         verb_lookat = function(self):
-            Actor.say_line("The Diner is open for business.", delores)
-            Actor.say_line("They have amazing food, and a perfect health record!", delores)  # NOTE: ONCE(...) again, same as fire_hydrant's own verb_lookatfar
+            Actor.say_line(delores, "The Diner is open for business.")
+            Actor.say_line(delores, "They have amazing food, and a perfect health record!")  # NOTE: ONCE(...) again, same as fire_hydrant's own verb_lookatfar
         end
     }),
 
@@ -399,7 +399,7 @@ let MainStreet = define_scene("MainStreet", {
             if not Bank.open:
                 return MainStreet.bank_door_sign.verb_lookat(MainStreet.bank_door_sign)
             end
-            Actor.say_line("That is an impressive door.", delores)
+            Actor.say_line(delores, "That is an impressive door.")
         end
     }),
 
@@ -434,7 +434,7 @@ let MainStreet = define_scene("MainStreet", {
 
         verb_read = function(self):
             self.seen = true
-            Actor.say_line("Sign says: “Help Wanted: Bank Teller. Closed until we find one.”", delores)
+            Actor.say_line(delores, "Sign says: “Help Wanted: Bank Teller. Closed until we find one.”")
         end
     }),
 
@@ -445,7 +445,7 @@ let MainStreet = define_scene("MainStreet", {
         photo_name = "the Thimbleweed Park sign",
 
         verb_lookat = function(self):
-            Actor.say_line("Thimbleweed Park was a great place to grow up.", delores)
+            Actor.say_line(delores, "Thimbleweed Park was a great place to grow up.")
         end
     }),
 
@@ -455,7 +455,7 @@ let MainStreet = define_scene("MainStreet", {
         no_photo = true,
 
         verb_walkto = function(self):
-            Actor.say_line("The highway into town is closed.", delores)
+            Actor.say_line(delores, "The highway into town is closed.")
         end
     }),
 
@@ -466,9 +466,9 @@ let MainStreet = define_scene("MainStreet", {
         for_story = "tiny_clock",
 
         verb_read = function(self):
-            Actor.say_line("It says “Willie's Watch & Violin Repairs...", delores)
-            Actor.say_line("“Repairing watches and violins since 1957.”", delores)
-            Actor.say_line("I think the little clock is fake.", delores)  # NOTE: ONCE(...) again
+            Actor.say_line(delores, "It says “Willie's Watch & Violin Repairs...")
+            Actor.say_line(delores, "“Repairing watches and violins since 1957.”")
+            Actor.say_line(delores, "I think the little clock is fake.")  # NOTE: ONCE(...) again
         end
     }),
 
@@ -479,7 +479,7 @@ let MainStreet = define_scene("MainStreet", {
         article = "a",
 
         verb_lookat = function(self):
-            Actor.say_line("Looks like Willie's Watch & Violin Repairs is closed for the night.", delores)
+            Actor.say_line(delores, "Looks like Willie's Watch & Violin Repairs is closed for the night.")
         end
     }),
 
@@ -519,7 +519,7 @@ let MainStreet = define_scene("MainStreet", {
         bad_story = [ "mansion", "There aren't any photos of demolished homes in there." ],
 
         verb_lookat = function(self):
-            Actor.say_line("Who would want to move here.", delores)
+            Actor.say_line(delores, "Who would want to move here.")
         end
     }),
 
@@ -529,7 +529,7 @@ let MainStreet = define_scene("MainStreet", {
         photo_name = "the flower shop",
 
         verb_lookat = function(self):
-            Actor.say_line("One of the many casualties of the economy.", delores)
+            Actor.say_line(delores, "One of the many casualties of the economy.")
         end
     }),
 
@@ -540,8 +540,8 @@ let MainStreet = define_scene("MainStreet", {
         for_story = "pillow_bears",
 
         verb_lookat = function(self):
-            Actor.say_line("I can't wait for the new PillowBear™ store to open.", delores)
-            Actor.say_line("I'm so proud of Dad.", delores)  # NOTE: ONCE(...)
+            Actor.say_line(delores, "I can't wait for the new PillowBear™ store to open.")
+            Actor.say_line(delores, "I'm so proud of Dad.")  # NOTE: ONCE(...)
         end
     }),
 
@@ -552,8 +552,8 @@ let MainStreet = define_scene("MainStreet", {
         for_story = "pillow_bears",
 
         verb_lookat = function(self):
-            Actor.say_line("These PillowBears™ are so cute!", delores)
-            Actor.say_line("They were all Dad's idea.", delores)  # NOTE: ONCE(...)
+            Actor.say_line(delores, "These PillowBears™ are so cute!")
+            Actor.say_line(delores, "They were all Dad's idea.")  # NOTE: ONCE(...)
         end
     }),
 
@@ -588,7 +588,7 @@ let MainStreet = define_scene("MainStreet", {
         photo_reach = Reach.low,
 
         verb_lookat = function(self):
-            Actor.say_line("It's a traffic cone. I'm going to leave it alone.", delores)
+            Actor.say_line(delores, "It's a traffic cone. I'm going to leave it alone.")
         end
     }),
 

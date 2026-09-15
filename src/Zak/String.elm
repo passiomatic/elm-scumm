@@ -230,8 +230,12 @@ exactly these three directives, no flags/width/precision, nothing beyond).
 
 `args` is never optional — always exactly two arguments, even when
 `format` has no placeholders at all (`String.format("100%%", [])`, not
-`String.format("100%%")`) — same strictness every other native in the
-language already has; Zak has no optional-argument mechanism anywhere.
+`String.format("100%%")`) — this native's own arity is exact, matching
+every other `NativeFunction` in the language (Zak's real default-argument
+mechanism, `function(a, b=1): ... end`, only applies to `function(...)`
+closures, not natives — see `Engine.Actor.playAnimation`'s own doc for a
+native that opts into the same *calling convention* anyway, via Elm-side
+arity handling rather than Zak-level defaults).
 
 Its own length must equal the number of `%s`/`%d`/`%f` placeholders in
 `format` **exactly** — checked once, up front, against `countPlaceholders`

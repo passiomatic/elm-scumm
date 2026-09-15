@@ -163,8 +163,9 @@ setZakBehavior value actor =
     { actor | zakBehavior = Just value }
 
 
-{-| Starts (or replaces) a `play_animation`/`loop_animation` override --
-`startTime` is stamped from the current frame's own clock by the caller
+{-| Starts (or replaces) a `play_animation` override (`loop` chosen by its
+own third argument) -- `startTime` is stamped from the current frame's
+own clock by the caller
 (`Main.elm`'s `applyChangesHelp`, the only real call site), so
 `layerFrame`'s own elapsed-time-since-start math lines up with when this
 specific playback actually began, not some arbitrary point in an eternal
@@ -719,10 +720,9 @@ poseSuffix direction =
 {-| Any costumed actor's *default* animation name -- a real function of
 its own live `Actor` state (`.direction`/`isWalking`), not a hardcoded
 constant, and not specific to any one actor. Only the default: an actor
-with a `playingAnimation` override active (`Actor.play_animation`/
-`loop_animation`) should resolve through `resolveAnimationName` instead,
-using this only as what a real walk (`walkTo`, which clears any override)
-falls back to.
+with a `playingAnimation` override active (`Actor.play_animation`) should
+resolve through `resolveAnimationName` instead, using this only as what a
+real walk (`walkTo`, which clears any override) falls back to.
 -}
 animationName : Actor -> String
 animationName actor =
@@ -740,7 +740,7 @@ animationName actor =
     prefix ++ "_" ++ suffix
 
 
-{-| Resolves a `play_animation`/`loop_animation`-requested name against a
+{-| Resolves a `play_animation`-requested name against a
 costume's own real animation list, exactly matching the real reference
 engine's own two-step rule (`engines/twp/object.cpp`'s `Object::play`/
 `suffix()`, checked directly against the real ScummVM source): try `name`
@@ -889,7 +889,7 @@ timing/looping rules instead of a second copy of them.
 eternally-looping-from-the-wall-clock behavior (a plain
 `Time.posixToMillis time // frameDuration` modulo) -- correct for
 ambient animation that never "finishes." `Just { startTime, loop }` (a
-`play_animation`/`loop_animation` override, `PlayingAnimation`) instead
+`play_animation` override, `PlayingAnimation`) instead
 measures elapsed time *since that specific playback started*, and only
 wraps back to frame 0 (`modBy`) when `loop` -- otherwise it clamps to the
 last frame once played through once, i.e. freezes there, per this
@@ -1042,10 +1042,10 @@ rigEntities projectionMatrix camera time costumeAssets actor =
         ( _, flip ) =
             poseSuffix actor.direction
 
-        -- A `play_animation`/`loop_animation` override takes priority
-        -- over the direction/`isWalking`-derived default, resolved
-        -- against this actor's own real costume data (exact name first,
-        -- else direction-suffixed -- `resolveAnimationName`).
+        -- A `play_animation` override takes priority over the
+        -- direction/`isWalking`-derived default, resolved against this
+        -- actor's own real costume data (exact name first, else
+        -- direction-suffixed -- `resolveAnimationName`).
         animationName_ =
             case actor.playingAnimation of
                 Just playing ->
@@ -1086,9 +1086,9 @@ rigEntities projectionMatrix camera time costumeAssets actor =
 
 {-| A single flat frame -- an object's own animation, no rig layers, no
 direction/walking-derived default (a static object has neither): whatever
-`actor.playingAnimation` names (`Actor.play_animation`/`loop_animation`,
-already fully generic over any actor, object included), else
-`defaultFlatAnimationName`'s own fallback.
+`actor.playingAnimation` names (`Actor.play_animation`, already fully
+generic over any actor, object included), else `defaultFlatAnimationName`'s
+own fallback.
 -}
 flatEntity : Mat4 -> Vec2 -> Posix -> CostumeAssets -> Actor -> List ( Int, Entity )
 flatEntity projectionMatrix camera time costumeAssets actor =
@@ -1385,7 +1385,6 @@ natives =
                 , ( "shut_up", NativeFunction shutUp )
                 , ( "walk_to", NativeFunction walkToNative )
                 , ( "play_animation", NativeFunction playAnimation )
-                , ( "loop_animation", NativeFunction loopAnimation )
                 , ( "actor_at", NativeFunction actorAtNative )
                 , ( "set_costume", NativeFunction setCostumeNative )
                 ]
@@ -1403,17 +1402,22 @@ pushEffect name args state =
     { state | pendingEffects = state.pendingEffects ++ [ { name = name, args = args } ] }
 
 
-{-| `Actor.say_line(text, actor)` — queues a `"say_line"` effect naming
+{-| `Actor.say_line(actor, text)` — queues a `"say_line"` effect naming
 `actor`'s id and `text`. `actor` must already be a table with an `id`
 field (i.e. one `define_actor` produced) — `Engine.Load.actorId` is what
 actually checks this; nothing here inspects the table's shape beyond
-that one field. Operand first, `actor` last — matches `String.replace`'s
-own argument-order precedent (`design/Zak Built-in Functions.md`).
+that one field. Actor first, matching `Array`/`Table`'s own "structure
+first" convention (`Array.get(array, index)`, `Table.set(table, key,
+value)`) — this used to cite `String.replace`'s own argument order as
+its precedent instead, back when that was `(pattern, replacement, str)`;
+`String.replace` itself has since moved to `(string, needle,
+replacement)`, so this follows the same, now-consistent reasoning rather
+than the string it originally borrowed.
 -}
 sayLine : State -> List Value -> Result RuntimeError ( Value, State )
 sayLine state args =
     case args of
-        [ VString text, actorValue ] ->
+        [ actorValue, VString text ] ->
             case Load.actorId state actorValue of
                 Just actorId ->
                     Ok ( VNil, pushEffect "say_line" [ VString actorId, VString text ] state )
@@ -1421,7 +1425,7 @@ sayLine state args =
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
 
-        [ other, _ ] ->
+        [ _, other ] ->
             Err (TypeError { expected = "String", got = other })
 
         _ ->
@@ -1430,8 +1434,11 @@ sayLine state args =
 
 {-| `Actor.shut_up()` — queues a `"shut_up"` effect with no arguments;
 stops every actor talking, matching the reference engine's own no-arg
-`sayLine()` overload (Zak has no optional arguments, so this got its own
-function rather than trying to overload `say_line`'s arity).
+`sayLine()` overload. Not a case of a missing default argument (Zak does
+have real default-argument support now, `function(a, b=1): ... end`) —
+there's simply no "current actor" concept for a defaulted argument to
+resolve to (see `sayLine(text)`'s own gap, below), so this stays its own
+function regardless.
 -}
 shutUp : State -> List Value -> Result RuntimeError ( Value, State )
 shutUp state args =
@@ -1443,7 +1450,7 @@ shutUp state args =
             Err (WrongArgCount { expected = 0, got = List.length args })
 
 
-{-| `Actor.walk_to(target, actor)` — queues a `"walk_to"` effect naming
+{-| `Actor.walk_to(actor, target)` — queues a `"walk_to"` effect naming
 `actor`'s id and the `x`/`y` read off `target`. `target` is a position
 table (`{ x = ..., y = ... }`) only for now — `target` as an object or
 another actor is designed but not implemented yet (see
@@ -1460,59 +1467,88 @@ referenced only once, right below.
 walkToNative : State -> List Value -> Result RuntimeError ( Value, State )
 walkToNative state args =
     case args of
-        [ targetValue, actorValue ] ->
-            case ( Load.readField state targetValue "x", Load.readField state targetValue "y", Load.actorId state actorValue ) of
-                ( Just (VNumber x), Just (VNumber y), Just actorId ) ->
-                    Ok ( VNil, pushEffect "walk_to" [ VNumber x, VNumber y, VString actorId ] state )
+        [ actorValue, targetValue ] ->
+            case ( Load.actorId state actorValue, Load.readField state targetValue "x", Load.readField state targetValue "y" ) of
+                ( Just actorId, Just (VNumber x), Just (VNumber y) ) ->
+                    Ok ( VNil, pushEffect "walk_to" [ VString actorId, VNumber x, VNumber y ] state )
 
                 _ ->
-                    Err (TypeError { expected = "a { x, y } table and an actor table", got = targetValue })
+                    Err (TypeError { expected = "an actor table and a { x, y } table", got = targetValue })
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| `Actor.play_animation(animation, actor)` — queues a `"play_animation"`
-effect naming `actor`'s id and the raw `animation` name as given. Not
-resolved here -- `animation` is only matched against the actor's own real
-costume data (exact name first, else direction-suffixed, see
-`resolveAnimationName`) once it's actually applied, at render time
-(`Main.elm`'s `costumeEntity`), since that's the only place the costume's
-own animation list is in scope. Same shape as `sayLine`: operand first,
-`actor` last.
+{-| `Actor.play_animation(actor, animation, loop=false)` — queues a
+`"play_animation"` effect naming `actor`'s id, the raw `animation` name
+as given, and whether it loops. Not resolved here -- `animation` is only
+matched against the actor's own real costume data (exact name first,
+else direction-suffixed, see `resolveAnimationName`) once it's actually
+applied, at render time (`Actor.toEntity`), since that's the only place
+the costume's own animation list is in scope.
+
+**Unifies what used to be two separate functions**, `play_animation`/
+`loop_animation` — `loop` used to have no way to default, since Zak had
+no default-argument mechanism at all when this was first split; now
+that it does (`function(a, b=1): ... end`, `Zak.Interpreter.
+evalDefaultArgs`), one function with an omittable trailing argument is
+the natural shape, matching the real reference signature directly
+(`playAnimation(actor,animation[,loop])`, `design/Actor Functions.md`).
+That said, `loop=false` here isn't literally Zak's own default-argument
+syntax — that mechanism only applies to `function(...)` closures
+(`VFunction`), evaluated via `evalDefaultArgs` against the closure's own
+captured scope. A `NativeFunction` like this one gets no such help from
+the interpreter (`Zak.Interpreter.resolveNative`'s `NativeFunction fn ->
+( VNative fn, state )` does no arity handling at all before calling
+`fn`) — so the *same calling convention* (omit the trailing argument, get
+a sensible default) is implemented here by simply accepting both a
+2- and 3-element argument list directly, in Elm.
 -}
 playAnimation : State -> List Value -> Result RuntimeError ( Value, State )
 playAnimation state args =
     case args of
-        [ VString name, actorValue ] ->
-            case Load.actorId state actorValue of
-                Just actorId ->
-                    Ok ( VNil, pushEffect "play_animation" [ VString actorId, VString name ] state )
+        [ actorValue, VString name ] ->
+            playAnimationEffect state actorValue name False
 
-                Nothing ->
-                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
+        [ actorValue, VString name, VBool loop ] ->
+            playAnimationEffect state actorValue name loop
 
-        [ other, _ ] ->
+        [ _, VString _, other ] ->
+            Err (TypeError { expected = "Bool", got = other })
+
+        [ _, other ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        [ _, other, _ ] ->
             Err (TypeError { expected = "String", got = other })
 
         _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
+            Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-{-| `Actor.set_costume(costume, actor)` — queues a `"set_costume"` effect
+playAnimationEffect : State -> Value -> String -> Bool -> Result RuntimeError ( Value, State )
+playAnimationEffect state actorValue name loop =
+    case Load.actorId state actorValue of
+        Just actorId ->
+            Ok ( VNil, pushEffect "play_animation" [ VString actorId, VString name, VBool loop ] state )
+
+        Nothing ->
+            Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
+
+
+{-| `Actor.set_costume(actor, costume)` — queues a `"set_costume"` effect
 naming `actor`'s id and the new costume name, mirroring `playAnimation`'s
-own shape (operand first, actor last — a live, verb-execution-time call,
-matching real `actorCostume`'s own 3 call sites: swap to a special
-costume for a scripted sequence, swap back afterward, both via this same
-native). `Main.elm`'s `applyChangesHelp` (`ActorSetCostume`) is what
-actually sets `actor.currentCostume`, the same "queue an effect, never
-touch the game directly" shape every other native in this section
-follows.
+own shape (actor first — a live, verb-execution-time call, matching real
+`actorCostume`'s own 3 call sites: swap to a special costume for a
+scripted sequence, swap back afterward, both via this same native).
+`Main.elm`'s `applyChangesHelp` (`ActorSetCostume`) is what actually sets
+`actor.currentCostume`, the same "queue an effect, never touch the game
+directly" shape every other native in this section follows.
 -}
 setCostumeNative : State -> List Value -> Result RuntimeError ( Value, State )
 setCostumeNative state args =
     case args of
-        [ VString name, actorValue ] ->
+        [ actorValue, VString name ] ->
             case Load.actorId state actorValue of
                 Just actorId ->
                     Ok ( VNil, pushEffect "set_costume" [ VString actorId, VString name ] state )
@@ -1520,32 +1556,7 @@ setCostumeNative state args =
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
 
-        [ other, _ ] ->
-            Err (TypeError { expected = "String", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
-
-
-{-| `Actor.loop_animation(animation, actor)` — identical to `playAnimation`
-except for the effect name, translated to `loop = True` by
-`Engine.Load.toWorldChange`. Zak has no optional arguments (see
-`design/Actor Functions.md`'s own note on the real `playAnimation(actor,
-animation[,loop])` signature this splits in two), so looping gets its own
-function rather than a trailing boolean.
--}
-loopAnimation : State -> List Value -> Result RuntimeError ( Value, State )
-loopAnimation state args =
-    case args of
-        [ VString name, actorValue ] ->
-            case Load.actorId state actorValue of
-                Just actorId ->
-                    Ok ( VNil, pushEffect "loop_animation" [ VString actorId, VString name ] state )
-
-                Nothing ->
-                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
-
-        [ other, _ ] ->
+        [ _, other ] ->
             Err (TypeError { expected = "String", got = other })
 
         _ ->
@@ -1554,12 +1565,12 @@ loopAnimation state args =
 
 {-| `Actor.actor_at(actor, room, position)` — queues an `"actor_at"`
 effect placing `actor` into `room` at `position` (a `{ x = ..., y = ... }`
-table, same shape `walk_to`'s own target already uses). Actor-first
-argument order, unlike `say_line`/`walk_to`'s "operand first, actor last"
-convention -- this mirrors real `actorAt(actor, room, x, y)` directly
-(DeloresDev/TWP both put the actor first here), and is a
-definition-time-adjacent native like `define_actor`/`create_actor`, not a
-verb-execution one.
+table, same shape `walk_to`'s own target already uses). Actor-first,
+consistent with every other native in this section (`say_line`/
+`walk_to`/`play_animation`/`set_costume`) -- this mirrors real
+`actorAt(actor, room, x, y)` directly (DeloresDev/TWP both put the actor
+first here too), and is a definition-time-adjacent native like
+`define_actor`/`create_actor`, not a verb-execution one.
 
 Deliberately just this one real shape -- not the full, polymorphic
 `actorAt` both reference engines have (spot lookups, a 2-arg

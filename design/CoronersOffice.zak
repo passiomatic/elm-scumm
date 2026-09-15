@@ -22,7 +22,7 @@
 #      break_time/break_while_talking spelling -- Bank.zak was ported
 #      before Thread's naming was decided and hasn't been updated to match;
 #      this file uses the current, real API instead of repeating the stale one
-#    - Actor.say_line(text, actor)/Actor.walk_to(target, actor) used per
+#    - Actor.say_line(actor, text)/Actor.walk_to(actor, target) used per
 #      design/Engine Implementation.md's own already-decided signatures,
 #      not Bank.zak's own older, unnamespaced say_line(text) guess
 #    - object_state(object, state)/room_light_enable/play_sound_at/
@@ -86,20 +86,20 @@ let CoronersOffice = define_scene("CoronersOffice", {
     look_at_trons = function(self, tron):
         self.looked_at_trons = self.looked_at_trons + 1  # NOTE: no ++/-- operator in Zak -- see the report
         if self.looked_at_trons == 1:
-            Actor.say_line("These things were creepy. I'm glad they were deactivated.", delores)
+            Actor.say_line(delores, "These things were creepy. I'm glad they were deactivated.")
         else if self.looked_at_trons == 2:
-            Actor.say_line("They should serve as a warning about the dangers of AI.", delores)
+            Actor.say_line(delores, "They should serve as a warning about the dangers of AI.")
         else if self.looked_at_trons == 3:
-            Actor.say_line("Scary to think about Uncle Chuck getting digitized and sucked into his AI creation.", delores)
+            Actor.say_line(delores, "Scary to think about Uncle Chuck getting digitized and sucked into his AI creation.")
         else if self.looked_at_trons == 4:
-            Actor.say_line("I'm glad me and those two federal agents were able to get him out.", delores)
+            Actor.say_line(delores, "I'm glad me and those two federal agents were able to get him out.")
         else if self.looked_at_trons == 5:
-            Actor.say_line("Of course, he will probably spend the rest of his life in that sanitarium.", delores)
+            Actor.say_line(delores, "Of course, he will probably spend the rest of his life in that sanitarium.")
         else if self.looked_at_trons == 6:
-            Actor.say_line("I shudder to think what would have happened if we hadn't gotten to him in time.", delores)
+            Actor.say_line(delores, "I shudder to think what would have happened if we hadn't gotten to him in time.")
             heard_about("ai")
         else:
-            Actor.say_line("The Tron 3000™ machines creep me out more than being in the morgue.", delores)
+            Actor.say_line(delores, "The Tron 3000™ machines creep me out more than being in the morgue.")
         end
     end,
 
@@ -118,13 +118,13 @@ let CoronersOffice = define_scene("CoronersOffice", {
         drawer.drawer_verbs = true
         if not Table.member?(drawer, "verb_lookat"):  # NOTE: was `"verb_lookat" !in drawer` -- Zak has no `in`/`!in` operator, Table.member? already covers the capability (see design/Zak Language Implementation.md's own "it would be good to have an in operator" note)
             drawer.verb_lookat = function(self):
-                Actor.say_line("Just a drawer.", delores)
+                Actor.say_line(delores, "Just a drawer.")
             end
             drawer.verb_lookin = function(self):
                 if self.state == "open":
                     if Table.member?(self, "boris_drawer") and self.boris_drawer:  # NOTE: was `this?.boris_drawer` -- Zak has no null-safe `?.`; Table.member? is the mitigation design/Zak Language Implementation.md already settled on
-                        Actor.say_line("Just the odd coroner report about the murder of Boris.", delores)
-                        Actor.say_line("Which couldn't have happened.", delores)
+                        Actor.say_line(delores, "Just the odd coroner report about the murder of Boris.")
+                        Actor.say_line(delores, "Which couldn't have happened.")
                     else:
                         # NOTE (new finding, see report): `++lookin_drawers` here is bare in
                         # the original -- unlike every *other* reference in this same function
@@ -142,8 +142,8 @@ let CoronersOffice = define_scene("CoronersOffice", {
                         if CoronersOffice.lookin_drawers == 3:
                             self.boris_drawer = true
                             heard_about("boris")
-                            Actor.say_line("Weird? There is an autopsy report for a murder last year of someone named Boris?", delores)
-                            Actor.say_line("There hasn't been a murder in Thimbleweed Park for twenty years.", delores)
+                            Actor.say_line(delores, "Weird? There is an autopsy report for a murder last year of someone named Boris?")
+                            Actor.say_line(delores, "There hasn't been a murder in Thimbleweed Park for twenty years.")
                         else:
                             Actor.say_line(random_from(["Just some old coroner files.", "Lots of old files.", "Bunch of badly organized files."]), delores)
                         end
@@ -206,7 +206,7 @@ let CoronersOffice = define_scene("CoronersOffice", {
         verb_use_desc = "Leave the Coroner's Office",
         to_door = function(): return CityHall.coroner_door end,  # NOTE: was `@CityHall.coronerDoor` -- Dinky's implicit lazy-thunk sugar, same already-known gap as Bank.zak's own front_door.to_door
         entered_using = function(self):
-            Actor.walk_to(door_walk_to_spot, selected_actor)
+            Actor.walk_to(selected_actor, door_walk_to_spot)
         end
     }),
 
@@ -252,7 +252,7 @@ let CoronersOffice = define_scene("CoronersOffice", {
         article = "a",
 
         verb_lookat = function(self):
-            Actor.say_line("It's a skeleton!", delores)
+            Actor.say_line(delores, "It's a skeleton!")
         end
     }),
 
@@ -262,7 +262,7 @@ let CoronersOffice = define_scene("CoronersOffice", {
         article = "a",
 
         verb_lookat = function(self):
-            Actor.say_line("Chewy Caramel Center.", delores)
+            Actor.say_line(delores, "Chewy Caramel Center.")
         end
     }),
 
@@ -272,7 +272,7 @@ let CoronersOffice = define_scene("CoronersOffice", {
         article = "a",
 
         verb_lookat = function(self):
-            Actor.say_line("Odd? I didn't know you could mail order for coroner degrees.", delores)
+            Actor.say_line(delores, "Odd? I didn't know you could mail order for coroner degrees.")
         end
     }),
 

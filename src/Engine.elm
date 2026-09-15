@@ -104,11 +104,11 @@ type alias Actor =
 
 
 {-| An actor's own current, explicitly-requested animation override --
-set by `Actor.play_animation`/`Actor.loop_animation` (`Engine.Actor.
-setPlayingAnimation`), overriding the direction/`isWalking`-derived
-default (`Engine.Actor.animationName`) until something else changes it: a
-new `play_animation`/`loop_animation` call, or the actor starting to walk
-(`Engine.Actor.walkTo` clears it). Not a `Motor` -- a played animation
+set by `Actor.play_animation` (`Engine.Actor.setPlayingAnimation`),
+overriding the direction/`isWalking`-derived default (`Engine.Actor.
+animationName`) until something else changes it: a new `play_animation`
+call, or the actor starting to walk (`Engine.Actor.walkTo` clears it).
+Not a `Motor` -- a played animation
 blocks nothing and needs no per-tick `dt` advancement the way `Walking`/
 `Talking` do (see `Motor`'s own doc); freeze-vs-loop is computed
 statelessly from `startTime` at render time instead (`Engine.Actor.

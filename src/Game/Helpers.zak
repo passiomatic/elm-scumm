@@ -74,6 +74,10 @@ let error = function(message):
     Debug.assert(false, message)
 end
 
+let point = function(x, y):
+    return { x=x, y=y }
+end
+
 # TODO port into Zak code
 # function _defineActor(name, actor) {
 # 	if (!is_string(name)) {

@@ -146,19 +146,19 @@ suite =
                         |> Expect.equal (Just (ActorSay "Taylor" "Hi" False))
             , test "walk_to" <|
                 \_ ->
-                    Load.toWorldChange { name = "walk_to", args = [ VNumber 10, VNumber 20, VString "Taylor" ] }
+                    Load.toWorldChange { name = "walk_to", args = [ VString "Taylor", VNumber 10, VNumber 20 ] }
                         |> Expect.equal (Just (ActorWalkTo "Taylor" (Vector2.vec2 10 20) False))
             , test "shut_up" <|
                 \_ ->
                     Load.toWorldChange { name = "shut_up", args = [] }
                         |> Expect.equal (Just SilenceAllActors)
-            , test "play_animation" <|
+            , test "play_animation, loop = False" <|
                 \_ ->
-                    Load.toWorldChange { name = "play_animation", args = [ VString "Taylor", VString "kick_back" ] }
+                    Load.toWorldChange { name = "play_animation", args = [ VString "Taylor", VString "kick_back", VBool False ] }
                         |> Expect.equal (Just (ActorPlayAnimation "Taylor" "kick_back" False))
-            , test "loop_animation -- same as play_animation, just loop = True" <|
+            , test "play_animation, loop = True" <|
                 \_ ->
-                    Load.toWorldChange { name = "loop_animation", args = [ VString "Taylor", VString "flip_coin_front" ] }
+                    Load.toWorldChange { name = "play_animation", args = [ VString "Taylor", VString "flip_coin_front", VBool True ] }
                         |> Expect.equal (Just (ActorPlayAnimation "Taylor" "flip_coin_front" True))
             , test "create_actor" <|
                 \_ ->
@@ -193,7 +193,7 @@ suite =
                             runWorldWithActor
                                 """
                                 let taylor = define_actor("Taylor", { health = 100 })
-                                Actor.say_line("Hi there!", taylor)
+                                Actor.say_line(taylor, "Hi there!")
                                 return taylor
                                 """
 
@@ -209,7 +209,7 @@ suite =
                             runWorldWithActor
                                 """
                                 let taylor = define_actor("Taylor", { health = 100 })
-                                Actor.walk_to({ x = 10, y = 20 }, taylor)
+                                Actor.walk_to(taylor, { x = 10, y = 20 })
                                 return taylor
                                 """
 
@@ -229,14 +229,14 @@ suite =
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal [ SilenceAllActors ]
-            , test "Actor.play_animation drains into an ActorPlayAnimation WorldChange, loop = False, alongside the create_actor effect define_actor already queues" <|
+            , test "Actor.play_animation drains into an ActorPlayAnimation WorldChange, loop defaulting to False, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let
                         ( taylor, state ) =
                             runWorldWithActor
                                 """
                                 let taylor = define_actor("Taylor", { health = 100 })
-                                Actor.play_animation("kick_back", taylor)
+                                Actor.play_animation(taylor, "kick_back")
                                 return taylor
                                 """
 
@@ -245,14 +245,14 @@ suite =
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal [ CreateActor "Taylor" taylor, ActorPlayAnimation "Taylor" "kick_back" False ]
-            , test "Actor.loop_animation drains into an ActorPlayAnimation WorldChange, loop = True, alongside the create_actor effect define_actor already queues" <|
+            , test "Actor.play_animation(actor, name, true) drains into an ActorPlayAnimation WorldChange, loop = True, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let
                         ( taylor, state ) =
                             runWorldWithActor
                                 """
                                 let taylor = define_actor("Taylor", { health = 100 })
-                                Actor.loop_animation("flip_coin_front", taylor)
+                                Actor.play_animation(taylor, "flip_coin_front", true)
                                 return taylor
                                 """
 
@@ -268,7 +268,7 @@ suite =
                             runWorldWithActor
                                 """
                                 let taylor = define_actor("Taylor", { health = 100 })
-                                Actor.set_costume("DeloresDancingAnimation", taylor)
+                                Actor.set_costume(taylor, "DeloresDancingAnimation")
                                 return taylor
                                 """
 

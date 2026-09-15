@@ -337,7 +337,7 @@ suite =
                                 """
                                 return define_scene("Diner", {
                                     enter = function(self, from_door):
-                                        Actor.say_line("Something smells delicious.", self)
+                                        Actor.say_line(self, "Something smells delicious.")
                                         return nil
                                     end
                                 })

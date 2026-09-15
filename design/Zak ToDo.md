@@ -1,6 +1,8 @@
 # Low priority tasks for Zak and stdlib 
 
+Things to ponder to improve usability of the language. 
+
 * Array.member? -> Array.has?(array, value) or Array.contains?(array, value)
 * Array.get_default(ary, name, default) -> Array.safe_get(ary, name, default=nil) or Array.get_or_default(ary, name, default=nil)
 * Drop `for .. in` and add Array.each(ary, function(entry): ... end ) like Gleam 
-* Add a `in` operator to work with arrays and tables `if 'some_value' in ary: ...` which desugars to `Array.member?`
+* Add a `in` operator to work with arrays _and_ tables `if 'some_value' in ary: ...` which desugars to `Array.member?`

@@ -56,7 +56,7 @@
 
 let AStreet = define_scene("AStreet", {
     enter = function(self, from_door):
-        Actor.say_line("Looks like the Nickel News is still open.", Delores)
+        Actor.say_line(Delores, "Looks like the Nickel News is still open.")
         return nil
     end,
     exit = function(self):

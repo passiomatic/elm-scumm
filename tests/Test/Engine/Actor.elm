@@ -38,15 +38,15 @@ dropRuntimePosition error =
 
 suite : Test
 suite =
-    describe "Engine.Actor (say_line/shut_up/walk_to/play_animation/loop_animation -- queue an Effect, never touch the game directly)"
-        [ describe "Actor.say_line(text, actor)" <|
+    describe "Engine.Actor (say_line/shut_up/walk_to/play_animation/set_costume/actor_at -- queue an Effect, never touch the game directly; every native is actor-first, matching Array/Table's own \"structure first\" convention)"
+        [ describe "Actor.say_line(actor, text)" <|
             [ test "queues a say_line effect naming the actor's id and the text" <|
                 \_ ->
                     case
                         runWithState
                             """
                             let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.say_line("Hi there!", taylor)
+                            Actor.say_line(taylor, "Hi there!")
                             return nil
                             """
                     of
@@ -59,13 +59,13 @@ suite =
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "wrong first argument type" <|
+            , test "wrong second argument type" <|
                 \_ ->
-                    runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.say_line(1, taylor)"
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.say_line(taylor, 1)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
-                    case runWithState "return Actor.say_line(\"Hi\", { health = 100 })" of
+                    case runWithState "return Actor.say_line({ health = 100 }, \"Hi\")" of
                         Err (RuntimeError (TypeError { expected })) ->
                             Expect.equal "an actor table (with an id field)" expected
 
@@ -90,14 +90,14 @@ suite =
                     runWithState "return Actor.shut_up(1)"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 0, got = 1 })))
             ]
-        , describe "Actor.walk_to(target, actor)" <|
+        , describe "Actor.walk_to(actor, target)" <|
             [ test "queues a walk_to effect naming the actor's id and the target's x/y" <|
                 \_ ->
                     case
                         runWithState
                             """
                             let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.walk_to({ x = 10, y = 20 }, taylor)
+                            Actor.walk_to(taylor, { x = 10, y = 20 })
                             return nil
                             """
                     of
@@ -105,7 +105,7 @@ suite =
                             -- define_actor above also queues its own create_actor effect --
                             -- filtered out here, this test is only about walk_to's own effect.
                             List.filter (\e -> e.name /= "create_actor") state.pendingEffects
-                                |> Expect.equal [ { name = "walk_to", args = [ VNumber 10, VNumber 20, VString "Taylor" ] } ]
+                                |> Expect.equal [ { name = "walk_to", args = [ VString "Taylor", VNumber 10, VNumber 20 ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -115,11 +115,11 @@ suite =
                         runWithState
                             """
                             let taylor = define_actor("Taylor", { health = 100 })
-                            return Actor.walk_to({ nope = 1 }, taylor)
+                            return Actor.walk_to(taylor, { nope = 1 })
                             """
                     of
                         Err (RuntimeError (TypeError { expected })) ->
-                            Expect.equal "a { x, y } table and an actor table" expected
+                            Expect.equal "an actor table and a { x, y } table" expected
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
@@ -128,14 +128,14 @@ suite =
                     runWithState "return Actor.walk_to({ x = 1, y = 2 })"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             ]
-        , describe "Actor.play_animation(animation, actor)" <|
-            [ test "queues a play_animation effect naming the actor's id and the animation name" <|
+        , describe "Actor.play_animation(actor, animation, loop=false) -- unifies what used to be play_animation/loop_animation, now that Zak has real default-argument support" <|
+            [ test "queues a play_animation effect naming the actor's id and the animation name, loop defaulting to false" <|
                 \_ ->
                     case
                         runWithState
                             """
                             let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.play_animation("kick_back", taylor)
+                            Actor.play_animation(taylor, "kick_back")
                             return nil
                             """
                     of
@@ -143,71 +143,59 @@ suite =
                             -- define_actor above also queues its own create_actor effect --
                             -- filtered out here, this test is only about play_animation's own effect.
                             List.filter (\e -> e.name /= "create_actor") state.pendingEffects
-                                |> Expect.equal [ { name = "play_animation", args = [ VString "Taylor", VString "kick_back" ] } ]
+                                |> Expect.equal [ { name = "play_animation", args = [ VString "Taylor", VString "kick_back", VBool False ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "wrong first argument type" <|
-                \_ ->
-                    runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.play_animation(1, taylor)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
-            , test "an actor argument with no id field is a TypeError, not a crash" <|
-                \_ ->
-                    case runWithState "return Actor.play_animation(\"kick_back\", { health = 100 })" of
-                        Err (RuntimeError (TypeError { expected })) ->
-                            Expect.equal "an actor table (with an id field)" expected
-
-                        other ->
-                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
-            , test "wrong argument count" <|
-                \_ ->
-                    runWithState "return Actor.play_animation(\"kick_back\")"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
-            ]
-        , describe "Actor.loop_animation(animation, actor)" <|
-            [ test "queues a loop_animation effect naming the actor's id and the animation name" <|
+            , test "an explicit third argument sets loop = true" <|
                 \_ ->
                     case
                         runWithState
                             """
                             let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.loop_animation("flip_coin_front", taylor)
+                            Actor.play_animation(taylor, "flip_coin_front", true)
                             return nil
                             """
                     of
                         Ok ( _, state ) ->
-                            -- define_actor above also queues its own create_actor effect --
-                            -- filtered out here, this test is only about loop_animation's own effect.
                             List.filter (\e -> e.name /= "create_actor") state.pendingEffects
-                                |> Expect.equal [ { name = "loop_animation", args = [ VString "Taylor", VString "flip_coin_front" ] } ]
+                                |> Expect.equal [ { name = "play_animation", args = [ VString "Taylor", VString "flip_coin_front", VBool True ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "wrong first argument type" <|
+            , test "wrong second argument type" <|
                 \_ ->
-                    runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.loop_animation(1, taylor)"
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.play_animation(taylor, 1)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
+            , test "wrong third argument type" <|
+                \_ ->
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.play_animation(taylor, \"kick_back\", 1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Bool", got = VNumber 1 })))
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
-                    case runWithState "return Actor.loop_animation(\"flip_coin_front\", { health = 100 })" of
+                    case runWithState "return Actor.play_animation({ health = 100 }, \"kick_back\")" of
                         Err (RuntimeError (TypeError { expected })) ->
                             Expect.equal "an actor table (with an id field)" expected
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
-            , test "wrong argument count" <|
+            , test "wrong argument count (too few)" <|
                 \_ ->
-                    runWithState "return Actor.loop_animation(\"flip_coin_front\")"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+                    runWithState "return Actor.play_animation(\"kick_back\")"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 1 })))
+            , test "wrong argument count (too many)" <|
+                \_ ->
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.play_animation(taylor, \"kick_back\", true, 1)"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 4 })))
             ]
-        , describe "Actor.set_costume(costume, actor)" <|
+        , describe "Actor.set_costume(actor, costume)" <|
             [ test "queues a set_costume effect naming the actor's id and the new costume name" <|
                 \_ ->
                     case
                         runWithState
                             """
                             let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.set_costume("DeloresDancingAnimation", taylor)
+                            Actor.set_costume(taylor, "DeloresDancingAnimation")
                             return nil
                             """
                     of
@@ -219,13 +207,13 @@ suite =
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "wrong first argument type" <|
+            , test "wrong second argument type" <|
                 \_ ->
-                    runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.set_costume(1, taylor)"
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.set_costume(taylor, 1)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
-                    case runWithState "return Actor.set_costume(\"DeloresDancingAnimation\", { health = 100 })" of
+                    case runWithState "return Actor.set_costume({ health = 100 }, \"DeloresDancingAnimation\")" of
                         Err (RuntimeError (TypeError { expected })) ->
                             Expect.equal "an actor table (with an id field)" expected
 
@@ -236,7 +224,7 @@ suite =
                     runWithState "return Actor.set_costume(\"DeloresDancingAnimation\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             ]
-        , describe "Actor.actor_at(actor, room, position) -- actor-first, unlike say_line/walk_to's operand-first convention, matching real actorAt(actor, room, x, y)" <|
+        , describe "Actor.actor_at(actor, room, position) -- actor-first, consistent with every other native above, matching real actorAt(actor, room, x, y)" <|
             [ test "queues an actor_at effect naming the actor's id, the room's id, and the position" <|
                 \_ ->
                     case
@@ -310,8 +298,8 @@ suite =
                     runWithState
                         """
                         let taylor = define_actor("Taylor", { health = 100 })
-                        Actor.say_line("first", taylor)
-                        Actor.walk_to({ x = 1, y = 2 }, taylor)
+                        Actor.say_line(taylor, "first")
+                        Actor.walk_to(taylor, { x = 1, y = 2 })
                         Actor.shut_up()
                         return nil
                         """
@@ -326,7 +314,7 @@ suite =
                         Expect.fail ("expected success, got: " ++ Debug.toString err)
         , test "the Actor namespace is not part of the language's own stdlib -- absent unless a caller wires Engine.Actor.natives in, unlike Math/String/print/type" <|
             \_ ->
-                I.run Dict.empty "return Actor.say_line(\"Hi\", nil)"
+                I.run Dict.empty "return Actor.say_line(nil, \"Hi\")"
                     |> Result.mapError dropRuntimePosition
                     |> Expect.equal (Err (RuntimeError (UndefinedName "Actor")))
         , describe "Actor.resolveAnimationName (exact-match-then-direction-suffix, ported from the real engine's own Object::play/suffix())" <|

@@ -159,6 +159,27 @@ suite =
                 , ( "iffy", Nothing )
                 , ( "endif", Nothing )
                 , ( "", Nothing )
+
+                -- a trailing "?"/"!" is also not the "if" keyword, same
+                -- reasoning as "ifx" above -- identifier's own trailing
+                -- "?"/"!" rule applies at the keyword boundary too
+                , ( "if?", Nothing )
+                , ( "if!", Nothing )
+                ]
+        , describe "keyword \"function\" against a name that collides with it (the real motivating bug)" <|
+            List.map (testValue Expect.equal (P.run (L.keyword "function")))
+                [ ( "function", Just () )
+                , ( "function ", Just () )
+                , ( "function(x)", Just () )
+
+                -- "function?"/"function!" are identifiers (e.g. the
+                -- "callable?" predicate could have been named this),
+                -- not the "function" keyword -- previously "function"
+                -- matched here regardless, leaving a stray "?(1)"/"!(1)"
+                -- behind for whatever came next to choke on
+                , ( "function?", Nothing )
+                , ( "function?(1)", Nothing )
+                , ( "function!", Nothing )
                 ]
         , describe "symbol \"==\"" <|
             List.map (testValue Expect.equal (P.run (L.symbol "==")))

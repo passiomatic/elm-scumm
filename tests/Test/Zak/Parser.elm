@@ -456,6 +456,11 @@ let b = 2"""
                 -- the reserved-word check applies to the whole identifier
                 -- including the suffix, so "let?" is not the "let" keyword
                 , ( "let let? = 5", Just [ Let "let?" (NumberLiteral 5) ] )
+
+                -- the same "?"/"!" boundary rule applies to a *call*, not
+                -- just a definition: "function?" parses as an ordinary
+                -- Name, not the "function" keyword plus a stray "?"
+                , ( "let f = function?(1)", Just [ Let "f" (Call (Name "function?") [ NumberLiteral 1 ]) ] )
                 ]
         , describe "statement: const (a direct structural copy of let, own reserved keyword)" <|
             List.map testProgram

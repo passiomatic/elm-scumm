@@ -8,5 +8,5 @@ Things to ponder to improve usability of the language.
 * Add a `in` operator to work with arrays _and_ tables `if 'some_value' in ary: ...` which desugars to `Array.member?`
 * Emit a log_warning if you try to shadow a const
 * Drop single quotes for strings - two ways to obtain the same thing, not clear the win having both ' and " characters
-* Tweak Zak parser to allow `function?`
+* ~~Tweak Zak parser to allow `function?`~~ Fixed: `Zak.Lexer.keyword` now rejects a trailing `?`/`!` too, not just a letter/digit/underscore (`elm/parser`'s own `Parser.keyword` only checked the latter).
 * Drop `!` from name identifiers in language grammar - not used anywhere yet

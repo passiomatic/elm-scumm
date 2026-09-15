@@ -158,11 +158,31 @@ rejectReservedWord name =
 
 {-| Matches one of the structural keywords exactly — e.g. `keyword "if"` —
 failing if it's immediately followed by another identifier character (so
-`"ifx"` does not match `keyword "if"`).
+`"ifx"` does not match `keyword "if"`). That includes a trailing `?`/`!`,
+not just a letter/digit/`_`: `P.keyword` alone only knows about the
+latter (its own boundary check is fixed, not configurable), so it happily
+treats `"function"` as a complete match against `"function?(1)"`, leaving
+`"?(1)"` behind — the real bug this extra check exists to close (see
+`identifier` above, which already chomps an optional trailing `?`/`!` as
+part of *its* own definition, for the same reason). Wrapped in
+`P.backtrackable` for the same reason `identifier` is: chomping that
+trailing `?`/`!` before rejecting it still counts as "made progress" to
+`elm/parser`, and without backtracking a surrounding `P.oneOf` (e.g.
+trying a function-literal keyword before falling through to `identifier`)
+would treat that as a committed failure instead of trying its next
+alternative.
 -}
 keyword : String -> Parser ()
-keyword =
-    lexeme << P.keyword
+keyword kwd =
+    P.backtrackable
+        (P.keyword kwd
+            |. P.oneOf
+                [ P.chompIf (\c -> c == '?' || c == '!')
+                    |> P.andThen (\_ -> P.problem ("\"" ++ kwd ++ "\" followed by ? or ! is not the keyword"))
+                , P.succeed ()
+                ]
+        )
+        |> lexeme
 
 
 {-| Matches an exact piece of punctuation or an operator — e.g. `symbol "=="`

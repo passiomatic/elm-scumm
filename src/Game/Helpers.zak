@@ -26,15 +26,15 @@
 #  actually do (replace a type(value) == "..." string comparison with a
 #  name).
 #
-#  callable?, not function? -- `function?` parses fine as a name (`let
-#  function? = ...`), but not as a call: the parser tries the `function`
-#  *keyword* first at any expression start, and elm/parser's own keyword
-#  boundary check only guards against a following letter/digit/underscore,
-#  not Zak's own `?`/`!` identifier characters, so `function?(x)` reads as
-#  the bare keyword plus a stray `?` and fails to parse (confirmed
-#  directly). A real quirk in Zak's own grammar, worth fixing at the
-#  lexer/parser level someday -- sidestepped here, not fixed, since this
-#  file has no business doing that.
+#  callable?, not function? -- named this way originally because
+#  `function?(x)` used to fail to parse as a call (the parser tried the
+#  `function` *keyword* first, and elm/parser's own keyword boundary check
+#  only guarded against a following letter/digit/underscore, not Zak's own
+#  `?`/`!` identifier characters, so it read as the bare keyword plus a
+#  stray `?`). Fixed now at the lexer level (`Zak.Lexer.keyword`) -- kept
+#  as `callable?` anyway, not renamed back: it's already shipped, tested,
+#  and documented under this name, and renaming it is an unrelated call
+#  nobody's asked to make.
 #
 #  DeloresDev also has is_int/is_float (Zak has one Number type, so
 #  those don't map) and is_point (a game-geometry type, not language --

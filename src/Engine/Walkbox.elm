@@ -7,6 +7,8 @@ module Engine.Walkbox exposing
     , containsAny
     , clampToWalkable
     , visible
+    , edges
+    , closestPointOnSegment
     )
 
 {-| A room's walkable-floor polygons -- the geometry `design/Room
@@ -214,6 +216,13 @@ toPolygon2d points =
 
     else
         Just (Polygon2d.singleLoop (List.map toPoint2d points))
+
+
+-- PLAIN-Vec2 GEOMETRY HELPERS -- genuinely public, unlike the elm-geometry
+-- pair above: `Engine.Pathfinding`'s own visibility-graph edge test reuses
+-- both of these directly (segment-crossing needs every walkbox edge;
+-- `inLineOfSight`'s own near-miss tolerance needs distance-to-edge), rather
+-- than re-deriving the same wraparound-pairing/closest-point math twice.
 
 
 {-| Consecutive vertex pairs, wrapping the last point back to the first --

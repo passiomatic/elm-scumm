@@ -89,6 +89,14 @@ thread isn't running," so this resolves immediately (`Suspended` with a
 wait condition that's already satisfied on the very next tick, rather
 than a hard failure) — matching the spirit of `Array.get_default`'s
 "soften a missing lookup, not a wrong type" split.
+
+Known, confirmed characteristic (bounded, not a bug that hangs anything):
+resolving this wait condition can lag the joined thread's own actual
+completion by one extra `tick` depending on thread-id ordering — see
+`Zak.Interpreter.tick`'s own doc for the full mechanism, why it's left as
+is, and the thin real-precedent question around `join` as a first-class
+suspend primitive at all (`threadrunning` in the real DeloresDev source
+is only ever a plain boolean check, never a blocking wait).
 -}
 join : State -> List Value -> Result RuntimeError ( Outcome Value, State )
 join state args =

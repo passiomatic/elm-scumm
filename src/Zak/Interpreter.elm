@@ -462,6 +462,51 @@ nothing sensible left to do with a thread whose own body raised a runtime
 error) and its error is collected in the returned list, rather than
 silently discarded or allowed to stop every *other* thread this frame
 from being ticked too.
+
+**Known, confirmed latency: `Thread.join` can resolve one full tick later
+than the thread it's joining actually finishes, depending on thread-id
+ordering.** `Dict.foldl` visits `threads` in ascending key order (=
+creation order, since ids are a monotonic counter), all within this one
+fold pass, and `checkWaitCondition`'s `ThreadRunning` case checks the
+target's membership against `stateAcc` -- the *same in-progress*
+accumulator. So: if the joining thread's own id is *lower* than the
+target's (i.e. the joiner was created first -- an entirely ordinary
+pattern, e.g. a long-running thread later joining on some shorter task it
+spawns), it gets checked *before* the target is processed and removed
+later in this same pass, and only notices the target is gone on the
+*next* `tick` -- one extra frame of latency (~16ms at 60fps), never a
+permanent stall. The opposite ordering (joiner id > target id) resolves
+the same tick, since the target gets removed from `stateAcc` earlier in
+the pass. Reproduced directly via a scratch test (`Thread.start` a
+target, `Thread.start` a joiner with a *lower* id that later joins a
+*higher*-id target created after it -- `threadsAfterTick2` still showed
+the joiner registered and waiting, one tick after the target had already
+been removed).
+
+Checked whether this is a faithful port of a shared real-engine quirk
+before treating it as this port's own mistake: `engines/twp`'s own
+`TwpEngine::update` iterates `_threads` in the same single-pass,
+creation-order way, but has no `threadrunning`/join-style primitive in
+its own Squirrel API at all (checked `genlib.cpp`/`syslib.cpp` directly,
+no hits) -- so it can't be compared apples-to-apples. More tellingly,
+the real DeloresDev `.dinky` corpus's own `threadrunning(tid)` (2 real
+uses -- `ActorHelpers.dinky:76`, `SheriffsOffice.dinky:107`) is *only*
+ever a plain, non-blocking boolean check inside an `if`, never wrapped in
+a `breakwhile`-style "block until it's no longer running" idiom -- there
+is no real precedent anywhere in the 49-file corpus for `Thread.join`'s
+actual premise (a first-class, blocking "suspend until that other thread
+finishes" native) at all, independent of this ordering question.
+
+Left as-is deliberately (bounded, one-tick latency, real game use is very
+unlikely to notice it) -- if this ever needs fixing, resolve time-based
+waits first in one pass, then re-check every `ThreadRunning` condition
+against the now-settled `threads`, looping until stable within the same
+`tick` call; alternatively, given the thin real precedent above,
+reconsider whether `join` should be a first-class suspend primitive at
+all, versus exposing `threadrunning`/`is_running`-style boolean query and
+letting scripts build blocking on it the same `wait_for` + poll way
+`breakwhilewalking`/`breakwhiletalking` already do (see `Engine.Actor
+.runScript`'s own doc for that same pattern, ported for verb dispatch).
 -}
 tick : Float -> State -> ( State, List RuntimeError )
 tick dt state =

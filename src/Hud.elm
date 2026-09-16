@@ -55,7 +55,7 @@ view scaling { hud, verbLine } =
         , A.style "position" "absolute"
         , A.style "left" (String.fromFloat position.x ++ "px")
         , A.style "top" (String.fromFloat position.y ++ "px")
-        , A.style "transform" "translate(-50%, -100%)"
+        , A.style "transform" "translate(-50%, -25%)"
         , A.style "white-space" "nowrap"
         ]
         [ H.text verbLine ]

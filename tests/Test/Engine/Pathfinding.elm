@@ -42,6 +42,24 @@ disjointSquares =
     ]
 
 
+{-| Two separate, non-overlapping walkboxes that share a full edge --
+`top`'s own bottom edge (`(0,50)`-`(100,50)`) is also `bottom`'s own top
+edge, mirroring a real, confirmed shape in `Diner.json` (`walkbox1`'s
+`(3,127)-(466,127)` edge is also `walkbox4`'s own top edge, the whole
+width of the room). A direct line crossing between them, away from
+either box's own corner vertices, is a real regression case: naively
+blocking on *any* walkbox edge crossing (rather than checking whether
+what's just past the crossing is still walkable) would treat this shared
+seam as a wall, forcing an unnecessary detour out to a distant shared
+corner instead of a direct line straight across.
+-}
+adjoiningBoxes : List ParsedWalkbox
+adjoiningBoxes =
+    [ { name = Nothing, polygon = [ Vec2 0 0, Vec2 100 0, Vec2 100 50, Vec2 0 50 ] }
+    , { name = Nothing, polygon = [ Vec2 0 50, Vec2 100 50, Vec2 100 100, Vec2 0 100 ] }
+    ]
+
+
 {-| Sum of consecutive leg lengths, `start` included as the implicit first
 point -- used to prove a detoured path is genuinely longer than the direct
 line it had to avoid, without pinning down exact waypoint coordinates.
@@ -104,4 +122,8 @@ suite =
             \_ ->
                 Pathfinding.findPath openRoom (Vec2 50 50) (Vec2 500 50)
                     |> Expect.equal [ Vec2 100 50 ]
+        , test "crossing between two separate walkboxes that share a full edge resolves directly, not via a distant shared corner" <|
+            \_ ->
+                Pathfinding.findPath adjoiningBoxes (Vec2 30 20) (Vec2 70 90)
+                    |> Expect.equal [ Vec2 70 90 ]
         ]

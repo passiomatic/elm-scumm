@@ -1,14 +1,34 @@
 module Engine.Pathfinding exposing (findPath)
 
 {-| Walkbox-constrained pathfinding -- a visibility graph over a room's
-walkboxes (`Engine.Walkbox`), searched via `krisajenkins/elm-astar`.
-Replaces `src/Pathfinding.elm` (deleted alongside its own never-wired
-fixture, `src/WalkAreas.elm`) -- that file only ever extracted concave
-vertices, had no edge/visibility logic and no A* call, and was never
-imported by anything. See this feature's own plan doc for the full
-algorithm writeup and why it deliberately doesn't attempt a real
-polygon-boolean-union the way `engines/twp`'s own Clipper-backed merge
-does.
+walkboxes (`Engine.Walkbox`), searched via a small, self-contained
+weighted A* (below, `findPath`'s own private `search`/`relax`/
+`cheapestOpen`/`reconstructPath`). Replaces `src/Pathfinding.elm` (deleted
+alongside its own never-wired fixture, `src/WalkAreas.elm`) -- that file
+only ever extracted concave vertices, had no edge/visibility logic and no
+A* call, and was never imported by anything. See this feature's own plan
+doc for the full algorithm writeup and why it deliberately doesn't
+attempt a real polygon-boolean-union the way `engines/twp`'s own
+Clipper-backed merge does.
+
+**Not `krisajenkins/elm-astar` (tried first, then dropped -- a real bug
+found and root-caused, not a style preference)**: that package's own
+`AStar.Generalised.astar` computes a node's accumulated path cost as
+`reconstructPath cameFrom neighbour |> Array.length |> toFloat` --
+literally a hop *count*, never actually calling the real cost function it
+takes as a parameter for that purpose (only used once, as the heuristic,
+in `cheapestOpen`). Fine for its own advertised use case (a uniform-cost
+grid, where hop count and real distance are proportional), silently wrong
+for a visibility graph like this one, whose edges vary hugely in real
+length -- it will happily prefer a single long "shortcut" edge over a
+much shorter multi-hop route hugging a room's real boundary, since hop
+count, not distance, is what it's actually minimizing. Confirmed directly
+against real Diner data: a click across the room produced exactly this --
+a long diagonal via a distant corner instead of the genuinely shorter
+route along the counter's own jagged edge. The package is also
+unmaintained (last published 2018, no newer version exists). The search
+below is the textbook fix: real accumulated distance (`gScore`), not hop
+count, everywhere a cost is tracked.
 
 **Nodes**: every vertex of every given walkbox, plus `start`/`end`
 themselves (each snapped onto the nearest walkbox via `Engine.Walkbox.
@@ -38,10 +58,10 @@ within the positional epsilon of that edge -- TWP's own comment: "a
 errors").
 -}
 
-import AStar.Generalised as AStar
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Dict exposing (Dict)
 import Engine.Walkbox as Walkbox exposing (ParsedWalkbox)
+import List.Extra as List
 import Set exposing (Set)
 
 
@@ -94,7 +114,7 @@ findPath walkboxes start end =
             cost a b =
                 Vector2.distance (fromKey a) (fromKey b)
         in
-        case AStar.findPath cost neighborsOf (toKey clampedStart) (toKey clampedEnd) of
+        case aStarFindPath cost neighborsOf (toKey clampedStart) (toKey clampedEnd) of
             Just steps ->
                 List.map fromKey steps
 
@@ -178,8 +198,10 @@ crossEpsilon =
     1.0e-3
 
 
-{-| Real, ported `PathFinder::inLineOfSight` (`engines/twp/graph.cpp`) --
-see this module's own doc for the full citation/reasoning.
+{-| Ported from `PathFinder::inLineOfSight` (`engines/twp/graph.cpp`), with
+one real, necessary departure -- see `edgeBlocks`'s own doc for exactly
+why TWP's own "any edge crossing blocks" rule doesn't transfer as-is to
+this module's own "no real polygon union" design.
 -}
 inLineOfSight : List ParsedWalkbox -> Vec2 -> Vec2 -> Bool
 inLineOfSight walkboxes start to =
@@ -189,34 +211,83 @@ inLineOfSight walkboxes start to =
     else if Vector2.distance start to < losEpsilon then
         True
 
-    else if List.any (edgeBlocks start to) (List.concatMap Walkbox.edges walkboxes) then
+    else if List.any (edgeBlocks walkboxes start to) (List.concatMap Walkbox.edges walkboxes) then
         False
 
     else
         Walkbox.containsAny (Vector2.scale 0.5 (Vector2.add start to)) walkboxes
 
 
-edgeBlocks : Vec2 -> Vec2 -> ( Vec2, Vec2 ) -> Bool
-edgeBlocks start to ( v1, v2 ) =
-    segmentsCross start to v1 v2
-        && (Vector2.distance start (Walkbox.closestPointOnSegment start ( v1, v2 )) > losEpsilon)
-        && (Vector2.distance to (Walkbox.closestPointOnSegment to ( v1, v2 )) > losEpsilon)
+{-| **Real, necessary departure from TWP's own `inLineOfSight`.** TWP tests
+crossings against a real, merged polygon (`Clipper`-unioned first), so
+*any* edge crossing genuinely means leaving the walkable region -- there
+are no "internal seam" edges left once separate walkboxes are unioned
+into one shape. This module deliberately skips that union (see this
+module's own doc), which means two *separate* walkboxes that happen to
+share a real boundary (confirmed against `Diner.json`: `walkbox1`'s own
+`(3,127)-(466,127)` edge is *also* `walkbox4`'s own top edge, the whole
+width of the room) still carry that shared edge as one of their own real
+edges each -- naively blocking on *any* crossing would treat crossing
+from one walkable box straight into its immediate walkable neighbour as
+if it left the walkable region entirely. Confirmed as a real, live bug
+this way: a click routed all the way through a far corner vertex instead
+of cutting directly across that shared boundary, because every "tooth"
+vertex near the direct line had its own straight shot to the target
+blocked by this exact edge.
 
-
-{-| Real, ported `lineSegmentsCross` (`engines/twp/util.cpp`) -- classic
-parametric segment intersection: solve for where segment `a`-`b` and `c`-`d`
-cross (`r`/`s`, each in `(0, 1)` for a genuine interior crossing of both
-segments), rejecting near-parallel pairs and near-endpoint intersections
-via `crossEpsilon` first.
+The fix: a crossing only really blocks if stepping a little further past
+it, continuing in the same direction, lands *outside every walkbox* --
+i.e. the crossing is a genuine boundary of the walkable union, not an
+internal seam between two walkboxes that are both walkable. `losEpsilon`
+covers the "snapped shared vertex" case exactly like TWP's own version
+(no need to walk past a crossing that's already right at `start`/`to`
+themselves).
 -}
-segmentsCross : Vec2 -> Vec2 -> Vec2 -> Vec2 -> Bool
-segmentsCross a b c d =
+edgeBlocks : List ParsedWalkbox -> Vec2 -> Vec2 -> ( Vec2, Vec2 ) -> Bool
+edgeBlocks walkboxes start to ( v1, v2 ) =
+    case segmentIntersection start to v1 v2 of
+        Nothing ->
+            False
+
+        Just intersection ->
+            if Vector2.distance start intersection <= losEpsilon || Vector2.distance to intersection <= losEpsilon then
+                False
+
+            else
+                let
+                    justPast =
+                        Vector2.add intersection (Vector2.scale pastCrossingStep (Vector2.normalize (Vector2.sub to start)))
+                in
+                not (Walkbox.containsAny justPast walkboxes)
+
+
+{-| World units to step past a crossing, continuing in the segment's own
+direction, before re-checking containment (`edgeBlocks`) -- small enough
+to stay well short of any real obstacle a genuine block should catch (the
+narrowest real gaps in this codebase's own room data, e.g. a stool-leg
+notch, are still several units wide), comfortably larger than the
+floating-point noise `losEpsilon`/`crossEpsilon` already guard against.
+-}
+pastCrossingStep : Float
+pastCrossingStep =
+    1.0
+
+
+{-| Ported from `lineSegmentsCross` (`engines/twp/util.cpp`), generalized
+to return the actual intersection point (`edgeBlocks` needs it now, to
+check what's just past the crossing) rather than only a boolean -- same
+classic parametric-segment-intersection math, same two epsilons, same
+`(0, 1)`-exclusive `r`/`s` requirement for a genuine interior crossing of
+both segments.
+-}
+segmentIntersection : Vec2 -> Vec2 -> Vec2 -> Vec2 -> Maybe Vec2
+segmentIntersection a b c d =
     let
         denominator =
             ((b.x - a.x) * (d.y - c.y)) - ((b.y - a.y) * (d.x - c.x))
     in
     if abs denominator < crossEpsilon then
-        False
+        Nothing
 
     else
         let
@@ -227,7 +298,7 @@ segmentsCross a b c d =
                 ((a.y - c.y) * (b.x - a.x)) - ((a.x - c.x) * (b.y - a.y))
         in
         if abs numerator1 < crossEpsilon || abs numerator2 < crossEpsilon then
-            False
+            Nothing
 
         else
             let
@@ -237,4 +308,124 @@ segmentsCross a b c d =
                 s =
                     numerator2 / denominator
             in
-            r > 0 && r < 1 && s > 0 && s < 1
+            if r > 0 && r < 1 && s > 0 && s < 1 then
+                Just (Vector2.add a (Vector2.scale r (Vector2.sub b a)))
+
+            else
+                Nothing
+
+
+
+-- WEIGHTED A* -- see this module's own doc for why this exists instead of
+-- reaching for a package.
+
+
+type alias SearchModel comparable =
+    { openSet : Set comparable
+    , cameFrom : Dict comparable comparable
+
+    {- Real accumulated distance from `start` to this node along the best
+       path found *so far* -- the whole point of writing this ourselves:
+       `krisajenkins/elm-astar` tracks a hop *count* here instead, which is
+       exactly the bug this replaces.
+    -}
+    , gScore : Dict comparable Float
+    }
+
+
+{-| Textbook A*: repeatedly expand the open node with the lowest `gScore +
+heuristic` (`cheapestOpen`), relaxing every neighbour's own `gScore`
+against the real edge cost to reach it (`relax`) -- not TWP's own, nor
+`elm-astar`'s, just the standard algorithm, since neither of those was the
+part that needed porting or replacing here. `costFn` doubles as both the
+real edge-weight function (`relax`) and the heuristic (`cheapestOpen`,
+applied as `costFn node goal`) -- valid since it's already a real
+Euclidean distance (`Engine.Pathfinding.findPath`'s own `cost`), which
+never overestimates the true shortest remaining distance through the
+graph, the one condition A*'s own optimality guarantee actually needs.
+-}
+aStarFindPath : (comparable -> comparable -> Float) -> (comparable -> Set comparable) -> comparable -> comparable -> Maybe (List comparable)
+aStarFindPath costFn moveFn start goal =
+    search costFn moveFn goal
+        { openSet = Set.singleton start
+        , cameFrom = Dict.empty
+        , gScore = Dict.singleton start 0
+        }
+
+
+search : (comparable -> comparable -> Float) -> (comparable -> Set comparable) -> comparable -> SearchModel comparable -> Maybe (List comparable)
+search costFn moveFn goal model =
+    cheapestOpen (\node -> costFn node goal) model
+        |> Maybe.andThen
+            (\current ->
+                if current == goal then
+                    Just (reconstructPath model.cameFrom goal)
+
+                else
+                    let
+                        currentG =
+                            Dict.get current model.gScore |> Maybe.withDefault 0
+
+                        modelWithoutCurrent =
+                            { model | openSet = Set.remove current model.openSet }
+                    in
+                    search costFn
+                        moveFn
+                        goal
+                        (Set.foldl (relax costFn current currentG) modelWithoutCurrent (moveFn current))
+            )
+
+
+{-| The open node with the lowest `gScore + heuristic` -- every open node
+always has a real `gScore` entry by construction (`relax` only ever adds
+a node to `openSet` in the same step it records its `gScore`), so this
+never silently drops a real candidate.
+-}
+cheapestOpen : (comparable -> Float) -> SearchModel comparable -> Maybe comparable
+cheapestOpen heuristic model =
+    model.openSet
+        |> Set.toList
+        |> List.filterMap (\node -> Dict.get node model.gScore |> Maybe.map (\g -> ( node, g + heuristic node )))
+        |> List.minimumBy Tuple.second
+        |> Maybe.map Tuple.first
+
+
+relax : (comparable -> comparable -> Float) -> comparable -> Float -> comparable -> SearchModel comparable -> SearchModel comparable
+relax costFn current currentG neighbour model =
+    let
+        tentativeG =
+            currentG + costFn current neighbour
+
+        isBetter =
+            case Dict.get neighbour model.gScore of
+                Nothing ->
+                    True
+
+                Just existingG ->
+                    tentativeG < existingG
+    in
+    if isBetter then
+        { model
+            | cameFrom = Dict.insert neighbour current model.cameFrom
+            , gScore = Dict.insert neighbour tentativeG model.gScore
+            , openSet = Set.insert neighbour model.openSet
+        }
+
+    else
+        model
+
+
+{-| Walks `cameFrom` back from `goal` to `start` (no entry left once it
+reaches a node nothing points to, i.e. `start` itself), building the
+result in forward order -- `start` itself is never included, matching
+`Engine.Pathfinding.findPath`'s own documented "legs still left to walk"
+contract.
+-}
+reconstructPath : Dict comparable comparable -> comparable -> List comparable
+reconstructPath cameFrom goal =
+    case Dict.get goal cameFrom of
+        Nothing ->
+            []
+
+        Just previous ->
+            reconstructPath cameFrom previous ++ [ goal ]

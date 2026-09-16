@@ -48,44 +48,46 @@ toFloatOrFail chomped =
             P.problem ("expected a number, got \"" ++ chomped ++ "\"")
 
 
-{-| A Zak string literal: single- or double-quoted, with `\` escaping either
-the string's own delimiter or another backslash. Any other use of `\` is a
-parse error rather than a recognized escape (e.g. there is no `\n`).
+{-| A Zak string literal: double-quoted, with `\` escaping either `"` or
+another backslash. Any other use of `\` is a parse error rather than a
+recognized escape (e.g. there is no `\n`). Single-quoted strings were
+dropped (`design/Zak Language Implementation.md`'s own "Strings"
+section) — checked directly against Zak's four reference languages first:
+Squirrel's `'a'` is a different type entirely (a character/integer
+literal, not a string, and a hard compile error past one character),
+Python's and Lua's `'...'`/`"..."` are fully interchangeable so nothing is
+lost matching them, and Ruby's real `'...'`/`"..."` split (no
+interpolation/escapes in the former) was never something Zak's own two
+forms encoded anyway — they were 100% equivalent already. `'` is now just
+an ordinary character, no different from any other symbol this grammar
+doesn't recognize.
 -}
 string : Parser String
 string =
-    P.oneOf
-        [ quotedString '"'
-        , quotedString '\''
-        ]
+    P.succeed identity
+        |. P.chompIf ((==) '"')
+        |= P.loop [] stringBody
         |> lexeme
 
 
-quotedString : Char -> Parser String
-quotedString quoteChar =
-    P.succeed identity
-        |. P.chompIf ((==) quoteChar)
-        |= P.loop [] (stringBody quoteChar)
-
-
-stringBody : Char -> List String -> Parser (P.Step (List String) String)
-stringBody quoteChar revChunks =
+stringBody : List String -> Parser (P.Step (List String) String)
+stringBody revChunks =
     P.oneOf
         [ P.succeed (\chunk -> P.Loop (chunk :: revChunks))
             |. P.symbol "\\"
-            |= escapedChar quoteChar
-        , P.symbol (String.fromChar quoteChar)
+            |= escapedChar
+        , P.symbol "\""
             |> P.map (\_ -> P.Done (revChunks |> List.reverse |> String.concat))
-        , P.chompIf (\c -> c /= quoteChar && c /= '\\')
+        , P.chompIf (\c -> c /= '"' && c /= '\\')
             |> P.getChompedString
             |> P.map (\chunk -> P.Loop (chunk :: revChunks))
         ]
 
 
-escapedChar : Char -> Parser String
-escapedChar quoteChar =
+escapedChar : Parser String
+escapedChar =
     P.oneOf
-        [ P.symbol (String.fromChar quoteChar) |> P.map (\_ -> String.fromChar quoteChar)
+        [ P.symbol "\"" |> P.map (\_ -> "\"")
         , P.symbol "\\" |> P.map (\_ -> "\\")
         ]
 

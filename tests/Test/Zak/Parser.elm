@@ -266,7 +266,12 @@ suite =
                 , ( "  1", Just (NumberLiteral 1) )
                 , ( "\n\n  1", Just (NumberLiteral 1) )
                 , ( "\"hi\"", Just (StringLiteral "hi") )
-                , ( "'hi'", Just (StringLiteral "hi") )
+
+                -- single-quoted strings were dropped -- "'" is now just
+                -- an unrecognized character at expression position, the
+                -- same as any other symbol this grammar doesn't have
+                -- (e.g. "@"/"$"), not a second string-literal form
+                , ( "'hi'", Nothing )
                 , ( "Taylor", Just (Name "Taylor") )
                 , ( "[]", Just (ArrayLiteral []) )
                 , ( "[1, 2, 3]", Just (ArrayLiteral [ NumberLiteral 1, NumberLiteral 2, NumberLiteral 3 ]) )

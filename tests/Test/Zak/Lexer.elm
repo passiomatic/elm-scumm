@@ -59,14 +59,23 @@ suite =
         , describe "string" <|
             List.map (testValue Expect.equal (P.run L.string))
                 [ ( "\"This is a sample string\"", Just "This is a sample string" )
-                , ( "'This is also a valid string'", Just "This is also a valid string" )
                 , ( "\"\"", Just "" )
-                , ( "''", Just "" )
                 , ( "\"This is a \\\"quote\\\" inside a string\"", Just "This is a \"quote\" inside a string" )
-                , ( "'This is a \\'quote\\' inside a string'", Just "This is a 'quote' inside a string" )
                 , ( "\"This is a \\\\ inside a string\"", Just "This is a \\ inside a string" )
                 , ( "\"unterminated", Nothing )
                 , ( "\"bad escape: \\n\"", Nothing )
+
+                -- "'" is no longer a delimiter at all -- an unescaped
+                -- apostrophe inside a double-quoted string is just an
+                -- ordinary character, the one practical need
+                -- single-quoted strings used to serve, still covered
+                -- with no special handling needed
+                , ( "\"it's fine\"", Just "it's fine" )
+
+                -- still fails, but now because the closing "\"" is never
+                -- found (an unterminated string) -- not because "'" was
+                -- ever a recognized-but-mismatched delimiter type, since
+                -- it isn't a delimiter at all anymore
                 , ( "\"mismatched quotes'", Nothing )
                 , ( "no quotes at all", Nothing )
                 , ( "", Nothing )

@@ -82,7 +82,7 @@ end
 # Constants
 # ----------------------------------------------------------------------------
 
-const BACK = 'Back'
-const RIGHT = 'Right'
-const FRONT = 'Front'
-const LEFT = 'Left'
+const BACK = "Back"
+const RIGHT = "Right"
+const FRONT = "Front"
+const LEFT = "Left"

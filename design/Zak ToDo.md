@@ -7,7 +7,8 @@ Things to ponder to improve usability of the language.
 * Drop `for .. in` and add Array.each(ary, function(entry): ... end ) like Gleam 
 * Add a `in` operator to work with arrays _and_ tables `if 'some_value' in ary: ...` which desugars to `Array.member?`
 * ~~Emit a log_warning if you try to shadow a const~~ Fixed: a `let`/`const` shadowing a `const` from any outer scope now queues a `LogWarning`, the same shape `Debug.log_warning(message)` itself produces (see "Nil" in `design/Zak Language Implementation.md`).
-* Drop single quotes for strings - two ways to obtain the same thing, not clear the win having both ' and " characters
+* ~~Drop single quotes for strings - two ways to obtain the same thing, not clear the win having both ' and " characters~~ Fixed: string literals are now double-quoted only (see "Strings" in `design/Zak Language Implementation.md`) — checked against Squirrel/Python/Lua/Ruby first; Zak's two forms were already fully equivalent, unlike Ruby's real single/double distinction.
 * ~~Tweak Zak parser to allow `function?`~~ Fixed: `Zak.Lexer.keyword` now rejects a trailing `?`/`!` too, not just a letter/digit/underscore (`elm/parser`'s own `Parser.keyword` only checked the latter).
 * Drop `!` from name identifiers in language grammar - not used anywhere yet
 * Add stack trace when reporting an error
+* Should we suppport \n and \t in strings? What does they mean since we don't have a tradional stdout? 

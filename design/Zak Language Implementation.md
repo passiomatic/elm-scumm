@@ -47,31 +47,24 @@ A `#` inside a string literal is ordinary text, not a comment — comments are o
 
 ### Strings
 
-A string literal can use single or double quotes:
+A string literal is double-quoted:
 
 ```
-'Hello, I‘m agent Taylor.'
 "Ray here, nice to meet you."
 ```
 
-Use a backslash to include a quote character that would otherwise end the string. This works the same way for either kind of string, but only escapes *that* string's own delimiter — `\"` only means anything inside a double-quoted string, `\'` only inside a single-quoted one:
+Zak used to also accept `'...'` as an equivalent, single-quoted form — dropped, checked directly against all four reference languages first, not assumed: Squirrel's `'a'` isn't a string at all, it's a *character* literal (`typeof('a') == "integer"`, and more than one character is a hard compile error there), so real Squirrel never had "two ways to write a string" to begin with; Python's and Lua's `'...'`/`"..."` are fully interchangeable, so nothing is lost matching them; Ruby's own split is a real behavioral distinction (double-quoted strings interpolate and process escapes, single-quoted ones do neither) that Zak's two forms never actually encoded — they were 100% equivalent already, just two spellings of the same thing. `'` is now an ordinary character, not a delimiter — an apostrophe inside a string needs no escaping (`"it's fine"`), the one practical need the second form used to serve.
+
+Use a backslash to include a `"` that would otherwise end the string:
 
 ```
 "Nice \"double quotes\" you have here"
-'Nice \'single quotes\' you have here'
 ```
 
 And a backslash itself is escaped the same way:
 
 ```
 "Uh-oh, look at that \\ inside a string!"
-```
-
-Both of these are valid, equivalent empty strings:
-
-```
-""
-''
 ```
 
 These map to Elm's `String` type.

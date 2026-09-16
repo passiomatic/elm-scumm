@@ -72,30 +72,30 @@ codec =
 
 
 {-| The parsed, operational form every other function in this module (and
-`Engine.Pathfinding`) actually works with -- `polygon` is real points,
-**already flipped** into this codebase's own top-down/screen-space
-convention (`Actor.position`'s own convention, matching everywhere else in
-this codebase, e.g. `Engine.Scene.objectPositionY`).
+`Engine.Pathfinding`) actually works with -- `polygon` is real points, in
+this codebase's own top-down/screen-space convention (`Actor.position`'s
+own convention, matching everywhere else in this codebase, e.g.
+`Engine.Scene.objectPositionY`).
 
-`roomHeight` is the scene's own `size.y`, same parameter pattern
-`objectPositionY`/`parseScaling` already use. **This flip matters and is
-easy to get backwards**: real `.wimpy`-derived walkbox strings are raw,
-unflipped floor-up coordinates (`scripts/convert_wimpy.py` copies
-`polygon` verbatim, no transform) -- confirmed directly against the real
-ScummVM `engines/twp` engine too, which consumes its own walkbox
-coordinates equally raw, because *its* actor positions are *also*
-unflipped (no mismatch, for TWP). Our own `Actor.position` is already
-top-down, so skipping this flip would silently repeat the exact `scaling`-
-curve Y-convention bug just fixed elsewhere this session -- a containment/
-visibility test quietly working against the wrong end of the room.
+**No Y-flip happens here anymore** -- it used to (`roomHeight - y`,
+mirroring `Engine.Scene.parseScaling`'s own still-runtime flip), but real
+`.wimpy`-derived walkbox strings are raw, floor-up coordinates, and
+flipping them on every single `parse` call (every walk, every debug-overlay
+render) was solved once and then paid for repeatedly. `scripts/
+convert_wimpy.py` now normalizes each point into this same top-down
+convention *once*, at conversion time, using the room's own real height --
+`Diner.json`/`Bank.json`/`AStreet.json`/`MainStreet.json`'s own
+`walkboxes[].polygon` strings are already top-down as committed. A `.json`
+scene asset converted before this change would need reconverting; there
+is no live fallback here that detects and flips an unconverted, still-raw
+file -- this parser trusts the convention its own JSON files are supposed
+to already be in, the same trust every other already-decoded field here
+extends.
 -}
-parse : Float -> Walkbox -> ParsedWalkbox
-parse roomHeight walkbox =
+parse : Walkbox -> ParsedWalkbox
+parse walkbox =
     { name = walkbox.name
-    , polygon =
-        walkbox.polygon
-            |> parsePolygonPoints
-            |> List.map (\p -> { p | y = roomHeight - p.y })
+    , polygon = parsePolygonPoints walkbox.polygon
     }
 
 

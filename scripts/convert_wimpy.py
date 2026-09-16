@@ -141,7 +141,29 @@ def convert_light(light):
     return out
 
 
-def convert_walkbox(walkbox):
+def format_coord(n):
+    """Real walkbox coordinates are always whole numbers in every room
+    checked (Diner/Bank/AStreet/MainStreet) -- printed without a
+    trailing ".0" to match the source `.wimpy` polygon strings'
+    own formatting exactly, rather than silently reformatting them."""
+    return str(int(n)) if float(n).is_integer() else str(n)
+
+
+def flip_polygon_y(polygon, room_height):
+    """Normalizes a "(x,y);(x,y);..." polygon string's own floor-up Y
+    (DeloresDev's real, raw convention) into this codebase's top-down
+    convention (`room_height - y`) *once*, here, at conversion time --
+    Engine.Walkbox.parse used to redo this same flip on every single
+    call instead (every walk, every debug-overlay render); see that
+    function's own doc for why this is better done once, at the source."""
+    points = []
+    for point in polygon.split(";"):
+        x, y = point.strip("()").split(",")
+        points.append(f"({format_coord(x)},{format_coord(room_height - float(y))})")
+    return ";".join(points)
+
+
+def convert_walkbox(walkbox, room_height):
     out = OrderedDict()
     # `name` is optional in the real source too -- confirmed directly
     # against BookStore.wimpy, where only the ladder/backroom walkboxes
@@ -149,7 +171,7 @@ def convert_walkbox(walkbox):
     # "backroom"); most walkboxes in most rooms have none at all.
     if "name" in walkbox:
         out["name"] = walkbox["name"]
-    out["polygon"] = walkbox["polygon"]
+    out["polygon"] = flip_polygon_y(walkbox["polygon"], room_height)
     return out
 
 
@@ -168,7 +190,8 @@ def convert(source):
     # which refuses to drop it silently if it ever isn't just room_size.
     out["size"] = vec2(source["room_size"])
     out["scaling"] = list(source.get("scaling", []))
-    out["walkboxes"] = [convert_walkbox(w) for w in source.get("walkboxes", [])]
+    room_height = source["room_size"][1]
+    out["walkboxes"] = [convert_walkbox(w, room_height) for w in source.get("walkboxes", [])]
     return out
 
 

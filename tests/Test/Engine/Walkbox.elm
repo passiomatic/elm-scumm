@@ -43,21 +43,21 @@ suite : Test
 suite =
     describe "Engine.Walkbox"
         [ describe "parse" <|
-            [ test "flips each point's y via roomHeight - y, leaves x untouched, keeps name" <|
+            [ test "parses each \"(x,y)\" pair as-is, no flip -- the JSON is expected to already be normalized top-down at conversion time (scripts/convert_wimpy.py), keeps name" <|
                 \_ ->
-                    Walkbox.parse 20 (Walkbox (Just "foo") "(0,0);(10,0);(10,10);(0,10)")
+                    Walkbox.parse (Walkbox (Just "foo") "(0,0);(10,0);(10,10);(0,10)")
                         |> Expect.equal
                             { name = Just "foo"
-                            , polygon = [ Vec2 0 20, Vec2 10 20, Vec2 10 10, Vec2 0 10 ]
+                            , polygon = [ Vec2 0 0, Vec2 10 0, Vec2 10 10, Vec2 0 10 ]
                             }
             , test "a malformed point in the string is dropped, not crashed on" <|
                 \_ ->
-                    Walkbox.parse 20 (Walkbox Nothing "(0,0);garbage;(10,10)")
+                    Walkbox.parse (Walkbox Nothing "(0,0);garbage;(10,10)")
                         |> .polygon
-                        |> Expect.equal [ Vec2 0 20, Vec2 10 10 ]
-            , test "fed Diner's own real walkbox string and real roomHeight (180) -- a direct, evidenced regression check" <|
+                        |> Expect.equal [ Vec2 0 0, Vec2 10 10 ]
+            , test "fed Diner's own real, already-normalized walkbox string -- a direct, evidenced regression check" <|
                 \_ ->
-                    Walkbox.parse 180 (Walkbox Nothing "(3,53);(466,53);(469,14);(15,14)")
+                    Walkbox.parse (Walkbox Nothing "(3,127);(466,127);(469,166);(15,166)")
                         |> .polygon
                         |> Expect.equal [ Vec2 3 127, Vec2 466 127, Vec2 469 166, Vec2 15 166 ]
             ]

@@ -1138,11 +1138,8 @@ applyChangesHelp dt changes model =
                                     |> Maybe.map (actorSize model)
                                     |> Maybe.withDefault (Vector2.vec2 0 0)
 
-                            currentScene =
-                                Zipper.current model.rooms
-
                             walkboxes =
-                                List.map (Walkbox.parse currentScene.size.y) currentScene.walkboxes
+                                List.map Walkbox.parse (Zipper.current model.rooms).walkboxes
 
                             newActors =
                                 Engine.updateActor actorId
@@ -1739,9 +1736,9 @@ debugShowWalkboxes =
 
 
 {-| DEBUG: the current room's real walkboxes (`Engine.Walkbox.parse`d, the
-exact same points/Y-flip `Engine.Actor.walkTo`/`Engine.Pathfinding` are
-actually routing through -- not a separate re-derivation), outlined in
-green, plus every actor's own remaining walk-leg queue in red -- Phase 4
+exact same points `Engine.Actor.walkTo`/`Engine.Pathfinding` are actually
+routing through -- not a separate re-derivation), outlined in green, plus
+every actor's own remaining walk-leg queue in red -- Phase 4
 of the walkbox-pathfinding plan, added so the geometry/route real clicks
 produce can be checked by eye, not only via Playwright/unit tests. Same
 screen-space transform (`(point - translation) * scaling`)
@@ -1775,7 +1772,7 @@ renderWalkboxes model =
 
             walkboxOutlines =
                 room.walkboxes
-                    |> List.map (Walkbox.parse room.size.y)
+                    |> List.map Walkbox.parse
                     |> List.map
                         (\walkbox ->
                             Svg.polygon

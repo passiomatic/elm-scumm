@@ -164,7 +164,34 @@ natives =
                     end)
                     _create_actor(name, actor)
                     actor.hide_default_layers(actor)
-                    Actor.set_hotspot(actor, { x = -18, y = 0 }, { x = 18, y = 70 })
+                    # The real reference's own literal (`actorHotspot(actor,
+                    # point(-18,0), point(18,70))`) is authored in ITS OWN
+                    # engine's convention: actor origin at the feet, local Y
+                    # increasing upward -- (0,0) at the feet, (*,70) near the
+                    # head. This engine's own `actor.position` is the
+                    # rendered costume's CENTER, not the feet (`frameEntity`
+                    # centers every frame on `position` -- see `Actor.
+                    # absAnchor`'s own doc), and `Actor.hotspot` is a plain
+                    # top-down-additive offset *from that center*
+                    # (`absHotspot`) -- porting the raw numbers verbatim put
+                    # the hotspot's top edge at the sprite's vertical
+                    # midpoint (chest height) and its bottom edge 20px past
+                    # the actual feet, a real, visible bug (confirmed live:
+                    # the hotspot debug overlay sat clearly lower than the
+                    # sprite). Every `define_actor`-defined costume currently
+                    # shares the same real 64x100 size (confirmed: Delores'
+                    # and Coroner's own SpriteSheets agree exactly) with the
+                    # default anchor (0.5, 1.0) -- feet sit 50px below
+                    # center -- so converting feet-relative/Y-up (0..70) into
+                    # center-relative/Y-down gives (-20..50): the bottom edge
+                    # now lands exactly on the feet, the top edge 20px above
+                    # center (roughly shoulder height), matching the real
+                    # reference's own "excludes the head" shape, just
+                    # correctly anchored. A future actor with a different
+                    # costume size would need its own override (same
+                    # limitation the original, unconditional-for-every-actor
+                    # literal already had).
+                    Actor.set_hotspot(actor, { x = -18, y = -20 }, { x = 18, y = 50 })
                     if Table.member?(actor, "init") and type(actor.init) == "function":
                         actor.init(actor)
                     end

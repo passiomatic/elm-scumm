@@ -1740,10 +1740,17 @@ exact same points `Engine.Actor.walkTo`/`Engine.Pathfinding` are actually
 routing through -- not a separate re-derivation), outlined in green, plus
 every actor's own remaining walk-leg queue in red -- Phase 4
 of the walkbox-pathfinding plan, added so the geometry/route real clicks
-produce can be checked by eye, not only via Playwright/unit tests. Same
-screen-space transform (`(point - translation) * scaling`)
-`renderHotspot`/`renderBalloon` already use, so both line up with what's
-actually rendered underneath -- and the same `pointer-events: none` +
+produce can be checked by eye, not only via Playwright/unit tests. Also
+draws every current-room actor's own `absAnchor` point (a small blue
+crosshair, matching the real reference engine's own debug view) -- added
+after a live-caught bug (a `define_actor`'d actor's `hotspot` was
+authored relative to the wrong reference point, `Engine.Natives`'s own
+`define_actor` doc has the full story) made clear how useful seeing the
+real anchor point is for checking this kind of thing by eye, not just
+the walkbox/hotspot shapes around it. Same screen-space transform
+(`(point - translation) * scaling`) `renderHotspot`/`renderBalloon`
+already use, so all three line up with what's actually rendered
+underneath -- and the same `pointer-events: none` +
 `debugShowHotspots`-style plain boolean flip-off precedent.
 -}
 renderWalkboxes : PlayingModel -> List (Html Msg)
@@ -1801,6 +1808,39 @@ renderWalkboxes model =
                                             []
                                     )
                         )
+
+            anchorArmLength =
+                5
+
+            anchorMarkers =
+                Engine.actorsInRoom (Just room.name) model.actors
+                    |> List.map
+                        (\actor ->
+                            let
+                                p =
+                                    toScreen (Actor.absAnchor (actorSize model actor) actor)
+                            in
+                            Svg.g []
+                                [ Svg.line
+                                    [ SvgA.x1 (String.fromFloat (p.x - anchorArmLength))
+                                    , SvgA.y1 (String.fromFloat p.y)
+                                    , SvgA.x2 (String.fromFloat (p.x + anchorArmLength))
+                                    , SvgA.y2 (String.fromFloat p.y)
+                                    , SvgA.stroke "blue"
+                                    , SvgA.strokeWidth "1"
+                                    ]
+                                    []
+                                , Svg.line
+                                    [ SvgA.x1 (String.fromFloat p.x)
+                                    , SvgA.y1 (String.fromFloat (p.y - anchorArmLength))
+                                    , SvgA.x2 (String.fromFloat p.x)
+                                    , SvgA.y2 (String.fromFloat (p.y + anchorArmLength))
+                                    , SvgA.stroke "blue"
+                                    , SvgA.strokeWidth "1"
+                                    ]
+                                    []
+                                ]
+                        )
         in
         [ Svg.svg
             [ A.style "position" "absolute"
@@ -1811,7 +1851,7 @@ renderWalkboxes model =
             , A.style "pointer-events" "none"
             , A.style "z-index" "6"
             ]
-            (walkboxOutlines ++ walkPaths)
+            (walkboxOutlines ++ walkPaths ++ anchorMarkers)
         ]
 
 

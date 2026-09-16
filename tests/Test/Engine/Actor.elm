@@ -420,7 +420,7 @@ suite =
                         Ok ( _, state ) ->
                             List.filter (\e -> e.name == "set_hotspot") state.pendingEffects
                                 |> Expect.equal
-                                    [ { name = "set_hotspot", args = [ VString "Taylor", VNumber -18, VNumber 0, VNumber 18, VNumber 70 ] }
+                                    [ { name = "set_hotspot", args = [ VString "Taylor", VNumber -18, VNumber -20, VNumber 18, VNumber 50 ] }
                                     , { name = "set_hotspot", args = [ VString "Taylor", VNumber -10, VNumber -5, VNumber 10, VNumber 40 ] }
                                     ]
 

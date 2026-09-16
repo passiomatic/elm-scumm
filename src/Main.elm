@@ -31,6 +31,8 @@ import Math.Matrix4 as Mat4 exposing (Mat4)
 -- import Pathfinding
 import Random
 import Set exposing (Set)
+import Svg
+import Svg.Attributes as SvgA
 import Task
 import Time exposing (Posix)
 import Verb
@@ -1579,6 +1581,7 @@ sceneView model =
             , [ Hud.view scaling model ]
             , renderBalloons model
             , renderHotspots model
+            , renderWalkboxes model
             ]
         )
 
@@ -1725,6 +1728,93 @@ renderHotspot scaling translation actor =
             , A.style "padding" "0 2px"
             ]
             [ H.text actor.id ]
+        ]
+
+
+{-| DEBUG: flip off to remove the walkbox/walk-path overlay below.
+-}
+debugShowWalkboxes : Bool
+debugShowWalkboxes =
+    True
+
+
+{-| DEBUG: the current room's real walkboxes (`Engine.Walkbox.parse`d, the
+exact same points/Y-flip `Engine.Actor.walkTo`/`Engine.Pathfinding` are
+actually routing through -- not a separate re-derivation), outlined in
+green, plus every actor's own remaining walk-leg queue in red -- Phase 4
+of the walkbox-pathfinding plan, added so the geometry/route real clicks
+produce can be checked by eye, not only via Playwright/unit tests. Same
+screen-space transform (`(point - translation) * scaling`)
+`renderHotspot`/`renderBalloon` already use, so both line up with what's
+actually rendered underneath -- and the same `pointer-events: none` +
+`debugShowHotspots`-style plain boolean flip-off precedent.
+-}
+renderWalkboxes : PlayingModel -> List (Html Msg)
+renderWalkboxes model =
+    if not debugShowWalkboxes then
+        []
+
+    else
+        let
+            room =
+                Zipper.current model.rooms
+
+            scaling =
+                sceneScalingFor (loadedSceneAssets room.name model)
+
+            translation =
+                Viewport.translation model.viewport
+
+            toScreen p =
+                Vector2.sub p translation |> Vector2.scale scaling
+
+            pointsAttr points =
+                points
+                    |> List.map (\p -> String.fromFloat p.x ++ "," ++ String.fromFloat p.y)
+                    |> String.join " "
+
+            walkboxOutlines =
+                room.walkboxes
+                    |> List.map (Walkbox.parse room.size.y)
+                    |> List.map
+                        (\walkbox ->
+                            Svg.polygon
+                                [ SvgA.points (pointsAttr (List.map toScreen walkbox.polygon))
+                                , SvgA.fill "rgba(0, 255, 0, 0.08)"
+                                , SvgA.stroke "lime"
+                                , SvgA.strokeWidth "1"
+                                ]
+                                []
+                        )
+
+            walkPaths =
+                Engine.actorsInRoom (Just room.name) model.actors
+                    |> List.filterMap
+                        (\actor ->
+                            Actor.getWalking actor
+                                |> Maybe.map
+                                    (\data ->
+                                        Svg.polyline
+                                            [ SvgA.points (pointsAttr (List.map toScreen (actor.position :: data.target :: data.remaining)))
+                                            , SvgA.fill "none"
+                                            , SvgA.stroke "red"
+                                            , SvgA.strokeWidth "2"
+                                            , SvgA.strokeDasharray "4 3"
+                                            ]
+                                            []
+                                    )
+                        )
+        in
+        [ Svg.svg
+            [ A.style "position" "absolute"
+            , A.style "left" "0"
+            , A.style "top" "0"
+            , A.style "width" "100%"
+            , A.style "height" "100%"
+            , A.style "pointer-events" "none"
+            , A.style "z-index" "6"
+            ]
+            (walkboxOutlines ++ walkPaths)
         ]
 
 

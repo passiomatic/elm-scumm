@@ -4,7 +4,7 @@ import Dict exposing (Dict)
 import Expect
 import Test exposing (Test, describe, test)
 import Zak.Interpreter as I exposing (Error(..))
-import Zak.Runtime as Runtime exposing (NativeValue(..), RuntimeError(..), Value(..))
+import Zak.Runtime as Runtime exposing (LogLevel(..), NativeValue(..), RuntimeError(..), Value(..))
 
 
 {-| `I.run`, with any `AtPosition` a `RuntimeError` comes back wrapped in
@@ -1082,6 +1082,89 @@ return function?(function?)"""
                 \_ ->
                     I.runExpr noNatives "1 // 0"
                         |> Expect.equal (Err (RuntimeError (DivisionByZero "1 // 0 is undefined")))
+            ]
+        , describe "let/const shadowing an outer const queues a LogWarning (not an error — the binding still succeeds, same as shadowing anything else already does)" <|
+            [ test "shadowing true at the top level warns, with the exact message" <|
+                \_ ->
+                    let
+                        ( env, state1 ) =
+                            I.initialWorld noNatives
+                    in
+                    case I.runIncremental env state1 "let true = false\nreturn true" of
+                        Ok ( value, state2 ) ->
+                            Expect.all
+                                [ \_ -> value |> Expect.equal (VBool False)
+                                , \_ ->
+                                    state2.pendingLogs
+                                        |> Expect.equal [ { level = LogWarning, message = "“true” shadows a const of the same name from an outer scope" } ]
+                                ]
+                                ()
+
+                        Err error ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString error)
+            , test "a nested if body's let shadowing an outer const warns, and the shadowed value is used correctly inside" <|
+                \_ ->
+                    let
+                        ( env, state1 ) =
+                            I.initialWorld noNatives
+                    in
+                    case I.runIncremental env state1 "const x = 1\nlet y = 0\nif true:\n    let x = 2\n    y = x\nend\nreturn y" of
+                        Ok ( value, state2 ) ->
+                            Expect.all
+                                [ \_ -> value |> Expect.equal (VNumber 2)
+                                , \_ ->
+                                    state2.pendingLogs
+                                        |> Expect.equal [ { level = LogWarning, message = "“x” shadows a const of the same name from an outer scope" } ]
+                                ]
+                                ()
+
+                        Err error ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString error)
+            , test "const shadowing an outer const also warns, not just let" <|
+                \_ ->
+                    let
+                        ( env, state1 ) =
+                            I.initialWorld noNatives
+                    in
+                    case I.runIncremental env state1 "const x = 1\nif true:\n    const x = 2\nend\nreturn x" of
+                        Ok ( _, state2 ) ->
+                            state2.pendingLogs
+                                |> Expect.equal [ { level = LogWarning, message = "“x” shadows a const of the same name from an outer scope" } ]
+
+                        Err error ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString error)
+            , test "shadowing an ordinary (non-const) outer let does not warn" <|
+                \_ ->
+                    let
+                        ( env, state1 ) =
+                            I.initialWorld noNatives
+                    in
+                    case I.runIncremental env state1 "let x = 1\nif true:\n    let x = 2\nend\nreturn x" of
+                        Ok ( _, state2 ) ->
+                            state2.pendingLogs |> Expect.equal []
+
+                        Err error ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString error)
+            , test "a plain top-level let with nothing to shadow does not warn" <|
+                \_ ->
+                    let
+                        ( env, state1 ) =
+                            I.initialWorld noNatives
+                    in
+                    case I.runIncremental env state1 "let x = 1\nreturn x" of
+                        Ok ( _, state2 ) ->
+                            state2.pendingLogs |> Expect.equal []
+
+                        Err error ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString error)
+            , test "same-frame redeclaration of a const name is still the existing AlreadyDefined error, not a warning" <|
+                \_ ->
+                    let
+                        ( env, state1 ) =
+                            I.initialWorld noNatives
+                    in
+                    I.runIncremental env state1 "const x = 1\nlet x = 2"
+                        |> Expect.equal (Err (RuntimeError (AtPosition { row = 2, col = 1 } (AlreadyDefined "x"))))
             ]
         , describe "position tracking: a RuntimeError comes back wrapped in AtPosition, tagged with the statement that raised it (unstripped — the only block in this suite that looks at raw I.run/I.runIncremental output instead of going through this file's own dropRuntimePosition-wrapping run helper)" <|
             [ test "a single top-level statement's error is tagged with its own real (row, col)" <|

@@ -54,6 +54,7 @@ import Zak.Runtime
         ( Effect
         , Env(..)
         , LogEntry
+        , LogLevel(..)
         , NativeValue(..)
         , Outcome(..)
         , RuntimeError(..)
@@ -787,12 +788,12 @@ execStatement env state statement =
         Let name valueExpr ->
             evalExpr env state valueExpr
                 |> Result.andThen (\( value, state1 ) -> defineVar env state1 name value)
-                |> Result.map (\state1 -> ( Done Normal, state1 ))
+                |> Result.map (\state1 -> ( Done Normal, warnIfShadowsConst env name state1 ))
 
         Const name valueExpr ->
             evalExpr env state valueExpr
                 |> Result.andThen (\( value, state1 ) -> defineVar env state1 name value)
-                |> Result.map (\state1 -> ( Done Normal, markConst env state1 name ))
+                |> Result.map (\state1 -> ( Done Normal, markConst env (warnIfShadowsConst env name state1) name ))
 
         Assign target rhsExpr ->
             evalExpr env state rhsExpr
@@ -1750,6 +1751,50 @@ isConst frameId name state =
     Dict.get frameId state.constNames
         |> Maybe.map (Set.member name)
         |> Maybe.withDefault False
+
+
+{-| True if `name` is `const` in some *ancestor* of `env` — never `env`'s
+own frame, deliberately: a same-frame collision (shadowing or not) is
+already `AlreadyDefined`, a hard error `defineVar` raises before this is
+ever reached, so the two checks never overlap. Walks outward the same way
+`assignVar` does, but only ever *reads* `isConst`, one frame at a time —
+covers every nesting level for free, since `execBlock` already gives every
+`if`/`while`/`for`/function body its own fresh frame.
+-}
+shadowsConst : Env -> String -> State -> Bool
+shadowsConst (Env _ parent) name state =
+    case parent of
+        Nothing ->
+            False
+
+        Just ((Env frameId _) as parentEnv) ->
+            isConst frameId name state || shadowsConst parentEnv name state
+
+
+{-| Called right after `defineVar` has already succeeded for `name` in
+`env`'s own frame — queues a `LogWarning` (the exact mechanism
+`Debug.log_warning(message)` itself uses, see `Zak.Debug.logNative`) if
+that new binding shadows a `const` from an outer scope, e.g. a typo'd
+`let true = ...` at the top level shadowing the const-marked `true` in
+frame 0. A warning, not an error: the binding still succeeds either way,
+exactly as shadowing already worked before `const` existed — this only
+makes the one case most likely to be a mistake, rather than a deliberate
+choice, loud instead of silent.
+-}
+warnIfShadowsConst : Env -> String -> State -> State
+warnIfShadowsConst env name state =
+    if shadowsConst env name state then
+        { state
+            | pendingLogs =
+                state.pendingLogs
+                    ++ [ { level = LogWarning
+                         , message = "“" ++ name ++ "” shadows a const of the same name from an outer scope"
+                         }
+                       ]
+        }
+
+    else
+        state
 
 
 

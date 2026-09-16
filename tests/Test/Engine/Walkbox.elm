@@ -1,7 +1,8 @@
 module Test.Engine.Walkbox exposing (suite)
 
 import AltMath.Vector2 exposing (Vec2)
-import Engine.Walkbox as Walkbox exposing (ParsedWalkbox, Walkbox)
+import Codec
+import Engine.Walkbox as Walkbox exposing (Walkbox)
 import Expect
 import Set
 import Test exposing (Test, describe, test)
@@ -9,10 +10,10 @@ import Test exposing (Test, describe, test)
 
 {-| A plain 10x10 square, corners `(0,0)`-`(10,10)` -- used across
 `contains`/`clampToWalkable`/`visible` so expected values stay easy to
-hand-verify without going through `parse`'s own string-parsing/Y-flip at
-all (that's covered separately, below).
+hand-verify without going through `codec`'s own string-parsing at all
+(that's covered separately, below).
 -}
-square : ParsedWalkbox
+square : Walkbox
 square =
     { name = Nothing
     , polygon =
@@ -27,7 +28,7 @@ square =
 {-| A second, disjoint square, corners `(100,0)`-`(110,10)` -- for
 `containsAny`/`clampToWalkable` cases spanning more than one walkbox.
 -}
-farSquare : ParsedWalkbox
+farSquare : Walkbox
 farSquare =
     { name = Just "far"
     , polygon =
@@ -42,24 +43,36 @@ farSquare =
 suite : Test
 suite =
     describe "Engine.Walkbox"
-        [ describe "parse" <|
-            [ test "parses each \"(x,y)\" pair as-is, no flip -- the JSON is expected to already be normalized top-down at conversion time (scripts/convert_wimpy.py), keeps name" <|
+        [ describe "codec" <|
+            [ test "decodes the polygon string straight into points, no flip -- the JSON is expected to already be normalized top-down at conversion time (scripts/convert_wimpy.py), keeps name" <|
                 \_ ->
-                    Walkbox.parse (Walkbox (Just "foo") "(0,0);(10,0);(10,10);(0,10)")
+                    Codec.decodeString Walkbox.codec """{"name":"foo","polygon":"(0,0);(10,0);(10,10);(0,10)"}"""
                         |> Expect.equal
-                            { name = Just "foo"
-                            , polygon = [ Vec2 0 0, Vec2 10 0, Vec2 10 10, Vec2 0 10 ]
-                            }
+                            (Ok
+                                { name = Just "foo"
+                                , polygon = [ Vec2 0 0, Vec2 10 0, Vec2 10 10, Vec2 0 10 ]
+                                }
+                            )
             , test "a malformed point in the string is dropped, not crashed on" <|
                 \_ ->
-                    Walkbox.parse (Walkbox Nothing "(0,0);garbage;(10,10)")
-                        |> .polygon
-                        |> Expect.equal [ Vec2 0 0, Vec2 10 10 ]
+                    Codec.decodeString Walkbox.codec """{"polygon":"(0,0);garbage;(10,10)"}"""
+                        |> Result.map .polygon
+                        |> Expect.equal (Ok [ Vec2 0 0, Vec2 10 10 ])
             , test "fed Diner's own real, already-normalized walkbox string -- a direct, evidenced regression check" <|
                 \_ ->
-                    Walkbox.parse (Walkbox Nothing "(3,127);(466,127);(469,166);(15,166)")
-                        |> .polygon
-                        |> Expect.equal [ Vec2 3 127, Vec2 466 127, Vec2 469 166, Vec2 15 166 ]
+                    Codec.decodeString Walkbox.codec """{"polygon":"(3,127);(466,127);(469,166);(15,166)"}"""
+                        |> Result.map .polygon
+                        |> Expect.equal (Ok [ Vec2 3 127, Vec2 466 127, Vec2 469 166, Vec2 15 166 ])
+            , test "a walkbox with no name decodes name as Nothing" <|
+                \_ ->
+                    Codec.decodeString Walkbox.codec """{"polygon":"(0,0);(10,0);(10,10)"}"""
+                        |> Result.map .name
+                        |> Expect.equal (Ok Nothing)
+            , test "round-trips through encode/decode unchanged -- a real, working encoder, even though nothing in this codebase currently calls Engine.Scene.codec's own encode side in practice" <|
+                \_ ->
+                    Codec.encoder Walkbox.codec farSquare
+                        |> Codec.decodeValue Walkbox.codec
+                        |> Expect.equal (Ok farSquare)
             ]
         , describe "contains / containsAny" <|
             [ test "a point well inside the polygon is contained" <|

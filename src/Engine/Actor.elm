@@ -87,7 +87,7 @@ import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Load as Load
 import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
-import Engine.Walkbox as Walkbox exposing (ParsedWalkbox)
+import Engine.Walkbox as Walkbox exposing (Walkbox)
 import Engine.Shaders as Shaders
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.Geometry as Geometry exposing (Rect)
@@ -1345,7 +1345,7 @@ returns `[]` -- stops any in-progress walk rather than leaving a stale one
 running (a fresh `walkTo` call always asserts control over movement, even
 a degenerate one), and touches nothing else.
 -}
-walkTo : Vec2 -> List ParsedWalkbox -> Vec2 -> Actor -> Actor
+walkTo : Vec2 -> List Walkbox -> Vec2 -> Actor -> Actor
 walkTo sourceSize walkboxes target actor =
     let
         usableWalkboxes =

@@ -292,7 +292,7 @@ motorsSuite =
 already uses, here exercising the whole `walkTo` -> `Actor.update` motor
 loop end to end, not just `Engine.Pathfinding.findPath` in isolation.
 -}
-frameWalkboxes : List Walkbox.ParsedWalkbox
+frameWalkboxes : List Walkbox.Walkbox
 frameWalkboxes =
     [ { name = Nothing, polygon = [ vec2 0 0, vec2 100 0, vec2 100 30, vec2 0 30 ] }
     , { name = Nothing, polygon = [ vec2 0 70, vec2 100 70, vec2 100 100, vec2 0 100 ] }

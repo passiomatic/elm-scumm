@@ -145,11 +145,11 @@ suite =
                     decode sample
                         |> Result.map .scaling
                         |> Expect.equal (Ok [ "1.2@0", "1.0@58", ".85@78" ])
-            , test "walkboxes' polygon stays a raw, unparsed string" <|
+            , test "walkboxes' polygon decodes straight into points -- Engine.Walkbox.codec itself does the parsing now, not a separate step" <|
                 \_ ->
                     decode sample
                         |> Result.map .walkboxes
-                        |> Expect.equal (Ok [ Walkbox Nothing "(266,75);(363,75)" ])
+                        |> Expect.equal (Ok [ Walkbox Nothing [ Vec2 266 75, Vec2 363 75 ] ])
             ]
         , describe "codec: extra top-level fields the codec doesn't know about are simply ignored" <|
             [ test "an unknown field alongside the known ones doesn't break decoding" <|

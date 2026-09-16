@@ -60,7 +60,7 @@ errors").
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Dict exposing (Dict)
-import Engine.Walkbox as Walkbox exposing (ParsedWalkbox)
+import Engine.Walkbox as Walkbox exposing (Walkbox)
 import List.Extra as List
 import Set exposing (Set)
 
@@ -81,7 +81,7 @@ The returned list never includes `start` itself (only the legs still left
 to walk, ending at the -- possibly clamped -- `end`) -- `[]` means "already
 there," not "walk nowhere."
 -}
-findPath : List ParsedWalkbox -> Vec2 -> Vec2 -> List Vec2
+findPath : List Walkbox -> Vec2 -> Vec2 -> List Vec2
 findPath walkboxes start end =
     if List.isEmpty walkboxes then
         [ end ]
@@ -143,7 +143,7 @@ don't cache" precedent, same as `Engine.Scene.scaleAt`/room scaling and
 Visibility is symmetric (`inLineOfSight a b == inLineOfSight b a`, by
 construction), so each unordered pair is only tested once.
 -}
-buildAdjacency : List ParsedWalkbox -> List Vec2 -> Dict ( Float, Float ) (Set ( Float, Float ))
+buildAdjacency : List Walkbox -> List Vec2 -> Dict ( Float, Float ) (Set ( Float, Float ))
 buildAdjacency walkboxes nodes =
     uniquePairs nodes
         |> List.foldl
@@ -203,7 +203,7 @@ one real, necessary departure -- see `edgeBlocks`'s own doc for exactly
 why TWP's own "any edge crossing blocks" rule doesn't transfer as-is to
 this module's own "no real polygon union" design.
 -}
-inLineOfSight : List ParsedWalkbox -> Vec2 -> Vec2 -> Bool
+inLineOfSight : List Walkbox -> Vec2 -> Vec2 -> Bool
 inLineOfSight walkboxes start to =
     if not (Walkbox.containsAny start walkboxes) || not (Walkbox.containsAny to walkboxes) then
         False
@@ -243,7 +243,7 @@ covers the "snapped shared vertex" case exactly like TWP's own version
 (no need to walk past a crossing that's already right at `start`/`to`
 themselves).
 -}
-edgeBlocks : List ParsedWalkbox -> Vec2 -> Vec2 -> ( Vec2, Vec2 ) -> Bool
+edgeBlocks : List Walkbox -> Vec2 -> Vec2 -> ( Vec2, Vec2 ) -> Bool
 edgeBlocks walkboxes start to ( v1, v2 ) =
     case segmentIntersection start to v1 v2 of
         Nothing ->

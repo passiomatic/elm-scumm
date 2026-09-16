@@ -17,7 +17,6 @@ import Engine.Load as Load
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
-import Engine.Walkbox as Walkbox
 import Fx exposing (Fx)
 import Engine.Geometry as Geometry exposing (Rect)
 import Html as H exposing (Html)
@@ -1139,7 +1138,7 @@ applyChangesHelp dt changes model =
                                     |> Maybe.withDefault (Vector2.vec2 0 0)
 
                             walkboxes =
-                                List.map Walkbox.parse (Zipper.current model.rooms).walkboxes
+                                (Zipper.current model.rooms).walkboxes
 
                             newActors =
                                 Engine.updateActor actorId
@@ -1735,9 +1734,11 @@ debugShowWalkboxes =
     True
 
 
-{-| DEBUG: the current room's real walkboxes (`Engine.Walkbox.parse`d, the
-exact same points `Engine.Actor.walkTo`/`Engine.Pathfinding` are actually
-routing through -- not a separate re-derivation), outlined in green, plus
+{-| DEBUG: the current room's real walkboxes (`room.walkboxes`, already
+decoded straight into `List Vec2` polygons by `Engine.Walkbox.codec` --
+the exact same points `Engine.Actor.walkTo`/`Engine.Pathfinding` are
+actually routing through, not a separate re-derivation), outlined in
+green, plus
 every actor's own remaining walk-leg queue in red -- Phase 4
 of the walkbox-pathfinding plan, added so the geometry/route real clicks
 produce can be checked by eye, not only via Playwright/unit tests. Also
@@ -1779,7 +1780,6 @@ renderWalkboxes model =
 
             walkboxOutlines =
                 room.walkboxes
-                    |> List.map Walkbox.parse
                     |> List.map
                         (\walkbox ->
                             Svg.polygon

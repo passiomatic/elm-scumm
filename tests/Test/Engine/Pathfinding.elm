@@ -2,7 +2,7 @@ module Test.Engine.Pathfinding exposing (suite)
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Engine.Pathfinding as Pathfinding
-import Engine.Walkbox exposing (ParsedWalkbox)
+import Engine.Walkbox exposing (Walkbox)
 import Expect
 import Test exposing (Test, describe, test)
 
@@ -10,7 +10,7 @@ import Test exposing (Test, describe, test)
 {-| A single, open 100x100 floor -- nothing to route around, so any two
 points inside it should always have a direct line of sight.
 -}
-openRoom : List ParsedWalkbox
+openRoom : List Walkbox
 openRoom =
     [ { name = Nothing
       , polygon = [ Vec2 0 0, Vec2 100 0, Vec2 100 100, Vec2 0 100 ]
@@ -23,7 +23,7 @@ openRoom =
 bottom strip and a point in the top strip cuts right through that hole, so
 a real path has to detour around it via the left or right strip.
 -}
-frameRoom : List ParsedWalkbox
+frameRoom : List Walkbox
 frameRoom =
     [ { name = Nothing, polygon = [ Vec2 0 0, Vec2 100 0, Vec2 100 30, Vec2 0 30 ] } -- bottom
     , { name = Nothing, polygon = [ Vec2 0 70, Vec2 100 70, Vec2 100 100, Vec2 0 100 ] } -- top
@@ -35,7 +35,7 @@ frameRoom =
 {-| Two squares with real space between them and no shared vertex or
 edge -- genuinely disjoint, unreachable from one another.
 -}
-disjointSquares : List ParsedWalkbox
+disjointSquares : List Walkbox
 disjointSquares =
     [ { name = Nothing, polygon = [ Vec2 0 0, Vec2 10 0, Vec2 10 10, Vec2 0 10 ] }
     , { name = Nothing, polygon = [ Vec2 1000 1000, Vec2 1010 1000, Vec2 1010 1010, Vec2 1000 1010 ] }
@@ -53,7 +53,7 @@ what's just past the crossing is still walkable) would treat this shared
 seam as a wall, forcing an unnecessary detour out to a distant shared
 corner instead of a direct line straight across.
 -}
-adjoiningBoxes : List ParsedWalkbox
+adjoiningBoxes : List Walkbox
 adjoiningBoxes =
     [ { name = Nothing, polygon = [ Vec2 0 0, Vec2 100 0, Vec2 100 50, Vec2 0 50 ] }
     , { name = Nothing, polygon = [ Vec2 0 50, Vec2 100 50, Vec2 100 100, Vec2 0 100 ] }

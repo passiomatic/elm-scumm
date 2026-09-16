@@ -5,6 +5,7 @@ import Dict exposing (Dict)
 import Engine exposing (Actor, WorldChange(..))
 import Engine.Actor as Actor
 import Engine.Direction exposing (Direction(..))
+import Engine.Load as Load
 import Engine.Natives as Natives
 import Expect
 import Test exposing (Test, describe, test)
@@ -66,7 +67,7 @@ isDefineActorNoise change =
 
 suite : Test
 suite =
-    Test.concat [ runScriptSuite, motorsSuite, anchorSuite ]
+    Test.concat [ runScriptSuite, motorsSuite, anchorSuite, queryStateSuite ]
 
 
 runScriptSuite : Test
@@ -131,7 +132,7 @@ runScriptSuite =
                         Actor.runScript Verb.look_at Nothing actor (context state (Dict.singleton "Taylor" actor))
                 in
                 changes |> Expect.equal [ ActorSay Actor.heroId "Nothing happens." True ]
-        , test "a verb body raising a RuntimeError becomes a ScriptError, and zakState is left as it was before the call" <|
+        , test "a verb body raising a RuntimeError becomes a ScriptError, and zakState is left as it was right before the verb itself ran" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -145,8 +146,11 @@ runScriptSuite =
                     actor =
                         Actor.make "Taylor" "Taylor" |> Actor.setZakBehavior value
 
+                    actors =
+                        Dict.singleton "Taylor" actor
+
                     ( changes, newZakState ) =
-                        Actor.runScript Verb.talk_to Nothing actor (context state (Dict.singleton "Taylor" actor))
+                        Actor.runScript Verb.talk_to Nothing actor (context state actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -156,7 +160,16 @@ runScriptSuite =
 
                             other ->
                                 Expect.fail ("expected a single ScriptError, got: " ++ Debug.toString other)
-                    , \_ -> newZakState |> Expect.equal state
+                    , \_ ->
+                        -- Not raw `state` any more: `runScript` now refreshes every
+                        -- actor's own live-state snapshot (`Actor.refreshLiveState`)
+                        -- *before* attempting to dispatch at all -- a real, deliberate
+                        -- part of the state a script runs against, not "effects the
+                        -- failed verb itself queued" (which genuinely still don't
+                        -- survive a RuntimeError). So the guarantee is now "unchanged
+                        -- from right before the verb ran", not "unchanged from the
+                        -- caller's own original state".
+                        newZakState |> Expect.equal (Actor.refreshLiveState actors state)
                     ]
                     ()
         , test "a verb body suspending directly (not inside Thread.start) becomes a ScriptError wrapping SuspendedNotAllowed" <|
@@ -321,4 +334,154 @@ anchorSuite =
                 Actor.make "hero" "Hero"
                     |> Actor.absAnchor (vec2 0 0)
                     |> Expect.equal (vec2 0 0)
+        ]
+
+
+{-| The query-state gap fix: `Actor.refreshLiveState` stamps a live
+snapshot onto every actor's own `zakBehavior` table right before verb
+dispatch (`Engine.Actor.runScript`), and `Actor.walking?`/`talking?`/
+`position`/`facing`/`in_room?` (`Engine.Actor.natives`) are pure Zak
+source reading those reserved fields back -- no new `NativeFunction` at
+all for the queries themselves. See `design/Engine Implementation.md`'s
+own write-up of the mechanism.
+-}
+queryStateSuite : Test
+queryStateSuite =
+    describe "Actor.refreshLiveState / the live-state query natives"
+        [ test "stamps _x/_y/_room/_walking?/_talking?/_direction correctly for a walking, talking, room-placed actor" <|
+            \_ ->
+                let
+                    ( value, state ) =
+                        runWithState "return define_actor(\"Taylor\", { health = 100 })"
+
+                    actor =
+                        Actor.make "Taylor" "Taylor"
+                            |> Actor.setZakBehavior value
+                            |> Actor.walkTo (vec2 0 0) (vec2 100 100)
+                            |> Actor.setBalloon "Hi" False
+                            |> Actor.setPosition (vec2 10 20)
+                            |> Actor.setRoom "Diner"
+                            |> Actor.setDirection Back
+
+                    newState =
+                        Actor.refreshLiveState (Dict.singleton "Taylor" actor) state
+                in
+                Expect.all
+                    [ \_ -> Load.readField newState value "_x" |> Expect.equal (Just (VNumber 10))
+                    , \_ -> Load.readField newState value "_y" |> Expect.equal (Just (VNumber 20))
+                    , \_ -> Load.readField newState value "_room" |> Expect.equal (Just (VString "Diner"))
+                    , \_ -> Load.readField newState value "_walking?" |> Expect.equal (Just (VBool True))
+                    , \_ -> Load.readField newState value "_talking?" |> Expect.equal (Just (VBool True))
+                    , \_ -> Load.readField newState value "_direction" |> Expect.equal (Just (VString "Back"))
+                    ]
+                    ()
+        , test "an actor with no zakBehavior at all is skipped -- no crash, state genuinely unchanged" <|
+            \_ ->
+                let
+                    ( _, state ) =
+                        runWithState "return nil"
+
+                    actor =
+                        Actor.make "Ghost" "Ghost"
+                in
+                Actor.refreshLiveState (Dict.singleton "Ghost" actor) state
+                    |> Expect.equal state
+        , test "_room is VNil for an actor with no roomId (never placed)" <|
+            \_ ->
+                let
+                    ( value, state ) =
+                        runWithState "return define_actor(\"Taylor\", { health = 100 })"
+
+                    actor =
+                        Actor.make "Taylor" "Taylor" |> Actor.setZakBehavior value
+
+                    newState =
+                        Actor.refreshLiveState (Dict.singleton "Taylor" actor) state
+                in
+                Load.readField newState value "_room" |> Expect.equal (Just VNil)
+        , test "Actor.walking?/talking?/facing/position read the live snapshot end to end, through a real verb dispatch" <|
+            \_ ->
+                let
+                    ( value, state ) =
+                        runWithState
+                            """
+                            return define_actor("Taylor", {
+                                verb_talk_to = function(self):
+                                    if Actor.walking?(self):
+                                        Actor.say_line(self, "walking")
+                                    else:
+                                        Actor.say_line(self, "not walking")
+                                    end
+                                    if Actor.talking?(self):
+                                        Actor.say_line(self, "talking")
+                                    else:
+                                        Actor.say_line(self, "not talking")
+                                    end
+                                    Actor.say_line(self, Actor.facing(self))
+                                    let pos = Actor.position(self)
+                                    Actor.say_line(self, String.from(pos.x) ++ "," ++ String.from(pos.y))
+                                    return nil
+                                end
+                            })
+                            """
+
+                    actor =
+                        Actor.make "Taylor" "Taylor"
+                            |> Actor.setZakBehavior value
+                            |> Actor.walkTo (vec2 0 0) (vec2 100 100)
+                            |> Actor.setPosition (vec2 10 20)
+                            |> Actor.setDirection Back
+
+                    ( changes, _ ) =
+                        Actor.runScript Verb.talk_to Nothing actor (context state (Dict.singleton "Taylor" actor))
+                in
+                List.filter (not << isDefineActorNoise) changes
+                    |> Expect.equal
+                        [ ActorSay "Taylor" "walking" False
+                        , ActorSay "Taylor" "not talking" False
+                        , ActorSay "Taylor" "Back" False
+                        , ActorSay "Taylor" "10,20" False
+                        ]
+        , test "querying another actor's own live state, by its own global binding rather than self/noun2, reflects that actor's real data -- proves the refresh covers the whole dict" <|
+            \_ ->
+                let
+                    ( combined, state ) =
+                        runWithState
+                            """
+                            let coroner = define_actor("Coroner", { health = 100 })
+                            let taylor = define_actor("Taylor", {
+                                verb_talk_to = function(self):
+                                    if Actor.walking?(coroner):
+                                        Actor.say_line(self, "coroner walking")
+                                    else:
+                                        Actor.say_line(self, "coroner not walking")
+                                    end
+                                    return nil
+                                end
+                            })
+                            return { taylor = taylor, coroner = coroner }
+                            """
+
+                    taylorValue =
+                        Load.readField state combined "taylor" |> Maybe.withDefault VNil
+
+                    coronerValue =
+                        Load.readField state combined "coroner" |> Maybe.withDefault VNil
+
+                    taylorActor =
+                        Actor.make "Taylor" "Taylor" |> Actor.setZakBehavior taylorValue
+
+                    coronerActor =
+                        Actor.make "Coroner" "Coroner"
+                            |> Actor.setZakBehavior coronerValue
+                            |> Actor.walkTo (vec2 0 0) (vec2 100 100)
+
+                    actors =
+                        Dict.fromList [ ( "Taylor", taylorActor ), ( "Coroner", coronerActor ) ]
+
+                    ( changes, _ ) =
+                        Actor.runScript Verb.talk_to Nothing taylorActor (context state actors)
+                in
+                List.filter (not << isDefineActorNoise) changes
+                    |> Expect.equal [ ActorSay "Taylor" "coroner walking" False ]
         ]

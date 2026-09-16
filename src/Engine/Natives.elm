@@ -122,7 +122,7 @@ natives : Dict String NativeValue
 natives =
     Dict.fromList
         [ ( "_create_actor"
-          , NativeFunction createActorLowLevel
+          , NativeFunction createActor
           )
         , ( "_base_actor"
           , NativeZakExpr
@@ -213,8 +213,8 @@ Leading-underscore name matches this codebase's own documented
 `_soundid`") — callable directly, but not meant as a public
 `Actor.*`-style native; `define_actor` is the real entry point.
 -}
-createActorLowLevel : State -> List Value -> Result RuntimeError ( Value, State )
-createActorLowLevel state args =
+createActor : State -> List Value -> Result RuntimeError ( Value, State )
+createActor state args =
     case args of
         [ VString name, (VTable id) as table ] ->
             let

@@ -31,6 +31,7 @@ module Engine.Actor exposing
     , placeIntoRoom
     , poseSuffix
     , pushEffect
+    , refreshLiveState
     , removeFromRoom
     , renderBalloon
     , resolveAnimationName
@@ -473,17 +474,28 @@ own table (Zak `Table`s mutate in place, same heap cell) and can queue
 `pendingEffects` a caller needs to drain — `Main.elm`'s own call site
 already has `zakState` on `PlayingModel`, this was just never threaded
 through before.
+
+Refreshes every actor's own live-state snapshot (`refreshLiveState`)
+before dispatching -- the one moment a verb body might read live
+actor/room state a `NativeFunction` otherwise has no access to at all
+(`Zak.Runtime.State` is deliberately game-agnostic). Refreshes the
+*whole* dict, not just `target`/`noun2`, since a verb can query any
+other actor by its own global binding, not only the ones directly
+involved in this dispatch.
 -}
 runScript : VerbId -> Maybe ActorId -> Actor -> { a | actors : Dict ActorId Actor, zakState : State } -> ( List WorldChange, State )
 runScript verb noun2 target model =
     let
+        modelWithFreshState =
+            { model | zakState = refreshLiveState model.actors model.zakState }
+
         ( changes, zakState ) =
-            case zakDispatch verb noun2 target model of
+            case zakDispatch verb noun2 target modelWithFreshState of
                 Just result ->
                     result
 
                 Nothing ->
-                    ( elmDispatch verb, model.zakState )
+                    ( elmDispatch verb, modelWithFreshState.zakState )
     in
     case target.roomId of
         Just roomId ->
@@ -511,6 +523,58 @@ pick anyway, so one shared reply covers every case uniformly.
 elmDispatch : VerbId -> List WorldChange
 elmDispatch _ =
     [ say "Nothing happens." ]
+
+
+{-| Stamps a live snapshot of every actor's own position/room/motor/
+direction state directly onto its `zakBehavior` table -- the "query
+gap" fix: a `NativeFunction` only ever receives `Zak.Runtime.State`
+(deliberately game-agnostic) and `args`, never this live `Dict ActorId
+Actor`, so this is the one moment that live data can reach a table a
+script can later just read with plain dot-access (`Actor.walking?`/
+`Actor.talking?`/`Actor.position`/`Actor.facing`/`Actor.in_room?`,
+`natives` below -- all pure Zak source once these fields exist, no new
+native code needed for them at all).
+
+Reserved, underscore-prefixed field names (`_x`/`_y`/`_room`/`_walking?`/
+`_talking?`/`_direction`), matching this module's own established
+"semi-private" convention (`_id`, `Engine.Natives`'s `_create_actor`) --
+an actor with no `zakBehavior` at all has no table to stamp, skipped.
+
+`_x`/`_y` are the actor's *raw* `position`, not the anchor-adjusted
+point `absAnchor` resolves -- `absAnchor` needs the actor's own costume
+size, which isn't in scope here (only `Main.elm` currently resolves
+that), and widening this function's own signature just to thread it
+through would ripple into every `runScript` call site for a real but
+genuinely secondary precision gain. Good enough for the real usage this
+was scoped against (rough proximity/direction comparisons), not
+pixel-exact physics -- a deliberate, flagged simplification.
+-}
+refreshLiveState : Dict ActorId Actor -> State -> State
+refreshLiveState actors state =
+    Dict.foldl (\_ actor state_ -> stampActor actor state_) state actors
+
+
+stampActor : Actor -> State -> State
+stampActor actor state =
+    case actor.zakBehavior of
+        Just (VTable id) ->
+            let
+                fields =
+                    Dict.get id state.heap |> Maybe.withDefault Dict.empty
+
+                stamped =
+                    fields
+                        |> Dict.insert "_x" (VNumber actor.position.x)
+                        |> Dict.insert "_y" (VNumber actor.position.y)
+                        |> Dict.insert "_room" (actor.roomId |> Maybe.map VString |> Maybe.withDefault VNil)
+                        |> Dict.insert "_walking?" (VBool (isWalking actor))
+                        |> Dict.insert "_talking?" (VBool (isTalking actor))
+                        |> Dict.insert "_direction" (VString (Direction.name actor.direction))
+            in
+            { state | heap = Dict.insert id stamped state.heap }
+
+        _ ->
+            state
 
 
 {-| `Nothing` means "not Zak-dispatchable, use `elmDispatch` instead" —
@@ -1495,6 +1559,11 @@ natives =
                 , ( "set_hotspot", NativeFunction setHotspotNative )
                 , ( "hide_layer", NativeFunction hideLayerNative )
                 , ( "show_layer", NativeFunction showLayerNative )
+                , ( "walking?", NativeZakExpr "function(actor): return actor._walking? end" )
+                , ( "talking?", NativeZakExpr "function(actor): return actor._talking? end" )
+                , ( "position", NativeZakExpr "function(actor): return { x = actor._x, y = actor._y } end" )
+                , ( "facing", NativeZakExpr "function(actor): return actor._direction end" )
+                , ( "in_room?", NativeZakExpr "function(actor, room): return actor._room == room._id end" )
                 ]
             )
         )

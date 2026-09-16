@@ -110,23 +110,24 @@ interpreter for that, and draining `pendingEffects` itself is the
 caller's job (`Main.elm`'s own `tickZak`), the same division of labor it
 already has for `Zak.Interpreter.tick` itself.
 
-`wait` is hard-coded `False` for `ActorSay`/`ActorWalkTo` — not a choice
-made here, a direct consequence of `Actor.say_line`/`walk_to` having no
-blocking argument in their Zak-level signature at all (see
-`design/Engine Implementation.md`'s own natives section): starting
-something is always fire-and-continue, matching the reference engine's
-own actorWalkTo/sayLine behavior; blocking on it is a separate, not-yet
--designed mechanism (`design/Zak Built-in Functions.md`'s `Thread`
-gotchas, extended to game-specific waits later).
+`ActorSay`/`ActorWalkTo` carry no blocking flag -- matches `Actor.say_line`/
+`walk_to` having no blocking argument in their Zak-level signature at all
+(see `design/Engine Implementation.md`'s own natives section): starting
+something is always fire-and-continue, confirmed directly against
+`engines/twp`'s own `actorWalkTo`/`sayLine` natives. Blocking, when a
+script wants it, is `Thread.wait_for` plus a `walking?`/`talking?` poll --
+the real engine's own `breakwhile*` sugar (`design/Zak Built-in
+Functions.md`'s `Thread` doc) -- not something these two `WorldChange`s
+themselves need to express.
 -}
 toWorldChange : Effect -> Maybe WorldChange
 toWorldChange effect =
     case ( effect.name, effect.args ) of
         ( "say_line", [ VString id, VString text ] ) ->
-            Just (ActorSay id text False)
+            Just (ActorSay id text)
 
         ( "walk_to", [ VString id, VNumber x, VNumber y ] ) ->
-            Just (ActorWalkTo id (Vector2.vec2 x y) False)
+            Just (ActorWalkTo id (Vector2.vec2 x y))
 
         ( "shut_up", [] ) ->
             Just SilenceAllActors

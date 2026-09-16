@@ -35,6 +35,7 @@ module Engine.Actor exposing
     , removeFromRoom
     , renderBalloon
     , resolveAnimationName
+    , resolvePendingVerb
     , runScript
     , setBalloon
     , setDirection
@@ -81,7 +82,7 @@ module's own history was.
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, Motor(..), SceneId, VerbId, WorldChange(..), inventoryId)
+import Engine exposing (Actor, ActorId, Motor(..), PendingVerb, SceneId, VerbId, WorldChange(..), inventoryId)
 import Engine.Animation exposing (Animation, Layer)
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Load as Load
@@ -208,8 +209,8 @@ textSpeed =
     0.075
 
 
-setBalloon : String -> Bool -> Actor -> Actor
-setBalloon text wait actor =
+setBalloon : String -> Actor -> Actor
+setBalloon text actor =
     let
         timeout =
             max 0.7 (toFloat (String.length text) * textSpeed)
@@ -217,7 +218,6 @@ setBalloon text wait actor =
         data =
             { text = text
             , timeout = timeout
-            , wait = wait
             }
     in
     replaceMotor (Talking data) actor
@@ -427,6 +427,7 @@ make id name =
     , zOrder = costumeZOrder
     , hiddenLayers = Set.empty
     , ignoresWalkboxes = False
+    , pendingVerb = Nothing
     }
 
 
@@ -436,21 +437,60 @@ make id name =
 
 {-| Runs `verb` (a `VerbId` string, optionally paired with `noun2` -- a
 second target, e.g. the armed inventory item in a "use X with" flow) against
-`target`. Zak-first: if `target.zakBehavior` is set and its table defines a
-field named `verb`, that Zak function runs instead of `elmDispatch`'s
-generic reply — see `zakDispatch`'s own doc for exactly when that applies
-and when it falls through. The room-approach wrapping below (walk the hero
-to `target` first, unless it's an inventory item) applies to *either*
-source uniformly, which is exactly why the branch lives inside this
-function rather than as a separate wrapper `Main.elm` would need to call
-around both paths in the right order.
+`target`, walking the hero to `target` first unless it's an inventory item.
+
+Ported from the real mechanic, not the Elm-side `runLock` hack this
+replaced: DeloresDev's own `execSentence`/`_actorArrived`
+(`Helpers/SystemHelpers.dinky`) and `engines/twp`'s own
+`WalkTo::actorArrived` (`motor.cpp`) both defer the actual verb dispatch
+until the walk motor genuinely finishes, rather than dispatching
+immediately and stalling *presentation* of the result behind a lock --
+starting a walk is always fire-and-continue, confirmed directly against
+`engines/twp`'s own `actorWalkTo` (`actorlib.cpp`), never blocking on its
+own. So this function itself never dispatches anything for a room target
+-- it just stashes the call on `Actor.pendingVerb` (mirroring DeloresDev's
+own `actor._exec`) and fires the walk; `resolvePendingVerb` is what
+actually runs it later, once the hero is there. See that function's own
+doc for exactly when/how that happens (it covers the "already in reach,
+no walk needed at all" case too, which never generates a motor-completion
+event to hook into otherwise).
+
+An inventory-item/roomless target skips all of this -- unchanged from
+before, `dispatchVerb` runs immediately, same as any other verb dispatch
+did previously.
+-}
+runScript : VerbId -> Maybe ActorId -> Actor -> { a | actors : Dict ActorId Actor, zakState : State } -> ( List WorldChange, State )
+runScript verb noun2 target model =
+    case target.roomId of
+        Just roomId ->
+            if roomId == inventoryId then
+                -- Do not approach an inventory item
+                dispatchVerb verb noun2 target model
+
+            else
+                -- Defer dispatch to `resolvePendingVerb`, once the hero
+                -- actually reaches `target` -- see this function's own doc.
+                ( [ ActorUpdate heroId (setPendingVerb { verb = verb, noun2 = noun2, targetId = target.id })
+                  , ActorWalkTo heroId (absUsePosition target)
+                  ]
+                , model.zakState
+                )
+
+        Nothing ->
+            dispatchVerb verb noun2 target model
+
+
+{-| Actually runs `verb` against `target` -- Zak-first (`target.zakBehavior`,
+if it defines a field named `verb`), falling back to `elmDispatch`'s
+generic reply otherwise. Split out of `runScript` so the same dispatch
+logic serves both its own immediate-dispatch cases (inventory/roomless
+targets) and `resolvePendingVerb`'s deferred one, uniformly.
 
 Widened to `zakState` (not just `actors`) and to return the resulting
 `State` alongside `changes`, since a Zak-dispatched verb can mutate its
 own table (Zak `Table`s mutate in place, same heap cell) and can queue
-`pendingEffects` a caller needs to drain — `Main.elm`'s own call site
-already has `zakState` on `PlayingModel`, this was just never threaded
-through before.
+`pendingEffects` a caller needs to drain — `Main.elm`'s own call sites
+already have `zakState` on `PlayingModel`.
 
 Refreshes every actor's own live-state snapshot (`refreshLiveState`)
 before dispatching -- the one moment a verb body might read live
@@ -460,32 +500,70 @@ actor/room state a `NativeFunction` otherwise has no access to at all
 other actor by its own global binding, not only the ones directly
 involved in this dispatch.
 -}
-runScript : VerbId -> Maybe ActorId -> Actor -> { a | actors : Dict ActorId Actor, zakState : State } -> ( List WorldChange, State )
-runScript verb noun2 target model =
+dispatchVerb : VerbId -> Maybe ActorId -> Actor -> { a | actors : Dict ActorId Actor, zakState : State } -> ( List WorldChange, State )
+dispatchVerb verb noun2 target model =
     let
         modelWithFreshState =
             { model | zakState = refreshLiveState model.actors model.zakState }
-
-        ( changes, zakState ) =
-            case zakDispatch verb noun2 target modelWithFreshState of
-                Just result ->
-                    result
-
-                Nothing ->
-                    ( elmDispatch verb, modelWithFreshState.zakState )
     in
-    case target.roomId of
-        Just roomId ->
-            if roomId == inventoryId then
-                -- Do not approach an inventory item
-                ( changes, zakState )
-
-            else
-                -- Try to reach target and then consume verb changes
-                ( ActorWalkTo heroId (absUsePosition target) True :: ActorSetDirection heroId target.useDirection :: changes, zakState )
+    case zakDispatch verb noun2 target modelWithFreshState of
+        Just result ->
+            result
 
         Nothing ->
-            ( changes, zakState )
+            ( elmDispatch verb, modelWithFreshState.zakState )
+
+
+setPendingVerb : PendingVerb -> Actor -> Actor
+setPendingVerb pending actor =
+    { actor | pendingVerb = Just pending }
+
+
+{-| Resolves a `pendingVerb` queued by `runScript` -- the two trigger points
+that call this are `Main.elm`'s own:
+
+  - `applyChangesHelp`'s `ActorWalkTo` branch, right after calling `walkTo`,
+    when that turns out *not* to have started a `Walking` motor at all
+    (already close enough to `target` -- `walkTo` itself just stops any
+    walk outright in that case, so there's no future motor-completion tick
+    to catch this otherwise).
+  - The per-tick actor-update loop, the instant a `Walking` motor a
+    `pendingVerb` was waiting on actually completes.
+
+Mirrors DeloresDev's own `_actorArrived` directly (`Helpers/
+SystemHelpers.dinky`): re-fetches `target` from `model.actors` by id
+rather than trusting the snapshot `runScript` captured back at click
+time, so the verb's effects reflect the world as it stands on arrival,
+not as it stood when the click happened. Drops the pending verb silently
+(no changes) if `target` no longer resolves at all (e.g. its room changed
+while the hero was walking) rather than crashing -- no real engine
+precedent covers this exact edge case, and doing nothing is the safe
+default. `target.useDirection` still gets faced right before dispatch,
+matching `runScript`'s own previous ordering.
+-}
+resolvePendingVerb : ActorId -> PendingVerb -> { a | actors : Dict ActorId Actor, zakState : State } -> ( List WorldChange, { a | actors : Dict ActorId Actor, zakState : State } )
+resolvePendingVerb actorId pending model =
+    let
+        clearedModel =
+            { model | actors = Engine.updateActor actorId clearPendingVerb model.actors }
+    in
+    case get pending.targetId clearedModel.actors of
+        Just target ->
+            let
+                ( changes, zakState ) =
+                    dispatchVerb pending.verb pending.noun2 target clearedModel
+            in
+            ( ActorSetDirection actorId target.useDirection :: changes
+            , { clearedModel | zakState = zakState }
+            )
+
+        Nothing ->
+            ( [], clearedModel )
+
+
+clearPendingVerb : Actor -> Actor
+clearPendingVerb actor =
+    { actor | pendingVerb = Nothing }
 
 
 {-| The generic fallback reply for any verb Zak doesn't handle -- one
@@ -660,7 +738,7 @@ say text =
 
 sayWithActor : ActorId -> String -> WorldChange
 sayWithActor actorId text =
-    ActorSay actorId text True
+    ActorSay actorId text
 
 
 
@@ -1383,21 +1461,21 @@ walkTo sourceSize walkboxes target actor =
                 |> replaceMotor (Walking data)
 
 
-{-| Note: `runLock` is intentionally still hand-balanced (`Main.elm`'s
-`applyChangesHelp` on `wait = True` WorldChanges, decremented here when a
-motor naturally completes), not derived from `motors` — see the "motors"
-refactor plan, section 3.
+{-| Advances every time-based motor by `dt`. The returned `Bool` is `True`
+exactly on the tick a `Walking` motor completes -- `Main.elm`'s per-tick
+actor-update loop uses it to know when to resolve a `pendingVerb` that was
+waiting on this actor to arrive (see `Actor.resolvePendingVerb`'s own
+doc). `Talking`'s own completion needs no equivalent signal -- nothing
+external depends on it since `wait`/`runLock` stopped being derived from
+actor motors at all.
 -}
-update : Float -> Actor -> ( Int, Actor )
+update : Float -> Actor -> ( Bool, Actor )
 update dt actor =
     let
-        ( runlock1, actor1 ) =
+        ( arrived, actor1 ) =
             updateWalking dt actor
-
-        ( runlock2, actor2 ) =
-            updateTalking dt actor1
     in
-    ( runlock1 + runlock2, actor2 )
+    ( arrived, updateTalking dt actor1 )
 
 
 {-| This leg's own overshoot-stop condition (`Vector2.dot data.startingDir
@@ -1407,10 +1485,9 @@ arriving at this leg's own `target` instead starts the *next* leg
 (re-aiming `startingDir`/`target` at `remaining`'s head, actor's own
 `direction` turning to face it, same as `walkTo` itself does when a walk
 first starts). Only once `remaining` is genuinely empty does arriving
-actually stop the walk -- the exact same `removeMotor`/`-1` runlock
-behaviour this function always had for a single-leg walk.
+actually stop the walk and report `True` -- `update`'s own doc.
 -}
-updateWalking : Float -> Actor -> ( Int, Actor )
+updateWalking : Float -> Actor -> ( Bool, Actor )
 updateWalking dt actor =
     case getWalking actor of
         Just data ->
@@ -1420,7 +1497,7 @@ updateWalking dt actor =
             in
             if Vector2.dot data.startingDir d > 0 then
                 -- Keep moving
-                ( 0, moveTo dt data.startingDir actor )
+                ( False, moveTo dt data.startingDir actor )
 
             else
                 case data.remaining of
@@ -1429,31 +1506,31 @@ updateWalking dt actor =
                             nextDir =
                                 Vector2.direction next actor.position
                         in
-                        ( 0
+                        ( False
                         , { actor | direction = Vector2.toDirection nextDir }
                             |> replaceMotor (Walking { startingDir = nextDir, target = next, remaining = rest })
                         )
 
                     [] ->
-                        -- Stop
-                        ( -1, removeMotor (Walking data) actor )
+                        -- Arrived
+                        ( True, removeMotor (Walking data) actor )
 
         Nothing ->
-            ( 0, actor )
+            ( False, actor )
 
 
-updateTalking : Float -> Actor -> ( Int, Actor )
+updateTalking : Float -> Actor -> Actor
 updateTalking dt actor =
     case getTalking actor of
         Just data ->
             if data.timeout > 0 then
-                ( 0, replaceMotor (Talking { data | timeout = data.timeout - dt }) actor )
+                replaceMotor (Talking { data | timeout = data.timeout - dt }) actor
 
             else
-                ( -1, removeMotor (Talking data) actor )
+                removeMotor (Talking data) actor
 
         Nothing ->
-            ( 0, actor )
+            actor
 
 
 {-| True if `a` and `b` are the same `Motor` constructor, regardless of

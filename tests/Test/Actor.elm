@@ -102,7 +102,7 @@ runScriptSuite =
                 -- filtered out here, this test is only about the verb's own
                 -- effect.
                 List.filter (not << isDefineActorNoise) changes
-                    |> Expect.equal [ ActorSay "Taylor" "Hello!" False ]
+                    |> Expect.equal [ ActorSay "Taylor" "Hello!" ]
         , test "zakBehavior = Nothing still runs the old Elm closure -- zero regression for every existing actor" <|
             \_ ->
                 let
@@ -115,7 +115,7 @@ runScriptSuite =
                     ( changes, _ ) =
                         Actor.runScript Verb.look_at Nothing actor (context state (Dict.singleton "Taylor" actor))
                 in
-                changes |> Expect.equal [ ActorSay Actor.heroId "Nothing happens." True ]
+                changes |> Expect.equal [ ActorSay Actor.heroId "Nothing happens." ]
         , test "a Zak table that doesn't define the invoked verb falls back to the Elm closure too, not an error" <|
             \_ ->
                 let
@@ -133,7 +133,7 @@ runScriptSuite =
                     ( changes, _ ) =
                         Actor.runScript Verb.look_at Nothing actor (context state (Dict.singleton "Taylor" actor))
                 in
-                changes |> Expect.equal [ ActorSay Actor.heroId "Nothing happens." True ]
+                changes |> Expect.equal [ ActorSay Actor.heroId "Nothing happens." ]
         , test "a verb body raising a RuntimeError becomes a ScriptError, and zakState is left as it was right before the verb itself ran" <|
             \_ ->
                 let
@@ -200,55 +200,163 @@ runScriptSuite =
 
                     other ->
                         Expect.fail ("expected a single ScriptError, got: " ++ Debug.toString other)
+        , test "a real room target defers dispatch entirely: runScript doesn't run the verb yet, just queues a pendingVerb (via ActorUpdate) and starts the walk" <|
+            \_ ->
+                let
+                    ( _, state ) =
+                        runWithState "return 1"
+
+                    target =
+                        Actor.make "CashRegister" "Cash Register"
+                            |> Actor.setRoom "Diner"
+                            |> Actor.setUsePosition (vec2 50 0)
+
+                    hero =
+                        Actor.make Actor.heroId "Delores" |> Actor.setRoom "Diner"
+
+                    actors =
+                        Dict.fromList [ ( Actor.heroId, hero ), ( "CashRegister", target ) ]
+
+                    ( changes, newZakState ) =
+                        Actor.runScript Verb.look_at Nothing target (context state actors)
+                in
+                case changes of
+                    [ ActorUpdate updatedActorId setPending, ActorWalkTo walkActorId walkTarget ] ->
+                        Expect.all
+                            [ \_ -> updatedActorId |> Expect.equal Actor.heroId
+                            , \_ -> walkActorId |> Expect.equal Actor.heroId
+                            , \_ -> walkTarget |> Expect.equal (Actor.absUsePosition target)
+                            , \_ ->
+                                (setPending hero).pendingVerb
+                                    |> Expect.equal (Just { verb = Verb.look_at, noun2 = Nothing, targetId = "CashRegister" })
+                            , \_ -> newZakState |> Expect.equal state
+                            ]
+                            ()
+
+                    other ->
+                        Expect.fail ("expected [ActorUpdate, ActorWalkTo], got: " ++ Debug.toString other)
+        , test "resolvePendingVerb re-fetches the live target, dispatches the verb, faces it, and clears pendingVerb" <|
+            \_ ->
+                let
+                    ( value, state ) =
+                        runWithState
+                            """
+                            return define_actor("Taylor", {
+                                verb_look_at = function(self):
+                                    Actor.say_line(self, "A friendly face.")
+                                    return nil
+                                end
+                            })
+                            """
+
+                    target =
+                        Actor.make "Taylor" "Taylor"
+                            |> Actor.setZakBehavior value
+                            |> Actor.setRoom "Diner"
+                            |> Actor.setUseDirection Back
+
+                    pending =
+                        { verb = Verb.look_at, noun2 = Nothing, targetId = "Taylor" }
+
+                    hero =
+                        Actor.make Actor.heroId "Delores"
+                            |> Actor.setRoom "Diner"
+                            |> (\a -> { a | pendingVerb = Just pending })
+
+                    actors =
+                        Dict.fromList [ ( Actor.heroId, hero ), ( "Taylor", target ) ]
+
+                    ( changes, resolvedModel ) =
+                        Actor.resolvePendingVerb Actor.heroId pending (context state actors)
+                in
+                Expect.all
+                    [ \_ ->
+                        List.filter (not << isDefineActorNoise) changes
+                            |> Expect.equal [ ActorSetDirection Actor.heroId Back, ActorSay "Taylor" "A friendly face." ]
+                    , \_ ->
+                        Actor.get Actor.heroId resolvedModel.actors
+                            |> Maybe.andThen .pendingVerb
+                            |> Expect.equal Nothing
+                    ]
+                    ()
+        , test "resolvePendingVerb silently drops the pending verb if the target no longer resolves (e.g. it left the room)" <|
+            \_ ->
+                let
+                    ( _, state ) =
+                        runWithState "return 1"
+
+                    pending =
+                        { verb = Verb.look_at, noun2 = Nothing, targetId = "Gone" }
+
+                    hero =
+                        Actor.make Actor.heroId "Delores" |> (\a -> { a | pendingVerb = Just pending })
+
+                    actors =
+                        Dict.singleton Actor.heroId hero
+
+                    ( changes, resolvedModel ) =
+                        Actor.resolvePendingVerb Actor.heroId pending (context state actors)
+                in
+                Expect.all
+                    [ \_ -> changes |> Expect.equal []
+                    , \_ ->
+                        Actor.get Actor.heroId resolvedModel.actors
+                            |> Maybe.andThen .pendingVerb
+                            |> Expect.equal Nothing
+                    ]
+                    ()
         ]
 
 
 {-| Covers the `Actor.motors` unification: `walkTo`/`setBalloon` each start
-their own motor independently, `update` clears a motor (and reports a -1
-runlock) only once it naturally completes, and -- the actual point of the
-redesign -- an actor can have both a `Walking` and a `Talking` motor active
-at once, each completing on its own schedule.
+their own motor independently, and -- the actual point of the redesign --
+an actor can have both a `Walking` and a `Talking` motor active at once,
+each completing on its own schedule. `update`'s own `Bool` return only
+ever reports the `Walking` motor's own completion (`True` on arrival) --
+`Main.elm`'s `pendingVerb` resolution is the one thing that needs to know
+when that happens; nothing needs an equivalent signal for `Talking`
+completing, so it isn't one.
 -}
 motorsSuite : Test
 motorsSuite =
     describe "Actor motors (walking/talking)"
-        [ test "walkTo starts a Walking motor; arriving clears it and reports a -1 runlock" <|
+        [ test "walkTo starts a Walking motor; arriving clears it and reports arrived = True" <|
             \_ ->
                 let
                     actor0 =
                         Actor.make "hero" "Hero" |> Actor.walkTo (vec2 0 0) [] (vec2 10 0)
 
-                    ( runlock1, actor1 ) =
+                    ( arrived1, actor1 ) =
                         Actor.update 1.0 actor0
 
-                    ( runlock2, actor2 ) =
+                    ( arrived2, actor2 ) =
                         Actor.update 1.0 actor1
                 in
                 Expect.all
                     [ \_ -> Actor.isWalking actor0 |> Expect.equal True
-                    , \_ -> runlock1 |> Expect.equal 0
+                    , \_ -> arrived1 |> Expect.equal False
                     , \_ -> Actor.isWalking actor1 |> Expect.equal True
-                    , \_ -> runlock2 |> Expect.equal -1
+                    , \_ -> arrived2 |> Expect.equal True
                     , \_ -> Actor.isWalking actor2 |> Expect.equal False
                     ]
                     ()
-        , test "setBalloon starts a Talking motor; the timeout expiring clears it and reports a -1 runlock" <|
+        , test "setBalloon starts a Talking motor; the timeout expiring clears it, unreported since it's not the Walking motor" <|
             \_ ->
                 let
                     actor0 =
-                        Actor.make "hero" "Hero" |> Actor.setBalloon "Hi" False
+                        Actor.make "hero" "Hero" |> Actor.setBalloon "Hi"
 
-                    ( runlock1, actor1 ) =
+                    ( arrived1, actor1 ) =
                         Actor.update 1.0 actor0
 
-                    ( runlock2, actor2 ) =
+                    ( arrived2, actor2 ) =
                         Actor.update 1.0 actor1
                 in
                 Expect.all
                     [ \_ -> Actor.isTalking actor0 |> Expect.equal True
-                    , \_ -> runlock1 |> Expect.equal 0
+                    , \_ -> arrived1 |> Expect.equal False
                     , \_ -> Actor.isTalking actor1 |> Expect.equal True
-                    , \_ -> runlock2 |> Expect.equal -1
+                    , \_ -> arrived2 |> Expect.equal False
                     , \_ -> Actor.isTalking actor2 |> Expect.equal False
                     ]
                     ()
@@ -258,29 +366,29 @@ motorsSuite =
                     actor0 =
                         Actor.make "hero" "Hero"
                             |> Actor.walkTo (vec2 0 0) [] (vec2 10 0)
-                            |> Actor.setBalloon "Hi" False
+                            |> Actor.setBalloon "Hi"
 
-                    ( runlock1, actor1 ) =
+                    ( arrived1, actor1 ) =
                         Actor.update 0.3 actor0
 
-                    ( runlock2, actor2 ) =
+                    ( arrived2, actor2 ) =
                         Actor.update 0.3 actor1
 
-                    ( runlock3, actor3 ) =
+                    ( arrived3, actor3 ) =
                         Actor.update 0.3 actor2
 
-                    ( runlock4, actor4 ) =
+                    ( arrived4, actor4 ) =
                         Actor.update 0.3 actor3
                 in
                 Expect.all
                     [ \_ -> ( Actor.isWalking actor0, Actor.isTalking actor0 ) |> Expect.equal ( True, True )
-                    , \_ -> runlock1 |> Expect.equal 0
+                    , \_ -> arrived1 |> Expect.equal False
                     , \_ -> ( Actor.isWalking actor1, Actor.isTalking actor1 ) |> Expect.equal ( True, True )
-                    , \_ -> runlock2 |> Expect.equal -1
+                    , \_ -> arrived2 |> Expect.equal True
                     , \_ -> ( Actor.isWalking actor2, Actor.isTalking actor2 ) |> Expect.equal ( False, True )
-                    , \_ -> runlock3 |> Expect.equal 0
+                    , \_ -> arrived3 |> Expect.equal False
                     , \_ -> ( Actor.isWalking actor3, Actor.isTalking actor3 ) |> Expect.equal ( False, True )
-                    , \_ -> runlock4 |> Expect.equal -1
+                    , \_ -> arrived4 |> Expect.equal False
                     , \_ -> ( Actor.isWalking actor4, Actor.isTalking actor4 ) |> Expect.equal ( False, False )
                     ]
                     ()
@@ -450,7 +558,7 @@ queryStateSuite =
                         Actor.make "Taylor" "Taylor"
                             |> Actor.setZakBehavior value
                             |> Actor.walkTo (vec2 0 0) [] (vec2 100 100)
-                            |> Actor.setBalloon "Hi" False
+                            |> Actor.setBalloon "Hi"
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setRoom "Diner"
                             |> Actor.setDirection Back
@@ -529,10 +637,10 @@ queryStateSuite =
                 in
                 List.filter (not << isDefineActorNoise) changes
                     |> Expect.equal
-                        [ ActorSay "Taylor" "walking" False
-                        , ActorSay "Taylor" "not talking" False
-                        , ActorSay "Taylor" "Back" False
-                        , ActorSay "Taylor" "10,20" False
+                        [ ActorSay "Taylor" "walking"
+                        , ActorSay "Taylor" "not talking"
+                        , ActorSay "Taylor" "Back"
+                        , ActorSay "Taylor" "10,20"
                         ]
         , test "querying another actor's own live state, by its own global binding rather than self/noun2, reflects that actor's real data -- proves the refresh covers the whole dict" <|
             \_ ->
@@ -575,5 +683,5 @@ queryStateSuite =
                         Actor.runScript Verb.talk_to Nothing taylorActor (context state actors)
                 in
                 List.filter (not << isDefineActorNoise) changes
-                    |> Expect.equal [ ActorSay "Taylor" "coroner walking" False ]
+                    |> Expect.equal [ ActorSay "Taylor" "coroner walking" ]
         ]

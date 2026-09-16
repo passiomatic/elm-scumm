@@ -780,11 +780,26 @@ playingUpdate msg model =
                     List.foldl
                         (\a accum ->
                             let
-                                ( runLock, newActor ) =
+                                ( arrived, newActor ) =
                                     Actor.update dt a
+
+                                accumWithActor =
+                                    { accum | actors = Dict.insert a.id newActor accum.actors }
                             in
-                            { accum | actors = Dict.insert a.id newActor accum.actors }
-                                |> Engine.updateRunLock runLock
+                            case ( arrived, newActor.pendingVerb ) of
+                                ( True, Just pending ) ->
+                                    -- The `Walking` motor a `pendingVerb`
+                                    -- was waiting on just completed --
+                                    -- resolve it now, same tick. See
+                                    -- `Actor.resolvePendingVerb`'s own doc.
+                                    let
+                                        ( changes, resolvedAccum ) =
+                                            Actor.resolvePendingVerb a.id pending accumWithActor
+                                    in
+                                    { resolvedAccum | pendingChanges = resolvedAccum.pendingChanges ++ changes }
+
+                                _ ->
+                                    accumWithActor
                         )
                         model
                         actors
@@ -954,7 +969,7 @@ playingUpdate msg model =
                                             []
 
                                         else
-                                            [ ActorWalkTo Actor.heroId roomPoint False
+                                            [ ActorWalkTo Actor.heroId roomPoint
                                             ]
 
                                     Nothing ->
@@ -1088,24 +1103,12 @@ applyChangesHelp dt changes model =
         case changes of
             change :: rest ->
                 case change of
-                    ActorSay actorId text wait ->
+                    ActorSay actorId text ->
                         let
                             newActors =
-                                Engine.updateActor actorId (Actor.setBalloon text wait) model.actors
-
-                            newModel =
-                                { model
-                                    | actors = newActors
-                                }
-                                    |> Engine.updateRunLock
-                                        (if wait then
-                                            1
-
-                                         else
-                                            0
-                                        )
+                                Engine.updateActor actorId (Actor.setBalloon text) model.actors
                         in
-                        applyChangesHelp dt rest newModel
+                        applyChangesHelp dt rest { model | actors = newActors }
 
                     ActorPickUp itemId ->
                         let
@@ -1130,7 +1133,7 @@ applyChangesHelp dt changes model =
                         in
                         applyChangesHelp dt rest { model | actors = newActors }
 
-                    ActorWalkTo actorId target wait ->
+                    ActorWalkTo actorId target ->
                         let
                             size =
                                 Actor.get actorId model.actors
@@ -1146,18 +1149,27 @@ applyChangesHelp dt changes model =
                                     model.actors
 
                             newModel =
-                                { model
-                                    | actors = newActors
-                                }
-                                    |> Engine.updateRunLock
-                                        (if wait then
-                                            1
-
-                                         else
-                                            0
-                                        )
+                                { model | actors = newActors }
                         in
-                        applyChangesHelp dt rest newModel
+                        -- If `walkTo` didn't actually start a `Walking`
+                        -- motor (already close enough), there's no future
+                        -- motor-completion tick to resolve a `pendingVerb`
+                        -- with -- resolve it right here instead. See
+                        -- `Actor.resolvePendingVerb`'s own doc.
+                        case Actor.get actorId newActors |> Maybe.andThen (\a -> Maybe.map (\p -> ( a, p )) a.pendingVerb) of
+                            Just ( actor, pending ) ->
+                                if Actor.getWalking actor == Nothing then
+                                    let
+                                        ( resolvedChanges, resolvedModel ) =
+                                            Actor.resolvePendingVerb actorId pending newModel
+                                    in
+                                    applyChangesHelp dt (resolvedChanges ++ rest) resolvedModel
+
+                                else
+                                    applyChangesHelp dt rest newModel
+
+                            Nothing ->
+                                applyChangesHelp dt rest newModel
 
                     ActorStopWalking actorId ->
                         applyChangesHelp dt rest { model | actors = Engine.updateActor actorId Actor.stopWalking model.actors }
@@ -1173,7 +1185,7 @@ applyChangesHelp dt changes model =
                                         Vector2.add (Actor.absAnchor size actor)
                                             (Vector2.scale distance (Vector2.fromDirection actor.direction))
                                 in
-                                applyChangesHelp dt (ActorWalkTo actorId target False :: rest) model
+                                applyChangesHelp dt (ActorWalkTo actorId target :: rest) model
 
                             Nothing ->
                                 applyChangesHelp dt rest model
@@ -1306,7 +1318,7 @@ applyChangesHelp dt changes model =
                         in
                         applyChangesHelp dt rest { model | actors = newActors }
 
-                    ActorTagUpdate actorId fn ->
+                    ActorUpdate actorId fn ->
                         let
                             newActors =
                                 Engine.updateActor actorId fn model.actors

@@ -174,11 +174,11 @@ suite =
             [ test "say_line" <|
                 \_ ->
                     Load.toWorldChange { name = "say_line", args = [ VString "Taylor", VString "Hi" ] }
-                        |> Expect.equal (Just (ActorSay "Taylor" "Hi" False))
+                        |> Expect.equal (Just (ActorSay "Taylor" "Hi"))
             , test "walk_to" <|
                 \_ ->
                     Load.toWorldChange { name = "walk_to", args = [ VString "Taylor", VNumber 10, VNumber 20 ] }
-                        |> Expect.equal (Just (ActorWalkTo "Taylor" (Vector2.vec2 10 20) False))
+                        |> Expect.equal (Just (ActorWalkTo "Taylor" (Vector2.vec2 10 20)))
             , test "shut_up" <|
                 \_ ->
                     Load.toWorldChange { name = "shut_up", args = [] }
@@ -260,7 +260,7 @@ suite =
                             I.drainEffects state
                     in
                     List.filterMap Load.toWorldChange effects
-                        |> Expect.equal (defineActorDefaults taylor ++ [ ActorSay "Taylor" "Hi there!" False ])
+                        |> Expect.equal (defineActorDefaults taylor ++ [ ActorSay "Taylor" "Hi there!" ])
             , test "Actor.walk_to drains into an ActorWalkTo WorldChange, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let
@@ -276,7 +276,7 @@ suite =
                             I.drainEffects state
                     in
                     List.filterMap Load.toWorldChange effects
-                        |> Expect.equal (defineActorDefaults taylor ++ [ ActorWalkTo "Taylor" (Vector2.vec2 10 20) False ])
+                        |> Expect.equal (defineActorDefaults taylor ++ [ ActorWalkTo "Taylor" (Vector2.vec2 10 20) ])
             , test "Actor.shut_up drains into a SilenceAllActors WorldChange" <|
                 \_ ->
                     let

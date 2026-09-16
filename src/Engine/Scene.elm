@@ -630,10 +630,27 @@ points (real `Diner.json` only ever has two; `Engine.Scale` itself only
 has room for a two-point linear interpolation either way). Falls back to
 a flat, always-1.0 scale if there's no usable point at all -- structural,
 no hard crash, same as this module's other decode fallbacks.
+
+`roomHeight` (the scene's own `size.y`, same parameter `objectPositionY`
+already takes) flips each point's raw `y` via `roomHeight - y` before
+sorting -- `scripts/convert_wimpy.py` copies `scaling`'s `y`s straight
+from the source `.wimpy` **unflipped** (confirmed directly: no arithmetic
+at all, unlike `objects[].position`, which the source is *also* raw
+floor-up on, but which `objectPositionY` already flips before it ever
+reaches an `Actor`). `scaleAt` is always queried with `Actor.absAnchor`'s
+own Y, which is plain top-down screen space like every other
+`Actor.position` -- feeding it a still-floor-up `Scale` silently swapped
+which calibration point counted as "near camera" for which, without
+either end ever raising an error (a live-caught regression: Delores
+rendered bigger near the door, background, than near Coroner,
+foreground -- exactly backwards). Flipping here, once, keeps `Scale`
+itself and `scaleAt`'s own interpolation in the one top-down convention
+every other position in this codebase already uses, rather than
+special-casing `scaleAt`'s query site instead.
 -}
-parseScaling : List String -> Scale
-parseScaling entries =
-    case entries |> List.filterMap parseScalePoint |> List.sortBy .y of
+parseScaling : Float -> List String -> Scale
+parseScaling roomHeight entries =
+    case entries |> List.filterMap (parseScalePoint roomHeight) |> List.sortBy .y of
         [] ->
             { minScale = 1, minY = 0, maxScale = 1, maxY = 0 }
 
@@ -645,11 +662,11 @@ parseScaling entries =
             { minScale = first.scale, minY = first.y, maxScale = last.scale, maxY = last.y }
 
 
-parseScalePoint : String -> Maybe { scale : Float, y : Float }
-parseScalePoint entry =
+parseScalePoint : Float -> String -> Maybe { scale : Float, y : Float }
+parseScalePoint roomHeight entry =
     case String.split "@" entry of
         [ scaleStr, yStr ] ->
-            Maybe.map2 (\scale y -> { scale = scale, y = y }) (String.toFloat scaleStr) (String.toFloat yStr)
+            Maybe.map2 (\scale y -> { scale = scale, y = roomHeight - y }) (String.toFloat scaleStr) (String.toFloat yStr)
 
         _ ->
             Nothing

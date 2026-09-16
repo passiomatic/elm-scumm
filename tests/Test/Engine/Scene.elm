@@ -287,17 +287,17 @@ suite =
                     decode BankFixture.json
                         |> Result.map (\scene -> ( scene.enter "$Hero", scene.zakBehavior ))
                         |> Expect.equal (Ok ( [], Nothing ))
-            , test "parseScaling: two \"<scale>@<y>\" strings become minScale/minY/maxScale/maxY, sorted by y regardless of source order" <|
+            , test "parseScaling: two \"<scale>@<y>\" strings become minScale/minY/maxScale/maxY, sorted by y regardless of source order -- y flipped floor-up-to-top-down via roomHeight first, same convention as Actor.absAnchor's own Y" <|
                 \_ ->
-                    Scene.parseScaling [ ".80@82", "1.304@14" ]
-                        |> Expect.equal { minScale = 1.304, minY = 14, maxScale = 0.8, maxY = 82 }
-            , test "parseScaling: more than two scaling points still resolves to the smallest/largest y, not the first two encountered" <|
+                    Scene.parseScaling 180 [ ".80@82", "1.304@14" ]
+                        |> Expect.equal { minScale = 0.8, minY = 98, maxScale = 1.304, maxY = 166 }
+            , test "parseScaling: more than two scaling points still resolves to the smallest/largest (flipped) y, not the first two encountered" <|
                 \_ ->
-                    Scene.parseScaling [ "1.2@0", "1.0@58", ".85@78" ]
-                        |> Expect.equal { minScale = 1.2, minY = 0, maxScale = 0.85, maxY = 78 }
+                    Scene.parseScaling 180 [ "1.2@0", "1.0@58", ".85@78" ]
+                        |> Expect.equal { minScale = 0.85, minY = 102, maxScale = 1.2, maxY = 180 }
             , test "parseScaling: no scaling data at all falls back to a flat 1.0 scale, not a crash" <|
                 \_ ->
-                    Scene.parseScaling []
+                    Scene.parseScaling 180 []
                         |> Expect.equal { minScale = 1, minY = 0, maxScale = 1, maxY = 0 }
             , test "scaleAt: below the range clamps to minScale, not extrapolated" <|
                 \_ ->
@@ -315,15 +315,15 @@ suite =
                 \_ ->
                     Scene.scaleAt { minScale = 1, minY = 0, maxScale = 1, maxY = 0 } 42
                         |> Expect.within (Expect.Absolute 0.0001) 1
-            , test "scaleAt fed Diner's own real parsed curve, at its two real calibration points -- a direct, evidenced regression check" <|
+            , test "scaleAt fed Diner's own real parsed curve, at its two real calibration points (flipped to top-down via Diner's own roomHeight of 180) -- a direct, evidenced regression check" <|
                 \_ ->
                     let
                         curve =
-                            Scene.parseScaling [ "1.304@14", ".80@82" ]
+                            Scene.parseScaling 180 [ "1.304@14", ".80@82" ]
                     in
                     Expect.all
-                        [ \_ -> Scene.scaleAt curve 14 |> Expect.within (Expect.Absolute 0.0001) 1.304
-                        , \_ -> Scene.scaleAt curve 82 |> Expect.within (Expect.Absolute 0.0001) 0.8
+                        [ \_ -> Scene.scaleAt curve 166 |> Expect.within (Expect.Absolute 0.0001) 1.304
+                        , \_ -> Scene.scaleAt curve 98 |> Expect.within (Expect.Absolute 0.0001) 0.8
                         ]
                         ()
             ]

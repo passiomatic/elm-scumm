@@ -1438,11 +1438,14 @@ room-embedded -- gets full rendering "for free," costumed actor and
 object alike.
 
 Also resolves the real, room-driven render scale here -- `Engine.Scene.
-scaleAt`, fed `sceneAssets.scene.scaling` (parsed via `Scene.parseScaling`)
-and this actor's own anchor Y (`Actor.absAnchor size actor`, the "where
-this actor is actually standing" point `walkTo`/`isCloseTo`/`ChangeRoom`
-already use -- not raw `actor.position`, which differs from the anchor by
-a real, non-trivial amount for the default bottom-center anchor ratio).
+scaleAt`, fed `sceneAssets.scene.scaling` (parsed via `Scene.parseScaling`,
+which also needs `sceneAssets.scene.size.y` to flip the curve's raw,
+floor-up `y`s into the same top-down convention this actor's own anchor Y
+is already in -- see `parseScaling`'s own doc for why) and this actor's
+own anchor Y (`Actor.absAnchor size actor`, the "where this actor is
+actually standing" point `walkTo`/`isCloseTo`/`ChangeRoom` already use --
+not raw `actor.position`, which differs from the anchor by a real,
+non-trivial amount for the default bottom-center anchor ratio).
 Computed uniformly for every actor, objects included -- cheap, pure
 arithmetic over 1-2 short strings, consistent with this codebase's
 existing "recompute per frame, don't cache" convention -- `Engine.Actor.
@@ -1458,7 +1461,7 @@ actorEntities projectionMatrix camera model sceneAssets actor =
                     actorSize model actor
 
                 scale =
-                    Scene.scaleAt (Scene.parseScaling sceneAssets.scene.scaling) (Actor.absAnchor size actor).y
+                    Scene.scaleAt (Scene.parseScaling sceneAssets.scene.size.y sceneAssets.scene.scaling) (Actor.absAnchor size actor).y
             in
             Actor.toEntity projectionMatrix camera model.lastFrameTime costumeAssets scale actor
 

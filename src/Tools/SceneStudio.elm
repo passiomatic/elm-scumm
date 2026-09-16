@@ -1241,7 +1241,7 @@ viewScene zoom selectedObjectName hiddenLayerZOrders scene sheet =
         selectedMarkers =
             scene.objects
                 |> List.filter (\object -> Just object.name == selectedObjectName)
-                |> List.concatMap (viewObjectMarkers scene.size.y)
+                |> List.concatMap viewObjectMarkers
     in
     div
         [ style "width" (px (scene.size.x * zoom))
@@ -1259,7 +1259,7 @@ viewScene zoom selectedObjectName hiddenLayerZOrders scene sheet =
             , on "click" (Decode.map2 ClickedScene (Decode.field "clientX" Decode.float) (Decode.field "clientY" Decode.float))
             ]
             (List.map (viewParallaxLayer imageUrl sheet) visibleLayers
-                ++ List.map (viewObject scene.size.y selectedObjectName imageUrl sheet) scene.objects
+                ++ List.map (viewObject selectedObjectName imageUrl sheet) scene.objects
                 ++ selectedMarkers
             )
         ]
@@ -1340,8 +1340,8 @@ the box's own size/position the way a border would, so the selection
 highlight can't ever nudge this object's real, already-verified
 geometry.
 -}
-viewObject : Float -> Maybe String -> String -> SpriteSheet -> ObjectEntry -> Html Msg
-viewObject roomHeight selectedObjectName imageUrl sheet object =
+viewObject : Maybe String -> String -> SpriteSheet -> ObjectEntry -> Html Msg
+viewObject selectedObjectName imageUrl sheet object =
     case renderableFrame sheet object of
         Nothing ->
             text ""
@@ -1350,7 +1350,7 @@ viewObject roomHeight selectedObjectName imageUrl sheet object =
             div
                 [ style "position" "absolute"
                 , style "left" (px (object.position.x - geometry.sourceSize.x / 2))
-                , style "top" (px (objectPositionY roomHeight object - geometry.sourceSize.y / 2))
+                , style "top" (px (object.position.y - geometry.sourceSize.y / 2))
                 , style "z-index" (objectZIndexFor zOrder)
                 ]
                 [ viewFrame
@@ -1368,40 +1368,27 @@ viewObject roomHeight selectedObjectName imageUrl sheet object =
                 ]
 
 
-{-| `position.y` measures height _above the floor_, not distance down
-from the ceiling -- confirmed directly against the real Wimpy editor,
-not guessed: selecting `wallClock` there draws its `hotspot` rectangle
-correctly high up on the wall around the clock face, while its (quite
-different) `usePosition`/`usePosition2` markers land on the floor in
-front of it. Plugging `wallClock`'s real numbers
-(`position.y = 149`, `hotspot.y = -12`, `hotspot.height = 25`)
-through as-authored floor-up coordinates and flipping only at the very
-end (`roomHeight - worldY`) lands the hotspot box at CSS `y = 18..43`
-out of a `180`-tall room -- 10-24% down from the ceiling, exactly where
-Wimpy draws it. `Engine.Scene`'s own doc says the coordinate system is
-top-left/Y-down, and that's still right for `background`/`layers`
-(confirmed independently, by matching real atlas crop rects pixel for
-pixel) -- it just isn't the convention `objects[].position` itself
-uses. `offset`/`sourceSize` (a frame's own trim geometry within its
-atlas canvas) stay plain image-space Y-down throughout, unaffected by
-any of this -- only the _anchor_ (`position`) needs flipping, so the
-existing center-anchor math downstream is otherwise untouched.
+{-| **No Y-flip happens in this module anymore.** `object.position`/
+`.hotspot`/`.usePosition` used to be authored "floor-up" (height above
+the floor, not plain top-down room/CSS-space Y) -- this module used to
+flip all three itself, at render time (`objectPositionY`'s own
+`roomHeight - y`, plus a further `+ height` adjustment for `hotspot`
+specifically, confirmed at the time against the real Wimpy editor's own
+`wallClock` numbers). `scripts/convert_wimpy.py` now bakes all of that
+in once, at conversion time (the same engine-side flip `Engine.Actor.
+objectActor`/`Engine.Scene.objectPositionY` used to also duplicate at
+runtime, before this same change removed those too -- see this feature's
+own plan doc, "Normalize Y-coordinates at the source for every remaining
+game entity") -- so `object.position.y` is already plain top-down CSS Y,
+and `hotspot`/`usePosition`'s own local `y` offsets are already plain
+additive (`object.position.y + localY` lands exactly on the real point,
+no further flip or `+ height` adjustment needed). `offset`/`sourceSize`
+(a frame's own trim geometry within its atlas canvas) stay plain
+image-space Y-down throughout, unaffected by any of this either way.
 -}
-objectPositionY : Float -> ObjectEntry -> Float
-objectPositionY roomHeight object =
-    roomHeight - object.position.y
-
-
-{-| A local, floor-up Y offset (`hotspot.y`, `usePosition.y`,
-...) converted straight to CSS -- built on `objectPositionY` exactly
-the way that function's own doc derives the hotspot example
-(`objectPositionY roomHeight object` _is_ "where local `y = 0` lands in
-CSS terms", so subtracting any other local `y` from it gives that
-point's own CSS position, the same arithmetic either way).
--}
-localYToCssY : Float -> ObjectEntry -> Float -> Float
-localYToCssY roomHeight object localY =
-    objectPositionY roomHeight object - localY
+localYToCssY : ObjectEntry -> Float -> Float
+localYToCssY object localY =
+    object.position.y + localY
 
 
 {-| Debug overlays mirroring what the real Wimpy editor shows when an
@@ -1423,29 +1410,30 @@ now -- kept as small, separately-callable pieces (`viewHotspotMarker`,
 on/off toggle later is a small, local change, not a restructure.
 
 -}
-viewObjectMarkers : Float -> ObjectEntry -> List (Html msg)
-viewObjectMarkers roomHeight object =
+viewObjectMarkers : ObjectEntry -> List (Html msg)
+viewObjectMarkers object =
     (object.hotspot
-        |> Maybe.map (viewHotspotMarker roomHeight object >> List.singleton)
+        |> Maybe.map (viewHotspotMarker object >> List.singleton)
         |> Maybe.withDefault []
     )
-        ++ viewUsePositionMarker roomHeight object
+        ++ viewUsePositionMarker object
 
 
-{-| `hotspot`'s local rect, positioned via the same "add the local
-offset, flip only the Y" arithmetic `viewObject`'s own doc already
-established -- `box-sizing: border-box` (unlike `AnimationStudio`'s
-composited-character border) is the right choice here specifically
-_because_ this rect's whole job is to mark an exact, already-known
-boundary, not surround separately-sized content, so the border has to
-draw _inside_ `width`/`height`, not add to them.
+{-| `hotspot`'s local rect, positioned via the same plain "add the local
+offset" arithmetic `viewObject`'s own doc already established (no flip
+needed anymore -- see `localYToCssY`'s own doc) -- `box-sizing:
+border-box` (unlike `AnimationStudio`'s composited-character border) is
+the right choice here specifically _because_ this rect's whole job is to
+mark an exact, already-known boundary, not surround separately-sized
+content, so the border has to draw _inside_ `width`/`height`, not add to
+them.
 -}
-viewHotspotMarker : Float -> ObjectEntry -> Rect -> Html msg
-viewHotspotMarker roomHeight object hotspot =
+viewHotspotMarker : ObjectEntry -> Rect -> Html msg
+viewHotspotMarker object hotspot =
     div
         [ style "position" "absolute"
         , style "left" (px (object.position.x + hotspot.x))
-        , style "top" (px (localYToCssY roomHeight object (hotspot.y + hotspot.height)))
+        , style "top" (px (localYToCssY object hotspot.y))
         , style "width" (px hotspot.width)
         , style "height" (px hotspot.height)
         , style "box-sizing" "border-box"
@@ -1474,8 +1462,8 @@ anchored at `usePosition` when there is one, or (true of every real
 against `Engine.Scene`'s own field-shape table) at the object's own
 position instead, the only sensible reference point left.
 -}
-viewUsePositionMarker : Float -> ObjectEntry -> List (Html msg)
-viewUsePositionMarker roomHeight object =
+viewUsePositionMarker : ObjectEntry -> List (Html msg)
+viewUsePositionMarker object =
     case ( object.usePosition, object.useDirection ) of
         ( Nothing, Nothing ) ->
             []
@@ -1485,17 +1473,17 @@ viewUsePositionMarker roomHeight object =
                 ( x, y ) =
                     case maybeUsePosition of
                         Just usePosition ->
-                            usePositionCss roomHeight object usePosition
+                            usePositionCss object usePosition
 
                         Nothing ->
-                            ( object.position.x, objectPositionY roomHeight object )
+                            ( object.position.x, object.position.y )
             in
             [ viewUsePositionIcon x y direction ]
 
 
-usePositionCss : Float -> ObjectEntry -> Vec2 -> ( Float, Float )
-usePositionCss roomHeight object usePosition =
-    ( object.position.x + usePosition.x, localYToCssY roomHeight object usePosition.y )
+usePositionCss : ObjectEntry -> Vec2 -> ( Float, Float )
+usePositionCss object usePosition =
+    ( object.position.x + usePosition.x, localYToCssY object usePosition.y )
 
 
 {-| One crosshair, drawn once as plain SVG lines (a horizontal arm, a
@@ -1682,7 +1670,7 @@ smallestObjectAt : Float -> Float -> Scene -> SpriteSheet -> Maybe String
 smallestObjectAt roomX roomY scene sheet =
     scene.objects
         |> List.filter (\object -> object.kind == Default)
-        |> List.filterMap (objectHitRect scene.size.y sheet)
+        |> List.filterMap (objectHitRect sheet)
         |> List.filter (\rect -> hitRectContains rect roomX roomY)
         |> List.Extra.minimumBy (\rect -> rect.width * rect.height)
         |> Maybe.map .name
@@ -1697,14 +1685,14 @@ shared with it, since the view's own nested "canvas, then trim" divs
 exist for rendering reasons that don't need to constrain how this
 number gets computed.
 -}
-objectHitRect : Float -> SpriteSheet -> ObjectEntry -> Maybe { name : String, left : Float, top : Float, width : Float, height : Float }
-objectHitRect roomHeight sheet object =
+objectHitRect : SpriteSheet -> ObjectEntry -> Maybe { name : String, left : Float, top : Float, width : Float, height : Float }
+objectHitRect sheet object =
     renderableFrame sheet object
         |> Maybe.map
             (\( _, geometry ) ->
                 { name = object.name
                 , left = object.position.x - geometry.sourceSize.x / 2 + geometry.offset.x
-                , top = objectPositionY roomHeight object - geometry.sourceSize.y / 2 + geometry.offset.y
+                , top = object.position.y - geometry.sourceSize.y / 2 + geometry.offset.y
                 , width = geometry.frame.width
                 , height = geometry.frame.height
                 }

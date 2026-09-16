@@ -297,7 +297,7 @@ design with a real `Actor` directly, rather than a separate bridge type.
 objectActors : SceneId -> Scene -> Dict ActorId Actor
 objectActors roomId scene =
     scene.objects
-        |> List.map (objectActor roomId scene.size.y)
+        |> List.map (objectActor roomId)
         |> List.map (\actor -> ( actor.id, actor ))
         |> Dict.fromList
 
@@ -338,63 +338,31 @@ animations)," so this is the one place `objectActor` does branch on
 `object.kind` on purpose, unlike `Engine.Scene`'s own rendering logic,
 which never reads `kind` at all.
 
-`roomHeight` (the scene's own `size.y`) is needed for more than just the
-anchor: `object.position.y` is authored "height above the floor," not
-plain top-down room-space Y the way `Actor.position` is everywhere else
-(matching Delores's own `Actor.position`, camera/WebGL space) --
-`Scene.objectPositionY` is the same floor-up-to-top-down flip
-`Engine.Scene`'s own object rendering already applies before anchoring a
-frame.
-
-`hotspot`'s own `x`/`y`/`usePosition` are floor-up *local offsets* too --
-confirmed directly against `Tools/SceneStudio.elm`'s own
-`localYToCssY`/`viewHotspotMarker`/`usePositionCss` (the tool the user
-confirmed draws these correctly), which computes each marker's top-down
-Y as `objectPositionY roomHeight object - localY` (`hotspot` additionally
-subtracts its own `height`, since its local Y is measured from the
-rect's *bottom* edge upward). `Actor.hotspot`/`Actor.usePosition`,
-though, are plain top-down-additive offsets everywhere else in this
-module (`absHotspot`/`absUsePosition` just add them to `actor.position`
-directly -- the same convention every hand-authored actor, e.g.
-Delores's own, already relies on) -- so the flip has to happen once,
-here, at construction, converting into that additive convention, rather
-than reworking `absHotspot`/`absUsePosition` themselves and risking
-those already-correct hand-authored actors.
+**No Y-flip happens here anymore.** `object.position`/`.hotspot`/
+`.usePosition` used to be authored "floor-up" (height above the floor,
+not plain top-down room-space Y the way `Actor.position` is everywhere
+else) -- `objectActor` used to flip all three itself, at construction
+(`Scene.objectPositionY` for `position`, `toAdditiveHotspot`/
+`toAdditiveOffset` for the other two, converting `hotspot`/`usePosition`
+into the plain top-down-additive offsets `absHotspot`/`absUsePosition`
+expect). `scripts/convert_wimpy.py` now bakes all three flips in once, at
+conversion time, the same way it already does for `walkboxes[].polygon`
+-- so `object.position`/`.hotspot`/`.usePosition` are already exactly
+the values this function needs, no `roomHeight` parameter required
+anymore (see this feature's own plan doc, "Normalize Y-coordinates at
+the source for every remaining game entity", and `Tools/SceneStudio.elm`'s
+own matching update).
 -}
-objectActor : SceneId -> Float -> ObjectEntry -> Actor
-objectActor roomId roomHeight object =
+objectActor : SceneId -> ObjectEntry -> Actor
+objectActor roomId object =
     make object.name object.name
-        |> setPosition (Vector2.vec2 object.position.x (Scene.objectPositionY roomHeight object))
+        |> setPosition object.position
         |> setRoom roomId
         |> setInteractive (object.kind == Scene.Default)
-        |> setHotspot (toAdditiveHotspot (Maybe.withDefault Geometry.rectZero object.hotspot))
-        |> setUsePosition (toAdditiveOffset (Maybe.withDefault Vector2.zero object.usePosition))
+        |> setHotspot (Maybe.withDefault Geometry.rectZero object.hotspot)
+        |> setUsePosition (Maybe.withDefault Vector2.zero object.usePosition)
         |> setUseDirection (Maybe.withDefault Right object.useDirection)
         |> setZOrder (Maybe.withDefault costumeZOrder (Maybe.map Scene.objectZOrder object.zOrder))
-
-
-{-| Converts a floor-up local `hotspot` rect (`y` measured upward from the
-rect's own bottom edge, per `ObjectEntry`/`Scene.json`) into the plain
-top-down-additive rect `Actor.hotspot`/`absHotspot` expect: `x` is
-untouched (never flipped, so it doesn't even need restating here), and
-`y` becomes `-(y + height)` so that `actor.position.y + y` (the generic,
-unchanged `absHotspot` formula) lands exactly where
-`SceneStudio.localYToCssY roomHeight object (y + height)` already proves
-correct.
--}
-toAdditiveHotspot : Rect -> Rect
-toAdditiveHotspot rect =
-    { rect | y = -(rect.y + rect.height) }
-
-
-{-| Converts a floor-up local offset (`usePosition`) into the plain
-top-down-additive offset `Actor.usePosition`/`absUsePosition` expect:
-`x` untouched, `y` negated -- mirrors `SceneStudio.usePositionCss`'s own
-`localYToCssY roomHeight object usePosition.y`.
--}
-toAdditiveOffset : Vec2 -> Vec2
-toAdditiveOffset offset =
-    vec2 offset.x -offset.y
 
 
 absHotspot : Actor -> Rect

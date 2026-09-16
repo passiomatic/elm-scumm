@@ -7,7 +7,6 @@ module Engine.Scene exposing
     , entitiesWithZOrder
     , find
     , make
-    , objectPositionY
     , objectZOrder
     , parseScaling
     , runEnter
@@ -611,8 +610,8 @@ find id scenes =
     Zipper.findFirst (\scene -> scene.name == id) scenes
 
 
-{-| Parses `Scene.scaling`'s two `"<scale>@<y>"` strings (e.g. `"1.304@14"`,
-`".80@82"` -- confirmed against real `Diner.json`) into `Engine.Scale`,
+{-| Parses `Scene.scaling`'s two `"<scale>@<y>"` strings (e.g. `"1.304@166"`,
+`".80@98"` -- confirmed against real `Diner.json`) into `Engine.Scale`,
 sorted so `minY < maxY` regardless of the source order, taking the
 smallest/largest `y` if there happen to be more than two calibration
 points (real `Diner.json` only ever has two; `Engine.Scale` itself only
@@ -620,26 +619,20 @@ has room for a two-point linear interpolation either way). Falls back to
 a flat, always-1.0 scale if there's no usable point at all -- structural,
 no hard crash, same as this module's other decode fallbacks.
 
-`roomHeight` (the scene's own `size.y`, same parameter `objectPositionY`
-already takes) flips each point's raw `y` via `roomHeight - y` before
-sorting -- `scripts/convert_wimpy.py` copies `scaling`'s `y`s straight
-from the source `.wimpy` **unflipped** (confirmed directly: no arithmetic
-at all, unlike `objects[].position`, which the source is *also* raw
-floor-up on, but which `objectPositionY` already flips before it ever
-reaches an `Actor`). `scaleAt` is always queried with `Actor.absAnchor`'s
-own Y, which is plain top-down screen space like every other
-`Actor.position` -- feeding it a still-floor-up `Scale` silently swapped
-which calibration point counted as "near camera" for which, without
-either end ever raising an error (a live-caught regression: Delores
-rendered bigger near the door, background, than near Coroner,
-foreground -- exactly backwards). Flipping here, once, keeps `Scale`
-itself and `scaleAt`'s own interpolation in the one top-down convention
-every other position in this codebase already uses, rather than
-special-casing `scaleAt`'s query site instead.
+**No Y-flip happens here anymore.** It used to (`roomHeight - y`, the
+exact same floor-up-to-top-down flip every other position-like field in
+this codebase needed) -- `scripts/convert_wimpy.py` now bakes that flip
+in once, at conversion time, the same way it already does for
+`walkboxes[].polygon`/`objects[].position`/`.hotspot`/`.usePosition`, so
+`scaling`'s own `y`s are already top-down by the time this parses them.
+Doing this at runtime instead used to mean re-flipping on every single
+`scaleAt` lookup -- once per rendered actor, every frame, the worst
+offender of this whole inconsistency (see this feature's own plan doc,
+"Normalize Y-coordinates at the source for every remaining game entity").
 -}
-parseScaling : Float -> List String -> Scale
-parseScaling roomHeight entries =
-    case entries |> List.filterMap (parseScalePoint roomHeight) |> List.sortBy .y of
+parseScaling : List String -> Scale
+parseScaling entries =
+    case entries |> List.filterMap parseScalePoint |> List.sortBy .y of
         [] ->
             { minScale = 1, minY = 0, maxScale = 1, maxY = 0 }
 
@@ -651,11 +644,11 @@ parseScaling roomHeight entries =
             { minScale = first.scale, minY = first.y, maxScale = last.scale, maxY = last.y }
 
 
-parseScalePoint : Float -> String -> Maybe { scale : Float, y : Float }
-parseScalePoint roomHeight entry =
+parseScalePoint : String -> Maybe { scale : Float, y : Float }
+parseScalePoint entry =
     case String.split "@" entry of
         [ scaleStr, yStr ] ->
-            Maybe.map2 (\scale y -> { scale = scale, y = roomHeight - y }) (String.toFloat scaleStr) (String.toFloat yStr)
+            Maybe.map2 (\scale y -> { scale = scale, y = y }) (String.toFloat scaleStr) (String.toFloat yStr)
 
         _ ->
             Nothing
@@ -701,17 +694,6 @@ allSceneLayers scene =
         :: scene.layers
         |> List.sortBy .zOrder
 
-
-{-| `position.y` measures height _above the floor_, not distance down
-from the ceiling -- see `Tools/SceneStudio.elm`'s own `objectPositionY`
-doc for the full, evidence-based derivation. `offset`/`sourceSize` (a
-frame's own trim geometry within its atlas canvas) stay plain image-space
-Y-down throughout, unaffected by this -- only the object's own `position`
-anchor needs the floor-up-to-CSS flip.
--}
-objectPositionY : Float -> ObjectEntry -> Float
-objectPositionY roomHeight object =
-    roomHeight - object.position.y
 
 
 {-| Layers land in `-2..2` (real data never goes further); foreground

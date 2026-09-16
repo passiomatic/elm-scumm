@@ -66,12 +66,31 @@ def convert_layer(layer):
 
 
 def convert_hotspot(corners):
+    """`hotspot` is a *local*, object-relative offset -- no `room_height`
+    needed, unlike `position`. Bakes in two things at once, both
+    previously done at runtime in Elm:
+      - the flat `{x,y,width,height}` shape `Geometry.rectCodec` (what
+        `ObjectEntry.hotspot` actually decodes with) expects -- this
+        function used to emit a *nested* `{"position": {x,y}, ...}`
+        shape instead, a real, separate, pre-existing bug: every
+        already-committed JSON file has the flat shape (hand-fixed at
+        some point after this script was written), so running this
+        script fresh would have produced hotspot data that silently
+        fails to decode.
+      - `Engine.Actor.toAdditiveHotspot`'s own transform (`y = -(y +
+        height)`), converting the raw floor-up local rect into the
+        plain top-down-additive rect `Actor.hotspot`/`absHotspot`
+        already expect, so nothing needs to flip it again at runtime.
+    """
     (min_x, min_y), (max_x, max_y) = corners
+    width = max_x - min_x
+    height = max_y - min_y
     return OrderedDict(
         [
-            ("position", vec2((min_x, min_y))),
-            ("width", max_x - min_x),
-            ("height", max_y - min_y),
+            ("x", min_x),
+            ("y", -(min_y + height)),
+            ("width", width),
+            ("height", height),
         ]
     )
 
@@ -89,7 +108,7 @@ def convert_animation(anim):
     return out
 
 
-def convert_object(obj):
+def convert_object(obj, room_height):
     out = OrderedDict()
     # `layer` (object-level debug marker, e.g. astar_* objects) kept verbatim.
     if "layer" in obj:
@@ -117,12 +136,24 @@ def convert_object(obj):
     if "hotspot" in obj:
         out["hotspot"] = convert_hotspot(obj["hotspot"])
 
-    out["position"] = vec2(obj["pos"])
+    # `position` is authored floor-up (height above the floor) -- bakes in
+    # `Engine.Scene.objectPositionY`'s own `room_height - y` flip, once,
+    # here, so `ObjectEntry.position.y` is already plain top-down room
+    # space (`Actor.position`'s own convention) by the time Elm decodes it.
+    pos_x, pos_y = obj["pos"]
+    out["position"] = vec2((pos_x, room_height - pos_y))
 
     if "usepos" in obj:
-        out["usePosition"] = vec2(obj["usepos"])
+        # A local, object-relative offset (like `hotspot`) -- bakes in
+        # `Engine.Actor.toAdditiveOffset`'s own `y = -y`, no `room_height`
+        # needed.
+        use_x, use_y = obj["usepos"]
+        out["usePosition"] = vec2((use_x, -use_y))
     if "usepos2" in obj:
-        # kept verbatim (a plain array), same as Bank.json's wallClock.
+        # kept verbatim (a plain array), same as Bank.json's wallClock --
+        # nothing in Elm decodes this field at all, so there's no
+        # convention to normalize it into yet (see this script's own
+        # module doc).
         out["usepos2"] = list(obj["usepos2"])
 
     return out
@@ -142,11 +173,46 @@ def convert_light(light):
 
 
 def format_coord(n):
-    """Real walkbox coordinates are always whole numbers in every room
-    checked (Diner/Bank/AStreet/MainStreet) -- printed without a
-    trailing ".0" to match the source `.wimpy` polygon strings'
-    own formatting exactly, rather than silently reformatting them."""
+    """Real walkbox/scaling coordinates are always whole numbers in every
+    room checked (Diner/Bank/AStreet/MainStreet) -- printed without a
+    trailing ".0" to match the source `.wimpy` strings' own formatting
+    exactly, rather than silently reformatting them."""
     return str(int(n)) if float(n).is_integer() else str(n)
+
+
+def flip_scaling_entry(entry, room_height):
+    """Normalizes one `"<scale>@<y>"` scaling breakpoint's own floor-up
+    `y` into this codebase's top-down convention (`room_height - y`)
+    *once*, here -- `Engine.Scene.parseScaling` used to redo this same
+    flip on every single call instead (once per rendered actor, every
+    frame, the worst-offending case of this whole Y-flip inconsistency).
+    `scale` itself is untouched -- only the calibration point's own `y`
+    needs normalizing, same "leave the rest of the string alone" approach
+    `flip_polygon_y` already established for walkboxes."""
+    scale_str, y_str = entry.split("@")
+    return f"{scale_str}@{format_coord(room_height - float(y_str))}"
+
+
+def convert_scaling(entries, room_height):
+    """Diner/Bank/AStreet's real `scaling` data is a flat list of
+    `"<scale>@<y>"` strings -- flipped via `flip_scaling_entry`, once,
+    here. MainStreet's own real data (confirmed directly against
+    `MainStreet.wimpy`) is a genuinely different, richer shape instead: a
+    list of *trigger-scoped* scaling zones (`[{trigger: "scalingBank",
+    scaling: [...]}...]`), each with its own nested `scaling` list --
+    `Engine.Scene`'s own codec (`Codec.list Codec.string`) doesn't
+    understand this shape at all today (would already fail to decode the
+    whole scene outright, a real, separate, pre-existing gap this
+    conversion step can't fix on its own -- multi-zone scaling support
+    is a genuinely different feature). Left completely untouched
+    (verbatim, unflipped) rather than guessing at a flip for a shape
+    nothing here understands yet, same "structural, no hard crash"
+    precedent this script already follows for `usepos2`/`lights`.
+    """
+    if all(isinstance(entry, str) for entry in entries):
+        return [flip_scaling_entry(entry, room_height) for entry in entries]
+
+    return list(entries)
 
 
 def flip_polygon_y(polygon, room_height):
@@ -176,6 +242,8 @@ def convert_walkbox(walkbox, room_height):
 
 
 def convert(source):
+    room_height = source["room_size"][1]
+
     out = OrderedDict()
     out["ambientLight"] = color_to_hex(source["ambient_light"])
     out["background"] = names_list(source["background"])
@@ -185,12 +253,11 @@ def convert(source):
     out["layers"] = [convert_layer(l) for l in source.get("layers", [])]
     if "lights" in source:
         out["lights"] = [convert_light(l) for l in source["lights"]]
-    out["objects"] = [convert_object(o) for o in source["objects"]]
+    out["objects"] = [convert_object(o, room_height) for o in source["objects"]]
     # room_bounds dropped -- see the sanity check in __main__ below,
     # which refuses to drop it silently if it ever isn't just room_size.
     out["size"] = vec2(source["room_size"])
-    out["scaling"] = list(source.get("scaling", []))
-    room_height = source["room_size"][1]
+    out["scaling"] = convert_scaling(source.get("scaling", []), room_height)
     out["walkboxes"] = [convert_walkbox(w, room_height) for w in source.get("walkboxes", [])]
     return out
 

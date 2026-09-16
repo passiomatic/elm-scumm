@@ -159,6 +159,9 @@ applyBootChange change actors =
         ActorSetLayerVisible actorId layer visible ->
             Dict.update actorId (Maybe.map (Actor.setLayerVisible layer visible)) actors
 
+        ActorSetIgnoresWalkboxes actorId ignoresWalkboxes ->
+            Dict.update actorId (Maybe.map (Actor.setIgnoresWalkboxes ignoresWalkboxes)) actors
+
         _ ->
             actors
 

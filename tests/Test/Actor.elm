@@ -1,12 +1,14 @@
 module Test.Actor exposing (suite)
 
-import AltMath.Vector2 exposing (vec2)
+import AltMath.Vector2 as Vector2 exposing (vec2)
+import AltMath.Vector2.Extra as Vector2
 import Dict exposing (Dict)
 import Engine exposing (Actor, WorldChange(..))
 import Engine.Actor as Actor
 import Engine.Direction exposing (Direction(..))
 import Engine.Load as Load
 import Engine.Natives as Natives
+import Engine.Walkbox as Walkbox
 import Expect
 import Test exposing (Test, describe, test)
 import Verb
@@ -67,7 +69,7 @@ isDefineActorNoise change =
 
 suite : Test
 suite =
-    Test.concat [ runScriptSuite, motorsSuite, anchorSuite, queryStateSuite ]
+    Test.concat [ runScriptSuite, motorsSuite, anchorSuite, queryStateSuite, walkboxPathfindingSuite ]
 
 
 runScriptSuite : Test
@@ -214,7 +216,7 @@ motorsSuite =
             \_ ->
                 let
                     actor0 =
-                        Actor.make "hero" "Hero" |> Actor.walkTo (vec2 0 0) (vec2 10 0)
+                        Actor.make "hero" "Hero" |> Actor.walkTo (vec2 0 0) [] (vec2 10 0)
 
                     ( runlock1, actor1 ) =
                         Actor.update 1.0 actor0
@@ -255,7 +257,7 @@ motorsSuite =
                 let
                     actor0 =
                         Actor.make "hero" "Hero"
-                            |> Actor.walkTo (vec2 0 0) (vec2 10 0)
+                            |> Actor.walkTo (vec2 0 0) [] (vec2 10 0)
                             |> Actor.setBalloon "Hi" False
 
                     ( runlock1, actor1 ) =
@@ -285,6 +287,96 @@ motorsSuite =
         ]
 
 
+{-| Four strips tiling a "picture frame" around a real, unwalkable hole at
+`(30,30)`-`(70,70)` -- the same fixture shape `Test.Engine.Pathfinding`
+already uses, here exercising the whole `walkTo` -> `Actor.update` motor
+loop end to end, not just `Engine.Pathfinding.findPath` in isolation.
+-}
+frameWalkboxes : List Walkbox.ParsedWalkbox
+frameWalkboxes =
+    [ { name = Nothing, polygon = [ vec2 0 0, vec2 100 0, vec2 100 30, vec2 0 30 ] }
+    , { name = Nothing, polygon = [ vec2 0 70, vec2 100 70, vec2 100 100, vec2 0 100 ] }
+    , { name = Nothing, polygon = [ vec2 0 30, vec2 30 30, vec2 30 70, vec2 0 70 ] }
+    , { name = Nothing, polygon = [ vec2 70 30, vec2 100 30, vec2 100 70, vec2 70 70 ] }
+    ]
+
+
+{-| Steps `Actor.update` with a small, fixed `dt` until the actor stops
+walking (or `budget` ticks run out, whichever comes first) -- `budget` is
+generous relative to any real leg length here, so hitting it (rather than
+naturally stopping) is itself a real failure signal a test below checks
+for.
+-}
+walkUntilStopped : Int -> Actor -> Actor
+walkUntilStopped budget actor =
+    if budget <= 0 || not (Actor.isWalking actor) then
+        actor
+
+    else
+        walkUntilStopped (budget - 1) (Actor.update 0.05 actor |> Tuple.second)
+
+
+walkboxPathfindingSuite : Test
+walkboxPathfindingSuite =
+    describe "walkTo, routed through Engine.Pathfinding via a real walkbox obstacle" <|
+        [ test "a target on the far side of a real obstacle queues more than one leg" <|
+            \_ ->
+                let
+                    actor0 =
+                        Actor.make "hero" "Hero"
+                            |> Actor.setPosition (vec2 10 10)
+                            |> Actor.walkTo (vec2 0 0) frameWalkboxes (vec2 90 90)
+                in
+                Actor.getWalking actor0
+                    |> Maybe.map (\data -> List.isEmpty data.remaining)
+                    |> Expect.equal (Just False)
+        , test "walking that multi-leg path all the way through eventually arrives and stops, not stuck mid-route" <|
+            \_ ->
+                let
+                    actor0 =
+                        Actor.make "hero" "Hero"
+                            |> Actor.setPosition (vec2 10 10)
+                            |> Actor.walkTo (vec2 0 0) frameWalkboxes (vec2 90 90)
+
+                    finalActor =
+                        walkUntilStopped 2000 actor0
+                in
+                Expect.all
+                    [ \_ -> Actor.isWalking finalActor |> Expect.equal False
+                    , \_ -> Vector2.distance finalActor.position (vec2 90 90) |> Expect.lessThan 10
+                    ]
+                    ()
+        , test "a direct target with no obstacle in the way still queues just one leg (no needless detour)" <|
+            \_ ->
+                let
+                    actor0 =
+                        Actor.make "hero" "Hero"
+                            |> Actor.setPosition (vec2 10 10)
+                            |> Actor.walkTo (vec2 0 0) frameWalkboxes (vec2 90 10)
+                in
+                Actor.getWalking actor0
+                    |> Maybe.map (\data -> data.remaining)
+                    |> Expect.equal (Just [])
+        , test "an actor with ignoresWalkboxes set walks a direct line straight through the same obstacle, unconstrained" <|
+            \_ ->
+                let
+                    actor0 =
+                        Actor.make "hero" "Hero"
+                            |> Actor.setPosition (vec2 10 10)
+                            |> Actor.setIgnoresWalkboxes True
+                            |> Actor.walkTo (vec2 0 0) frameWalkboxes (vec2 90 90)
+                in
+                Actor.getWalking actor0
+                    |> Maybe.map (\data -> ( data.remaining, data.target ))
+                    |> Expect.equal (Just ( [], vec2 90 90 ))
+        , test "the default actor is walkbox-constrained (ignoresWalkboxes is False) unless told otherwise" <|
+            \_ ->
+                Actor.make "hero" "Hero"
+                    |> .ignoresWalkboxes
+                    |> Expect.equal False
+        ]
+
+
 {-| Exercises `Actor.anchor`'s default `(0.5, 1.0)` (bottom-center/"feet")
 against a real costume size (`SpriteSheets/Delores.json`'s own, uniform
 across all 414 frames: `64x100`) -- confirms the math worked out in the
@@ -304,7 +396,7 @@ anchorSuite =
             \_ ->
                 let
                     actor =
-                        Actor.make "hero" "Hero" |> Actor.walkTo (vec2 64 100) (vec2 100 200)
+                        Actor.make "hero" "Hero" |> Actor.walkTo (vec2 64 100) [] (vec2 100 200)
                 in
                 Actor.getWalking actor
                     |> Maybe.map .target
@@ -357,7 +449,7 @@ queryStateSuite =
                     actor =
                         Actor.make "Taylor" "Taylor"
                             |> Actor.setZakBehavior value
-                            |> Actor.walkTo (vec2 0 0) (vec2 100 100)
+                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 100)
                             |> Actor.setBalloon "Hi" False
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setRoom "Diner"
@@ -428,7 +520,7 @@ queryStateSuite =
                     actor =
                         Actor.make "Taylor" "Taylor"
                             |> Actor.setZakBehavior value
-                            |> Actor.walkTo (vec2 0 0) (vec2 100 100)
+                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 100)
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setDirection Back
 
@@ -474,7 +566,7 @@ queryStateSuite =
                     coronerActor =
                         Actor.make "Coroner" "Coroner"
                             |> Actor.setZakBehavior coronerValue
-                            |> Actor.walkTo (vec2 0 0) (vec2 100 100)
+                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 100)
 
                     actors =
                         Dict.fromList [ ( "Taylor", taylorActor ), ( "Coroner", coronerActor ) ]

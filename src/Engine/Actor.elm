@@ -42,6 +42,7 @@ module Engine.Actor exposing
     , setInteractive
     , setAnchor
     , setLayerVisible
+    , setIgnoresWalkboxes
     , setName
     , setCostume
     , setPlayingAnimation
@@ -84,7 +85,9 @@ import Engine exposing (Actor, ActorId, Motor(..), SceneId, VerbId, WorldChange(
 import Engine.Animation exposing (Animation, Layer)
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Load as Load
+import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
+import Engine.Walkbox as Walkbox exposing (ParsedWalkbox)
 import Engine.Shaders as Shaders
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.Geometry as Geometry exposing (Rect)
@@ -160,6 +163,11 @@ setLayerVisible layer visible actor =
 
     else
         { actor | hiddenLayers = Set.insert layer actor.hiddenLayers }
+
+
+setIgnoresWalkboxes : Bool -> Actor -> Actor
+setIgnoresWalkboxes ignoresWalkboxes actor =
+    { actor | ignoresWalkboxes = ignoresWalkboxes }
 
 
 setRoom : SceneId -> Actor -> Actor
@@ -450,6 +458,7 @@ make id name =
     , currentCostume = Nothing
     , zOrder = costumeZOrder
     , hiddenLayers = Set.empty
+    , ignoresWalkboxes = False
     }
 
 
@@ -1341,32 +1350,69 @@ walkSpeed =
     vec2 110 110
 
 
-{-| Start moving actor to target position. Clears any `playingAnimation`
-override -- a real walk always wins back over a played gesture, matching
-how "walk" already implicitly takes priority over "stand" (`animationName`'s
-own `isWalking` check). `sourceSize` is the actor's own rendered costume
-size (pixels), see `anchorOffset`'s own doc.
+{-| Start moving actor toward `target` (a room-space anchor/floor point --
+the same "where should this actor's feet end up" point every caller
+already passes, e.g. a click position or `Actor.walk_to`'s own argument),
+routed through `walkboxes` via `Engine.Pathfinding.findPath` rather than a
+raw straight line -- unless `actor.ignoresWalkboxes` (`Actor.
+use_walkbox_set(actor, false)`), which skips pathfinding entirely and
+walks directly, matching every real DeloresDev call to
+`actorUseWalkboxSet` (100% "disable"). `walkboxes` is empty for a room
+with none authored yet -- `Engine.Pathfinding.findPath`'s own "no
+data, no pathfinding" rule then degenerates to today's exact pre-
+pathfinding behaviour, a real regression risk this rule avoids.
+
+Clears any `playingAnimation` override once a real walk actually starts --
+a real walk always wins back over a played gesture, matching how "walk"
+already implicitly takes priority over "stand" (`animationName`'s own
+`isWalking` check). `sourceSize` is the actor's own rendered costume size
+(pixels), see `anchorOffset`'s own doc -- needed both for the anchor point
+pathfinding itself is queried with, and to convert each returned anchor-
+space waypoint back into `actor.position`-space (what `WalkingData.target`/
+`remaining` are actually compared against every tick, same convention
+this function always used).
+
+Already exactly at the (possibly walkbox-clamped) target -- `findPath`
+returns `[]` -- stops any in-progress walk rather than leaving a stale one
+running (a fresh `walkTo` call always asserts control over movement, even
+a degenerate one), and touches nothing else.
 -}
-walkTo : Vec2 -> Vec2 -> Actor -> Actor
-walkTo sourceSize target actor =
+walkTo : Vec2 -> List ParsedWalkbox -> Vec2 -> Actor -> Actor
+walkTo sourceSize walkboxes target actor =
     let
-        -- Honor actor's anchor
-        p =
-            Vector2.sub target (anchorOffset sourceSize actor)
+        usableWalkboxes =
+            if actor.ignoresWalkboxes then
+                []
 
-        d =
-            Vector2.direction p actor.position
+            else
+                walkboxes
 
-        data =
-            { startingDir = d
-            , target = p
-            }
+        anchorPath =
+            Pathfinding.findPath usableWalkboxes (absAnchor sourceSize actor) target
+
+        toPosition anchorPoint =
+            Vector2.sub anchorPoint (anchorOffset sourceSize actor)
     in
-    { actor
-        | direction = Vector2.toDirection d
-        , playingAnimation = Nothing
-    }
-        |> replaceMotor (Walking data)
+    case List.map toPosition anchorPath of
+        [] ->
+            stopWalking actor
+
+        firstLeg :: remaining ->
+            let
+                d =
+                    Vector2.direction firstLeg actor.position
+
+                data =
+                    { startingDir = d
+                    , target = firstLeg
+                    , remaining = remaining
+                    }
+            in
+            { actor
+                | direction = Vector2.toDirection d
+                , playingAnimation = Nothing
+            }
+                |> replaceMotor (Walking data)
 
 
 {-| Note: `runLock` is intentionally still hand-balanced (`Main.elm`'s
@@ -1386,6 +1432,16 @@ update dt actor =
     ( runlock1 + runlock2, actor2 )
 
 
+{-| This leg's own overshoot-stop condition (`Vector2.dot data.startingDir
+d <= 0`, unchanged from before multi-leg paths existed) no longer always
+stops the actor outright -- with a walkbox-pathfound `remaining` queue,
+arriving at this leg's own `target` instead starts the *next* leg
+(re-aiming `startingDir`/`target` at `remaining`'s head, actor's own
+`direction` turning to face it, same as `walkTo` itself does when a walk
+first starts). Only once `remaining` is genuinely empty does arriving
+actually stop the walk -- the exact same `removeMotor`/`-1` runlock
+behaviour this function always had for a single-leg walk.
+-}
 updateWalking : Float -> Actor -> ( Int, Actor )
 updateWalking dt actor =
     case getWalking actor of
@@ -1399,8 +1455,20 @@ updateWalking dt actor =
                 ( 0, moveTo dt data.startingDir actor )
 
             else
-                -- Stop
-                ( -1, removeMotor (Walking data) actor )
+                case data.remaining of
+                    next :: rest ->
+                        let
+                            nextDir =
+                                Vector2.direction next actor.position
+                        in
+                        ( 0
+                        , { actor | direction = Vector2.toDirection nextDir }
+                            |> replaceMotor (Walking { startingDir = nextDir, target = next, remaining = rest })
+                        )
+
+                    [] ->
+                        -- Stop
+                        ( -1, removeMotor (Walking data) actor )
 
         Nothing ->
             ( 0, actor )
@@ -1559,6 +1627,7 @@ natives =
                 , ( "set_hotspot", NativeFunction setHotspotNative )
                 , ( "hide_layer", NativeFunction hideLayerNative )
                 , ( "show_layer", NativeFunction showLayerNative )
+                , ( "use_walkbox_set", NativeFunction useWalkboxSetNative )
                 , ( "walking?", NativeZakExpr "function(actor): return actor._walking? end" )
                 , ( "talking?", NativeZakExpr "function(actor): return actor._talking? end" )
                 , ( "position", NativeZakExpr "function(actor): return { x = actor._x, y = actor._y } end" )
@@ -2020,6 +2089,40 @@ hideLayerNative =
 showLayerNative : State -> List Value -> Result RuntimeError ( Value, State )
 showLayerNative =
     layerVisibilityNative True
+
+
+{-| `Actor.use_walkbox_set(actor, useWalkboxes)` -- real DeloresDev source
+is `actorUseWalkboxSet(actor, set)` ("assigns which walkbox set an actor
+uses; `0` disables walkboxes"), but every one of its 4 real call sites
+(`DefineActors.dinky`) is `actorUseWalkboxSet(actor, NO)` -- no named-set
+form appears anywhere in the real corpus. Ships as the plain boolean
+real usage actually needs (`useWalkboxes = false` -> `actor.
+ignoresWalkboxes = true`) rather than a named-walkbox-set system nothing
+calls for -- same "build the shape real usage has, not the shape the
+ranking table's own signature implies" precedent every other native this
+session shipped already follows.
+
+Pushes the *resolved* `ignoresWalkboxes` boolean, not the raw argument --
+`Engine.Load.toWorldChange`/`Engine.Boot.applyBootChange`/`Main.elm` only
+ever need the final outcome, same shape `layerVisibilityEffect` already
+establishes for `hide_layer`/`show_layer`.
+-}
+useWalkboxSetNative : State -> List Value -> Result RuntimeError ( Value, State )
+useWalkboxSetNative state args =
+    case args of
+        [ actorValue, VBool useWalkboxes ] ->
+            case Load.actorId state actorValue of
+                Just actorId ->
+                    Ok ( VNil, pushEffect "set_ignores_walkboxes" [ VString actorId, VBool (not useWalkboxes) ] state )
+
+                Nothing ->
+                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
+
+        [ _, other ] ->
+            Err (TypeError { expected = "Bool", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
 
 
 numberField : State -> Value -> String -> Maybe Float

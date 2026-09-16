@@ -161,5 +161,8 @@ toWorldChange effect =
         ( "set_layer_visible", [ VString id, VString layer, VBool visible ] ) ->
             Just (ActorSetLayerVisible id layer visible)
 
+        ( "set_ignores_walkboxes", [ VString id, VBool ignoresWalkboxes ] ) ->
+            Just (ActorSetIgnoresWalkboxes id ignoresWalkboxes)
+
         _ ->
             Nothing

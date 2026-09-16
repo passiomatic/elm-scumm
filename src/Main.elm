@@ -17,6 +17,7 @@ import Engine.Load as Load
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
+import Engine.Walkbox as Walkbox
 import Fx exposing (Fx)
 import Engine.Geometry as Geometry exposing (Rect)
 import Html as H exposing (Html)
@@ -1135,9 +1136,15 @@ applyChangesHelp dt changes model =
                                     |> Maybe.map (actorSize model)
                                     |> Maybe.withDefault (Vector2.vec2 0 0)
 
+                            currentScene =
+                                Zipper.current model.rooms
+
+                            walkboxes =
+                                List.map (Walkbox.parse currentScene.size.y) currentScene.walkboxes
+
                             newActors =
                                 Engine.updateActor actorId
-                                    (Actor.walkTo size target)
+                                    (Actor.walkTo size walkboxes target)
                                     model.actors
 
                             newModel =
@@ -1178,6 +1185,9 @@ applyChangesHelp dt changes model =
 
                     ActorSetLayerVisible actorId layer visible ->
                         applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setLayerVisible layer visible) model.actors }
+
+                    ActorSetIgnoresWalkboxes actorId ignoresWalkboxes ->
+                        applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setIgnoresWalkboxes ignoresWalkboxes) model.actors }
 
                     ChangeRoom actorId doorId ->
                         let

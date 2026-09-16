@@ -117,6 +117,20 @@ type alias Actor =
        setLayerVisible`).
     -}
     , hiddenLayers : Set String
+
+    {- `True` disables walkbox-constrained pathfinding for this actor --
+       `Engine.Actor.walkTo` falls back to a direct, unconstrained straight
+       line instead of routing through `Engine.Pathfinding.findPath`.
+       Mirrors DeloresDev's real `actorUseWalkboxSet(actor, set)` directly:
+       every one of its 4 real call sites is `actorUseWalkboxSet(actor,
+       NO)` ("disable walkboxes for this actor") -- no named-set form is
+       used anywhere in the real corpus, so this ships as the boolean
+       real usage actually needs, not a named-walkbox-set system nothing
+       calls for. `Actor.make`'s own default (`False`) matches every
+       actor being walkbox-constrained unless told otherwise, same as the
+       real engine's own default.
+    -}
+    , ignoresWalkboxes : Bool
     }
 
 
@@ -155,6 +169,15 @@ type Motor
 type alias WalkingData =
     { startingDir : Vec2
     , target : Vec2
+
+    {- The rest of a walkbox-pathfound route still left to walk after
+       `target`, in order -- `[]` for an ordinary, single-leg walk (an open
+       room, or `ignoresWalkboxes`). `Engine.Actor.updateWalking` pops the
+       next waypoint here (starting a fresh leg towards it) instead of
+       stopping outright, once this leg's own overshoot-stop condition
+       fires -- see that function's own doc.
+    -}
+    , remaining : List Vec2
     }
 
 
@@ -218,6 +241,7 @@ type WorldChange
     | ActorWalkForward ActorId Float
     | ActorSetHotspot ActorId Rect
     | ActorSetLayerVisible ActorId String Bool
+    | ActorSetIgnoresWalkboxes ActorId Bool
     | ScriptError String
     | Wait Float
     | StartFx Fx

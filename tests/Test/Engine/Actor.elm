@@ -619,7 +619,7 @@ suite =
                 \_ ->
                     let
                         actor =
-                            Actor.make "Taylor" "Taylor" |> Actor.walkTo (vec2 0 0) (vec2 10 10)
+                            Actor.make "Taylor" "Taylor" |> Actor.walkTo (vec2 0 0) [] (vec2 10 10)
 
                         animation =
                             { sheet = "", name = "stand_front", fps = Nothing, flags = Nothing, frames = [], loop = False, layers = [ testLayer "body", testLayer "blink" ] }

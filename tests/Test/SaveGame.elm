@@ -50,7 +50,7 @@ suite =
                         template =
                             Actor.make "Bear" "Bear"
                                 |> Actor.setZakBehavior VNil
-                                |> Actor.walkTo (vec2 0 0) (vec2 1 1)
+                                |> Actor.walkTo (vec2 0 0) [] (vec2 1 1)
 
                         state =
                             sampleState "Bear"

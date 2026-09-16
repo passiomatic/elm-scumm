@@ -9,7 +9,8 @@ import Engine.Animation exposing (Animation)
 import Engine.Direction exposing (Direction(..))
 import Engine.Helpers
 import Engine.Natives as Natives
-import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene, Walkbox)
+import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
+import Engine.Walkbox exposing (Walkbox)
 import Engine.Geometry as Geometry exposing (Rect)
 import Expect
 import Json.Decode
@@ -148,7 +149,7 @@ suite =
                 \_ ->
                     decode sample
                         |> Result.map .walkboxes
-                        |> Expect.equal (Ok [ Walkbox "(266,75);(363,75)" ])
+                        |> Expect.equal (Ok [ Walkbox Nothing "(266,75);(363,75)" ])
             ]
         , describe "codec: extra top-level fields the codec doesn't know about are simply ignored" <|
             [ test "an unknown field alongside the known ones doesn't break decoding" <|

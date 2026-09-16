@@ -1,0 +1,125 @@
+module Test.Engine.Walkbox exposing (suite)
+
+import AltMath.Vector2 exposing (Vec2)
+import Engine.Walkbox as Walkbox exposing (ParsedWalkbox, Walkbox)
+import Expect
+import Set
+import Test exposing (Test, describe, test)
+
+
+{-| A plain 10x10 square, corners `(0,0)`-`(10,10)` -- used across
+`contains`/`clampToWalkable`/`visible` so expected values stay easy to
+hand-verify without going through `parse`'s own string-parsing/Y-flip at
+all (that's covered separately, below).
+-}
+square : ParsedWalkbox
+square =
+    { name = Nothing
+    , polygon =
+        [ Vec2 0 0
+        , Vec2 10 0
+        , Vec2 10 10
+        , Vec2 0 10
+        ]
+    }
+
+
+{-| A second, disjoint square, corners `(100,0)`-`(110,10)` -- for
+`containsAny`/`clampToWalkable` cases spanning more than one walkbox.
+-}
+farSquare : ParsedWalkbox
+farSquare =
+    { name = Just "far"
+    , polygon =
+        [ Vec2 100 0
+        , Vec2 110 0
+        , Vec2 110 10
+        , Vec2 100 10
+        ]
+    }
+
+
+suite : Test
+suite =
+    describe "Engine.Walkbox"
+        [ describe "parse" <|
+            [ test "flips each point's y via roomHeight - y, leaves x untouched, keeps name" <|
+                \_ ->
+                    Walkbox.parse 20 (Walkbox (Just "foo") "(0,0);(10,0);(10,10);(0,10)")
+                        |> Expect.equal
+                            { name = Just "foo"
+                            , polygon = [ Vec2 0 20, Vec2 10 20, Vec2 10 10, Vec2 0 10 ]
+                            }
+            , test "a malformed point in the string is dropped, not crashed on" <|
+                \_ ->
+                    Walkbox.parse 20 (Walkbox Nothing "(0,0);garbage;(10,10)")
+                        |> .polygon
+                        |> Expect.equal [ Vec2 0 20, Vec2 10 10 ]
+            , test "fed Diner's own real walkbox string and real roomHeight (180) -- a direct, evidenced regression check" <|
+                \_ ->
+                    Walkbox.parse 180 (Walkbox Nothing "(3,53);(466,53);(469,14);(15,14)")
+                        |> .polygon
+                        |> Expect.equal [ Vec2 3 127, Vec2 466 127, Vec2 469 166, Vec2 15 166 ]
+            ]
+        , describe "contains / containsAny" <|
+            [ test "a point well inside the polygon is contained" <|
+                \_ ->
+                    Walkbox.contains (Vec2 5 5) square
+                        |> Expect.equal True
+            , test "a point well outside the polygon is not contained" <|
+                \_ ->
+                    Walkbox.contains (Vec2 50 50) square
+                        |> Expect.equal False
+            , test "a degenerate polygon (fewer than 3 points) contains nothing" <|
+                \_ ->
+                    Walkbox.contains (Vec2 0 0) { name = Nothing, polygon = [ Vec2 0 0, Vec2 1 1 ] }
+                        |> Expect.equal False
+            , test "containsAny is true if the point is inside any one of several walkboxes" <|
+                \_ ->
+                    Walkbox.containsAny (Vec2 105 5) [ square, farSquare ]
+                        |> Expect.equal True
+            , test "containsAny is false if the point is outside every walkbox" <|
+                \_ ->
+                    Walkbox.containsAny (Vec2 50 5) [ square, farSquare ]
+                        |> Expect.equal False
+            , test "containsAny against an empty walkbox list is false, not a crash" <|
+                \_ ->
+                    Walkbox.containsAny (Vec2 5 5) []
+                        |> Expect.equal False
+            ]
+        , describe "visible" <|
+            [ test "a hidden named walkbox is filtered out" <|
+                \_ ->
+                    Walkbox.visible (Set.fromList [ "far" ]) [ square, farSquare ]
+                        |> Expect.equal [ square ]
+            , test "a nameless walkbox is never filtered, regardless of the hidden set" <|
+                \_ ->
+                    Walkbox.visible (Set.fromList [ "anything", "everything" ]) [ square ]
+                        |> Expect.equal [ square ]
+            , test "an empty hidden set filters nothing out" <|
+                \_ ->
+                    Walkbox.visible Set.empty [ square, farSquare ]
+                        |> Expect.equal [ square, farSquare ]
+            ]
+        , describe "clampToWalkable" <|
+            [ test "a point already inside a walkbox is returned unchanged" <|
+                \_ ->
+                    Walkbox.clampToWalkable (Vec2 5 5) [ square ]
+                        |> Expect.equal (Vec2 5 5)
+            , test "a point outside every walkbox clamps to the nearest edge point" <|
+                \_ ->
+                    -- Straight right of the square, midway up its right edge (10,5) -- the
+                    -- nearest point on its boundary.
+                    Walkbox.clampToWalkable (Vec2 50 5) [ square ]
+                        |> Expect.equal (Vec2 10 5)
+            , test "clamps to whichever of several walkboxes is actually nearest" <|
+                \_ ->
+                    -- Closer to farSquare's left edge (100,5) than to square's right edge (10,5).
+                    Walkbox.clampToWalkable (Vec2 90 5) [ square, farSquare ]
+                        |> Expect.equal (Vec2 100 5)
+            , test "no walkboxes at all returns the point unchanged, not a crash" <|
+                \_ ->
+                    Walkbox.clampToWalkable (Vec2 5 5) []
+                        |> Expect.equal (Vec2 5 5)
+            ]
+        ]

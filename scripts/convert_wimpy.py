@@ -141,6 +141,18 @@ def convert_light(light):
     return out
 
 
+def convert_walkbox(walkbox):
+    out = OrderedDict()
+    # `name` is optional in the real source too -- confirmed directly
+    # against BookStore.wimpy, where only the ladder/backroom walkboxes
+    # `walkboxHidden(...)` actually toggles carry one (e.g. "upperLadder0",
+    # "backroom"); most walkboxes in most rooms have none at all.
+    if "name" in walkbox:
+        out["name"] = walkbox["name"]
+    out["polygon"] = walkbox["polygon"]
+    return out
+
+
 def convert(source):
     out = OrderedDict()
     out["ambientLight"] = color_to_hex(source["ambient_light"])
@@ -156,7 +168,7 @@ def convert(source):
     # which refuses to drop it silently if it ever isn't just room_size.
     out["size"] = vec2(source["room_size"])
     out["scaling"] = list(source.get("scaling", []))
-    out["walkboxes"] = [OrderedDict([("polygon", w["polygon"])]) for w in source.get("walkboxes", [])]
+    out["walkboxes"] = [convert_walkbox(w) for w in source.get("walkboxes", [])]
     return out
 
 

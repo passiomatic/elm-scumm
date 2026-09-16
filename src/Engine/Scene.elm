@@ -3,7 +3,6 @@ module Engine.Scene exposing
     , ObjectEntry
     , ObjectKind(..)
     , Scene
-    , Walkbox
     , codec
     , entitiesWithZOrder
     , find
@@ -98,12 +97,15 @@ over:**
     it done — whether `Engine.Scale` should grow to hold an arbitrary
     number of breakpoints (and every other place it's used adjusted
     accordingly) is a real, separate decision.
-  - `walkboxes[].polygon` is a single string of semicolon-separated
-    `(x,y)` pairs (`"(266,75);(363,75);..."`), DeloresDev's own encoding
-    for a polygon — not JSON structure at all, just a string blob at this
-    level. Kept as a plain `String` (`Walkbox`); parsing it into real
-    points is a separate, not-yet-written step, the same as `polygon`'s
-    sibling issues above.
+  - **Resolved:** `walkboxes[].polygon` is a single string of
+    semicolon-separated `(x,y)` pairs (`"(266,75);(363,75);..."`),
+    DeloresDev's own encoding for a polygon — not JSON structure at all,
+    just a string blob at this level, same as `scaling` above. `Walkbox`
+    (still this raw, unparsed form) and its own `parse`/`contains`/
+    `clampToWalkable` now live in `Engine.Walkbox`, not here — this
+    module only decodes it, matching how `Scale` (`Engine.elm`) and
+    `Engine.Scene.parseScaling`/`scaleAt` are already split between "the
+    type" and "this module's own operations over it."
   - **Resolved:** `size` (the JSON key was `roomSize` until this got
     renamed too, alongside the Elm-side field, to drop the redundant
     "room" prefix now that a scene-wide vocabulary migration is under
@@ -174,6 +176,7 @@ import Engine.Direction as Direction exposing (Direction)
 import Engine.Helpers
 import Engine exposing (ActorId, Scale, SceneId, WorldChange(..))
 import Engine.Load as Load
+import Engine.Walkbox exposing (Walkbox)
 import Engine.Shaders as Shaders
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.Geometry as Geometry exposing (Rect)
@@ -222,13 +225,6 @@ type alias LayerEntry =
     { name : List String
     , parallax : Float
     , zOrder : Int
-    }
-
-
-{-| `polygon` stays a raw, unparsed string — see this module's own doc.
--}
-type alias Walkbox =
-    { polygon : String
     }
 
 
@@ -419,7 +415,7 @@ sceneCodec sheet =
         |> Codec.field "objects" .objects (Codec.list (objectEntryCodec sheet))
         |> Codec.field "size" .size Vector2.codec
         |> Codec.field "scaling" .scaling (Codec.list Codec.string)
-        |> Codec.field "walkboxes" .walkboxes (Codec.list walkboxCodec)
+        |> Codec.field "walkboxes" .walkboxes (Codec.list Engine.Walkbox.codec)
         |> Codec.buildObject
 
 
@@ -436,13 +432,6 @@ layerCodec =
         |> Codec.field "name" .name (Codec.list Codec.string)
         |> Codec.field "parallax" .parallax Codec.float
         |> Codec.field "zOrder" .zOrder Codec.int
-        |> Codec.buildObject
-
-
-walkboxCodec : Codec Walkbox
-walkboxCodec =
-    Codec.object Walkbox
-        |> Codec.field "polygon" .polygon Codec.string
         |> Codec.buildObject
 
 

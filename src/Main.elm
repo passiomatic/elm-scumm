@@ -709,10 +709,18 @@ tryStartPlaying loading =
                         Ok ( newActors, newRooms, newZakState ) ->
                             { modelWithActors | actors = newActors, rooms = newRooms, zakState = newZakState }
 
-                        Err _ ->
+                        Err error ->
                             -- As if Engine.Boot's sources had defined nothing -- every
                             -- actor/room just keeps using `Actor.elmDispatch`'s generic
                             -- fallback replies, same as before this module existed.
+                            -- Logged, not silent: a broken .zak file used to fail with
+                            -- zero diagnostic signal anywhere. `error` carries real
+                            -- row/col (SyntaxError) or a tagged position (RuntimeError),
+                            -- readable straight from Debug.toString's own rendering.
+                            let
+                                _ =
+                                    Debug.log "Zak boot error (a .zak source failed to parse/run; continuing as if it defined nothing)" error
+                            in
                             modelWithActors
 
                 ( modelWithCostumeRequested, costumeCmd ) =

@@ -92,7 +92,9 @@ this list). Actual load order lives in `Boot.zak`'s own `import` chain.
 -}
 sourceFiles : List String
 sourceFiles =
-    [ "Helpers.zak"
+    [ "ActorHelpers.zak"
+    , "SystemHelpers.zak"
+    , "Helpers.zak"
     , "Boot.zak"
     , "Diner.zak"
     , "AStreet.zak"

@@ -9,26 +9,48 @@ import Engine.Load as Load
 import Engine.Natives as Natives
 import Expect
 import Test exposing (Test, describe, test)
+import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Zak.Interpreter as I
-import Zak.Runtime exposing (State, Value(..))
+import Zak.Runtime exposing (Env, State, Value(..))
 
 
-{-| Runs `source` against a fresh world seeded with `Engine.Natives.natives`
-and `Engine.Actor.natives` (via `initialWorld`/`runIncremental`, not
-`run` — `run` discards `State`, and reading a defined actor back out
-needs it), returning the `( Value, State )` pair `Engine.Load`'s own
-functions expect. Both dicts are needed now that `define_actor`'s own
-Zak source calls `Actor.set_hotspot` — even a bare `define_actor(...)`
-call needs the `Actor` namespace in scope. `Debug.todo` on a
-parse/runtime failure is fine here: every case below is a fixed, known-good
-script, so a failure would be a bug in the test itself, not something a
-caller of `Engine.Load` needs to handle.
+{-| A fresh world seeded with `Engine.Natives.natives` (`_create_actor`/
+`_register_global`) and `Engine.Actor.natives` (`define_actor`'s own Zak
+source calls `Actor.set_hotspot` -- even a bare `define_actor(...)` call
+needs the `Actor` namespace in scope), with `define_actor`/`define_scene`/
+`define_object` themselves imported from `DefineHelpersFixture`'s
+hand-synced mirror of `src/Game/ActorHelpers.zak`/`SystemHelpers.zak`
+(real Zak source now, not natives -- `elm-test` can't fetch the real
+files the way `Main.elm` does).
+-}
+worldWithDefineHelpers : ( Env, State )
+worldWithDefineHelpers =
+    let
+        ( env, state0 ) =
+            I.initialWorld (Dict.union Natives.natives Actor.natives)
+    in
+    case
+        I.importSource "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource state0
+            |> Result.andThen (\( _, state1 ) -> I.importSource "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource state1)
+    of
+        Ok ( _, state2 ) ->
+            ( env, state2 )
+
+        Err err ->
+            Debug.todo ("DefineHelpersFixture failed to import: " ++ Debug.toString err)
+
+
+{-| Runs `source` against `worldWithDefineHelpers`, returning the
+`( Value, State )` pair `Engine.Load`'s own functions expect. `Debug.todo`
+on a parse/runtime failure is fine here: every case below is a fixed,
+known-good script, so a failure would be a bug in the test itself, not
+something a caller of `Engine.Load` needs to handle.
 -}
 runWorld : String -> ( Value, State )
 runWorld source =
     let
         ( env, state1 ) =
-            I.initialWorld (Dict.union Natives.natives Actor.natives)
+            worldWithDefineHelpers
     in
     case I.runIncremental env state1 source of
         Ok result ->
@@ -38,23 +60,14 @@ runWorld source =
             Debug.todo ("test script failed to run: " ++ Debug.toString err)
 
 
-{-| Same as `runWorld`, seeded with `Engine.Actor.natives` too -- needed by
-the `toWorldChange` end-to-end tests below, which call `Actor.say_line`/
-`walk_to`/`shut_up` (and, to build a fake actor argument for them,
-`define_actor`, from `Engine.Natives`).
+{-| Same as `runWorld` -- kept as its own name since the `toWorldChange`
+end-to-end tests below (which call `Actor.say_line`/`walk_to`/`shut_up`,
+and, to build a fake actor argument for them, `define_actor`) already
+referenced it under this name.
 -}
 runWorldWithActor : String -> ( Value, State )
 runWorldWithActor source =
-    let
-        ( env, state1 ) =
-            I.initialWorld (Dict.union Natives.natives Actor.natives)
-    in
-    case I.runIncremental env state1 source of
-        Ok result ->
-            result
-
-        Err err ->
-            Debug.todo ("test script failed to run: " ++ Debug.toString err)
+    runWorld source
 
 
 {-| Every `WorldChange` `define_actor`'s own Zak source (`Engine.Natives`)

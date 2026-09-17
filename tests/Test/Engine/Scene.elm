@@ -16,6 +16,7 @@ import Expect
 import Json.Decode
 import Test exposing (Test, describe, test)
 import Test.Engine.BankFixture as BankFixture
+import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Zak.Interpreter as I
 import Zak.Runtime exposing (State, Value)
 
@@ -26,17 +27,31 @@ decode input =
         |> Result.mapError Json.Decode.errorToString
 
 
-{-| A fresh world seeded with both `Engine.Natives.natives` (`define_scene`,
-needed to build a fake Zak-defined room table) and `Engine.Actor.natives`
-(`say_line`, so an `enter`/`exit` body can actually queue an effect) --
-used by the `runEnter`/`runExit` tests below, moved here from the
-now-deleted `Test.Room`.
+{-| A fresh world seeded with both `Engine.Natives.natives` (`_create_actor`/
+`_register_global`, needed by `define_scene`'s own Zak body) and
+`Engine.Actor.natives` (`say_line`, so an `enter`/`exit` body can actually
+queue an effect) -- used by the `runEnter`/`runExit` tests below, moved
+here from the now-deleted `Test.Room`. `define_scene`/`define_object`
+themselves are real Zak source now (`src/Game/SystemHelpers.zak`),
+imported here via `DefineHelpersFixture`'s hand-synced mirror (`elm-test`
+can't fetch the real file the way `Main.elm` does).
 -}
 runWithState : String -> ( Value, State )
 runWithState source =
     let
-        ( env, state1 ) =
+        ( env, state0 ) =
             I.initialWorld (Dict.union Natives.natives EngineActor.natives)
+
+        state1 =
+            case
+                I.importSource "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource state0
+                    |> Result.andThen (\( _, s ) -> I.importSource "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
+            of
+                Ok ( _, s ) ->
+                    s
+
+                Err err ->
+                    Debug.todo ("DefineHelpersFixture failed to import: " ++ Debug.toString err)
     in
     case I.runIncremental env state1 source of
         Ok result ->

@@ -13,6 +13,7 @@ import Expect
 import List.Zipper as Zipper
 import Set
 import Test exposing (Test, describe, test)
+import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Zak.Interpreter as I
 import Zak.Runtime as Runtime exposing (RuntimeError(..), Value(..))
 
@@ -33,6 +34,21 @@ assertions.
 applyTestChanges : List WorldChange -> Dict ActorId Actor -> Dict ActorId Actor
 applyTestChanges changes actors =
     List.foldl applyTestChange actors changes
+
+
+{-| `define_actor`/`define_scene`/`define_object` are real Zak source now
+(`src/Game/ActorHelpers.zak`/`SystemHelpers.zak`), fetched like any other
+`.zak` file -- every synthetic `sources`/`testSources` dict below that
+calls them needs these two entries too (via `DefineHelpersFixture`'s own
+hand-synced mirror, since `elm-test` can't fetch the real files the way
+`Main.elm` does), and its own synthetic `"Boot.zak"` content needs to
+`import` them before `main()` runs, exactly like the real one does.
+-}
+defineHelperFiles : List ( String, String )
+defineHelperFiles =
+    [ ( "ActorHelpers.zak", DefineHelpersFixture.actorHelpersSource )
+    , ( "SystemHelpers.zak", DefineHelpersFixture.systemHelpersSource )
+    ]
 
 
 applyTestChange : WorldChange -> Dict ActorId Actor -> Dict ActorId Actor
@@ -84,8 +100,12 @@ the global one.
 testSources : Dict String String
 testSources =
     Dict.fromList
-        [ ( "Boot.zak"
-          , """
+        (defineHelperFiles
+            ++ [ ( "Boot.zak"
+                 , """
+            import("ActorHelpers.zak")
+            import("SystemHelpers.zak")
+
             let defineActors = function():
                 let Hero = define_actor("$Hero", {})
 
@@ -110,9 +130,9 @@ testSources =
                 return nil
             end
             """
-          )
-        , ( "Diner.zak"
-          , """
+                 )
+               , ( "Diner.zak"
+                 , """
             let defineDiner = function():
                 let Diner = define_scene("Diner", {
                     enter = function(self, from_door):
@@ -132,8 +152,9 @@ testSources =
                 return nil
             end
             """
-          )
-        ]
+                 )
+               ]
+        )
 
 
 {-| A fresh world plus a `Zipper Scene` containing just a bare "Diner" scene
@@ -372,8 +393,12 @@ suite =
                 let
                     sources =
                         Dict.fromList
-                            [ ( "Boot.zak"
+                            (defineHelperFiles
+                                ++ [ ( "Boot.zak"
                               , """
+                                import("ActorHelpers.zak")
+                                import("SystemHelpers.zak")
+
                                 let defineCoroner = function():
                                     let Coroner = define_actor("Coroner", { name = "Coroner" })
                                     return nil
@@ -394,15 +419,16 @@ suite =
                                 end
                                 """
                               )
-                            , ( "Extra.zak"
+                                   , ( "Extra.zak"
                               , """
                                 let placeCoroner = function():
                                     Actor.actor_at(Coroner, Diner, { x = 330, y = 140 })
                                     return nil
                                 end
                                 """
-                              )
-                            ]
+                                     )
+                                   ]
+                            )
 
                     ( env, state ) =
                         I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sources)))
@@ -489,13 +515,21 @@ suite =
                 \_ ->
                     let
                         sources =
-                            Dict.singleton "Boot.zak"
-                                """
+                            Dict.fromList
+                                (defineHelperFiles
+                                    ++ [ ( "Boot.zak"
+                                         , """
+                                import("ActorHelpers.zak")
+                                import("SystemHelpers.zak")
+
                                 let main = function():
                                     let extra = define_actor("Extra", {})
                                     return nil
                                 end
                                 """
+                                         )
+                                       ]
+                                )
 
                         ( env, state ) =
                             I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sources)))

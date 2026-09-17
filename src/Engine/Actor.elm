@@ -1725,22 +1725,32 @@ moveTo dt direction actor =
 {-| `Actor.say_line`/`Actor.shut_up`/`Actor.walk_to` — the verb-execution
 natives `design/Engine Implementation.md`'s "Actor verb-execution natives"
 section tentatively designed. Kept in its own section here, not merged
-into `Engine.Natives`'s own `define_actor`/`define_scene` dict, on
-purpose: that module's own doc is explicit those two must never be
-reachable from a runtime verb script, enforced structurally by that dict
-never being merged into whatever natives set a live game actually wires
-into `runIncremental` — putting these three in the same dict would break
-that guarantee the moment this module's own `natives` value *is* wired
-in. Named to match the `Thread` ↔ `Zak.Thread` naming precedent: `natives`
+into `Engine.Natives`'s own `_create_actor`/`_register_global` dict (or,
+now, `define_actor`/`define_scene`, real Zak source in `src/Game/
+ActorHelpers.zak`/`SystemHelpers.zak`) purely for organizational reasons,
+not an enforced access boundary — there isn't one. Traced directly:
+verb dispatch (`runScript`/`dispatchVerb`/`zakDispatch` above) runs
+against the same live, shared `zakState` boot already populated, via
+`Zak.Interpreter.call`, which takes no natives argument at all — it just
+resolves names against whatever's already in `state.heap`, and every
+`Main.elm`-wired game already unions `Engine.Natives.natives`/
+`Engine.Actor.natives`/`Engine.Boot.natives` into the very same
+`initialWorld` call (`Main.elm`'s `initPlaying`). So `define_actor` is
+already an ordinary, reachable global from any verb script today, exactly
+like any other top-level definition — nothing *calls* it from a verb
+script in this project's own content, but nothing prevents it either.
+(An earlier version of this doc claimed the split was itself the
+enforcement mechanism; checked against the actual call path and that
+wasn't true even before `define_actor`/`define_scene` moved out of this
+module into real `.zak` files — corrected here rather than repeated.)
+Named to match the `Thread` ↔ `Zak.Thread` naming precedent: `natives`
 mirrors the Zak-visible namespaces it feeds, 1:1 — this used to be its
 own separate Elm module (`Engine.Actor`, before this file absorbed the
 actor-record helpers above) for exactly that reason; kept as its own
 clearly separate section now instead, same reasoning, one file. Two
 namespaces live here now, not one (`Actor.*` and `Scene.*`) — `Scene.
 enter_from` needs the exact same `pushEffect`/`Load.actorId` machinery
-every `Actor.*` native already uses, and has nothing to do with
-`define_scene`'s own dict (see the "must never be reachable from a
-runtime verb script" note above), so it lives alongside `Actor.*` here
+every `Actor.*` native already uses, so it lives alongside `Actor.*` here
 rather than in a third module of its own.
 
 Unlike `define_actor`/`define_scene`, these *do* need a channel to an

@@ -46,6 +46,19 @@
 #
 # ----------------------------------------------------------------------------
 
+# `define_actor`/`define_scene`/`define_object` themselves used to be
+# hardcoded Elm string literals (`Engine.Natives`'s own `NativeZakExpr`
+# entries) -- now real Zak source, loaded like everything else, matching
+# real `Boot.dinky`'s own convention of importing `ActorHelpers`/
+# `SystemHelpers` well before the generic `Helpers.dinky`. `defineHero`/
+# `defineCoroner` below call `define_actor`; every room file's own
+# `define_scene`/`define_object` calls need `SystemHelpers.zak` too --
+# both must be imported before `main()` runs (not necessarily before this
+# point specifically: names resolve at *call* time, not *definition*
+# time), but there's no reason not to match the reference's own ordering.
+import("ActorHelpers.zak")
+import("SystemHelpers.zak")
+
 # Loads pure, no-dependency helpers first (matching the old, external
 # load order, kept here now instead) -- nothing below actually needs
 # these yet, but there's no reason to place it later than the real

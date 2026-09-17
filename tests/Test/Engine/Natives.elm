@@ -5,19 +5,46 @@ import Engine.Actor as Actor
 import Engine.Natives as Natives
 import Expect
 import Test exposing (Test, describe, test)
+import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Zak.Interpreter as I exposing (Error(..))
-import Zak.Runtime as Runtime exposing (RuntimeError(..), Value(..))
+import Zak.Runtime as Runtime exposing (Env, RuntimeError(..), State, Value(..))
 
 
-{-| Seeded with `Engine.Actor.natives` too, not just `Engine.Natives.natives`
--- `define_actor`'s own Zak source (`Engine/Natives.elm`) calls
-`Actor.set_hotspot`, so even a bare `define_actor(...)` call needs the
-`Actor` namespace in scope, the same reason `Test.Engine.Load`/
-`Test.Actor` already merge both dicts.
+{-| `define_actor`/`define_scene`/`define_object` are real Zak source now
+(`src/Game/ActorHelpers.zak`/`SystemHelpers.zak`), not natives -- seeded
+here via `Interpreter.importSource`, mirroring exactly how `Boot.zak`
+itself pulls them in for real, using `DefineHelpersFixture`'s own
+hand-synced mirror of that Zak source (`elm-test` can't fetch the real
+files the way `Main.elm` does). Still seeded with `Engine.Natives.natives`
+(now just `_create_actor`/`_register_global`, the two things that
+couldn't move) and `Engine.Actor.natives` -- `define_actor`'s own Zak body
+calls `Actor.set_hotspot`/`_create_actor`, so both must be in scope before
+the import even runs.
 -}
+worldWithDefineHelpers : ( Env, State )
+worldWithDefineHelpers =
+    let
+        ( env, state0 ) =
+            I.initialWorld (Dict.union Natives.natives Actor.natives)
+    in
+    case
+        I.importSource "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource state0
+            |> Result.andThen (\( _, state1 ) -> I.importSource "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource state1)
+    of
+        Ok ( _, state2 ) ->
+            ( env, state2 )
+
+        Err err ->
+            Debug.todo ("DefineHelpersFixture failed to import: " ++ Debug.toString err)
+
+
 run : String -> Result Error Value
 run source =
-    I.run (Dict.union Natives.natives Actor.natives) source |> Result.mapError dropRuntimePosition
+    let
+        ( env, state ) =
+            worldWithDefineHelpers
+    in
+    I.runIncremental env state source |> Result.map Tuple.first |> Result.mapError dropRuntimePosition
 
 
 {-| Unlike `run`, keeps the final `State` around -- needed to assert on
@@ -28,7 +55,7 @@ runWithState : String -> Result Error ( Value, Runtime.State )
 runWithState source =
     let
         ( env, state ) =
-            I.initialWorld (Dict.union Natives.natives Actor.natives)
+            worldWithDefineHelpers
     in
     I.runIncremental env state source |> Result.mapError dropRuntimePosition
 
@@ -226,7 +253,7 @@ suite =
                         })
                         """
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "nope" })))
-            , test "define_actor is not part of the language's own stdlib -- absent unless a caller wires Engine.Natives.natives in, unlike Math/String/print/type" <|
+            , test "define_actor is not part of the language's own stdlib -- absent unless imported (ActorHelpers.zak) or otherwise defined, unlike Math/String/print/type" <|
                 \_ ->
                     I.run Dict.empty "return define_actor(\"Taylor\", { health = 100 })"
                         |> Result.mapError dropRuntimePosition

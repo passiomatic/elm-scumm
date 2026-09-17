@@ -1,0 +1,84 @@
+# ----------------------------------------------------------------------------
+#
+#  Ported from real DeloresDev source: `_base_actor`/`define_actor` here
+#  match `Scripts/Helpers/ActorHelpers.dinky`'s own `base_actor`/
+#  `_defineActor` -- the function every real `DEFINE_ACTOR(...)` call runs.
+#  Used to live hardcoded as Elm string literals in `src/Engine/Natives.elm`
+#  (a `NativeZakExpr`, the same mechanism `Zak.Math`'s own natives use) --
+#  moved here once this project had a real `import`/`Boot.zak` mechanism to
+#  load it through, matching how the real reference keeps this as ordinary
+#  script content rather than baking it into the engine.
+#
+#  `define_actor` calls two things that genuinely can't be Zak: `_create_actor`
+#  (stamps `_id` via a direct heap write, pushes the `create_actor` effect
+#  `Main.elm`'s own `applyChangesHelp` later drains into a real `Engine.Actor`)
+#  and `_register_global` (makes `name` resolvable as a bare global everywhere
+#  else) -- both still real natives, seeded by `Engine.Natives.elm`. Real
+#  DeloresDev source settles that actor *definition* and *creation* are the
+#  same script-level act (`_defineActor` itself calls a real engine native,
+#  `createActor(name, actor, actor?.default_costume)`, right there in the
+#  middle of defining it) -- this mirrors that, just split so only the
+#  raw-heap-access half stays in Elm.
+#
+# ----------------------------------------------------------------------------
+
+let _base_actor = {
+    talkColor = function(self):
+        if Table.member?(self, "talk_color"):
+            return self.talk_color
+        end
+        return "#ffffffff"
+    end,
+    enter = function(self): return nil end,
+    exit = function(self): return nil end,
+    hide_default_layers = function(self):
+        Actor.hide_layer(self, "foil_hat")
+        Actor.hide_layer(self, "pirate_hat")
+        Actor.hide_layer(self, "splash")
+        Actor.hide_layer(self, "eyes_left")
+        Actor.hide_layer(self, "eyes_right")
+        Actor.show_layer(self, "head1")
+        Actor.hide_layer(self, "head2")
+        Actor.hide_layer(self, "head3")
+        Actor.hide_layer(self, "head4")
+        Actor.hide_layer(self, "head5")
+        Actor.hide_layer(self, "head6")
+        return nil
+    end
+}
+
+let define_actor = function(name, table):
+    let actor = Table.clone(_base_actor)
+    Table.each(table, function(key, value):
+        Table.set(actor, key, value)
+        return nil
+    end)
+    _create_actor(name, actor)
+    actor.hide_default_layers(actor)
+    # The real reference's own literal (`actorHotspot(actor, point(-18,0),
+    # point(18,70))`) is authored in ITS OWN engine's convention: actor
+    # origin at the feet, local Y increasing upward -- (0,0) at the feet,
+    # (*,70) near the head. This engine's own `actor.position` is the
+    # rendered costume's CENTER, not the feet (`frameEntity` centers every
+    # frame on `position` -- see `Actor.absAnchor`'s own doc), and
+    # `Actor.hotspot` is a plain top-down-additive offset *from that center*
+    # (`absHotspot`) -- porting the raw numbers verbatim put the hotspot's
+    # top edge at the sprite's vertical midpoint (chest height) and its
+    # bottom edge 20px past the actual feet, a real, visible bug (confirmed
+    # live: the hotspot debug overlay sat clearly lower than the sprite).
+    # Every `define_actor`-defined costume currently shares the same real
+    # 64x100 size (confirmed: Delores' and Coroner's own SpriteSheets agree
+    # exactly) with the default anchor (0.5, 1.0) -- feet sit 50px below
+    # center -- so converting feet-relative/Y-up (0..70) into
+    # center-relative/Y-down gives (-20..50): the bottom edge now lands
+    # exactly on the feet, the top edge 20px above center (roughly shoulder
+    # height), matching the real reference's own "excludes the head" shape,
+    # just correctly anchored. A future actor with a different costume size
+    # would need its own override (same limitation the original,
+    # unconditional-for-every-actor literal already had).
+    Actor.set_hotspot(actor, { x = -18, y = -20 }, { x = 18, y = 50 })
+    if Table.member?(actor, "init") and type(actor.init) == "function":
+        actor.init(actor)
+    end
+    return actor
+end

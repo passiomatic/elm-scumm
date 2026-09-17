@@ -9,6 +9,7 @@ import Engine.Natives as Natives
 import Expect
 import Set
 import Test exposing (Test, describe, test)
+import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Time
 import Zak.Interpreter as I exposing (Error(..))
 import Zak.Runtime as Runtime exposing (RuntimeError(..), State, Value(..))
@@ -24,18 +25,34 @@ testLayer name =
 
 
 {-| A fresh world seeded with both `Engine.Actor.natives` (the natives
-under test) and `Engine.Natives.natives` (`define_actor`, needed to build
-a fake actor argument for `say_line`/`walk_to`) -- via `initialWorld`/
-`runIncremental`, not `run`, since these tests need to inspect
-`state.pendingEffects` afterward, not just a script's own return value.
+under test) and `Engine.Natives.natives` (`_create_actor`/
+`_register_global`, needed by `define_actor`'s own Zak body) -- via
+`initialWorld`/`runIncremental`, not `run`, since these tests need to
+inspect `state.pendingEffects` afterward, not just a script's own return
+value. `define_actor` itself is real Zak source now
+(`src/Game/ActorHelpers.zak`), imported here via `DefineHelpersFixture`'s
+hand-synced mirror (`elm-test` can't fetch the real file the way
+`Main.elm` does) -- needed to build a fake actor argument for
+`say_line`/`walk_to`.
 -}
 runWithState : String -> Result Error ( Value, State )
 runWithState source =
     let
-        ( env, state ) =
+        ( env, state0 ) =
             I.initialWorld (Dict.union Natives.natives Actor.natives)
+
+        state1 =
+            case
+                I.importSource "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource state0
+                    |> Result.andThen (\( _, s ) -> I.importSource "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
+            of
+                Ok ( _, s ) ->
+                    s
+
+                Err err ->
+                    Debug.todo ("DefineHelpersFixture failed to import: " ++ Debug.toString err)
     in
-    I.runIncremental env state source |> Result.mapError dropRuntimePosition
+    I.runIncremental env state1 source |> Result.mapError dropRuntimePosition
 
 
 dropRuntimePosition : Error -> Error

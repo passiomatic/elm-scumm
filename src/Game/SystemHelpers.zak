@@ -1,0 +1,76 @@
+# ----------------------------------------------------------------------------
+#
+#  Ported from real DeloresDev source: `define_scene`/`define_object` here
+#  mirror `Scripts/Helpers/SystemHelpers.dinky`'s own `_defineRoom`/
+#  `_defineObject` -- that file is a large, general "system" grab-bag in the
+#  real game (game-system commands/callbacks, `_main()`, `getValue`, and
+#  more), of which only the room/object-definition pair is ported here so
+#  far. More system-level helpers may land in this file later, matching the
+#  real file's own broader role -- not a promise to build more now.
+#
+#  Used to live hardcoded as Elm string literals in `src/Engine/Natives.elm`
+#  (a `NativeZakExpr`) -- moved here once this project had a real
+#  `import`/`Boot.zak` mechanism to load it through, same reasoning as
+#  `ActorHelpers.zak`'s own header.
+#
+#  Two real, deliberate divergences from the reference source, not bugs:
+#    - Real `_defineRoom(name, room)` (`SystemHelpers.dinky:51`) *does* take
+#      an explicit name, same shape as `define_scene` here -- confirmed
+#      directly against every real `DEFINE_ROOM("Name", {...})` call site
+#      (`Scripts/Rooms/*.dinky`), not auto-derived from a `.wimpy` file (that
+#      auto-derivation behavior is real ScummVM `engines/twp`'s own
+#      C++ reimplementation, a *different*, related-but-distinct engine --
+#      see `design/Engine Implementation.md`'s own cross-check section).
+#    - Real `DEFINE_OBJECT({...})` (`_defineObject`, `SystemHelpers.dinky:78`)
+#      takes only ONE argument, no name at all -- object identity comes from
+#      being a keyed field in the room's own table, not a stamped `_id`.
+#      This project's `define_object(name, table)` takes two, stamping
+#      `_id = name` explicitly -- a deliberate, pre-existing divergence
+#      (matching the `Bank.zak` verb-underscore-naming divergence already
+#      documented in `Diner.zak`/`AStreet.zak`/`MainStreet.zak`'s own
+#      headers), not something this file's own move needs to reconcile.
+#
+#  `define_scene` calls `_register_global` -- the one thing that genuinely
+#  can't be Zak: makes an already-existing table's own name resolvable as a
+#  global everywhere else (`Diner`/`AStreet`/`MainStreet` already exist as
+#  real `Scene` records, loaded from JSON, before any Zak code ever runs --
+#  this doesn't *create* anything, unlike `define_actor`'s own
+#  `_create_actor`). Still a real native, seeded by `Engine.Natives.elm`.
+#
+#  `define_object` calls nothing Elm-only at all -- pure Zak, kept here
+#  rather than folded into `define_scene`'s own body since object definition
+#  is its own distinct concept in both the real source and this project's
+#  own `Engine.Boot.attachAll`/`collectNested` (which discovers a
+#  `define_object(...)` nested inside a `define_scene`'s own table, matching
+#  real Dinky's own nesting convention).
+#
+#  `define_scene` is currently a stub, deliberately not yet doing the one
+#  thing that would actually make it different from `define_actor`: flattening
+#  each nested `define_object(...)` call into its own entry, tagged with the
+#  scene's own id. Whether that flattening belongs here at all is genuinely
+#  open (see `design/Engine Implementation.md`'s "Cross-checking against a
+#  real, related engine" section: `engines/twp`'s own `defineRoom` has no
+#  separate object-definition native at all, promoting objects after the
+#  fact from structural presence instead) -- not designed further here.
+#
+#  `define_object` should eventually supply *default* verb behavior -- the
+#  generic "Nothing special."/"It doesn't seem to work." replies
+#  `Engine.Actor.elmDispatch` currently hardcodes in Elm for any verb an
+#  object's own table doesn't define a handler for. Moving that into
+#  `define_object` itself (Zak-authored defaults merged onto the table,
+#  rather than an Elm case-expression) is the direction, so `elmDispatch`
+#  can eventually be retired -- an open point, not designed or implemented
+#  here, same as the flattening question above.
+#
+# ----------------------------------------------------------------------------
+
+let define_scene = function(name, table):
+    table._id = name
+    _register_global(name, table)
+    return table
+end
+
+let define_object = function(name, table):
+    table._id = name
+    return table
+end

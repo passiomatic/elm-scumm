@@ -13,21 +13,38 @@ import Engine.Walkbox as Walkbox
 import Expect
 import List.Zipper as Zipper exposing (Zipper)
 import Test exposing (Test, describe, test)
+import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Verb
 import Zak.Interpreter as I
 import Zak.Runtime as Runtime exposing (RuntimeError(..), State, Value(..))
 
 
-{-| A fresh world seeded with both `Engine.Natives.natives` (`define_actor`,
-needed to build a fake Zak-defined actor table) and `Engine.Actor.natives`
-(`say_line`/`shut_up`/`walk_to`, so a verb body can actually queue an
-effect) -- mirrors `Test.Engine.Actor`'s own `runWithState` helper.
+{-| A fresh world seeded with both `Engine.Natives.natives` (`_create_actor`/
+`_register_global`, the two raw-heap primitives `define_actor`/
+`define_scene` still need) and `Engine.Actor.natives` (`say_line`/
+`shut_up`/`walk_to`, so a verb body can actually queue an effect) --
+mirrors `Test.Engine.Actor`'s own `runWithState` helper. `define_actor`/
+`define_scene`/`define_object` themselves are real Zak source now
+(`src/Game/ActorHelpers.zak`/`SystemHelpers.zak`), imported here via
+`DefineHelpersFixture`'s own hand-synced mirror (`elm-test` can't fetch
+the real files the way `Main.elm` does).
 -}
 runWithState : String -> ( Value, State )
 runWithState source =
     let
-        ( env, state1 ) =
+        ( env, state0 ) =
             I.initialWorld (Dict.union Natives.natives Actor.natives)
+
+        state1 =
+            case
+                I.importSource "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource state0
+                    |> Result.andThen (\( _, s ) -> I.importSource "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
+            of
+                Ok ( _, s ) ->
+                    s
+
+                Err err ->
+                    Debug.todo ("DefineHelpersFixture failed to import: " ++ Debug.toString err)
     in
     case I.runIncremental env state1 source of
         Ok result ->
@@ -369,8 +386,19 @@ runScriptSuite =
         , test "Scene.enter_from(door) fails loudly if no actor has been selected yet -- a real RuntimeError, not a silent no-op" <|
             \_ ->
                 let
-                    ( env, state1 ) =
+                    ( env, state0 ) =
                         I.initialWorld (Dict.union Natives.natives Actor.natives)
+
+                    state1 =
+                        case
+                            I.importSource "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource state0
+                                |> Result.andThen (\( _, s ) -> I.importSource "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
+                        of
+                            Ok ( _, s ) ->
+                                s
+
+                            Err err ->
+                                Debug.todo ("DefineHelpersFixture failed to import: " ++ Debug.toString err)
                 in
                 case
                     I.runIncremental env

@@ -11,4 +11,5 @@ Things to ponder to improve usability of the language.
 * ~~Tweak Zak parser to allow `function?`~~ Fixed: `Zak.Lexer.keyword` now rejects a trailing `?`/`!` too, not just a letter/digit/underscore (`elm/parser`'s own `Parser.keyword` only checked the latter).
 * Drop `!` from name identifiers in language grammar - not used anywhere yet
 * Add stack trace when reporting an error
+* Should strings be considered a collection, hence be "iterable" via a for-loop?
 * Should we suppport \n and \t in strings? What does they mean since we don't have a tradional stdout? 

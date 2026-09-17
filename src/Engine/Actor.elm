@@ -37,6 +37,7 @@ module Engine.Actor exposing
     , resolveAnimationName
     , resolvePendingVerb
     , runScript
+    , stampCurrentScene
     , setBalloon
     , setDirection
     , setHotspot
@@ -94,6 +95,7 @@ import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.Geometry as Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A
+import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 exposing (Mat4)
 import Set exposing (Set)
 import Time exposing (Posix)
@@ -459,7 +461,7 @@ An inventory-item/roomless target skips all of this -- unchanged from
 before, `dispatchVerb` runs immediately, same as any other verb dispatch
 did previously.
 -}
-runScript : VerbId -> Maybe ActorId -> Actor -> { a | actors : Dict ActorId Actor, zakState : State } -> ( List WorldChange, State )
+runScript : VerbId -> Maybe ActorId -> Actor -> { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene } -> ( List WorldChange, State )
 runScript verb noun2 target model =
     case target.roomId of
         Just roomId ->
@@ -500,11 +502,15 @@ actor/room state a `NativeFunction` otherwise has no access to at all
 other actor by its own global binding, not only the ones directly
 involved in this dispatch.
 -}
-dispatchVerb : VerbId -> Maybe ActorId -> Actor -> { a | actors : Dict ActorId Actor, zakState : State } -> ( List WorldChange, State )
+dispatchVerb : VerbId -> Maybe ActorId -> Actor -> { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene } -> ( List WorldChange, State )
 dispatchVerb verb noun2 target model =
     let
         modelWithFreshState =
-            { model | zakState = refreshLiveState model.actors model.zakState }
+            { model
+                | zakState =
+                    refreshLiveState model.actors model.zakState
+                        |> stampCurrentScene (Zipper.current model.rooms)
+            }
     in
     case zakDispatch verb noun2 target modelWithFreshState of
         Just result ->
@@ -541,7 +547,7 @@ precedent covers this exact edge case, and doing nothing is the safe
 default. `target.useDirection` still gets faced right before dispatch,
 matching `runScript`'s own previous ordering.
 -}
-resolvePendingVerb : ActorId -> PendingVerb -> { a | actors : Dict ActorId Actor, zakState : State } -> ( List WorldChange, { a | actors : Dict ActorId Actor, zakState : State } )
+resolvePendingVerb : ActorId -> PendingVerb -> { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene } -> ( List WorldChange, { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene } )
 resolvePendingVerb actorId pending model =
     let
         clearedModel =
@@ -630,6 +636,37 @@ stampActor actor state =
 
         _ ->
             state
+
+
+{-| Stamps `scene`'s own `zakBehavior` value onto a reserved global name,
+`current_scene` -- the same "live snapshot a `NativeFunction` otherwise
+has no access to" fix `stampActor`/`refreshLiveState` already are, one
+level up: a scene isn't an actor's own table, it's the *current room
+itself*, so this writes into the global scope frame directly (heap id
+`0` -- confirmed via `Zak.Runtime.Env`/`Heap`: a scope frame's own heap
+id doubles as its key in `Heap = Dict Int (Dict String Value)`, and the
+outermost/global scope is always frame `0`) rather than some specific
+table's own cell. `VNil` for a scene with no `zakBehavior` at all
+(shouldn't happen for any real, `define_scene`d room, but no different a
+fallback than `stampActor`'s own implicit "nothing to stamp" case).
+
+Called from the same place `stampActor`/`refreshLiveState` already are
+(`dispatchVerb`'s own live-state refresh) for the same reason: `current_
+scene` should be exactly as fresh as actor live-state already is, not
+fresher (see `dispatchVerb`'s own doc) -- plus once more, directly, from
+`Main.elm`'s `ChangeRoom` handler right before running the destination
+room's own `enter` script, since that's the one moment this value
+actually *changes* and the enter script itself should see the room it's
+entering, not the one being left.
+-}
+stampCurrentScene : Scene -> State -> State
+stampCurrentScene scene state =
+    { state
+        | heap =
+            Dict.update 0
+                (Maybe.map (Dict.insert "current_scene" (Maybe.withDefault VNil scene.zakBehavior)))
+                state.heap
+    }
 
 
 {-| `Nothing` means "not Zak-dispatchable, use `elmDispatch` instead" —
@@ -1634,10 +1671,16 @@ never being merged into whatever natives set a live game actually wires
 into `runIncremental` — putting these three in the same dict would break
 that guarantee the moment this module's own `natives` value *is* wired
 in. Named to match the `Thread` ↔ `Zak.Thread` naming precedent: `natives`
-mirrors the Zak-visible namespace (`Actor.*`) it feeds, 1:1 — this used
-to be its own separate Elm module (`Engine.Actor`, before this file
-absorbed the actor-record helpers above) for exactly that reason; kept as
-its own clearly separate section now instead, same reasoning, one file.
+mirrors the Zak-visible namespaces it feeds, 1:1 — this used to be its
+own separate Elm module (`Engine.Actor`, before this file absorbed the
+actor-record helpers above) for exactly that reason; kept as its own
+clearly separate section now instead, same reasoning, one file. Two
+namespaces live here now, not one (`Actor.*` and `Scene.*`) — `Scene.
+enter_from` needs the exact same `pushEffect`/`Load.actorId` machinery
+every `Actor.*` native already uses, and has nothing to do with
+`define_scene`'s own dict (see the "must never be reachable from a
+runtime verb script" note above), so it lives alongside `Actor.*` here
+rather than in a third module of its own.
 
 Unlike `define_actor`/`define_scene`, these *do* need a channel to an
 already-running game — a verb calling `say_line` has to make an actor
@@ -1656,31 +1699,37 @@ needs them").
 -}
 natives : Dict String NativeValue
 natives =
-    Dict.singleton "Actor"
-        (NativeNamespace
-            (Dict.fromList
-                [ ( "say_line", NativeFunction sayLine )
-                , ( "shut_up", NativeFunction shutUp )
-                , ( "walk_to", NativeFunction walkToNative )
-                , ( "play_animation", NativeFunction playAnimation )
-                , ( "actor_at", NativeFunction actorAtNative )
-                , ( "set_costume", NativeFunction setCostumeNative )
-                , ( "face", NativeFunction faceNative )
-                , ( "use_position", NativeFunction usePositionNative )
-                , ( "stop_walking", NativeFunction stopWalkingNative )
-                , ( "walk_forward", NativeFunction walkForwardNative )
-                , ( "set_hotspot", NativeFunction setHotspotNative )
-                , ( "hide_layer", NativeFunction hideLayerNative )
-                , ( "show_layer", NativeFunction showLayerNative )
-                , ( "use_walkbox_set", NativeFunction useWalkboxSetNative )
-                , ( "walking?", NativeZakExpr "function(actor): return actor._walking? end" )
-                , ( "talking?", NativeZakExpr "function(actor): return actor._talking? end" )
-                , ( "position", NativeZakExpr "function(actor): return { x = actor._x, y = actor._y } end" )
-                , ( "facing", NativeZakExpr "function(actor): return actor._direction end" )
-                , ( "in_room?", NativeZakExpr "function(actor, room): return actor._room == room._id end" )
-                ]
-            )
-        )
+    Dict.fromList
+        [ ( "Actor"
+          , NativeNamespace
+                (Dict.fromList
+                    [ ( "say_line", NativeFunction sayLine )
+                    , ( "shut_up", NativeFunction shutUp )
+                    , ( "walk_to", NativeFunction walkToNative )
+                    , ( "play_animation", NativeFunction playAnimation )
+                    , ( "actor_at", NativeFunction actorAtNative )
+                    , ( "set_costume", NativeFunction setCostumeNative )
+                    , ( "face", NativeFunction faceNative )
+                    , ( "use_position", NativeFunction usePositionNative )
+                    , ( "stop_walking", NativeFunction stopWalkingNative )
+                    , ( "walk_forward", NativeFunction walkForwardNative )
+                    , ( "set_hotspot", NativeFunction setHotspotNative )
+                    , ( "hide_layer", NativeFunction hideLayerNative )
+                    , ( "show_layer", NativeFunction showLayerNative )
+                    , ( "use_walkbox_set", NativeFunction useWalkboxSetNative )
+                    , ( "walking?", NativeZakExpr "function(actor): return actor._walking? end" )
+                    , ( "talking?", NativeZakExpr "function(actor): return actor._talking? end" )
+                    , ( "position", NativeZakExpr "function(actor): return { x = actor._x, y = actor._y } end" )
+                    , ( "facing", NativeZakExpr "function(actor): return actor._direction end" )
+                    , ( "in_room?", NativeZakExpr "function(actor, room): return actor._room == room._id end" )
+                    ]
+                )
+          )
+        , ( "Scene"
+          , NativeNamespace
+                (Dict.singleton "enter_from" (NativeFunction enterFromNative))
+          )
+        ]
 
 
 {-| Appends one `Effect` to `state.pendingEffects` — the one place every
@@ -1961,6 +2010,43 @@ stopWalkingNative state args =
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| `Scene.enter_from(door)` — queues an `"enter_scene"` effect naming
+`heroId` and `door`'s own id, bridged into `Engine.WorldChange.ChangeRoom`
+by `Engine.Load.toWorldChange` (the existing, real mechanism `Main.elm`'s
+`ChangeRoom` handler already implements in full: finds the destination
+scene off `door`'s own `roomId`, positions/faces the hero at `door`'s own
+`usePosition`/`useDirection`, runs the old room's `exit` and the new
+room's `enter` scripts). One argument only, not the real API's broader
+`enterRoom(room|object[,door])` — this engine has no way to enter a room
+by name/object alone, without a door supplying both the destination *and*
+where to place the arriving actor, so this native doesn't pretend
+otherwise. `heroId` travels inside the effect's own args (not read back
+out of `Engine.Load` some other way) so `Engine.Load` stays exactly as
+actor-agnostic as it already is for every other effect — it already
+imports nothing from this module, and a hardcoded hero id has no business
+living there.
+
+No validation here beyond resolving `door` to an id: `ChangeRoom`'s own
+handler already has real error paths (`ScriptError`, not a crash) for a
+door with no `roomId`, or a `roomId` that doesn't resolve to a real
+scene — duplicating those checks here would just be two places that can
+disagree.
+-}
+enterFromNative : State -> List Value -> Result RuntimeError ( Value, State )
+enterFromNative state args =
+    case args of
+        [ doorValue ] ->
+            case Load.actorId state doorValue of
+                Just doorId ->
+                    Ok ( VNil, pushEffect "enter_scene" [ VString heroId, VString doorId ] state )
+
+                Nothing ->
+                    Err (TypeError { expected = "a door table (with an id field)", got = doorValue })
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })

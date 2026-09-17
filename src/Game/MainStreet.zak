@@ -75,5 +75,20 @@ let MainStreet = define_scene("MainStreet", {
     end,
     exit = function(self):
         return nil
-    end
+    end,
+
+    # ------------------------------------------------------------------
+    # Objects -- just enough to make each door Zak-referenceable (a real
+    # `_id`-bearing table `Scene.enter_from` can resolve), not yet a full
+    # port of the door itself. `dinerDoor`'s real DEFINE_OBJECT
+    # (Rooms/MainStreet.dinky) carries `door_verbs = YES`/`to_door =
+    # @Diner.MainStreetDoor` -- a declarative pair, consumed by shared
+    # engine code (`exitRoomFromDoor`, via `SystemHelpers.dinky`'s
+    # generic door-click handling), not a per-object verb function.
+    # Neither `door_verbs` nor a generic door dispatcher exist here yet
+    # (see this file's own header) -- bare `{}` until that's built,
+    # matching the same "nothing to port yet" precedent this file's
+    # header already uses for `hotDogMachine`/`fireball`/etc.
+
+    dinerDoor = define_object("dinerDoor", {})
 })

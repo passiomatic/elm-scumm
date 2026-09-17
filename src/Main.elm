@@ -1246,7 +1246,7 @@ applyChangesHelp dt changes model =
                                                 Scene.runExit oldRoom actorId model.zakState
 
                                             ( enterChanges, zakState2 ) =
-                                                Scene.runEnter room actorId zakState1
+                                                Scene.runEnter room actorId (Actor.stampCurrentScene room zakState1)
 
                                             nextChanges =
                                                 List.concat [ rest, exitChanges, [ StartFx Fx.blindsUp ], enterChanges ]

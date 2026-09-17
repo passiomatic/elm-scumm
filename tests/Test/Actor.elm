@@ -8,8 +8,10 @@ import Engine.Actor as Actor
 import Engine.Direction exposing (Direction(..))
 import Engine.Load as Load
 import Engine.Natives as Natives
+import Engine.Scene as Scene exposing (Scene)
 import Engine.Walkbox as Walkbox
 import Expect
+import List.Zipper as Zipper exposing (Zipper)
 import Test exposing (Test, describe, test)
 import Verb
 import Zak.Interpreter as I
@@ -36,12 +38,17 @@ runWithState source =
 
 
 {-| A bare `Actor.make`-built actor, with `zakState` supplied separately --
-`runScript`'s widened context needs both `actors` and `zakState`, matching
-its own new type signature.
+`runScript`'s widened context needs `actors`/`zakState`/`rooms`, matching
+its own type signature. `rooms` is a single placeholder scene, not
+anything any of these tests actually inspect -- it only exists so
+`runScript`/`dispatchVerb`'s own `current_scene` stamp (`Engine.Actor.
+stampCurrentScene`) has *some* real `Zipper Scene` to read via
+`Zipper.current`, the same "present but not the point of this test"
+role `zakState` itself already plays in most of these cases.
 -}
-context : State -> Dict String Actor -> { actors : Dict String Actor, zakState : State }
+context : State -> Dict String Actor -> { actors : Dict String Actor, zakState : State, rooms : Zipper Scene }
 context zakState actors =
-    { actors = actors, zakState = zakState }
+    { actors = actors, zakState = zakState, rooms = Zipper.singleton (Scene.make "TestRoom") }
 
 
 {-| `True` for every `WorldChange` `define_actor`'s own Zak source
@@ -165,13 +172,19 @@ runScriptSuite =
                     , \_ ->
                         -- Not raw `state` any more: `runScript` now refreshes every
                         -- actor's own live-state snapshot (`Actor.refreshLiveState`)
-                        -- *before* attempting to dispatch at all -- a real, deliberate
-                        -- part of the state a script runs against, not "effects the
-                        -- failed verb itself queued" (which genuinely still don't
-                        -- survive a RuntimeError). So the guarantee is now "unchanged
-                        -- from right before the verb ran", not "unchanged from the
+                        -- plus `current_scene` (`Actor.stampCurrentScene`, against
+                        -- `context`'s own placeholder `rooms`) *before* attempting to
+                        -- dispatch at all -- a real, deliberate part of the state a
+                        -- script runs against, not "effects the failed verb itself
+                        -- queued" (which genuinely still don't survive a
+                        -- RuntimeError). So the guarantee is now "unchanged from
+                        -- right before the verb ran", not "unchanged from the
                         -- caller's own original state".
-                        newZakState |> Expect.equal (Actor.refreshLiveState actors state)
+                        newZakState
+                            |> Expect.equal
+                                (Actor.refreshLiveState actors state
+                                    |> Actor.stampCurrentScene (Zipper.current (context state actors).rooms)
+                                )
                     ]
                     ()
         , test "a verb body suspending directly (not inside Thread.start) becomes a ScriptError wrapping SuspendedNotAllowed" <|
@@ -305,6 +318,48 @@ runScriptSuite =
                             |> Expect.equal Nothing
                     ]
                     ()
+        , test "a verb dispatch stamps current_scene onto the global frame with the current room's own zakBehavior value" <|
+            \_ ->
+                let
+                    ( _, state ) =
+                        runWithState "return 1"
+
+                    room =
+                        Scene.make "Diner" |> Scene.setZakBehavior (VTable 999)
+
+                    actor =
+                        Actor.make "Taylor" "Taylor"
+
+                    ( _, newZakState ) =
+                        Actor.runScript Verb.look_at
+                            Nothing
+                            actor
+                            { actors = Dict.singleton "Taylor" actor
+                            , zakState = state
+                            , rooms = Zipper.singleton room
+                            }
+                in
+                Dict.get 0 newZakState.heap
+                    |> Maybe.andThen (Dict.get "current_scene")
+                    |> Expect.equal (Just (VTable 999))
+        , test "Scene.enter_from(door) queues an enter_scene effect naming heroId and the door's own id" <|
+            \_ ->
+                let
+                    ( _, state ) =
+                        runWithState
+                            """
+                            let door = define_actor("MainStreetDoor", {})
+                            Scene.enter_from(door)
+                            return door
+                            """
+
+                    ( effects, _ ) =
+                        I.drainEffects state
+                in
+                effects
+                    |> List.filter (\effect -> effect.name == "enter_scene")
+                    |> List.map (\effect -> ( effect.name, effect.args ))
+                    |> Expect.equal [ ( "enter_scene", [ VString Actor.heroId, VString "MainStreetDoor" ] ) ]
         ]
 
 

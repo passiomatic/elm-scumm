@@ -183,6 +183,10 @@ suite =
                 \_ ->
                     Load.toWorldChange { name = "shut_up", args = [] }
                         |> Expect.equal (Just SilenceAllActors)
+            , test "enter_scene" <|
+                \_ ->
+                    Load.toWorldChange { name = "enter_scene", args = [ VString "Delores", VString "MainStreetDoor" ] }
+                        |> Expect.equal (Just (ChangeRoom "Delores" "MainStreetDoor"))
             , test "play_animation, loop = False" <|
                 \_ ->
                     Load.toWorldChange { name = "play_animation", args = [ VString "Taylor", VString "kick_back", VBool False ] }

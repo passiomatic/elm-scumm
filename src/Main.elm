@@ -1483,7 +1483,7 @@ actorEntities projectionMatrix camera model sceneAssets actor =
                 scale =
                     Scene.scaleAt (Scene.parseScaling sceneAssets.scene.scaling) (Actor.absAnchor size actor).y
             in
-            Actor.toEntity projectionMatrix camera model.lastFrameTime costumeAssets scale actor
+            Actor.toEntity projectionMatrix camera sceneAssets.scene.ambientLight model.lastFrameTime costumeAssets scale actor
 
         Nothing ->
             []

@@ -1,6 +1,7 @@
 module Engine.Shaders exposing
     ( Uniforms
     , Vertex
+    , ambientVec3
     , atlasSize
     , entityFor
     , fragmentShader
@@ -31,9 +32,11 @@ sprite-sheet atlas.
 -}
 
 import AltMath.Vector2 exposing (Vec2)
+import Color exposing (Color)
 import Engine.SpriteSheet exposing (FrameGeometry)
 import Math.Matrix4 exposing (Mat4)
 import Math.Vector2 as V2
+import Math.Vector3 as V3 exposing (Vec3)
 import WebGL exposing (Entity, Mesh, Shader)
 import WebGL.Settings.Blend as Blend
 import WebGL.Texture exposing (Texture)
@@ -65,13 +68,16 @@ builder for why `top`/`bottom` are swapped (flips Y so "down" stays
 "down" instead of WebGL's own Y-up clip space). `cameraOffset`/
 `parallax` together compute `-camera.x * layer.parallax` in the vertex
 shader. `atlas` is the loaded sprite-sheet texture every entity built
-here samples from.
+here samples from. `ambientColor` is the current room's own `Scene.
+ambientLight`, converted once at the WebGL boundary (`ambientVec3`) --
+see `fragmentShader`'s own doc for how it's applied.
 -}
 type alias Uniforms =
     { projection : Mat4
     , cameraOffset : V2.Vec2
     , parallax : Float
     , atlas : Texture
+    , ambientColor : Vec3
     }
 
 
@@ -95,10 +101,16 @@ void main () {
 |]
 
 
-{-| Plain textured-quad sampling -- no lighting, no tinting. Standard
-alpha blending (`entityFor`'s own `Blend.add` setting) makes a trimmed
-frame's transparent padding actually transparent instead of opaque
-black/white.
+{-| Textured-quad sampling, tinted by the current room's own ambient light
+-- confirmed directly against the real reference engine's own shader
+(`engines/twp/lighting.cpp`'s real fragment shader, fetched via `gh api`):
+a plain multiplicative tint on the sampled RGB, alpha untouched, clamped
+to `1.0` per channel (matches the real shader's own `min` -- defensive:
+nothing this engine authors can exceed white today, but this is exactly
+where a future point-light's own additive contribution would join the
+same clamp, unmodified). Standard alpha blending (`entityFor`'s own
+`Blend.add` setting) makes a trimmed frame's transparent padding actually
+transparent instead of opaque black/white, same as before this existed.
 -}
 fragmentShader : Shader {} Uniforms { vUv : V2.Vec2 }
 fragmentShader =
@@ -106,10 +118,12 @@ fragmentShader =
 
 precision mediump float;
 uniform sampler2D atlas;
+uniform vec3 ambientColor;
 varying vec2 vUv;
 
 void main () {
-    gl_FragColor = texture2D(atlas, vUv);
+    vec4 texColor = texture2D(atlas, vUv);
+    gl_FragColor = vec4(texColor.rgb * min(ambientColor, vec3(1.0, 1.0, 1.0)), texColor.a);
 }
 
 |]
@@ -125,8 +139,25 @@ toGL v =
     V2.vec2 v.x v.y
 
 
-entityFor : Mat4 -> Vec2 -> Float -> Texture -> Mesh Vertex -> Entity
-entityFor projection camera parallax atlas mesh =
+{-| `Color` (`avh4/elm-color`, `Scene.ambientLight`'s own field type) ->
+the plain `(r, g, b)` triple `ambientColor`'s uniform needs -- the other
+half of `toGL`'s own "convert only at the WebGL boundary" rule, kept as
+its own testable function since GLSL itself can't be unit-tested but this
+conversion can be. Drops alpha: an ambient tint has no transparency of
+its own to contribute, `fragmentShader`'s own multiply only ever touches
+RGB.
+-}
+ambientVec3 : Color -> Vec3
+ambientVec3 color =
+    let
+        { red, green, blue } =
+            Color.toRgba color
+    in
+    V3.vec3 red green blue
+
+
+entityFor : Mat4 -> Vec2 -> Float -> Color -> Texture -> Mesh Vertex -> Entity
+entityFor projection camera parallax ambientColor atlas mesh =
     WebGL.entityWith
         [ Blend.add Blend.srcAlpha Blend.oneMinusSrcAlpha ]
         vertexShader
@@ -136,6 +167,7 @@ entityFor projection camera parallax atlas mesh =
         , cameraOffset = toGL camera
         , parallax = parallax
         , atlas = atlas
+        , ambientColor = ambientVec3 ambientColor
         }
 
 
@@ -243,9 +275,13 @@ scale-agnostic and unchanged. `Vertex.position` is `Math.Vector2.Vec2`
 -- `V2.add`/`V2.sub`/`V2.scale` (confirmed real `elm-explorations/
 linear-algebra` API) do the `anchor + (position - anchor) * scale`
 transform directly in that space, converting `anchor` itself once.
+
+`ambientColor` passes straight through to `entityFor` -- the current
+room's own `Scene.ambientLight`, same as every other entity this module
+builds (see `Uniforms`' own doc).
 -}
-frameEntity : Mat4 -> Vec2 -> Texture -> Vec2 -> Float -> Bool -> FrameGeometry -> Entity
-frameEntity projection camera atlas anchor scale flip geometry =
+frameEntity : Mat4 -> Vec2 -> Color -> Texture -> Vec2 -> Float -> Bool -> FrameGeometry -> Entity
+frameEntity projection camera ambientColor atlas anchor scale flip geometry =
     let
         ( atlasWidth, atlasHeight ) =
             atlasSize atlas
@@ -271,4 +307,4 @@ frameEntity projection camera atlas anchor scale flip geometry =
                     |> List.map scaleTriangle
                 )
     in
-    entityFor projection camera 1 atlas mesh
+    entityFor projection camera 1 ambientColor atlas mesh

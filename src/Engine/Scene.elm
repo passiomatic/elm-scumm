@@ -801,12 +801,12 @@ reasoning) -- revisit if this is ever measured to matter.
 entitiesWithZOrder : Mat4 -> Vec2 -> Texture -> SpriteSheet -> Scene -> List ( Int, Entity )
 entitiesWithZOrder projection camera atlas sheet scene =
     allSceneLayers scene
-        |> List.map (\layer -> ( layerZOrder layer.zOrder, layerEntity projection camera atlas sheet layer ))
+        |> List.map (\layer -> ( layerZOrder layer.zOrder, layerEntity projection camera scene.ambientLight atlas sheet layer ))
 
 
-layerEntity : Mat4 -> Vec2 -> Texture -> SpriteSheet -> LayerEntry -> Entity
-layerEntity projection camera atlas sheet layer =
-    Shaders.entityFor projection camera layer.parallax atlas (tilesMesh atlas sheet layer.name)
+layerEntity : Mat4 -> Vec2 -> Color -> Texture -> SpriteSheet -> LayerEntry -> Entity
+layerEntity projection camera ambientColor atlas sheet layer =
+    Shaders.entityFor projection camera layer.parallax ambientColor atlas (tilesMesh atlas sheet layer.name)
 
 
 {-| Lays out a layer's frame names left-to-right, into one combined mesh:

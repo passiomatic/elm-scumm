@@ -82,6 +82,7 @@ module's own history was.
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
+import Color exposing (Color)
 import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, Motor(..), PendingVerb, SceneId, VerbId, WorldChange(..), inventoryId)
 import Engine.Animation exposing (Animation, Layer)
@@ -1263,13 +1264,13 @@ matching the real engine's own behavior: DeloresDev/`engines/twp`'s
 automatic room-driven scale curve is specific to real, moving actors
 (`ActorNode`), not static room geometry.
 -}
-toEntity : Mat4 -> Vec2 -> Posix -> CostumeAssets -> Float -> Actor -> List ( Int, Entity )
-toEntity projectionMatrix camera time costumeAssets scale actor =
+toEntity : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> Float -> Actor -> List ( Int, Entity )
+toEntity projectionMatrix camera ambientColor time costumeAssets scale actor =
     if isRigCostume costumeAssets.animations then
-        rigEntities projectionMatrix camera time costumeAssets scale actor
+        rigEntities projectionMatrix camera ambientColor time costumeAssets scale actor
 
     else
-        flatEntity projectionMatrix camera time costumeAssets actor
+        flatEntity projectionMatrix camera ambientColor time costumeAssets actor
 
 
 {-| The composited rig -- every layer the resolved animation defines,
@@ -1288,8 +1289,8 @@ and would otherwise all draw at once. Now also the one costume-rendering
 path that actually applies `scale` (`Shaders.frameEntity`'s own new
 parameter) -- see `toEntity`'s own doc for why.
 -}
-rigEntities : Mat4 -> Vec2 -> Posix -> CostumeAssets -> Float -> Actor -> List ( Int, Entity )
-rigEntities projectionMatrix camera time costumeAssets scale actor =
+rigEntities : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> Float -> Actor -> List ( Int, Entity )
+rigEntities projectionMatrix camera ambientColor time costumeAssets scale actor =
     let
         ( _, flip ) =
             poseSuffix actor.direction
@@ -1318,7 +1319,7 @@ rigEntities projectionMatrix camera time costumeAssets scale actor =
             actor.playingAnimation |> Maybe.map .loop |> Maybe.withDefault True
 
         buildEntity zOrder geometry =
-            ( zOrder, Shaders.frameEntity projectionMatrix camera costumeAssets.texture actor.position scale flip geometry )
+            ( zOrder, Shaders.frameEntity projectionMatrix camera ambientColor costumeAssets.texture actor.position scale flip geometry )
 
         layerEntity ( index, layer ) =
             frameNameAt time maybeStartTime loop layer.fps layer.frames
@@ -1338,8 +1339,8 @@ direction/walking-derived default (a static object has neither): whatever
 generic over any actor, object included), else `defaultFlatAnimationName`'s
 own fallback.
 -}
-flatEntity : Mat4 -> Vec2 -> Posix -> CostumeAssets -> Actor -> List ( Int, Entity )
-flatEntity projectionMatrix camera time costumeAssets actor =
+flatEntity : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> Actor -> List ( Int, Entity )
+flatEntity projectionMatrix camera ambientColor time costumeAssets actor =
     let
         animationName_ =
             case actor.playingAnimation of
@@ -1362,7 +1363,7 @@ flatEntity projectionMatrix camera time costumeAssets actor =
             actor.playingAnimation |> Maybe.map .loop |> Maybe.withDefault False
     in
     flatAnimationFrame time maybeStartTime requestedLoop costumeAssets.spriteSheet animationName_ costumeAssets.animations
-        |> Maybe.map (\geometry -> ( actor.zOrder, Shaders.frameEntity projectionMatrix camera costumeAssets.texture actor.position 1.0 False geometry ))
+        |> Maybe.map (\geometry -> ( actor.zOrder, Shaders.frameEntity projectionMatrix camera ambientColor costumeAssets.texture actor.position 1.0 False geometry ))
         |> Maybe.map List.singleton
         |> Maybe.withDefault []
 

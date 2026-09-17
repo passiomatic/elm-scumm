@@ -3,7 +3,7 @@ module Test.Actor exposing (suite)
 import AltMath.Vector2 as Vector2 exposing (vec2)
 import AltMath.Vector2.Extra as Vector2
 import Dict exposing (Dict)
-import Engine exposing (Actor, WorldChange(..))
+import Engine exposing (Actor, ActorId, WorldChange(..))
 import Engine.Actor as Actor
 import Engine.Direction exposing (Direction(..))
 import Engine.Load as Load
@@ -15,7 +15,7 @@ import List.Zipper as Zipper exposing (Zipper)
 import Test exposing (Test, describe, test)
 import Verb
 import Zak.Interpreter as I
-import Zak.Runtime exposing (State, Value(..))
+import Zak.Runtime as Runtime exposing (RuntimeError(..), State, Value(..))
 
 
 {-| A fresh world seeded with both `Engine.Natives.natives` (`define_actor`,
@@ -38,17 +38,20 @@ runWithState source =
 
 
 {-| A bare `Actor.make`-built actor, with `zakState` supplied separately --
-`runScript`'s widened context needs `actors`/`zakState`/`rooms`, matching
-its own type signature. `rooms` is a single placeholder scene, not
-anything any of these tests actually inspect -- it only exists so
-`runScript`/`dispatchVerb`'s own `current_scene` stamp (`Engine.Actor.
-stampCurrentScene`) has *some* real `Zipper Scene` to read via
-`Zipper.current`, the same "present but not the point of this test"
+`runScript`'s widened context needs `actors`/`zakState`/`rooms`/
+`currentActorId`, matching its own type signature. `rooms` is a single
+placeholder scene, not anything any of these tests actually inspect -- it
+only exists so `runScript`/`dispatchVerb`'s own `_current_scene` stamp
+(`Engine.Actor.stampCurrentScene`) has *some* real `Zipper Scene` to read
+via `Zipper.current`, the same "present but not the point of this test"
 role `zakState` itself already plays in most of these cases.
+`currentActorId` is hardcoded to `Just "Delores"` -- the same fixed value
+every one of these tests implicitly assumed back when `Actor.heroId` was
+a hardcoded Elm constant, now made explicit instead.
 -}
-context : State -> Dict String Actor -> { actors : Dict String Actor, zakState : State, rooms : Zipper Scene }
+context : State -> Dict String Actor -> { actors : Dict String Actor, zakState : State, rooms : Zipper Scene, currentActorId : Maybe ActorId }
 context zakState actors =
-    { actors = actors, zakState = zakState, rooms = Zipper.singleton (Scene.make "TestRoom") }
+    { actors = actors, zakState = zakState, rooms = Zipper.singleton (Scene.make "TestRoom"), currentActorId = Just "Delores" }
 
 
 {-| `True` for every `WorldChange` `define_actor`'s own Zak source
@@ -122,7 +125,7 @@ runScriptSuite =
                     ( changes, _ ) =
                         Actor.runScript Verb.look_at Nothing actor (context state (Dict.singleton "Taylor" actor))
                 in
-                changes |> Expect.equal [ ActorSay Actor.heroId "Nothing happens." ]
+                changes |> Expect.equal [ ActorSay "Delores" "Nothing happens." ]
         , test "a Zak table that doesn't define the invoked verb falls back to the Elm closure too, not an error" <|
             \_ ->
                 let
@@ -140,7 +143,7 @@ runScriptSuite =
                     ( changes, _ ) =
                         Actor.runScript Verb.look_at Nothing actor (context state (Dict.singleton "Taylor" actor))
                 in
-                changes |> Expect.equal [ ActorSay Actor.heroId "Nothing happens." ]
+                changes |> Expect.equal [ ActorSay "Delores" "Nothing happens." ]
         , test "a verb body raising a RuntimeError becomes a ScriptError, and zakState is left as it was right before the verb itself ran" <|
             \_ ->
                 let
@@ -225,10 +228,10 @@ runScriptSuite =
                             |> Actor.setUsePosition (vec2 50 0)
 
                     hero =
-                        Actor.make Actor.heroId "Delores" |> Actor.setRoom "Diner"
+                        Actor.make "Delores" "Delores" |> Actor.setRoom "Diner"
 
                     actors =
-                        Dict.fromList [ ( Actor.heroId, hero ), ( "CashRegister", target ) ]
+                        Dict.fromList [ ( "Delores", hero ), ( "CashRegister", target ) ]
 
                     ( changes, newZakState ) =
                         Actor.runScript Verb.look_at Nothing target (context state actors)
@@ -236,8 +239,8 @@ runScriptSuite =
                 case changes of
                     [ ActorUpdate updatedActorId setPending, ActorWalkTo walkActorId walkTarget ] ->
                         Expect.all
-                            [ \_ -> updatedActorId |> Expect.equal Actor.heroId
-                            , \_ -> walkActorId |> Expect.equal Actor.heroId
+                            [ \_ -> updatedActorId |> Expect.equal "Delores"
+                            , \_ -> walkActorId |> Expect.equal "Delores"
                             , \_ -> walkTarget |> Expect.equal (Actor.absUsePosition target)
                             , \_ ->
                                 (setPending hero).pendingVerb
@@ -272,22 +275,22 @@ runScriptSuite =
                         { verb = Verb.look_at, noun2 = Nothing, targetId = "Taylor" }
 
                     hero =
-                        Actor.make Actor.heroId "Delores"
+                        Actor.make "Delores" "Delores"
                             |> Actor.setRoom "Diner"
                             |> (\a -> { a | pendingVerb = Just pending })
 
                     actors =
-                        Dict.fromList [ ( Actor.heroId, hero ), ( "Taylor", target ) ]
+                        Dict.fromList [ ( "Delores", hero ), ( "Taylor", target ) ]
 
                     ( changes, resolvedModel ) =
-                        Actor.resolvePendingVerb Actor.heroId pending (context state actors)
+                        Actor.resolvePendingVerb "Delores" pending (context state actors)
                 in
                 Expect.all
                     [ \_ ->
                         List.filter (not << isDefineActorNoise) changes
-                            |> Expect.equal [ ActorSetDirection Actor.heroId Back, ActorSay "Taylor" "A friendly face." ]
+                            |> Expect.equal [ ActorSetDirection "Delores" Back, ActorSay "Taylor" "A friendly face." ]
                     , \_ ->
-                        Actor.get Actor.heroId resolvedModel.actors
+                        Actor.get "Delores" resolvedModel.actors
                             |> Maybe.andThen .pendingVerb
                             |> Expect.equal Nothing
                     ]
@@ -302,23 +305,23 @@ runScriptSuite =
                         { verb = Verb.look_at, noun2 = Nothing, targetId = "Gone" }
 
                     hero =
-                        Actor.make Actor.heroId "Delores" |> (\a -> { a | pendingVerb = Just pending })
+                        Actor.make "Delores" "Delores" |> (\a -> { a | pendingVerb = Just pending })
 
                     actors =
-                        Dict.singleton Actor.heroId hero
+                        Dict.singleton "Delores" hero
 
                     ( changes, resolvedModel ) =
-                        Actor.resolvePendingVerb Actor.heroId pending (context state actors)
+                        Actor.resolvePendingVerb "Delores" pending (context state actors)
                 in
                 Expect.all
                     [ \_ -> changes |> Expect.equal []
                     , \_ ->
-                        Actor.get Actor.heroId resolvedModel.actors
+                        Actor.get "Delores" resolvedModel.actors
                             |> Maybe.andThen .pendingVerb
                             |> Expect.equal Nothing
                     ]
                     ()
-        , test "a verb dispatch stamps current_scene onto the global frame with the current room's own zakBehavior value" <|
+        , test "a verb dispatch stamps _current_scene onto the global frame with the current room's own zakBehavior value" <|
             \_ ->
                 let
                     ( _, state ) =
@@ -337,18 +340,21 @@ runScriptSuite =
                             { actors = Dict.singleton "Taylor" actor
                             , zakState = state
                             , rooms = Zipper.singleton room
+                            , currentActorId = Just "Delores"
                             }
                 in
                 Dict.get 0 newZakState.heap
-                    |> Maybe.andThen (Dict.get "current_scene")
+                    |> Maybe.andThen (Dict.get "_current_scene")
                     |> Expect.equal (Just (VTable 999))
-        , test "Scene.enter_from(door) queues an enter_scene effect naming heroId and the door's own id" <|
+        , test "Scene.enter_from(door) queues an enter_scene effect naming the live Actor.select-ed actor and the door's own id" <|
             \_ ->
                 let
                     ( _, state ) =
                         runWithState
                             """
                             let door = define_actor("MainStreetDoor", {})
+                            let hero = define_actor("Delores", {})
+                            Actor.select(hero)
                             Scene.enter_from(door)
                             return door
                             """
@@ -359,7 +365,68 @@ runScriptSuite =
                 effects
                     |> List.filter (\effect -> effect.name == "enter_scene")
                     |> List.map (\effect -> ( effect.name, effect.args ))
-                    |> Expect.equal [ ( "enter_scene", [ VString Actor.heroId, VString "MainStreetDoor" ] ) ]
+                    |> Expect.equal [ ( "enter_scene", [ VString "Delores", VString "MainStreetDoor" ] ) ]
+        , test "Scene.enter_from(door) fails loudly if no actor has been selected yet -- a real RuntimeError, not a silent no-op" <|
+            \_ ->
+                let
+                    ( env, state1 ) =
+                        I.initialWorld (Dict.union Natives.natives Actor.natives)
+                in
+                case
+                    I.runIncremental env
+                        state1
+                        """
+                        let door = define_actor("MainStreetDoor", {})
+                        Scene.enter_from(door)
+                        """
+                of
+                    Err (I.RuntimeError runtimeError) ->
+                        Runtime.dropPosition runtimeError |> Expect.equal (UndefinedName "_current_actor")
+
+                    other ->
+                        Expect.fail ("expected a RuntimeError wrapping UndefinedName \"_current_actor\", got: " ++ Debug.toString other)
+        , test "Actor.select(actor) makes Actor.current() resolve to that same actor's own table afterward" <|
+            \_ ->
+                let
+                    ( result, _ ) =
+                        runWithState
+                            """
+                            let hero = define_actor("Delores", {})
+                            Actor.select(hero)
+                            return Actor.current()
+                            """
+                in
+                result |> Expect.notEqual VNil
+        , test "Actor.current() before anything has ever called Actor.select is a real UndefinedName error, not nil or a crash" <|
+            \_ ->
+                let
+                    ( env, state1 ) =
+                        I.initialWorld (Dict.union Natives.natives Actor.natives)
+                in
+                case I.runIncremental env state1 "return Actor.current()" of
+                    Err (I.RuntimeError runtimeError) ->
+                        Runtime.dropPosition runtimeError |> Expect.equal (UndefinedName "_current_actor")
+
+                    other ->
+                        Expect.fail ("expected a RuntimeError wrapping UndefinedName \"_current_actor\", got: " ++ Debug.toString other)
+        , test "Scene.current() returns whatever stampCurrentScene last stamped into _current_scene" <|
+            \_ ->
+                let
+                    ( env, state1 ) =
+                        I.initialWorld (Dict.union Natives.natives Actor.natives)
+
+                    room =
+                        Scene.make "Diner" |> Scene.setZakBehavior (VTable 999)
+
+                    stampedState =
+                        Actor.stampCurrentScene room state1
+                in
+                case I.runIncremental env stampedState "return Scene.current()" of
+                    Ok ( VTable id, _ ) ->
+                        VTable id |> Expect.equal (VTable 999)
+
+                    other ->
+                        Expect.fail ("expected Ok (VTable 999, _), got: " ++ Debug.toString other)
         ]
 
 

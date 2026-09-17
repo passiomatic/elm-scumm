@@ -184,8 +184,19 @@ const master_verb_list = [
 # `defineCoroner` first (so `Coroner` already exists as a global by the
 # time `defineDiner`'s own `Actor.actor_at(Coroner, Diner, ...)` call
 # needs it), rooms after.
+#
+# `Actor.select(Delores)` right after `defineHero()` -- matches real
+# `Boot.dinky:130`'s own `setSelectedActor(delores)`, called once, right
+# after the hero is defined. Replaces what used to be a hardcoded
+# `Engine.Actor.heroId` Elm constant: `Delores` is already a resolvable
+# global by this point (`define_actor`'s own `bindGlobal`, same mechanism
+# already proven for `Coroner`/`Diner` cross-function references above).
+# Without this call, no actor is ever selected -- `Main.elm`'s own
+# `tryStartPlaying` logs a warning and nobody gets placed in the starting
+# room, rather than crashing (see its own doc).
 let main = function():
     defineHero()
+    Actor.select(Delores)
     defineCoroner()
     defineDiner()
     defineAStreet()

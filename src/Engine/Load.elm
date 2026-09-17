@@ -138,6 +138,9 @@ toWorldChange effect =
         ( "create_actor", [ VString name, table ] ) ->
             Just (CreateActor name table)
 
+        ( "select_actor", [ VString id ] ) ->
+            Just (SelectActor id)
+
         ( "actor_at", [ VString subjectId, VString roomId, VNumber x, VNumber y ] ) ->
             Just (ActorPlaceAt subjectId roomId (Vector2.vec2 x y))
 

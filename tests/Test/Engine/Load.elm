@@ -203,6 +203,10 @@ suite =
                     in
                     Load.toWorldChange { name = "create_actor", args = [ VString "Taylor", value ] }
                         |> Expect.equal (Just (CreateActor "Taylor" value))
+            , test "select_actor" <|
+                \_ ->
+                    Load.toWorldChange { name = "select_actor", args = [ VString "Delores" ] }
+                        |> Expect.equal (Just (SelectActor "Delores"))
             , test "actor_at" <|
                 \_ ->
                     Load.toWorldChange { name = "actor_at", args = [ VString "Taylor", VString "Diner", VNumber 10, VNumber 20 ] }

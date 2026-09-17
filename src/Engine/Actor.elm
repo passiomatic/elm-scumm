@@ -10,6 +10,7 @@ module Engine.Actor exposing
     , bodyLayerName
     , costumeName
     , costumeZOrder
+    , currentActorId
     , defaultAnimationFps
     , findAt
     , flatAnimationFrame
@@ -18,7 +19,6 @@ module Engine.Actor exposing
     , getTalking
     , getWalking
     , headLayerName
-    , heroId
     , isBlinking
     , isCloseTo
     , isTalking
@@ -107,15 +107,36 @@ import Zak.Interpreter as Interpreter
 import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
 
 
-{-| The real hero's real name, per the actual game's own
-`DEFINE_ACTOR("delores", { name = TEXT(11028,"Delores"), ... })` -- was
-the placeholder `"$Hero"` until Delores's own Zak identity landed
-(`src/Game/Boot.zak`). Every real call site already goes through this
-constant rather than a literal, so this is the only place that needed to
-change.
+{-| The live "who is the player controlling right now" selection, if
+any -- resolves `Actor.select`'s own reserved `_current_actor` global
+back into a plain `ActorId`. Replaces the old, hardcoded
+`heroId = "Delores"` constant -- `Nothing` before anything has ever
+called `Actor.select` (matching the real reference's own
+`selectedActor <- null` default, `Globals.dinky:25`), not a placeholder
+string. Every call site that used to read `heroId` directly now goes
+through this (from `State`, for a native that has nothing else) or
+through `PlayingModel.currentActorId` (from `Main.elm`, for code that
+already has the full model in scope -- see `Main.applyChangesHelp`'s
+`SelectActor` branch for how that field gets populated).
+
+Reads heap frame `0` directly, not `state.globalFrameId` -- deliberately
+the same frame `stampCurrentScene` already writes `_current_scene` into,
+and for the same reason: `Actor.current()`/`Scene.current()` are both
+`NativeZakExpr` functions (`natives`, below), and a `NativeZakExpr`'s own
+closure environment is fixed to `globalEnv` (frame `0`) once, at boot
+(`Zak.Interpreter.execNative`'s own doc: "it only captures `globalEnv`").
+`state.globalFrameId` is a *child* of frame `0` (where ordinary top-level
+`let`s/`define_actor` calls land, so *they* can see a `bindGlobal`-bound
+name like `Delores`) -- a parent frame's own natives can never see into a
+child frame, so binding `_current_actor` there instead would leave
+`Actor.current()` unable to find it at all. `selectNative` writes here to
+match.
 -}
-heroId =
-    "Delores"
+currentActorId : State -> Maybe ActorId
+currentActorId state =
+    Dict.get 0 state.heap
+        |> Maybe.andThen (Dict.get "_current_actor")
+        |> Maybe.andThen (Load.actorId state)
 
 
 setName : String -> Actor -> Actor
@@ -462,7 +483,7 @@ An inventory-item/roomless target skips all of this -- unchanged from
 before, `dispatchVerb` runs immediately, same as any other verb dispatch
 did previously.
 -}
-runScript : VerbId -> Maybe ActorId -> Actor -> { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene } -> ( List WorldChange, State )
+runScript : VerbId -> Maybe ActorId -> Actor -> { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene, currentActorId : Maybe ActorId } -> ( List WorldChange, State )
 runScript verb noun2 target model =
     case target.roomId of
         Just roomId ->
@@ -471,13 +492,21 @@ runScript verb noun2 target model =
                 dispatchVerb verb noun2 target model
 
             else
-                -- Defer dispatch to `resolvePendingVerb`, once the hero
-                -- actually reaches `target` -- see this function's own doc.
-                ( [ ActorUpdate heroId (setPendingVerb { verb = verb, noun2 = noun2, targetId = target.id })
-                  , ActorWalkTo heroId (absUsePosition target)
-                  ]
-                , model.zakState
-                )
+                case model.currentActorId of
+                    Just currentId ->
+                        -- Defer dispatch to `resolvePendingVerb`, once the
+                        -- current actor actually reaches `target` -- see
+                        -- this function's own doc.
+                        ( [ ActorUpdate currentId (setPendingVerb { verb = verb, noun2 = noun2, targetId = target.id })
+                          , ActorWalkTo currentId (absUsePosition target)
+                          ]
+                        , model.zakState
+                        )
+
+                    Nothing ->
+                        -- Nobody's been selected yet (`Actor.select` never
+                        -- ran) -- no one to walk/dispatch on behalf of.
+                        ( [], model.zakState )
 
         Nothing ->
             dispatchVerb verb noun2 target model
@@ -503,7 +532,7 @@ actor/room state a `NativeFunction` otherwise has no access to at all
 other actor by its own global binding, not only the ones directly
 involved in this dispatch.
 -}
-dispatchVerb : VerbId -> Maybe ActorId -> Actor -> { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene } -> ( List WorldChange, State )
+dispatchVerb : VerbId -> Maybe ActorId -> Actor -> { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene, currentActorId : Maybe ActorId } -> ( List WorldChange, State )
 dispatchVerb verb noun2 target model =
     let
         modelWithFreshState =
@@ -518,7 +547,7 @@ dispatchVerb verb noun2 target model =
             result
 
         Nothing ->
-            ( elmDispatch verb, modelWithFreshState.zakState )
+            ( elmDispatch model.currentActorId verb, modelWithFreshState.zakState )
 
 
 setPendingVerb : PendingVerb -> Actor -> Actor
@@ -548,7 +577,7 @@ precedent covers this exact edge case, and doing nothing is the safe
 default. `target.useDirection` still gets faced right before dispatch,
 matching `runScript`'s own previous ordering.
 -}
-resolvePendingVerb : ActorId -> PendingVerb -> { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene } -> ( List WorldChange, { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene } )
+resolvePendingVerb : ActorId -> PendingVerb -> { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene, currentActorId : Maybe ActorId } -> ( List WorldChange, { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene, currentActorId : Maybe ActorId } )
 resolvePendingVerb actorId pending model =
     let
         clearedModel =
@@ -581,10 +610,29 @@ doesn't seem to work.", "I cannot pick that up.", ...), but that only
 ever made sense for a fixed, known set of verbs -- a custom object-specific
 verb (e.g. `Bank.zak`'s `verb_dial`) has no sensible per-verb wording to
 pick anyway, so one shared reply covers every case uniformly.
+
+Takes the live selection explicitly (`selectedActorId`, from
+`dispatchVerb`'s own `model.currentActorId`) rather than a hardcoded
+`heroId` -- "Nothing happens." has to come from *someone*, and nobody
+being selected yet means no line to say at all, not a crash.
 -}
-elmDispatch : VerbId -> List WorldChange
-elmDispatch _ =
-    [ say "Nothing happens." ]
+elmDispatch : Maybe ActorId -> VerbId -> List WorldChange
+elmDispatch selectedActorId _ =
+    case selectedActorId of
+        Just actorId ->
+            [ sayWithActor actorId "Nothing happens." ]
+
+        Nothing ->
+            []
+
+
+{-| `ActorSay` as a `WorldChange` value -- the one place `elmDispatch`'s
+generic fallback (and previously, the now-removed `heroId`-defaulting
+`say`) builds a line without going through a Zak native at all.
+-}
+sayWithActor : ActorId -> String -> WorldChange
+sayWithActor actorId text =
+    ActorSay actorId text
 
 
 {-| Stamps a live snapshot of every actor's own position/room/motor/
@@ -640,7 +688,7 @@ stampActor actor state =
 
 
 {-| Stamps `scene`'s own `zakBehavior` value onto a reserved global name,
-`current_scene` -- the same "live snapshot a `NativeFunction` otherwise
+`_current_scene` -- the same "live snapshot a `NativeFunction` otherwise
 has no access to" fix `stampActor`/`refreshLiveState` already are, one
 level up: a scene isn't an actor's own table, it's the *current room
 itself*, so this writes into the global scope frame directly (heap id
@@ -651,8 +699,13 @@ table's own cell. `VNil` for a scene with no `zakBehavior` at all
 (shouldn't happen for any real, `define_scene`d room, but no different a
 fallback than `stampActor`'s own implicit "nothing to stamp" case).
 
+Leading-underscore name, not bare `current_scene` -- Zak code reads this
+through `Scene.current()` (this module's own `natives`), not by naming
+the reserved global directly, matching the same "semi-private" convention
+`_id`/`_x`/`_walking?`/`_current_actor` already use.
+
 Called from the same place `stampActor`/`refreshLiveState` already are
-(`dispatchVerb`'s own live-state refresh) for the same reason: `current_
+(`dispatchVerb`'s own live-state refresh) for the same reason: `_current_
 scene` should be exactly as fresh as actor live-state already is, not
 fresher (see `dispatchVerb`'s own doc) -- plus once more, directly, from
 `Main.elm`'s `ChangeRoom` handler right before running the destination
@@ -662,12 +715,23 @@ entering, not the one being left.
 -}
 stampCurrentScene : Scene -> State -> State
 stampCurrentScene scene state =
-    { state
-        | heap =
-            Dict.update 0
-                (Maybe.map (Dict.insert "current_scene" (Maybe.withDefault VNil scene.zakBehavior)))
-                state.heap
-    }
+    bindReservedGlobal "_current_scene" (Maybe.withDefault VNil scene.zakBehavior) state
+
+
+{-| Binds `name -> value` directly into heap frame `0` (`globalEnv`,
+`Zak.Interpreter.initialWorld`'s own fixed root scope) -- shared by
+`stampCurrentScene` and `selectNative`, the two reserved-global writers
+that specifically need a `NativeZakExpr` getter (`Scene.current()`/
+`Actor.current()`) to be able to read them back. Frame `0` specifically,
+not `state.globalFrameId` (the *child* frame `Zak.Runtime.bindGlobal`
+targets for `Delores`/`Diner`-style ordinary globals) -- see
+`currentActorId`'s own doc for why a parent frame's own natives can never
+see into a child frame, which is exactly why this can't reuse
+`Zak.Runtime.bindGlobal` as-is.
+-}
+bindReservedGlobal : String -> Value -> State -> State
+bindReservedGlobal name value state =
+    { state | heap = Dict.update 0 (Maybe.map (Dict.insert name value)) state.heap }
 
 
 {-| `Nothing` means "not Zak-dispatchable, use `elmDispatch` instead" —
@@ -769,17 +833,6 @@ callVerb state fnValue args =
             ( [ ScriptError (Debug.toString error) ], state )
 
 
-say : String -> WorldChange
-say text =
-    sayWithActor heroId text
-
-
-sayWithActor : ActorId -> String -> WorldChange
-sayWithActor actorId text =
-    ActorSay actorId text
-
-
-
 -- RENDERING
 
 
@@ -788,14 +841,21 @@ sayWithActor actorId text =
 -- a parameter, not a hardcoded constant, since it varies per room
 (Diner's is `4`, MainStreet/AStreet's `3`) and this balloon has to land
 at the same screen position the room's own art/actors are scaled to.
+
+`selectedActorId` (`Main.elm`'s own `model.currentActorId`, the live
+selection `Actor.select` established) replaces what used to be a
+hardcoded `heroId` comparison -- still just a name-suppression check
+(the selected actor's own dialogue balloon never shows their name, same
+as the real reference), now driven by whoever is actually selected
+rather than a compile-time constant.
 -}
-renderBalloon : Float -> Actor -> Vec2 -> Html msg
-renderBalloon sceneScaling actor translation =
+renderBalloon : Float -> Maybe ActorId -> Actor -> Vec2 -> Html msg
+renderBalloon sceneScaling selectedActorId actor translation =
     case getTalking actor of
         Just data ->
             let
                 actorName =
-                    if actor.id == heroId then
+                    if Just actor.id == selectedActorId then
                         ""
 
                     else
@@ -1723,12 +1783,18 @@ natives =
                     , ( "position", NativeZakExpr "function(actor): return { x = actor._x, y = actor._y } end" )
                     , ( "facing", NativeZakExpr "function(actor): return actor._direction end" )
                     , ( "in_room?", NativeZakExpr "function(actor, room): return actor._room == room._id end" )
+                    , ( "select", NativeFunction selectNative )
+                    , ( "current", NativeZakExpr "function(): return _current_actor end" )
                     ]
                 )
           )
         , ( "Scene"
           , NativeNamespace
-                (Dict.singleton "enter_from" (NativeFunction enterFromNative))
+                (Dict.fromList
+                    [ ( "enter_from", NativeFunction enterFromNative )
+                    , ( "current", NativeZakExpr "function(): return _current_scene end" )
+                    ]
+                )
           )
         ]
 
@@ -2016,38 +2082,79 @@ stopWalkingNative state args =
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-{-| `Scene.enter_from(door)` — queues an `"enter_scene"` effect naming
-`heroId` and `door`'s own id, bridged into `Engine.WorldChange.ChangeRoom`
-by `Engine.Load.toWorldChange` (the existing, real mechanism `Main.elm`'s
-`ChangeRoom` handler already implements in full: finds the destination
-scene off `door`'s own `roomId`, positions/faces the hero at `door`'s own
+{-| `Scene.enter_from(door)` — queues an `"enter_scene"` effect naming the
+live selection (`currentActorId state`, resolved from the reserved
+`_current_actor` global `Actor.select` maintains) and `door`'s own id,
+bridged into `Engine.WorldChange.ChangeRoom` by `Engine.Load.toWorldChange`
+(the existing, real mechanism `Main.elm`'s `ChangeRoom` handler already
+implements in full: finds the destination scene off `door`'s own
+`roomId`, positions/faces the entering actor at `door`'s own
 `usePosition`/`useDirection`, runs the old room's `exit` and the new
 room's `enter` scripts). One argument only, not the real API's broader
 `enterRoom(room|object[,door])` — this engine has no way to enter a room
 by name/object alone, without a door supplying both the destination *and*
 where to place the arriving actor, so this native doesn't pretend
-otherwise. `heroId` travels inside the effect's own args (not read back
-out of `Engine.Load` some other way) so `Engine.Load` stays exactly as
-actor-agnostic as it already is for every other effect — it already
-imports nothing from this module, and a hardcoded hero id has no business
-living there.
+otherwise. The selected actor's id travels inside the effect's own args
+(not read back out of `Engine.Load` some other way) so `Engine.Load`
+stays exactly as actor-agnostic as it already is for every other effect
+— it already imports nothing from this module.
 
 No validation here beyond resolving `door` to an id: `ChangeRoom`'s own
 handler already has real error paths (`ScriptError`, not a crash) for a
 door with no `roomId`, or a `roomId` that doesn't resolve to a real
 scene — duplicating those checks here would just be two places that can
-disagree.
+disagree. Nobody selected yet (`currentActorId state == Nothing`) *is*
+validated here, though, with a real `RuntimeError` rather than a silent
+no-op or a crash — reusing `UndefinedName "_current_actor"` rather than
+inventing a new `RuntimeError` case just for this, since that's exactly
+what's true: the reserved global genuinely isn't bound yet.
 -}
 enterFromNative : State -> List Value -> Result RuntimeError ( Value, State )
 enterFromNative state args =
     case args of
         [ doorValue ] ->
-            case Load.actorId state doorValue of
-                Just doorId ->
-                    Ok ( VNil, pushEffect "enter_scene" [ VString heroId, VString doorId ] state )
+            case ( currentActorId state, Load.actorId state doorValue ) of
+                ( Just actorId, Just doorId ) ->
+                    Ok ( VNil, pushEffect "enter_scene" [ VString actorId, VString doorId ] state )
+
+                ( Nothing, _ ) ->
+                    Err (UndefinedName "_current_actor")
+
+                ( _, Nothing ) ->
+                    Err (TypeError { expected = "a door table (with an id field)", got = doorValue })
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| `Actor.select(actor)` — establishes `actor` as the live "current
+actor" selection, the Zak-settable replacement for what used to be a
+hardcoded `heroId` Elm constant. Dual-write, matching
+`Engine.Natives.createActor`'s own established shape: (a) binds the whole
+table into the reserved `_current_actor` global (`bindReservedGlobal`,
+the same heap-frame-`0` write `stampCurrentScene` already does for
+`_current_scene` -- so `Actor.current()`/`Actor.current().name`/etc.
+resolve immediately, same "whole table, not just an id" convention), and
+(b) pushes a `"select_actor"` effect, decoded by
+`Engine.Load.toWorldChange` into a `SelectActor` `WorldChange` --
+`Main.elm`'s `applyChangesHelp` is what actually lands this onto
+`PlayingModel.currentActorId`.
+-}
+selectNative : State -> List Value -> Result RuntimeError ( Value, State )
+selectNative state args =
+    case args of
+        [ actorValue ] ->
+            case Load.actorId state actorValue of
+                Just actorId ->
+                    Ok
+                        ( VNil
+                        , state
+                            |> bindReservedGlobal "_current_actor" actorValue
+                            |> pushEffect "select_actor" [ VString actorId ]
+                        )
 
                 Nothing ->
-                    Err (TypeError { expected = "a door table (with an id field)", got = doorValue })
+                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })

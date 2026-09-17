@@ -255,6 +255,7 @@ type WorldChange
     | ActorUpdate ActorId (Actor -> Actor)
     | ChangeRoom ActorId ActorId
     | CreateActor ActorId Value
+    | SelectActor ActorId
     | ActorPlaceAt ActorId SceneId Vec2
     | ActorSetCostume ActorId String
     | ActorSetUsePosition ActorId Vec2 Direction

@@ -14,6 +14,7 @@ module Zak.Runtime exposing
     , LogLevel(..)
     , LogEntry
     , Effect
+    , bindGlobal
     , dropPosition
     , mapOutcome
     , requireDone
@@ -449,6 +450,28 @@ type alias State =
     -}
     , importedFiles : Set String
     }
+
+
+{-| Binds `name -> value` directly into the shared world frame
+(`state.globalFrameId`, stamped once by `Zak.Interpreter.initialWorld`) --
+the one thing a handful of `Engine.*` natives (`define_actor`/
+`define_scene`/`Actor.select`) need that ordinary Zak `let` can't give
+them once their own call is nested inside another function (e.g.
+`Boot.zak`'s own `defineHero`, called from `main()`): `let` is properly,
+lexically scoped in Zak by design (unlike Squirrel's own `<-`
+root-table-always quirk `DEFINE_ACTOR`'s real macro expansion relies on)
+-- a `let` inside a function body binds locally to that call, not
+globally. Lives here, not in `Engine.Natives` (its own original home),
+purely to break an import cycle: `Engine.Natives` already imports
+`Engine.Actor`, so `Engine.Actor`'s own natives (`Actor.select`, notably)
+couldn't reach back into `Engine.Natives` for this one helper without
+creating one. `Zak.Runtime` is the one module low enough that both
+already import it directly, and pure enough (just a `State`-heap write)
+that it belongs here regardless of the cycle.
+-}
+bindGlobal : String -> Value -> State -> State
+bindGlobal name value state =
+    { state | heap = Dict.update state.globalFrameId (Maybe.map (Dict.insert name value)) state.heap }
 
 
 {-| The five severities a script can log at — deliberately matching the

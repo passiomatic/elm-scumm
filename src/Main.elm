@@ -119,6 +119,16 @@ type alias PlayingModel =
     , rooms : Zipper Scene
     , actors : Dict ActorId Actor
 
+    {- The live "who is the player controlling right now" selection --
+       `Nothing` until `Boot.zak`'s own `main()` calls `Actor.select`
+       (matching the real reference's own `selectedActor <- null` default,
+       `Globals.dinky:25`), replacing what used to be a hardcoded
+       `Engine.Actor.heroId` constant. Populated by `applyChangesHelp`'s
+       own `SelectActor` branch, the same boot-changes pipeline `CreateActor`
+       already goes through.
+    -}
+    , currentActorId : Maybe ActorId
+
     -- , signals : Set SignalId
     , pendingChanges : List WorldChange
     , runLock : Int
@@ -563,13 +573,14 @@ initPlaying windowWidth dinerScene dinerSpriteSheet sourceTexts =
         ( zakEnv, zakState ) =
             Interpreter.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sourceTexts)))
 
-        -- A placeholder viewport only -- `World.startupScript`'s own
-        -- `ChangeRoom` (the very first `pendingChanges` entry, processed
-        -- on the first `AnimationFrame`) immediately re-inits this for
-        -- real via `applyChangesHelp`'s `ChangeRoom` branch. Still worth
-        -- getting right rather than reaching for `default*`: `dinerScene`
-        -- is already the real Diner `Scene` right here, so there's no
-        -- reason to flash the wrong aspect ratio for even one frame.
+        -- A placeholder viewport only -- the initial `ChangeRoom`
+        -- `tryStartPlaying` builds once boot picks a `currentActorId` (the
+        -- very first `pendingChanges` entry, processed on the first
+        -- `AnimationFrame`) immediately re-inits this for real via
+        -- `applyChangesHelp`'s `ChangeRoom` branch. Still worth getting
+        -- right rather than reaching for `default*`: `dinerScene` is
+        -- already the real Diner `Scene` right here, so there's no reason
+        -- to flash the wrong aspect ratio for even one frame.
         scaling =
             toFloat dinerScene.roomScale
 
@@ -583,9 +594,10 @@ initPlaying windowWidth dinerScene dinerSpriteSheet sourceTexts =
     , verbLine = ""
     , rooms = World.rooms dinerScene
     , actors = Dict.empty
+    , currentActorId = Nothing
 
     -- , signals = Set.empty
-    , pendingChanges = World.startupScript
+    , pendingChanges = []
     , runLock = 0
     , lastFrameTime = Time.millisToPosix 0
     , viewport = Viewport.init width height width height
@@ -719,7 +731,7 @@ tryStartPlaying loading =
                                 }
                            )
 
-                newModel =
+                afterBoot =
                     case Boot.attachBehaviors sourceTexts modelWithActors.zakEnv modelWithActors.zakState modelWithActors.actors modelWithActors.rooms of
                         Ok { changes, actors, rooms, state } ->
                             -- `dt = 0` is fine here -- nothing boot-time
@@ -728,32 +740,14 @@ tryStartPlaying loading =
                             -- runLock` is fresh (`0`), so `applyChangesHelp`'s
                             -- own top guard never blocks this call. Every
                             -- `WorldChange` boot's own Zak code queued (e.g.
-                            -- `CreateActor`, `ActorSetHotspot`) now goes
-                            -- through the exact same application path a
-                            -- live, in-game effect does -- see
+                            -- `CreateActor`, `SelectActor`, `ActorSetHotspot`)
+                            -- now goes through the exact same application
+                            -- path a live, in-game effect does -- see
                             -- `Engine.Boot.attachBehaviors`'s own doc for why
                             -- this replaced a separate boot-only
                             -- reimplementation of this same logic.
-                            --
-                            -- `pendingChanges` is explicitly restored
-                            -- afterward, not left as whatever
-                            -- `applyChangesHelp` leaves it -- a real bug,
-                            -- caught by a live boot check, not a test: its
-                            -- own base case unconditionally sets
-                            -- `pendingChanges = []` once `changes` (here,
-                            -- `changes` = the boot-drained list, NOT
-                            -- `model.pendingChanges`) is exhausted -- exactly
-                            -- right for its one other caller (`applyChanges`,
-                            -- which always feeds it `model.pendingChanges`
-                            -- itself), but here it was silently wiping out
-                            -- `modelWithActors.pendingChanges`
-                            -- (`World.startupScript`'s own `ChangeRoom`,
-                            -- already queued before boot ever ran, meant to
-                            -- fire on the first real tick) before it ever got
-                            -- a chance to place Delores at all.
                             { modelWithActors | actors = actors, rooms = rooms, zakState = state }
                                 |> applyChangesHelp 0 changes
-                                |> (\m -> { m | pendingChanges = modelWithActors.pendingChanges })
 
                         Err error ->
                             -- As if Engine.Boot's sources had defined nothing -- every
@@ -768,6 +762,28 @@ tryStartPlaying loading =
                                     Debug.log "Zak boot error (a .zak source failed to parse/run; continuing as if it defined nothing)" error
                             in
                             modelWithActors
+
+                -- The initial `pendingChanges` -- built *here*, after boot
+                -- has actually run, not seeded as a static constant back in
+                -- `initPlaying` (the old `World.startupScript` did that,
+                -- hardcoding *which actor* via `Actor.heroId`; `applyChangesHelp`'s
+                -- own base case unconditionally clears `pendingChanges` once
+                -- its own `changes` argument drains, which is exactly why this
+                -- can't be seeded any earlier and survive the `applyChangesHelp`
+                -- call above). `afterBoot.currentActorId` is whatever
+                -- `Actor.select` (called from `Boot.zak`'s own `main()`) just
+                -- landed via the `SelectActor` branch below.
+                newModel =
+                    case afterBoot.currentActorId of
+                        Just actorId ->
+                            { afterBoot | pendingChanges = [ ChangeRoom actorId World.startupDoor ] }
+
+                        Nothing ->
+                            let
+                                _ =
+                                    Debug.log "Zak boot warning" "main() never called Actor.select -- no actor is placed in the starting room"
+                            in
+                            afterBoot
 
                 ( modelWithCostumeRequested, costumeCmd ) =
                     requestCostumeAssets newModel
@@ -1007,16 +1023,17 @@ playingUpdate msg model =
                         -- Clicked on room instead
                         let
                             changes =
-                                case Actor.get Actor.heroId model.actors of
+                                case model.currentActorId |> Maybe.andThen (\id -> Actor.get id model.actors) of
                                     Just hero ->
                                         if Actor.isCloseTo (actorSize model hero) roomPoint hero then
                                             []
 
                                         else
-                                            [ ActorWalkTo Actor.heroId roomPoint
+                                            [ ActorWalkTo hero.id roomPoint
                                             ]
 
                                     Nothing ->
+                                        -- Nobody's selected yet -- no one to walk.
                                         []
                         in
                         --
@@ -1336,6 +1353,15 @@ applyChangesHelp dt changes model =
                                 Dict.insert id (Actor.make id id |> Actor.setZakBehavior value) model.actors
                         in
                         applyChangesHelp dt rest { model | actors = newActors }
+
+                    SelectActor actorId ->
+                        -- `Actor.select`'s own Elm-side half -- the
+                        -- Zak-side half (`_current_actor`, readable via
+                        -- `Actor.current()`) is already live by the time
+                        -- this drains, via `Zak.Runtime.bindGlobal` inside
+                        -- the native itself. This is what replaces the old,
+                        -- hardcoded `Engine.Actor.heroId` constant.
+                        applyChangesHelp dt rest { model | currentActorId = Just actorId }
 
                     ActorPlaceAt actorId roomId pos ->
                         let
@@ -1710,7 +1736,7 @@ renderBalloons model =
         translation =
             Viewport.translation model.viewport
     in
-    Dict.map (\_ actor -> Actor.renderBalloon scaling actor translation)
+    Dict.map (\_ actor -> Actor.renderBalloon scaling model.currentActorId actor translation)
         model.actors
         |> Dict.values
 

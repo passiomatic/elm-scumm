@@ -117,7 +117,7 @@ just its committed example):
 
 import Dict exposing (Dict)
 import Engine.Actor as Actor
-import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
+import Zak.Runtime as Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
 
 
 natives : Dict String NativeValue
@@ -260,7 +260,7 @@ createActor state args =
             in
             Ok
                 ( table
-                , Actor.pushEffect "create_actor" [ VString name, table ] (bindGlobal name table stateWithId)
+                , Actor.pushEffect "create_actor" [ VString name, table ] (Runtime.bindGlobal name table stateWithId)
                 )
 
         [ VString _, other ] ->
@@ -273,28 +273,6 @@ createActor state args =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| Binds `name -> value` directly into the shared world frame
-(`state.globalFrameId`, stamped once by `Zak.Interpreter.initialWorld`) --
-the one thing `define_actor`/`define_scene` need that ordinary Zak `let`
-can't give them once their own call is nested inside another function
-(e.g. `Boot.zak`'s own `defineHero`, called from `main()`): `let` is
-properly, lexically scoped in Zak by design (unlike Squirrel's own `<-`
-root-table-always quirk `DEFINE_ACTOR`'s real macro expansion relies on)
--- a `let` inside a function body binds locally to that call, not
-globally. Mirrors Squirrel's own behavior for these two natives
-specifically (each defines an inherently named, cross-file-referenceable
-game entity), without changing plain `let`'s own correct lexical scoping
-anywhere else. Deliberately *not* extended to `define_object` — room
-objects stay reachable only as a dotted field on their owning scene
-(`Diner.hotDog1`), never promoted to a bare global (a separate, already-
-settled decision; see `_register_global`'s own doc for the real-Dinky
-evidence).
--}
-bindGlobal : String -> Value -> State -> State
-bindGlobal name value state =
-    { state | heap = Dict.update state.globalFrameId (Maybe.map (Dict.insert name value)) state.heap }
-
-
 {-| `_register_global(name, value)` — `define_scene`'s own equivalent of
 what `_create_actor` does for actors, minus the parts that don't apply:
 no `_id` stamp (`define_scene`'s own Zak body already does that itself,
@@ -304,13 +282,14 @@ this way at all — `Diner`/`AStreet`/`MainStreet` already exist as real
 only ever needs to make an already-existing table's own name resolvable
 as a global). Named generically, not `_register_scene`: kept reusable in
 case a future `define_*`-style native needs the identical capability --
-`define_object` doesn't, and won't call it (see `bindGlobal`'s own doc).
+`define_object` doesn't, and won't call it (see `Zak.Runtime.bindGlobal`'s
+own doc, where this pattern's full reasoning now lives).
 -}
 registerGlobal : State -> List Value -> Result RuntimeError ( Value, State )
 registerGlobal state args =
     case args of
         [ VString name, (VTable _) as table ] ->
-            Ok ( table, bindGlobal name table state )
+            Ok ( table, Runtime.bindGlobal name table state )
 
         [ VString _, other ] ->
             Err (TypeError { expected = "a table", got = other })

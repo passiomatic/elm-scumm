@@ -3,33 +3,20 @@
 ## Engine
 
 * ❓ Turn hitBox into `Maybe Rect` to may it clear what the purpose is?
-* Migrate room.artworkUrl to Atlas
-* Unify Frame -> Rect types
-* Actor.link -> Actor.getLink and Actor.stat -> Actor.getStat
 * ❓ type Actor.kind =Actor | Prop | Trigger touchData  to group "visible" and "interactive" booleans 
 * Set Room.width and Room.height to artwork texture dimensions
-* Put back Atlas Error variant
-* Actor.zOrder, zSort or depthSort?
 * Use Actor.depthSort to resolve clicking on overlapping actors
-* Rename ActorSetDirection into something more specific: ActorSetIdleDirection ? 
 * Get rid of Actor.make
 * When you open a door script should open "the other door" too -> Perhaps makes sense to update the door actor in ChangeRoom
 * Move sceneScaling into Model.sceneScaling
-* Remove URL duplicates for actor textures since the browser requires them multiple times!
-* Use Room.overlay: Bool to manage temp. room management? 
 * Make sure you run Room.enter for the room just restored from SaveGame
-* At startup figure out a way to place hero into the initial room and run Room.enter - Perhaps split ChangeRoom into two sub-steps (ExitRoom and EnterRoom)
 * Consider converting Posix time into Float once-for-all 
 * Reset current verb after a failed "Use X with..." run? 
 * Scale speed while scaling actors too  https://gamedev.stackexchange.com/questions/207346/changing-the-scale-of-a-character-and-speed-to-match-the-perspective-of-a-2d-bac
-* Add non-linear blind transition
 * Add fade-in and fade-out fx
 * ⏱️ Consider to add `Model.hoveredActor: Maybe Actor` and to "cache" it 
 
 ## Editor 
 
 * Press `del` to remove current selected actor 
-* Add tag to actors
-* Add link to actor
 * Use dialog for the above operations https://www.lindsaykwardell.com/blog/native-dialog-in-elm
-~ Move editor functions into Editor.elm

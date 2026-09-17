@@ -44,6 +44,7 @@ import Dict exposing (Dict)
 import Random
 import Set exposing (Set)
 import Zak.AST exposing (Block, Expr, Position)
+import Zak.Parser as Parser
 
 
 {-| A runtime value. `VArray`, `VTable`, and function-call scope frames are
@@ -108,6 +109,8 @@ type RuntimeError
     | SuspendedNotAllowed
     | FormatArgMismatch { expected : Int, got : Int }
     | UnknownFormatDirective String
+    | ImportNotFound String
+    | ImportParseError String Parser.Error
     | AtPosition Position RuntimeError
 
 
@@ -423,6 +426,28 @@ type alias State =
     , pendingLogs : List LogEntry
     , pendingEffects : List Effect
     , randomSeed : Random.Seed
+
+    {- The world frame's own heap id -- every top-level `let` across every
+       loaded `.zak` file lands here (`Zak.Interpreter.initialWorld`/
+       `execStatements`' own "run into the same frame, not a fresh child"
+       design), so a later file can see an earlier one's globals. Set once,
+       in `initialWorld`, to the same id its own returned `Env` already
+       carries. Exists so a plain `NativeFunction` (`State -> List Value ->
+       ...`, no `Env` of its own) can still splice more top-level code into
+       the shared world -- `import`, `Engine.Boot`'s own native -- without
+       needing `Env` threaded into every native's own signature just for
+       this one case.
+    -}
+    , globalFrameId : Int
+
+    {- Every path `import` has already spliced in, world-wide -- makes a
+       second `import` of the same file a no-op instead of re-running (and
+       re-`AlreadyDefined`-erroring on) its own top-level `let`s, and this
+       is also the entire cycle-guard: if `A` imports `B` imports `A`, `A`
+       is already in here by the time `B`'s own `import("A")` runs, so it
+       resolves to nothing rather than looping.
+    -}
+    , importedFiles : Set String
     }
 
 

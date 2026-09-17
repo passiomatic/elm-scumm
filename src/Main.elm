@@ -530,7 +530,7 @@ init () =
         { message = "Loading game..."
         , dinerScene = Assets.Loading
         , dinerSpriteSheet = Assets.Loading
-        , zakSources = List.map (always Assets.Loading) Boot.sourceUrls
+        , zakSources = List.map (always Assets.Loading) Boot.sourceFiles
         , windowWidth = defaultWindowWidth
         , randomSeedMillis = 0
         }
@@ -540,8 +540,8 @@ init () =
             :: Assets.fetchJson (sceneUrl startingSceneId) Scene.codec (SceneReceived startingSceneId)
             :: Assets.fetchJson (spriteSheetUrl startingSceneId) SpriteSheet.codec (SpriteSheetReceived startingSceneId)
             :: List.indexedMap
-                (\index url -> Assets.fetchText url (ZakSourceReceived index))
-                Boot.sourceUrls
+                (\index name -> Assets.fetchText (Boot.sourceUrl name) (ZakSourceReceived index))
+                Boot.sourceFiles
         )
     )
 
@@ -557,11 +557,11 @@ getWindowWidth =
     Task.perform (\{ viewport } -> GotWindowWidth viewport.width) Browser.Dom.getViewport
 
 
-initPlaying : Float -> Scene -> SpriteSheet -> PlayingModel
-initPlaying windowWidth dinerScene dinerSpriteSheet =
+initPlaying : Float -> Scene -> SpriteSheet -> Dict String String -> PlayingModel
+initPlaying windowWidth dinerScene dinerSpriteSheet sourceTexts =
     let
         ( zakEnv, zakState ) =
-            Interpreter.initialWorld (Dict.union Natives.natives Actor.natives)
+            Interpreter.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sourceTexts)))
 
         -- A placeholder viewport only -- `World.startupScript`'s own
         -- `ChangeRoom` (the very first `pendingChanges` entry, processed
@@ -660,7 +660,7 @@ loadingUpdate msg model =
         ( ZakSourceReceived index (Err e), Loading loading ) ->
             let
                 url =
-                    List.getAt index Boot.sourceUrls |> Maybe.withDefault "a .zak source"
+                    List.getAt index Boot.sourceFiles |> Maybe.map Boot.sourceUrl |> Maybe.withDefault "a .zak source"
             in
             ( Loading { loading | zakSources = List.setAt index (Assets.Failed ("Oops! Error while loading " ++ url)) loading.zakSources }
             , Cmd.none
@@ -697,8 +697,21 @@ tryStartPlaying loading =
     of
         ( Assets.Loaded ( dinerScene, dinerSpriteSheet ), Just zakSources ) ->
             let
+                -- `zakSources` is positional (same order as `Boot.sourceFiles`,
+                -- `ZakSourceReceived`'s own index) -- zipped by short name here
+                -- since that's what `import(...)` calls resolve against, not
+                -- by position. Computed before `initPlaying` (not just for
+                -- `attachBehaviors`, below): `initPlaying` seeds `import`
+                -- itself into the world it builds, and only ever runs once
+                -- every `.zak` source has already loaded (this very `case`
+                -- guard), so there's no timing gap to work around -- `import`
+                -- is just one more native in the same `natives` dict
+                -- `Natives.natives`/`Actor.natives` already go through.
+                sourceTexts =
+                    List.map2 Tuple.pair Boot.sourceFiles zakSources |> Dict.fromList
+
                 modelWithActors =
-                    initPlaying loading.windowWidth dinerScene dinerSpriteSheet
+                    initPlaying loading.windowWidth dinerScene dinerSpriteSheet sourceTexts
                         |> (\model ->
                                 { model
                                     | actors = Actor.objectActors dinerScene.name dinerScene
@@ -707,7 +720,7 @@ tryStartPlaying loading =
                            )
 
                 newModel =
-                    case Boot.attachBehaviors zakSources modelWithActors.zakEnv modelWithActors.zakState modelWithActors.actors modelWithActors.rooms of
+                    case Boot.attachBehaviors sourceTexts modelWithActors.zakEnv modelWithActors.zakState modelWithActors.actors modelWithActors.rooms of
                         Ok ( newActors, newRooms, newZakState ) ->
                             { modelWithActors | actors = newActors, rooms = newRooms, zakState = newZakState }
 

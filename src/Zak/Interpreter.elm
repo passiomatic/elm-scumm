@@ -4,6 +4,7 @@ module Zak.Interpreter exposing
     , runExpr
     , initialWorld
     , runIncremental
+    , importSource
     , tick
     , drainLogs
     , drainEffects
@@ -183,7 +184,7 @@ initialWorld natives =
         ( frameId, state1 ) =
             allocCell (initialStateFull natives)
     in
-    ( Env frameId (Just globalEnv), state1 )
+    ( Env frameId (Just globalEnv), { state1 | globalFrameId = frameId } )
 
 
 {-| Runs one more script's top-level statements into an existing world
@@ -217,17 +218,65 @@ runIncremental env state source =
             Err (SyntaxError parserError)
 
         Ok program ->
-            execStatements env state program
+            runProgramInto env state program
                 |> Result.mapError RuntimeError
-                |> Result.andThen
-                    (\( outcome, state1 ) ->
-                        case outcome of
-                            Done signal ->
-                                Ok ( signalValue signal, state1 )
 
-                            Suspended _ _ ->
-                                Err (RuntimeError SuspendedNotAllowed)
-                    )
+
+{-| The shared "run this block's own top-level statements into `env`,
+collapsing an unexpected top-level suspend into `SuspendedNotAllowed`"
+core both `runIncremental` and `importSource` (below) are built from —
+factored out once `importSource` needed the exact same collapsing logic
+but a `RuntimeError`-only result (a native mid-execution has no
+`Error`/`SyntaxError` channel to report through, only `RuntimeError`).
+-}
+runProgramInto : Env -> State -> Block -> Result RuntimeError ( Value, State )
+runProgramInto env state program =
+    execStatements env state program
+        |> Result.andThen
+            (\( outcome, state1 ) ->
+                case outcome of
+                    Done signal ->
+                        Ok ( signalValue signal, state1 )
+
+                    Suspended _ _ ->
+                        Err SuspendedNotAllowed
+            )
+
+
+{-| `import(path)`'s own core (`Engine.Boot`'s `importNative` is the thin,
+game-specific wrapper around this: it resolves `path` to `source` against
+its own pre-fetched file map, a lookup this module deliberately knows
+nothing about — see that module's own doc). Splices `source`'s own
+top-level statements into the shared *world* frame, not `env`'s (whatever
+that happens to be at the call site) — `state.globalFrameId`, stamped
+once by `initialWorld`, is what every top-level `let` across every
+`import`ed file needs to land in, matching `runIncremental`'s own
+existing "every file sees every other file's globals" behavior, just
+triggered from inside a running script instead of `Engine.Boot`'s own
+external loop.
+
+Idempotent: importing the same `path` twice is a silent no-op (`state.
+importedFiles`) rather than a second, redundant run — the same
+`AlreadyDefined` a second literal run would hit anyway for every `let` it
+already declared, and (not incidentally) the entire guard against an
+import cycle: if `A` imports `B` imports `A`, `A` is already marked
+imported by the time `B`'s own `import("A")` runs, so it resolves to
+`VNil` instead of looping.
+-}
+importSource : String -> String -> State -> Result RuntimeError ( Value, State )
+importSource path source state =
+    if Set.member path state.importedFiles then
+        Ok ( VNil, state )
+
+    else
+        case Parser.parseProgram source of
+            Err parserError ->
+                Err (ImportParseError path parserError)
+
+            Ok program ->
+                runProgramInto (Env state.globalFrameId (Just globalEnv))
+                    { state | importedFiles = Set.insert path state.importedFiles }
+                    program
 
 
 {-| Calls an already-resolved `Value` (e.g. a field read off some Zak
@@ -324,7 +373,25 @@ seedState : Dict String NativeValue -> State
 seedState natives =
     let
         ( resolvedNatives, state1 ) =
-            resolveNatives { heap = Dict.empty, arrayHeap = Dict.empty, constNames = Dict.empty, nextId = 1, threads = Dict.empty, nextThreadId = 0, pendingLogs = [], pendingEffects = [], randomSeed = Random.initialSeed 0 } natives
+            resolveNatives
+                { heap = Dict.empty
+                , arrayHeap = Dict.empty
+                , constNames = Dict.empty
+                , nextId = 1
+                , threads = Dict.empty
+                , nextThreadId = 0
+                , pendingLogs = []
+                , pendingEffects = []
+                , randomSeed = Random.initialSeed 0
+
+                -- Both placeholder-zero here -- neither means anything until
+                -- `initialWorld` allocates the real world frame right after
+                -- this and stamps its own id into `globalFrameId`; nothing
+                -- reads either field before that happens.
+                , globalFrameId = 0
+                , importedFiles = Set.empty
+                }
+                natives
 
         globals =
             resolvedNatives
@@ -725,6 +792,7 @@ resolveNative state native =
 
         NativeConstant value ->
             ( value, state )
+
 
 
 signalValue : Signal -> Value

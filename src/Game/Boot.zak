@@ -18,7 +18,20 @@
 #
 #  Wired into the live game via src/Engine/Boot.elm's `attachBehaviors` --
 #  this file is fetched for real (Engine.Assets.fetchText, per
-#  Engine.Boot.sourceUrls), not a compiled-in copy anymore.
+#  Engine.Boot.sourceFiles), not a compiled-in copy anymore. This is now
+#  the *one* file `attachBehaviors` runs directly -- every other real
+#  `.zak` file (Helpers/Diner/AStreet/MainStreet) is pulled in by this
+#  file's own `import(...)` calls below, not by an external Elm list
+#  (`Engine.Boot`'s own doc has the full reasoning for the switch).
+#
+#  Also defines the required `main()` (see this file's own end) --
+#  `attachBehaviors` calls it once everything above has loaded, matching
+#  real `Boot.dinky`'s own convention. Kept minimal here on purpose:
+#  there's nothing that *needs* to run after every imported file's own
+#  top-level `define_actor`/`define_scene`/`define_object` calls finish
+#  (those already run the instant `import` splices each file in) -- `main`
+#  exists to establish the convention, not because there's real work for
+#  it yet.
 #
 #  No `return`-ed manifest of what got defined here (deliberately, not an
 #  oversight): a `let`-bound top-level name already lands in the one shared
@@ -32,6 +45,12 @@
 #  actors.
 #
 # ----------------------------------------------------------------------------
+
+# Loads pure, no-dependency helpers first (matching the old, external
+# load order, kept here now instead) -- nothing below actually needs
+# these yet, but there's no reason to place it later than the real
+# DeloresDev convention (`Boot.dinky`'s own `import(...)` chain) would.
+import("Helpers.zak")
 
 # The real hero, matching the real game's own `.dinky` source directly
 # (`DEFINE_ACTOR("delores", { name = TEXT(11028,"Delores"), talk_color =
@@ -101,6 +120,14 @@ let Coroner = define_actor("Coroner", {
     default_verb = "verb_talk_to"
 })
 
+# Rooms, now that the actors they reference (Delores, Coroner) are
+# defined -- same order the old, external `sourceUrls` list already used
+# and proved safe; declared here instead, in the script itself, per this
+# file's own header.
+import("Diner.zak")
+import("AStreet.zak")
+import("MainStreet.zak")
+
 # The real engine's own `ROOT(master_verb_list)` (`VerbHelpers.dinky:11-64`),
 # ported verbatim -- same 57 entries, same order, just underscored per this
 # project's own naming convention (`verb_look_at`, not `verb_lookat`).
@@ -124,3 +151,14 @@ const master_verb_list = [
     "verb_scrape", "verb_toss", "verb_drink", "verb_lick", "verb_repair",
     "verb_eat", "verb_dance"
 ]
+
+# Required (see this file's own header) -- `Engine.Boot.attachBehaviors`
+# calls this once every `import(...)` above has finished, matching real
+# `Boot.dinky`'s own `function main() { defineAllRooms(); ... }`. Nothing
+# needs to happen here yet for this project -- every real definition
+# above already runs automatically as its own file gets imported -- so
+# this is deliberately just a real, present, empty entry point, not a
+# placeholder standing in for something unwritten.
+let main = function():
+    return nil
+end

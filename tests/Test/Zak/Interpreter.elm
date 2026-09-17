@@ -790,6 +790,67 @@ return Array.length(seen)"""
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (VNumber 42))
             ]
+        , describe "importSource -- Engine.Boot's `import(path)` native is a thin wrapper around this" <|
+            [ test "a file's own top-level statements land in the shared world scope, visible to code that runs after it" <|
+                \_ ->
+                    let
+                        ( env, state1 ) =
+                            I.initialWorld noNatives
+                    in
+                    case I.importSource "Helpers.zak" "let x = 1" state1 of
+                        Err _ ->
+                            Expect.fail "import failed"
+
+                        Ok ( _, state2 ) ->
+                            I.runIncremental env state2 "return x"
+                                |> Result.map Tuple.first
+                                |> Expect.equal (Ok (VNumber 1))
+            , test "importing the same path twice is a no-op the second time -- not a re-run, not an AlreadyDefined error (this is also the whole import-cycle guard)" <|
+                \_ ->
+                    let
+                        ( _, state1 ) =
+                            I.initialWorld noNatives
+                    in
+                    case I.importSource "Helpers.zak" "let x = 1" state1 of
+                        Err _ ->
+                            Expect.fail "first import failed"
+
+                        Ok ( _, state2 ) ->
+                            I.importSource "Helpers.zak" "let x = 1" state2
+                                |> Result.map Tuple.first
+                                |> Expect.equal (Ok VNil)
+            , test "a genuinely different second file still runs normally after the first (the no-op above is keyed by path, not a blanket one-import-ever limit)" <|
+                \_ ->
+                    let
+                        ( env, state1 ) =
+                            I.initialWorld noNatives
+                    in
+                    case I.importSource "A.zak" "let x = 1" state1 of
+                        Err _ ->
+                            Expect.fail "first import failed"
+
+                        Ok ( _, state2 ) ->
+                            case I.importSource "B.zak" "let y = 2" state2 of
+                                Err _ ->
+                                    Expect.fail "second import failed"
+
+                                Ok ( _, state3 ) ->
+                                    I.runIncremental env state3 "return x + y"
+                                        |> Result.map Tuple.first
+                                        |> Expect.equal (Ok (VNumber 3))
+            , test "a syntax error in the imported source is a real ImportParseError naming the path, not a crash" <|
+                \_ ->
+                    let
+                        ( _, state1 ) =
+                            I.initialWorld noNatives
+                    in
+                    case I.importSource "Broken.zak" "let x = " state1 of
+                        Err (ImportParseError path _) ->
+                            path |> Expect.equal "Broken.zak"
+
+                        other ->
+                            Expect.fail ("expected an ImportParseError, got: " ++ Debug.toString other)
+            ]
         , describe "run: functions, recursion, and closures" <|
             List.map (testValue (run noNatives))
                 [ ( """let factorial = function(n):

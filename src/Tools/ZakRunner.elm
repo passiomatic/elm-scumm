@@ -635,6 +635,17 @@ describeRuntimeError runtimeError =
         UnknownFormatDirective directive ->
             "unknown String.format directive “" ++ directive ++ "”"
 
+        ImportNotFound path ->
+            "“" ++ path ++ "” was not found among the loaded Zak sources"
+
+        ImportParseError path deadEnds ->
+            case deepestDeadEnds deadEnds of
+                Just ( position, problems ) ->
+                    "“" ++ path ++ "” failed to parse at line " ++ String.fromInt position.row ++ ", column " ++ String.fromInt position.col ++ ": " ++ describeProblems problems
+
+                Nothing ->
+                    "“" ++ path ++ "” failed to parse"
+
         AtPosition _ innerError ->
             -- `tagPosition` only ever wraps once (see its own doc), so
             -- this never actually recurses in practice — kept only so

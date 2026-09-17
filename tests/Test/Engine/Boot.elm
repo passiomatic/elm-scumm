@@ -1,9 +1,9 @@
 module Test.Engine.Boot exposing (suite)
 
 import AltMath.Vector2 as Vector2
-import Dict
+import Dict exposing (Dict)
 import Engine.Actor as Actor
-import Engine.Boot as Boot
+import Engine.Boot as Boot exposing (BootError(..))
 import Engine.Geometry as Geometry
 import Engine.Load as Load
 import Engine.Natives as Natives
@@ -13,7 +13,7 @@ import List.Zipper as Zipper
 import Set
 import Test exposing (Test, describe, test)
 import Zak.Interpreter as I
-import Zak.Runtime exposing (Value(..))
+import Zak.Runtime as Runtime exposing (RuntimeError(..), Value(..))
 
 
 {-| The synthetic sources this test's own assertions need -- deliberately
@@ -22,41 +22,56 @@ NOT the real `Boot.zak`/`Diner.zak` content (now fetched at runtime, per
 `attachBehaviors`'s attach/harvest logic shouldn't depend on the real
 game's actual dialogue, just on there being a `$Hero`/`Sheriff` actor and
 a `Diner` scene shaped the way the assertions below expect.
--}
-testSources : List String
-testSources =
-    [ """
-    let Hero = define_actor("$Hero", {})
 
-    let Sheriff = define_actor("Sheriff", {
-        verb_talkto = function(self):
-            Thread.start(function():
-                Actor.say_line(Hero, "Busy day, uh?")
-                Thread.wait_for(1.4)
-                Actor.say_line(self, "Get lost. We don't like strangers here.")
-            end)
-            return nil
-        end
-    })
-    """
-    , """
-    let Diner = define_scene("Diner", {
-        enter = function(self, from_door):
-            Actor.say_line(Hero, "Something smells delicious.")
-            return nil
-        end,
-        exit = function(self):
-            return nil
-        end,
-        hotDog1 = define_object("hotDog1", {
-            verb_lookat = function(self):
-                Actor.say_line(Hero, "It's a hot dog.")
-                return nil
-            end
-        })
-    })
-    """
-    ]
+Keyed by short name, matching `Engine.Boot.sourceFiles`' own convention --
+`"Boot.zak"` is the one `attachBehaviors` actually runs; it `import`s
+`"Diner.zak"` itself (proving the same cross-file "later file sees an
+earlier file's globals" property the old, external `sourceUrls` list
+used to guarantee externally), and defines the now-required `main`.
+-}
+testSources : Dict String String
+testSources =
+    Dict.fromList
+        [ ( "Boot.zak"
+          , """
+            let Hero = define_actor("$Hero", {})
+
+            let Sheriff = define_actor("Sheriff", {
+                verb_talkto = function(self):
+                    Thread.start(function():
+                        Actor.say_line(Hero, "Busy day, uh?")
+                        Thread.wait_for(1.4)
+                        Actor.say_line(self, "Get lost. We don't like strangers here.")
+                    end)
+                    return nil
+                end
+            })
+
+            import("Diner.zak")
+
+            let main = function(): return nil end
+            """
+          )
+        , ( "Diner.zak"
+          , """
+            let Diner = define_scene("Diner", {
+                enter = function(self, from_door):
+                    Actor.say_line(Hero, "Something smells delicious.")
+                    return nil
+                end,
+                exit = function(self):
+                    return nil
+                end,
+                hotDog1 = define_object("hotDog1", {
+                    verb_lookat = function(self):
+                        Actor.say_line(Hero, "It's a hot dog.")
+                        return nil
+                    end
+                })
+            })
+            """
+          )
+        ]
 
 
 {-| A fresh world plus a `Zipper Scene` containing just a bare "Diner" scene
@@ -65,7 +80,7 @@ testSources =
 freshWorld actors =
     let
         ( env, state ) =
-            I.initialWorld (Dict.union Natives.natives Actor.natives)
+            I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives testSources)))
 
         rooms =
             Zipper.singleton (Scene.make "Diner")
@@ -267,17 +282,26 @@ suite =
             \_ ->
                 let
                     sources =
-                        [ """
-                        let Coroner = define_actor("Coroner", { name = "Coroner" })
-                        let Diner = define_scene("Diner", {})
-                        """
-                        , """
-                        Actor.actor_at(Coroner, Diner, { x = 330, y = 140 })
-                        """
-                        ]
+                        Dict.fromList
+                            [ ( "Boot.zak"
+                              , """
+                                let Coroner = define_actor("Coroner", { name = "Coroner" })
+                                let Diner = define_scene("Diner", {})
+
+                                import("Extra.zak")
+
+                                let main = function(): return nil end
+                                """
+                              )
+                            , ( "Extra.zak"
+                              , """
+                                Actor.actor_at(Coroner, Diner, { x = 330, y = 140 })
+                                """
+                              )
+                            ]
 
                     ( env, state ) =
-                        I.initialWorld (Dict.union Natives.natives Actor.natives)
+                        I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sources)))
 
                     rooms =
                         Zipper.singleton (Scene.make "Diner")
@@ -298,4 +322,84 @@ suite =
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+        , describe "import/main -- the load model that replaced the old, order-sensitive sourceUrls list" <|
+            [ test "main() is required: a Boot.zak with no main fails the same way any undefined name would, not a silent no-op (matches the real reference architecture -- SystemHelpers.dinky's own _main() is just a bare main() call, no special-cased diagnostic)" <|
+                \_ ->
+                    let
+                        sources =
+                            Dict.singleton "Boot.zak" "let x = 1"
+
+                        ( env, state ) =
+                            I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sources)))
+
+                        rooms =
+                            Zipper.singleton (Scene.make "Diner")
+                    in
+                    case Boot.attachBehaviors sources env state Dict.empty rooms of
+                        Err (ScriptError (I.RuntimeError runtimeError)) ->
+                            Runtime.dropPosition runtimeError |> Expect.equal (UndefinedName "main")
+
+                        other ->
+                            Expect.fail ("expected a ScriptError wrapping UndefinedName \"main\", got: " ++ Debug.toString other)
+            , test "bootFile itself missing from the fetched map fails with BootFileNotFound, not a crash" <|
+                \_ ->
+                    let
+                        ( env, state ) =
+                            I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives Dict.empty)))
+
+                        rooms =
+                            Zipper.singleton (Scene.make "Diner")
+                    in
+                    Boot.attachBehaviors Dict.empty env state Dict.empty rooms
+                        |> Expect.equal (Err BootFileNotFound)
+            , test "importing a path with no matching entry in the fetched map is a real ImportNotFound, not a silent no-op" <|
+                \_ ->
+                    let
+                        sources =
+                            Dict.singleton "Boot.zak"
+                                """
+                                import("Nonexistent.zak")
+                                let main = function(): return nil end
+                                """
+
+                        ( env, state ) =
+                            I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sources)))
+
+                        rooms =
+                            Zipper.singleton (Scene.make "Diner")
+                    in
+                    case Boot.attachBehaviors sources env state Dict.empty rooms of
+                        Err (ScriptError (I.RuntimeError runtimeError)) ->
+                            Runtime.dropPosition runtimeError |> Expect.equal (ImportNotFound "Nonexistent.zak")
+
+                        other ->
+                            Expect.fail ("expected a ScriptError wrapping ImportNotFound, got: " ++ Debug.toString other)
+            , test "main() is really called, and its own effects are applied through the same boot pipeline as everything import(...)ed" <|
+                \_ ->
+                    let
+                        sources =
+                            Dict.singleton "Boot.zak"
+                                """
+                                let main = function():
+                                    let extra = define_actor("Extra", {})
+                                    return nil
+                                end
+                                """
+
+                        ( env, state ) =
+                            I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sources)))
+
+                        rooms =
+                            Zipper.singleton (Scene.make "Diner")
+                    in
+                    case Boot.attachBehaviors sources env state Dict.empty rooms of
+                        Ok ( newActors, _, newState ) ->
+                            Dict.get "Extra" newActors
+                                |> Maybe.andThen .zakBehavior
+                                |> Maybe.andThen (Load.actorId newState)
+                                |> Expect.equal (Just "Extra")
+
+                        Err err ->
+                            Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+            ]
         ]

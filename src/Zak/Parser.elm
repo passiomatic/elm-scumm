@@ -445,6 +445,7 @@ comparisonOp =
         , P.map (\_ -> LtEq) (L.symbol "<=")
         , P.map (\_ -> Gt) (L.symbol ">")
         , P.map (\_ -> Lt) (L.symbol "<")
+        , P.map (\_ -> In) (L.keyword "in")
         ]
 
 

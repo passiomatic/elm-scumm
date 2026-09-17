@@ -1284,6 +1284,17 @@ evalExpr env state expression =
         Binary Or leftExpr rightExpr ->
             evalShortCircuit env state True leftExpr rightExpr
 
+        Binary In leftExpr rightExpr ->
+            evalExpr env state leftExpr
+                |> Result.andThen
+                    (\( leftValue, state1 ) ->
+                        evalExpr env state1 rightExpr
+                            |> Result.andThen
+                                (\( rightValue, state2 ) ->
+                                    evalIn state2 leftValue rightValue |> Result.map (\result -> ( result, state2 ))
+                                )
+                    )
+
         Binary op leftExpr rightExpr ->
             evalExpr env state leftExpr
                 |> Result.andThen
@@ -1544,6 +1555,45 @@ evalBinary op left right =
 
         Or ->
             boolOp (||) left right
+
+        In ->
+            -- `Binary In` is always intercepted by `evalExpr` before
+            -- reaching here (see its own case there) -- unlike `And`/
+            -- `Or`, which *could* be implemented for real in terms of
+            -- `Value`s alone (and are, above, if anything else ever did
+            -- reach them this way), `in` genuinely can't be: resolving
+            -- its right operand's contents needs `State`, which this
+            -- function's own signature has no room for. See `evalIn`.
+            Debug.todo "Binary In is handled directly in evalExpr (needs State) -- see evalIn"
+
+
+{-| `x in y` — sugar for `Array.member?`/`Table.member?`, matching
+whichever container `y` actually is; reuses their exact logic via
+`arrayHasValue`/`tableHasField` below, not a separate reimplementation
+("not just the same error, the literal same function," the same relationship
+`getArrayIndex`/`getTableField` already have with `Array.get`/`Table.get`).
+A right-hand side that's neither an `Array` nor a `Table` is a hard
+`TypeError` — deliberately not Squirrel's own `in`, which silently
+returns `false` for a non-container right-hand side (confirmed directly);
+every other operator/native in Zak already refuses that kind of silent
+tolerance.
+-}
+evalIn : State -> Value -> Value -> Result RuntimeError Value
+evalIn state left right =
+    case right of
+        VArray id ->
+            Ok (VBool (arrayHasValue state id left))
+
+        VTable id ->
+            case left of
+                VString name ->
+                    Ok (VBool (tableHasField state id name))
+
+                other ->
+                    Err (TypeError { expected = "String", got = other })
+
+        other ->
+            Err (TypeError { expected = "Array or Table", got = other })
 
 
 numberOp : (Float -> Float -> Float) -> Value -> Value -> Result RuntimeError Value
@@ -2060,13 +2110,22 @@ arrayMember : State -> List Value -> Result RuntimeError ( Value, State )
 arrayMember state args =
     case args of
         [ VArray id, value ] ->
-            Ok ( VBool (arrayContents state id |> Array.toList |> List.any (valuesEqual value)), state )
+            Ok ( VBool (arrayHasValue state id value), state )
 
         [ other, _ ] ->
             Err (TypeError { expected = "Array", got = other })
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| Shared by `Array.member?` and the `in` operator (`evalIn`) — "not just
+the same error, the literal same function," the same relationship
+`getArrayIndex`/`getTableField` already have with `Array.get`/`Table.get`.
+-}
+arrayHasValue : State -> Int -> Value -> Bool
+arrayHasValue state id value =
+    arrayContents state id |> Array.toList |> List.any (valuesEqual value)
 
 
 {-| `Array.clone(array)` — a new array with the same elements as `array`.
@@ -2436,13 +2495,7 @@ tableMember : State -> List Value -> Result RuntimeError ( Value, State )
 tableMember state args =
     case args of
         [ VTable id, VString name ] ->
-            let
-                hasField =
-                    Dict.get id state.heap
-                        |> Maybe.map (Dict.member name)
-                        |> Maybe.withDefault False
-            in
-            Ok ( VBool hasField, state )
+            Ok ( VBool (tableHasField state id name), state )
 
         [ other, VString name ] ->
             Err (NotATable other name)
@@ -2452,6 +2505,17 @@ tableMember state args =
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| Shared by `Table.member?` and the `in` operator (`evalIn`) — see
+`arrayHasValue`'s own doc for why this is the literal same function, not
+a parallel reimplementation.
+-}
+tableHasField : State -> Int -> String -> Bool
+tableHasField state id name =
+    Dict.get id state.heap
+        |> Maybe.map (Dict.member name)
+        |> Maybe.withDefault False
 
 
 {-| `Table.clone(table)` — same semantics as `Array.clone`, see its own

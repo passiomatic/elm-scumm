@@ -309,6 +309,7 @@ end
 <   lower than
 >=  equal or greater than
 <=  equal or lower than
+in  membership: a value in an array, a field name in a table
 ```
 
 `==` and `/=` work across every value type. The ordering operators (`>`, `<`, `>=`, `<=`) are defined for `Number`s and `String`s — comparing two `String`s orders them lexicographically by Unicode code point, the same order Elm's own `String`/`compare` already gives every `String` value, reused directly rather than hand-written. Ordering a `Number` against a `String` is a hard `TypeError`, same as any other type mismatch — there's no coercion in either direction, matching how `++` already refuses to coerce a `Number` into a `String` for concatenation. `Bool` and `Nil` have no ordering at all, in either direction, even against a value of their own type (`true < false`, `nil < nil` are both errors) — `==`/`/=` are the only comparisons they support.
@@ -320,6 +321,8 @@ Equality is deliberately spelled `==`, distinct from the `=` used in assignment,
 Inequality is `/=` (Elm's spelling), rather than `!=`, to avoid mixing a symbol-shaped operator in among the word-based logical operators above.
 
 Tables compare by identity, not by contents: two separately-created tables with identical fields are *not* `==` to one another — only a table compared against itself (reached through two different names, say) is. This follows from tables being mutable objects rather than values (see "Tables" above) — "are these the same object" is the meaningful question for those, the same way `===` works on objects in JS. Two function values are never `==` to one another either, not even a function compared to itself — Zak doesn't give functions a comparable identity the way tables have one.
+
+`in` is sugar for `Array.member?`/`Table.member?`, matching whichever container the right-hand side actually is — `value in array` tests element *contents*, `name in table` tests a field *name*'s presence (own-keys-only). Checked directly against the reference languages before settling this, not assumed: real Squirrel's own `in` on an array is actually **index**-based, not value-based (`1 in [10, 20, 30]` is `true` there — 1 is a valid index — while `10 in [10, 20, 30]` is `false`, even though 10 is the first element's *value*) — Squirrel's `in` is fundamentally "does this key/slot exist," uniform across both container types, not Python's polymorphic "values for a list, keys for a dict." Zak's own `in` deliberately follows Python's version instead (matching `Array.member?`, which already tests values, not indices) — a conscious divergence from Squirrel specifically, not an oversight. Squirrel's `in` also never errors on a non-container right-hand side (silently `false` there, confirmed directly); Zak's is a hard `TypeError` instead, matching every other operator/native's own refusal to silently tolerate the wrong type. There's no fused `!in`/`not in` token (Squirrel has none either — `!(x in t)` is how it's actually written there) — Zak's own general-purpose prefix `not` already composes with `in` the same way it composes with any other expression, e.g. `not (x in array)`.
 
 For example:
 
@@ -333,6 +336,10 @@ if Taylor.health /= 100:
 end
 
 if Taylor.name < "M":
+    ...
+end
+
+if "sword" in inventory:
     ...
 end
 ```
@@ -471,7 +478,7 @@ Operators bind according to the following table, from loosest (evaluated last) t
 | 1 (loosest) | `or` | left |
 | 2 | `and` | left |
 | 3 | `not` (unary) | — |
-| 4 | `==` `/=` `>` `<` `>=` `<=` | **non-associative** |
+| 4 | `==` `/=` `>` `<` `>=` `<=` `in` | **non-associative** |
 | 5 | `+` `-` `++` (binary) | left |
 | 6 | `*` `/` `//` | left |
 | 7 (tightest) | unary `-` (negation) | — |
@@ -641,7 +648,7 @@ and-expr          ::= not-expr { "and" not-expr }
 not-expr          ::= "not" not-expr | comparison-expr
 
 comparison-expr   ::= additive-expr [ comparison-op additive-expr ]
-comparison-op     ::= "==" | "/=" | ">" | "<" | ">=" | "<="
+comparison-op     ::= "==" | "/=" | ">" | "<" | ">=" | "<=" | "in"
 
 additive-expr     ::= multiplicative-expr { ( "+" | "-" | "++" ) multiplicative-expr }
 multiplicative-expr ::= unary-expr { ( "*" | "/" | "//" ) unary-expr }

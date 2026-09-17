@@ -146,6 +146,30 @@ suite =
                 , ( "nil < nil", Nothing )
                 , ( "1 < \"1\"", Nothing )
                 ]
+        , describe "runExpr: in (x in array/table — sugar for Array.member?/Table.member?, value-based on arrays like Python, not index-based like real Squirrel's own in)" <|
+            List.map (testValue (I.runExpr noNatives))
+                [ ( "1 in [1, 2, 3]", Just (VBool True) )
+                , ( "4 in [1, 2, 3]", Just (VBool False) )
+                , ( "\"a\" in { a = 1 }", Just (VBool True) )
+                , ( "\"z\" in { a = 1 }", Just (VBool False) )
+
+                -- own-keys-only, same as Table.member? -- there's no
+                -- delegate chain yet to even test against
+                , ( "\"a\" in { b = 1 }", Just (VBool False) )
+
+                -- "in" sits at the comparison tier, tighter than "and"/
+                -- "or"/"not" but looser than "+" -- (1 + 1) in [2]
+                , ( "1 + 1 in [2]", Just (VBool True) )
+
+                -- no fused "!in"/"not in" token -- plain "not" composes
+                -- with it like any other expression
+                , ( "not (1 in [2, 3])", Just (VBool True) )
+
+                -- a hard error, not Squirrel's own silent false, for a
+                -- non-Array/Table right-hand side or a non-String table key
+                , ( "1 in 5", Nothing )
+                , ( "1 in { a = 1 }", Nothing )
+                ]
         , describe "runExpr: logical operators short-circuit" <|
             List.map (testValue (I.runExpr noNatives))
                 [ ( "true and true", Just (VBool True) )
@@ -1002,6 +1026,14 @@ return function?(function?)"""
             , test "ordering a String against a Number reports String as the type the left side actually is" <|
                 \_ ->
                     I.runExpr noNatives "\"1\" < 1"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
+            , test "in with a non-Array/Table right-hand side is a hard TypeError, not Squirrel's own silent false" <|
+                \_ ->
+                    I.runExpr noNatives "1 in 5"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array or Table", got = VNumber 5 })))
+            , test "in with a non-String table key is a hard TypeError" <|
+                \_ ->
+                    I.runExpr noNatives "1 in { a = 1 }"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
             , test "for over a non-array" <|
                 \_ ->

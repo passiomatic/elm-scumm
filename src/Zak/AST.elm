@@ -127,3 +127,4 @@ type BinaryOp
     | LtEq
     | And
     | Or
+    | In

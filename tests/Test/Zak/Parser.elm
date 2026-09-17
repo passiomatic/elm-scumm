@@ -332,6 +332,13 @@ suite =
                 -- The program-level test below confirms this is a hard
                 -- error once full consumption is required.
                 , ( "a == b == c", Just (Binary Eq (Name "a") (Name "b")) )
+
+                -- "in" sits at the same comparison-operator tier -- binds
+                -- looser than "+" (its own left operand can be an
+                -- additive-expr), and is just as non-associative
+                , ( "a in b", Just (Binary In (Name "a") (Name "b")) )
+                , ( "1 + 1 in [2]", Just (Binary In (Binary Add (NumberLiteral 1) (NumberLiteral 1)) (ArrayLiteral [ NumberLiteral 2 ])) )
+                , ( "a in b in c", Just (Binary In (Name "a") (Name "b")) )
                 , ( "a + b == c and d or not e"
                   , Just
                         (Binary Or
@@ -658,6 +665,7 @@ let b = 2"""
                 -- (unlike parseExpr), so the unconsumed "== c" left over
                 -- by comparisonExpr's non-associativity is a hard error here.
                 , ( "a == b == c", Nothing )
+                , ( "a in b in c", Nothing )
                 ]
         , describe "program: end-to-end examples from the reference manual" <|
             List.map testProgram

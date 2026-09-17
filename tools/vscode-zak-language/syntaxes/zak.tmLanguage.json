@@ -32,14 +32,6 @@
           "patterns": [
             { "name": "constant.character.escape.zak", "match": "\\\\." }
           ]
-        },
-        {
-          "name": "string.quoted.single.zak",
-          "begin": "'",
-          "end": "'",
-          "patterns": [
-            { "name": "constant.character.escape.zak", "match": "\\\\." }
-          ]
         }
       ]
     },
@@ -53,7 +45,7 @@
     },
     "storage-keywords": {
       "name": "storage.type.zak",
-      "match": "\\b(let|function)\\b"
+      "match": "\\b(let|const|function)\\b"
     },
     "control-keywords": {
       "name": "keyword.control.zak",
@@ -80,7 +72,7 @@
     },
     "operators": {
       "patterns": [
-        { "name": "keyword.operator.arithmetic.zak", "match": "\\+\\+" },
+        { "name": "keyword.operator.string.zak", "match": "\\+\\+" },
         { "name": "keyword.operator.arithmetic.zak", "match": "//" },
         { "name": "keyword.operator.comparison.zak", "match": "/=" },
         { "name": "keyword.operator.comparison.zak", "match": "==" },

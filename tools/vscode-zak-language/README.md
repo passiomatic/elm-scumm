@@ -15,16 +15,16 @@ Syntax highlighting for `.zak` files, based on `design/Zak Language Implementati
 Symlink (or copy) this folder into your extensions directory, then reload VS Code:
 
 ```
-ln -s "$(pwd)" ~/.vscode/extensions/zak-language-0.1.0
+ln -s "$(pwd)" ~/.vscode/extensions/zak-language-0.2.0
 ```
 
 ## What's covered
 
 - `#` line comments
-- single/double-quoted strings with `\` escapes
+- double-quoted strings with `\` escapes (single-quoted strings were dropped from the language)
 - numbers
 - `true` / `false` / `nil`
-- keywords: `let`, `function`, `if`, `else`, `end`, `while`, `for`, `in`, `break`, `continue`, `return`, `and`, `or`, `not`
+- keywords: `let`, `const`, `function`, `if`, `else`, `end`, `while`, `for`, `in`, `break`, `continue`, `return`, `and`, `or`, `not`
 - operators: `== /= > < >= <= + - * / // ++ =`
 - capitalized namespace access (`Array.push`, `Reach.high`, ...)
 - function calls vs. plain identifiers vs. `.property` access

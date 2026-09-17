@@ -157,16 +157,19 @@ update msg model =
             in
             case Interpreter.runIncremental env state model.source of
                 Ok ( _, state1 ) ->
-                    -- A required main() -- same convention (and same
-                    -- willingness to let a missing one surface as an
-                    -- ordinary UndefinedName "main" failure, not a
-                    -- bespoke case of its own) as Engine.Boot.callMain
-                    -- already uses for the real game: run "main()" as
-                    -- one more program against the same accumulated
-                    -- state, so a script with no main defined fails
-                    -- exactly the way calling any other undefined name
-                    -- would.
-                    case Interpreter.runIncremental env state1 "main()" of
+                    -- A required main() -- same willingness to let a
+                    -- missing one surface as an ordinary
+                    -- UndefinedName "main" failure, not a bespoke case
+                    -- of its own, as Engine.Boot.callMain already uses
+                    -- for the real game -- but "return main()", not
+                    -- Engine.Boot's own bare "main()": that engine-side
+                    -- call only cares about the WorldChanges main()
+                    -- queues as a side effect, discarding its own
+                    -- return value on purpose, while this tool's whole
+                    -- job is showing that return value, so the
+                    -- synthesized program needs its own explicit
+                    -- return to carry it out.
+                    case Interpreter.runIncremental env state1 "return main()" of
                         Ok ( value, state2 ) ->
                             let
                                 ( state3, cmd ) =
@@ -262,7 +265,7 @@ view model =
             , textarea
                 [ value model.source
                 , onInput ChangedSource
-                , placeholder "let x = 1\nreturn Math.abs(-x)"
+                , placeholder "let main = function():\n    let x = 1\n    return Math.abs(-x)\nend"
                 , style "flex" "1"
                 , style "font-family" "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
                 , style "font-size" "14px"
@@ -375,14 +378,17 @@ examples =
 
 helloWorldExample : String
 helloWorldExample =
-    """# The classic hello world — the returned value is shown below
-return "Hello, world!"
+    """# The classic hello world — every script needs a main(), and its
+# returned value is shown below
+let main = function():
+    return "Hello, world!"
+end
 """
 
 
 fibonacciExample : String
 fibonacciExample =
-    """# Recursive fibonacci — fib calls itself; the final call's value is returned
+    """# Recursive fibonacci — fib calls itself; main() returns the final call's value
 let fib = function(n):
     if n < 2:
         return n
@@ -390,7 +396,9 @@ let fib = function(n):
     return fib(n - 1) + fib(n - 2)
 end
 
-return fib(10)"""
+let main = function():
+    return fib(10)
+end"""
 
 
 doubleArrayExample : String
@@ -400,23 +408,27 @@ let double = function(x):
     return x * 2
 end
 
-let numbers = [1, 2, 3, 4, 5]
-return Array.map(numbers, double)"""
+let main = function():
+    let numbers = [1, 2, 3, 4, 5]
+    return Array.map(numbers, double)
+end"""
 
 
 actorTableExample : String
 actorTableExample =
     """# A game actor table, created then updated
-let actor = {
-    name = "Taylor",
-    health = 100,
-    position = { x = 0, y = 0 }
-}
+let main = function():
+    let actor = {
+        name = "Taylor",
+        health = 100,
+        position = { x = 0, y = 0 }
+    }
 
-actor.health = actor.health - 25
-actor.position.x = 10
+    actor.health = actor.health - 25
+    actor.position.x = 10
 
-return actor"""
+    return actor
+end"""
 
 
 threadingExample : String
@@ -426,25 +438,29 @@ threadingExample =
 # keeps going right away, without waiting. Click Run, then watch "threads
 # still running…" below count down as the scheduler resumes it, once per
 # second.
-let log = { value = "" }
+let main = function():
+    let log = { value = "" }
 
-Thread.start(function():
-    log.value = log.value ++ "A"
-    Thread.wait_for(1.0)
-    log.value = log.value ++ "B"
-    Thread.wait_for(1.0)
-    log.value = log.value ++ "C"
-end)
+    Thread.start(function():
+        log.value = log.value ++ "A"
+        Thread.wait_for(1.0)
+        log.value = log.value ++ "B"
+        Thread.wait_for(1.0)
+        log.value = log.value ++ "C"
+    end)
 
-# this runs immediately -- start never blocks its caller
-return log"""
+    # this runs immediately -- start never blocks its caller
+    return log
+end"""
 
 
 stringFormatExample : String
 stringFormatExample =
     """# String.format substitutes %s/%d/%f/%% in order from an Array of args
-let shots = 3.9
-return String.format("%d apples, %s left, that's %f%%!", [shots, "some", 100])"""
+let main = function():
+    let shots = 3.9
+    return String.format("%d apples, %s left, that's %f%%!", [shots, "some", 100])
+end"""
 
 
 loggingExample : String
@@ -455,13 +471,15 @@ loggingExample =
 # filtering and coloring apply automatically, no UI of our own needed for
 # that. Note: most browsers hide console.debug behind a "Verbose" filter
 # by default.
-Debug.log("a plain message")
-Debug.log_debug("only visible with the console's Verbose filter enabled")
-Debug.log_info("an informational message")
-Debug.log_warning("something worth a second look")
-Debug.log_error("something actually wrong")
+let main = function():
+    Debug.log("a plain message")
+    Debug.log_debug("only visible with the console's Verbose filter enabled")
+    Debug.log_info("an informational message")
+    Debug.log_warning("something worth a second look")
+    Debug.log_error("something actually wrong")
 
-return "check the browser console"
+    return "check the browser console"
+end
 """
 
 
@@ -575,18 +593,21 @@ formatError source error =
 
 {-| A `RuntimeError` reaching here is always `AtPosition`-tagged in
 practice: `ClickedRun` runs `model.source` through `runIncremental`, then
-`"main()"` through a second `runIncremental` call against the same
-accumulated state (the same required-`main` convention
-`Engine.Boot.callMain` already uses for the real game — a script with no
-`main` fails as an ordinary `UndefinedName "main"`, not a bespoke case of
-its own), and every statement `execStatements` executes gets tagged on
+`"return main()"` through a second `runIncremental` call against the
+same accumulated state (a required `main`, same willingness to let a
+missing one surface as an ordinary `UndefinedName "main"` failure, not a
+bespoke case of its own, `Engine.Boot.callMain` already has for the real
+game — though that one calls bare `"main()"`, discarding its own return
+value on purpose, since only the `WorldChange`s it queues matter there;
+this tool's whole job is showing that return value, hence the explicit
+`return`), and every statement `execStatements` executes gets tagged on
 its way out either way (see that function's own doc in
 `Zak.Interpreter`) — `runExpr`, the one entry point that deliberately
 never tags a position, is never called from this tool at all. A missing-
 `main` error's own position is `{ row = 1, col = 1 }` relative to the
-synthesized `"main()"` string, not `model.source` — `errorBlock` below
-still renders it against `source` regardless, so the line it points at is
-coincidental, not meaningful; harmless in practice since
+synthesized `"return main()"` string, not `model.source` — `errorBlock`
+below still renders it against `source` regardless, so the line it
+points at is coincidental, not meaningful; harmless in practice since
 `UndefinedName "main"`'s own message is self-explanatory either way, and
 not special-cased for the same "let it be an ordinary error" reason
 `Engine.Boot.callMain` doesn't special-case it. The untagged branch below

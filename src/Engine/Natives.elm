@@ -55,11 +55,13 @@ section already decided that `define_scene` needs to _flatten_ each
 nested `define_object(...)` call in its table into its own entry, tagged
 with this scene's own id — that flattening isn't implemented here yet
 (`define_object` itself doesn't exist yet either). Right now
-`define_scene(name, table)` does exactly what `define_actor` does:
-stamps `_id = name` and hands the table back unchanged, nested objects
-and all, un-flattened. Good enough to start loading a scene's top-level
-fields (`enter`/`exit`/whatever else) and to have something to design the
-flattening step against, not a finished implementation.
+`define_scene(name, table)` stamps `_id = name`, registers `name` as a
+global (`_register_global` -- needed once a scene's own definition can be
+deferred into a function called from `Boot.zak`'s `main()`, not just run
+immediately at import time), and hands the table back unchanged, nested
+objects and all, un-flattened. Good enough to start loading a scene's
+top-level fields (`enter`/`exit`/whatever else) and to have something to
+design the flattening step against, not a finished implementation.
 
 **Whether flattening belongs in `define_scene` at all is now genuinely
 open**, not just unimplemented — see `design/Engine Implementation.md`'s
@@ -123,6 +125,9 @@ natives =
     Dict.fromList
         [ ( "_create_actor"
           , NativeFunction createActor
+          )
+        , ( "_register_global"
+          , NativeFunction registerGlobal
           )
         , ( "_base_actor"
           , NativeZakExpr
@@ -204,6 +209,7 @@ natives =
                 """
                 function(name, table):
                     table._id = name
+                    _register_global(name, table)
                     return table
                 end
                 """
@@ -222,9 +228,10 @@ natives =
 
 {-| `_create_actor(name, table)` — the one piece of `define_actor`'s own
 Zak source (above) that genuinely can't be Zak itself: stamping `_id` via
-a direct heap write, and pushing the `"create_actor"` effect that
-`Engine.Boot`'s own `attachBehaviors` later drains into a real
-`Engine.Actor` in `model.actors`. Real DeloresDev source settles that
+a direct heap write, pushing the `"create_actor"` effect that
+`Main.elm`'s own `applyChangesHelp` later drains into a real
+`Engine.Actor` in `model.actors`, and (see `bindGlobal`'s own doc)
+registering `name` as a global too — real DeloresDev source settles that
 actor *definition* and *creation* are the same script-level act
 (`Scripts/Helpers/ActorHelpers.dinky`'s `_defineActor`, which every real
 `DEFINE_ACTOR(...)` call runs, stamps the table's identity *and* calls a
@@ -251,7 +258,59 @@ createActor state args =
                 stateWithId =
                     { state | heap = Dict.insert id (Dict.insert "_id" (VString name) fields) state.heap }
             in
-            Ok ( table, Actor.pushEffect "create_actor" [ VString name, table ] stateWithId )
+            Ok
+                ( table
+                , Actor.pushEffect "create_actor" [ VString name, table ] (bindGlobal name table stateWithId)
+                )
+
+        [ VString _, other ] ->
+            Err (TypeError { expected = "a table", got = other })
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| Binds `name -> value` directly into the shared world frame
+(`state.globalFrameId`, stamped once by `Zak.Interpreter.initialWorld`) --
+the one thing `define_actor`/`define_scene` need that ordinary Zak `let`
+can't give them once their own call is nested inside another function
+(e.g. `Boot.zak`'s own `defineHero`, called from `main()`): `let` is
+properly, lexically scoped in Zak by design (unlike Squirrel's own `<-`
+root-table-always quirk `DEFINE_ACTOR`'s real macro expansion relies on)
+-- a `let` inside a function body binds locally to that call, not
+globally. Mirrors Squirrel's own behavior for these two natives
+specifically (each defines an inherently named, cross-file-referenceable
+game entity), without changing plain `let`'s own correct lexical scoping
+anywhere else. Deliberately *not* extended to `define_object` — room
+objects stay reachable only as a dotted field on their owning scene
+(`Diner.hotDog1`), never promoted to a bare global (a separate, already-
+settled decision; see `_register_global`'s own doc for the real-Dinky
+evidence).
+-}
+bindGlobal : String -> Value -> State -> State
+bindGlobal name value state =
+    { state | heap = Dict.update state.globalFrameId (Maybe.map (Dict.insert name value)) state.heap }
+
+
+{-| `_register_global(name, value)` — `define_scene`'s own equivalent of
+what `_create_actor` does for actors, minus the parts that don't apply:
+no `_id` stamp (`define_scene`'s own Zak body already does that itself,
+directly), and no `create_actor`-style effect (a scene isn't *created*
+this way at all — `Diner`/`AStreet`/`MainStreet` already exist as real
+`Scene` records, loaded from JSON, before any Zak code ever runs; this
+only ever needs to make an already-existing table's own name resolvable
+as a global). Named generically, not `_register_scene`: kept reusable in
+case a future `define_*`-style native needs the identical capability --
+`define_object` doesn't, and won't call it (see `bindGlobal`'s own doc).
+-}
+registerGlobal : State -> List Value -> Result RuntimeError ( Value, State )
+registerGlobal state args =
+    case args of
+        [ VString name, (VTable _) as table ] ->
+            Ok ( table, bindGlobal name table state )
 
         [ VString _, other ] ->
             Err (TypeError { expected = "a table", got = other })

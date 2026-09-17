@@ -42,13 +42,18 @@ Once `bootFile`'s own source (and everything it transitively imports)
 has run, this module runs `main()` (`callMain`, below) -- if it's
 missing, that's an ordinary `UndefinedName "main"` failure, not a special
 case (see `callMain`'s own doc for why, confirmed against the real
-reference architecture directly). `main`'s own body stays minimal for
-this project today (there's nothing that *needs* to run after every
-file's own top-level `define_actor`/`define_scene`/`define_object`
-calls finish -- those
-already run automatically the instant `import` splices each file in) --
-it exists to establish the convention/contract, not because it's doing
-real work yet.
+reference architecture directly). Every real `define_actor`/`define_scene`
+call now happens from *inside* `main()`, not at `import` time -- each
+`.zak` file's own top-level code (`Boot.zak`/`Diner.zak`/`AStreet.zak`/
+`MainStreet.zak`) only *defines* a function (`defineHero`/`defineDiner`/
+...) when `import`ed; `main()` is what actually calls them, in a
+deliberate order, matching real `DefineActors.dinky`'s own
+"`DEFINE_ACTOR` calls live inside `defineAllActors()`, not at the top of
+the file" shape. `define_actor`/`define_scene` bind their own result into
+the shared world frame themselves (`Engine.Natives`' own `bindGlobal`) --
+the only reason a name defined *inside* one of these functions is still
+resolvable everywhere else once the function returns; plain Zak `let` is
+properly lexically scoped and couldn't do this alone.
 
 Deliberately a separate module from `Engine.Load` rather than an addition
 to it: `Engine.Load`'s own doc is explicit that it "needs nothing from
@@ -192,36 +197,56 @@ callMain env state =
 by this point -- see `natives`' own doc for why this module's one native
 goes through the ordinary `initialWorld` path instead of anything special
 here), so its own top-level `import(...)` calls can actually pull in
-everything else, calls the required `main()`, then attaches whatever
-got defined to the matching Elm `Actor` (by id) or `Scene` (by id) via
+everything else, calls the required `main()` (which is now where every
+real `define_actor`/`define_scene` call actually happens -- see
+`src/Game/Boot.zak`'s own doc), then attaches whatever got defined to the
+matching Elm `Actor` (by id) or `Scene` (by id) via
 `Actor.setZakBehavior`/`Scene.setZakBehavior`. `sourceTexts` is expected
 to be every file named by `sourceFiles`, already fetched, keyed by that
 same short name -- this function itself does no fetching and knows
 nothing about HTTP.
 
-No `return`-ed manifest needed: every top-level `let` any imported file
-writes lands in the one heap-backed frame `env` points to (`Env frameId
-_`) -- reading `state.heap` at that id back out, after running everything,
-gives every top-level name defined so far. Each top-level value is then
-searched recursively (`collectNested`, below) for further `_id`-stamped
-tables sitting as *its own* fields -- e.g. a `define_object(...)` nested
-inside a `define_scene`'s own table, matching real Dinky's own nesting
-convention (`Diner.dinky`'s `hotDog1 = DEFINE_OBJECT({...})` sitting
-inside `DEFINE_ROOM("Diner", {...})`) -- not just top-level `let`s
-themselves. Every candidate found, at any depth, is filtered down to real
-actor/scene tables via the already-existing `Engine.Load.actorId` and
-checked against the actors `Dict` first, then against the rooms
-`Zipper` -- the same `_id` stamp is used by `define_actor`/`define_scene`/
-`define_object` alike, so nothing here needs to know in advance which
-kind of thing a given name turns out to be, or how deeply nested it was
-written.
+Returns whatever `WorldChange`s running `main()` queued (real actors are
+now *created* by running Zak, not seeded by `World.elm` -- see
+`Engine.Natives.createActor`'s own doc), raw, rather than applying them
+itself: by the time `Main.elm`'s `tryStartPlaying` actually calls this, a
+full, real `PlayingModel` already exists (viewport, hud, rooms,
+everything `initPlaying` builds) -- there never was a real "machinery
+isn't ready yet" gap that justified this module keeping its own
+trimmed-down reimplementation of `Main.elm`'s `applyChangesHelp`, and
+that duplication was a real, already-bitten source of bugs (two separate
+`case`s over the same `WorldChange` type, easy to update one and forget
+the other -- see the git history for the `ActorSetHotspot` bug this
+caused once). Every `WorldChange` boot produces now goes through the
+exact same `applyChangesHelp` any live, in-game effect does.
+
+No `return`-ed manifest needed for the actor/scene attachment itself
+(separate from the `WorldChange` list above): every top-level `let` any
+imported file writes lands in the one heap-backed frame `env` points to
+(`Env frameId _`) -- reading `state.heap` at that id back out, after
+running everything, gives every top-level name defined so far. Each
+top-level value is then searched recursively (`collectNested`, below)
+for further `_id`-stamped tables sitting as *its own* fields -- e.g. a
+`define_object(...)` nested inside a `define_scene`'s own table, matching
+real Dinky's own nesting convention (`Diner.dinky`'s `hotDog1 =
+DEFINE_OBJECT({...})` sitting inside `DEFINE_ROOM("Diner", {...})`) --
+not just top-level `let`s themselves. Every candidate found, at any
+depth, is filtered down to real actor/scene tables via the
+already-existing `Engine.Load.actorId` and checked against the actors
+`Dict` first, then against the rooms `Zipper` -- the same `_id` stamp is
+used by `define_actor`/`define_scene`/`define_object` alike, so nothing
+here needs to know in advance which kind of thing a given name turns out
+to be, or how deeply nested it was written.
 
 An id anything defines with no matching Elm actor or room, or an
 actor/room with no matching Zak definition, is left exactly as it was --
 same "structural presence, no hard error" precedent
 `Engine.Load.toWorldChange` already follows for effects.
+
+Returns a record, not a plain tuple -- Elm's own tuples cap out at three
+items, and this needs four (`changes`/`actors`/`rooms`/`state`).
 -}
-attachBehaviors : Dict String String -> Env -> State -> Dict ActorId Actor -> Zipper Scene -> Result BootError ( Dict ActorId Actor, Zipper Scene, State )
+attachBehaviors : Dict String String -> Env -> State -> Dict ActorId Actor -> Zipper Scene -> Result BootError { changes : List WorldChange, actors : Dict ActorId Actor, rooms : Zipper Scene, state : State }
 attachBehaviors sourceTexts env state actors rooms =
     case Dict.get bootFile sourceTexts of
         Nothing ->
@@ -237,73 +262,14 @@ attachBehaviors sourceTexts env state actors rooms =
                             ( effects, drainedState ) =
                                 Interpreter.drainEffects finalState
 
-                            newActors =
-                                List.foldl applyBootChange actors (List.filterMap Load.toWorldChange effects)
+                            bootChanges =
+                                List.filterMap Load.toWorldChange effects
+
+                            ( newActors, newRooms, attachedState ) =
+                                attachAll env drainedState actors rooms
                         in
-                        attachAll env drainedState newActors rooms
+                        { changes = bootChanges, actors = newActors, rooms = newRooms, state = attachedState }
                     )
-
-
-{-| Drains whatever effects running every `sources` file queued (real
-actors are now *created* by running Zak, not seeded by `World.elm` --
-see `Engine.Natives.defineActor`'s own doc) and applies the ones that make
-sense at boot, directly against the `Dict ActorId Actor` this module
-already threads through -- there's no `PlayingModel` yet to route these
-through `Main.elm`'s `applyChangesHelp` the way a live, in-game effect
-would be. Reuses `Zak.Interpreter.drainEffects`/`Engine.Load.toWorldChange`
-verbatim, the exact same functions `Actor.callVerb`/`Main.elm`'s `tickZak`
-already use for that live-play path.
-
-**A real bug already happened here once, worth flagging so it doesn't
-happen again**: `define_actor`'s own Zak source unconditionally pushes a
-`set_hotspot` effect for every actor it defines (see `Engine.Natives`'s
-own doc), which drains to `ActorSetHotspot` here at boot the same way it
-does in `Main.elm`'s live path -- but this function's own `case` didn't
-originally have a branch for it, silently falling through to the `_ ->
-actors` wildcard, so every boot-defined actor (Delores, Coroner) kept a
-zero-size hotspot despite `define_actor` visibly "setting" one. Caught by
-live-clicking the running game, not by any test (every existing test
-here asserts on the `WorldChange` list itself, never on whether every
-`WorldChange` variant this module *could* receive has a real branch).
-**Any future `WorldChange` a Zak-side native can push before a
-`PlayingModel` exists needs a branch here too, not just in `Main.elm`'s
-`applyChangesHelp`** -- these are two separate consumers of the same
-`WorldChange` type, one for boot-time (this function), one for live play,
-and adding a case to one is not adding it to the other.
-
-Anything else a `.zak` file's own top-level code happened to push (it
-shouldn't, but nothing stops it) is silently ignored here -- the same
-"structural presence, no hard error" precedent this module already
-follows for everything else. `ActorPlaceAt` here is deliberately
-anchor-naive (a raw position set, no `anchorOffset` adjustment) --
-costume assets haven't been fetched yet at this point in boot (that
-happens later, in `Main.elm`'s `tryStartPlaying`), so there's no real
-`sourceSize` to resolve anyway. The same `WorldChange` gets a full,
-anchor-aware application later, in `Main.elm`'s `applyChangesHelp`, for
-any live, in-game `Actor.actor_at` call -- Elm's own exhaustiveness check
-requires that branch to exist regardless of whether boot-time placement
-ever uses it.
--}
-applyBootChange : WorldChange -> Dict ActorId Actor -> Dict ActorId Actor
-applyBootChange change actors =
-    case change of
-        CreateActor id value ->
-            Dict.insert id (Actor.make id id |> Actor.setZakBehavior value) actors
-
-        ActorPlaceAt actorId roomId pos ->
-            Dict.update actorId (Maybe.map (\a -> { a | roomId = Just roomId, position = pos })) actors
-
-        ActorSetHotspot actorId rect ->
-            Dict.update actorId (Maybe.map (Actor.setHotspot rect)) actors
-
-        ActorSetLayerVisible actorId layer visible ->
-            Dict.update actorId (Maybe.map (Actor.setLayerVisible layer visible)) actors
-
-        ActorSetIgnoresWalkboxes actorId ignoresWalkboxes ->
-            Dict.update actorId (Maybe.map (Actor.setIgnoresWalkboxes ignoresWalkboxes)) actors
-
-        _ ->
-            actors
 
 
 attachAll : Env -> State -> Dict ActorId Actor -> Zipper Scene -> ( Dict ActorId Actor, Zipper Scene, State )

@@ -2,8 +2,9 @@ module Test.Engine.Boot exposing (suite)
 
 import AltMath.Vector2 as Vector2
 import Dict exposing (Dict)
+import Engine exposing (Actor, ActorId, WorldChange(..))
 import Engine.Actor as Actor
-import Engine.Boot as Boot exposing (BootError(..))
+import Engine.Boot as Boot exposing (BootError)
 import Engine.Geometry as Geometry
 import Engine.Load as Load
 import Engine.Natives as Natives
@@ -14,6 +15,46 @@ import Set
 import Test exposing (Test, describe, test)
 import Zak.Interpreter as I
 import Zak.Runtime as Runtime exposing (RuntimeError(..), Value(..))
+
+
+{-| `Engine.Boot.attachBehaviors` no longer applies the `WorldChange`s a
+`.zak` boot chain queues (`CreateActor`/`ActorPlaceAt`/`ActorSetHotspot`/
+`ActorSetLayerVisible`/`ActorSetIgnoresWalkboxes`) itself -- that's now
+`Main.elm`'s own `applyChangesHelp`'s job, the exact same function live
+gameplay already uses (see `Engine.Boot`'s own doc for why the module
+used to keep its own separate copy of this, and why that was a real,
+already-bitten source of bugs). `Main.applyChangesHelp` isn't exposed
+(`Main` only exposes `main`), so this test module keeps a small,
+test-only mirror of just the subset `attachBehaviors`' own boot-time
+tests actually exercise -- not a production reimplementation, just enough
+to turn a `List WorldChange` back into a `Dict ActorId Actor` for
+assertions.
+-}
+applyTestChanges : List WorldChange -> Dict ActorId Actor -> Dict ActorId Actor
+applyTestChanges changes actors =
+    List.foldl applyTestChange actors changes
+
+
+applyTestChange : WorldChange -> Dict ActorId Actor -> Dict ActorId Actor
+applyTestChange change actors =
+    case change of
+        CreateActor id value ->
+            Dict.insert id (Actor.make id id |> Actor.setZakBehavior value) actors
+
+        ActorPlaceAt actorId roomId pos ->
+            Dict.update actorId (Maybe.map (\a -> { a | roomId = Just roomId, position = pos })) actors
+
+        ActorSetHotspot actorId rect ->
+            Dict.update actorId (Maybe.map (Actor.setHotspot rect)) actors
+
+        ActorSetLayerVisible actorId layer visible ->
+            Dict.update actorId (Maybe.map (Actor.setLayerVisible layer visible)) actors
+
+        ActorSetIgnoresWalkboxes actorId ignoresWalkboxes ->
+            Dict.update actorId (Maybe.map (Actor.setIgnoresWalkboxes ignoresWalkboxes)) actors
+
+        _ ->
+            actors
 
 
 {-| The synthetic sources this test's own assertions need -- deliberately
@@ -28,47 +69,68 @@ Keyed by short name, matching `Engine.Boot.sourceFiles`' own convention --
 `"Diner.zak"` itself (proving the same cross-file "later file sees an
 earlier file's globals" property the old, external `sourceUrls` list
 used to guarantee externally), and defines the now-required `main`.
+
+`define_actor`/`define_scene` bind their own result into the global frame
+themselves (`Engine.Natives`' own `bindGlobal`) -- matching the real
+`Boot.zak`/`Diner.zak`, every actor/scene here is defined from *inside* a
+function called from `main`, not via a bare top-level `let`. That's not
+just style: a bare top-level `let Sheriff = define_actor(...)` would have
+`let`'s own binding and `bindGlobal`'s land in the very same frame (the
+global one), so the second one to run collides with the first
+(`AlreadyDefined "Sheriff"`) -- nesting inside a function sidesteps that
+entirely, since the function's own `let` lands in its own call frame, not
+the global one.
 -}
 testSources : Dict String String
 testSources =
     Dict.fromList
         [ ( "Boot.zak"
           , """
-            let Hero = define_actor("$Hero", {})
+            let defineActors = function():
+                let Hero = define_actor("$Hero", {})
 
-            let Sheriff = define_actor("Sheriff", {
-                verb_talkto = function(self):
-                    Thread.start(function():
-                        Actor.say_line(Hero, "Busy day, uh?")
-                        Thread.wait_for(1.4)
-                        Actor.say_line(self, "Get lost. We don't like strangers here.")
-                    end)
-                    return nil
-                end
-            })
+                let Sheriff = define_actor("Sheriff", {
+                    verb_talkto = function(self):
+                        Thread.start(function():
+                            Actor.say_line(Hero, "Busy day, uh?")
+                            Thread.wait_for(1.4)
+                            Actor.say_line(self, "Get lost. We don't like strangers here.")
+                        end)
+                        return nil
+                    end
+                })
+                return nil
+            end
 
             import("Diner.zak")
 
-            let main = function(): return nil end
+            let main = function():
+                defineActors()
+                defineDiner()
+                return nil
+            end
             """
           )
         , ( "Diner.zak"
           , """
-            let Diner = define_scene("Diner", {
-                enter = function(self, from_door):
-                    Actor.say_line(Hero, "Something smells delicious.")
-                    return nil
-                end,
-                exit = function(self):
-                    return nil
-                end,
-                hotDog1 = define_object("hotDog1", {
-                    verb_lookat = function(self):
-                        Actor.say_line(Hero, "It's a hot dog.")
+            let defineDiner = function():
+                let Diner = define_scene("Diner", {
+                    enter = function(self, from_door):
+                        Actor.say_line(Hero, "Something smells delicious.")
                         return nil
-                    end
+                    end,
+                    exit = function(self):
+                        return nil
+                    end,
+                    hotDog1 = define_object("hotDog1", {
+                        verb_lookat = function(self):
+                            Actor.say_line(Hero, "It's a hot dog.")
+                            return nil
+                        end
+                    })
                 })
-            })
+                return nil
+            end
             """
           )
         ]
@@ -101,7 +163,14 @@ suite =
                             ]
                 in
                 case freshWorld actors of
-                    Ok ( newActors, _, newState ) ->
+                    Ok result ->
+                        let
+                            newActors =
+                                applyTestChanges result.changes result.actors
+
+                            newState =
+                                result.state
+                        in
                         case ( Dict.get "$Hero" newActors, Dict.get "Sheriff" newActors ) of
                             ( Just hero, Just sheriff ) ->
                                 Expect.all
@@ -130,8 +199,9 @@ suite =
                             ]
                 in
                 case freshWorld actors of
-                    Ok ( newActors, _, _ ) ->
-                        Dict.get "Bear" newActors
+                    Ok result ->
+                        applyTestChanges result.changes result.actors
+                            |> Dict.get "Bear"
                             |> Maybe.map .zakBehavior
                             |> Expect.equal (Just Nothing)
 
@@ -150,7 +220,14 @@ suite =
                         Dict.singleton "Note" (Actor.make "Note" "Note")
                 in
                 case freshWorld actors of
-                    Ok ( newActors, _, newState ) ->
+                    Ok result ->
+                        let
+                            newActors =
+                                applyTestChanges result.changes result.actors
+
+                            newState =
+                                result.state
+                        in
                         Expect.all
                             [ \_ -> Dict.size newActors |> Expect.equal 3
                             , \_ -> Dict.get "Note" newActors |> Maybe.map .zakBehavior |> Expect.equal (Just Nothing)
@@ -171,8 +248,9 @@ suite =
                             ]
                 in
                 case freshWorld actors of
-                    Ok ( newActors, _, _ ) ->
-                        Dict.get "Sheriff" newActors
+                    Ok result ->
+                        applyTestChanges result.changes result.actors
+                            |> Dict.get "Sheriff"
                             |> Maybe.map .hotspot
                             |> Expect.notEqual (Just Geometry.rectZero)
 
@@ -188,8 +266,9 @@ suite =
                             ]
                 in
                 case freshWorld actors of
-                    Ok ( newActors, _, _ ) ->
-                        Dict.get "Sheriff" newActors
+                    Ok result ->
+                        applyTestChanges result.changes result.actors
+                            |> Dict.get "Sheriff"
                             |> Maybe.map .hiddenLayers
                             |> Expect.equal
                                 (Just
@@ -210,10 +289,13 @@ suite =
                             ]
                 in
                 case freshWorld actors of
-                    Ok ( _, newRooms, newState ) ->
+                    Ok result ->
                         let
                             diner =
-                                Zipper.current newRooms
+                                Zipper.current result.rooms
+
+                            newState =
+                                result.state
                         in
                         case diner.zakBehavior of
                             Just dinerValue ->
@@ -238,15 +320,15 @@ suite =
                             ]
                 in
                 case freshWorld actors of
-                    Ok ( _, newRooms, newState ) ->
+                    Ok result ->
                         let
                             diner =
-                                Zipper.current newRooms
+                                Zipper.current result.rooms
 
-                            ( changes, _ ) =
-                                Scene.runEnter diner Actor.heroId newState
+                            ( sayLineChanges, _ ) =
+                                Scene.runEnter diner Actor.heroId result.state
                         in
-                        changes |> Expect.notEqual []
+                        sayLineChanges |> Expect.notEqual []
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
@@ -261,7 +343,14 @@ suite =
                             ]
                 in
                 case freshWorld actors of
-                    Ok ( newActors, _, newState ) ->
+                    Ok result ->
+                        let
+                            newActors =
+                                applyTestChanges result.changes result.actors
+
+                            newState =
+                                result.state
+                        in
                         case Dict.get "hotDog1" newActors of
                             Just hotDog1 ->
                                 Expect.all
@@ -285,17 +374,32 @@ suite =
                         Dict.fromList
                             [ ( "Boot.zak"
                               , """
-                                let Coroner = define_actor("Coroner", { name = "Coroner" })
-                                let Diner = define_scene("Diner", {})
+                                let defineCoroner = function():
+                                    let Coroner = define_actor("Coroner", { name = "Coroner" })
+                                    return nil
+                                end
+
+                                let defineDiner = function():
+                                    let Diner = define_scene("Diner", {})
+                                    return nil
+                                end
 
                                 import("Extra.zak")
 
-                                let main = function(): return nil end
+                                let main = function():
+                                    defineCoroner()
+                                    defineDiner()
+                                    placeCoroner()
+                                    return nil
+                                end
                                 """
                               )
                             , ( "Extra.zak"
                               , """
-                                Actor.actor_at(Coroner, Diner, { x = 330, y = 140 })
+                                let placeCoroner = function():
+                                    Actor.actor_at(Coroner, Diner, { x = 330, y = 140 })
+                                    return nil
+                                end
                                 """
                               )
                             ]
@@ -307,7 +411,14 @@ suite =
                         Zipper.singleton (Scene.make "Diner")
                 in
                 case Boot.attachBehaviors sources env state Dict.empty rooms of
-                    Ok ( newActors, _, newState ) ->
+                    Ok result ->
+                        let
+                            newActors =
+                                applyTestChanges result.changes result.actors
+
+                            newState =
+                                result.state
+                        in
                         case Dict.get "Coroner" newActors of
                             Just coroner ->
                                 Expect.all
@@ -336,7 +447,7 @@ suite =
                             Zipper.singleton (Scene.make "Diner")
                     in
                     case Boot.attachBehaviors sources env state Dict.empty rooms of
-                        Err (ScriptError (I.RuntimeError runtimeError)) ->
+                        Err (Boot.ScriptError (I.RuntimeError runtimeError)) ->
                             Runtime.dropPosition runtimeError |> Expect.equal (UndefinedName "main")
 
                         other ->
@@ -351,7 +462,7 @@ suite =
                             Zipper.singleton (Scene.make "Diner")
                     in
                     Boot.attachBehaviors Dict.empty env state Dict.empty rooms
-                        |> Expect.equal (Err BootFileNotFound)
+                        |> Expect.equal (Err Boot.BootFileNotFound)
             , test "importing a path with no matching entry in the fetched map is a real ImportNotFound, not a silent no-op" <|
                 \_ ->
                     let
@@ -369,7 +480,7 @@ suite =
                             Zipper.singleton (Scene.make "Diner")
                     in
                     case Boot.attachBehaviors sources env state Dict.empty rooms of
-                        Err (ScriptError (I.RuntimeError runtimeError)) ->
+                        Err (Boot.ScriptError (I.RuntimeError runtimeError)) ->
                             Runtime.dropPosition runtimeError |> Expect.equal (ImportNotFound "Nonexistent.zak")
 
                         other ->
@@ -393,10 +504,11 @@ suite =
                             Zipper.singleton (Scene.make "Diner")
                     in
                     case Boot.attachBehaviors sources env state Dict.empty rooms of
-                        Ok ( newActors, _, newState ) ->
-                            Dict.get "Extra" newActors
+                        Ok result ->
+                            applyTestChanges result.changes result.actors
+                                |> Dict.get "Extra"
                                 |> Maybe.andThen .zakBehavior
-                                |> Maybe.andThen (Load.actorId newState)
+                                |> Maybe.andThen (Load.actorId result.state)
                                 |> Expect.equal (Just "Extra")
 
                         Err err ->

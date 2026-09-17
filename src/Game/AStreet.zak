@@ -54,12 +54,20 @@
 #
 # ----------------------------------------------------------------------------
 
-let AStreet = define_scene("AStreet", {
-    enter = function(self, from_door):
-        Actor.say_line(Delores, "Looks like the Nickel News is still open.")
-        return nil
-    end,
-    exit = function(self):
-        return nil
-    end
-})
+# Deferred into a function, called from `Boot.zak`'s own `main()` --
+# same reasoning as `Diner.zak`'s own `defineDiner` (see its header):
+# `define_scene` registers its own result as a global itself
+# (`Engine.Natives`' own `bindGlobal`), so `AStreet` stays resolvable
+# everywhere else despite being defined from inside this function.
+let defineAStreet = function():
+    let AStreet = define_scene("AStreet", {
+        enter = function(self, from_door):
+            Actor.say_line(Delores, "Looks like the Nickel News is still open.")
+            return nil
+        end,
+        exit = function(self):
+            return nil
+        end
+    })
+    return nil
+end

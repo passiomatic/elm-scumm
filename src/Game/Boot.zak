@@ -64,12 +64,13 @@ import("Helpers.zak")
 # no per-frame animation-trigger dispatch anywhere in this codebase yet,
 # so there's nothing for them to attach to.
 #
-# `define_actor` is a structural passthrough (stamps `_id`, hands the
-# table back unchanged, see Engine.Natives) -- putting these fields on
-# the table is safe even though nothing downstream reads them back out
-# yet: `Engine.Boot.attachAll` only ever attaches a whole `zakBehavior`
-# table to the matching Elm `Actor`, it doesn't harvest individual fields
-# like `name`/`talk_color`/`default_costume` into the real `Actor.name`/
+# `define_actor` is a structural passthrough (stamps `_id`, registers
+# the actor as a global, hands the table back unchanged, see
+# Engine.Natives) -- putting these fields on the table is safe even
+# though nothing downstream reads them back out yet: `Engine.Boot.
+# attachAll` only ever attaches a whole `zakBehavior` table to the
+# matching Elm `Actor`, it doesn't harvest individual fields like
+# `name`/`talk_color`/`default_costume` into the real `Actor.name`/
 # rendering data (`talk_color` isn't read anywhere at all today -- `Actor`
 # no longer even has a `textColor` field to harvest it into). So this
 # only fixes Delores's *identity* in
@@ -78,11 +79,23 @@ import("Helpers.zak")
 # until the real costume (`Animation/DeloresAnimation.json` +
 # `SpriteSheets/Delores.png`/`.json`, already real assets sitting in this
 # repo) actually gets loaded and drawn, a separate, bigger piece of work.
-let Delores = define_actor("Delores", {
-    name = "Delores",
-    talk_color = "#bd8cbfff",
-    default_costume = "DeloresAnimation"
-})
+#
+# Deferred into a function, called from `main()` below, matching real
+# `DefineActors.dinky`'s own `function defineAllActors() { DEFINE_ACTOR(
+# "delores", {...}) ... }` -- called from `Boot.dinky`'s own `main()`,
+# not run at import time. `define_actor` registering its own result as a
+# global (`Engine.Natives`' own `bindGlobal`) is what makes `Delores`
+# still resolvable everywhere else despite that -- ordinary Zak `let`
+# alone couldn't (a `let` nested inside a function body is local to that
+# one call, not global).
+let defineHero = function():
+    let Delores = define_actor("Delores", {
+        name = "Delores",
+        talk_color = "#bd8cbfff",
+        default_costume = "DeloresAnimation"
+    })
+    return nil
+end
 
 # The second real actor, matching the real game's own `.dinky` source
 # directly (`DEFINE_ACTOR("coroner", { name = TEXT(11034,"Coroner"),
@@ -113,17 +126,25 @@ let Delores = define_actor("Delores", {
 # above already calls Delores's presence here "tentative, proving the
 # mechanism," not a finished recreation; this is the same kind of
 # deliberate placeholder placement, not a narrative claim.
-let Coroner = define_actor("Coroner", {
-    name = "Coroner",
-    talk_color = "#dbd64aff",
-    default_costume = "CoronerAnimation",
-    default_verb = "verb_talk_to"
-})
+#
+# Deferred into a function too, same reasoning as `defineHero` above.
+let defineCoroner = function():
+    let Coroner = define_actor("Coroner", {
+        name = "Coroner",
+        talk_color = "#dbd64aff",
+        default_costume = "CoronerAnimation",
+        default_verb = "verb_talk_to"
+    })
+    return nil
+end
 
-# Rooms, now that the actors they reference (Delores, Coroner) are
-# defined -- same order the old, external `sourceUrls` list already used
-# and proved safe; declared here instead, in the script itself, per this
-# file's own header.
+# Rooms -- each of these `import`s only *defines* `defineDiner`/
+# `defineAStreet`/`defineMainStreet` (functions, not yet called), so
+# unlike before, this doesn't need to come after `defineHero`/
+# `defineCoroner` above at all: nothing here actually runs until `main`,
+# below, decides the real order. Kept in this position anyway, matching
+# the file's own natural reading order (actors first, then the rooms
+# they show up in).
 import("Diner.zak")
 import("AStreet.zak")
 import("MainStreet.zak")
@@ -154,11 +175,20 @@ const master_verb_list = [
 
 # Required (see this file's own header) -- `Engine.Boot.attachBehaviors`
 # calls this once every `import(...)` above has finished, matching real
-# `Boot.dinky`'s own `function main() { defineAllRooms(); ... }`. Nothing
-# needs to happen here yet for this project -- every real definition
-# above already runs automatically as its own file gets imported -- so
-# this is deliberately just a real, present, empty entry point, not a
-# placeholder standing in for something unwritten.
+# `Boot.dinky`'s own `function main() { defineAllRooms(); defineAllActors();
+# ... }`. This is now where every real actor/scene definition above
+# actually happens (each `import(...)` above only *defined* the functions
+# below, matching real `DefineActors.dinky`'s own "DEFINE_ACTOR calls live
+# inside defineAllActors(), not at the top of the file" shape) -- order
+# here is what matters now, not file-import order: `defineHero`/
+# `defineCoroner` first (so `Coroner` already exists as a global by the
+# time `defineDiner`'s own `Actor.actor_at(Coroner, Diner, ...)` call
+# needs it), rooms after.
 let main = function():
+    defineHero()
+    defineCoroner()
+    defineDiner()
+    defineAStreet()
+    defineMainStreet()
     return nil
 end

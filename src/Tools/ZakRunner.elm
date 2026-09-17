@@ -156,12 +156,26 @@ update msg model =
                     Interpreter.initialWorld Dict.empty
             in
             case Interpreter.runIncremental env state model.source of
-                Ok ( value, state1 ) ->
-                    let
-                        ( state2, cmd ) =
-                            drainAndLog state1
-                    in
-                    ( { model | lastRunSource = model.source, result = Just (Ok ( value, state2 )) }, cmd )
+                Ok ( _, state1 ) ->
+                    -- A required main() -- same convention (and same
+                    -- willingness to let a missing one surface as an
+                    -- ordinary UndefinedName "main" failure, not a
+                    -- bespoke case of its own) as Engine.Boot.callMain
+                    -- already uses for the real game: run "main()" as
+                    -- one more program against the same accumulated
+                    -- state, so a script with no main defined fails
+                    -- exactly the way calling any other undefined name
+                    -- would.
+                    case Interpreter.runIncremental env state1 "main()" of
+                        Ok ( value, state2 ) ->
+                            let
+                                ( state3, cmd ) =
+                                    drainAndLog state2
+                            in
+                            ( { model | lastRunSource = model.source, result = Just (Ok ( value, state3 )) }, cmd )
+
+                        (Err _) as result ->
+                            ( { model | lastRunSource = model.source, result = Just result }, Cmd.none )
 
                 (Err _) as result ->
                     -- A syntax/runtime error means nothing ran far enough
@@ -560,13 +574,25 @@ formatError source error =
 
 
 {-| A `RuntimeError` reaching here is always `AtPosition`-tagged in
-practice: `ClickedRun` runs `model.source` through `runIncremental`
-only, and every statement `execStatements` executes gets tagged on its
-way out (see that function's own doc in `Zak.Interpreter`) — `runExpr`,
-the one entry point that deliberately never tags a position, is never
-called from this tool at all. The untagged branch below still exists
-because `RuntimeError` itself carries no such guarantee structurally —
-only degrading to a positionless message instead of refusing to compile
+practice: `ClickedRun` runs `model.source` through `runIncremental`, then
+`"main()"` through a second `runIncremental` call against the same
+accumulated state (the same required-`main` convention
+`Engine.Boot.callMain` already uses for the real game — a script with no
+`main` fails as an ordinary `UndefinedName "main"`, not a bespoke case of
+its own), and every statement `execStatements` executes gets tagged on
+its way out either way (see that function's own doc in
+`Zak.Interpreter`) — `runExpr`, the one entry point that deliberately
+never tags a position, is never called from this tool at all. A missing-
+`main` error's own position is `{ row = 1, col = 1 }` relative to the
+synthesized `"main()"` string, not `model.source` — `errorBlock` below
+still renders it against `source` regardless, so the line it points at is
+coincidental, not meaningful; harmless in practice since
+`UndefinedName "main"`'s own message is self-explanatory either way, and
+not special-cased for the same "let it be an ordinary error" reason
+`Engine.Boot.callMain` doesn't special-case it. The untagged branch below
+still exists because `RuntimeError` itself carries no such guarantee
+structurally — only degrading to a positionless message instead of
+refusing to compile
 or crashing outright, if that guarantee were ever weakened later.
 -}
 formatRuntimeError : String -> RuntimeError -> String

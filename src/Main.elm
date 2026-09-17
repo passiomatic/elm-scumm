@@ -721,8 +721,39 @@ tryStartPlaying loading =
 
                 newModel =
                     case Boot.attachBehaviors sourceTexts modelWithActors.zakEnv modelWithActors.zakState modelWithActors.actors modelWithActors.rooms of
-                        Ok ( newActors, newRooms, newZakState ) ->
-                            { modelWithActors | actors = newActors, rooms = newRooms, zakState = newZakState }
+                        Ok { changes, actors, rooms, state } ->
+                            -- `dt = 0` is fine here -- nothing boot-time
+                            -- produces depends on elapsed time (no `Wait`,
+                            -- no animation timing), and `modelWithActors.
+                            -- runLock` is fresh (`0`), so `applyChangesHelp`'s
+                            -- own top guard never blocks this call. Every
+                            -- `WorldChange` boot's own Zak code queued (e.g.
+                            -- `CreateActor`, `ActorSetHotspot`) now goes
+                            -- through the exact same application path a
+                            -- live, in-game effect does -- see
+                            -- `Engine.Boot.attachBehaviors`'s own doc for why
+                            -- this replaced a separate boot-only
+                            -- reimplementation of this same logic.
+                            --
+                            -- `pendingChanges` is explicitly restored
+                            -- afterward, not left as whatever
+                            -- `applyChangesHelp` leaves it -- a real bug,
+                            -- caught by a live boot check, not a test: its
+                            -- own base case unconditionally sets
+                            -- `pendingChanges = []` once `changes` (here,
+                            -- `changes` = the boot-drained list, NOT
+                            -- `model.pendingChanges`) is exhausted -- exactly
+                            -- right for its one other caller (`applyChanges`,
+                            -- which always feeds it `model.pendingChanges`
+                            -- itself), but here it was silently wiping out
+                            -- `modelWithActors.pendingChanges`
+                            -- (`World.startupScript`'s own `ChangeRoom`,
+                            -- already queued before boot ever ran, meant to
+                            -- fire on the first real tick) before it ever got
+                            -- a chance to place Delores at all.
+                            { modelWithActors | actors = actors, rooms = rooms, zakState = state }
+                                |> applyChangesHelp 0 changes
+                                |> (\m -> { m | pendingChanges = modelWithActors.pendingChanges })
 
                         Err error ->
                             -- As if Engine.Boot's sources had defined nothing -- every
@@ -1291,16 +1322,20 @@ applyChangesHelp dt changes model =
                         -- blocking argument at the Zak level at all.
                         applyChangesHelp dt rest { model | actors = newActors }
 
-                    CreateActor _ _ ->
-                        -- Only ever fires at boot, drained/applied directly by
-                        -- Engine.Boot.attachBehaviors before Playing even
-                        -- starts (see its own applyBootChange) -- if this
-                        -- effect somehow reaches a live PlayingModel instead
-                        -- (a script calling Actor.define_actor(...) mid-game,
-                        -- not currently a supported thing to do), there's no
-                        -- live equivalent yet, so it's a no-op here rather
-                        -- than a crash.
-                        applyChangesHelp dt rest model
+                    CreateActor id value ->
+                        -- Boot's own `main()` is the one real caller today
+                        -- (via Engine.Boot.attachBehaviors, which now routes
+                        -- every WorldChange it drains through this same
+                        -- function instead of its own separate copy -- see
+                        -- that module's own doc), but nothing here is
+                        -- boot-specific: a live script calling
+                        -- Actor.define_actor(...) mid-game gets a genuine new
+                        -- actor too.
+                        let
+                            newActors =
+                                Dict.insert id (Actor.make id id |> Actor.setZakBehavior value) model.actors
+                        in
+                        applyChangesHelp dt rest { model | actors = newActors }
 
                     ActorPlaceAt actorId roomId pos ->
                         let

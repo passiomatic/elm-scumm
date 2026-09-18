@@ -235,6 +235,7 @@ type Msg
     | ToggledLayerVisibility Int Bool
     | PickedObjectName String
     | ChangedObjectFilter String
+    | ChangedZOrder String
     | ChangedUseDirection String
     | ChangedUsePositionX String
     | ChangedUsePositionY String
@@ -418,6 +419,19 @@ update msg model =
 
         ChangedObjectFilter filter ->
             ( { model | objectFilter = filter }, Cmd.none )
+
+        ChangedZOrder raw ->
+            case raw of
+                "" ->
+                    ( updateSelectedObject model (\object -> { object | zOrder = Nothing }), Cmd.none )
+
+                _ ->
+                    case String.toInt raw of
+                        Just zOrder ->
+                            ( updateSelectedObject model (\object -> { object | zOrder = Just zOrder }), Cmd.none )
+
+                        Nothing ->
+                            ( model, Cmd.none )
 
         ChangedUseDirection raw ->
             ( updateSelectedObject model
@@ -1029,7 +1043,7 @@ objectInspectorRows object =
     [ ( "Id", text object.name )
     , ( "Kind", text (objectKindLabel object.kind) )
     , ( "Position", viewPositionFields object.position )
-    , ( "zOrder", text (maybeFieldText String.fromInt object.zOrder) )
+    , ( "zOrder", viewZOrderField object.zOrder )
     , ( "Hotspot", text (maybeFieldText rectText object.hotspot) )
     , ( "Use Position", viewUsePositionFields object.usePosition )
     , ( "Use Direction", viewUseDirectionField object.useDirection )
@@ -1157,6 +1171,25 @@ viewPositionFields position =
         [ viewNumberField position.x ChangedPositionX
         , viewNumberField position.y ChangedPositionY
         ]
+
+
+{-| `zOrder` is optional in the scene data model, so it behaves like the
+other `Maybe` properties here: the field is editable when present, and an
+empty value clears it back to `Nothing`.
+-}
+viewZOrderField : Maybe Int -> Html Msg
+viewZOrderField zOrder =
+    Html.input
+        [ type_ "number"
+        , value (Maybe.withDefault "" (Maybe.map String.fromInt zOrder))
+        , onInput ChangedZOrder
+        , style "width" "6ch"
+        , style "font-size" "var(--text-sm)"
+        , style "padding" "0.25rem"
+        , style "border" "1px solid #ccc"
+        , style "border-radius" "0.25rem"
+        ]
+        []
 
 
 {-| Only rendered as editable fields when the object already has a

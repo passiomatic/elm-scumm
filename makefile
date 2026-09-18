@@ -8,7 +8,6 @@ copy:
 	cp -r Animation build/
 	cp -r SpriteSheets build/
 	cp Misc/* build/
-	cp index.html build/
 
 build: clean copy
 	elm make src/Main.elm --output build/app.js

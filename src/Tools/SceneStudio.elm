@@ -223,6 +223,7 @@ type alias Model =
     , hiddenLayerZOrders : Set Int
     , objectFilter : String
     , isDraggingOver : Bool
+    , selectedSceneFile : Maybe File
     }
 
 
@@ -241,6 +242,8 @@ type Msg
     | ChangedUsePositionY String
     | ChangedPositionX String
     | ChangedPositionY String
+    | SelectedSceneFile File
+    | UploadSelectedSceneFile
     | DroppedSceneFile File
     | GotDroppedSceneFileContent String String
     | DragEnteredDropZone
@@ -282,6 +285,7 @@ init lastSceneFileName =
             , hiddenLayerZOrders = Set.empty
             , objectFilter = ""
             , isDraggingOver = False
+            , selectedSceneFile = Nothing
             }
     in
     case lastSceneFileName of
@@ -314,8 +318,21 @@ fetchSpriteSheetCmd scene =
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
+        SelectedSceneFile file ->
+            ( { model | selectedSceneFile = Just file }, Cmd.none )
+
+        UploadSelectedSceneFile ->
+            case model.selectedSceneFile of
+                Just file ->
+                    ( { model | selectedSceneFile = Nothing, isDraggingOver = False }
+                    , Task.perform (GotDroppedSceneFileContent (File.name file)) (File.toString file)
+                    )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
         DroppedSceneFile file ->
-            ( { model | isDraggingOver = False }
+            ( { model | isDraggingOver = False, selectedSceneFile = Just file }
             , Task.perform (GotDroppedSceneFileContent (File.name file)) (File.toString file)
             )
 
@@ -736,7 +753,31 @@ viewEmptyState isDraggingOver messageView =
                 "#1e1e1e"
             )
         ]
-        [ messageView ]
+        [ div
+            [ style "display" "flex"
+            , style "flex-direction" "column"
+            , style "align-items" "center"
+            , style "gap" "1rem"
+            ]
+            [ messageView
+            , Html.input
+                [ type_ "file"
+                , Html.Attributes.accept ".json,application/json"
+                , on "change" (Decode.at [ "target", "files" ] (Decode.index 0 File.decoder) |> Decode.map SelectedSceneFile)
+                , style "display" "block"
+                ]
+                []
+            , Html.button
+                [ Html.Events.onClick UploadSelectedSceneFile
+                , style "padding" "0.5rem 1rem"
+                , style "border" "1px solid #ccc"
+                , style "border-radius" "0.25rem"
+                , style "background" "#eee"
+                , style "cursor" "pointer"
+                ]
+                [ text "Upload" ]
+            ]
+        ]
 
 
 viewToolbar : Model -> Scene -> Html Msg

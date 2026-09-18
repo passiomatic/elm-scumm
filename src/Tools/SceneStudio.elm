@@ -128,7 +128,7 @@ renders nothing extra here, correctly.
 
 -}
 
-import AltMath.Vector2 exposing (Vec2)
+import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Browser
 import Browser.Dom as Dom
 import Codec
@@ -235,6 +235,7 @@ type Msg
     | GotSceneElement Float Float (Result Dom.Error Dom.Element)
     | ToggledLayerVisibility Int Bool
     | PickedObjectName String
+    | AddObject
     | ChangedObjectFilter String
     | ChangedZOrder String
     | ChangedUseDirection String
@@ -433,6 +434,23 @@ update msg model =
 
         PickedObjectName name ->
             ( { model | selectedObjectName = Just name }, Cmd.none )
+
+        AddObject ->
+            case model.scene of
+                Loaded scene ->
+                    let
+                        newObject =
+                            freshSceneObject scene
+                    in
+                    ( { model
+                        | scene = Loaded { scene | objects = newObject :: scene.objects }
+                        , selectedObjectName = Just newObject.name
+                      }
+                    , Cmd.none
+                    )
+
+                _ ->
+                    ( model, Cmd.none )
 
         ChangedObjectFilter filter ->
             ( { model | objectFilter = filter }, Cmd.none )
@@ -961,35 +979,44 @@ viewObjectsSection filterText selectedObjectName scene =
             , style "top" "0"
             , style "background" "#eee"
             , style "z-index" "1"
+            , style "display" "flex"
+            , style "align-items" "center"
+            , style "justify-content" "space-between"
+            , style "gap" "0.5rem"
             ]
             [ Html.h2
                 [ style "font-size" "var(--text-sm)"
-                , style "margin" "0 0 .75rem 0"
+                , style "margin" "0"
                 , style "text-transform" "uppercase"
                 , style "color" "#666"
                 ]
                 [ text "Objects" ]
-            , Html.input
-                [ Html.Attributes.type_ "text"
-                , Html.Attributes.placeholder "Filter…"
-                , Html.Attributes.value filterText
-                , onInput ChangedObjectFilter
-                , type_ "search"
-                , style "width" "100%"
-                , style "box-sizing" "border-box"
-
-                -- , style "font-size" "var(--text-base)"
-                , style "padding" "0.375rem 0.5rem"
+            , Html.button
+                [ Html.Events.onClick AddObject
+                , style "padding" "0.25rem 0.625rem"
                 , style "border" "1px solid #ccc"
                 , style "border-radius" "0.25rem"
-                , style "margin-bottom" "0.5rem"
+                , style "background" "#fff"
+                , style "cursor" "pointer"
                 ]
-                []
+                [ text "Add" ]
             ]
+        , Html.input
+            [ Html.Attributes.type_ "text"
+            , Html.Attributes.placeholder "Filter…"
+            , Html.Attributes.value filterText
+            , onInput ChangedObjectFilter
+            , type_ "search"
+            , style "width" "100%"
+            , style "box-sizing" "border-box"
+            , style "padding" "0.375rem 0.5rem"
+            , style "border" "1px solid #ccc"
+            , style "border-radius" "0.25rem"
+            , style "margin" "0.75rem 0 0.5rem 0"
+            ]
+            []
         , div
-            [ -- [ style "max-height" "12rem"
-              -- , style "overflow-y" "auto"
-              style "border" "1px solid #eee"
+            [ style "border" "1px solid #eee"
             , style "border-radius" "0.25rem"
             ]
             (scene.objects
@@ -1107,6 +1134,51 @@ selectedObject model =
 
         _ ->
             Nothing
+
+
+freshSceneObject : Scene -> ObjectEntry
+freshSceneObject scene =
+    let
+        defaultName : String
+        defaultName =
+            if List.any (\object -> object.name == "NewObject") scene.objects then
+                nextAvailableObjectName 2 scene
+
+            else
+                "NewObject"
+
+        defaultZOrder : Maybe Int
+        defaultZOrder =
+            scene.objects
+                |> List.filterMap .zOrder
+                |> List.maximum
+                |> Maybe.map ((+) 1)
+                |> Maybe.withDefault 1
+                |> Just
+    in
+    { name = defaultName
+    , kind = Default
+    , position = Vector2.vec2 (scene.size.x / 2) (scene.size.y / 2)
+    , usePosition = Nothing
+    , hotspot = Just (Rect -20 -20 40 40)
+    , useDirection = Just Back
+    , zOrder = defaultZOrder
+    , animations = []
+    }
+
+
+nextAvailableObjectName : Int -> Scene -> String
+nextAvailableObjectName index scene =
+    let
+        candidate : String
+        candidate =
+            "NewObject" ++ String.fromInt index
+    in
+    if List.any (\object -> object.name == candidate) scene.objects then
+        nextAvailableObjectName (index + 1) scene
+
+    else
+        candidate
 
 
 objectInspectorRows : ObjectEntry -> List ( String, Html Msg )

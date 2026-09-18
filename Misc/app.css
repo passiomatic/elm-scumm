@@ -127,8 +127,8 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
     font-family: "Invasion";
     src:
         local("Invasion"),
-        url("./art/invasion2000.woff2") format("woff2"),
-        url("./art/invasion2000.woff") format("woff");
+        url("./invasion2000.woff2") format("woff2"),
+        url("./invasion2000.woff") format("woff");
 }
   
 html,

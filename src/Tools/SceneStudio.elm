@@ -1024,6 +1024,44 @@ selectedObject model =
             Nothing
 
 
+objectInspectorRows : ObjectEntry -> List ( String, Html Msg )
+objectInspectorRows object =
+    [ ( "Id", text object.name )
+    , ( "Kind", text (objectKindLabel object.kind) )
+    , ( "Position", viewPositionFields object.position )
+    , ( "zOrder", text (maybeFieldText String.fromInt object.zOrder) )
+    , ( "Hotspot", text (maybeFieldText rectText object.hotspot) )
+    , ( "Use Position", viewUsePositionFields object.usePosition )
+    , ( "Use Direction", viewUseDirectionField object.useDirection )
+    ]
+        |> List.filter (showInspectorRow object.kind)
+
+
+showInspectorRow : ObjectKind -> ( String, Html Msg ) -> Bool
+showInspectorRow kind ( label, _ ) =
+    case ( kind, label ) of
+        ( Spot, "zOrder" ) ->
+            False
+
+        ( Spot, "Hotspot" ) ->
+            False
+
+        ( Spot, "Use Position" ) ->
+            False
+
+        ( Prop, "Hotspot" ) ->
+            False
+
+        ( Prop, "Use Position" ) ->
+            False
+
+        ( Prop, "Use Direction" ) ->
+            False
+
+        _ ->
+            True
+
+
 viewObjectFields : ObjectEntry -> Html Msg
 viewObjectFields object =
     div [ style "padding" "0.75rem" ]
@@ -1035,16 +1073,7 @@ viewObjectFields object =
             ]
             [ text "Properties" ]
         , Html.table [ style "width" "100%", style "border-collapse" "collapse" ]
-            ([ ( "Id", text object.name )
-             , ( "Kind", text (objectKindLabel object.kind) )
-             , ( "Position", viewPositionFields object.position )
-             , ( "zOrder", text (maybeFieldText String.fromInt object.zOrder) )
-             , ( "Hotspot", text (maybeFieldText rectText object.hotspot) )
-             , ( "Use Position", viewUsePositionFields object.usePosition )
-             , ( "Use Direction", viewUseDirectionField object.useDirection )
-             ]
-                |> List.indexedMap viewFieldRow
-            )
+            (objectInspectorRows object |> List.indexedMap viewFieldRow)
         ]
 
 

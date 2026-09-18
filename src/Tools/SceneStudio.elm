@@ -1039,12 +1039,25 @@ viewObjectRow selectedObjectName object =
         isSelected : Bool
         isSelected =
             selectedObjectName == Just object.name
+
+        badgeView : Html Msg
+        badgeView =
+            case object.kind of
+                Default ->
+                    text ""
+
+                Prop ->
+                    viewKindBadge "Prop" "#f3e8ff" "#7c3aed"
+
+                Trigger ->
+                    viewKindBadge "Trigger" "#e0f2fe" "#0369a1"
+
+                Spot ->
+                    viewKindBadge "Spot" "#dcfce7" "#15803d"
     in
     div
         [ Html.Events.onClick (PickedObjectName object.name)
         , style "padding" "0.25rem 0.5rem"
-
-        -- , style "font-size" "var(--text-sm)"
         , style "cursor" "pointer"
         , style "background"
             (if isSelected then
@@ -1053,8 +1066,33 @@ viewObjectRow selectedObjectName object =
              else
                 "white"
             )
+        , style "display" "flex"
+        , style "align-items" "center"
+        , style "justify-content" "space-between"
+        , style "gap" "0.5rem"
         ]
-        [ text object.name ]
+        [ Html.span [ style "overflow" "hidden", style "text-overflow" "ellipsis", style "white-space" "nowrap" ] [ text object.name ]
+        , badgeView
+        ]
+
+
+viewKindBadge : String -> String -> String -> Html Msg
+viewKindBadge label backgroundColor textColor =
+    Html.span
+        [ style "display" "inline-flex"
+        , style "align-items" "center"
+        , style "justify-content" "center"
+        , style "padding" "0.125rem 0.375rem"
+        , style "border-radius" "999px"
+        , style "font-size" "0.75rem"
+        , style "line-height" "1"
+        , style "font-weight" "600"
+        , style "letter-spacing" "0.02em"
+        , style "text-transform" "uppercase"
+        , style "background" backgroundColor
+        , style "color" textColor
+        ]
+        [ text label ]
 
 
 {-| Every layer in the scene (background included, see `allSceneLayers`),

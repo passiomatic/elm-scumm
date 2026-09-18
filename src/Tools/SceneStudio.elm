@@ -133,10 +133,10 @@ import Browser
 import Browser.Dom as Dom
 import Codec
 import Engine.Direction as Direction exposing (Direction(..))
+import Engine.Geometry as Geometry exposing (Rect)
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import File exposing (File)
-import Engine.Geometry as Geometry exposing (Rect)
 import Html exposing (Html, div, option, select, text)
 import Html.Attributes exposing (checked, id, selected, style, type_, value)
 import Html.Events exposing (on, onCheck, onInput, preventDefaultOn)
@@ -655,42 +655,49 @@ markup as before this module accepted drops at all.
 viewLoadedLayout : Model -> Scene -> SpriteSheet -> List (Html Msg)
 viewLoadedLayout model scene sheet =
     [ div
-        [ style "flex" "1"
+        [ style "display" "flex"
+        , style "flex" "1"
         , style "min-width" "0"
-        , style "display" "flex"
-        , style "flex-direction" "column"
         ]
-        [ viewToolbar model scene
+        [ viewObjectsListPanel model scene
         , div
-            [ -- The room is almost always wider (and can be taller) than
-              -- the browser window at `zoom`, so this is a real scrollable
-              -- viewport onto it, not just a layout box -- `id` lets
-              -- `centerCameraCmd` read/set its scroll position once
-              -- loading (or a zoom change) finishes, landing on the
-              -- room's middle instead of its left edge (see that
-              -- function's own doc). `centerCameraCmd` only has scroll
-              -- room to work with when the (scaled) room is actually
-              -- bigger than this viewport, though -- at a small enough
-              -- `zoom` the whole room fits, and without help it would
-              -- just sit pinned at this container's own top-left flow
-              -- position instead of the middle of the leftover space.
-              -- `display: flex` + centered `align-items`/
-              -- `justify-content` covers that case directly, and doesn't
-              -- fight `centerCameraCmd`'s own scroll-position centering
-              -- for the overflowing case -- confirmed live, scrolling
-              -- still reaches every edge of an oversized, flex-centered
-              -- room.
-              id sceneViewportId
-            , style "flex" "1"
+            [ style "flex" "1"
+            , style "min-width" "0"
             , style "display" "flex"
-            , style "align-items" "center"
-            , style "justify-content" "center"
-            , style "overflow" "auto"
-            , style "background" "#1e1e1e"
+            , style "flex-direction" "column"
             ]
-            [ viewScene model.zoom model.selectedObjectName model.hiddenLayerZOrders scene sheet ]
+            [ viewToolbar model scene
+            , div
+                [ -- The room is almost always wider (and can be taller) than
+                  -- the browser window at `zoom`, so this is a real scrollable
+                  -- viewport onto it, not just a layout box -- `id` lets
+                  -- `centerCameraCmd` read/set its scroll position once
+                  -- loading (or a zoom change) finishes, landing on the
+                  -- room's middle instead of its left edge (see that
+                  -- function's own doc). `centerCameraCmd` only has scroll
+                  -- room to work with when the (scaled) room is actually
+                  -- bigger than this viewport, though -- at a small enough
+                  -- `zoom` the whole room fits, and without help it would
+                  -- just sit pinned at this container's own top-left flow
+                  -- position instead of the middle of the leftover space.
+                  -- `display: flex` + centered `align-items`/
+                  -- `justify-content` covers that case directly, and doesn't
+                  -- fight `centerCameraCmd`'s own scroll-position centering
+                  -- for the overflowing case -- confirmed live, scrolling
+                  -- still reaches every edge of an oversized, flex-centered
+                  -- room.
+                  id sceneViewportId
+                , style "flex" "1"
+                , style "display" "flex"
+                , style "align-items" "center"
+                , style "justify-content" "center"
+                , style "overflow" "auto"
+                , style "background" "#1e1e1e"
+                ]
+                [ viewScene model.zoom model.selectedObjectName model.hiddenLayerZOrders scene sheet ]
+            ]
+        , viewInspector model
         ]
-    , viewInspector model
     ]
 
 
@@ -741,6 +748,7 @@ viewToolbar model scene =
         , style "padding" "0.625rem 1rem"
         , style "border-bottom" "1px solid #ccc"
         , style "background" "#eee"
+
         -- , style "font-size" "var(--text-sm)"
         ]
         [ text ("Scene: " ++ scene.name)
@@ -840,27 +848,36 @@ all live-runtime-actor or Zak-script-layer concepts `ObjectEntry`
 simply doesn't carry, so they're not ported here at all, rather than
 shown blank.
 -}
-viewInspector : Model -> Html Msg
-viewInspector model =
+viewObjectsListPanel : Model -> Scene -> Html Msg
+viewObjectsListPanel model scene =
     div
         [ style "flex" "0 0 20rem"
-        , style "border-left" "1px solid #ccc"
+        , style "border-right" "1px solid #ccc"
         , style "background" "#eee"
         , style "overflow-y" "auto"
         ]
-        [ case model.scene of
-            Loaded scene ->
-                viewObjectsSection model.objectFilter model.selectedObjectName scene
+        [ viewObjectsSection model.objectFilter model.selectedObjectName scene ]
 
-            _ ->
-                text ""
-        , case selectedObject model of
+
+viewInspector : Model -> Html Msg
+viewInspector model =
+    div
+        [ style "display" "flex"
+        , style "flex-direction" "column"
+        , style "flex" "0 0 20rem"
+        , style "border-left" "1px solid #ccc"
+        , style "background" "#eee"
+
+        -- , style "overflow-y" "auto"
+        ]
+        [ case selectedObject model of
             Just object ->
                 viewObjectFields object
 
             Nothing ->
                 div
                     [ style "padding" "0.75rem"
+
                     -- , style "font-size" "var(--text-base)"
                     , style "color" "#666"
                     , style "font-style" "italic"
@@ -898,32 +915,40 @@ viewObjectsSection filterText selectedObjectName scene =
             String.contains (String.toLower filterText) (String.toLower object.name)
     in
     div [ style "padding" "0.75rem" ]
-        [ Html.h2
-            [ style "font-size" "var(--text-base)"
-            , style "margin" "0 0 1rem 0"
-            , style "text-transform" "uppercase"
-            , style "color" "#666"
+        [ div
+            [ style "position" "sticky"
+            , style "top" "0"
+            , style "background" "#eee"
+            , style "z-index" "1"
             ]
-            [ text "Objects" ]
-        , Html.input
-            [ Html.Attributes.type_ "text"
-            , Html.Attributes.placeholder "Filter…"
-            , Html.Attributes.value filterText
-            , onInput ChangedObjectFilter
-            , type_ "search"
-            , style "width" "100%"
-            , style "box-sizing" "border-box"
-            -- , style "font-size" "var(--text-base)"
-            , style "padding" "0.375rem 0.5rem"
-            , style "border" "1px solid #ccc"
-            , style "border-radius" "0.25rem"
-            , style "margin-bottom" "0.5rem"
+            [ Html.h2
+                [ style "font-size" "var(--text-sm)"
+                , style "margin" "0 0 .75rem 0"
+                , style "text-transform" "uppercase"
+                , style "color" "#666"
+                ]
+                [ text "Objects" ]
+            , Html.input
+                [ Html.Attributes.type_ "text"
+                , Html.Attributes.placeholder "Filter…"
+                , Html.Attributes.value filterText
+                , onInput ChangedObjectFilter
+                , type_ "search"
+                , style "width" "100%"
+                , style "box-sizing" "border-box"
+
+                -- , style "font-size" "var(--text-base)"
+                , style "padding" "0.375rem 0.5rem"
+                , style "border" "1px solid #ccc"
+                , style "border-radius" "0.25rem"
+                , style "margin-bottom" "0.5rem"
+                ]
+                []
             ]
-            []
         , div
-            [ style "max-height" "12rem"
-            , style "overflow-y" "auto"
-            , style "border" "1px solid #eee"
+            [ -- [ style "max-height" "12rem"
+              -- , style "overflow-y" "auto"
+              style "border" "1px solid #eee"
             , style "border-radius" "0.25rem"
             ]
             (scene.objects
@@ -943,6 +968,7 @@ viewObjectRow selectedObjectName object =
     div
         [ Html.Events.onClick (PickedObjectName object.name)
         , style "padding" "0.25rem 0.5rem"
+
         -- , style "font-size" "var(--text-sm)"
         , style "cursor" "pointer"
         , style "background"
@@ -964,10 +990,13 @@ of their own -- see this module's own doc).
 -}
 viewLayersSection : Set Int -> Scene -> Html Msg
 viewLayersSection hiddenLayerZOrders scene =
-    div [ style "padding" "0.75rem" ]
+    div
+        [ style "padding" "0.75rem"
+        , style "margin-top" "auto"
+        ]
         [ Html.h2
-            [ style "font-size" "var(--text-base)"
-            , style "margin" "0 0 1rem 0"
+            [ style "font-size" "var(--text-sm)"
+            , style "margin" "0 0 .75rem 0"
             , style "text-transform" "uppercase"
             , style "color" "#666"
             ]
@@ -983,6 +1012,7 @@ viewLayerRow hiddenLayerZOrders index layer =
         , style "align-items" "center"
         , style "gap" "0.5rem"
         , style "padding" "0.5rem"
+
         -- , style "font-size" "var(--text-sm)"
         , style "cursor" "pointer"
         , style "background" (zebraBackground index)
@@ -1080,8 +1110,8 @@ viewObjectFields : ObjectEntry -> Html Msg
 viewObjectFields object =
     div [ style "padding" "0.75rem" ]
         [ Html.h2
-            [ style "font-size" "var(--text-base)"
-            , style "margin" "0 0 1rem 0"
+            [ style "font-size" "var(--text-sm)"
+            , style "margin" "0 0 .75rem 0"
             , style "text-transform" "uppercase"
             , style "color" "#666"
             ]
@@ -1106,6 +1136,7 @@ viewFieldRow index ( label, content ) =
         [ Html.th
             [ style "text-align" "left"
             , style "padding" "0.5rem"
+
             -- , style "font-size" "var(--text-sm)"
             , style "font-weight" "normal"
             , style "color" "#666"
@@ -1115,6 +1146,7 @@ viewFieldRow index ( label, content ) =
             [ text label ]
         , Html.td
             [ style "padding" "0.5rem"
+
             -- , style "font-size" "var(--text-sm)"
             , style "text-align" "right"
             , style "word-break" "break-word"
@@ -1626,6 +1658,7 @@ ever `-1`/`-2` in practice) -- confirmed live: `near_foreground`'s own
 pillar sprite in `Diner` correctly hides the `radio` object standing
 behind it, which a plain `-zOrder` (giving just `1`/`2`) was too small
 to ever achieve against any real object's `44`+.
+
 -}
 zIndexFor : Int -> String
 zIndexFor zOrder =
@@ -1644,7 +1677,7 @@ zIndexFor zOrder =
 {-| **Objects negate their own `zOrder` too, offset to land strictly
 between the background-side and foreground-side layers** -- confirmed
 against real, visible evidence in `Diner`: its four `hotDog*` objects
-(`zOrder` `61`-`64`) sit on the grill *inside* the `kitchen` order
+(`zOrder` `61`-`64`) sit on the grill _inside_ the `kitchen` order
 window (`kitchen`'s own `zOrder = 74`) -- real gameplay footage shows
 them clearly cooking and visible through that window, not hidden behind
 its backdrop, which only holds if the smaller-`zOrder` `hotDog*` render
@@ -1665,6 +1698,7 @@ below `near_foreground`/`mid_foreground`'s own huge offset (`10000`+)
 fixes both problems at once: `1000 - zOrder` keeps every object above
 `background`/`hills`/`sky`, below both foreground layers, and correctly
 ordered against each other.
+
 -}
 objectZIndexFor : Int -> String
 objectZIndexFor zOrder =

@@ -1,6 +1,6 @@
 port module Tools.SceneStudio exposing (main)
 
-{-| A small standalone viewer for a `Scene` and its declared `objects` —
+{-| A standalone editor for a `Scene` and its declared `objects` —
 separate from the actual game (`Main.elm`), the same way `AnimationStudio`
 is. Renders the scene's `background`, its parallax `layers`, and its
 `objects` -- no walkboxes yet. Starts with nothing loaded and accepts
@@ -149,6 +149,9 @@ import Svg
 import Svg.Attributes as SvgAttr
 import Task
 
+defultHotspot : Rect
+defultHotspot =
+    Rect -20 -20 40 40
 
 {-| No real camera yet — see this module's own doc for why this is a
 fixed `0` rather than missing entirely.
@@ -993,13 +996,17 @@ viewObjectsSection filterText selectedObjectName scene =
                 [ text "Objects" ]
             , Html.button
                 [ Html.Events.onClick AddObject
-                , style "padding" "0.25rem 0.625rem"
+                , style "padding" "0.25rem 0.5rem"
                 , style "border" "1px solid #ccc"
                 , style "border-radius" "0.25rem"
                 , style "background" "#fff"
                 , style "cursor" "pointer"
+                , style "display" "inline-flex"
+                , style "align-items" "center"
+                , style "justify-content" "center"
+                , Html.Attributes.title "Add a new object"
                 ]
-                [ text "Add" ]
+                [ Phosphor.plus Phosphor.Regular |> Phosphor.toHtml [] ]
             ]
         , Html.input
             [ Html.Attributes.type_ "text"
@@ -1136,6 +1143,7 @@ selectedObject model =
             Nothing
 
 
+
 freshSceneObject : Scene -> ObjectEntry
 freshSceneObject scene =
     let
@@ -1160,8 +1168,8 @@ freshSceneObject scene =
     , kind = Default
     , position = Vector2.vec2 (scene.size.x / 2) (scene.size.y / 2)
     , usePosition = Nothing
-    , hotspot = Just (Rect -20 -20 40 40)
-    , useDirection = Just Back
+    , hotspot = Just defultHotspot
+    , useDirection = Nothing
     , zOrder = defaultZOrder
     , animations = []
     }

@@ -3,7 +3,14 @@ all: dev
 clean: 
 	rm -rf build/
 
-build: clean
+copy:
+	mkdir -p build
+	cp -r Animation build/
+	cp -r SpriteSheets build/
+	cp Misc/* build/
+	cp index.html build/
+
+build: clean copy
 	elm make src/Main.elm --output build/app.js
 
 build-opt: clean copy
@@ -12,10 +19,6 @@ build-opt: clean copy
 build-opt2: clean copy
 	npx elm-optimize-level-2 src/Main.elm --output build/app.js
 	npx terser build/app.js --compress 'pure_funcs="F2,F3,F4,F5,F6,F7,F8,F9,A2,A3,A4,A5,A6,A7,A8,A9",pure_getters,keep_fargs=false,unsafe_comps,unsafe' | npx terser --mangle --output=build/app.min.js
-
-sprites: 
-	./texture-packer.py game/hero.json > ./src/Artwork/HeroFrames.elm
-	./texture-packer.py game/items.json > ./src/Artwork/ItemsFrames.elm
 
 dev: copy
 	npx elm-watch hot

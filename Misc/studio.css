@@ -138,14 +138,14 @@ body {
 
 body {
     font: normal 100%/1.5rem var(--base-font);
-    color: white;
-    background: #1a273b;
+    color: #333;
 }
 
 .loading {
     align-self: center;
     justify-self: center;
     /* color: var(--color-red-light); */
+    font-size: var(--text-large);
     padding: 2rem;
 }
 

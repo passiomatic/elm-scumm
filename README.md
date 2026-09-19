@@ -35,7 +35,7 @@ To rebuild the docs, first create a Pyhton virtual env and install all the requi
 
 Then run:
 
-    npm run guide
+    make guide
 
 The guide will be available in `./build/Guide/Index.html`.
 

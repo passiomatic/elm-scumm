@@ -8,17 +8,17 @@ import Browser.Events as E
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, SceneId, WorldChange(..), inventoryId)
-import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Actor as Actor
 import Engine.Animation as Animation exposing (Animation)
 import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
+import Engine.Direction as Direction exposing (Direction(..))
+import Engine.Geometry as Geometry exposing (Rect)
 import Engine.Load as Load
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Fx exposing (Fx)
-import Engine.Geometry as Geometry exposing (Rect)
 import Html as H exposing (Html)
 import Html.Attributes as A
 import Html.Events.Extra.Mouse as Mouse exposing (Button(..), Event, EventOptions)
@@ -27,7 +27,6 @@ import Hud
 import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 as Mat4 exposing (Mat4)
--- import Pathfinding
 import Random
 import Set exposing (Set)
 import Svg
@@ -91,7 +90,7 @@ sceneScalingFor maybeAssets =
 
 {-| The current room's own authored height (`Scene.size.y`) if
 loaded, `defaultCanvasHeight` otherwise -- the camera window always
-shows a room's *full* height (no vertical letterboxing/panning), so this
+shows a room's _full_ height (no vertical letterboxing/panning), so this
 is also literally the logical window height passed to `Viewport`.
 -}
 canvasHeightFor : Maybe SceneAssets -> Float
@@ -183,12 +182,12 @@ type alias SceneAssets =
 
 
 {-| Looks up a room's `SceneAssets`: `Loaded` only once the `Scene`
-itself is `Loaded` *and* the `SpriteSheet`/`Texture` its own `sheet`
+itself is `Loaded` _and_ the `SpriteSheet`/`Texture` its own `sheet`
 names have landed too, `Failed` if any of the three has, `Loading`
 otherwise (including a room nothing has requested yet, via `Dict.get`'s
 `Nothing` -> `NotAsked` default). Has to branch on `scenes` explicitly
 (rather than just chaining `Assets.map2` three times) because
-`spriteSheets`/`glTextures` are keyed by *sheet name*, which isn't even
+`spriteSheets`/`glTextures` are keyed by _sheet name_, which isn't even
 known until the `Scene` itself has decoded.
 -}
 sceneAssetsFor : SceneId -> PlayingModel -> LoadStatus SceneAssets
@@ -417,7 +416,7 @@ requestSceneAssets roomId model =
 
 
 {-| Recomputes the camera window (`Viewport.resize`) and HUD bar geometry
-(`Hud.init`) for the *current* room against a new `windowWidth` -- fired
+(`Hud.init`) for the _current_ room against a new `windowWidth` -- fired
 on every real window resize (`WindowResized`) and once more should
 `GotWindowWidth`'s `Task` somehow resolve after `Playing` has already
 started (a defensive case, not the expected path). Uses `Viewport.resize`
@@ -465,7 +464,7 @@ geometry at all), and every real `.zak` behavior source (`zakSources`,
 one per `Engine.Boot.sourceUrls`, in that same order) -- `tryStartPlaying`
 only actually starts the game once all of them are `Loaded`. Only
 `dinerScene`/`dinerSpriteSheet` concern `startingSceneId` specifically --
-every *other* room's `Scene`/`SpriteSheet` is fetched later, lazily, once
+every _other_ room's `Scene`/`SpriteSheet` is fetched later, lazily, once
 it's actually entered (`PlayingModel.scenes`/`.spriteSheets`,
 `requestSceneAssets`).
 
@@ -473,7 +472,7 @@ No save data is fetched at boot anymore -- `game/init.json` used to be
 (its every entry was already stale: actor ids from the removed `TestRoom`,
 `"$Hero"` predating the real `Delores` rename, `SaveGame.restore`'s own
 "unmatched id survives untouched" semantics meant it never actually
-overrode anything for a *live* actor either) -- `Actor.objectActors`
+overrode anything for a _live_ actor either) -- `Actor.objectActors`
 (scene geometry) plus whatever `Engine.Boot.attachBehaviors` creates by
 running Zak (real, scripted actors like Delores/Coroner -- see
 `Engine.Natives.defineActor`'s own doc) together build every actor
@@ -481,6 +480,7 @@ running Zak (real, scripted actors like Delores/Coroner -- see
 at all anymore. `SaveGame.elm` itself stays, unused for now, real
 scaffolding for a future actual save/load feature rather than removed
 outright.
+
 -}
 type alias LoadingModel =
     { message : String
@@ -501,7 +501,7 @@ startingSceneId =
 
 
 {-| A room's real geometry -- fetched over HTTP, unlike `Engine.Boot`'s
-own compiled-in Zak *behavior* sources (a separate, later "Web loading
+own compiled-in Zak _behavior_ sources (a separate, later "Web loading
 strategy" piece per `design/Engine Implementation.md`): this is real,
 sizeable data naturally suited to the async-fetch channel that already
 exists here. Every room's `Scene` lives at this same `src/Game/<id>.json`
@@ -515,7 +515,7 @@ sceneUrl sceneId =
 {-| A sprite sheet's frame data -- fetched the same way `Tools/
 SceneStudio.elm` already does (`"./SpriteSheets/" ++ scene.sheet ++
 ".json"`), needed to render a `Scene`'s geometry at all (frame name ->
-pixel rect). Takes the sheet *name* (`Scene.sheet`), not a room id --
+pixel rect). Takes the sheet _name_ (`Scene.sheet`), not a room id --
 they happen to match for every real room so far, but aren't the same
 concept.
 -}
@@ -1128,7 +1128,7 @@ no script left running by this point to raise an error against), and the
 result joins `pendingChanges` the same way a click-driven verb script's
 own changes already do.
 
-No script actually *calls* into this world yet — nothing calls
+No script actually _calls_ into this world yet — nothing calls
 `Interpreter.run`/`runIncremental` from this module, so `model.zakState`
 starts and stays threadless until dispatch (a separate, not-yet-built
 piece) exists — but ticking/draining unconditionally, every frame, from
@@ -1138,6 +1138,7 @@ dispatch lands, rather than a second integration step done later.
 Per-thread runtime errors from a bad resume are silently dropped, same
 as `ZakRunner`'s own choice and for the same reason — nothing here has
 a second, parallel error channel to surface them through yet.
+
 -}
 tickZak : Float -> PlayingModel -> PlayingModel
 tickZak dt model =
@@ -1433,7 +1434,8 @@ applyChangesHelp dt changes model =
                         applyChangesHelp dt rest model
 
                     SilenceAllActors ->
-                        applyChangesHelp dt rest
+                        applyChangesHelp dt
+                            rest
                             { model | actors = Dict.map (\_ -> Actor.silence) model.actors }
 
                     StartFx fx ->
@@ -1514,7 +1516,11 @@ resolveCostumeAssets model sceneAssets actor =
                                 Nothing
 
                             animations ->
-                                Just { animations = animations, spriteSheet = sceneAssets.spriteSheet, texture = sceneAssets.texture }
+                                Just
+                                    { animations = animations
+                                    , spriteSheet = sceneAssets.spriteSheet
+                                    , texture = sceneAssets.texture
+                                    }
                     )
 
 
@@ -1545,6 +1551,7 @@ arithmetic over 1-2 short strings, consistent with this codebase's
 existing "recompute per frame, don't cache" convention -- `Engine.Actor.
 toEntity`'s own internal branch is what actually decides whether it's
 used (only a real costumed actor's rig, never a static object).
+
 -}
 actorEntities : Mat4 -> Vec2 -> PlayingModel -> SceneAssets -> Actor -> List ( Int, WebGL.Entity )
 actorEntities projectionMatrix camera model sceneAssets actor =
@@ -1673,7 +1680,7 @@ origin, X right, Y down -- the same logical `width`x`height` camera
 window `Viewport`/the `Canvas` group already render into) to WebGL clip
 space. `bottom`/`top` are swapped from what "top-left origin, Y-down"
 would naively suggest (`0` then `height`) specifically to flip Y --
-WebGL's own clip space has Y pointing *up*, so without this swap
+WebGL's own clip space has Y pointing _up_, so without this swap
 everything would render upside down relative to the `Canvas`-drawn
 actors sharing the same camera-subtracted coordinates. Takes `width`/
 `height` as arguments (recomputed each `sceneView` call) rather than

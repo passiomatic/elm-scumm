@@ -508,8 +508,8 @@ exists here. Every room's `Scene` lives at this same `src/Game/<id>.json`
 path, matching `Diner.json`/`MainStreet.json`/`AStreet.json` today.
 -}
 sceneUrl : SceneId -> String
-sceneUrl roomId =
-    "./src/Game/" ++ roomId ++ ".json"
+sceneUrl sceneId =
+    "./Game/" ++ sceneId ++ ".json"
 
 
 {-| A sprite sheet's frame data -- fetched the same way `Tools/
@@ -1715,9 +1715,7 @@ webglLayer physicalWidth physicalHeight entities =
 
 
 {-| A sprite sheet's atlas image (`SpriteSheets/<image>`, per its own
-`meta.image`) -- a plain CSS `background-image` URL the browser fetches
-itself, no separate `Http.get` needed for the pixels themselves, only
-for the sheet's own frame-rect JSON (`spriteSheetUrl`).
+`meta.image`), only for the sheet's own frame-rect JSON (`spriteSheetUrl`).
 -}
 imageUrlFor : SpriteSheet -> String
 imageUrlFor spriteSheet =

@@ -103,11 +103,11 @@ sourceFiles =
 
 
 {-| The real fetch URL for one of `sourceFiles`' own short names --
-`Main.elm`'s only place that needs to know these live under `src/Game/`.
+`Main.elm`'s only place that needs to know these live under `./Game/`.
 -}
 sourceUrl : String -> String
 sourceUrl name =
-    "./src/Game/" ++ name
+    "./Game/" ++ name
 
 
 {-| Everything that can go wrong running the boot chain, beyond an

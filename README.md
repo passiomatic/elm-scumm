@@ -12,7 +12,7 @@ Do this by running:
 
 Then you can run `npm run dev` to start elm-watch. The `index.html` served by elm-watch has direct links to the game and the other web apps.
 
-## Build the dococumentation
+## Build the documentation
 
 The project uses [mkdocs][m] to convert the Markdown files into browsable HTML pages.
 

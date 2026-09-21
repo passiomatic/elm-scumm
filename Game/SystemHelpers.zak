@@ -96,6 +96,14 @@ end
 #  helpers, only ever called by other Zak code here, matching real
 #  `execSentence`/`_callVerb`'s own never-native-invoked role exactly.
 #
+#  Naming alone is easy to miss mid-file, so every `_on_*` function's own
+#  doc comment also leads with a grep-able `# ENGINE-CALLED --` line
+#  naming exactly which Elm call site invokes it and stating that nothing
+#  in Game/*.zak should call it directly -- `grep -rn "ENGINE-CALLED"
+#  Game/*.zak` lists every engine-fired entry point in the whole game
+#  source. Any new `_on_*` function added later (here or in another
+#  Game/*.zak file) should lead with the same tag.
+#
 #  Scope, deliberately narrower than the real reference for now: no
 #  `okverb_*`/`preverb_*` gating, no `verb_no_walkto`/`verb_not_close`/
 #  `verb_no_reach` lists, no reach-gesture animation, no two-noun
@@ -128,18 +136,18 @@ end
 # ported -- one flat constant for every verb, per this file's own header.
 const MIN_USE_DIST = 60
 
-# The one genuinely engine-fired entry point for a verb click --
-# `Main.elm`'s own `MouseClicked` handler calls this directly (`Actor.
-# callGlobal "_on_object_clicked" [...]`), unprompted by any other Zak
-# code, which is exactly the distinction this project's own `_on_`
-# convention marks (see this file's own header). Its body just calls the
-# still-bare, ordinary `exec_sentence` -- matching real DeloresDev's own
-# layering, where `_clickedDownAt` (the real native-fired click hook) is
-# what calls `execSentence`, not the native engine calling `execSentence`
-# directly. `Main.elm` still owns hit-testing and default-verb resolution
-# itself (this project's own `Actor.defaultVerb`) -- there's no
-# `_clickedDownAt`-equivalent hook here yet, so `verb`/`target`/`noun2`
-# arrive already resolved.
+# ENGINE-CALLED -- Main.elm invokes this directly (`Actor.callGlobal
+# "_on_object_clicked" [...]`, from `MouseClicked`); nothing in Game/*.zak
+# should call it. See this file's own header for the `_on_` naming
+# convention every such entry point follows.
+#
+# Its body just calls the still-bare, ordinary `exec_sentence` -- matching
+# real DeloresDev's own layering, where `_clickedDownAt` (the real
+# native-fired click hook) is what calls `execSentence`, not the native
+# engine calling `execSentence` directly. `Main.elm` still owns
+# hit-testing and default-verb resolution itself (this project's own
+# `Actor.defaultVerb`) -- there's no `_clickedDownAt`-equivalent hook here
+# yet, so `verb`/`target`/`noun2` arrive already resolved.
 let _on_object_clicked = function(verb, target, noun2):
     exec_sentence(verb, target, noun2)
     return nil
@@ -160,13 +168,18 @@ let exec_sentence = function(verb, target, noun2):
     return nil
 end
 
-# The other genuinely engine-fired entry point -- both of `Main.elm`'s own
-# arrival-detection sites (the per-tick `Walking`-motor-completion loop,
-# and the "already close enough, no motor ever started" case in
-# `applyChangesHelp`'s own `ActorWalkTo` branch) call this unconditionally
-# on every arrival, exactly matching how real `_actorArrived` fires
-# natively on every arrival too -- it's this function's own job to decide
-# whether anything is actually waiting (`self._exec`), not the caller's.
+# ENGINE-CALLED -- Main.elm invokes this directly (`Actor.callGlobal
+# "_on_actor_arrived" [...]`), from both of its own arrival-detection
+# sites (the per-tick `Walking`-motor-completion loop, and the "already
+# close enough, no motor ever started" case in `applyChangesHelp`'s own
+# `ActorWalkTo` branch); nothing in Game/*.zak should call it. See this
+# file's own header for the `_on_` naming convention every such entry
+# point follows.
+#
+# Called unconditionally on every arrival, exactly matching how real
+# `_actorArrived` fires natively on every arrival too -- it's this
+# function's own job to decide whether anything is actually waiting
+# (`self._exec`), not the caller's.
 let _on_actor_arrived = function(actor):
     # `Table.get_default`, not bare `actor._exec` -- an actor that has
     # never had a verb queued (an ordinary bare-room walk, no click on

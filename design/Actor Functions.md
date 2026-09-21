@@ -8,44 +8,48 @@ The catalog itself is DeloresDev's own `actor_functions.html` (a Terrible Toybox
 
 ## Table
 
-| Function | Description | Dinky uses |
-|---|---|---|
-| `sayLine()` / `sayLine(text)` / `sayLine(actor,text)` | Actor talks using `text`; no-arg form stops everyone talking, `null` text skips the line. | **336** |
-| `playAnimation(actor,animation[,loop])` | Plays a named animation, looping if set. | **66** |
-| `actorAt(actor,[room,]pos\|object\|actor)` | Places an actor at a position/object/another actor's spot. | **43** |
-| `actorWalkTo(actor,pos\|object\|actor[,dir])` | Walks actor to a target, then faces `dir`. | **33** |
-| `isActorInRoom(actor[,room])` | True if actor is in `room` (or the current room if omitted). | 22 |
-| `actorTurnTo(actor,pos\|dir\|object\|actor)` | Turns to face a target over 2 frames. | 22 |
-| `actorHideLayer(actor,layer[,state=true])` | TBD in the source doc — per-layer sprite visibility. | 20 |
-| `actorUsePos(actor,pos[,facing])` / `actorUsePos(actor[,facing])` | Sets/returns the actor's "use" position (typically set from a spot with a facing direction). | 16 |
-| `actorPosition(actor)` | Returns the actor's position. | 13 |
-| `actorFace(actor,pos\|dir\|object\|actor)` | Instantly turns to face a target. | 11 |
-| `actorShowLayer(actor,layer[,state=true])` | TBD in the source doc — counterpart to `actorHideLayer`. | 8 |
-| `isActorWalking(actor)` | True if the actor is currently walking. | 6 |
-| `isActorTalking(actor)` | True if the actor is currently talking. | 6 |
-| `actorLockFacing(actor,ok_dirs)` | Restricts facing to a set of allowed directions. | 6 |
-| `isActorInTrigger(actor,trigger)` | True if the actor is inside a trigger volume. | 5 |
-| `actorWalkForward(actor,dist)` | Walks forward `dist` px — mainly used when entering rooms. | 5 |
-| `actorUseWalkboxSet(actor,set)` | Assigns which walkbox set an actor uses; `0` disables walkboxes. | 4 |
-| `actorStopWalking(actor)` | Stops a walking actor. | 3 |
-| `actorScaleTo(object,scale,time[,curve])` | Animates scale to a target value over time. | 3 |
-| `actorRemapAnimation(actor,remap_table\|null)` | Remaps animation names (e.g. `walk` → `climb`); one level only, no chaining. | 3 |
-| `actorFastWalk(actor,state)` | Gets/sets fast-walk mode. | 3 |
-| `actorAlphaTo(object,alpha,time[,curve])` | Animates alpha (transparency) over time. | 3 |
-| `actorOffsetTo(object,point,time[,curve])` | Animates a render offset over time. | 2 |
-| `actorOffset(actor,point)` | Sets a render offset instantly; doesn't affect render/sort order. | 2 |
-| `objectAt(object,pos)` | Places an object at a position. | 1 |
-| `isActor(actor\|object)` | True if the value is an actor, as opposed to a plain object. | 1 |
-| `createActor(key,actor_table[,anim_file])` | Defines a new actor. | 1 |
-| `actorUsePos2(actor,pos)` / `actorUsePos2(actor)` | A secondary use-position variant. | 1 |
-| `actorScale(actor,scale)` | Sets scale instantly. | 1 |
-| `actorPos(actor)` | The actor's own room position — not the use position (see `actorUsePos`). | 1 |
-| `actorFacing(actor)` | Returns the actor's current facing direction. | 1 |
-| `actorDistanceTo(actor)` | Distance to another actor. | 1 |
-| `actorAlpha(actor,alpha)` | Sets alpha instantly. | 1 |
-| `cameraOffset(actor,point)` | Camera-follow offset from the actor. | 0 |
-| `actorUseLighting(actor\|object,state)` | Toggles room-lighting effect on an actor/object. | 0 |
-| `actorColor(actor[,color])` | Sets/gets the actor's tint color. | 0 |
+Side by side for direct comparison: the real Dinky function against whatever Zak function actually shipped for it (if any), checked directly against `Engine.Actor.natives`/`Game/ActorHelpers.zak`, not assumed from the "Suggested build order" prose below. `—` means genuinely not shipped, not "shipped under a different name I forgot to list." Where the Zak signature is narrower than the real one (a dropped optional arg, a single target shape instead of a polymorphic one), that's noted inline rather than left implicit — see the build-order section for *why* each narrowing was made.
+
+| Dinky function | Zak function | Description | Dinky uses |
+|---|---|---|---|
+| `sayLine()` / `sayLine(text)` / `sayLine(actor,text)` | `Actor.say_line(actor, text)` / `Actor.shut_up()` | Actor talks using `text`; no-arg form stops everyone talking, `null` text skips the line. | **336** |
+| `playAnimation(actor,animation[,loop])` | `Actor.play_animation(actor, animation, loop=false)` | Plays a named animation, looping if set. | **66** |
+| `actorAt(actor,[room,]pos\|object\|actor)` | `Actor.actor_at(actor, room, position)` — `room` always required, position-only target | Places an actor at a position/object/another actor's spot. | **43** |
+| `actorWalkTo(actor,pos\|object\|actor[,dir])` | `Actor.walk_to(actor, position)` — position-only target, no `dir` arg yet | Walks actor to a target, then faces `dir`. | **33** |
+| `isActorInRoom(actor[,room])` | `Actor.in_room?(actor, room)` — explicit args only, no ambient-actor/room fallback | True if actor is in `room` (or the current room if omitted). | 22 |
+| `actorTurnTo(actor,pos\|dir\|object\|actor)` | `Actor.face(actor, direction)` — folded with `actorFace` below, direction-only target | Turns to face a target over 2 frames. | 22 |
+| `actorHideLayer(actor,layer[,state=true])` | `Actor.hide_layer(actor, layer[, state])` | TBD in the source doc — per-layer sprite visibility. | 20 |
+| `actorUsePos(actor,pos[,facing])` / `actorUsePos(actor[,facing])` | `Actor.set_use_position(actor, position, direction)` / `Actor.use_position(actor)` — both args always required on the setter | Sets/returns the actor's "use" position (typically set from a spot with a facing direction). | 16 |
+| `actorPosition(actor)` | `Actor.position(actor)` | Returns the actor's position. | 13 |
+| `actorFace(actor,pos\|dir\|object\|actor)` | `Actor.face(actor, direction)` — same native as `actorTurnTo` above, direction-only target | Instantly turns to face a target. | 11 |
+| `actorShowLayer(actor,layer[,state=true])` | `Actor.show_layer(actor, layer[, state])` | TBD in the source doc — counterpart to `actorHideLayer`. | 8 |
+| `isActorWalking(actor)` | `Actor.walking?(actor)` | True if the actor is currently walking. | 6 |
+| `isActorTalking(actor)` | `Actor.talking?(actor)` — explicit-arg calls only, no ambient-actor fallback | True if the actor is currently talking. | 6 |
+| `actorLockFacing(actor,ok_dirs)` | — | Restricts facing to a set of allowed directions. | 6 |
+| `isActorInTrigger(actor,trigger)` | — | True if the actor is inside a trigger volume. | 5 |
+| `actorWalkForward(actor,dist)` | `Actor.walk_forward(actor, distance)` | Walks forward `dist` px — mainly used when entering rooms. | 5 |
+| `actorUseWalkboxSet(actor,set)` | `Actor.use_walkbox_set(actor, use_walkboxes)` | Assigns which walkbox set an actor uses; `0` disables walkboxes. | 4 |
+| `actorStopWalking(actor)` | `Actor.stop_walking(actor)` | Stops a walking actor. | 3 |
+| `actorScaleTo(object,scale,time[,curve])` | — (automatic room-driven scaling shipped instead — see build order §5) | Animates scale to a target value over time. | 3 |
+| `actorRemapAnimation(actor,remap_table\|null)` | — | Remaps animation names (e.g. `walk` → `climb`); one level only, no chaining. | 3 |
+| `actorFastWalk(actor,state)` | — | Gets/sets fast-walk mode. | 3 |
+| `actorAlphaTo(object,alpha,time[,curve])` | — | Animates alpha (transparency) over time. | 3 |
+| `actorOffsetTo(object,point,time[,curve])` | — | Animates a render offset over time. | 2 |
+| `actorOffset(actor,point)` | — | Sets a render offset instantly; doesn't affect render/sort order. | 2 |
+| `objectAt(object,pos)` | — | Places an object at a position. | 1 |
+| `isActor(actor\|object)` | — | True if the value is an actor, as opposed to a plain object. | 1 |
+| `createActor(key,actor_table[,anim_file])` | `define_actor(name, table)` — Zak-authored (`Game/ActorHelpers.zak`), not a native | Defines a new actor. | 1 |
+| `actorUsePos2(actor,pos)` / `actorUsePos2(actor)` | — | A secondary use-position variant. | 1 |
+| `actorScale(actor,scale)` | — (automatic room-driven scaling shipped instead — see build order §5) | Sets scale instantly. | 1 |
+| `actorPos(actor)` | — (redundant with `Actor.position`, above) | The actor's own room position — not the use position (see `actorUsePos`). | 1 |
+| `actorFacing(actor)` | `Actor.facing(actor)` | Returns the actor's current facing direction. | 1 |
+| `actorDistanceTo(actor)` | — | Distance to another actor. | 1 |
+| `actorAlpha(actor,alpha)` | — | Sets alpha instantly. | 1 |
+| `cameraOffset(actor,point)` | — | Camera-follow offset from the actor. | 0 |
+| `actorUseLighting(actor\|object,state)` | — | Toggles room-lighting effect on an actor/object. | 0 |
+| `actorColor(actor[,color])` | — | Sets/gets the actor's tint color. | 0 |
+
+Zak also ships a few `Actor.*` natives with no row above because they have no matching entry in the real `actor_functions.html` catalog at all, not because anything here was skipped: `Actor.set_hotspot(actor, top_left, bottom_right)` (closes a real hotspot gap for Zak-defined actors — see build order §2), `Actor.set_costume(actor, costume)`, and `Actor.select(actor)`/`Actor.current()` (this project's own explicit-selection mechanism, standing in for Dinky's ambient `selectedActor` global).
 
 ## Reading the ranking
 

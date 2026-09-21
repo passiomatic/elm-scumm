@@ -195,7 +195,7 @@ normalizeStatement stmt =
 
 normalizeAssignTarget : AssignTarget -> AssignTarget
 normalizeAssignTarget (AssignTarget base segments) =
-    AssignTarget base (List.map normalizePathSegment segments)
+    AssignTarget (normalizeExpr base) (List.map normalizePathSegment segments)
 
 
 normalizePathSegment : PathSegment -> PathSegment
@@ -488,23 +488,23 @@ let b = 2"""
                 ]
         , describe "statement: assignment vs expr-statement" <|
             List.map testProgram
-                [ ( "Taylor.health = 99", Just [ Assign (AssignTarget "Taylor" [ FieldSegment "health" ]) (NumberLiteral 99) ] )
+                [ ( "Taylor.health = 99", Just [ Assign (AssignTarget (Name "Taylor") [ FieldSegment "health" ]) (NumberLiteral 99) ] )
                 , ( "Taylor.a.b.c = 99"
-                  , Just [ Assign (AssignTarget "Taylor" [ FieldSegment "a", FieldSegment "b", FieldSegment "c" ]) (NumberLiteral 99) ]
+                  , Just [ Assign (AssignTarget (Name "Taylor") [ FieldSegment "a", FieldSegment "b", FieldSegment "c" ]) (NumberLiteral 99) ]
                   )
                 , ( "Taylor.health", Just [ ExprStatement (FieldAccess (Name "Taylor") "health") ] )
-                , ( "ary[0] = 99", Just [ Assign (AssignTarget "ary" [ IndexSegment (NumberLiteral 0) ]) (NumberLiteral 99) ] )
+                , ( "ary[0] = 99", Just [ Assign (AssignTarget (Name "ary") [ IndexSegment (NumberLiteral 0) ]) (NumberLiteral 99) ] )
                 , ( "matrix[0][1] = 99"
                   , Just
                         [ Assign
-                            (AssignTarget "matrix" [ IndexSegment (NumberLiteral 0), IndexSegment (NumberLiteral 1) ])
+                            (AssignTarget (Name "matrix") [ IndexSegment (NumberLiteral 0), IndexSegment (NumberLiteral 1) ])
                             (NumberLiteral 99)
                         ]
                   )
                 , ( "Taylor.items[0].name = key"
                   , Just
                         [ Assign
-                            (AssignTarget "Taylor" [ FieldSegment "items", IndexSegment (NumberLiteral 0), FieldSegment "name" ])
+                            (AssignTarget (Name "Taylor") [ FieldSegment "items", IndexSegment (NumberLiteral 0), FieldSegment "name" ])
                             (Name "key")
                         ]
                   )
@@ -512,7 +512,35 @@ let b = 2"""
                 , ( "walk_to(Taylor, 100, 200)"
                   , Just [ ExprStatement (Call (Name "walk_to") [ Name "Taylor", NumberLiteral 100, NumberLiteral 200 ]) ]
                   )
+
+                -- a bare call, no field/index chain -- still nothing to
+                -- assign *to*, unchanged by the base-expression relaxation
+                -- below
                 , ( "walk_to(Taylor, 100, 200) = 1", Nothing )
+
+                -- the actual new capability: a call (or any other
+                -- non-Name expression) is now a valid assignment-target
+                -- base, exactly like real Squirrel/Lua, as long as there's
+                -- at least one field/index step to actually write through
+                , ( "Actor.current().health = 100"
+                  , Just
+                        [ Assign
+                            (AssignTarget (Call (FieldAccess (Name "Actor") "current") []) [ FieldSegment "health" ])
+                            (NumberLiteral 100)
+                        ]
+                  )
+                , ( "get_inventory()[0] = item"
+                  , Just
+                        [ Assign
+                            (AssignTarget (Call (Name "get_inventory") []) [ IndexSegment (NumberLiteral 0) ])
+                            (Name "item")
+                        ]
+                  )
+
+                -- still no slot to rebind for a totally bare non-Name
+                -- expression -- same reasoning as "walk_to(...) = 1" above,
+                -- just for a literal instead of a call
+                , ( "(1 + 1) = 2", Nothing )
                 ]
         , describe "statement: if" <|
             List.map testProgram
@@ -589,7 +617,7 @@ let b = 2"""
                   , Just
                         [ Let "count" (NumberLiteral 0)
                         , testWhile (Binary Lt (Name "count") (NumberLiteral 3))
-                            [ Assign (AssignTarget "count" []) (Binary Add (Name "count") (NumberLiteral 1)) ]
+                            [ Assign (AssignTarget (Name "count") []) (Binary Add (Name "count") (NumberLiteral 1)) ]
                         ]
                   )
                 ]

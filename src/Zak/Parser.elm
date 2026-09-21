@@ -307,9 +307,10 @@ returnStmt =
 
 {-| `assign-stmt` and `expr-stmt` share a prefix: both start by parsing a
 full expression (an assignment target is always syntactically a valid
-expression too — a name or a field-access chain). If a bare `=` follows,
-it's an assignment, and the already-parsed expression is re-checked as a
-valid `AssignTarget`; otherwise it's an expression statement.
+expression too — a name, or a field/index chain ending in one, off of
+any base expression). If a bare `=` follows, it's an assignment, and the
+already-parsed expression is re-checked as a valid `AssignTarget`;
+otherwise it's an expression statement.
 
 This never gets confused with `==`: `expr` already consumes `==` itself as
 part of a comparison (see `comparisonOp`), so a bare `=` left over afterward
@@ -337,25 +338,38 @@ toAssignStatement targetExpr rhs =
             P.succeed (Assign target rhs)
 
         Nothing ->
-            P.problem "invalid assignment target: only a name, field access, or index chain (e.g. Taylor.health, Taylor.items[0]) can be assigned to"
+            P.problem "invalid assignment target: a bare name, or a field/index chain ending in one (e.g. Taylor.health, Taylor.items[0], Actor.current().health) can be assigned to"
 
 
+{-| Walks a `.field`/`[index]` chain back to its base, same as before —
+the one change is what counts as a valid *base*. A `Name` is always valid
+(segments or not — that's the ordinary `x = 1`/`Taylor.health = 1` cases).
+Anything else (a `Call`, a parenthesized expression, ...) is valid only
+once there's at least one segment to actually write through — matching
+real Squirrel/Lua, which allow a call as an assignment's base but still
+have nothing to assign *to* for a bare `f() = 1` (see `AssignTarget`'s own
+doc in `Zak.AST` for the full rationale).
+-}
 exprToAssignTarget : Expr -> Maybe AssignTarget
 exprToAssignTarget =
     let
         go e segments =
             case e of
-                Name base ->
-                    Just (AssignTarget base segments)
-
                 FieldAccess inner field ->
                     go inner (FieldSegment field :: segments)
 
                 Index inner indexExpr ->
                     go inner (IndexSegment indexExpr :: segments)
 
+                Name _ ->
+                    Just (AssignTarget e segments)
+
                 _ ->
-                    Nothing
+                    if List.isEmpty segments then
+                        Nothing
+
+                    else
+                        Just (AssignTarget e segments)
     in
     \e -> go e []
 

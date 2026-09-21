@@ -172,6 +172,8 @@ Taylor.a.b.c = 99
 
 There is no auto-vivification of *intermediate* steps, though: every step of the chain except the last must already exist. `Taylor.a` and `Taylor.a.b` each have to already be tables before `c` can be read or set on the last one — a missing or wrong-typed intermediate step is an error, not something the assignment creates on the fly. Only the chain's *last* step gets the "creates it if missing" treatment described above; reaching through a chain of not-yet-existing tables isn't something a single assignment does for you.
 
+A chain's own starting point doesn't have to be a bare name, either — anything that evaluates to a table works, including a function call: `Actor.current().health = 100` is valid, writing through whatever table `Actor.current()` returns. Checked directly rather than assumed: real Squirrel (`getTable().x = 99`) and Lua (whose own formal grammar explicitly allows a function call, or even a parenthesized expression, as an assignment's base — `prefixexp ::= var | functioncall | '(' exp ')'`) both already work this way, and Zak's own *read*-side grammar already let `.field`/`[index]`/`(args)` chain onto any expression — only the write side used to insist on a bare name. The one thing that's still rejected is a target with *no* chain at all when the base isn't a name — `walk_to(Taylor, 100, 200) = 1` is still a hard error, since there's no slot to rebind for a bare call's own result, only for whatever it returns.
+
 ### Functions
 
 A function literal is written with its parameter list and a block:
@@ -621,7 +623,8 @@ statement  ::= let-stmt
 
 let-stmt    ::= "let" identifier "=" expression
 assign-stmt ::= assign-target "=" expression
-assign-target ::= identifier { path-segment }
+assign-target ::= identifier
+                | expression path-segment { path-segment }
 path-segment  ::= "." identifier | "[" expression "]"
 
 if-stmt    ::= "if" expression ":" block else-branch "end"

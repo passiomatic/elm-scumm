@@ -381,6 +381,49 @@ r.a.b = 2"""
                   , Nothing
                   )
                 ]
+        , describe "run: an assignment target's base can be any expression, not just a name (e.g. a call) — matches real Squirrel/Lua, checked directly" <|
+            List.map (testValue (run noNatives))
+                [ ( """let r = { health = 100 }
+let get_actor = function():
+    return r
+end
+get_actor().health = 99
+return r.health"""
+                  , Just (VNumber 99)
+                  )
+
+                -- the call is only evaluated once — if it had side effects,
+                -- a second, spurious call would double them, which this
+                -- pins down by making the "get" itself something observable
+                , ( """let calls = { count = 0 }
+let r = { x = 1 }
+let get_actor = function():
+    calls.count = calls.count + 1
+    return r
+end
+get_actor().x = 99
+return calls.count"""
+                  , Just (VNumber 1)
+                  )
+
+                -- index-chain form, and a call nested deeper in the chain
+                -- (not just as the immediate base)
+                , ( """let inventory = [{ name = "sword" }]
+let get_actor = function():
+    return { inventory = inventory }
+end
+get_actor().inventory[0].name = "shield"
+return inventory[0].name"""
+                  , Just (VString "shield")
+                  )
+
+                -- still no slot to rebind for a bare call with no
+                -- field/index chain — unchanged from before this relaxation
+                , ( """let f = function(): return 1 end
+f() = 2"""
+                  , Nothing
+                  )
+                ]
         , describe "run: [index] assignment mutates the array in place, no Array natives required" <|
             List.map (testValue (run noNatives))
                 [ ( """let a = [1, 2, 3]

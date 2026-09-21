@@ -76,16 +76,27 @@ type Statement
     | ExprStatement Expr
 
 
-{-| The left-hand side of an assignment: a base name plus a chain of
+{-| The left-hand side of an assignment: a base expression plus a chain of
 `.field` and `[index]` steps in whatever order they appear — e.g.
-`Taylor.items[0].name` is `AssignTarget "Taylor" [ FieldSegment "items",
-IndexSegment (NumberLiteral 0), FieldSegment "name" ]`. Kept as its own
-type (base name + path), rather than reusing `Expr`, so an invalid
-assignment target (e.g. assigning to a function call) can't be represented
-at all.
+`Taylor.items[0].name` is `AssignTarget (Name "Taylor") [ FieldSegment
+"items", IndexSegment (NumberLiteral 0), FieldSegment "name" ]`.
+
+`base` is a full `Expr`, not just a bare name — matching real Squirrel and
+Lua (verified directly: `getTable().x = 99`/Lua's own formal grammar,
+`prefixexp ::= var | functioncall | '(' exp ')'`, explicitly allows a
+function call, or any parenthesized expression, as an assignment target's
+base) and Zak's own *read*-side `postfix-expr` grammar, which already lets
+`.field`/`[index]`/`(args)` chain onto any primary expression — only the
+write side used to disagree. `Zak.Parser.exprToAssignTarget` is what
+actually enforces the one remaining restriction this type can't express on
+its own: a bare, segment-less target (`x = 1`, `AssignTarget base []`) is
+only ever valid when `base` is a `Name` — there's no slot to rebind
+otherwise (`f() = 1`/`(a + b) = 1` stay hard errors, same as before) — a
+*non*-`Name` base is only valid once at least one `.field`/`[index]` step
+gives it somewhere to write.
 -}
 type AssignTarget
-    = AssignTarget String (List PathSegment)
+    = AssignTarget Expr (List PathSegment)
 
 
 type PathSegment

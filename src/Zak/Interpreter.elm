@@ -1085,29 +1085,39 @@ execForLoop env state loopVar id body index =
                         )
 
 
-{-| `Taylor.a.b.c = 99` (an `AssignTarget "Taylor" [ FieldSegment "a", ... ]`)
-or `matrix[0][1] = 99` (`IndexSegment` steps), freely mixed (`Taylor.items[0]
-= key`): with no path, this is a bare-name reassignment; with one, every step
-but the last must already resolve to the right kind of value to take the
-*next* step on (a table for a `.field` step, an array for a `[index]` step
-— no auto-vivification of these intermediate steps, see "Tables" in the
-reference manual). The *last* step is different for a `.field` step
+{-| `Taylor.a.b.c = 99` (an `AssignTarget (Name "Taylor") [ FieldSegment
+"a", ... ]`) or `matrix[0][1] = 99` (`IndexSegment` steps), freely mixed
+(`Taylor.items[0] = key`): with no path, this is a bare-name reassignment
+(only ever reachable when `base` is a `Name`, per `exprToAssignTarget`'s
+own invariant — nothing else parses with an empty path); with one, every
+step but the last must already resolve to the right kind of value to take
+the *next* step on (a table for a `.field` step, an array for a `[index]`
+step — no auto-vivification of these intermediate steps, see "Tables" in
+the reference manual). The *last* step is different for a `.field` step
 specifically: it creates the field if it doesn't already exist, the same
 targeted-edit-mutates rule `Array.set`/`Array.push` already follow, rather
 than requiring it to already be there — a last `[index]` step still has to
 be in-bounds, though, since arrays don't grow via assignment (only via
 `Array.push`).
+
+`base` is resolved via `evalExpr`, not a bare `lookupVar`, so a path
+assignment's own base can be *any* expression, not just a name —
+`Actor.current().health = 100` resolves `Actor.current()` like any other
+call before writing through it, matching real Squirrel/Lua (see
+`AssignTarget`'s own doc in `Zak.AST`). For the plain `Name` case this is
+no behavior change at all: `evalExpr`'s own `Name` branch is exactly
+`lookupVar` plus the same `UndefinedName` wrapping this used to do by
+hand.
 -}
 execAssign : Env -> State -> AssignTarget -> Value -> Result RuntimeError State
 execAssign env state (AssignTarget base segments) value =
-    case segments of
-        [] ->
-            assignVar env state base value
+    case ( base, segments ) of
+        ( Name name, [] ) ->
+            assignVar env state name value
 
         _ ->
-            lookupVar env state base
-                |> Result.fromMaybe (UndefinedName base)
-                |> Result.andThen (\baseValue -> setPath env state baseValue segments value)
+            evalExpr env state base
+                |> Result.andThen (\( baseValue, state1 ) -> setPath env state1 baseValue segments value)
 
 
 setPath : Env -> State -> Value -> List PathSegment -> Value -> Result RuntimeError State

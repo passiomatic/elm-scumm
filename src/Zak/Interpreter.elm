@@ -9,6 +9,7 @@ module Zak.Interpreter exposing
     , drainLogs
     , drainEffects
     , call
+    , allocCell
     )
 
 {-| Evaluates a `Zak.AST` tree produced by `Zak.Parser`, against the
@@ -1814,6 +1815,15 @@ valuesEqual a b =
 -- ENVIRONMENT / HEAP
 
 
+{-| Exposed (unlike most of this module's own internals) so an embedding
+game's own natives can build an ad-hoc nested `VTable` from Elm data --
+`Engine.Actor.stampActor` is the first real caller, constructing a
+`{x=,y=}` position table to stamp onto an actor's own `zakBehavior`
+table. Every other `NativeFunction` that needs a fresh table cell
+(`NativeNamespace`'s own resolution, `define_actor`-adjacent natives)
+already reaches this same function from inside this module; this just
+widens who else can.
+-}
 allocCell : State -> ( Int, State )
 allocCell state =
     ( state.nextId, { state | heap = Dict.insert state.nextId Dict.empty state.heap, nextId = state.nextId + 1 } )

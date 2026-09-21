@@ -1,7 +1,7 @@
-module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, systemHelpersSource)
+module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, systemHelpersSource)
 
-{-| Hand-synced mirrors of `Game/ActorHelpers.zak`/`Game/
-SystemHelpers.zak`'s own functional Zak code -- same shape as
+{-| Hand-synced mirrors of `Game/ActorHelpers.zak`/`Game/SystemHelpers.zak`/
+`Game/Helpers.zak`'s own functional Zak code -- same shape as
 `Test.Engine.BankFixture.json` (a real file's content, kept here as a
 plain string since `elm-test` can't fetch/read the real `.zak` files at
 test time the way `Main.elm`'s own `Engine.Assets.fetchText` does).
@@ -9,16 +9,23 @@ Doc-comment prose from the real files (the anchor-math hotspot
 derivation, the `Bank.zak` naming divergences, the flattening/
 default-verb open questions) isn't reproduced here -- tests only need the
 functional behavior, not the design story; see the real files for that.
+`helpersSource` is a trimmed slice, not the whole real file -- just
+`point(x, y)`, the one thing `exec_sentence` (below) actually needs.
 
 Every test that used to get `define_actor`/`define_scene`/`define_object`
 "for free" via `Dict.union Engine.Natives.natives ...` (back when they
 were `NativeZakExpr` entries seeded unconditionally into frame `0`) now
-imports these two sources explicitly instead, via
+imports these sources explicitly instead, via
 `Zak.Interpreter.importSource`, mirroring exactly how `Boot.zak` itself
-pulls them in for real.
+pulls them in for real. `systemHelpersSource` also carries the click →
+walk → verb-dispatch orchestration (`exec_sentence`/`_on_actor_arrived`/
+`_call_verb`) that used to be Elm-side (`Engine.Actor.runScript`/
+`resolvePendingVerb`/`dispatchVerb`) before it moved into `Game/
+SystemHelpers.zak` for real.
 
-**Keep this in sync by hand** if `ActorHelpers.zak`/`SystemHelpers.zak`
-ever change their own functional Zak code (not their comments).
+**Keep this in sync by hand** if `ActorHelpers.zak`/`SystemHelpers.zak`/
+`Helpers.zak` ever change their own functional Zak code (not their
+comments).
 -}
 
 
@@ -67,6 +74,15 @@ actorHelpersSource =
     """
 
 
+helpersSource : String
+helpersSource =
+    """
+    let point = function(x, y):
+        return { x=x, y=y }
+    end
+    """
+
+
 systemHelpersSource : String
 systemHelpersSource =
     """
@@ -79,5 +95,55 @@ systemHelpersSource =
     let define_object = function(name, table):
         table._id = name
         return table
+    end
+
+    const MIN_USE_DIST = 60
+
+    let _on_object_clicked = function(verb, target, noun2):
+        exec_sentence(verb, target, noun2)
+        return nil
+    end
+
+    let exec_sentence = function(verb, target, noun2):
+        let actor = Actor.current()
+        actor._exec = { verb = verb, target = target, noun2 = noun2 }
+        let use = Actor.use_position(target)
+        Actor.walk_to(actor, point(use.x, use.y))
+        return nil
+    end
+
+    let _on_actor_arrived = function(actor):
+        let exec = Table.get_default(actor, "_exec", nil)
+        if exec == nil:
+            return nil
+        end
+        actor._exec = nil
+        if not exec.target._interactive?:
+            return nil
+        end
+        let use = Actor.use_position(exec.target)
+        let dx = actor._position.x - use.x
+        let dy = actor._position.y - use.y
+        if Math.sqrt(dx * dx + dy * dy) > MIN_USE_DIST:
+            Actor.say_line(actor, "I can't reach that.")
+            return nil
+        end
+        Actor.face(actor, use.direction)
+        _call_verb(exec.target, exec.verb, exec.noun2)
+        return nil
+    end
+
+    let _call_verb = function(target, verb, noun2):
+        let fn = Table.get_default(target, verb, nil)
+        if fn == nil:
+            Actor.say_line(Actor.current(), "Nothing happens.")
+            return nil
+        end
+        if noun2 == nil:
+            fn(target)
+        else:
+            fn(target, noun2)
+        end
+        return nil
     end
     """

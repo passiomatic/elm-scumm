@@ -54,6 +54,7 @@ natives =
                 , ( "atan", NativeFunction (unaryNumber atan) )
                 , ( "atan2", NativeFunction (binaryNumber atan2) )
                 , ( "round", NativeFunction (unaryNumber (\n -> toFloat (round n))) )
+                , ( "sqrt", NativeFunction (unaryNumber sqrt) )
                 , ( "abs"
                   , NativeZakExpr
                         """

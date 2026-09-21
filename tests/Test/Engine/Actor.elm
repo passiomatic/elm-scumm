@@ -291,14 +291,14 @@ suite =
                     runWithState "return Actor.face(\"Back\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             ]
-        , describe "Actor.use_position(actor, position, direction) -- both required, matching real actorUsePos's exclusively-setter, definition-time-adjacent usage" <|
+        , describe "Actor.set_use_position(actor, position, direction) -- both required, matching real actorUsePos's exclusively-setter, definition-time-adjacent usage" <|
             [ test "queues a use_position effect naming the actor's id, the position, and the direction" <|
                 \_ ->
                     case
                         runWithState
                             """
                             let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.use_position(taylor, { x = 10, y = 20 }, "Front")
+                            Actor.set_use_position(taylor, { x = 10, y = 20 }, "Front")
                             return nil
                             """
                     of
@@ -314,7 +314,7 @@ suite =
                         runWithState
                             """
                             let taylor = define_actor("Taylor", { health = 100 })
-                            return Actor.use_position(taylor, { x = 10, y = 20 }, "Sideways")
+                            return Actor.set_use_position(taylor, { x = 10, y = 20 }, "Sideways")
                             """
                     of
                         Err (RuntimeError (TypeError { expected })) ->
@@ -328,7 +328,7 @@ suite =
                         runWithState
                             """
                             let taylor = define_actor("Taylor", { health = 100 })
-                            return Actor.use_position(taylor, { nope = 1 }, "Front")
+                            return Actor.set_use_position(taylor, { nope = 1 }, "Front")
                             """
                     of
                         Err (RuntimeError (TypeError { expected })) ->
@@ -338,7 +338,7 @@ suite =
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
-                    case runWithState "return Actor.use_position({ health = 100 }, { x = 10, y = 20 }, \"Front\")" of
+                    case runWithState "return Actor.set_use_position({ health = 100 }, { x = 10, y = 20 }, \"Front\")" of
                         Err (RuntimeError (TypeError { expected })) ->
                             Expect.equal "an actor table and a { x, y } table" expected
 
@@ -346,7 +346,7 @@ suite =
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
             , test "wrong argument count" <|
                 \_ ->
-                    runWithState "return Actor.use_position({ x = 1, y = 2 }, \"Front\")"
+                    runWithState "return Actor.set_use_position({ x = 1, y = 2 }, \"Front\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
             ]
         , describe "Actor.stop_walking(actor) -- mirrors silence's own \"remove a specific motor kind\" shape, against Walking instead of Talking" <|

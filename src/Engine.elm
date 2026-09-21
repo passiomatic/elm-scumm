@@ -2,7 +2,6 @@ module Engine exposing
     ( Actor
     , ActorId
     , Motor(..)
-    , PendingVerb
     , PlayingAnimation
     , Scale
     , SceneId
@@ -132,27 +131,6 @@ type alias Actor =
        real engine's own default.
     -}
     , ignoresWalkboxes : Bool
-
-    {- A verb call deferred until this actor finishes walking to reach its
-       target -- mirrors DeloresDev's own `actor._exec` directly (see
-       `Engine.Actor.runScript`'s own doc for the full mechanic this ports).
-       Set by `runScript` instead of dispatching the verb immediately;
-       resolved (dispatched for real, then cleared) by `Engine.Actor.
-       resolvePendingVerb`, called either the moment `walkTo` turns out not
-       to need a walk at all (already in reach) or once the `Walking` motor
-       started for it actually completes.
-    -}
-    , pendingVerb : Maybe PendingVerb
-    }
-
-
-{-| A verb call queued on an actor, to run once it finishes walking to reach
-`targetId` -- see `Actor.pendingVerb`'s own doc.
--}
-type alias PendingVerb =
-    { verb : VerbId
-    , noun2 : Maybe ActorId
-    , targetId : ActorId
     }
 
 

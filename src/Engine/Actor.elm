@@ -8,6 +8,7 @@ module Engine.Actor exposing
     , blinkLayerName
     , blinkPeriodMs
     , bodyLayerName
+    , callGlobal
     , costumeName
     , costumeZOrder
     , currentActorId
@@ -35,8 +36,6 @@ module Engine.Actor exposing
     , removeFromRoom
     , renderBalloon
     , resolveAnimationName
-    , resolvePendingVerb
-    , runScript
     , stampCurrentScene
     , setBalloon
     , setDirection
@@ -84,7 +83,7 @@ import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, Motor(..), PendingVerb, SceneId, VerbId, WorldChange(..), inventoryId)
+import Engine exposing (Actor, ActorId, Motor(..), SceneId, VerbId, WorldChange(..))
 import Engine.Animation exposing (Animation, Layer)
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Load as Load
@@ -451,7 +450,6 @@ make id name =
     , zOrder = costumeZOrder
     , hiddenLayers = Set.empty
     , ignoresWalkboxes = False
-    , pendingVerb = Nothing
     }
 
 
@@ -459,180 +457,42 @@ make id name =
 -- SCRIPT
 
 
-{-| Runs `verb` (a `VerbId` string, optionally paired with `noun2` -- a
-second target, e.g. the armed inventory item in a "use X with" flow) against
-`target`, walking the hero to `target` first unless it's an inventory item.
+{-| Calls a bare top-level Zak global function by name (not a field on any
+particular table) -- the one bridge everything about click → walk → react
+now rides on, since that whole orchestration moved into `Game/
+SystemHelpers.zak` (`_on_object_clicked`/`_on_actor_arrived`, called from
+`Main.elm`'s `MouseClicked`/arrival-detection sites, replacing the old
+Elm-side `runScript`/`resolvePendingVerb`/`dispatchVerb`/`zakDispatch`/
+`elmDispatch` machinery this module used to own directly).
 
-Ported from the real mechanic, not the Elm-side `runLock` hack this
-replaced: DeloresDev's own `execSentence`/`_actorArrived`
-(`Helpers/SystemHelpers.dinky`) and `engines/twp`'s own
-`WalkTo::actorArrived` (`motor.cpp`) both defer the actual verb dispatch
-until the walk motor genuinely finishes, rather than dispatching
-immediately and stalling *presentation* of the result behind a lock --
-starting a walk is always fire-and-continue, confirmed directly against
-`engines/twp`'s own `actorWalkTo` (`actorlib.cpp`), never blocking on its
-own. So this function itself never dispatches anything for a room target
--- it just stashes the call on `Actor.pendingVerb` (mirroring DeloresDev's
-own `actor._exec`) and fires the walk; `resolvePendingVerb` is what
-actually runs it later, once the hero is there. See that function's own
-doc for exactly when/how that happens (it covers the "already in reach,
-no walk needed at all" case too, which never generates a motor-completion
-event to hook into otherwise).
-
-An inventory-item/roomless target skips all of this -- unchanged from
-before, `dispatchVerb` runs immediately, same as any other verb dispatch
-did previously.
+Refreshes every actor's own live-state snapshot first (`refreshLiveState`/
+`stampCurrentScene`, exactly what the old `dispatchVerb` already did
+before any Zak call) -- the one moment a Zak function might read live
+actor/room state a `NativeFunction` otherwise has no access to at all.
+Looks `name` up in `state.heap` at `state.globalFrameId` -- the frame
+ordinary top-level `let`s land in (`Zak.Interpreter.importSource`'s own
+doc), *not* frame `0` (`bindReservedGlobal`'s own target, reserved for
+things a `NativeZakExpr` getter needs to see) -- so this only ever
+resolves a real imported/defined global, matching exactly what
+`_on_object_clicked`/`_on_actor_arrived` are. A missing name (e.g.
+`Game/SystemHelpers.zak` not wired into `Boot.zak`'s own imports)
+surfaces as an ordinary `ScriptError` `WorldChange`, the same
+loud-not-silent precedent every other boot/import gap in this project
+already follows, rather than a crash.
 -}
-runScript : VerbId -> Maybe ActorId -> Actor -> { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene, currentActorId : Maybe ActorId } -> ( List WorldChange, State )
-runScript verb noun2 target model =
-    case target.roomId of
-        Just roomId ->
-            if roomId == inventoryId then
-                -- Do not approach an inventory item
-                dispatchVerb verb noun2 target model
-
-            else
-                case model.currentActorId of
-                    Just currentId ->
-                        -- Defer dispatch to `resolvePendingVerb`, once the
-                        -- current actor actually reaches `target` -- see
-                        -- this function's own doc.
-                        ( [ ActorUpdate currentId (setPendingVerb { verb = verb, noun2 = noun2, targetId = target.id })
-                          , ActorWalkTo currentId (absUsePosition target)
-                          ]
-                        , model.zakState
-                        )
-
-                    Nothing ->
-                        -- Nobody's been selected yet (`Actor.select` never
-                        -- ran) -- no one to walk/dispatch on behalf of.
-                        ( [], model.zakState )
-
-        Nothing ->
-            dispatchVerb verb noun2 target model
-
-
-{-| Actually runs `verb` against `target` -- Zak-first (`target.zakBehavior`,
-if it defines a field named `verb`), falling back to `elmDispatch`'s
-generic reply otherwise. Split out of `runScript` so the same dispatch
-logic serves both its own immediate-dispatch cases (inventory/roomless
-targets) and `resolvePendingVerb`'s deferred one, uniformly.
-
-Widened to `zakState` (not just `actors`) and to return the resulting
-`State` alongside `changes`, since a Zak-dispatched verb can mutate its
-own table (Zak `Table`s mutate in place, same heap cell) and can queue
-`pendingEffects` a caller needs to drain — `Main.elm`'s own call sites
-already have `zakState` on `PlayingModel`.
-
-Refreshes every actor's own live-state snapshot (`refreshLiveState`)
-before dispatching -- the one moment a verb body might read live
-actor/room state a `NativeFunction` otherwise has no access to at all
-(`Zak.Runtime.State` is deliberately game-agnostic). Refreshes the
-*whole* dict, not just `target`/`noun2`, since a verb can query any
-other actor by its own global binding, not only the ones directly
-involved in this dispatch.
--}
-dispatchVerb : VerbId -> Maybe ActorId -> Actor -> { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene, currentActorId : Maybe ActorId } -> ( List WorldChange, State )
-dispatchVerb verb noun2 target model =
+callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene } -> ( List WorldChange, State )
+callGlobal name args model =
     let
-        modelWithFreshState =
-            { model
-                | zakState =
-                    refreshLiveState model.actors model.zakState
-                        |> stampCurrentScene (Zipper.current model.rooms)
-            }
+        freshState =
+            refreshLiveState model.actors model.zakState
+                |> stampCurrentScene (Zipper.current model.rooms)
     in
-    case zakDispatch verb noun2 target modelWithFreshState of
-        Just result ->
-            result
+    case Dict.get freshState.globalFrameId freshState.heap |> Maybe.andThen (Dict.get name) of
+        Just fnValue ->
+            callVerb freshState fnValue args
 
         Nothing ->
-            ( elmDispatch model.currentActorId verb, modelWithFreshState.zakState )
-
-
-setPendingVerb : PendingVerb -> Actor -> Actor
-setPendingVerb pending actor =
-    { actor | pendingVerb = Just pending }
-
-
-{-| Resolves a `pendingVerb` queued by `runScript` -- the two trigger points
-that call this are `Main.elm`'s own:
-
-  - `applyChangesHelp`'s `ActorWalkTo` branch, right after calling `walkTo`,
-    when that turns out *not* to have started a `Walking` motor at all
-    (already close enough to `target` -- `walkTo` itself just stops any
-    walk outright in that case, so there's no future motor-completion tick
-    to catch this otherwise).
-  - The per-tick actor-update loop, the instant a `Walking` motor a
-    `pendingVerb` was waiting on actually completes.
-
-Mirrors DeloresDev's own `_actorArrived` directly (`Helpers/
-SystemHelpers.dinky`): re-fetches `target` from `model.actors` by id
-rather than trusting the snapshot `runScript` captured back at click
-time, so the verb's effects reflect the world as it stands on arrival,
-not as it stood when the click happened. Drops the pending verb silently
-(no changes) if `target` no longer resolves at all (e.g. its room changed
-while the hero was walking) rather than crashing -- no real engine
-precedent covers this exact edge case, and doing nothing is the safe
-default. `target.useDirection` still gets faced right before dispatch,
-matching `runScript`'s own previous ordering.
--}
-resolvePendingVerb : ActorId -> PendingVerb -> { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene, currentActorId : Maybe ActorId } -> ( List WorldChange, { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene, currentActorId : Maybe ActorId } )
-resolvePendingVerb actorId pending model =
-    let
-        clearedModel =
-            { model | actors = Engine.updateActor actorId clearPendingVerb model.actors }
-    in
-    case get pending.targetId clearedModel.actors of
-        Just target ->
-            let
-                ( changes, zakState ) =
-                    dispatchVerb pending.verb pending.noun2 target clearedModel
-            in
-            ( ActorSetDirection actorId target.useDirection :: changes
-            , { clearedModel | zakState = zakState }
-            )
-
-        Nothing ->
-            ( [], clearedModel )
-
-
-clearPendingVerb : Actor -> Actor
-clearPendingVerb actor =
-    { actor | pendingVerb = Nothing }
-
-
-{-| The generic fallback reply for any verb Zak doesn't handle -- one
-universal message, regardless of which `VerbId` was invoked, since a
-`VerbId` is now an open string rather than a closed type this could
-`case` over. Used to be a per-verb `case` ("Nothing special.", "It
-doesn't seem to work.", "I cannot pick that up.", ...), but that only
-ever made sense for a fixed, known set of verbs -- a custom object-specific
-verb (e.g. `Bank.zak`'s `verb_dial`) has no sensible per-verb wording to
-pick anyway, so one shared reply covers every case uniformly.
-
-Takes the live selection explicitly (`selectedActorId`, from
-`dispatchVerb`'s own `model.currentActorId`) rather than a hardcoded
-`heroId` -- "Nothing happens." has to come from *someone*, and nobody
-being selected yet means no line to say at all, not a crash.
--}
-elmDispatch : Maybe ActorId -> VerbId -> List WorldChange
-elmDispatch selectedActorId _ =
-    case selectedActorId of
-        Just actorId ->
-            [ sayWithActor actorId "Nothing happens." ]
-
-        Nothing ->
-            []
-
-
-{-| `ActorSay` as a `WorldChange` value -- the one place `elmDispatch`'s
-generic fallback (and previously, the now-removed `heroId`-defaulting
-`say`) builds a line without going through a Zak native at all.
--}
-sayWithActor : ActorId -> String -> WorldChange
-sayWithActor actorId text =
-    ActorSay actorId text
+            ( [ ScriptError ("Undefined Zak global: " ++ name) ], freshState )
 
 
 {-| Stamps a live snapshot of every actor's own position/room/motor/
@@ -645,23 +505,51 @@ script can later just read with plain dot-access (`Actor.walking?`/
 `natives` below -- all pure Zak source once these fields exist, no new
 native code needed for them at all).
 
-Reserved, underscore-prefixed field names (`_x`/`_y`/`_room`/`_walking?`/
-`_talking?`/`_direction`), matching this module's own established
-"semi-private" convention (`_id`, `Engine.Natives`'s `_create_actor`) --
-an actor with no `zakBehavior` at all has no table to stamp, skipped.
+Reserved, underscore-prefixed field names (`_position`/`_room`/
+`_walking?`/`_talking?`/`_direction`/`_use_position`/`_use_direction`/
+`_interactive?`), matching this module's own established "semi-private"
+convention (`_id`, `Engine.Natives`'s `_create_actor`) -- an actor with
+no `zakBehavior` at all has no table to stamp, skipped.
 
-`_x`/`_y` are the actor's *raw* `position`, not the anchor-adjusted
-point `absAnchor` resolves -- `absAnchor` needs the actor's own costume
-size, which isn't in scope here (only `Main.elm` currently resolves
-that), and widening this function's own signature just to thread it
-through would ripple into every `runScript` call site for a real but
+`_position`/`_use_position` are real `{x=,y=}` `VTable`s, not a pair of
+separate scalar fields -- a coordinate is never meaningfully partial, so
+storage matches that directly (`buildPointTable`, below) rather than
+reconstructing a table at every read site the way `Actor.position`'s own
+getter used to. `_position` is the actor's *raw* `position`, not the
+anchor-adjusted point `absAnchor` resolves -- `absAnchor` needs the
+actor's own costume size, which isn't in scope here (only `Main.elm`
+currently resolves that), and widening this function's own signature
+just to thread it through would ripple into every caller for a real but
 genuinely secondary precision gain. Good enough for the real usage this
 was scoped against (rough proximity/direction comparisons), not
-pixel-exact physics -- a deliberate, flagged simplification.
+pixel-exact physics -- a deliberate, flagged simplification. `_use_position`/
+`_use_direction` are the same treatment for `usePosition`/`useDirection`
+-- an object's own "stand here, facing this way, to use me" point, real
+`objectUsePos`/`objectUseDir`'s equivalent, needed so `_on_actor_arrived`
+(`Game/SystemHelpers.zak`) can read a *target's* use point, not just an
+actor's own live position. `_interactive?` mirrors `Actor.interactive`,
+the nearest existing equivalent to real `objectTouchable` -- used by the
+same `_on_actor_arrived` to re-check a target didn't become untouchable
+mid-walk.
 -}
 refreshLiveState : Dict ActorId Actor -> State -> State
 refreshLiveState actors state =
     Dict.foldl (\_ actor state_ -> stampActor actor state_) state actors
+
+
+{-| Allocates a fresh `{x=,y=}` `VTable` cell -- shared by `stampActor`'s
+own `_position`/`_use_position` fields, so a live-state refresh doesn't
+duplicate the same two-field-table construction twice.
+-}
+buildPointTable : Vec2 -> State -> ( Value, State )
+buildPointTable point state =
+    let
+        ( id, state1 ) =
+            Interpreter.allocCell state
+    in
+    ( VTable id
+    , { state1 | heap = Dict.insert id (Dict.fromList [ ( "x", VNumber point.x ), ( "y", VNumber point.y ) ]) state1.heap }
+    )
 
 
 stampActor : Actor -> State -> State
@@ -672,16 +560,24 @@ stampActor actor state =
                 fields =
                     Dict.get id state.heap |> Maybe.withDefault Dict.empty
 
+                ( positionValue, state1 ) =
+                    buildPointTable actor.position state
+
+                ( useValue, state2 ) =
+                    buildPointTable actor.usePosition state1
+
                 stamped =
                     fields
-                        |> Dict.insert "_x" (VNumber actor.position.x)
-                        |> Dict.insert "_y" (VNumber actor.position.y)
+                        |> Dict.insert "_position" positionValue
                         |> Dict.insert "_room" (actor.roomId |> Maybe.map VString |> Maybe.withDefault VNil)
                         |> Dict.insert "_walking?" (VBool (isWalking actor))
                         |> Dict.insert "_talking?" (VBool (isTalking actor))
                         |> Dict.insert "_direction" (VString (Direction.name actor.direction))
+                        |> Dict.insert "_use_position" useValue
+                        |> Dict.insert "_use_direction" (VString (Direction.name actor.useDirection))
+                        |> Dict.insert "_interactive?" (VBool actor.interactive)
             in
-            { state | heap = Dict.insert id stamped state.heap }
+            { state2 | heap = Dict.insert id stamped state2.heap }
 
         _ ->
             state
@@ -732,45 +628,6 @@ see into a child frame, which is exactly why this can't reuse
 bindReservedGlobal : String -> Value -> State -> State
 bindReservedGlobal name value state =
     { state | heap = Dict.update 0 (Maybe.map (Dict.insert name value)) state.heap }
-
-
-{-| `Nothing` means "not Zak-dispatchable, use `elmDispatch` instead" —
-three separate ways that can happen: `target` has no `zakBehavior` at
-all; `noun2` names an actor with no `zakBehavior` of its own; or the
-table simply doesn't define a field named `verb` (legal — Zak's own
-"structural presence" model, `design/Engine Implementation.md`'s "Verbs"
-section — an actor can define only some verbs and fall back to
-`elmDispatch`'s generic reply for the rest). Only once a real Zak
-function value is actually found does this call it.
--}
-zakDispatch : VerbId -> Maybe ActorId -> Actor -> { a | actors : Dict ActorId Actor, zakState : State } -> Maybe ( List WorldChange, State )
-zakDispatch verb noun2 target model =
-    target.zakBehavior
-        |> Maybe.andThen
-            (\selfValue ->
-                verbArgs noun2 selfValue model.actors
-                    |> Maybe.andThen
-                        (\args ->
-                            Load.readField model.zakState selfValue verb
-                                |> Maybe.map (\fnValue -> callVerb model.zakState fnValue args)
-                        )
-            )
-
-
-{-| The arguments a Zak verb function gets: `self` always, plus (when
-`noun2` is present) the other actor's own table too, self first. `Nothing`
-if `noun2`'s actor has no `zakBehavior` of its own — inferred, not
-confirmed against any real two-actor verb example in this repo yet.
--}
-verbArgs : Maybe ActorId -> Value -> Dict ActorId Actor -> Maybe (List Value)
-verbArgs noun2 selfValue actors =
-    case noun2 of
-        Just otherId ->
-            (getSafe otherId actors).zakBehavior
-                |> Maybe.map (\otherValue -> [ selfValue, otherValue ])
-
-        Nothing ->
-            Just [ selfValue ]
 
 
 {-| The `VerbId` a left-click on `target` should run when nothing is
@@ -1561,11 +1418,13 @@ walkTo sourceSize walkboxes target actor =
 
 {-| Advances every time-based motor by `dt`. The returned `Bool` is `True`
 exactly on the tick a `Walking` motor completes -- `Main.elm`'s per-tick
-actor-update loop uses it to know when to resolve a `pendingVerb` that was
-waiting on this actor to arrive (see `Actor.resolvePendingVerb`'s own
-doc). `Talking`'s own completion needs no equivalent signal -- nothing
-external depends on it since `wait`/`runLock` stopped being derived from
-actor motors at all.
+actor-update loop uses it to know when to call the Zak-side
+`_on_actor_arrived` (`Game/SystemHelpers.zak`, via `Actor.callGlobal`),
+which is what actually resolves whatever verb call this actor might have
+deferred until arriving (`self._exec`, entirely Zak-side state now --
+see that function's own doc). `Talking`'s own completion needs no
+equivalent signal -- nothing external depends on it since `wait`/
+`runLock` stopped being derived from actor motors at all.
 -}
 update : Float -> Actor -> ( Bool, Actor )
 update dt actor =
@@ -1781,7 +1640,8 @@ natives =
                     , ( "actor_at", NativeFunction actorAtNative )
                     , ( "set_costume", NativeFunction setCostumeNative )
                     , ( "face", NativeFunction faceNative )
-                    , ( "use_position", NativeFunction usePositionNative )
+                    , ( "set_use_position", NativeFunction setUsePositionNative )
+                    , ( "use_position", NativeZakExpr "function(actor): return { x = actor._position.x + actor._use_position.x, y = actor._position.y + actor._use_position.y, direction = actor._use_direction } end" )
                     , ( "stop_walking", NativeFunction stopWalkingNative )
                     , ( "walk_forward", NativeFunction walkForwardNative )
                     , ( "set_hotspot", NativeFunction setHotspotNative )
@@ -1790,7 +1650,7 @@ natives =
                     , ( "use_walkbox_set", NativeFunction useWalkboxSetNative )
                     , ( "walking?", NativeZakExpr "function(actor): return actor._walking? end" )
                     , ( "talking?", NativeZakExpr "function(actor): return actor._talking? end" )
-                    , ( "position", NativeZakExpr "function(actor): return { x = actor._x, y = actor._y } end" )
+                    , ( "position", NativeZakExpr "function(actor): return actor._position end" )
                     , ( "facing", NativeZakExpr "function(actor): return actor._direction end" )
                     , ( "in_room?", NativeZakExpr "function(actor, room): return actor._room == room._id end" )
                     , ( "select", NativeFunction selectNative )
@@ -2023,7 +1883,7 @@ faceNative state args =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| `Actor.use_position(actor, position, direction)` — queues a
+{-| `Actor.set_use_position(actor, position, direction)` — queues a
 `"use_position"` effect naming `actor`'s id and the real `usePosition`/
 `useDirection` pair to set. Both arguments are always required, unlike
 the real reference's own `actorUsePos(actor,pos[,facing])` (an optional
@@ -2043,9 +1903,16 @@ on) -- sidestepped entirely by not needing it.
 JSON-driven promotion) -- this is the first thing that lets a *costumed*
 actor (Delores/Coroner) set them via Zak at all; both stay at `Actor.
 make`'s defaults (`Vector2.zero`/`Right`) forever otherwise.
+
+Named with the `set_` prefix (unlike its own original name, bare
+`use_position`) to leave that name free for the separate read-only
+getter (`natives`, above) -- getter and setter are always two separate
+natives in this table, never a single one branching on arg count,
+matching `set_costume`/`set_hotspot`/`set_ignores_walkboxes`'s own
+already-established naming.
 -}
-usePositionNative : State -> List Value -> Result RuntimeError ( Value, State )
-usePositionNative state args =
+setUsePositionNative : State -> List Value -> Result RuntimeError ( Value, State )
+setUsePositionNative state args =
     case args of
         [ actorValue, posValue, VString dirString ] ->
             let

@@ -373,14 +373,14 @@ suite =
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal (defineActorDefaults taylor ++ [ ActorSetDirection "Taylor" Back ])
-            , test "Actor.use_position drains into an ActorSetUsePosition WorldChange, alongside the create_actor effect define_actor already queues" <|
+            , test "Actor.set_use_position drains into an ActorSetUsePosition WorldChange, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let
                         ( taylor, state ) =
                             runWorldWithActor
                                 """
                                 let taylor = define_actor("Taylor", { health = 100 })
-                                Actor.use_position(taylor, { x = 10, y = 20 }, "Front")
+                                Actor.set_use_position(taylor, { x = 10, y = 20 }, "Front")
                                 return taylor
                                 """
 

@@ -7,7 +7,7 @@ import Browser.Dom
 import Browser.Events as E
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, SceneId, WorldChange(..), inventoryId)
+import Engine exposing (Actor, ActorId, SceneId, VerbId, WorldChange(..), inventoryId)
 import Engine.Actor as Actor
 import Engine.Animation as Animation exposing (Animation)
 import Engine.Assets as Assets exposing (LoadStatus)
@@ -849,17 +849,20 @@ playingUpdate msg model =
                                 accumWithActor =
                                     { accum | actors = Dict.insert a.id newActor accum.actors }
                             in
-                            case ( arrived, newActor.pendingVerb ) of
-                                ( True, Just pending ) ->
-                                    -- The `Walking` motor a `pendingVerb`
-                                    -- was waiting on just completed --
-                                    -- resolve it now, same tick. See
-                                    -- `Actor.resolvePendingVerb`'s own doc.
+                            case ( arrived, newActor.zakBehavior ) of
+                                ( True, Just targetValue ) ->
+                                    -- A `Walking` motor just completed --
+                                    -- call the Zak-side `_on_actor_arrived`
+                                    -- (`Game/SystemHelpers.zak`) unconditionally,
+                                    -- same as real `_actorArrived` firing on
+                                    -- every arrival; it decides for itself
+                                    -- whether `self._exec` (a verb deferred
+                                    -- by `exec_sentence`) is actually waiting.
                                     let
-                                        ( changes, resolvedAccum ) =
-                                            Actor.resolvePendingVerb a.id pending accumWithActor
+                                        ( changes, newZakState ) =
+                                            Actor.callGlobal "_on_actor_arrived" [ targetValue ] accumWithActor
                                     in
-                                    { resolvedAccum | pendingChanges = resolvedAccum.pendingChanges ++ changes }
+                                    { accumWithActor | zakState = newZakState, pendingChanges = accumWithActor.pendingChanges ++ changes }
 
                                 _ ->
                                     accumWithActor
@@ -975,7 +978,7 @@ playingUpdate msg model =
                             -- real engine's `openVerbsFor`) is deferred.
                             let
                                 ( changes, newZakState ) =
-                                    Actor.runScript Verb.look_at Nothing target model
+                                    execSentence Verb.look_at target Nothing model
                             in
                             ( { model | pendingChanges = changes, zakState = newZakState }
                             , Cmd.none
@@ -1002,7 +1005,7 @@ playingUpdate msg model =
                                     else
                                         let
                                             ( changes, newZakState ) =
-                                                Actor.runScript verb Nothing target model
+                                                execSentence verb target Nothing model
                                         in
                                         ( { model | pendingChanges = changes, zakState = newZakState }
                                         , Cmd.none
@@ -1016,7 +1019,7 @@ playingUpdate msg model =
                                     -- "use X with" mode forever.
                                     let
                                         ( changes, newZakState ) =
-                                            Actor.runScript Verb.use_with (Just itemId) target model
+                                            execSentence Verb.use_with target (Just itemId) model
                                     in
                                     ( { model | pendingChanges = changes, zakState = newZakState, armedUseWith = Nothing }
                                     , Cmd.none
@@ -1114,6 +1117,46 @@ playingUpdate msg model =
 
         _ ->
             ( model, Cmd.none )
+
+
+{-| The one entry point every `MouseClicked` verb-dispatch call site now
+goes through -- calls the Zak-side `_on_object_clicked` (`Game/
+SystemHelpers.zak`, via `Actor.callGlobal`), which owns the whole "walk
+there first, then react" orchestration this used to be `Actor.runScript`/
+`Engine.Actor`'s own pending-verb machinery (see the plan for the full
+before/after).
+
+`target.zakBehavior == Nothing` (a pure JSON-geometry object with no
+matching `define_object` call at all, e.g. Diner's own `counter`/
+`kitchen`) is a narrow, deliberate exception, handled directly in Elm
+rather than passed into `_on_object_clicked` as `nil` -- the Zak side
+assumes a real table (`target._room`, `Actor.use_position(target)`, ...),
+and there's nothing Zak-meaningful to walk-then-react about for an object
+that was never `define_object`d at all. Matches the old `elmDispatch`'s
+own exact reply for this case, just without a walk first (the old
+`runScript` never walked for one either, since dispatch was always
+immediate whenever `zakDispatch` had nothing to find).
+-}
+execSentence : VerbId -> Actor -> Maybe ActorId -> PlayingModel -> ( List WorldChange, State )
+execSentence verb target noun2 model =
+    case target.zakBehavior of
+        Just targetValue ->
+            let
+                noun2Value =
+                    noun2
+                        |> Maybe.andThen (\id -> Actor.get id model.actors)
+                        |> Maybe.andThen .zakBehavior
+                        |> Maybe.withDefault VNil
+            in
+            Actor.callGlobal "_on_object_clicked" [ VString verb, targetValue, noun2Value ] model
+
+        Nothing ->
+            case model.currentActorId of
+                Just actorId ->
+                    ( [ ActorSay actorId "Nothing happens." ], model.zakState )
+
+                Nothing ->
+                    ( [], model.zakState )
 
 
 applyChanges : Float -> PlayingModel -> PlayingModel
@@ -1218,17 +1261,23 @@ applyChangesHelp dt changes model =
                         in
                         -- If `walkTo` didn't actually start a `Walking`
                         -- motor (already close enough), there's no future
-                        -- motor-completion tick to resolve a `pendingVerb`
-                        -- with -- resolve it right here instead. See
-                        -- `Actor.resolvePendingVerb`'s own doc.
-                        case Actor.get actorId newActors |> Maybe.andThen (\a -> Maybe.map (\p -> ( a, p )) a.pendingVerb) of
-                            Just ( actor, pending ) ->
+                        -- motor-completion tick to call the Zak-side
+                        -- `_on_actor_arrived` with -- call it right here
+                        -- instead, same as the other trigger site (`Main.
+                        -- elm`'s per-tick loop), unconditionally.
+                        case Actor.get actorId newActors of
+                            Just actor ->
                                 if Actor.getWalking actor == Nothing then
-                                    let
-                                        ( resolvedChanges, resolvedModel ) =
-                                            Actor.resolvePendingVerb actorId pending newModel
-                                    in
-                                    applyChangesHelp dt (resolvedChanges ++ rest) resolvedModel
+                                    case actor.zakBehavior of
+                                        Just targetValue ->
+                                            let
+                                                ( resolvedChanges, newZakState ) =
+                                                    Actor.callGlobal "_on_actor_arrived" [ targetValue ] newModel
+                                            in
+                                            applyChangesHelp dt (resolvedChanges ++ rest) { newModel | zakState = newZakState }
+
+                                        Nothing ->
+                                            applyChangesHelp dt rest newModel
 
                                 else
                                     applyChangesHelp dt rest newModel

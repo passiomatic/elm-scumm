@@ -24,8 +24,10 @@ import Zak.Runtime as Runtime exposing (RuntimeError(..), State, Value(..))
 `define_scene` still need) and `Engine.Actor.natives` (`say_line`/
 `shut_up`/`walk_to`, so a verb body can actually queue an effect) --
 mirrors `Test.Engine.Actor`'s own `runWithState` helper. `define_actor`/
-`define_scene`/`define_object` themselves are real Zak source now
-(`Game/ActorHelpers.zak`/`SystemHelpers.zak`), imported here via
+`define_scene`/`define_object`, and the click → walk → verb-dispatch
+orchestration (`exec_sentence`/`_on_actor_arrived`/`_call_verb`) are all
+real Zak source now (`Game/ActorHelpers.zak`/`SystemHelpers.zak`,
+`Game/Helpers.zak`'s own `point`), imported here via
 `DefineHelpersFixture`'s own hand-synced mirror (`elm-test` can't fetch
 the real files the way `Main.elm` does).
 -}
@@ -37,7 +39,8 @@ runWithState source =
 
         state1 =
             case
-                I.importSource "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource state0
+                I.importSource "Helpers.zak" DefineHelpersFixture.helpersSource state0
+                    |> Result.andThen (\( _, s ) -> I.importSource "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
                     |> Result.andThen (\( _, s ) -> I.importSource "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
             of
                 Ok ( _, s ) ->
@@ -55,13 +58,15 @@ runWithState source =
 
 
 {-| A bare `Actor.make`-built actor, with `zakState` supplied separately --
-`runScript`'s widened context needs `actors`/`zakState`/`rooms`/
-`currentActorId`, matching its own type signature. `rooms` is a single
-placeholder scene, not anything any of these tests actually inspect -- it
-only exists so `runScript`/`dispatchVerb`'s own `_current_scene` stamp
-(`Engine.Actor.stampCurrentScene`) has *some* real `Zipper Scene` to read
-via `Zipper.current`, the same "present but not the point of this test"
-role `zakState` itself already plays in most of these cases.
+`Actor.callGlobal`'s widened context needs `actors`/`zakState`/`rooms`/
+`currentActorId`, matching its own type signature (`currentActorId` isn't
+read by `callGlobal` itself, but stays here as a superset field the
+record still satisfies). `rooms` is a single placeholder scene, not
+anything any of these tests actually inspect -- it only exists so
+`callGlobal`'s own `_current_scene` stamp (`Engine.Actor.
+stampCurrentScene`) has *some* real `Zipper Scene` to read via
+`Zipper.current`, the same "present but not the point of this test" role
+`zakState` itself already plays in most of these cases.
 `currentActorId` is hardcoded to `Just "Delores"` -- the same fixed value
 every one of these tests implicitly assumed back when `Actor.heroId` was
 a hardcoded Elm constant, now made explicit instead.
@@ -101,67 +106,53 @@ suite =
 
 runScriptSuite : Test
 runScriptSuite =
-    describe "Actor.runScript (Zak-first, Elm-closure fallback)"
-        [ test "a Zak-defined verb function runs instead of the Elm closure" <|
+    describe "click → walk → react orchestration (Game/SystemHelpers.zak: exec_sentence / _on_actor_arrived / _call_verb)"
+        [ test "_call_verb runs the matching verb function directly, with self = the target (not the acting actor)" <|
             \_ ->
                 let
-                    ( value, state ) =
+                    ( _, state ) =
                         runWithState
                             """
-                            return define_actor("Taylor", {
+                            let taylor = define_actor("Taylor", {
                                 verb_talk_to = function(self):
                                     Actor.say_line(self, "Hello!")
                                     return nil
                                 end
                             })
+                            _call_verb(taylor, "verb_talk_to", nil)
+                            return nil
                             """
 
-                    actor =
-                        Actor.make "Taylor" "Taylor" |> Actor.setZakBehavior value
-
-                    ( changes, _ ) =
-                        Actor.runScript Verb.talk_to Nothing actor (context state (Dict.singleton "Taylor" actor))
+                    ( effects, _ ) =
+                        I.drainEffects state
                 in
-                -- define_actor above also queues its own create_actor/
-                -- hide_default_layers/set_hotspot effects (Engine.Natives.
-                -- define_actor), still pending on `state` when runScript
-                -- drains them alongside whatever the verb itself queues --
-                -- filtered out here, this test is only about the verb's own
-                -- effect.
-                List.filter (not << isDefineActorNoise) changes
-                    |> Expect.equal [ ActorSay "Taylor" "Hello!" ]
-        , test "zakBehavior = Nothing still runs the old Elm closure -- zero regression for every existing actor" <|
+                effects
+                    |> List.filter (\effect -> effect.name == "say_line")
+                    |> List.map .args
+                    |> Expect.equal [ [ VString "Taylor", VString "Hello!" ] ]
+        , test "_call_verb falls back to \"Nothing happens.\", said by the current actor, when the target defines no matching verb function" <|
             \_ ->
                 let
                     ( _, state ) =
-                        runWithState "return 1"
-
-                    actor =
-                        Actor.make "Taylor" "Taylor"
-
-                    ( changes, _ ) =
-                        Actor.runScript Verb.look_at Nothing actor (context state (Dict.singleton "Taylor" actor))
-                in
-                changes |> Expect.equal [ ActorSay "Delores" "Nothing happens." ]
-        , test "a Zak table that doesn't define the invoked verb falls back to the Elm closure too, not an error" <|
-            \_ ->
-                let
-                    ( value, state ) =
                         runWithState
                             """
-                            return define_actor("Taylor", {
+                            let hero = define_actor("Delores", {})
+                            Actor.select(hero)
+                            let taylor = define_actor("Taylor", {
                                 verb_talk_to = function(self): return nil end
                             })
+                            _call_verb(taylor, "verb_look_at", nil)
+                            return nil
                             """
 
-                    actor =
-                        Actor.make "Taylor" "Taylor" |> Actor.setZakBehavior value
-
-                    ( changes, _ ) =
-                        Actor.runScript Verb.look_at Nothing actor (context state (Dict.singleton "Taylor" actor))
+                    ( effects, _ ) =
+                        I.drainEffects state
                 in
-                changes |> Expect.equal [ ActorSay "Delores" "Nothing happens." ]
-        , test "a verb body raising a RuntimeError becomes a ScriptError, and zakState is left as it was right before the verb itself ran" <|
+                effects
+                    |> List.filter (\effect -> effect.name == "say_line")
+                    |> List.map .args
+                    |> Expect.equal [ [ VString "Delores", VString "Nothing happens." ] ]
+        , test "a verb body raising a RuntimeError becomes a ScriptError when dispatched through Actor.callGlobal, and zakState is left as it was right before the call" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -179,7 +170,7 @@ runScriptSuite =
                         Dict.singleton "Taylor" actor
 
                     ( changes, newZakState ) =
-                        Actor.runScript Verb.talk_to Nothing actor (context state actors)
+                        Actor.callGlobal "_call_verb" [ value, VString Verb.talk_to, VNil ] (context state actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -190,16 +181,16 @@ runScriptSuite =
                             other ->
                                 Expect.fail ("expected a single ScriptError, got: " ++ Debug.toString other)
                     , \_ ->
-                        -- Not raw `state` any more: `runScript` now refreshes every
+                        -- Not raw `state` any more: `callGlobal` refreshes every
                         -- actor's own live-state snapshot (`Actor.refreshLiveState`)
-                        -- plus `current_scene` (`Actor.stampCurrentScene`, against
+                        -- plus `_current_scene` (`Actor.stampCurrentScene`, against
                         -- `context`'s own placeholder `rooms`) *before* attempting to
                         -- dispatch at all -- a real, deliberate part of the state a
                         -- script runs against, not "effects the failed verb itself
                         -- queued" (which genuinely still don't survive a
-                        -- RuntimeError). So the guarantee is now "unchanged from
-                        -- right before the verb ran", not "unchanged from the
-                        -- caller's own original state".
+                        -- RuntimeError). So the guarantee is "unchanged from right
+                        -- before the call", not "unchanged from the caller's own
+                        -- original state".
                         newZakState
                             |> Expect.equal
                                 (Actor.refreshLiveState actors state
@@ -225,7 +216,7 @@ runScriptSuite =
                         Actor.make "Taylor" "Taylor" |> Actor.setZakBehavior value
 
                     ( changes, _ ) =
-                        Actor.runScript Verb.talk_to Nothing actor (context state (Dict.singleton "Taylor" actor))
+                        Actor.callGlobal "_call_verb" [ value, VString Verb.talk_to, VNil ] (context state (Dict.singleton "Taylor" actor))
                 in
                 case changes of
                     [ ScriptError message ] ->
@@ -233,127 +224,217 @@ runScriptSuite =
 
                     other ->
                         Expect.fail ("expected a single ScriptError, got: " ++ Debug.toString other)
-        , test "a real room target defers dispatch entirely: runScript doesn't run the verb yet, just queues a pendingVerb (via ActorUpdate) and starts the walk" <|
+        , test "exec_sentence stashes the pending verb on the selected actor's own _exec table (target stored as a real table reference, matching real DeloresDev's actor._exec <- {verb, noun1, noun2}) and starts a walk toward the target's use_position" <|
             \_ ->
                 let
-                    ( _, state ) =
-                        runWithState "return 1"
+                    ( combined, state0 ) =
+                        runWithState
+                            """
+                            let hero = define_actor("Delores", {})
+                            Actor.select(hero)
+                            let target = define_actor("CashRegister", {})
+                            return { hero = hero, target = target }
+                            """
+
+                    heroValue =
+                        Load.readField state0 combined "hero" |> Maybe.withDefault VNil
+
+                    targetValue =
+                        Load.readField state0 combined "target" |> Maybe.withDefault VNil
+
+                    hero =
+                        Actor.make "Delores" "Delores" |> Actor.setZakBehavior heroValue
 
                     target =
                         Actor.make "CashRegister" "Cash Register"
-                            |> Actor.setRoom "Diner"
+                            |> Actor.setZakBehavior targetValue
                             |> Actor.setUsePosition (vec2 50 0)
-
-                    hero =
-                        Actor.make "Delores" "Delores" |> Actor.setRoom "Diner"
 
                     actors =
                         Dict.fromList [ ( "Delores", hero ), ( "CashRegister", target ) ]
 
                     ( changes, newZakState ) =
-                        Actor.runScript Verb.look_at Nothing target (context state actors)
+                        Actor.callGlobal "exec_sentence" [ VString Verb.look_at, targetValue, VNil ] (context state0 actors)
                 in
-                case changes of
-                    [ ActorUpdate updatedActorId setPending, ActorWalkTo walkActorId walkTarget ] ->
-                        Expect.all
-                            [ \_ -> updatedActorId |> Expect.equal "Delores"
-                            , \_ -> walkActorId |> Expect.equal "Delores"
-                            , \_ -> walkTarget |> Expect.equal (Actor.absUsePosition target)
-                            , \_ ->
-                                (setPending hero).pendingVerb
-                                    |> Expect.equal (Just { verb = Verb.look_at, noun2 = Nothing, targetId = "CashRegister" })
-                            , \_ -> newZakState |> Expect.equal state
-                            ]
-                            ()
-
-                    other ->
-                        Expect.fail ("expected [ActorUpdate, ActorWalkTo], got: " ++ Debug.toString other)
-        , test "resolvePendingVerb re-fetches the live target, dispatches the verb, faces it, and clears pendingVerb" <|
+                Expect.all
+                    [ \_ ->
+                        Load.readField newZakState heroValue "_exec"
+                            |> Maybe.andThen (\execValue -> Load.readField newZakState execValue "verb")
+                            |> Expect.equal (Just (VString Verb.look_at))
+                    , \_ ->
+                        Load.readField newZakState heroValue "_exec"
+                            |> Maybe.andThen (\execValue -> Load.readField newZakState execValue "target")
+                            |> Expect.equal (Just targetValue)
+                    , \_ ->
+                        changes |> List.member (ActorWalkTo "Delores" (vec2 50 0)) |> Expect.equal True
+                    ]
+                    ()
+        , test "_on_actor_arrived faces the target, dispatches the verb (self = target), and clears _exec, once the actor's live position is within reach of the target's own use_position" <|
             \_ ->
                 let
-                    ( value, state ) =
+                    ( combined, state0 ) =
                         runWithState
                             """
-                            return define_actor("Taylor", {
+                            let hero = define_actor("Delores", {})
+                            let taylor = define_actor("Taylor", {
                                 verb_look_at = function(self):
                                     Actor.say_line(self, "A friendly face.")
                                     return nil
                                 end
                             })
+                            hero._exec = { verb = "verb_look_at", target = taylor, noun2 = nil }
+                            return { hero = hero, taylor = taylor }
                             """
 
-                    target =
-                        Actor.make "Taylor" "Taylor"
-                            |> Actor.setZakBehavior value
-                            |> Actor.setRoom "Diner"
-                            |> Actor.setUseDirection Back
+                    heroValue =
+                        Load.readField state0 combined "hero" |> Maybe.withDefault VNil
 
-                    pending =
-                        { verb = Verb.look_at, noun2 = Nothing, targetId = "Taylor" }
+                    taylorValue =
+                        Load.readField state0 combined "taylor" |> Maybe.withDefault VNil
 
                     hero =
                         Actor.make "Delores" "Delores"
-                            |> Actor.setRoom "Diner"
-                            |> (\a -> { a | pendingVerb = Just pending })
+                            |> Actor.setZakBehavior heroValue
+                            |> Actor.setPosition (vec2 10 20)
+
+                    taylor =
+                        Actor.make "Taylor" "Taylor"
+                            |> Actor.setZakBehavior taylorValue
+                            |> Actor.setUsePosition (vec2 10 20)
+                            |> Actor.setUseDirection Back
 
                     actors =
-                        Dict.fromList [ ( "Delores", hero ), ( "Taylor", target ) ]
+                        Dict.fromList [ ( "Delores", hero ), ( "Taylor", taylor ) ]
 
-                    ( changes, resolvedModel ) =
-                        Actor.resolvePendingVerb "Delores" pending (context state actors)
+                    ( changes, newZakState ) =
+                        Actor.callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
                         List.filter (not << isDefineActorNoise) changes
                             |> Expect.equal [ ActorSetDirection "Delores" Back, ActorSay "Taylor" "A friendly face." ]
                     , \_ ->
-                        Actor.get "Delores" resolvedModel.actors
-                            |> Maybe.andThen .pendingVerb
-                            |> Expect.equal Nothing
+                        Load.readField newZakState heroValue "_exec" |> Expect.equal (Just VNil)
                     ]
                     ()
-        , test "resolvePendingVerb silently drops the pending verb if the target no longer resolves (e.g. it left the room)" <|
+        , test "_on_actor_arrived says \"I can't reach that.\" and doesn't dispatch the verb when still too far from the target's own use_position" <|
             \_ ->
                 let
-                    ( _, state ) =
-                        runWithState "return 1"
+                    ( combined, state0 ) =
+                        runWithState
+                            """
+                            let hero = define_actor("Delores", {})
+                            let taylor = define_actor("Taylor", {
+                                verb_look_at = function(self): return nil end
+                            })
+                            hero._exec = { verb = "verb_look_at", target = taylor, noun2 = nil }
+                            return { hero = hero, taylor = taylor }
+                            """
 
-                    pending =
-                        { verb = Verb.look_at, noun2 = Nothing, targetId = "Gone" }
+                    heroValue =
+                        Load.readField state0 combined "hero" |> Maybe.withDefault VNil
+
+                    taylorValue =
+                        Load.readField state0 combined "taylor" |> Maybe.withDefault VNil
 
                     hero =
-                        Actor.make "Delores" "Delores" |> (\a -> { a | pendingVerb = Just pending })
+                        Actor.make "Delores" "Delores"
+                            |> Actor.setZakBehavior heroValue
+                            |> Actor.setPosition (vec2 1000 1000)
+
+                    taylor =
+                        Actor.make "Taylor" "Taylor"
+                            |> Actor.setZakBehavior taylorValue
+                            |> Actor.setUsePosition (vec2 10 20)
 
                     actors =
-                        Dict.singleton "Delores" hero
+                        Dict.fromList [ ( "Delores", hero ), ( "Taylor", taylor ) ]
 
-                    ( changes, resolvedModel ) =
-                        Actor.resolvePendingVerb "Delores" pending (context state actors)
+                    ( changes, newZakState ) =
+                        Actor.callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
-                    [ \_ -> changes |> Expect.equal []
-                    , \_ ->
-                        Actor.get "Delores" resolvedModel.actors
-                            |> Maybe.andThen .pendingVerb
-                            |> Expect.equal Nothing
+                    [ \_ ->
+                        List.filter (not << isDefineActorNoise) changes
+                            |> Expect.equal [ ActorSay "Delores" "I can't reach that." ]
+                    , \_ -> Load.readField newZakState heroValue "_exec" |> Expect.equal (Just VNil)
                     ]
                     ()
-        , test "a verb dispatch stamps _current_scene onto the global frame with the current room's own zakBehavior value" <|
+        , test "_on_actor_arrived skips dispatch entirely (no ScriptError, no say_line) when the target became untouchable while the actor was walking there" <|
             \_ ->
                 let
-                    ( _, state ) =
-                        runWithState "return 1"
+                    ( combined, state0 ) =
+                        runWithState
+                            """
+                            let hero = define_actor("Delores", {})
+                            let taylor = define_actor("Taylor", {
+                                verb_look_at = function(self): return nil end
+                            })
+                            hero._exec = { verb = "verb_look_at", target = taylor, noun2 = nil }
+                            return { hero = hero, taylor = taylor }
+                            """
+
+                    heroValue =
+                        Load.readField state0 combined "hero" |> Maybe.withDefault VNil
+
+                    taylorValue =
+                        Load.readField state0 combined "taylor" |> Maybe.withDefault VNil
+
+                    hero =
+                        Actor.make "Delores" "Delores"
+                            |> Actor.setZakBehavior heroValue
+                            |> Actor.setPosition (vec2 10 20)
+
+                    taylor =
+                        Actor.make "Taylor" "Taylor"
+                            |> Actor.setZakBehavior taylorValue
+                            |> Actor.setUsePosition (vec2 10 20)
+                            |> Actor.setInteractive False
+
+                    actors =
+                        Dict.fromList [ ( "Delores", hero ), ( "Taylor", taylor ) ]
+
+                    ( changes, newZakState ) =
+                        Actor.callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
+                in
+                Expect.all
+                    [ \_ -> List.filter (not << isDefineActorNoise) changes |> Expect.equal []
+                    , \_ -> Load.readField newZakState heroValue "_exec" |> Expect.equal (Just VNil)
+                    ]
+                    ()
+        , test "_on_actor_arrived is a no-op when the actor has no pending _exec at all (arriving from an ordinary bare-room walk, no verb queued)" <|
+            \_ ->
+                let
+                    ( value, state0 ) =
+                        runWithState "return define_actor(\"Delores\", {})"
+
+                    hero =
+                        Actor.make "Delores" "Delores" |> Actor.setZakBehavior value
+
+                    ( changes, _ ) =
+                        Actor.callGlobal "_on_actor_arrived" [ value ] (context state0 (Dict.singleton "Delores" hero))
+                in
+                List.filter (not << isDefineActorNoise) changes |> Expect.equal []
+        , test "dispatching a verb through Actor.callGlobal stamps _current_scene onto the global frame with the current room's own zakBehavior value" <|
+            \_ ->
+                let
+                    ( value, state ) =
+                        runWithState
+                            """
+                            return define_actor("Taylor", {
+                                verb_look_at = function(self): return nil end
+                            })
+                            """
 
                     room =
                         Scene.make "Diner" |> Scene.setZakBehavior (VTable 999)
 
                     actor =
-                        Actor.make "Taylor" "Taylor"
+                        Actor.make "Taylor" "Taylor" |> Actor.setZakBehavior value
 
                     ( _, newZakState ) =
-                        Actor.runScript Verb.look_at
-                            Nothing
-                            actor
+                        Actor.callGlobal "_call_verb"
+                            [ value, VString Verb.look_at, VNil ]
                             { actors = Dict.singleton "Taylor" actor
                             , zakState = state
                             , rooms = Zipper.singleton room
@@ -463,8 +544,8 @@ their own motor independently, and -- the actual point of the redesign --
 an actor can have both a `Walking` and a `Talking` motor active at once,
 each completing on its own schedule. `update`'s own `Bool` return only
 ever reports the `Walking` motor's own completion (`True` on arrival) --
-`Main.elm`'s `pendingVerb` resolution is the one thing that needs to know
-when that happens; nothing needs an equivalent signal for `Talking`
+`Main.elm`'s `_on_actor_arrived` dispatch is the one thing that needs to
+know when that happens; nothing needs an equivalent signal for `Talking`
 completing, so it isn't one.
 -}
 motorsSuite : Test
@@ -689,7 +770,7 @@ anchorSuite =
 
 {-| The query-state gap fix: `Actor.refreshLiveState` stamps a live
 snapshot onto every actor's own `zakBehavior` table right before verb
-dispatch (`Engine.Actor.runScript`), and `Actor.walking?`/`talking?`/
+dispatch (`Engine.Actor.callGlobal`), and `Actor.walking?`/`talking?`/
 `position`/`facing`/`in_room?` (`Engine.Actor.natives`) are pure Zak
 source reading those reserved fields back -- no new `NativeFunction` at
 all for the queries themselves. See `design/Engine Implementation.md`'s
@@ -698,7 +779,7 @@ own write-up of the mechanism.
 queryStateSuite : Test
 queryStateSuite =
     describe "Actor.refreshLiveState / the live-state query natives"
-        [ test "stamps _x/_y/_room/_walking?/_talking?/_direction correctly for a walking, talking, room-placed actor" <|
+        [ test "stamps _position/_room/_walking?/_talking?/_direction correctly for a walking, talking, room-placed actor" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -717,8 +798,14 @@ queryStateSuite =
                         Actor.refreshLiveState (Dict.singleton "Taylor" actor) state
                 in
                 Expect.all
-                    [ \_ -> Load.readField newState value "_x" |> Expect.equal (Just (VNumber 10))
-                    , \_ -> Load.readField newState value "_y" |> Expect.equal (Just (VNumber 20))
+                    [ \_ ->
+                        Load.readField newState value "_position"
+                            |> Maybe.andThen (\posValue -> Load.readField newState posValue "x")
+                            |> Expect.equal (Just (VNumber 10))
+                    , \_ ->
+                        Load.readField newState value "_position"
+                            |> Maybe.andThen (\posValue -> Load.readField newState posValue "y")
+                            |> Expect.equal (Just (VNumber 20))
                     , \_ -> Load.readField newState value "_room" |> Expect.equal (Just (VString "Diner"))
                     , \_ -> Load.readField newState value "_walking?" |> Expect.equal (Just (VBool True))
                     , \_ -> Load.readField newState value "_talking?" |> Expect.equal (Just (VBool True))
@@ -783,7 +870,7 @@ queryStateSuite =
                             |> Actor.setDirection Back
 
                     ( changes, _ ) =
-                        Actor.runScript Verb.talk_to Nothing actor (context state (Dict.singleton "Taylor" actor))
+                        Actor.callGlobal "_call_verb" [ value, VString Verb.talk_to, VNil ] (context state (Dict.singleton "Taylor" actor))
                 in
                 List.filter (not << isDefineActorNoise) changes
                     |> Expect.equal
@@ -830,7 +917,7 @@ queryStateSuite =
                         Dict.fromList [ ( "Taylor", taylorActor ), ( "Coroner", coronerActor ) ]
 
                     ( changes, _ ) =
-                        Actor.runScript Verb.talk_to Nothing taylorActor (context state actors)
+                        Actor.callGlobal "_call_verb" [ taylorValue, VString Verb.talk_to, VNil ] (context state actors)
                 in
                 List.filter (not << isDefineActorNoise) changes
                     |> Expect.equal [ ActorSay "Taylor" "coroner walking" ]

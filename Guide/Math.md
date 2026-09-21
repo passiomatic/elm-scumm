@@ -4,7 +4,7 @@ Trigonometry, rounding, and the constant `pi`.
 
 ## Math.pi
 
-Pi, as a `Number`. A constant, not a function — write `Math.pi`, not `Math.pi()`.
+Pi, as a `Number`.
 
 ```
 Math.pi   -- 3.14159265358979

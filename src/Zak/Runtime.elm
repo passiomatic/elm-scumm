@@ -103,6 +103,7 @@ type RuntimeError
     | WrongArgCount { expected : Int, got : Int }
     | TypeError { expected : String, got : Value }
     | DivisionByZero String
+    | DomainError String
     | AssertionFailed String
     | IndexOutOfBounds { index : Float, length : Int }
     | NotAnInteger { index : Float }

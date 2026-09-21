@@ -12,11 +12,12 @@ Everything on this page is always available in a real Zak program, regardless of
 | `Math.cos(x)` | Cosine of angle `x`, in radians. |
 | `Math.sin(x)` | Sine of angle `x`, in radians. |
 | `Math.tan(x)` | Tangent of angle `x`, in radians. |
-| `Math.acos(x)` | Inverse cosine, in radians. |
-| `Math.asin(x)` | Inverse sine, in radians. |
+| `Math.acos(x)` | Inverse cosine, in radians. `x` outside `[-1, 1]` is a `DomainError`, not a silent `NaN` — same treatment as `Math.sqrt`, below. |
+| `Math.asin(x)` | Inverse sine, in radians. `x` outside `[-1, 1]` is a `DomainError`, not a silent `NaN` — same treatment as `Math.sqrt`, below. |
 | `Math.atan(x)` | Inverse tangent of the ratio `x`, in radians. Only returns angles in a half-circle range; use `Math.atan2` for the angle to a point. |
 | `Math.atan2(y, x)` | Angle, in radians, to the point `(x, y)` — full-circle range. Note the argument order: `y` comes first. |
 | `Math.round(x)` | Rounds `x` to the nearest whole number. Ties round up (toward positive infinity): `Math.round(1.5) == 2`, `Math.round(-1.5) == -1`. |
+| `Math.sqrt(x)` | Square root of `x`. Negative `x` is a `DomainError`, not a silent `NaN` — matches `checkedDivide`'s own "guard the domain, don't let a `NaN`/`Infinity` leak into later arithmetic" precedent for `/`/`//`. |
 | `Math.abs(x)` | Absolute value of `x`. |
 
 ```
@@ -24,6 +25,7 @@ Math.cos(Math.pi / 3)   -- 0.5
 Math.atan2(1, 1)        -- 0.785... (45 degrees)
 Math.round(1.5)         -- 2
 Math.round(-1.5)        -- -1
+Math.sqrt(16)           -- 4
 Math.abs(-4)            -- 4
 ```
 

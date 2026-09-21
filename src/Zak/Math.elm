@@ -28,6 +28,15 @@ breaks ties by always rounding *up* (toward positive infinity) — `round
 "round half away from zero" most people expect. `Math.round` inherits
 this exact behavior rather than reimplementing rounding some other way.
 
+`Math.sqrt`/`Math.acos`/`Math.asin` aren't bare `unaryNumber` wrappers —
+each has a real domain restriction (`sqrt`: no negatives; `acos`/`asin`:
+`[-1, 1]` only) where plain `Basics.sqrt`/`acos`/`asin` would silently
+return `NaN` instead of failing. Out-of-domain input is a real
+`DomainError` for all three, matching `Zak.Interpreter.checkedDivide`'s
+own "guard the domain, don't let a `NaN`/`Infinity` leak into a script's
+later arithmetic" precedent for `/`/`//`. See `domainChecked`'s own doc,
+below.
+
 Exposes `natives`, a single `"Math"` namespace entry — a fragment of the
 `Dict String NativeValue` `Zak.Interpreter` merges in automatically (along
 with `Zak.String`/`Zak.Debug`/`Zak.Globals`) for `run`/`initialWorld`/
@@ -49,12 +58,12 @@ natives =
                 , ( "cos", NativeFunction (unaryNumber cos) )
                 , ( "sin", NativeFunction (unaryNumber sin) )
                 , ( "tan", NativeFunction (unaryNumber tan) )
-                , ( "acos", NativeFunction (unaryNumber acos) )
-                , ( "asin", NativeFunction (unaryNumber asin) )
+                , ( "acos", NativeFunction acosNative )
+                , ( "asin", NativeFunction asinNative )
                 , ( "atan", NativeFunction (unaryNumber atan) )
                 , ( "atan2", NativeFunction (binaryNumber atan2) )
                 , ( "round", NativeFunction (unaryNumber (\n -> toFloat (round n))) )
-                , ( "sqrt", NativeFunction (unaryNumber sqrt) )
+                , ( "sqrt", NativeFunction sqrtNative )
                 , ( "abs"
                   , NativeZakExpr
                         """
@@ -88,6 +97,60 @@ unaryNumber f state args =
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| Like `unaryNumber`, but for a function with a real domain restriction
+— `isValid` decides whether `n` is in bounds, and `describeError` builds
+the `DomainError` message when it isn't (checked *before* ever calling
+`f`, rather than calling it and checking the result for `NaN` — cheaper,
+and reads as "this input is invalid" rather than "something already went
+wrong and now we're finding out"). Elm's own `Basics.sqrt`/`acos`/`asin`
+don't fail for an out-of-domain input, they silently return `NaN` (a
+real, valid `Float` — Elm has no separate "this computation failed"
+signal at that level), which would otherwise flow on into the caller's
+own later arithmetic as a value that famously isn't even equal to itself
+(`NaN == NaN` is `False`) — the exact class of surprising-Zak-value-not-
+obviously-wrong-until-much-later bug `Zak.Interpreter.checkedDivide`
+already guards `/`/`//` against for a zero divisor (see that function's
+own doc). `sqrt`/`acos`/`asin` (below) get the same treatment here,
+sharing this one check rather than each hand-rolling it.
+-}
+domainChecked : (Float -> Bool) -> (Float -> String) -> (Float -> Float) -> (State -> List Value -> Result RuntimeError ( Value, State ))
+domainChecked isValid describeError f state args =
+    case args of
+        [ VNumber n ] ->
+            if isValid n then
+                Ok ( VNumber (f n), state )
+
+            else
+                Err (DomainError (describeError n))
+
+        [ other ] ->
+            Err (TypeError { expected = "Number", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+sqrtNative : State -> List Value -> Result RuntimeError ( Value, State )
+sqrtNative =
+    domainChecked (\n -> n >= 0)
+        (\n -> "Math.sqrt(" ++ String.fromFloat n ++ ") is undefined (negative input)")
+        sqrt
+
+
+acosNative : State -> List Value -> Result RuntimeError ( Value, State )
+acosNative =
+    domainChecked (\n -> n >= -1 && n <= 1)
+        (\n -> "Math.acos(" ++ String.fromFloat n ++ ") is undefined (must be between -1 and 1)")
+        acos
+
+
+asinNative : State -> List Value -> Result RuntimeError ( Value, State )
+asinNative =
+    domainChecked (\n -> n >= -1 && n <= 1)
+        (\n -> "Math.asin(" ++ String.fromFloat n ++ ") is undefined (must be between -1 and 1)")
+        asin
 
 
 {-| Same as `unaryNumber`, for a two-argument `Float -> Float -> Float`

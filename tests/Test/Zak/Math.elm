@@ -82,6 +82,10 @@ suite =
             [ test "acos(1) is 0" <| \_ -> run "return Math.acos(1)" |> expectNumber 0
             , test "acos(0) is pi / 2" <| \_ -> run "return Math.acos(0)" |> expectNumber (pi / 2)
             , test "acos(0.5) matches Elm's own acos" <| \_ -> run "return Math.acos(0.5)" |> expectNumber (acos 0.5)
+            , test "input outside [-1, 1] is a DomainError, not a silent NaN" <|
+                \_ ->
+                    run "return Math.acos(2)"
+                        |> Expect.equal (Err (RuntimeError (DomainError "Math.acos(2) is undefined (must be between -1 and 1)")))
             , test "wrong argument count" <|
                 \_ -> run "return Math.acos()" |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 0 })))
             , test "wrong argument type" <|
@@ -91,6 +95,10 @@ suite =
             [ test "asin(0) is 0" <| \_ -> run "return Math.asin(0)" |> expectNumber 0
             , test "asin(1) is pi / 2" <| \_ -> run "return Math.asin(1)" |> expectNumber (pi / 2)
             , test "asin(0.5) matches Elm's own asin" <| \_ -> run "return Math.asin(0.5)" |> expectNumber (asin 0.5)
+            , test "input outside [-1, 1] is a DomainError, not a silent NaN" <|
+                \_ ->
+                    run "return Math.asin(-2)"
+                        |> Expect.equal (Err (RuntimeError (DomainError "Math.asin(-2) is undefined (must be between -1 and 1)")))
             , test "wrong argument count" <|
                 \_ -> run "return Math.asin(1, 2)" |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
             , test "wrong argument type" <|
@@ -143,6 +151,19 @@ suite =
                 \_ -> run "return Math.round(1, 2)" |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
             , test "wrong argument type" <|
                 \_ -> run "return Math.round(\"x\")" |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
+            ]
+        , describe "sqrt" <|
+            [ test "sqrt(16) is 4" <| \_ -> run "return Math.sqrt(16)" |> Expect.equal (Ok (VNumber 4))
+            , test "sqrt(0) is 0" <| \_ -> run "return Math.sqrt(0)" |> Expect.equal (Ok (VNumber 0))
+            , test "sqrt(2) matches Elm's own sqrt" <| \_ -> run "return Math.sqrt(2)" |> expectNumber (sqrt 2)
+            , test "negative input is a DomainError, not a silent NaN" <|
+                \_ ->
+                    run "return Math.sqrt(-4)"
+                        |> Expect.equal (Err (RuntimeError (DomainError "Math.sqrt(-4) is undefined (negative input)")))
+            , test "wrong argument count" <|
+                \_ -> run "return Math.sqrt(1, 2)" |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
+            , test "wrong argument type" <|
+                \_ -> run "return Math.sqrt(\"x\")" |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
             ]
         , describe "abs (Zak-defined, not native — lives in Math for namespace consistency, but gets its arity/type checking for free from ordinary function-call semantics)" <|
             [ test "abs on a negative number" <|

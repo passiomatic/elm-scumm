@@ -36,7 +36,7 @@ Math.tan(0)   -- 0
 
 ## Math.acos(x)
 
-Inverse cosine of `x`, in radians.
+Inverse cosine of `x`, in radians. `x` outside `[-1, 1]` is an error, not a `NaN` value.
 
 ```
 Math.acos(1)   -- 0
@@ -44,7 +44,7 @@ Math.acos(1)   -- 0
 
 ## Math.asin(x)
 
-Inverse sine of `x`, in radians.
+Inverse sine of `x`, in radians. `x` outside `[-1, 1]` is an error, not a `NaN` value.
 
 ```
 Math.asin(0)   -- 0
@@ -73,6 +73,14 @@ Rounds `x` to the nearest whole number. Ties round up, toward positive infinity.
 ```
 Math.round(1.5)    -- 2
 Math.round(-1.5)   -- -1
+```
+
+## Math.sqrt(x)
+
+Square root of `x`. Negative `x` is an error, not a `NaN` ("not a number") value.
+
+```
+Math.sqrt(16)   -- 4
 ```
 
 ## Math.abs(x)

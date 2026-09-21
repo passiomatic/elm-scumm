@@ -661,6 +661,9 @@ describeRuntimeError runtimeError =
         DivisionByZero explanation ->
             explanation
 
+        DomainError explanation ->
+            explanation
+
         AssertionFailed message ->
             message
 

@@ -25,7 +25,7 @@ import Zak.Runtime as Runtime exposing (RuntimeError(..), State, Value(..))
 `shut_up`/`walk_to`, so a verb body can actually queue an effect) --
 mirrors `Test.Engine.Actor`'s own `runWithState` helper. `define_actor`/
 `define_scene`/`define_object` themselves are real Zak source now
-(`src/Game/ActorHelpers.zak`/`SystemHelpers.zak`), imported here via
+(`Game/ActorHelpers.zak`/`SystemHelpers.zak`), imported here via
 `DefineHelpersFixture`'s own hand-synced mirror (`elm-test` can't fetch
 the real files the way `Main.elm` does).
 -}
@@ -636,7 +636,7 @@ walkboxPathfindingSuite =
 
 
 {-| Exercises `Actor.anchor`'s default `(0.5, 1.0)` (bottom-center/"feet")
-against a real costume size (`SpriteSheets/Delores.json`'s own, uniform
+against a real costume size (`Game/SpriteSheets/Delores.json`'s own, uniform
 across all 414 frames: `64x100`) -- confirms the math worked out in the
 anchor-rename plan: a walk/click target lands the actor's *feet*, not its
 sprite-center, and `(0,0)` (no costume) stays a no-op, matching this

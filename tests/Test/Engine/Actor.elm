@@ -30,7 +30,7 @@ under test) and `Engine.Natives.natives` (`_create_actor`/
 `initialWorld`/`runIncremental`, not `run`, since these tests need to
 inspect `state.pendingEffects` afterward, not just a script's own return
 value. `define_actor` itself is real Zak source now
-(`src/Game/ActorHelpers.zak`), imported here via `DefineHelpersFixture`'s
+(`Game/ActorHelpers.zak`), imported here via `DefineHelpersFixture`'s
 hand-synced mirror (`elm-test` can't fetch the real file the way
 `Main.elm` does) -- needed to build a fake actor argument for
 `say_line`/`walk_to`.

@@ -504,7 +504,7 @@ startingSceneId =
 own compiled-in Zak _behavior_ sources (a separate, later "Web loading
 strategy" piece per `design/Engine Implementation.md`): this is real,
 sizeable data naturally suited to the async-fetch channel that already
-exists here. Every room's `Scene` lives at this same `src/Game/<id>.json`
+exists here. Every room's `Scene` lives at this same `Game/<id>.json`
 path, matching `Diner.json`/`MainStreet.json`/`AStreet.json` today.
 -}
 sceneUrl : SceneId -> String
@@ -513,25 +513,28 @@ sceneUrl sceneId =
 
 
 {-| A sprite sheet's frame data -- fetched the same way `Tools/
-SceneStudio.elm` already does (`"./SpriteSheets/" ++ scene.sheet ++
+SceneStudio.elm` already does (`"./Game/SpriteSheets/" ++ scene.sheet ++
 ".json"`), needed to render a `Scene`'s geometry at all (frame name ->
 pixel rect). Takes the sheet _name_ (`Scene.sheet`), not a room id --
 they happen to match for every real room so far, but aren't the same
-concept.
+concept. Nested under `Game/`, same as every other real game asset
+(`sceneUrl`/`costumeUrl`) -- grouping every game-specific resource under
+one folder so a future multi-game setup can swap the whole thing out by
+pointing at a different `Game/`-shaped directory instead.
 -}
 spriteSheetUrl : String -> String
 spriteSheetUrl sheetName =
-    "./SpriteSheets/" ++ sheetName ++ ".json"
+    "./Game/SpriteSheets/" ++ sheetName ++ ".json"
 
 
 {-| A costume's full animation rig -- matches Delores's own real
-`default_costume = "DeloresAnimation"` (`src/Game/Boot.zak`), which names
-`Animation/DeloresAnimation.json` directly, the same convention
-`sceneUrl` already uses for a room's own JSON.
+`default_costume = "DeloresAnimation"` (`Game/Boot.zak`), which names
+`Game/Animation/DeloresAnimation.json` directly, the same convention
+`sceneUrl`/`spriteSheetUrl` already use for a room's own JSON.
 -}
 costumeUrl : String -> String
 costumeUrl name =
-    "./Animation/" ++ name ++ ".json"
+    "./Game/Animation/" ++ name ++ ".json"
 
 
 init : () -> ( Model, Cmd Msg )
@@ -1721,12 +1724,12 @@ webglLayer physicalWidth physicalHeight entities =
         entities
 
 
-{-| A sprite sheet's atlas image (`SpriteSheets/<image>`, per its own
+{-| A sprite sheet's atlas image (`Game/SpriteSheets/<image>`, per its own
 `meta.image`), only for the sheet's own frame-rect JSON (`spriteSheetUrl`).
 -}
 imageUrlFor : SpriteSheet -> String
 imageUrlFor spriteSheet =
-    "./SpriteSheets/" ++ spriteSheet.image
+    "./Game/SpriteSheets/" ++ spriteSheet.image
 
 
 renderBalloons : PlayingModel -> List (Html Msg)

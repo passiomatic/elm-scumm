@@ -37,7 +37,7 @@ applyTestChanges changes actors =
 
 
 {-| `define_actor`/`define_scene`/`define_object` are real Zak source now
-(`src/Game/ActorHelpers.zak`/`SystemHelpers.zak`), fetched like any other
+(`Game/ActorHelpers.zak`/`SystemHelpers.zak`), fetched like any other
 `.zak` file -- every synthetic `sources`/`testSources` dict below that
 calls them needs these two entries too (via `DefineHelpersFixture`'s own
 hand-synced mirror, since `elm-test` can't fetch the real files the way

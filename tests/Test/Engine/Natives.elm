@@ -11,7 +11,7 @@ import Zak.Runtime as Runtime exposing (Env, RuntimeError(..), State, Value(..))
 
 
 {-| `define_actor`/`define_scene`/`define_object` are real Zak source now
-(`src/Game/ActorHelpers.zak`/`SystemHelpers.zak`), not natives -- seeded
+(`Game/ActorHelpers.zak`/`SystemHelpers.zak`), not natives -- seeded
 here via `Interpreter.importSource`, mirroring exactly how `Boot.zak`
 itself pulls them in for real, using `DefineHelpersFixture`'s own
 hand-synced mirror of that Zak source (`elm-test` can't fetch the real

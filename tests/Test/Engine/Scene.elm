@@ -32,7 +32,7 @@ decode input =
 `Engine.Actor.natives` (`say_line`, so an `enter`/`exit` body can actually
 queue an effect) -- used by the `runEnter`/`runExit` tests below, moved
 here from the now-deleted `Test.Room`. `define_scene`/`define_object`
-themselves are real Zak source now (`src/Game/SystemHelpers.zak`),
+themselves are real Zak source now (`Game/SystemHelpers.zak`),
 imported here via `DefineHelpersFixture`'s hand-synced mirror (`elm-test`
 can't fetch the real file the way `Main.elm` does).
 -}
@@ -187,7 +187,7 @@ suite =
                         |> Result.map .name
                         |> Expect.equal (Ok "Bank")
             ]
-        , describe "codec: decodes a real, trimmed slice of src/Game/Bank.json (BankFixture -- see its own doc), lights and all" <|
+        , describe "codec: decodes a real, trimmed slice of Game/Bank.json (BankFixture -- see its own doc), lights and all" <|
             [ test "decodes successfully despite lights being present and unhandled" <|
                 \_ ->
                     decode BankFixture.json

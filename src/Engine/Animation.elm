@@ -59,7 +59,7 @@ per-object animation entries also have `loop`/`layer` keys (`loop: 1`
 once, on `trashcanFire`'s `"fire"` animation; `layer: 2` three times, all
 on debug `astar_*` pathfinding markers). **`loop` is now decoded** (see
 `Animation.loop`, below) — resolved once real, non-hypothetical evidence
-showed up in `src/Game/Diner.json` (the scene the game actually loads,
+showed up in `Game/Diner.json` (the scene the game actually loads,
 not this design-only reference asset): `loop: 1` appears 11 times there,
 across `hotDog1`-`4` and `fireball`/`fireball1`-`6`, and drives real
 ambient/default-animation looping now that objects render through the
@@ -199,7 +199,7 @@ animationCodec sheet =
 
 {-| Real per-object animation JSON entries carry `loop` as the integer
 `1`, present only when true -- never `0` (checked: every real occurrence
-found, `src/Game/Diner.json`'s `hotDog1`-`4`/`fireball`/`fireball1`-`6`,
+found, `Game/Diner.json`'s `hotDog1`-`4`/`fireball`/`fireball1`-`6`,
 is `"loop": 1`, never present-and-false). This maps that convention onto
 a plain `Bool`, symmetric for encoding too. Real rig animations
 (`DeloresAnimation.json`) never carry this key at all -- `Maybe.withDefault

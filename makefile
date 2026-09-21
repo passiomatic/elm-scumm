@@ -8,8 +8,6 @@ clean:
 copy:
 	mkdir -p build
 	cp -r Game build/
-	cp -r Animation build/
-	cp -r SpriteSheets build/
 	cp Misc/* build/
 
 build: clean copy

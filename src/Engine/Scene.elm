@@ -19,7 +19,7 @@ module Engine.Scene exposing
 
 {-| A scene's _geometry_ — background, layers, room bounds, walkboxes —
 decoded from a `.wimpy`-derived JSON asset (see `design/Engine
-Implementation.md`'s "Geometry vs. behavior" split, and `src/Game/Bank.json`
+Implementation.md`'s "Geometry vs. behavior" split, and `Game/Bank.json`
 for a real, complete example ported from DeloresDev's own `Bank.wimpy`).
 "Scene" rather than "Room": the same generalization `design/Overview.md`
 already uses elsewhere, not tied to indoor/room-shaped spaces specifically.
@@ -209,7 +209,7 @@ type alias Scene =
 {-| `background`/`name` are lists, not a single frame name, because a
 background or layer can genuinely be *several* frame names tiled
 edge-to-edge into one wider image — confirmed against real data, not
-speculative: `src/Game/AStreet.wimpy`'s own `background` is
+speculative: `Game/AStreet.wimpy`'s own `background` is
 `["background_left", "background_right"]`, and its `foreground` layer
 is `["foreground_left", "foreground_right"]` too. Checked directly in
 `SpriteSheets/AStreet.json`: `background_left`'s `sourceSize.width` is
@@ -232,7 +232,7 @@ type alias LayerEntry =
 `.wimpy`'s own real classification, not invented: `design/DeloresDev
 Engine Overview.md`'s synthesized data-model table names this exact set
 — _"Room object (hotspot/prop/spot/trigger)"_ (`Overview.md:369`) — and
-`src/Game/Bank.wimpy`/`Bank.json` has real, concrete examples of each
+`Game/Bank.wimpy`/`Bank.json` has real, concrete examples of each
 (`bankTellerSpot`/`jumpSpot` are `spot: 1`; `bankTeller`/`bankDesk`/
 `leatherChair` are `prop: 1`; most others are the default `Default` case).
 
@@ -280,7 +280,7 @@ describes each as mutually exclusive rather than combinable:
     programmatically"_ (`Overview.md:90-92`), no rendering at all.
 
 **Which position-ish fields each kind actually carries, verified by
-cross-tabulating all 44 objects in `src/Game/Bank.json` against their
+cross-tabulating all 44 objects in `Game/Bank.json` against their
 real fields** (not assumed from the prose above alone):
 
     Kind      position  usePosition  hotspot  useDirection  zOrder

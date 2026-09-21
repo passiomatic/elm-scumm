@@ -1,6 +1,6 @@
 module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, systemHelpersSource)
 
-{-| Hand-synced mirrors of `src/Game/ActorHelpers.zak`/`src/Game/
+{-| Hand-synced mirrors of `Game/ActorHelpers.zak`/`Game/
 SystemHelpers.zak`'s own functional Zak code -- same shape as
 `Test.Engine.BankFixture.json` (a real file's content, kept here as a
 plain string since `elm-test` can't fetch/read the real `.zak` files at

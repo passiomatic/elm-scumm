@@ -1251,7 +1251,7 @@ a rig. No named-layer lookup at all: the animation's own `frames` list
 
 **The one place `Animation.loop` (the authored JSON flag, real evidence:
 11 real occurrences across `hotDog1`-`4`/`fireball`/`fireball1`-`6` in
-`src/Game/Diner.json`) actually gets consulted**: the effective loop
+`Game/Diner.json`) actually gets consulted**: the effective loop
 decision is `requestedLoop || animation.loop` -- matching the real
 reference engine's own formula exactly (`engines/twp/scenegraph.cpp:344`,
 `Anim::setAnim`: `_loop = loop || anim->loop;`). An explicit
@@ -1726,7 +1726,7 @@ moveTo dt direction actor =
 natives `design/Engine Implementation.md`'s "Actor verb-execution natives"
 section tentatively designed. Kept in its own section here, not merged
 into `Engine.Natives`'s own `_create_actor`/`_register_global` dict (or,
-now, `define_actor`/`define_scene`, real Zak source in `src/Game/
+now, `define_actor`/`define_scene`, real Zak source in `Game/
 ActorHelpers.zak`/`SystemHelpers.zak`) purely for organizational reasons,
 not an enforced access boundary — there isn't one. Traced directly:
 verb dispatch (`runScript`/`dispatchVerb`/`zakDispatch` above) runs

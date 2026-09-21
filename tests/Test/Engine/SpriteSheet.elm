@@ -153,10 +153,10 @@ suite =
         ]
 
 
-{-| The 28 real, unique frame names `src/Game/Bank.json`'s own
+{-| The 28 real, unique frame names `Game/Bank.json`'s own
 `objects[].animations[].frames[]` reference (extracted via a script, not
 hand-typed) -- confirmed to cross-reference cleanly against
-`SpriteSheets/Bank.json` before `resolveFrames` was even written.
+`Game/SpriteSheets/Bank.json` before `resolveFrames` was even written.
 -}
 bankAnimationFrameNames : List String
 bankAnimationFrameNames =
@@ -164,11 +164,11 @@ bankAnimationFrameNames =
 
 
 {-| The 6 real frame names confirmed missing from the *real, complete*
-`SpriteSheets/Delores.json` when this was first checked (via a script,
+`Game/SpriteSheets/Delores.json` when this was first checked (via a script,
 not hand-typed), followed by one real, present name -- `DeloresSpriteSheet
 Fixture` is now a trimmed slice of that file (see its own doc), so this
 list is a fixed regression fixture at this point, not a live check
-against the full 419 real names `Animation/DeloresAnimation.json`
+against the full 419 real names `Game/Animation/DeloresAnimation.json`
 references.
 -}
 deloresAnimationFrameNames : List String

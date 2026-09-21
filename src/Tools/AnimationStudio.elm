@@ -216,7 +216,7 @@ init lastAnimationFileName =
         Just fileName ->
             ( { model | rig = Loading }
             , Http.get
-                { url = "./Animation/" ++ fileName
+                { url = "./Game/Animation/" ++ fileName
                 , expect = Http.expectJson GotRememberedRig (Codec.decoder Animation.codec)
                 }
             )
@@ -239,7 +239,7 @@ fetchSpriteSheetCmd animations =
             animations |> List.head |> Maybe.map .sheet |> Maybe.withDefault ""
     in
     Http.get
-        { url = "./SpriteSheets/" ++ sheetName ++ ".json"
+        { url = "./Game/SpriteSheets/" ++ sheetName ++ ".json"
         , expect = Http.expectJson GotSpriteSheet (Codec.decoder SpriteSheet.codec)
         }
 
@@ -819,7 +819,7 @@ viewCharacter sheet animation frameIndex zoom =
                     , style "transform-origin" "top left"
                     , style "image-rendering" "pixelated"
                     ]
-                    (List.map (viewLayer ("./SpriteSheets/" ++ sheet.image)) layers)
+                    (List.map (viewLayer ("./Game/SpriteSheets/" ++ sheet.image)) layers)
                 ]
 
 
@@ -1016,7 +1016,7 @@ viewThumbnail sheet isCurrent index frameName =
                     [ style "width" (px geometry.frame.width)
                     , style "height" (px geometry.frame.height)
                     , style "transform" ("scale(" ++ String.fromFloat scale ++ ")")
-                    , style "background-image" ("url(\"./SpriteSheets/" ++ sheet.image ++ "\")")
+                    , style "background-image" ("url(\"./Game/SpriteSheets/" ++ sheet.image ++ "\")")
                     , style "background-repeat" "no-repeat"
                     , style "background-position" (px -geometry.frame.x ++ " " ++ px -geometry.frame.y)
                     , style "image-rendering" "pixelated"

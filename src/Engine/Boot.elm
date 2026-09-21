@@ -77,7 +77,7 @@ import Zak.Runtime exposing (Env(..), NativeValue(..), RuntimeError(..), State, 
 
 {-| The one file `attachBehaviors` actually runs via `runIncremental` --
 everything else loads because *this* file's own `import(...)` calls (see
-`src/Game/Boot.zak`) pull it in, in whatever order it declares.
+`Game/Boot.zak`) pull it in, in whatever order it declares.
 -}
 bootFile : String
 bootFile =
@@ -201,7 +201,7 @@ goes through the ordinary `initialWorld` path instead of anything special
 here), so its own top-level `import(...)` calls can actually pull in
 everything else, calls the required `main()` (which is now where every
 real `define_actor`/`define_scene` call actually happens -- see
-`src/Game/Boot.zak`'s own doc), then attaches whatever got defined to the
+`Game/Boot.zak`'s own doc), then attaches whatever got defined to the
 matching Elm `Actor` (by id) or `Scene` (by id) via
 `Actor.setZakBehavior`/`Scene.setZakBehavior`. `sourceTexts` is expected
 to be every file named by `sourceFiles`, already fetched, keyed by that

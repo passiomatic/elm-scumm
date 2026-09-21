@@ -136,6 +136,55 @@ end
 # ported -- one flat constant for every verb, per this file's own header.
 const MIN_USE_DIST = 60
 
+# ----------------------------------------------------------------------------
+#
+#  Real `Defines.dinky`'s own COLOR_* block, ported as `"#rrggbbaa"` hex
+#  strings, not Dinky's own packed `0xAARRGGBB` integers -- Zak has no hex
+#  integer literal syntax at all (`Zak.Lexer.number` only parses plain
+#  decimal), so a verbatim transcription was never on the table. Chosen to
+#  match `Engine.Helpers.colorToString`/`stringToColor`'s own already-real
+#  hex-string convention (used today for `Scene.ambientLight`) instead of
+#  inventing a second one -- not a new format, the *existing* one.
+#
+#  One real divergence worth flagging, not a bug: `stringToColor` reads
+#  red-green-blue-**alpha-last** (`"#rrggbbaa"`), the opposite byte order
+#  from Dinky's own alpha-*first* `0xAARRGGBB` -- every value below has
+#  its bytes reordered accordingly (computed programmatically from the
+#  real Dinky source, not retyped by hand, specifically to avoid the kind
+#  of transposition mistake this byte-order swap invites). E.g. Dinky's
+#  `COLOR_RED = 0xFFFF0000` (alpha FF, red FF, green 00, blue 00) becomes
+#  `"#ff0000ff"` here (red ff, green 00, blue 00, alpha ff) -- same four
+#  bytes, reordered, not reinterpreted.
+#
+#  Nothing in the engine actually *consumes* a Zak-side color yet (the
+#  once-real `Actor.textColor`/`talk_color` path was removed as dead
+#  code -- see `Engine.Helpers`'s own header) -- these exist so content
+#  ported from real Dinky source (e.g. `talkColor()`-style methods
+#  returning one of these) has somewhere to land, not because something
+#  already renders with them.
+#
+# ----------------------------------------------------------------------------
+
+const COLOR_NONE = "#00000000"
+const COLOR_BLACK = "#000000ff"
+const COLOR_WHITE = "#ffffffff"
+const COLOR_RED = "#ff0000ff"
+const COLOR_BROWN = "#805000ff"
+const COLOR_GREEN = "#00ff00ff"
+const COLOR_BLUE = "#0000ffff"
+const COLOR_YELLOW = "#ffff00ff"
+const COLOR_CYAN = "#00ffffff"
+const COLOR_PURPLE = "#ff00ffff"
+const COLOR_LIGHTGRAY = "#b0b0b0ff"
+const COLOR_GRAY = "#808080ff"
+const COLOR_ORANGE = "#ff8000ff"
+const COLOR_LIGHTPURPLE = "#ff80ffff"
+const COLOR_DARKRED = "#040000ff"
+const COLOR_DARKGREEN = "#004000ff"
+const COLOR_LIGHTGREEN = "#80ff80ff"
+const COLOR_DARKBLUE = "#000040ff"
+const COLOR_DARKGRAY = "#404040ff"
+
 # ENGINE-CALLED -- Main.elm invokes this directly (`Actor.callGlobal
 # "_on_object_clicked" [...]`, from `MouseClicked`); nothing in Game/*.zak
 # should call it. See this file's own header for the `_on_` naming

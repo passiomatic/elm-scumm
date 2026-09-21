@@ -161,10 +161,9 @@ end
 # back up by id), then walk there. No immediate-dispatch escape hatch --
 # see this file's own header for why.
 let exec_sentence = function(verb, target, noun2):
-    let actor = Actor.current()
-    actor._exec = { verb = verb, target = target, noun2 = noun2 }
+    Actor.current()._exec = { verb = verb, target = target, noun2 = noun2 }
     let use = Actor.use_position(target)
-    Actor.walk_to(actor, point(use.x, use.y))
+    Actor.walk_to(Actor.current(), point(use.x, use.y))
     return nil
 end
 

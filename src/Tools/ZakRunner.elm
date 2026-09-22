@@ -673,6 +673,9 @@ describeRuntimeError runtimeError =
         NotAnInteger { index } ->
             "index " ++ formatNumber index ++ " is not a whole number"
 
+        NegativeIndex { index } ->
+            "index " ++ formatNumber index ++ " can't be negative"
+
         EmptyArray ->
             "the array is empty"
 

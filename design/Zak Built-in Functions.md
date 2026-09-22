@@ -166,7 +166,7 @@ The five severities were chosen to match the handful of `console.*` methods a br
 
 ## String
 
-A namespace for string-related functions. `from` was the seed of it; `length`, `is_empty`, `reverse`, `replace`, and `append` are its first real *manipulation* functions — Zak's counterparts to Elm's `String.length`/`String.isEmpty`/`String.reverse`/`String.replace`/`String.append` — added the same "small, evidence-backed core, extended later" way `Array`'s own build-out already followed.
+A namespace for string-related functions. `from` was the seed of it; `length`, `is_empty`, `reverse`, `replace`, and `append` are its first real *manipulation* functions — Zak's counterparts to Elm's `String.length`/`String.isEmpty`/`String.reverse`/`String.replace`/`String.append` — added the same "small, evidence-backed core, extended later" way `Array`'s own build-out already followed. `slice` landed the same way, once porting real DeloresDev's `VERB_OK` mechanism needed to derive a name like `"verb_ok_dance"` from `"verb_dance"` — inserting text after a known prefix, not something any whole-string function above can do.
 
 Every function below is pure, with no mutating form and no `!` suffix for any of them — not a per-function naming choice, but because a `String` has no identity to mutate in the first place: unlike `Array`/`Table`, a `String` value carries its own contents directly rather than referencing a shared, mutable heap cell (see "Strings" in the language reference). The mutate-vs-derive question "Arrays" describes simply doesn't arise here.
 
@@ -177,10 +177,18 @@ Every function below is pure, with no mutating form and no `!` suffix for any of
 | `String.is_empty(string)` | True if `string` has no characters. Naming matches `Array.is_empty` exactly. | read-only |
 | `String.reverse(string)` | `string`, reversed. Inherited directly from Elm's own `String.reverse`: surrogate-pair aware (an emoji reverses as one whole unit, not two swapped halves), but not grapheme-cluster aware (a base character plus a separate combining-diacritic code point can still come back scrambled). | pure; returns a new string |
 | `String.replace(string, needle, replacement)` | `string`, with every occurrence of `needle` swapped for `replacement`. Subject first, matching `String.append`/`String.format` and real precedent (Lua's `string.gsub(s, pattern, repl)`) — not target-last the way this used to read, back when `Array`/`Table` put their own target last too (see "Arrays" in the language reference for that history). | pure; returns a new string |
+| `String.slice(string, start, end)` | `string`, from `start` up to but not including `end` (half-open, 0-based). `end` is optional, defaulting to `string`'s own length — matching Lua's own `string.sub(s, i, j=-1)`. See below for the two deliberate divergences from Lua/Squirrel's own `sub`/`.slice()`. | pure; returns a new string |
 | `String.append(a, b)` | `a`, with `b` appended. A callable spelling of `a ++ b` — its main reason to exist is that Zak operators aren't reified as callable values, so this is the one way to pass string-concatenation as a function argument, e.g. `Array.foldr(list_of_strings, String.append, "")` (note: `foldr`, not `foldl` — `foldl`'s `fn(element, accumulator)` order builds the result backwards). | pure; returns a new string |
 | `String.format(format, args)` | Substitutes each `%s`/`%d`/`%f`/`%%` in `format`, in order, with values from `args` (an `Array`). See "String.format" below for the full rules. | pure; returns a new string |
 
 An empty `needle` in `String.replace` is deliberately **not** a special case: `String.replace("abc", "", "-")` returns `"a-b-c"`, inserting `replacement` between every character, exactly matching Elm's own `String.replace` (built from `join after (split before string)`, and from JS's own `"abc".split("")` underneath that). Surprising on first read, but this is a real, deterministic value, not a corrupted or undefined one — unlike a zero divisor or an empty-array `pop`, which *are* hard errors — so it stays in the same "inherited from Elm, documented rather than guarded against" bucket as `Math.round`'s tie-breaking or `Array.range`'s `lo > hi` case, rather than the "hard error on a degenerate input" bucket those two are in.
+
+`String.slice` diverges from its two closest real precedents (Lua's `string.sub`, Squirrel's `.slice()`) in two deliberate ways, both settled by design discussion rather than copied wholesale:
+
+- **No negative-index "count from the end" behavior.** Both reference languages (and Elm's own `String.slice`, which this wraps) treat a negative `start`/`end` as counting backward from the string's own end. Zak doesn't — `start`/`end` are plain non-negative positions, matching `Array.get`'s own index philosophy (`0 <= index`, no wraparound) rather than importing a second meaning for the same argument slot that no real use case here actually needs.
+- **A negative or non-whole-number `start`/`end` is a hard error** — `NegativeIndex`/`NotAnInteger` respectively — again matching `Array.get`'s "this input is wrong, don't silently do something else" stance, not Lua's fully permissive clamping of *every* out-of-range case.
+
+Everything else about a bad range is ordinary, unremarkable clamping, the same convention Lua/Python/JS all already use for a plain out-of-range slice — not a `Math.sqrt`-style silently-wrong value worth guarding against: an `end` past `string`'s own length just clamps to the length, and `start >= end` (after clamping) yields `""`.
 
 ```
 String.length("hello")               -- 5
@@ -188,6 +196,10 @@ String.is_empty("")                  -- true
 String.reverse("hello")              -- "olleh"
 String.replace("banana", "a", "o")   -- "bonono"
 String.replace("abc", "", "-")       -- "a-b-c" (a replacement between every character, not one at each end)
+String.slice("verb_dance", 5, 10)    -- "dance"
+String.slice("verb_dance", 5)        -- "dance" (end omitted -- through the end of the string)
+String.slice("abc", 0, 999)          -- "abc" (end past the string's length clamps, no error)
+String.slice("abc", 2, 1)            -- "" (start >= end, no error)
 String.append("foo", "bar")          -- "foobar", same as "foo" ++ "bar"
 ```
 

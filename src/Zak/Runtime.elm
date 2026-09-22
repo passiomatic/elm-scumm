@@ -107,6 +107,7 @@ type RuntimeError
     | AssertionFailed String
     | IndexOutOfBounds { index : Float, length : Int }
     | NotAnInteger { index : Float }
+    | NegativeIndex { index : Float }
     | EmptyArray
     | SuspendedNotAllowed
     | FormatArgMismatch { expected : Int, got : Int }

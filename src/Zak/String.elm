@@ -11,6 +11,13 @@ extended later" (the same philosophy `Zak.Array`'s own build-out already
 followed). More will likely land here the same way as further needs
 surface.
 
+`slice` landed the same way: deriving a name like `"verb_ok_dance"` from
+`"verb_dance"` (porting real DeloresDev's `VERB_OK` mechanism) needs a
+real substring primitive, not just the whole-string `++`/`replace`/
+`reverse` already here. See `slice`'s own doc for the specific,
+deliberate divergences from Lua's `string.sub`/Squirrel's `.slice()` (its
+two closest real precedents) that came out of designing it.
+
 Every function in this namespace is pure, with no exception and no `!`
 twin for any of them — not a per-function naming choice, but because a
 `VString` wraps a plain Elm `String` directly, with no heap id and so no
@@ -61,6 +68,7 @@ natives =
                 , ( "is_empty", NativeFunction stringIsEmpty )
                 , ( "reverse", NativeFunction stringReverse )
                 , ( "replace", NativeFunction stringReplace )
+                , ( "slice", NativeFunction stringSlice )
                 , ( "append", NativeFunction stringAppend )
                 , ( "format", NativeFunction stringFormat )
                 ]
@@ -186,6 +194,140 @@ stringReplace state args =
 
         _ ->
             Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `String.slice(string, start, end)` — `string`, from `start` up to but
+not including `end` (a plain half-open range, 0-based). `end` is
+optional, defaulting to `string`'s own length — matching Lua's own
+`string.sub(s, i, j=-1)`, whose trailing bound is likewise optional and
+defaults to the end of the string, and precedented in this codebase by
+`Debug.assert` (`src/Zak/Debug.elm`), the first Zak native to accept a
+variable argument count. This is what makes deriving a name like
+`"verb_ok_dance"` from `"verb_dance"` read well: `String.slice(verb, 5)`,
+no separate `String.length(verb)` call needed just to mean "to the end."
+
+Two deliberate divergences from Lua's `sub`/Squirrel's `.slice()`, both
+settled by design discussion rather than copied wholesale:
+
+  - **No negative-index "count from the end" behavior.** Both reference
+    languages (and Elm's own `String.slice`, which this wraps) treat a
+    negative index as counting backward from the string's end. Zak
+    doesn't — `start`/`end` are plain non-negative positions, matching
+    `Array.get`'s own index philosophy (`0 <= index`, no wraparound) over
+    importing a second meaning for the same argument slot that the
+    motivating use case never actually needs.
+  - **A negative or non-whole-number `start`/`end` is a hard
+    `RuntimeError`** (`NegativeIndex`/`NotAnInteger` respectively) —
+    again matching `Array.get`'s "this input is wrong, don't silently do
+    something else" stance, not Lua's fully permissive clamp-everything
+    behavior.
+
+Everything else about a bad range is ordinary, unremarkable clamping, the
+same universal convention Lua/Python/JS all already use for a plain
+out-of-range slice — not a `Math.sqrt`-style silently-wrong value worth
+guarding against: an `end` past `string`'s own length just clamps to the
+length, and `start >= end` (after clamping) yields `""`. Verified
+directly against Elm's own `String.slice` before relying on it here:
+`String.slice 2 1 "abc" == ""`, `String.slice 0 999 "abc" == "abc"` — by
+the time this function clamps both bounds into `[0, String.length
+string]`, Elm's own behavior for whatever's left to resolve is exactly
+what's wanted, not something to guard against.
+-}
+stringSlice : State -> List Value -> Result RuntimeError ( Value, State )
+stringSlice state args =
+    case args of
+        [ VString string, VNumber startFloat, VNumber endFloat ] ->
+            sliceChecked state string startFloat (Just endFloat)
+
+        [ VString string, VNumber startFloat ] ->
+            sliceChecked state string startFloat Nothing
+
+        [ VString _, VNumber _, other ] ->
+            Err (TypeError { expected = "Number", got = other })
+
+        [ VString _, other ] ->
+            Err (TypeError { expected = "Number", got = other })
+
+        [ VString _, other, _ ] ->
+            Err (TypeError { expected = "Number", got = other })
+
+        [ other, VNumber _, VNumber _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        [ other, VNumber _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        [ other, _, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        [ _ ] ->
+            Err (WrongArgCount { expected = 2, got = 1 })
+
+        [] ->
+            Err (WrongArgCount { expected = 2, got = 0 })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| Validates `start`/`end` (each non-negative, whole numbers —
+`nonNegativeIndex`, below) before ever calling Elm's own `String.slice`,
+then resolves an omitted `end` to `string`'s own length and clamps both
+bounds into `[0, String.length string]`. Can't reuse
+`Zak.Interpreter`'s own private `wholeNumberIndex` (the equivalent check
+`Array.get`'s bounds-checking already does) — `Zak.Interpreter` is what
+imports `Zak.String`'s `natives` in the first place, so importing it back
+here would be circular; a small local duplicate is cheaper than a
+shared-module refactor for one function.
+-}
+sliceChecked : State -> String -> Float -> Maybe Float -> Result RuntimeError ( Value, State )
+sliceChecked state string startFloat maybeEndFloat =
+    nonNegativeIndex startFloat
+        |> Result.andThen
+            (\start ->
+                case maybeEndFloat of
+                    Nothing ->
+                        Ok ( start, String.length string )
+
+                    Just endFloat ->
+                        nonNegativeIndex endFloat |> Result.map (\end -> ( start, end ))
+            )
+        |> Result.map
+            (\( start, end ) ->
+                let
+                    length =
+                        String.length string
+                in
+                ( VString (String.slice (min start length) (min end length) string), state )
+            )
+
+
+{-| A `Float` that's both non-negative and a whole number, as the `Int`
+`String.slice`'s own clamping needs — `NegativeIndex`/`NotAnInteger` on
+whichever check fails first, matching `Array.get`'s own bounds-checking
+order (type, then whole-number-ness, then range) except negativity is
+checked ahead of whole-number-ness here, since a fractional *and*
+negative index (`-2.5`) is unambiguously "negative" first, not two
+independent problems to report at once.
+-}
+nonNegativeIndex : Float -> Result RuntimeError Int
+nonNegativeIndex indexFloat =
+    if indexFloat < 0 then
+        Err (NegativeIndex { index = indexFloat })
+
+    else
+        let
+            rounded =
+                round indexFloat
+        in
+        if toFloat rounded == indexFloat then
+            Ok rounded
+
+        else
+            Err (NotAnInteger { index = indexFloat })
 
 
 {-| `String.append(a, b)` — literally `a ++ b`: Zak's own `++` is already

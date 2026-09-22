@@ -52,6 +52,17 @@ String.reverse("hello")   -- "olleh"
 String.replace("banana", "a", "o")   -- "bonono"
 ```
 
+## String.slice(string, start, end=nil)
+
+`string`, from `start` up to but not including `end` (0-based). `end` is optional — omit it to slice through the end of the string. `start`/`end` must be non-negative whole numbers, or it's an error; a negative index does *not* count from the end. An `end` past the string's own length just clamps to the length, and `start` at or past `end` gives `""` — neither is an error.
+
+```
+String.slice("verb_dance", 5, 10)   -- "dance"
+String.slice("verb_dance", 5)       -- "dance" (end omitted -- through the end of the string)
+String.slice("abc", 0, 999)         -- "abc" (end past the string's length clamps)
+String.slice("abc", 2, 1)           -- "" (start at or past end)
+```
+
 ## String.append(a, b)
 
 `a`, with `b` appended — a callable spelling of `a ++ b`, useful when concatenation needs to be passed around as a function value (e.g. to `Array.foldr`).

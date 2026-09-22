@@ -27,7 +27,7 @@ runExpr =
 
 suite : Test
 suite =
-    describe "Zak.String (from, length, is_empty, reverse, replace, append)"
+    describe "Zak.String (from, length, is_empty, reverse, replace, slice, append)"
         [ describe "from (accepts any value — the only possible error is arity)" <|
             [ test "a string comes back unquoted, unchanged" <|
                 \_ -> runExpr "String.from(\"hi\")" |> Expect.equal (Ok (VString "hi"))
@@ -130,6 +130,68 @@ suite =
                 \_ ->
                     runExpr "String.replace(\"banana\", \"a\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
+            ]
+        , describe "slice (string, start, end=nil — half-open, 0-based, no negative-index wraparound)" <|
+            [ test "a plain 3-arg slice" <|
+                \_ -> runExpr "String.slice(\"verb_dance\", 5, 10)" |> Expect.equal (Ok (VString "dance"))
+            , test "omitting end slices through the end of the string" <|
+                \_ -> runExpr "String.slice(\"verb_dance\", 5)" |> Expect.equal (Ok (VString "dance"))
+            , test "the motivating case: deriving an okverb-style name" <|
+                \_ ->
+                    run "let verb = \"verb_dance\"\nreturn \"verb_ok_\" ++ String.slice(verb, String.length(\"verb_\"))"
+                        |> Expect.equal (Ok (VString "verb_ok_dance"))
+            , test "start == 0 and end == length returns the whole string" <|
+                \_ -> runExpr "String.slice(\"abc\", 0, 3)" |> Expect.equal (Ok (VString "abc"))
+            , test "an end past the string's own length clamps silently, no error" <|
+                \_ -> runExpr "String.slice(\"abc\", 0, 999)" |> Expect.equal (Ok (VString "abc"))
+            , test "start >= end (after clamping) yields the empty string, no error" <|
+                \_ ->
+                    Expect.all
+                        [ \_ -> runExpr "String.slice(\"abc\", 2, 1)" |> Expect.equal (Ok (VString ""))
+                        , \_ -> runExpr "String.slice(\"abc\", 2, 2)" |> Expect.equal (Ok (VString ""))
+                        , \_ -> runExpr "String.slice(\"abc\", 999, 999)" |> Expect.equal (Ok (VString ""))
+                        ]
+                        ()
+            , test "a negative start is a NegativeIndex error, not a count-from-the-end" <|
+                \_ ->
+                    runExpr "String.slice(\"abc\", -1, 2)"
+                        |> Expect.equal (Err (RuntimeError (NegativeIndex { index = -1 })))
+            , test "a negative end is a NegativeIndex error" <|
+                \_ ->
+                    runExpr "String.slice(\"abc\", 0, -1)"
+                        |> Expect.equal (Err (RuntimeError (NegativeIndex { index = -1 })))
+            , test "a non-whole-number start is a NotAnInteger error" <|
+                \_ ->
+                    runExpr "String.slice(\"abc\", 0.5, 2)"
+                        |> Expect.equal (Err (RuntimeError (NotAnInteger { index = 0.5 })))
+            , test "a non-whole-number end is a NotAnInteger error" <|
+                \_ ->
+                    runExpr "String.slice(\"abc\", 0, 2.5)"
+                        |> Expect.equal (Err (RuntimeError (NotAnInteger { index = 2.5 })))
+            , test "wrong first argument type" <|
+                \_ ->
+                    runExpr "String.slice(1, 0, 1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
+            , test "wrong second argument type (2-arg call)" <|
+                \_ ->
+                    runExpr "String.slice(\"abc\", \"x\")"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
+            , test "wrong third argument type" <|
+                \_ ->
+                    runExpr "String.slice(\"abc\", 0, \"x\")"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
+            , test "wrong argument count: none" <|
+                \_ ->
+                    runExpr "String.slice()"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 0 })))
+            , test "wrong argument count: one" <|
+                \_ ->
+                    runExpr "String.slice(\"abc\")"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            , test "wrong argument count: four" <|
+                \_ ->
+                    runExpr "String.slice(\"abc\", 0, 1, 2)"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 4 })))
             ]
         , describe "append (a callable spelling of ++, mainly useful as a first-class function value)" <|
             [ test "concatenates two strings, same as ++" <|

@@ -1016,8 +1016,34 @@ playingUpdate msg model =
                     List.foldl
                         (\a accum ->
                             let
-                                ( arrived, newActor ) =
+                                ( arrived, updatedActor ) =
                                     Actor.update dt a
+
+                                -- Keeps `actor.zOrder` genuinely
+                                -- position-driven for a real costumed
+                                -- actor (Delores/Dave/...), refreshed
+                                -- every frame right alongside its own
+                                -- position -- an object-actor's is
+                                -- static, set once at promotion, and
+                                -- never touched here (`Actor.costumeName`
+                                -- only resolves for a real, separately
+                                -- fetched costume, never a promoted scene
+                                -- object). See `Engine.Scene.actorZOrder`'s
+                                -- own doc for the numeric scheme.
+                                newActor =
+                                    case Actor.costumeName accum.zakState updatedActor of
+                                        Just _ ->
+                                            let
+                                                size =
+                                                    actorSize model updatedActor
+
+                                                y =
+                                                    (Actor.absAnchor size updatedActor).y
+                                            in
+                                            { updatedActor | zOrder = Scene.actorZOrder room.size.y y }
+
+                                        Nothing ->
+                                            updatedActor
 
                                 accumWithActor =
                                     { accum | actors = Dict.insert a.id newActor accum.actors }

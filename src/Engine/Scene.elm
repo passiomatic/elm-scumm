@@ -3,6 +3,7 @@ module Engine.Scene exposing
     , ObjectEntry
     , ObjectKind(..)
     , Scene
+    , actorZOrder
     , codec
     , entitiesWithZOrder
     , find
@@ -728,6 +729,45 @@ doc).
 objectZOrder : Int -> Int
 objectZOrder zOrder =
     1000 - zOrder
+
+
+{-| A costumed actor's own dynamic draw-order key -- the real engine's
+own actor default, confirmed against `engines/twp` (the real TWP/Delores
+source): no separate actor-vs-object z-order scheme exists there at all,
+one shared field (`Node::setZSort`, `scenegraph.h:97-98`), static objects
+authored from room JSON, actors defaulting to *"a sort order of their Y
+position"* (`objectSort`'s own doc comment, `objlib.cpp:810-823`).
+
+Reuses `objectZOrder`'s own formula/offset unchanged, rather than
+inventing a second one -- an actor's Y is turned into a "virtual"
+authored `zOrder` by inverting it against the room's own height (bigger
+`y` = closer to the camera = smaller virtual `zOrder` = bigger key =
+drawn later/in front, the same direction `engines/twp`'s own convention
+implies), then run through the exact same function real objects already
+use. Two boundary properties fall out for free, for any room: an actor
+at the very back (`y = 0`) keys under every object whose own authored
+`zOrder` is less than that room's height (real data never approaches
+this -- `Diner`'s own real range is `44-168`, well under its `180`
+height); an actor at the very front (`y = roomHeight`) keys at `1000`,
+at or above every real (positive-`zOrder`) object, with no such bound.
+Verified against `Game/Diner.json`'s own
+real numbers (`roomHeight = 180`): `kitchen`'s `zOrder = 74` (key `926`)
+-- an actor at `y = 104` (Dave's own authored spot) keys `924`, under
+it (occluded, correct against the real game's own reference rendering);
+an actor at `y = 150` keys `970`, over it (drawn in front, correct).
+
+Called once per frame per costumed actor, not cached -- see
+`Main.elm`'s `playingUpdate`, `AnimationFrame` branch, the same place
+`actor.position` itself already gets recomputed every frame. `actor.y`
+is expected to already be anchor-resolved (`Engine.Actor.absAnchor`'s
+"feet" point, not the raw sprite-center `actor.position`) -- the same
+Y source `Engine.Scene.scaleAt`'s own room-driven scale curve already
+uses, for the same reason (a real, non-trivial difference for the
+default bottom-center anchor).
+-}
+actorZOrder : Float -> Float -> Int
+actorZOrder roomHeight y =
+    objectZOrder (round (roomHeight - y))
 
 
 

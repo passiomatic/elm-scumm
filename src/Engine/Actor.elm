@@ -10,7 +10,6 @@ module Engine.Actor exposing
     , bodyLayerName
     , callGlobal
     , costumeName
-    , costumeZOrder
     , currentActorId
     , defaultAnimationFps
     , findAt
@@ -385,7 +384,7 @@ objectActor roomId object =
         |> setHotspot (Maybe.withDefault Geometry.rectZero object.hotspot)
         |> setUsePosition (Maybe.withDefault Vector2.zero object.usePosition)
         |> setUseDirection (Maybe.withDefault Right object.useDirection)
-        |> setZOrder (Maybe.withDefault costumeZOrder (Maybe.map Scene.objectZOrder object.zOrder))
+        |> setZOrder (Maybe.withDefault (Scene.objectZOrder 0) (Maybe.map Scene.objectZOrder object.zOrder))
 
 
 absHotspot : Actor -> Rect
@@ -447,7 +446,7 @@ make id name =
     , zakBehavior = Nothing
     , playingAnimation = Nothing
     , currentCostume = Nothing
-    , zOrder = costumeZOrder
+    , zOrder = Scene.objectZOrder 0
     , hiddenLayers = Set.empty
     , ignoresWalkboxes = False
     }
@@ -826,8 +825,11 @@ setCostume name actor =
 
 {-| Sets `actor.zOrder` -- `Engine.Actor.objectActor`'s own use (from an
 object's authored `ObjectEntry.zOrder`, scaled through `Engine.Scene.
-objectZOrder`) is the only real caller today; costumed actors keep
-`Actor.make`'s own `costumeZOrder` default instead.
+objectZOrder`) sets it once, at promotion, for a static object-actor. A
+costumed actor's own value is kept fresh a different way -- refreshed
+every frame from its current position (`Engine.Scene.actorZOrder`), by
+`Main.elm`'s `playingUpdate` (`AnimationFrame` branch), not through this
+setter.
 -}
 setZOrder : Int -> Actor -> Actor
 setZOrder zOrder actor =
@@ -939,8 +941,8 @@ matching `body`'s own frame count for `walk_*`); the Coroner's own real
 This is the *neutral* head pose (closed/resting mouth) -- `head2`-`head6`
 are the other 5 lip-sync viseme mouth-shapes, swapped in during dialogue
 in the real engine; still out of scope here (no talk-driven anything
-yet). Composited directly on top of `body` (`costumeZOrder + 1`) --
-discovered live that `body` alone leaves this whole region empty (see
+yet). Composited directly on top of `body` (the actor's own zsort base
+`+ 1`) -- discovered live that `body` alone leaves this whole region empty (see
 `bodyLayerName`'s own doc), so this is a required companion to `body`,
 not an optional extra.
 -}
@@ -997,37 +999,6 @@ isBlinking time =
 defaultAnimationFps : Float
 defaultAnimationFps =
     8
-
-
-{-| Any costumed actor's own numeric WebGL sort key -- a fixed constant
-sitting between every real object's `objectZOrder` range (`1000 - zOrder`,
-always positive for real data) and the foreground layers' `layerZOrder`
-range (`10000 - zOrder`, only reached by `zOrder < 0`) -- see
-`Engine.Scene.entitiesWithZOrder`'s own doc for that scheme. This keeps
-a costumed actor drawing in front of every background layer/object but
-behind `near_foreground`/`mid_foreground`, the same "actors sit between
-background and foreground" rule this engine already enforced via two
-separate DOM-stacked WebGL canvases, now expressed as one shared sort
-key instead. Each of a costumed actor's own visible layers draws at
-`costumeZOrder + <its own index in the resolved animation's real layer
-list>` (`visibleLayers`/`rigEntities`) -- same "actor slot," just
-guaranteed to paint in the layer data's own real, authored order (`body`
-first, everything else composited on top of it in file order) rather
-than a hardcoded handful of offsets. Enormous headroom below the next
-band (`10000`) for this -- no collision risk even with every layer a
-real costume defines visible at once.
-
-**Known, deliberately deferred limitation**: every costumed actor shares
-this one fixed sort key today -- two of them overlapping on screen would
-draw in an arbitrary (list-order) relative sequence rather than a real
-Y-sorted one. Not fixed here: a real actor-vs-actor Y-sort is a separate
-concern from making costume rendering data-driven, and the Coroner's own
-placement (`World.elm`) is deliberately positioned clear of Delores so
-this doesn't bite in practice yet.
--}
-costumeZOrder : Int
-costumeZOrder =
-    5000
 
 
 {-| The shared "given a plain frame-name list, an fps, the wall clock, an
@@ -1224,10 +1195,11 @@ toEntity projectionMatrix camera ambientColor time costumeAssets scale actor =
 {-| The composited rig -- every layer the resolved animation defines,
 minus whatever `actor.hiddenLayers` says to skip (`visibleLayers`) --
 the direct move of what used to be `Main.elm`'s own `costumeEntity`,
-generalized first in reading `actor.zOrder` instead of the hardcoded
-`costumeZOrder` constant directly (same numeric value for any actor that
-never calls `Actor.set_costume`/isn't an object -- `Actor.make`'s own
-default), then in drawing an actual, data-driven set of layers instead
+generalized first in reading `actor.zOrder` directly (real and
+trustworthy again since `Main.elm`'s `playingUpdate` keeps it refreshed
+every frame from the actor's own current position -- `Engine.Scene.
+actorZOrder` -- rather than a fixed constant, the old `costumeZOrder`
+this replaced), then in drawing an actual, data-driven set of layers instead
 of three hardcoded names (`body`/`head1`/`blink`) -- see
 `Actor.hide_layer`/`Actor.show_layer` and `_base_actor.
 hide_default_layers` (`Engine.Natives`) for why a real costume rig needs

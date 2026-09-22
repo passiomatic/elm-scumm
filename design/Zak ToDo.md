@@ -14,3 +14,6 @@ Things to ponder to improve usability of the language.
 * ~~Should strings be considered a collection, hence be "iterable" via a for-loop?~~
 * Should we suppport \n and \t in strings? What does they mean since we don't have a tradional stdout? 
 * Add Math.min and max functions 
+* Add += and other assign in place operators
+* Add modulo operator - https://docs.python.org/3/reference/expressions.html#binary-arithmetic-operations
+* Add Math.power() function

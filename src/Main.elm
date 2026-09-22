@@ -1164,22 +1164,41 @@ applyChanges dt model =
     applyChangesHelp dt model.pendingChanges model
 
 
-{-| Advances every currently-suspended Zak thread by one scheduler step
-(same as `Tools/ZakRunner.elm`'s own `Tick` handler), then drains and
-applies whatever `Engine.Actor`'s natives (`say_line`/`shut_up`/`walk_to`)
-queued this tick — the "point 3" effect bridge: `Interpreter.drainEffects`
-hands back plain `Effect`s, `Engine.Load.toWorldChange` decodes each into
-a real `WorldChange` (silently dropping anything unrecognized — there's
-no script left running by this point to raise an error against), and the
+{-| Refreshes every actor's live-state snapshot, advances every
+currently-suspended Zak thread by one scheduler step (same as
+`Tools/ZakRunner.elm`'s own `Tick` handler), then drains and applies
+whatever `Engine.Actor`'s natives (`say_line`/`shut_up`/`walk_to`) queued
+this tick — the "point 3" effect bridge: `Interpreter.drainEffects` hands
+back plain `Effect`s, `Engine.Load.toWorldChange` decodes each into a real
+`WorldChange` (silently dropping anything unrecognized — there's no
+script left running by this point to raise an error against), and the
 result joins `pendingChanges` the same way a click-driven verb script's
 own changes already do.
 
-No script actually _calls_ into this world yet — nothing calls
-`Interpreter.run`/`runIncremental` from this module, so `model.zakState`
-starts and stays threadless until dispatch (a separate, not-yet-built
-piece) exists — but ticking/draining unconditionally, every frame, from
-day one means this whole path is already live and exercised by the time
-dispatch lands, rather than a second integration step done later.
+Real dispatch exists now (`Actor.callGlobal`, this module's own
+`_on_object_clicked`/`_on_actor_arrived` call sites), so `model.zakState`
+is no longer threadless from the start the way an earlier version of this
+doc claimed — a script can genuinely have a thread suspended
+(`Thread.wait_for`/`Thread.join`) by the time this runs on any given
+frame.
+
+**`Actor.refreshLiveState model.actors` runs first, every frame** — not
+just from `callGlobal` at click/arrival time the way it used to be the
+only call site for. A thread suspended on something like
+`while Actor.walking?(actor): Thread.wait_for(0) end` (the mechanism
+`breakwhilewalking`/`breakwhiletalking`-equivalent Zak sugar would have to
+be built from — no such sugar exists yet) resumes here, every tick, and
+needs `_walking?`/`_talking?` to actually be fresh *this* frame, not
+whatever they were at the last click. `model.actors` is already this
+frame's own updated state by the time `tickZak` runs (last in the
+per-frame pipe, after `Actor.update`/arrival-dispatch/`applyChanges`), so
+no reordering elsewhere was needed for this to be correct. Safe to call
+unconditionally every frame specifically because `Engine.Actor.stampActor`
+(what this ultimately calls) reuses each actor's own `_position`/
+`_use_position` heap cell in place rather than allocating a fresh one
+every call — see `stampActor`'s/`buildPointTable`'s own doc for why that
+mattered here (a real, otherwise-unbounded heap-growth bug, not a
+hypothetical one).
 
 Per-thread runtime errors from a bad resume are silently dropped, same
 as `ZakRunner`'s own choice and for the same reason — nothing here has
@@ -1189,8 +1208,11 @@ a second, parallel error channel to surface them through yet.
 tickZak : Float -> PlayingModel -> PlayingModel
 tickZak dt model =
     let
+        freshState =
+            Actor.refreshLiveState model.actors model.zakState
+
         ( state1, _ ) =
-            Interpreter.tick dt model.zakState
+            Interpreter.tick dt freshState
 
         ( effects, state2 ) =
             Interpreter.drainEffects state1

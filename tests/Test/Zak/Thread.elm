@@ -185,6 +185,101 @@ return log"""
                             , \_ -> Expect.equal 0 (Dict.size state1.threads)
                             ]
                             ()
+        , test "wait_for as a bare statement inside a while loop suspends and resumes mid-iteration on later ticks, not restarting the loop from the top" <|
+            \_ ->
+                -- Traces through `execWhile`/`andThenOutcome` the same way
+                -- a plain top-level `wait_for` does (see `tick`'s own doc),
+                -- but this is the shape `breakwhile*` would actually need
+                -- to be built from -- a poll loop, not a bare wait. Each
+                -- tick should advance exactly one iteration: if the loop
+                -- were wrongly restarting from n=0 on every resume, the
+                -- log would read "111" instead of "123".
+                case
+                    runWithState """let log = { value = "" }
+let counter = { n = 0 }
+Thread.start(function():
+    while counter.n < 3:
+        counter.n = counter.n + 1
+        log.value = log.value ++ String.from(counter.n)
+        Thread.wait_for(1.0)
+    end
+    log.value = log.value ++ "done"
+end)
+return log"""
+                of
+                    Err err ->
+                        Expect.fail ("expected success, got: " ++ Debug.toString err)
+
+                    Ok ( result, state0 ) ->
+                        let
+                            afterStart =
+                                readTableField state0 result "value"
+
+                            ( state1, _ ) =
+                                tick 1.0 state0
+
+                            afterFirstTick =
+                                readTableField state1 result "value"
+
+                            ( state2, _ ) =
+                                tick 1.0 state1
+
+                            afterSecondTick =
+                                readTableField state2 result "value"
+
+                            ( state3, _ ) =
+                                tick 1.0 state2
+
+                            afterThirdTick =
+                                readTableField state3 result "value"
+                        in
+                        Expect.all
+                            [ \_ -> Expect.equal (Just (VString "1")) afterStart
+                            , \_ -> Expect.equal (Just (VString "12")) afterFirstTick
+                            , \_ -> Expect.equal (Just (VString "123")) afterSecondTick
+                            , \_ -> Expect.equal (Just (VString "123done")) afterThirdTick
+                            , \_ -> Expect.equal 0 (Dict.size state3.threads)
+                            ]
+                            ()
+        , test "wait_for as a bare statement inside a for loop suspends and resumes mid-iteration the same way (not while-specific)" <|
+            \_ ->
+                case
+                    runWithState """let log = { value = "" }
+Thread.start(function():
+    for n in [1, 2, 3]:
+        log.value = log.value ++ String.from(n)
+        Thread.wait_for(1.0)
+    end
+    log.value = log.value ++ "done"
+end)
+return log"""
+                of
+                    Err err ->
+                        Expect.fail ("expected success, got: " ++ Debug.toString err)
+
+                    Ok ( result, state0 ) ->
+                        let
+                            afterStart =
+                                readTableField state0 result "value"
+
+                            ( state1, _ ) =
+                                tick 1.0 state0
+
+                            ( state2, _ ) =
+                                tick 1.0 state1
+
+                            ( state3, _ ) =
+                                tick 1.0 state2
+
+                            afterThirdTick =
+                                readTableField state3 result "value"
+                        in
+                        Expect.all
+                            [ \_ -> Expect.equal (Just (VString "1")) afterStart
+                            , \_ -> Expect.equal (Just (VString "123done")) afterThirdTick
+                            , \_ -> Expect.equal 0 (Dict.size state3.threads)
+                            ]
+                            ()
         , test "wait_for called directly at the top level (not inside start) is a runtime error, not a silent suspend" <|
             \_ ->
                 case runWithState "Thread.wait_for(1.0)\nreturn nil" of

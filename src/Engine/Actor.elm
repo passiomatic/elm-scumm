@@ -537,19 +537,50 @@ refreshLiveState actors state =
     Dict.foldl (\_ actor state_ -> stampActor actor state_) state actors
 
 
-{-| Allocates a fresh `{x=,y=}` `VTable` cell -- shared by `stampActor`'s
-own `_position`/`_use_position` fields, so a live-state refresh doesn't
-duplicate the same two-field-table construction twice.
+{-| Writes a `{x=,y=}` point into `state.heap`, reusing `existing`'s own
+cell in place if it's already a `VTable` (this field's value from the
+*previous* stamp) rather than always allocating a fresh one -- shared by
+`stampActor`'s own `_position`/`_use_position` fields, so a live-state
+refresh doesn't duplicate the same two-field-table construction twice.
+
+**Reuse, not always-fresh, is deliberate**: `stampActor` (below) is now
+called every animation frame (`Main.elm`'s `tickZak`), not just at
+click/arrival-dispatch time -- always allocating a fresh cell here (the
+original behavior) would mean two new, never-reclaimed heap entries per
+actor per *frame*, forever, since neither `Zak.Runtime` nor
+`Zak.Interpreter` has any heap garbage collection at all. Reusing the
+existing cell in place makes repeated stamping of the same actor
+heap-neutral after its first stamp.
+
+**Real, flagged behavior change from the old always-fresh version**: a
+script that holds onto a `_position`/`_use_position` reference across time
+(`let p = actor._position`) used to see it frozen at whatever it was when
+read (each stamp replaced it with an entirely new table, so an old
+reference just kept pointing at stale, never-updated values) -- now `p`
+sees the *same* table mutate under it on every later stamp, live-updating
+rather than a snapshot. Checked this doesn't affect anything today:
+`Actor.position(actor)` (this module's own `natives`) already builds an
+independent fresh `{x,y}` table from `_position.x`/`.y`'s plain `VNumber`
+values on every call, so it's unaffected either way -- numbers have no
+identity to alias. Nothing else in `Game/*.zak` or the test suite holds a
+`_position`/`_use_position` reference across more than one statement.
 -}
-buildPointTable : Vec2 -> State -> ( Value, State )
-buildPointTable point state =
-    let
-        ( id, state1 ) =
-            Interpreter.allocCell state
-    in
-    ( VTable id
-    , { state1 | heap = Dict.insert id (Dict.fromList [ ( "x", VNumber point.x ), ( "y", VNumber point.y ) ]) state1.heap }
-    )
+buildPointTable : Value -> Vec2 -> State -> ( Value, State )
+buildPointTable existing point state =
+    case existing of
+        VTable id ->
+            ( VTable id
+            , { state | heap = Dict.insert id (Dict.fromList [ ( "x", VNumber point.x ), ( "y", VNumber point.y ) ]) state.heap }
+            )
+
+        _ ->
+            let
+                ( id, state1 ) =
+                    Interpreter.allocCell state
+            in
+            ( VTable id
+            , { state1 | heap = Dict.insert id (Dict.fromList [ ( "x", VNumber point.x ), ( "y", VNumber point.y ) ]) state1.heap }
+            )
 
 
 stampActor : Actor -> State -> State
@@ -561,10 +592,10 @@ stampActor actor state =
                     Dict.get id state.heap |> Maybe.withDefault Dict.empty
 
                 ( positionValue, state1 ) =
-                    buildPointTable actor.position state
+                    buildPointTable (Dict.get "_position" fields |> Maybe.withDefault VNil) actor.position state
 
                 ( useValue, state2 ) =
-                    buildPointTable actor.usePosition state1
+                    buildPointTable (Dict.get "_use_position" fields |> Maybe.withDefault VNil) actor.usePosition state1
 
                 stamped =
                     fields

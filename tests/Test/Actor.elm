@@ -869,6 +869,53 @@ queryStateSuite =
                 in
                 Actor.refreshLiveState (Dict.singleton "Ghost" actor) state
                     |> Expect.equal state
+        , test "refreshLiveState reuses the same _position/_use_position heap cell across repeated calls, not allocating a fresh one every time -- safe to call every tick, not just at click/arrival-dispatch time" <|
+            \_ ->
+                let
+                    ( value, state0 ) =
+                        runWithState "return define_actor(\"Taylor\", { health = 100 })"
+
+                    actorAt10 =
+                        Actor.make "Taylor" "Taylor"
+                            |> Actor.setZakBehavior value
+                            |> Actor.setPosition (vec2 10 20)
+
+                    state1 =
+                        Actor.refreshLiveState (Dict.singleton "Taylor" actorAt10) state0
+
+                    firstPositionValue =
+                        Load.readField state1 value "_position"
+
+                    actorAt99 =
+                        actorAt10 |> Actor.setPosition (vec2 99 88)
+
+                    state2 =
+                        Actor.refreshLiveState (Dict.singleton "Taylor" actorAt99) state1
+
+                    secondPositionValue =
+                        Load.readField state2 value "_position"
+                in
+                Expect.all
+                    [ \_ ->
+                        -- Same VTable id both times -- the second stamp
+                        -- overwrote the first cell in place rather than
+                        -- allocating a new one.
+                        firstPositionValue |> Expect.equal secondPositionValue
+                    , \_ ->
+                        secondPositionValue
+                            |> Maybe.andThen (\posValue -> Load.readField state2 posValue "x")
+                            |> Expect.equal (Just (VNumber 99))
+                    , \_ ->
+                        secondPositionValue
+                            |> Maybe.andThen (\posValue -> Load.readField state2 posValue "y")
+                            |> Expect.equal (Just (VNumber 88))
+                    , \_ ->
+                        -- No new heap cells allocated on the second
+                        -- stamp -- the concrete regression this test
+                        -- guards against.
+                        state2.nextId |> Expect.equal state1.nextId
+                    ]
+                    ()
         , test "_room is VNil for an actor with no roomId (never placed)" <|
             \_ ->
                 let

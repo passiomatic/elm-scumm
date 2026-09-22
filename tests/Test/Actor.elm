@@ -101,7 +101,7 @@ isDefineActorNoise change =
 
 suite : Test
 suite =
-    Test.concat [ runScriptSuite, motorsSuite, anchorSuite, queryStateSuite, walkboxPathfindingSuite ]
+    Test.concat [ runScriptSuite, motorsSuite, anchorSuite, queryStateSuite, walkboxPathfindingSuite, threadHelpersSuite ]
 
 
 runScriptSuite : Test
@@ -1014,4 +1014,72 @@ queryStateSuite =
                 in
                 List.filter (not << isDefineActorNoise) changes
                     |> Expect.equal [ ActorSay "Taylor" "coroner walking" ]
+        ]
+
+
+{-| `Thread.wait_while_walking`/`Thread.wait_while_talking` -- real content
+in `Game/SystemHelpers.zak` extending the real, heap-backed `Thread`
+table with two new fields (not native Elm code -- see that file's own
+header). Drives the actual `refreshLiveState`-then-`tick` order
+`Main.elm`'s own `tickZak` now uses every frame, rather than calling
+`Interpreter.tick` alone, since that's the real mechanism these two
+functions depend on to ever see a change.
+-}
+threadHelpersSuite : Test
+threadHelpersSuite =
+    describe "Thread.wait_while_walking / Thread.wait_while_talking (Game/SystemHelpers.zak: content extending the real Thread table)"
+        [ test "wait_while_walking suspends while the actor's live _walking? snapshot is true, and resumes once a later refresh shows it stopped" <|
+            \_ ->
+                let
+                    ( combined, state0 ) =
+                        runWithState
+                            """
+                            let hero = define_actor("Delores", {})
+                            let start_waiting = function(self):
+                                Thread.start(function():
+                                    Thread.wait_while_walking(self)
+                                    self.done = true
+                                end)
+                                return nil
+                            end
+                            return { hero = hero, start_waiting = start_waiting }
+                            """
+
+                    heroValue =
+                        Load.readField state0 combined "hero" |> Maybe.withDefault VNil
+
+                    walkingHero =
+                        Actor.make "Delores" "Delores"
+                            |> Actor.setZakBehavior heroValue
+                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 100)
+
+                    ( _, dispatchState ) =
+                        Actor.callGlobal "start_waiting" [ heroValue ] (context state0 (Dict.singleton "Delores" walkingHero))
+
+                    -- One frame later, still walking -- refreshLiveState (as
+                    -- tickZak now does every frame) then tick: the loop must
+                    -- re-suspend, not finish.
+                    ( stillWaitingState, _ ) =
+                        I.tick 1.0 (Actor.refreshLiveState (Dict.singleton "Delores" walkingHero) dispatchState)
+
+                    stillWaiting =
+                        Load.readField stillWaitingState heroValue "done"
+
+                    -- Next frame: the walk motor is gone (a fresh actor
+                    -- record, never walked) -- refreshLiveState stamps
+                    -- _walking? = false before this tick runs.
+                    stoppedHero =
+                        Actor.make "Delores" "Delores" |> Actor.setZakBehavior heroValue
+
+                    ( resumedState, _ ) =
+                        I.tick 1.0 (Actor.refreshLiveState (Dict.singleton "Delores" stoppedHero) stillWaitingState)
+
+                    afterStopped =
+                        Load.readField resumedState heroValue "done"
+                in
+                Expect.all
+                    [ \_ -> Expect.equal Nothing stillWaiting
+                    , \_ -> Expect.equal (Just (VBool True)) afterStopped
+                    ]
+                    ()
         ]

@@ -54,3 +54,21 @@ Thread.start(function():
     -- runs only once worker_id has finished
 end)
 ```
+
+## Thread.wait_while(predicate)
+
+Suspends the calling thread, calling `predicate()` (no arguments) once per tick, until it returns `false`. Use it to wait on any condition, not just elapsed time or another thread — pass a function, not the condition's current value, so it's re-checked fresh each tick rather than frozen at whatever it was when `wait_while` was called.
+
+```
+let door = { open = false }
+
+Thread.start(function():
+    Thread.wait_while(function(): return not door.open end)
+    Actor.say_line(Delores, "Finally!")   -- only once door.open becomes true
+end)
+
+Thread.start(function():
+    Thread.wait_for(3.0)
+    door.open = true
+end)
+```

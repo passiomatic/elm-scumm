@@ -37,6 +37,15 @@ this replaced) to match the Zak-visible namespace it feeds directly:
 `design/Zak Built-in Functions.md`'s own "Decided: `Threading` renamed to
 `Thread`" note for why.
 
+`wait_while` (below) lives here too, even though it's a `NativeZakExpr`
+(pure Zak source, not Elm) with no circular-import constraint of its own
+— kept alongside `wait_for`/`join` rather than off in some separate
+module, since Zak-visible-wise it's just a third `Thread.*` primitive,
+and splitting modules by "does this need `callFunction`" rather than "is
+this part of the `Thread` namespace" would be organizing around an
+implementation accident, not what a reader of this namespace actually
+wants grouped together.
+
 Exposes `natives`, merged by `Zak.Interpreter` alongside its own
 `start`/`start_global` into one `Thread` namespace table
 (`Thread.wait_for(...)`, `Thread.start(...)`, ...) — see
@@ -54,7 +63,69 @@ natives =
     Dict.fromList
         [ ( "wait_for", NativeThreadFunction waitFor )
         , ( "join", NativeThreadFunction join )
+        , ( "wait_while", NativeZakExpr waitWhileSource )
         ]
+
+
+{-| `Thread.wait_while(predicate)` — suspends the current thread, calling
+`predicate()` (with no arguments) once per tick, until it returns `false`.
+Real Dinky's own `breakwhile($a)` macro (`Dinky-Grammar.md:409`) expands
+to exactly this shape, `while($a) { breaktime(0.5) }` — a condition,
+re-evaluated every iteration, with a suspend in between. Zak has no
+macros, so `$a` (an arbitrary expression, re-inlined verbatim on every
+loop pass) becomes `predicate` (a zero-argument closure the caller
+supplies, called fresh each iteration) — the closest a callable-only
+language can get to the same idiom: `Thread.wait_while(function(): return
+Actor.walking?(delores) end)`, not `Thread.wait_while(Actor.walking?(delores))`
+(which would evaluate the condition once, up front, and wait on a frozen
+`Bool` forever).
+
+**Deliberately game-agnostic, unlike the two named siblings real Dinky
+also has (`breakwhilewalking`/`breakwhiletalking`).** This project's own
+`Actor.walking?`/`Actor.talking?` live in `Engine.Actor` (game-specific),
+not `Zak.Thread` (core language) — and the two modules can't both
+contribute to this same `"Thread"` namespace table (`Zak.Interpreter`'s
+own natives-merge is a shallow, first-argument-wins `Dict.union`; no two
+sources have ever shared a namespace key in this codebase). Rather than
+build new cross-module merge machinery just to get shorter names, this
+ships the one primitive that's genuinely core-language (a predicate is
+just a value, no `Actor` knowledge needed to call one), and leaves
+`Actor.wait_while_walking`-style convenience wrappers for whenever real
+ported content actually wants that exact shorter spelling repeatedly —
+see `design/Zak Built-in Functions.md`'s own "Thread" section for the
+fuller writeup of this decision.
+
+**`Thread.wait_for(0)` inside the loop, not some smaller/larger interval**
+— confirmed this resumes on the very next tick (`Zak.Interpreter.tick`'s
+own `elapsed + dt >= seconds` check is immediately true once `seconds =
+0`), giving real per-tick polling, the same granularity the reference
+engine's own native `breakwhilewalking`/`breakwhiletalking` presumably
+have (unlike the generic `breakwhile($a)` macro's own coarser 0.5s
+poll — this project only has the one primitive, so it uses the tighter
+cadence rather than guessing at which real callers wanted which).
+
+Implemented as a `NativeZakExpr` (the same "don't implement what the
+language can already express" technique `Zak.Math.abs` already uses),
+not a raw Elm `NativeFunction`/`NativeThreadFunction` — `while` +
+`Thread.wait_for` are both already real, tested primitives (including
+suspending from inside a `while` loop body and resuming mid-iteration
+across multiple ticks — see `Test.Zak.Thread`'s own coverage), so there's
+nothing here that needs new interpreter machinery. Argument-count
+checking (exactly one required parameter) and a non-callable `predicate`
+(`NotAFunction`) both come free from ordinary Zak function-call handling
+— no hand-written `WrongArgCount`/type-check branch needed the way
+`waitFor`/`join` below (real `NativeFunction`s) require.
+-}
+waitWhileSource : String
+waitWhileSource =
+    """
+    function(predicate):
+        while predicate():
+            Thread.wait_for(0)
+        end
+        return nil
+    end
+    """
 
 
 {-| `Thread.wait_for(seconds)` — suspend the current thread until at least

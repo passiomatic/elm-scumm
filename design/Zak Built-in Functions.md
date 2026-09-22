@@ -289,6 +289,7 @@ Everything else on this page runs to completion the moment it's called — there
 | `Thread.start_global(closure)` | Same as `start` — spawns and returns a thread id the same way. `isGlobal` is recorded on the resulting thread, but nothing currently treats a global thread any differently (see "Not yet implemented" below). |
 | `Thread.wait_for(seconds)` | Suspends the calling thread until at least `seconds` of elapsed tick time have passed. `seconds` may be fractional. |
 | `Thread.join(thread_id)` | Suspends the calling thread until the thread named by `thread_id` (an id previously returned by `start`/`start_global`) is no longer running. An unknown or already-finished `thread_id` isn't an error — see "`join` on an unknown id" below. |
+| `Thread.wait_while(predicate)` | Suspends the calling thread, calling `predicate()` (no arguments) once per tick, until it returns `false`. The generic "poll until a condition clears" primitive — see "`wait_while`: generic, not game-specific" below. |
 
 No frame-counted, tick-based sibling to `wait_for` (the reference engine's `breakhere`'s own would-be port) — see "Decided: no tick-counted wait" below for why.
 
@@ -310,9 +311,25 @@ Thread.start(function():
 end)
 ```
 
+`Thread.wait_while` polls an arbitrary condition, once per tick, until it clears -- the generic form `join` (a fixed, built-in condition) is a special case of:
+
+```
+let door = { open = false }
+
+Thread.start(function():
+    Thread.wait_while(function(): return not door.open end)  -- re-checked every tick
+    Actor.say_line(Delores, "Finally!")                       -- only once door.open becomes true
+end)
+
+Thread.start(function():
+    Thread.wait_for(3.0)
+    door.open = true                    -- the waiting thread above resumes on this tick
+end)
+```
+
 Right after this script runs, `log.value` is `"AC"` — the spawned closure ran up to its own `wait_for` immediately, then the caller's own next statement ran right after, without waiting. `"B"` and `"D"` only appear later, once the embedding app has called `Zak.Interpreter.tick` enough times/enough elapsed seconds to satisfy each suspend condition.
 
-**Only a thread can suspend at all — a plain script can't.** Calling `Thread.wait_for`/`join` directly at a script's own top level (not from inside a `start`/`start_global`-spawned closure) is a `SuspendedNotAllowed` runtime error, not a silent no-op or an actual pause — mirrors the reference engine's own "the root VM can't suspend" rule. The same error is raised if one of these is called from anywhere that isn't a bare top-level statement inside that closure either — nested inside a `let`'s value expression, an `if` condition, or a callback passed to `Array.map`/`Array.filter`/`Array.foldl`/`Array.foldr` all hit this, since none of those positions have anywhere to preserve a pause. Only a bare call, on its own line, directly inside a spawned thread's own body, actually suspends:
+**Only a thread can suspend at all — a plain script can't.** Calling `Thread.wait_for`/`join`/`wait_while` directly at a script's own top level (not from inside a `start`/`start_global`-spawned closure) is a `SuspendedNotAllowed` runtime error, not a silent no-op or an actual pause — mirrors the reference engine's own "the root VM can't suspend" rule. The same error is raised if one of these is called from anywhere that isn't a bare top-level statement inside that closure either — nested inside a `let`'s value expression, an `if` condition, or a callback passed to `Array.map`/`Array.filter`/`Array.foldl`/`Array.foldr` all hit this, since none of those positions have anywhere to preserve a pause. `wait_while`'s own suspend genuinely happens several call-frames deeper than `wait_for`/`join`'s (inside `wait_while`'s own body, not the statement that calls it) — confirmed this doesn't matter, the suspend-preserving mechanism is depth-agnostic, so `wait_while(...)` still only works as a bare top-level statement inside a spawned thread, the same as its two siblings. Only a bare call, on its own line, directly inside a spawned thread's own body, actually suspends:
 
 ```
 -- errors: not inside a thread at all
@@ -339,7 +356,15 @@ end)
 
 **Thread only does anything useful through `run`'s `State`-preserving siblings.** `Zak.Interpreter.run` discards the `State` a spawned thread lives in the moment it returns — a script run this way that calls `Thread.start` spawns a thread that can never be resumed, silently, not as an error. Getting any use out of `Thread` at all means using `Zak.Interpreter.initialWorld` + `runIncremental` instead (the same pair `run` is itself built from, just without throwing the `State` away), and then calling `Zak.Interpreter.tick` yourself, repeatedly, threading the *same* returned `State` through each call — nothing resumes on its own without that.
 
-**Not yet implemented:** `start_global` records `isGlobal` on the spawned thread, but nothing currently reads it — there's no dialog/cutscene concept on the Zak side yet for a "global" thread to behave differently around. There's also no game-specific wait condition yet (an actor still walking, still talking, ...) — only the one generic `join` (waiting on another *thread*) exists so far; those are deliberately left for a later pass, once actors/dialogs actually exist here, rather than guessed at now.
+### `wait_while`: generic, not game-specific
+
+Real Dinky's own `breakwhile($a)` macro (`Dinky-Grammar.md:409`) expands to `while($a) { breaktime(0.5) }` — an arbitrary condition, re-evaluated every iteration, with a suspend in between. `Thread.wait_while(predicate)` is that same idiom, ported the only way a language with no macros and no expression-level laziness can: `$a`, an expression re-inlined verbatim on every pass, becomes `predicate`, a zero-argument closure the caller supplies and `wait_while` calls fresh each iteration (`function(): return Actor.walking?(delores) end`, not `Actor.walking?(delores)` evaluated once up front and frozen).
+
+Deliberately does **not** attempt real Dinky's two *named* siblings, `breakwhilewalking`/`breakwhiletalking` (a `wait_while_walking(actor)`/`wait_while_talking(actor)` shorthand) — not because they're hard, but because of where they'd have to live. This project's own `Actor.walking?`/`Actor.talking?` are game-specific (`Engine.Actor`), while `Thread` is core language (`Zak.Thread`/`Zak.Interpreter`), and the natives-merge that combines a game's own natives with the language's own stdlib is a shallow, first-argument-wins `Dict.union` — two different sources have never shared one top-level namespace key in this codebase, and `Thread`/`Actor` genuinely can't both contribute to the same `"Thread"` table without new merge machinery neither exists nor is justified by this alone. `wait_while(predicate)` itself needs none of that — a predicate is just a value, no `Actor` knowledge required to call one — so it's the one piece that's actually core-language, and a script wanting the walking-specific shorthand today just writes `Thread.wait_while(function(): return Actor.walking?(actor) end)` directly. An `Actor.wait_while_walking`-style convenience wrapper (under `Actor`, not `Thread`, for the reason above) is a real, deferred option once ported content shows that exact spelling earning its keep repeatedly — not designed further here, per this codebase's own "small, evidence-backed core" discipline.
+
+`Thread.wait_for(0)` is the poll interval inside `wait_while`'s own loop, not real Dinky's coarser 0.5s (`breakwhile($a)`'s own macro-expanded `breaktime(0.5)`) — confirmed `wait_for(0)` resumes on the very next tick (`elapsed + dt >= seconds` is immediately true once `seconds = 0`), matching the tighter, real per-tick cadence the reference engine's own native `breakwhilewalking`/`breakwhiletalking` presumably have, rather than the generic macro's own looser one — this project only has the one primitive, so it uses the tighter of the two rather than guessing at which real call sites wanted which.
+
+**Not yet implemented:** `start_global` records `isGlobal` on the spawned thread, but nothing currently reads it — there's no dialog/cutscene concept on the Zak side yet for a "global" thread to behave differently around.
 
 ### Naming history: `break` → `yield` → `wait_for`/`join`
 

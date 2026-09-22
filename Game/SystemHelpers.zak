@@ -76,6 +76,44 @@ end
 
 # ----------------------------------------------------------------------------
 #
+#  Real `breakwhilewalking`/`breakwhiletalking`, ported as two new fields
+#  added directly onto the real `Thread` table -- not new native (Elm)
+#  code. `Thread` resolves to a genuine heap-allocated table at boot
+#  (`Zak.Interpreter.resolveNative`'s `NativeNamespace -> VTable` case),
+#  same as any table a script builds itself, so `Thread.wait_while_walking
+#  = function(actor): ... end` below is exactly the same ordinary
+#  targeted-edit-mutates field assignment `radio.state = "on"` already is
+#  -- nothing special, no different mechanism.
+#
+#  This is *why* these two live here as content rather than as natives:
+#  `design/Zak Built-in Functions.md`'s own "Thread" section already
+#  explains `Actor`/`Thread` can't both natively contribute to the same
+#  `"Thread"` namespace key (the natives-merge is a shallow, first-
+#  argument-wins `Dict.union` -- no two sources have ever shared one
+#  before) without new, unjustified merge machinery. Script content sidesteps
+#  that entirely: this runs after every native table already exists, so
+#  `Actor.walking?`/`Actor.talking?` are just ordinary global lookups here,
+#  the same as in any other script.
+#
+#  `breakwhileanimating`/`breakwhileyacking` aren't ported -- no
+#  `_animating?` live-state field exists yet (`Engine.Actor.stampActor`
+#  only stamps `_walking?`/`_talking?`), and the Yack dialogue-tree system
+#  doesn't exist at all. Both stay open.
+#
+# ----------------------------------------------------------------------------
+
+Thread.wait_while_walking = function(actor):
+    Thread.wait_while(function(): return Actor.walking?(actor) end)
+    return nil
+end
+
+Thread.wait_while_talking = function(actor):
+    Thread.wait_while(function(): return Actor.talking?(actor) end)
+    return nil
+end
+
+# ----------------------------------------------------------------------------
+#
 #  Ported from real DeloresDev source: `exec_sentence`/`_on_actor_arrived`/
 #  `_call_verb` here mirror `SystemHelpers.dinky`'s own `execSentence`/
 #  `_actorArrived`/`_callVerb` -- the "click a verb on an object, walk

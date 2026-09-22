@@ -280,6 +280,83 @@ return log"""
                             , \_ -> Expect.equal 0 (Dict.size state3.threads)
                             ]
                             ()
+        , test "wait_while(predicate) suspends inside its own separately-defined body (not inline in the spawned closure), resuming mid-loop each tick and only running the caller's own later statements once predicate finally returns false" <|
+            \_ ->
+                -- `wait_while` is itself a Zak-defined function, called as
+                -- a bare statement -- the suspend happens several
+                -- call-frames deep (inside `wait_while`'s own `while`
+                -- loop), not inline in this closure the way the `while`/
+                -- `for` tests above are. This is the shape that needed
+                -- tracing through `callFunction`/`mapOutcome` before
+                -- trusting it: log.value should read "123done" after
+                -- exactly 3 ticks, same as the inline `while` case, not
+                -- get stuck or skip iterations just because the loop now
+                -- lives one call deeper.
+                case
+                    runWithState """let log = { value = "" }
+let counter = { n = 0 }
+Thread.start(function():
+    Thread.wait_while(function():
+        counter.n = counter.n + 1
+        log.value = log.value ++ String.from(counter.n)
+        return counter.n < 3
+    end)
+    log.value = log.value ++ "done"
+end)
+return log"""
+                of
+                    Err err ->
+                        Expect.fail ("expected success, got: " ++ Debug.toString err)
+
+                    Ok ( result, state0 ) ->
+                        let
+                            afterStart =
+                                readTableField state0 result "value"
+
+                            ( state1, _ ) =
+                                tick 1.0 state0
+
+                            ( state2, _ ) =
+                                tick 1.0 state1
+
+                            ( state3, _ ) =
+                                tick 1.0 state2
+
+                            afterThirdTick =
+                                readTableField state3 result "value"
+                        in
+                        Expect.all
+                            [ \_ -> Expect.equal (Just (VString "1")) afterStart
+                            , \_ -> Expect.equal (Just (VString "123done")) afterThirdTick
+                            , \_ -> Expect.equal 0 (Dict.size state3.threads)
+                            ]
+                            ()
+        , test "wait_while's own argument-count/non-function checks come from ordinary Zak function-call handling, not a hand-written native check" <|
+            \_ ->
+                Expect.all
+                    [ \_ ->
+                        case runWithState "Thread.start(function(): Thread.wait_while(1) end)\nreturn nil" of
+                            Err (I.RuntimeError (NotAFunction (VNumber n))) ->
+                                Expect.within (Expect.Absolute 0.0001) 1 n
+
+                            other ->
+                                Expect.fail ("expected NotAFunction, got: " ++ Debug.toString other)
+                    , \_ ->
+                        case runWithState "Thread.start(function(): Thread.wait_while() end)\nreturn nil" of
+                            Err (I.RuntimeError (WrongArgCount { expected, got })) ->
+                                Expect.equal ( 1, 0 ) ( expected, got )
+
+                            other ->
+                                Expect.fail ("expected WrongArgCount, got: " ++ Debug.toString other)
+                    , \_ ->
+                        case runWithState "Thread.start(function(): Thread.wait_while(function(): return false end, 1) end)\nreturn nil" of
+                            Err (I.RuntimeError (WrongArgCount { expected, got })) ->
+                                Expect.equal ( 1, 2 ) ( expected, got )
+
+                            other ->
+                                Expect.fail ("expected WrongArgCount, got: " ++ Debug.toString other)
+                    ]
+                    ()
         , test "wait_for called directly at the top level (not inside start) is a runtime error, not a silent suspend" <|
             \_ ->
                 case runWithState "Thread.wait_for(1.0)\nreturn nil" of

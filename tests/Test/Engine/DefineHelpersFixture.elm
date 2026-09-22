@@ -97,6 +97,16 @@ systemHelpersSource =
         return table
     end
 
+    Thread.wait_while_walking = function(actor):
+        Thread.wait_while(function(): return Actor.walking?(actor) end)
+        return nil
+    end
+
+    Thread.wait_while_talking = function(actor):
+        Thread.wait_while(function(): return Actor.talking?(actor) end)
+        return nil
+    end
+
     const MIN_USE_DIST = 5
 
     const VERB_NOT_CLOSE = ["verb_look_at"]

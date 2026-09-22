@@ -29,10 +29,18 @@
 #    - `breakwhilewalking`/`breakwhiletalking`/`breakwhileyacking`/
 #      `breakwhile(cond)` modeled as placeholder wait_while_walking/
 #      wait_while_talking/wait_while_yacking/wait_while(cond) natives --
-#      the real mechanism these need (blocking on game-specific conditions,
-#      not just Thread.join on another Zak thread) is `design/Engine
-#      Implementation.md`'s own still-undesigned "point 4"; not attempting
-#      that design here, just naming the placeholder consistently
+#      the generic form is real now (`Thread.wait_while(predicate)`, see
+#      `design/Zak Built-in Functions.md`'s own "Thread" section), so this
+#      file's own bare `wait_while(cond)` placeholder is one real rename
+#      away from `Thread.wait_while(function(): return cond end)`, not
+#      ported here since this whole file is a non-live design exercise.
+#      The three named shorthands (`wait_while_walking`/`_talking`/
+#      `_yacking`) are still placeholders, deliberately -- `_walking`/
+#      `_talking` are a real, considered non-goal for now (they'd need a
+#      new cross-module namespace-merge mechanism neither exists nor is
+#      justified by this alone -- see `Thread.wait_while`'s own doc), and
+#      `_yacking` stays blocked on the still-unbuilt Yack dialogue-tree
+#      system regardless.
 #    - VERB_OK(name) { ... } modeled as a sibling `verb_ok_name = function(self, noun2): ... end`
 #      field, `noun2` passed explicitly rather than assumed bare -- naming
 #      is now the settled decision (see design/Engine Implementation.md's

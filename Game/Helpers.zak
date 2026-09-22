@@ -43,27 +43,27 @@
 #
 # ----------------------------------------------------------------------------
 
-let string? = function(value):
+let is_string = function(value):
     return type(value) == "string"
 end
 
-let number? = function(value):
+let is_number = function(value):
     return type(value) == "number"
 end
 
-let bool? = function(value):
+let is_bool = function(value):
     return type(value) == "bool"
 end
 
-let array? = function(value):
+let is_array = function(value):
     return type(value) == "array"
 end
 
-let table? = function(value):
+let is_table = function(value):
     return type(value) == "table"
 end
 
-let callable? = function(value):
+let is_function = function(value):
     return type(value) == "function"
 end
 

@@ -132,8 +132,10 @@ import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Browser
 import Browser.Dom as Dom
 import Codec
+import Color exposing (Color)
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Geometry as Geometry exposing (Rect)
+import Engine.Helpers
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import File exposing (File)
@@ -224,6 +226,7 @@ type alias Model =
     , zoom : Float
     , selectedObjectName : Maybe String
     , hiddenLayerZOrders : Set Int
+    , ambientLightEnabled : Bool
     , objectFilter : String
     , isDraggingOver : Bool
     , selectedSceneFile : Maybe File
@@ -241,6 +244,8 @@ type Msg
     | AddObject
     | ChangedObjectFilter String
     | ChangedZOrder String
+    | ChangedAmbientLight String
+    | ToggledAmbientLight Bool
     | ChangedUseDirection String
     | ChangedUsePositionX String
     | ChangedUsePositionY String
@@ -287,6 +292,7 @@ init lastSceneFileName =
             , zoom = 1
             , selectedObjectName = Nothing
             , hiddenLayerZOrders = Set.empty
+            , ambientLightEnabled = True
             , objectFilter = ""
             , isDraggingOver = False
             , selectedSceneFile = Nothing
@@ -355,6 +361,7 @@ update msg model =
                         , zoom = toFloat scene.roomScale
                         , selectedObjectName = Nothing
                         , hiddenLayerZOrders = Set.empty
+                        , ambientLightEnabled = True
                         , objectFilter = ""
                       }
                     , Cmd.batch [ fetchSpriteSheetCmd scene, saveLastSceneFileName fileName ]
@@ -454,6 +461,19 @@ update msg model =
 
                 _ ->
                     ( model, Cmd.none )
+
+        ChangedAmbientLight raw ->
+            case model.scene of
+                Loaded scene ->
+                    ( { model | scene = Loaded { scene | ambientLight = Engine.Helpers.stringToColor raw } }
+                    , Cmd.none
+                    )
+
+                _ ->
+                    ( model, Cmd.none )
+
+        ToggledAmbientLight isEnabled ->
+            ( { model | ambientLightEnabled = isEnabled }, Cmd.none )
 
         ChangedObjectFilter filter ->
             ( { model | objectFilter = filter }, Cmd.none )
@@ -732,7 +752,7 @@ viewLoadedLayout model scene sheet =
                 , style "overflow" "auto"
                 , style "background" "#1e1e1e"
                 ]
-                [ viewScene model.zoom model.selectedObjectName model.hiddenLayerZOrders scene sheet ]
+                [ viewScene model.zoom model.selectedObjectName model.hiddenLayerZOrders model.ambientLightEnabled scene sheet ]
             ]
         , viewInspector model
         ]
@@ -947,6 +967,12 @@ viewInspector model =
                     [ text "No object selected — pick one above, or click one in the scene." ]
         , case model.scene of
             Loaded scene ->
+                viewSceneSection model.ambientLightEnabled scene
+
+            _ ->
+                text ""
+        , case model.scene of
+            Loaded scene ->
                 viewLayersSection model.hiddenLayerZOrders scene
 
             _ ->
@@ -1095,6 +1121,87 @@ viewKindBadge label backgroundColor textColor =
         [ text label ]
 
 
+{-| Scene-level properties, alongside the per-object "Properties" table --
+today just `ambientLight`, structured like `viewLayersSection`'s own list
+of rows (a checkbox row per item, `viewLayerRow`) rather than the
+"Properties" table, since that's the layout the ambient light row itself
+now follows (see `viewAmbientLightRow`). Carries the `margin-top: auto`
+that pushes this and `viewLayersSection` (which follows it directly, no
+`auto` of its own) to the bottom of the inspector's flex column together.
+-}
+viewSceneSection : Bool -> Scene -> Html Msg
+viewSceneSection ambientLightEnabled scene =
+    div [ style "padding" "0.75rem", style "margin-top" "auto" ]
+        [ Html.h2
+            [ style "font-size" "var(--text-sm)"
+            , style "margin" "0 0 .75rem 0"
+            , style "text-transform" "uppercase"
+            , style "color" "#666"
+            ]
+            [ text "Scene" ]
+        , viewAmbientLightRow ambientLightEnabled scene.ambientLight
+        ]
+
+
+{-| Laid out like `viewLayerRow`: a checkbox immediately left of its own
+label (both wrapped in one `Html.label`, so clicking the "Ambient Light"
+text toggles it too, same as clicking a layer's name) -- here toggling
+the preview on/off, not editing `Scene` data, so unchecking it only stops
+`viewAmbientLightOverlay` from rendering (see `viewScene`), it doesn't
+clear or disable the color itself. The swatch (filled via the same
+`#rrggbbaa` hex `colorToString` produces, which browsers render fine as a
+CSS color) and hex text input sit outside that label, at the row's own
+end -- `stringToColor` is total, so every keystroke just re-derives a
+`Color` the same way decoding a scene file already does, no separate
+validation needed.
+-}
+viewAmbientLightRow : Bool -> Color -> Html Msg
+viewAmbientLightRow ambientLightEnabled ambientLight =
+    div
+        [ style "display" "flex"
+        , style "align-items" "center"
+        , style "gap" "0.5rem"
+        , style "padding" "0.5rem"
+        ]
+        [ Html.label
+            [ style "display" "flex"
+            , style "align-items" "center"
+            , style "gap" "0.5rem"
+            , style "cursor" "pointer"
+            , style "flex" "1"
+            ]
+            [ Html.input
+                [ type_ "checkbox"
+                , checked ambientLightEnabled
+                , onCheck ToggledAmbientLight
+                ]
+                []
+            , text "Ambient Light"
+            ]
+        , div
+            [ style "width" "1rem"
+            , style "height" "1rem"
+            , style "flex-shrink" "0"
+            , style "border" "1px solid #ccc"
+            , style "border-radius" "0.25rem"
+            , style "background-color" (Engine.Helpers.colorToString ambientLight)
+            ]
+            []
+        , Html.input
+            [ type_ "text"
+            , value (Engine.Helpers.colorToString ambientLight)
+            , onInput ChangedAmbientLight
+            , style "width" "8ch"
+            , style "text-transform" "uppercase"
+            , style "font-size" "var(--text-sm)"
+            , style "padding" "0.25rem"
+            , style "border" "1px solid #ccc"
+            , style "border-radius" "0.25rem"
+            ]
+            []
+        ]
+
+
 {-| Every layer in the scene (background included, see `allSceneLayers`),
 each with a checkbox to hide/show just that layer's own graphics --
 purely a display filter applied in `viewScene`, not tied to any
@@ -1105,7 +1212,6 @@ viewLayersSection : Set Int -> Scene -> Html Msg
 viewLayersSection hiddenLayerZOrders scene =
     div
         [ style "padding" "0.75rem"
-        , style "margin-top" "auto"
         ]
         [ Html.h2
             [ style "font-size" "var(--text-sm)"
@@ -1471,8 +1577,8 @@ technique `AnimationStudio`'s `viewCharacter` already uses, for the
 same reason: `transform` doesn't affect layout/box size, so the
 scrollable parent needs the true on-screen footprint given explicitly.
 -}
-viewScene : Float -> Maybe String -> Set Int -> Scene -> SpriteSheet -> Html Msg
-viewScene zoom selectedObjectName hiddenLayerZOrders scene sheet =
+viewScene : Float -> Maybe String -> Set Int -> Bool -> Scene -> SpriteSheet -> Html Msg
+viewScene zoom selectedObjectName hiddenLayerZOrders ambientLightEnabled scene sheet =
     let
         imageUrl : String
         imageUrl =
@@ -1482,6 +1588,16 @@ viewScene zoom selectedObjectName hiddenLayerZOrders scene sheet =
         visibleLayers =
             allSceneLayers scene
                 |> List.filter (\layer -> not (Set.member layer.zOrder hiddenLayerZOrders))
+
+        -- Same on/off toggle `viewLayerRow` offers per-layer, just scene-wide
+        -- and for the ambient tint overlay instead -- see `viewAmbientLightField`.
+        ambientLightOverlay : List (Html msg)
+        ambientLightOverlay =
+            if ambientLightEnabled then
+                [ viewAmbientLightOverlay scene ]
+
+            else
+                []
 
         -- Markers (hotspot/usePosition/useDirection) only for the
         -- currently-selected object, if any -- not every object at once.
@@ -1513,9 +1629,41 @@ viewScene zoom selectedObjectName hiddenLayerZOrders scene sheet =
             ]
             (List.map (viewParallaxLayer imageUrl sheet) visibleLayers
                 ++ List.map (viewObject selectedObjectName imageUrl sheet) scene.objects
+                ++ ambientLightOverlay
                 ++ selectedMarkers
             )
         ]
+
+
+{-| A CSS stand-in for the real game's WebGL ambient tint -- confirmed
+matching blend math against `Engine.Shaders.fragmentShader`'s own real
+fragment shader (`texColor.rgb * ambientColor`, alpha untouched,
+`ambientVec3` dropping the ambient color's own alpha): `mix-blend-mode:
+multiply` against a solid, fully-opaque overlay is the direct CSS
+equivalent of that same per-channel multiply, so this reuses
+`colorToString`'s existing hex output and just drops its trailing alpha
+pair rather than growing a separate RGB-formatting helper.
+
+A full-bleed, `pointer-events: none` overlay (so clicks/hover still reach
+the scene underneath), z-indexed above every layer/object (`zIndexFor`'s
+own scheme tops out at `10002`) but below the selection markers'
+`999999` -- a marker's own deliberately bright, fixed color is meant to
+stay legible against the room's tint, not be darkened by it too.
+-}
+viewAmbientLightOverlay : Scene -> Html msg
+viewAmbientLightOverlay scene =
+    div
+        [ style "position" "absolute"
+        , style "left" "0"
+        , style "top" "0"
+        , style "width" (px scene.size.x)
+        , style "height" (px scene.size.y)
+        , style "z-index" "500000"
+        , style "background-color" (String.left 7 (Engine.Helpers.colorToString scene.ambientLight))
+        , style "mix-blend-mode" "multiply"
+        , style "pointer-events" "none"
+        ]
+        []
 
 
 {-| Every layer a scene renders, background included, in back-to-front

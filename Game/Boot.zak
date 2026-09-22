@@ -151,6 +151,46 @@ let defineCoroner = function():
     return nil
 end
 
+# The Diner's cook, same porting rule as Coroner's own entry above
+# (`DEFINE_ACTOR("dave", { name = TEXT(11035,"Dave"), talk_color =
+# 0xd17b00, jibber_sid = SOUNDID(jibber_dave), default_costume =
+# "DaveAnimation", default_verb = "verb_talkto", for_story = "",
+# photo_name = TEXT(11036,"Dave"), article = "", function init() {...},
+# function endYack() {...}, function beginYack() {...}, VERB(talkto)
+# {...} }`, `Scripts/Defines/DefineActors.dinky:175-199`):
+# `name`/`talk_color`/`default_costume`/`default_verb` transfer
+# (`0xd17b00` -> `"#d17b00ff"`, same plain-RGB-plus-alpha-byte reshape
+# Coroner's own `0xdbd64a` already got -- no byte reordering needed, that
+# only applies to `SystemHelpers.zak`'s own separate `COLOR_*` constants
+# block). `jibber_sid`/`for_story`/`photo_name`/`article` and the
+# `init`/`VERB(talkto)`/`beginYack`/`endYack` bodies are the same
+# dialogue/yack/sound machinery gap Coroner's own untransferable fields
+# already have -- none of it ports here either.
+#
+# Real `init()` places him at `actorAt(dave, Diner, Diner.daveSpot1)` --
+# `daveSpot1` is a real room marker, already carried over into this
+# project's own `Game/Diner.json` (Y-flipped, room height 180:
+# `pos: (253,76)` -> `{x: 253, y: 104}`), so `Diner.zak`'s own
+# `Actor.actor_at(Dave, Diner, ...)` call (mirroring Coroner's own) can
+# use that real coordinate directly, no re-conversion needed. Real
+# `daveCooking` -- an infinite, `startthread`-driven loop wandering
+# between `daveSpot1`/`2`/`3` and the grill's flame position, playing
+# `cooking`/`stand` animations on random timing (`Scripts/Rooms/
+# Diner.dinky:17-46`) -- is deliberately not ported, exactly matching
+# `Diner.zak`'s own header, which already flags this whole mechanism as
+# out of scope ("an NPC plus a procedural fire-animation state machine, a
+# large, unrelated feature"). Dave stands still at his spot for now, the
+# same static-placement treatment Coroner already got.
+let defineDave = function():
+    let Dave = define_actor("Dave", {
+        name = "Dave",
+        talk_color = "#d17b00ff",
+        default_costume = "DaveAnimation",
+        default_verb = "verb_talk_to"
+    })
+    return nil
+end
+
 # Rooms -- each of these `import`s only *defines* `defineDiner`/
 # `defineAStreet`/`defineMainStreet` (functions, not yet called), so
 # unlike before, this doesn't need to come after `defineHero`/
@@ -194,9 +234,13 @@ const master_verb_list = [
 # below, matching real `DefineActors.dinky`'s own "DEFINE_ACTOR calls live
 # inside defineAllActors(), not at the top of the file" shape) -- order
 # here is what matters now, not file-import order: `defineHero`/
-# `defineCoroner` first (so `Coroner` already exists as a global by the
-# time `defineDiner`'s own `Actor.actor_at(Coroner, Diner, ...)` call
-# needs it), rooms after.
+# `defineDave` first (so `Dave` already exists as a global by the time
+# `defineDiner`'s own `Actor.actor_at(Dave, Diner, ...)` call needs it),
+# rooms after. (`defineCoroner` stays commented out below, same as
+# before -- `defineDiner`'s own `Actor.actor_at(Coroner, ...)` call
+# still references it unconditionally and still errors as a result; a
+# real, pre-existing issue, flagged in `Diner.zak` itself, not fixed
+# here.)
 #
 # `Actor.select(Delores)` right after `defineHero()` -- matches real
 # `Boot.dinky:130`'s own `setSelectedActor(delores)`, called once, right
@@ -210,7 +254,8 @@ const master_verb_list = [
 let main = function():
     defineHero()
     Actor.select(Delores)
-    defineCoroner()
+    # defineCoroner()
+    defineDave()
     defineDiner()
     defineAStreet()
     defineMainStreet()

@@ -52,9 +52,13 @@
 #      self-contained), the verb itself as a minimal stand-in (the real
 #      one starts a whole cutscene this engine can't run yet) -- see the
 #      radio object's own comments, below.
-#    - fireballsObject's connection to `dave`/`animateFireball`/
-#      `daveCooking` -- an NPC plus a procedural fire-animation state
-#      machine, a large, unrelated feature.
+#    - `dave` himself is now a real, statically-placed Actor (see
+#      `Actor.actor_at(Dave, Diner, ...)`, below) -- only fireballsObject's
+#      connection to `animateFireball`/`daveCooking` stays unported: an
+#      infinite, `startthread`-driven loop wandering between `daveSpot1`/
+#      `2`/`3` and the grill's flame position, playing `cooking`/`stand`
+#      animations on random timing (`Scripts/Rooms/Diner.dinky:17-46`) --
+#      a large, separate feature, not attempted here.
 #    - menu's/fireballsObject's real ONCE(...)-gated second line (shown
 #      only the first playthrough in the real game) -- this engine has no
 #      persisted "seen before" tracking, so both lines just always show,
@@ -216,10 +220,29 @@ let Diner = define_scene("Diner", {
     })
 })
 
+# Dave's real spot, `daveSpot1` (`Wimpy/Diner.wimpy:1048-1055`,
+# `pos: (253,76)`) -- already carried over into this project's own
+# `Diner.json` (Y-flipped, room height 180: `{x: 253, y: 104}`), so no
+# re-conversion needed. See `Boot.zak`'s own comment next to
+# `let Dave = define_actor(...)` for what's ported vs. not (a static
+# placement only -- the real `daveCooking` wandering/cooking-animation
+# state machine stays out of scope, same as this file's own header
+# already flags).
+#
+Actor.actor_at(Dave, Diner, { x = 253, y = 104 })
+
 # Coroner has no `default_costume`/door to walk through of his own -- unlike
 # Delores (placed via the boot ChangeRoom mechanism, World.elm's
 # startupScript), he just needs a fixed spot in his usual room. See
 # Boot.zak's own comment next to `let Coroner = define_actor(...)`.
-Actor.actor_at(Coroner, Diner, { x = 330, y = 140 })
+#
+# Commented out, matching `defineCoroner()`'s own commented-out call in
+# `Boot.zak`'s own `main()` -- `Coroner` is genuinely undefined with that
+# call disabled, so this threw a real, confirmed-live `UndefinedName
+# "Coroner"` boot error, aborting every statement after it in this
+# function (`defineAStreet()`/`defineMainStreet()` included -- the rest
+# of `main()`'s own statements). Not wanted in the Diner regardless, per
+# explicit direction -- disabled here rather than left to keep erroring.
+# Actor.actor_at(Coroner, Diner, { x = 330, y = 140 })
     return nil
 end

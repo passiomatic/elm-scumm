@@ -38,6 +38,7 @@ import Viewport exposing (Viewport)
 import WebGL
 import WebGL.Texture as GLTexture
 import World
+import Zak.Helpers
 import Zak.Interpreter as Interpreter
 import Zak.Runtime exposing (Env, State, Value(..))
 
@@ -757,12 +758,29 @@ tryStartPlaying loading =
                             -- actor/room just keeps using `Actor.elmDispatch`'s generic
                             -- fallback replies, same as before this module existed.
                             -- Logged, not silent: a broken .zak file used to fail with
-                            -- zero diagnostic signal anywhere. `error` carries real
-                            -- row/col (SyntaxError) or a tagged position (RuntimeError),
-                            -- readable straight from Debug.toString's own rendering.
+                            -- zero diagnostic signal anywhere. `Zak.Helpers.formatError`
+                            -- needs the failing source's own text for its line snippet --
+                            -- `Boot.bootFile` is the one file `attachBehaviors` actually
+                            -- runs directly, so that's the text looked up here. A
+                            -- `RuntimeError` that actually originated inside a file
+                            -- `Boot.zak` merely `import`ed still renders against
+                            -- `Boot.zak`'s own text, so the row/col and message are
+                            -- always right but the printed source line may not be --
+                            -- `RuntimeError`/`AtPosition` carries no file identity to
+                            -- fix that with.
                             let
+                                message =
+                                    case error of
+                                        Boot.ScriptError scriptError ->
+                                            Zak.Helpers.formatError
+                                                (Dict.get Boot.bootFile sourceTexts |> Maybe.withDefault "")
+                                                scriptError
+
+                                        Boot.BootFileNotFound ->
+                                            "Boot error: " ++ Boot.bootFile ++ " was not found among the loaded Zak sources"
+
                                 _ =
-                                    Debug.log "Zak boot error (a .zak source failed to parse/run; continuing as if it defined nothing)" error
+                                    Debug.log "Zak boot error (a .zak source failed to parse/run; continuing as if it defined nothing)" message
                             in
                             modelWithActors
 

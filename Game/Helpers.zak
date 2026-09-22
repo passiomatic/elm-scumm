@@ -75,6 +75,10 @@ let error = function(message):
     Debug.assert(false, message)
 end
 
+let print = function(message):
+    Debug.log(message)
+end
+
 let point = function(x, y):
     return { x=x, y=y }
 end

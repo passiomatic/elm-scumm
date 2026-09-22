@@ -252,6 +252,7 @@ const master_verb_list = [
 # `tryStartPlaying` logs a warning and nobody gets placed in the starting
 # room, rather than crashing (see its own doc).
 let main = function():
+    print("Boot.zak: main() running...")
     defineHero()
     Actor.select(Delores)
     # defineCoroner()

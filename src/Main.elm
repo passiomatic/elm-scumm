@@ -330,12 +330,22 @@ this once the game is already `Playing`.
 -}
 requestCostumeAssets : PlayingModel -> ( PlayingModel, Cmd Msg )
 requestCostumeAssets model =
-    let
-        costumeNames =
-            Dict.values model.actors
-                |> List.filterMap (Actor.costumeName model.zakState)
-                |> List.unique
+    Dict.values model.actors
+        |> List.filterMap (Actor.costumeName model.zakState)
+        |> List.unique
+        |> (\costumeNames -> requestCostumes costumeNames model)
 
+
+{-| The actual per-name fetch loop `requestCostumeAssets` runs, factored
+out so `tryStartPlaying`/`BootingModel` can request a costume list read
+directly off boot's own still-unapplied `changes` (see `BootingModel`'s
+own doc) -- at that point nothing has been added to `model.actors` yet,
+so `requestCostumeAssets`'s own `Dict.values model.actors` scan would
+find nothing.
+-}
+requestCostumes : List String -> PlayingModel -> ( PlayingModel, Cmd Msg )
+requestCostumes costumeNames model =
+    let
         ( newCostumeAnimations, cmds ) =
             List.foldl
                 (\name ( statuses, accumCmds ) ->
@@ -454,7 +464,9 @@ setFx fx model =
 
 type Model
     = Loading LoadingModel
+    | Booting BootingModel
     | Playing PlayingModel
+    | BootFailed String
 
 
 {-| Several independent HTTP fetches have to all land before there's
@@ -490,6 +502,32 @@ type alias LoadingModel =
     , zakSources : List (LoadStatus String)
     , windowWidth : Float
     , randomSeedMillis : Int
+    }
+
+
+{-| Sits between `Loading` and `Playing`: the boot script has already run
+(`changes` is its full, still-*unapplied* `WorldChange` list -- see
+`tryStartPlaying`), so every actor it will create and the costume each
+one references (`neededCostumes`, read directly off each `CreateActor`
+change's own table, not off `model.actors` -- nothing in `changes` has
+been applied yet, so no boot-created actor exists in `model.actors` at
+this point at all) are already known. `tryFinishBooting` (checked after
+every artwork-arrival `Msg`, the same "keep checking, only proceed once
+everything's `Loaded`" shape `tryStartPlaying` itself uses) waits for
+every one of those costumes *and* the starting room's own atlas texture
+(`model.glTextures`, requested here too -- unlike every other room's,
+which stays lazy-on-visit, see `initPlaying`'s own comment) before
+finally applying `changes` and becoming `Playing`. This is what makes
+`Actor.placeIntoRoom`'s anchor math (`Main.elm`'s `actorSize`) correct
+the first time: nothing is ever placed against a costume size of
+`vec2 0 0` and corrected later, `ActorPlaceAt` (and the `ChangeRoom`
+door-arrival codepath, which is how Delores herself gets placed) simply
+doesn't run until the size it needs is already real.
+-}
+type alias BootingModel =
+    { model : PlayingModel
+    , changes : List WorldChange
+    , neededCostumes : List String
     }
 
 
@@ -647,12 +685,18 @@ update msg model =
         Loading _ ->
             loadingUpdate msg model
 
+        Booting booting ->
+            bootingUpdate msg booting
+
         Playing model_ ->
             let
                 ( newModel, newMsg ) =
                     playingUpdate msg model_
             in
             ( Playing newModel, newMsg )
+
+        BootFailed _ ->
+            ( model, Cmd.none )
 
 
 loadingUpdate : Msg -> Model -> ( Model, Cmd Msg )
@@ -661,26 +705,24 @@ loadingUpdate msg model =
         ( SceneReceived roomId (Ok scene), Loading loading ) ->
             tryStartPlaying { loading | dinerScene = Assets.Loaded scene }
 
-        ( SceneReceived roomId (Err e), Loading loading ) ->
-            ( Loading { loading | dinerScene = Assets.Failed ("Oops! Error while loading " ++ sceneUrl roomId) }, Cmd.none )
+        ( SceneReceived roomId (Err e), Loading _ ) ->
+            ( BootFailed ("Oops! Error while loading " ++ sceneUrl roomId), Cmd.none )
 
         ( SpriteSheetReceived roomId (Ok spriteSheet), Loading loading ) ->
             tryStartPlaying { loading | dinerSpriteSheet = Assets.Loaded spriteSheet }
 
-        ( SpriteSheetReceived roomId (Err e), Loading loading ) ->
-            ( Loading { loading | dinerSpriteSheet = Assets.Failed ("Oops! Error while loading " ++ spriteSheetUrl roomId) }, Cmd.none )
+        ( SpriteSheetReceived roomId (Err e), Loading _ ) ->
+            ( BootFailed ("Oops! Error while loading " ++ spriteSheetUrl roomId), Cmd.none )
 
         ( ZakSourceReceived index (Ok source), Loading loading ) ->
             tryStartPlaying { loading | zakSources = List.setAt index (Assets.Loaded source) loading.zakSources }
 
-        ( ZakSourceReceived index (Err e), Loading loading ) ->
+        ( ZakSourceReceived index (Err e), Loading _ ) ->
             let
                 url =
                     List.getAt index Boot.sourceFiles |> Maybe.map Boot.sourceUrl |> Maybe.withDefault "a .zak source"
             in
-            ( Loading { loading | zakSources = List.setAt index (Assets.Failed ("Oops! Error while loading " ++ url)) loading.zakSources }
-            , Cmd.none
-            )
+            ( BootFailed ("Oops! Error while loading " ++ url), Cmd.none )
 
         ( GotWindowWidth width, Loading loading ) ->
             ( Loading { loading | windowWidth = width }, Cmd.none )
@@ -695,14 +737,41 @@ loadingUpdate msg model =
             ( model, Cmd.none )
 
 
-{-| Only actually starts the game once every independent fetch has landed
+{-| `Booting`'s own `update` -- thin on purpose. Every artwork-arrival
+`Msg` (`CostumeAnimationsReceived`/`SpriteSheetReceived`/`GLTextureReceived`)
+is handled by `playingUpdate` completely unchanged (same dict-insert
+logic `Playing` itself uses, since `BootingModel.model` *is* a
+`PlayingModel`), then `tryFinishBooting` checks whether that was the
+last piece. Safe to run after *any* `Msg`, not just those three --
+`Booting`'s own `view` renders no canvas/mouse handlers at all (see
+`view`), so nothing else (`AnimationFrame`, `MouseClicked`, ...) can
+actually reach here in practice (confirmed via `subscriptions`, which
+only turns on `onAnimationFrame` once `Playing`).
+-}
+bootingUpdate : Msg -> BootingModel -> ( Model, Cmd Msg )
+bootingUpdate msg booting =
+    let
+        ( newModel, cmd ) =
+            playingUpdate msg booting.model
+
+        ( finalModel, finishCmd ) =
+            tryFinishBooting { booting | model = newModel }
+    in
+    ( finalModel, Cmd.batch [ cmd, finishCmd ] )
+
+
+{-| Only actually runs boot once every independent fetch has landed
 (`loading.dinerScene`, `loading.dinerSpriteSheet`, and every entry of
 `loading.zakSources`) -- otherwise just keeps waiting, whichever ones
-arrived first. `Failed` also just keeps waiting (matches the old
-`Maybe`-based behavior: an error only ever updated the displayed message,
-never transitioned to `Playing`) -- `Assets.map2`/`allLoaded` naturally
-fold a `Failed` through, so this one `case` covers both "still loading"
-and "one of them failed" the same way the old wildcard `_` branch did.
+arrived first. Any `Failed` here is a genuine stop, not a silent hang --
+these are the one-time core assets everything else depends on, so there's
+nothing useful left to wait for.
+
+Deliberately does *not* apply boot's own `changes` yet, nor transition to
+`Playing` -- see `BootingModel`'s own doc for why (in short: every
+`WorldChange` boot produced, including every `ActorPlaceAt`, needs the
+costume/texture data it depends on to already be real, not fetched
+after the fact).
 -}
 tryStartPlaying : LoadingModel -> ( Model, Cmd Msg )
 tryStartPlaying loading =
@@ -735,23 +804,15 @@ tryStartPlaying loading =
                                 }
                            )
 
-                afterBoot =
+                -- `changes` stays completely unapplied here -- `bootedModel`
+                -- only picks up what `attachBehaviors` itself resolved
+                -- (`actors`/`rooms`/`state`, i.e. Zak behavior scripts
+                -- attached to *already-existing* actors/rooms, not anything
+                -- `changes` will still create). See `BootingModel`'s own doc.
+                ( bootedModel, changes ) =
                     case Boot.attachBehaviors sourceTexts modelWithActors.zakEnv modelWithActors.zakState modelWithActors.actors modelWithActors.rooms of
-                        Ok { changes, actors, rooms, state } ->
-                            -- `dt = 0` is fine here -- nothing boot-time
-                            -- produces depends on elapsed time (no `Wait`,
-                            -- no animation timing), and `modelWithActors.
-                            -- runLock` is fresh (`0`), so `applyChangesHelp`'s
-                            -- own top guard never blocks this call. Every
-                            -- `WorldChange` boot's own Zak code queued (e.g.
-                            -- `CreateActor`, `SelectActor`, `ActorSetHotspot`)
-                            -- now goes through the exact same application
-                            -- path a live, in-game effect does -- see
-                            -- `Engine.Boot.attachBehaviors`'s own doc for why
-                            -- this replaced a separate boot-only
-                            -- reimplementation of this same logic.
-                            { modelWithActors | actors = actors, rooms = rooms, zakState = state }
-                                |> applyChangesHelp 0 changes
+                        Ok result ->
+                            ( { modelWithActors | actors = result.actors, rooms = result.rooms, zakState = result.state }, result.changes )
 
                         Err error ->
                             -- As if Engine.Boot's sources had defined nothing -- every
@@ -782,38 +843,132 @@ tryStartPlaying loading =
                                 _ =
                                     Debug.log "Zak boot error (a .zak source failed to parse/run; continuing as if it defined nothing)" message
                             in
-                            modelWithActors
+                            ( modelWithActors, [] )
 
-                -- The initial `pendingChanges` -- built *here*, after boot
-                -- has actually run, not seeded as a static constant back in
-                -- `initPlaying` (the old `World.startupScript` did that,
-                -- hardcoding *which actor* via `Actor.heroId`; `applyChangesHelp`'s
-                -- own base case unconditionally clears `pendingChanges` once
-                -- its own `changes` argument drains, which is exactly why this
-                -- can't be seeded any earlier and survive the `applyChangesHelp`
-                -- call above). `afterBoot.currentActorId` is whatever
-                -- `Actor.select` (called from `Boot.zak`'s own `main()`) just
-                -- landed via the `SelectActor` branch below.
-                newModel =
-                    case afterBoot.currentActorId of
-                        Just actorId ->
-                            { afterBoot | pendingChanges = [ ChangeRoom actorId World.startupDoor ] }
+                -- Every costume any `CreateActor` in `changes` will need --
+                -- read straight off that change's own table (`value`, the
+                -- exact table `define_actor(name, {..., default_costume =
+                -- "...", ...})` passed), via the same `Actor.costumeName`
+                -- runtime already uses -- no need to apply anything first.
+                -- `bootedModel.zakState` already has every table `changes`
+                -- references sitting in its heap (boot already finished
+                -- running to produce `changes` in the first place), so
+                -- resolving `default_costume` off it here is safe.
+                neededCostumes =
+                    changes
+                        |> List.filterMap
+                            (\change ->
+                                case change of
+                                    CreateActor id value ->
+                                        Actor.costumeName bootedModel.zakState (Actor.make id id |> Actor.setZakBehavior value)
 
-                        Nothing ->
-                            let
-                                _ =
-                                    Debug.log "Zak boot warning" "main() never called Actor.select -- no actor is placed in the starting room"
-                            in
-                            afterBoot
+                                    _ ->
+                                        Nothing
+                            )
+                        |> List.unique
 
-                ( modelWithCostumeRequested, costumeCmd ) =
-                    requestCostumeAssets newModel
+                ( modelWithCostumesRequested, costumeCmd ) =
+                    requestCostumes neededCostumes bootedModel
+
+                -- The starting room's own atlas texture -- unlike every
+                -- other room's (lazy, on-visit, see `initPlaying`'s own
+                -- comment), this one needs to be ready *before* `Playing`
+                -- too: it's real "known artwork" the same way a costume is.
+                ( modelWithTextureRequested, textureCmd ) =
+                    requestTexture dinerScene.sheet dinerSpriteSheet modelWithCostumesRequested
             in
-            -- Ready to play
-            ( Playing modelWithCostumeRequested, costumeCmd )
+            ( Booting { model = modelWithTextureRequested, changes = changes, neededCostumes = neededCostumes }
+            , Cmd.batch [ costumeCmd, textureCmd ]
+            )
 
         _ ->
             ( Loading loading, Cmd.none )
+
+
+{-| Checked after every artwork-arrival `Msg` while `Booting` (see
+`bootingUpdate`) -- the same "keep checking, only proceed once
+everything's `Loaded`" shape `tryStartPlaying` itself uses for the core
+boot assets. `Failed` anywhere is a genuine stop (`BootFailed`), not a
+silent hang -- same reasoning as `tryStartPlaying`'s own core-asset gate.
+-}
+tryFinishBooting : BootingModel -> ( Model, Cmd Msg )
+tryFinishBooting booting =
+    let
+        model =
+            booting.model
+
+        roomStatus =
+            sceneAssetsFor startingSceneId model
+
+        costumeStatuses =
+            List.map (\name -> costumeAssetsFor name model) booting.neededCostumes
+
+        failureMessage status =
+            case status of
+                Assets.Failed message ->
+                    Just message
+
+                _ ->
+                    Nothing
+    in
+    case failureMessage roomStatus of
+        Just message ->
+            ( BootFailed message, Cmd.none )
+
+        Nothing ->
+            case List.filterMap failureMessage costumeStatuses |> List.head of
+                Just message ->
+                    ( BootFailed message, Cmd.none )
+
+                Nothing ->
+                    case ( roomStatus, Assets.allLoaded costumeStatuses ) of
+                        ( Assets.Loaded _, Just _ ) ->
+                            finishBooting booting
+
+                        _ ->
+                            ( Booting booting, Cmd.none )
+
+
+{-| Everything `tryStartPlaying` used to do once costumes were merely
+*requested* -- now run only once they (and the starting room's texture)
+are actually `Loaded`, via `tryFinishBooting`. Applying `changes` here,
+for the first and only time, is what makes every `ActorPlaceAt`'s
+`actorSize` (and the later `ChangeRoom` door-arrival placement, e.g.
+Delores's own) resolve against real data instead of `vec2 0 0`.
+-}
+finishBooting : BootingModel -> ( Model, Cmd Msg )
+finishBooting booting =
+    let
+        -- `dt = 0` is fine here -- nothing boot-time produces depends on
+        -- elapsed time (no `Wait`, no animation timing), and
+        -- `booting.model.runLock` is fresh (`0`), so `applyChangesHelp`'s
+        -- own top guard never blocks this call.
+        afterBoot =
+            applyChangesHelp 0 booting.changes booting.model
+
+        -- The initial `pendingChanges` -- built *here*, after boot's own
+        -- changes have actually been applied, not seeded as a static
+        -- constant back in `initPlaying` (the old `World.startupScript`
+        -- did that, hardcoding *which actor* via `Actor.heroId`;
+        -- `applyChangesHelp`'s own base case unconditionally clears
+        -- `pendingChanges` once its own `changes` argument drains, which
+        -- is exactly why this can't be seeded any earlier and survive the
+        -- `applyChangesHelp` call above). `afterBoot.currentActorId` is
+        -- whatever `Actor.select` (called from `Boot.zak`'s own `main()`)
+        -- just landed via the `SelectActor` branch.
+        newModel =
+            case afterBoot.currentActorId of
+                Just actorId ->
+                    { afterBoot | pendingChanges = [ ChangeRoom actorId World.startupDoor ] }
+
+                Nothing ->
+                    let
+                        _ =
+                            Debug.log "Zak boot warning" "main() never called Actor.select -- no actor is placed in the starting room"
+                    in
+                    afterBoot
+    in
+    ( Playing newModel, Cmd.none )
 
 
 {-| `Zak.Interpreter.initialWorld` (called once, inside `initPlaying`) is
@@ -1561,6 +1716,16 @@ view model =
                 [ H.div [ A.class "loading" ] [ H.text loading.message ]
                 ]
 
+        Booting _ ->
+            H.main_ []
+                [ H.div [ A.class "loading" ] [ H.text "Loading artwork..." ]
+                ]
+
+        BootFailed message ->
+            H.main_ []
+                [ H.div [ A.class "loading" ] [ H.text message ]
+                ]
+
 
 playingView : PlayingModel -> Html Msg
 playingView model =
@@ -2045,6 +2210,12 @@ subscriptions model =
             Sub.batch [ E.onAnimationFrame AnimationFrame, E.onResize WindowResized ]
 
         Loading _ ->
+            E.onResize WindowResized
+
+        Booting _ ->
+            E.onResize WindowResized
+
+        BootFailed _ ->
             E.onResize WindowResized
 
 

@@ -23,7 +23,7 @@ runExpr =
 
 suite : Test
 suite =
-    describe "Zak.Array (length, empty?, get, get_default, set, push, append, member?, clone, each, map, indexed_map, filter, foldl, foldr)"
+    describe "Zak.Array (length, is_empty, get, get_default, set, push, append, contains, clone, each, map, indexed_map, filter, foldl, foldr)"
         [ describe "length" <|
             [ test "of an empty array" <|
                 \_ -> runExpr "Array.length([])" |> Expect.equal (Ok (VNumber 0))
@@ -38,14 +38,14 @@ suite =
                     runExpr "Array.length([], [])"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
             ]
-        , describe "empty?" <|
+        , describe "is_empty" <|
             [ test "true for an empty array" <|
-                \_ -> runExpr "Array.empty?([])" |> Expect.equal (Ok (VBool True))
+                \_ -> runExpr "Array.is_empty([])" |> Expect.equal (Ok (VBool True))
             , test "false for a non-empty array" <|
-                \_ -> runExpr "Array.empty?([1])" |> Expect.equal (Ok (VBool False))
+                \_ -> runExpr "Array.is_empty([1])" |> Expect.equal (Ok (VBool False))
             , test "wrong argument type" <|
                 \_ ->
-                    runExpr "Array.empty?(1)"
+                    runExpr "Array.is_empty(1)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 1 })))
             ]
         , describe "get (array first, matching every other Array function — index/predicate/fn operands after)" <|
@@ -275,18 +275,18 @@ suite =
                     runExpr "Array.pop(1, 2)"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
             ]
-        , describe "member?" <|
+        , describe "contains" <|
             [ test "true when the value is present" <|
-                \_ -> runExpr "Array.member?([1, 2, 3], 2)" |> Expect.equal (Ok (VBool True))
+                \_ -> runExpr "Array.contains([1, 2, 3], 2)" |> Expect.equal (Ok (VBool True))
             , test "false when the value is absent" <|
-                \_ -> runExpr "Array.member?([1, 2, 3], 9)" |> Expect.equal (Ok (VBool False))
+                \_ -> runExpr "Array.contains([1, 2, 3], 9)" |> Expect.equal (Ok (VBool False))
             , test "wrong argument type" <|
                 \_ ->
-                    runExpr "Array.member?(2, 1)"
+                    runExpr "Array.contains(2, 1)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Array", got = VNumber 2 })))
             , test "wrong argument count" <|
                 \_ ->
-                    runExpr "Array.member?(1)"
+                    runExpr "Array.contains(1)"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             ]
         , describe "clone (pure — a shallow copy: independent at the top level, but a nested array/table is still shared)" <|

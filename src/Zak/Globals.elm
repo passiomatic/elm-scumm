@@ -46,7 +46,7 @@ their real source, not assumed) — `"nil"`, `"number"`, `"string"`,
 this type used to be called `"record"` specifically to read as Zak's own
 concept rather than borrowed table terminology, but that backfired in the
 other direction — a `record` reads as an invitation to expect Elm-record
-semantics (fixed fields, no `Table.set` mutation, no `member?` probing)
+semantics (fixed fields, no `Table.set` mutation, no `contains` probing)
 that this type deliberately doesn't have, so `table` — genuinely
 unfamiliar to nobody, and carrying no such false promise — wins instead
 (see `design/Zak Language Implementation.md`'s "Tables"). Lowercase

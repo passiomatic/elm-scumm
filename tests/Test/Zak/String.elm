@@ -27,7 +27,7 @@ runExpr =
 
 suite : Test
 suite =
-    describe "Zak.String (from, length, empty?, reverse, replace, append)"
+    describe "Zak.String (from, length, is_empty, reverse, replace, append)"
         [ describe "from (accepts any value — the only possible error is arity)" <|
             [ test "a string comes back unquoted, unchanged" <|
                 \_ -> runExpr "String.from(\"hi\")" |> Expect.equal (Ok (VString "hi"))
@@ -75,18 +75,18 @@ suite =
                     runExpr "String.length(\"a\", \"b\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
             ]
-        , describe "empty? (predicate — no is_/has_ prefix, matching Array.empty? exactly)" <|
+        , describe "is_empty (predicate — matching Array.is_empty exactly)" <|
             [ test "true for an empty string" <|
-                \_ -> runExpr "String.empty?(\"\")" |> Expect.equal (Ok (VBool True))
+                \_ -> runExpr "String.is_empty(\"\")" |> Expect.equal (Ok (VBool True))
             , test "false for a non-empty string" <|
-                \_ -> runExpr "String.empty?(\"a\")" |> Expect.equal (Ok (VBool False))
+                \_ -> runExpr "String.is_empty(\"a\")" |> Expect.equal (Ok (VBool False))
             , test "wrong argument type" <|
                 \_ ->
-                    runExpr "String.empty?(1)"
+                    runExpr "String.is_empty(1)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
             , test "wrong argument count" <|
                 \_ ->
-                    runExpr "String.empty?(\"a\", \"b\")"
+                    runExpr "String.is_empty(\"a\", \"b\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 2 })))
             ]
         , describe "reverse (pure — String has no identity to mutate, so there's no mutating form to choose between)" <|

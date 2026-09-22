@@ -3,7 +3,7 @@ module Zak.String exposing (natives)
 {-| String-related functions under one `String` namespace table
 (`String.from(value)`, `String.length(string)`, ...), following the exact
 same shape as `Zak.Math`. `from` was this namespace's seed; `length`,
-`empty?`, `reverse`, `replace`, and `append` are its first real
+`is_empty`, `reverse`, `replace`, and `append` are its first real
 *manipulation* functions — Zak's counterparts to Elm's own
 `String.length`/`isEmpty`/`reverse`/`replace`/`append` — added the moment
 a script actually needed them, per "a small, evidence-backed core,
@@ -58,7 +58,7 @@ natives =
             (Dict.fromList
                 [ ( "from", NativeFunction stringFrom )
                 , ( "length", NativeFunction stringLength )
-                , ( "empty?", NativeFunction stringEmpty )
+                , ( "is_empty", NativeFunction stringIsEmpty )
                 , ( "reverse", NativeFunction stringReverse )
                 , ( "replace", NativeFunction stringReplace )
                 , ( "append", NativeFunction stringAppend )
@@ -102,12 +102,12 @@ stringLength state args =
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-{-| `String.empty?(string)` — the `String` counterpart to `Array.empty?`,
-same naming (no `is_`/`has_` prefix) and same shape: a plain predicate,
-no way for this to fail beyond a wrong type or wrong arg count.
+{-| `String.is_empty(string)` — the `String` counterpart to
+`Array.is_empty`, same naming and same shape: a plain predicate, no way
+for this to fail beyond a wrong type or wrong arg count.
 -}
-stringEmpty : State -> List Value -> Result RuntimeError ( Value, State )
-stringEmpty state args =
+stringIsEmpty : State -> List Value -> Result RuntimeError ( Value, State )
+stringIsEmpty state args =
     case args of
         [ VString string ] ->
             Ok ( VBool (String.isEmpty string), state )

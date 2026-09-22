@@ -109,7 +109,7 @@ reservedWords =
 {-| A Zak identifier: starts with a letter or underscore, continues with
 letters, digits, or underscores, optionally ending in a single `?` or `!`
 (see "Identifiers and reserved words" in `design/Zak Language
-Implementation.md` — `?` marks a predicate by convention (e.g. `empty?`),
+Implementation.md` — `?` marks a predicate by convention (e.g. `ready?`),
 `!` marks a function that mutates its argument in place (e.g. `push!`); a
 leading `_` marks a "semi-private" name by convention (e.g. `_soundid`);
 nothing here checks or enforces any of these meanings). A bare `_` is a

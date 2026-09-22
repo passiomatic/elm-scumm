@@ -27,13 +27,13 @@ Number of characters in `string`.
 String.length("hello")   -- 5
 ```
 
-## String.empty?(string)
+## String.is_empty(string)
 
 True if `string` has no characters.
 
 ```
-String.empty?("")   -- true
-String.empty?("hi")  -- false
+String.is_empty("")   -- true
+String.is_empty("hi")  -- false
 ```
 
 ## String.reverse(string)

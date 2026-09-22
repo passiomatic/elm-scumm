@@ -675,8 +675,8 @@ why.
 Per `design/Zak Built-in Functions.md`'s "Array"/"Table" sections:
 `Array` is a small, evidence-backed set sourced from Elm's own real
 `Array` module (not Squirrel's larger, duplicate-name-heavy one, and not
-Elm's `List`) — `length`, `empty?`, `get`, `get_default`, `set`, `push`,
-`append`, `pop`, `member?`, `clone`, `each`, `map`, `indexed_map`,
+Elm's `List`) — `length`, `is_empty`, `get`, `get_default`, `set`, `push`,
+`append`, `pop`, `contains`, `clone`, `each`, `map`, `indexed_map`,
 `filter`, `foldl`, `foldr`.
 Every function that mutates (`set`, `push`, `append`) always mutates — no
 separate copy-returning sibling, no `!` suffix (see "Arrays" and "Identifiers and
@@ -687,9 +687,12 @@ matching value (Squirrel/Dinky's `arrayfindremove`) or every matching
 value (Ruby's `delete`). `Table` covers what dot syntax structurally
 can't (a field name that's a runtime value rather than a literal
 identifier, `get`/`set`) plus a way to test/soften the hard error a
-missing field raises (`member?`/`get_default`) — kept in lockstep with
-`Array`'s own `member?`/`get_default`/`clone` rather than only fixing one
-side.
+missing field raises (`contains`/`get_default`) — kept in lockstep with
+`Array`'s own `contains`/`get_default`/`clone` rather than only fixing one
+side. Neither `is_empty` nor `contains` uses the stdlib's older `?`-suffix
+predicate convention — that convention is still valid Zak grammar for a
+script's own functions, just no longer used by the stdlib itself (see
+"Identifiers and reserved words" in the language reference).
 -}
 builtinNatives : Dict String NativeValue
 builtinNatives =
@@ -698,14 +701,14 @@ builtinNatives =
           , NativeNamespace
                 (Dict.fromList
                     [ ( "length", NativeFunction arrayLength )
-                    , ( "empty?", NativeFunction arrayEmpty )
+                    , ( "is_empty", NativeFunction arrayIsEmpty )
                     , ( "get", NativeFunction arrayGet )
                     , ( "get_default", NativeFunction arrayGetDefault )
                     , ( "set", NativeFunction arraySet )
                     , ( "push", NativeFunction arrayPush )
                     , ( "append", NativeFunction arrayAppend )
                     , ( "pop", NativeFunction arrayPop )
-                    , ( "member?", NativeFunction arrayMember )
+                    , ( "contains", NativeFunction arrayContains )
                     , ( "clone", NativeFunction arrayClone )
                     , ( "each", NativeFunction arrayEach )
                     , ( "map", NativeFunction arrayMap )
@@ -723,7 +726,7 @@ builtinNatives =
                     [ ( "get", NativeFunction tableGet )
                     , ( "get_default", NativeFunction tableGetDefault )
                     , ( "set", NativeFunction tableSet )
-                    , ( "member?", NativeFunction tableMember )
+                    , ( "contains", NativeFunction tableContains )
                     , ( "clone", NativeFunction tableClone )
                     , ( "each", NativeFunction tableEach )
                     ]
@@ -1646,7 +1649,7 @@ evalBinary op left right =
             Debug.todo "Binary In is handled directly in evalExpr (needs State) -- see evalIn"
 
 
-{-| `x in y` — sugar for `Array.member?`/`Table.member?`, matching
+{-| `x in y` — sugar for `Array.contains`/`Table.contains`, matching
 whichever container `y` actually is; reuses their exact logic via
 `arrayHasValue`/`tableHasField` below, not a separate reimplementation
 ("not just the same error, the literal same function," the same relationship
@@ -2014,8 +2017,8 @@ arrayLength state args =
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-arrayEmpty : State -> List Value -> Result RuntimeError ( Value, State )
-arrayEmpty state args =
+arrayIsEmpty : State -> List Value -> Result RuntimeError ( Value, State )
+arrayIsEmpty state args =
     case args of
         [ VArray id ] ->
             Ok ( VBool (Array.isEmpty (arrayContents state id)), state )
@@ -2194,8 +2197,8 @@ arrayPop state args =
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-arrayMember : State -> List Value -> Result RuntimeError ( Value, State )
-arrayMember state args =
+arrayContains : State -> List Value -> Result RuntimeError ( Value, State )
+arrayContains state args =
     case args of
         [ VArray id, value ] ->
             Ok ( VBool (arrayHasValue state id value), state )
@@ -2207,7 +2210,7 @@ arrayMember state args =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| Shared by `Array.member?` and the `in` operator (`evalIn`) — "not just
+{-| Shared by `Array.contains` and the `in` operator (`evalIn`) — "not just
 the same error, the literal same function," the same relationship
 `getArrayIndex`/`getTableField` already have with `Array.get`/`Table.get`.
 -}
@@ -2570,17 +2573,17 @@ tableGetDefault state args =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-{-| `Table.member?(table, name)` — true if `table` has a field named
+{-| `Table.contains(table, name)` — true if `table` has a field named
 `name`, without ever raising `UndefinedField` the way `.name`/`Table.get`
 would for a missing one. The only way a script can test for a field's
 presence at all, since Zak has no exception handling to probe for that
-error indirectly. Reuses `member?` across `Array`/`Table` deliberately —
+error indirectly. Reuses `contains` across `Array`/`Table` deliberately —
 it checks a different thing on each side (element *contents* for
-`Array.member?`, field *name* existence here), the same way Python's own
+`Array.contains`, field *name* existence here), the same way Python's own
 `in` checks values on a list but keys on a dict.
 -}
-tableMember : State -> List Value -> Result RuntimeError ( Value, State )
-tableMember state args =
+tableContains : State -> List Value -> Result RuntimeError ( Value, State )
+tableContains state args =
     case args of
         [ VTable id, VString name ] ->
             Ok ( VBool (tableHasField state id name), state )
@@ -2595,7 +2598,7 @@ tableMember state args =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| Shared by `Table.member?` and the `in` operator (`evalIn`) — see
+{-| Shared by `Table.contains` and the `in` operator (`evalIn`) — see
 `arrayHasValue`'s own doc for why this is the literal same function, not
 a parallel reimplementation.
 -}

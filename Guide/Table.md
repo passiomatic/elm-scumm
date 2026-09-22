@@ -33,14 +33,14 @@ Table.set(r, "x", 99)   -- r is now { x = 99 }
 Table.set(r, "y", 2)    -- r is now { x = 99, y = 2 }
 ```
 
-## Table.member?(table, name)
+## Table.contains(table, name)
 
 True if `table` has a field named `name`. The only way to test for a field's presence without risking the error `get`/dot access would raise for a missing one.
 
 ```
 let r = { x = 1 }
-Table.member?(r, "x")   -- true
-Table.member?(r, "z")   -- false
+Table.contains(r, "x")   -- true
+Table.contains(r, "z")   -- false
 ```
 
 ## Table.clone(table)

@@ -22,7 +22,7 @@ runExpr =
 
 suite : Test
 suite =
-    describe "Zak.Table (get, get_default, set, member?, clone, each)"
+    describe "Zak.Table (get, get_default, set, contains, clone, each)"
         [ describe "get (table first, matching Array's own argument order)" <|
             [ test "reads an existing field" <|
                 \_ -> runExpr "Table.get({ x = 1 }, \"x\")" |> Expect.equal (Ok (VNumber 1))
@@ -105,22 +105,22 @@ suite =
                     runExpr "Table.get_default({ x = 1 }, \"x\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
             ]
-        , describe "member? (the only way to test for a field's presence without risking the hard error get/dot access raise)" <|
+        , describe "contains (the only way to test for a field's presence without risking the hard error get/dot access raise)" <|
             [ test "true when the field exists" <|
-                \_ -> runExpr "Table.member?({ x = 1 }, \"x\")" |> Expect.equal (Ok (VBool True))
+                \_ -> runExpr "Table.contains({ x = 1 }, \"x\")" |> Expect.equal (Ok (VBool True))
             , test "false when the field is absent" <|
-                \_ -> runExpr "Table.member?({ x = 1 }, \"y\")" |> Expect.equal (Ok (VBool False))
+                \_ -> runExpr "Table.contains({ x = 1 }, \"y\")" |> Expect.equal (Ok (VBool False))
             , test "wrong first argument type" <|
                 \_ ->
-                    runExpr "Table.member?(1, \"x\")"
+                    runExpr "Table.contains(1, \"x\")"
                         |> Expect.equal (Err (RuntimeError (NotATable (VNumber 1) "x")))
             , test "wrong second argument type" <|
                 \_ ->
-                    runExpr "Table.member?({ x = 1 }, 1)"
+                    runExpr "Table.contains({ x = 1 }, 1)"
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
             , test "wrong argument count" <|
                 \_ ->
-                    runExpr "Table.member?({ x = 1 })"
+                    runExpr "Table.contains({ x = 1 })"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             ]
         , describe "clone (pure — a shallow copy, same semantics as Array.clone)" <|

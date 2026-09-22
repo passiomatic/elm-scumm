@@ -146,14 +146,14 @@ suite =
                 , ( "nil < nil", Nothing )
                 , ( "1 < \"1\"", Nothing )
                 ]
-        , describe "runExpr: in (x in array/table — sugar for Array.member?/Table.member?, value-based on arrays like Python, not index-based like real Squirrel's own in)" <|
+        , describe "runExpr: in (x in array/table — sugar for Array.contains/Table.contains, value-based on arrays like Python, not index-based like real Squirrel's own in)" <|
             List.map (testValue (I.runExpr noNatives))
                 [ ( "1 in [1, 2, 3]", Just (VBool True) )
                 , ( "4 in [1, 2, 3]", Just (VBool False) )
                 , ( "\"a\" in { a = 1 }", Just (VBool True) )
                 , ( "\"z\" in { a = 1 }", Just (VBool False) )
 
-                -- own-keys-only, same as Table.member? -- there's no
+                -- own-keys-only, same as Table.contains -- there's no
                 -- delegate chain yet to even test against
                 , ( "\"a\" in { b = 1 }", Just (VBool False) )
 

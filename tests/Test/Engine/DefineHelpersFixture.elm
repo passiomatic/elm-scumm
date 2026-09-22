@@ -34,7 +34,7 @@ actorHelpersSource =
     """
     let _base_actor = {
         talkColor = function(self):
-            if Table.member?(self, "talk_color"):
+            if Table.contains(self, "talk_color"):
                 return self.talk_color
             end
             return "#ffffffff"
@@ -66,7 +66,7 @@ actorHelpersSource =
         _create_actor(name, actor)
         actor.hide_default_layers(actor)
         Actor.set_hotspot(actor, { x = -18, y = -20 }, { x = 18, y = 50 })
-        if Table.member?(actor, "init") and type(actor.init) == "function":
+        if Table.contains(actor, "init") and type(actor.init) == "function":
             actor.init(actor)
         end
         return actor

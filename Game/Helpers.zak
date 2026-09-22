@@ -5,10 +5,11 @@
 #  layer (HelpDocsHtml/built_in_functions.html), not a Squirrel language
 #  feature itself (real Squirrel has no is_* built-ins at all, only
 #  `typeof`, verified directly). Named with a trailing `?`, not DeloresDev's
-#  own `is_` prefix -- Zak's own convention for a predicate (see
-#  Array.empty?/Array.member?/Table.member?, and "Identifiers and reserved
-#  words" in design/Zak Language Implementation.md), so ported to match how
-#  Zak itself already spells this, not copied verbatim.
+#  own `is_` prefix -- Zak's own predicate-naming convention (see
+#  "Identifiers and reserved words" in design/Zak Language Implementation.md),
+#  which is still valid grammar for a script's own functions like these,
+#  even though the stdlib itself (`Array.is_empty`, `Array.contains`,
+#  `Table.contains`) has since moved away from it.
 #
 #  Pure sugar over Zak's own type(value) -- string?(x) is just
 #  type(x) == "string" -- kept here as plain Zak rather than added to

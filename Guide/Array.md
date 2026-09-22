@@ -16,13 +16,13 @@ Number of elements in `array`.
 Array.length([1, 2, 3])   -- 3
 ```
 
-## Array.empty?(array)
+## Array.is_empty(array)
 
 True if `array` has no elements.
 
 ```
-Array.empty?([1, 2, 3])   -- false
-Array.empty?([])          -- true
+Array.is_empty([1, 2, 3])   -- false
+Array.is_empty([])          -- true
 ```
 
 ## Array.get(array, index)
@@ -78,13 +78,13 @@ let a = [1, 2, 3]
 Array.pop(a)   -- 3; a is now [1, 2]
 ```
 
-## Array.member?(array, value)
+## Array.contains(array, value)
 
 True if `value` is present anywhere in `array`.
 
 ```
-Array.member?([1, 2, 3], 2)   -- true
-Array.member?([1, 2, 3], 9)   -- false
+Array.contains([1, 2, 3], 2)   -- true
+Array.contains([1, 2, 3], 9)   -- false
 ```
 
 ## Array.clone(array)

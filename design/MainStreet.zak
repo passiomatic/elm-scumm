@@ -34,10 +34,12 @@
 #      Implementation.md`'s own still-undesigned "point 4"; not attempting
 #      that design here, just naming the placeholder consistently
 #    - VERB_OK(name) { ... } modeled as a sibling `verb_ok_name = function(self, noun2): ... end`
-#      field, `noun2` passed explicitly rather than assumed bare -- this
-#      mechanism itself is still "deferred, not designed" per Engine
-#      Implementation.md's own Verbs section; this is a port guess for what
-#      it might look like once designed, not a design decision
+#      field, `noun2` passed explicitly rather than assumed bare -- naming
+#      is now the settled decision (see design/Engine Implementation.md's
+#      "Verbs" section, "VERB_OK: two deferred consumers, one settled
+#      naming/porting decision"), though nothing calls this field yet: its
+#      two real consumers (a verb-availability menu, two-noun ownership
+#      arbitration) are still unbuilt, same as when this note was written
 #
 # ----------------------------------------------------------------------------
 

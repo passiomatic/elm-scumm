@@ -3,6 +3,7 @@ module Engine.Actor exposing
     , absAnchor
     , absHotspot
     , absUsePosition
+    , actorZOrder
     , animationName
     , blinkDurationMs
     , blinkLayerName
@@ -28,6 +29,7 @@ module Engine.Actor exposing
     , natives
     , objectActor
     , objectActors
+    , objectZOrder
     , placeIntoRoom
     , poseSuffix
     , pushEffect
@@ -324,6 +326,64 @@ objectActors roomId scene =
         |> Dict.fromList
 
 
+{-| A scene object's own draw-order key -- moved here from `Engine.Scene`
+(only ever consumed here and in `Main.elm`, never internally by that
+module -- unlike its own `layerZOrder`, which `entitiesWithZOrder` still
+needs). Objects negate their own `zOrder` (lower `zOrder` = closer to
+camera, same direction as `Engine.Scene.layerZOrder`), offset by a
+constant (`1000 - zOrder`) safely above every real object's own `zOrder`
+and safely below the foreground layers' huge offset -- see
+`Tools/SceneStudio.elm`'s own `objectZIndexFor` doc for the live evidence
+(`Diner`'s `hotDog*`/`kitchen` pair) this scheme is checked against.
+Applied once, at promotion time, by `objectActor` below (onto its own
+`Actor.zOrder`) -- not read per-render-call the way it used to be in
+`Engine.Scene`, now that object rendering goes through `toEntity`
+alongside every other actor (see `Engine.Scene.entitiesWithZOrder`'s own
+doc).
+-}
+objectZOrder : Int -> Int
+objectZOrder zOrder =
+    1000 - zOrder
+
+
+{-| A costumed actor's own dynamic draw-order key -- the real engine's
+own actor default, confirmed against `engines/twp` (the real TWP/Delores
+source): no separate actor-vs-object z-order scheme exists there at all,
+one shared field (`Node::setZSort`, `scenegraph.h:97-98`), static objects
+authored from room JSON, actors defaulting to *"a sort order of their Y
+position"* (`objectSort`'s own doc comment, `objlib.cpp:810-823`).
+
+Reuses `objectZOrder`'s own formula/offset unchanged, rather than
+inventing a second one -- an actor's Y is turned into a "virtual"
+authored `zOrder` by inverting it against the room's own height (bigger
+`y` = closer to the camera = smaller virtual `zOrder` = bigger key =
+drawn later/in front, the same direction `engines/twp`'s own convention
+implies), then run through the exact same function real objects already
+use. Two boundary properties fall out for free, for any room: an actor
+at the very back (`y = 0`) keys under every object whose own authored
+`zOrder` is less than that room's height (real data never approaches
+this -- `Diner`'s own real range is `44-168`, well under its `180`
+height); an actor at the very front (`y = roomHeight`) keys at `1000`,
+at or above every real (positive-`zOrder`) object, with no such bound.
+Verified against `Game/Diner.json`'s own real numbers (`roomHeight =
+180`): `kitchen`'s `zOrder = 74` (key `926`) -- an actor at `y = 104`
+(Dave's own authored spot) keys `924`, under it (occluded, correct
+against the real game's own reference rendering); an actor at `y = 150`
+keys `970`, over it (drawn in front, correct).
+
+Called once per frame per costumed actor, not cached -- see `Main.elm`'s
+`playingUpdate`, `AnimationFrame` branch, the same place `actor.position`
+itself already gets recomputed every frame. `y` is expected to already
+be anchor-resolved (`absAnchor`'s "feet" point, not the raw sprite-center
+`actor.position`) -- the same Y source `Engine.Scene.scaleAt`'s own
+room-driven scale curve already uses, for the same reason (a real,
+non-trivial difference for the default bottom-center anchor).
+-}
+actorZOrder : Float -> Float -> Int
+actorZOrder roomHeight y =
+    objectZOrder (round (roomHeight - y))
+
+
 {-| **No longer visually inert** -- this actor's own costume resolution
 (`Actor.costumeName`) still resolves `Nothing` (an object-actor has no
 `default_costume` field), but `Main.elm`'s own costume-resolution step
@@ -342,7 +402,7 @@ Fields that matter to the *logic* layer are mapped: `position`, `hotspot`
 (from `object.kind` -- see below), `usePosition`/`useDirection` (from
 `object.usePosition`/`.useDirection`, for `runScript`'s own
 walk-up-to-use approach), and `zOrder` (from `object.zOrder`, scaled
-through `Engine.Scene.objectZOrder` -- the one field that *is* now about
+through `objectZOrder` -- the one field that *is* now about
 rendering, needed since `Actor.toEntity` has no `ObjectEntry` of its own
 to read a zOrder off).
 
@@ -384,7 +444,7 @@ objectActor roomId object =
         |> setHotspot (Maybe.withDefault Geometry.rectZero object.hotspot)
         |> setUsePosition (Maybe.withDefault Vector2.zero object.usePosition)
         |> setUseDirection (Maybe.withDefault Right object.useDirection)
-        |> setZOrder (Maybe.withDefault (Scene.objectZOrder 0) (Maybe.map Scene.objectZOrder object.zOrder))
+        |> setZOrder (Maybe.withDefault (objectZOrder 0) (Maybe.map objectZOrder object.zOrder))
 
 
 absHotspot : Actor -> Rect
@@ -446,7 +506,7 @@ make id name =
     , zakBehavior = Nothing
     , playingAnimation = Nothing
     , currentCostume = Nothing
-    , zOrder = Scene.objectZOrder 0
+    , zOrder = objectZOrder 0
     , hiddenLayers = Set.empty
     , ignoresWalkboxes = False
     }
@@ -823,13 +883,12 @@ setCostume name actor =
     { actor | currentCostume = Just name }
 
 
-{-| Sets `actor.zOrder` -- `Engine.Actor.objectActor`'s own use (from an
-object's authored `ObjectEntry.zOrder`, scaled through `Engine.Scene.
-objectZOrder`) sets it once, at promotion, for a static object-actor. A
-costumed actor's own value is kept fresh a different way -- refreshed
-every frame from its current position (`Engine.Scene.actorZOrder`), by
-`Main.elm`'s `playingUpdate` (`AnimationFrame` branch), not through this
-setter.
+{-| Sets `actor.zOrder` -- `objectActor`'s own use (from an object's
+authored `ObjectEntry.zOrder`, scaled through `objectZOrder`) sets it
+once, at promotion, for a static object-actor. A costumed actor's own
+value is kept fresh a different way -- refreshed every frame from its
+current position (`actorZOrder`), by `Main.elm`'s `playingUpdate`
+(`AnimationFrame` branch), not through this setter.
 -}
 setZOrder : Int -> Actor -> Actor
 setZOrder zOrder actor =

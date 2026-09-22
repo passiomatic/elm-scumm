@@ -780,4 +780,35 @@ suite =
                     Actor.resolveAnimationName animations Front "nonexistent"
                         |> Expect.equal "nonexistent_front"
             ]
+        , describe "actorZOrder / objectZOrder (moved here from Engine.Scene -- only ever consumed here and in Main.elm; see Main.elm's own AnimationFrame refresh -- confirmed against real engines/twp source, 'actors typically have a sort order of their Y position')" <|
+            [ test "actorZOrder reuses objectZOrder's own formula/offset, not a separate scheme" <|
+                \_ ->
+                    Actor.actorZOrder 180 100 |> Expect.equal (Actor.objectZOrder (180 - 100))
+            , test "an actor at the very back of a room keys under every real object zOrder for that room's own height (holds up to roomHeight; real zOrder never exceeds it in practice -- Diner's own real range is 44-168, well under its 180 height)" <|
+                \_ ->
+                    let
+                        key =
+                            Actor.actorZOrder 180 0
+                    in
+                    List.range 1 179
+                        |> List.map Actor.objectZOrder
+                        |> List.all (\objectKey -> key < objectKey)
+                        |> Expect.equal True
+            , test "an actor at the very front of any room (y = roomHeight) keys at or above every real object" <|
+                \_ ->
+                    let
+                        key =
+                            Actor.actorZOrder 180 180
+                    in
+                    List.range 1 200
+                        |> List.map Actor.objectZOrder
+                        |> List.all (\objectKey -> key >= objectKey)
+                        |> Expect.equal True
+            , test "Diner's own real numbers: an actor at Dave's authored spot (y = 104) draws behind kitchen (zOrder 74)" <|
+                \_ ->
+                    Actor.actorZOrder 180 104 |> Expect.lessThan (Actor.objectZOrder 74)
+            , test "Diner's own real numbers: an actor further into the room (y = 150) draws in front of kitchen (zOrder 74)" <|
+                \_ ->
+                    Actor.actorZOrder 180 150 |> Expect.greaterThan (Actor.objectZOrder 74)
+            ]
         ]

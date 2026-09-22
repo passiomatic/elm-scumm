@@ -96,14 +96,14 @@ type alias Actor =
        Implementation.md`'s "Costume" section, confirmed against real
        `engines/twp` source): a static object-actor's is set once, at
        promotion (`Engine.Actor.objectActor`, from the object's own
-       authored `ObjectEntry.zOrder` scaled through `Engine.Scene.
+       authored `ObjectEntry.zOrder` scaled through `Engine.Actor.
        objectZOrder`) and never touched again; a costumed actor's is
-       refreshed every frame from its own current position (`Engine.Scene.
+       refreshed every frame from its own current position (`Engine.Actor.
        actorZOrder`, by `Main.elm`'s `playingUpdate`, `AnimationFrame`
        branch) instead of sitting at a fixed constant, so it genuinely
        interleaves with real objects' own depth -- an actor standing
        behind a counter/glass prop now actually draws behind it.
-       `Actor.make`'s own default (`Engine.Scene.objectZOrder 0`, the
+       `Actor.make`'s own default (`Engine.Actor.objectZOrder 0`, the
        front-most key in this same numeric band) is a safe placeholder
        only, overwritten by one of the two paths above before anything
        meaningful ever reads it.

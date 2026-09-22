@@ -1028,7 +1028,7 @@ playingUpdate msg model =
                                 -- never touched here (`Actor.costumeName`
                                 -- only resolves for a real, separately
                                 -- fetched costume, never a promoted scene
-                                -- object). See `Engine.Scene.actorZOrder`'s
+                                -- object). See `Engine.Actor.actorZOrder`'s
                                 -- own doc for the numeric scheme.
                                 newActor =
                                     case Actor.costumeName accum.zakState updatedActor of
@@ -1040,7 +1040,7 @@ playingUpdate msg model =
                                                 y =
                                                     (Actor.absAnchor size updatedActor).y
                                             in
-                                            { updatedActor | zOrder = Scene.actorZOrder room.size.y y }
+                                            { updatedActor | zOrder = Actor.actorZOrder room.size.y y }
 
                                         Nothing ->
                                             updatedActor

@@ -166,6 +166,44 @@ suite =
                         |> Result.map .walkboxes
                         |> Expect.equal (Ok [ Walkbox Nothing [ Vec2 266 75, Vec2 363 75 ] ])
             ]
+        , describe "codec: scaling tolerates MainStreet.json's own richer, per-trigger-region shape (a list of objects, not strings) -- decode-compatibility only, not the trigger-swapping feature itself" <|
+            let
+                minimalSceneWith scalingJson =
+                    """
+                    {
+                        "name": "MainStreet",
+                        "background": [],
+                        "sheet": "MainStreet",
+                        "roomScale": 4,
+                        "ambientLight": "#00000000",
+                        "layers": [],
+                        "objects": [],
+                        "size": {"x": 3050, "y": 240},
+                        "scaling": """ ++ scalingJson ++ """,
+                        "walkboxes": []
+                    }
+                    """
+            in
+            [ test "the existing flat shape still decodes exactly as before (no regression)" <|
+                \_ ->
+                    decode (minimalSceneWith """["1.0@151", "0.83@139"]""")
+                        |> Result.map .scaling
+                        |> Expect.equal (Ok [ "1.0@151", "0.83@139" ])
+            , test "a real MainStreet-shaped list of objects falls back to the first entry's own nested scaling list" <|
+                \_ ->
+                    decode
+                        (minimalSceneWith
+                            """
+                            [
+                                {"scaling": ["1.0@89", "0.8@100", "0.60@110"]},
+                                {"trigger": "scalingParkLeft", "scaling": ["1.0@89", "0.7@100", "0.60@110"]},
+                                {"trigger": "scalingBank", "scaling": ["1.0@89", ".80@118"]}
+                            ]
+                            """
+                        )
+                        |> Result.map .scaling
+                        |> Expect.equal (Ok [ "1.0@89", "0.8@100", "0.60@110" ])
+            ]
         , describe "codec: extra top-level fields the codec doesn't know about are simply ignored" <|
             [ test "an unknown field alongside the known ones doesn't break decoding" <|
                 \_ ->

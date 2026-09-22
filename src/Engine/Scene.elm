@@ -378,6 +378,31 @@ encodeScene scene =
     Codec.encoder (sceneCodec scene.sheet) scene
 
 
+{-| `scaling` is normally a flat JSON array of `"scale@y"` strings (see
+this module's own doc), decoded as-is. `MainStreet.json` is a real,
+confirmed exception: its own `scaling` is a list of *objects* instead
+(`[{"scaling": [...]}, {"trigger": "scalingBank", "scaling": [...]}, ...]`)
+-- a richer, per-trigger-region curve format `Engine.Scale`/`scaleAt`
+don't support at all yet (no evidence of need beyond this one file).
+Rather than let that file fail to decode outright, this falls back to
+the **first** entry's own nested `scaling` list as the room's one global
+curve once the plain flat-list shape fails to match -- decode-compatible,
+not a real implementation of the per-trigger swapping itself, which stays
+deliberately unbuilt. Encodes back out as the plain flat shape always
+(round-tripping the richer, trigger-swapped structure isn't attempted).
+-}
+scalingCodec : Codec (List String)
+scalingCodec =
+    Codec.build
+        (Codec.encoder (Codec.list Codec.string))
+        (Decode.oneOf
+            [ Decode.list Decode.string
+            , Decode.list (Decode.field "scaling" (Decode.list Decode.string))
+                |> Decode.map (List.head >> Maybe.withDefault [])
+            ]
+        )
+
+
 {-| `enter`/`exit`/`zakBehavior` aren't in the JSON geometry file at all --
 they default here exactly as `make` does (no-op closures, no attached
 Zak table), the same two-step shape `Actor.make`/`Actor.setZakBehavior`
@@ -412,7 +437,7 @@ sceneCodec sheet =
         |> Codec.field "layers" .layers (Codec.list layerCodec)
         |> Codec.field "objects" .objects (Codec.list (objectEntryCodec sheet))
         |> Codec.field "size" .size Vector2.codec
-        |> Codec.field "scaling" .scaling (Codec.list Codec.string)
+        |> Codec.field "scaling" .scaling scalingCodec
         |> Codec.field "walkboxes" .walkboxes (Codec.list Engine.Walkbox.codec)
         |> Codec.buildObject
 

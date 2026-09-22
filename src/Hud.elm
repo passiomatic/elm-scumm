@@ -51,7 +51,7 @@ view scaling { hud, verbLine } =
                 |> Vector2.scale scaling
     in
     H.div
-        [ A.class "verb-line"
+        [ A.class "sentence"
         , A.style "position" "absolute"
         , A.style "left" (String.fromFloat position.x ++ "px")
         , A.style "top" (String.fromFloat position.y ++ "px")

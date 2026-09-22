@@ -325,7 +325,53 @@ runScriptSuite =
                             """
                             let hero = define_actor("Delores", {})
                             let taylor = define_actor("Taylor", {
-                                verb_look_at = function(self): return nil end
+                                verb_use = function(self): return nil end
+                            })
+                            hero._exec = { verb = "verb_use", target = taylor, noun2 = nil }
+                            return { hero = hero, taylor = taylor }
+                            """
+
+                    heroValue =
+                        Load.readField state0 combined "hero" |> Maybe.withDefault VNil
+
+                    taylorValue =
+                        Load.readField state0 combined "taylor" |> Maybe.withDefault VNil
+
+                    hero =
+                        Actor.make "Delores" "Delores"
+                            |> Actor.setZakBehavior heroValue
+                            |> Actor.setPosition (vec2 1000 1000)
+
+                    taylor =
+                        Actor.make "Taylor" "Taylor"
+                            |> Actor.setZakBehavior taylorValue
+                            |> Actor.setUsePosition (vec2 10 20)
+
+                    actors =
+                        Dict.fromList [ ( "Delores", hero ), ( "Taylor", taylor ) ]
+
+                    ( changes, newZakState ) =
+                        Actor.callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
+                in
+                Expect.all
+                    [ \_ ->
+                        List.filter (not << isDefineActorNoise) changes
+                            |> Expect.equal [ ActorSay "Delores" "I can't reach that." ]
+                    , \_ -> Load.readField newZakState heroValue "_exec" |> Expect.equal (Just VNil)
+                    ]
+                    ()
+        , test "_on_actor_arrived dispatches verb_look_at (VERB_NOT_CLOSE) even far from the target's own use_position, matching real DeloresDev's verb_not_close exemption" <|
+            \_ ->
+                let
+                    ( combined, state0 ) =
+                        runWithState
+                            """
+                            let hero = define_actor("Delores", {})
+                            let taylor = define_actor("Taylor", {
+                                verb_look_at = function(self):
+                                    Actor.say_line(self, "Too far to tell, but it's something.")
+                                    return nil
+                                end
                             })
                             hero._exec = { verb = "verb_look_at", target = taylor, noun2 = nil }
                             return { hero = hero, taylor = taylor }
@@ -356,7 +402,7 @@ runScriptSuite =
                 Expect.all
                     [ \_ ->
                         List.filter (not << isDefineActorNoise) changes
-                            |> Expect.equal [ ActorSay "Delores" "I can't reach that." ]
+                            |> Expect.equal [ ActorSetDirection "Delores" Right, ActorSay "Taylor" "Too far to tell, but it's something." ]
                     , \_ -> Load.readField newZakState heroValue "_exec" |> Expect.equal (Just VNil)
                     ]
                     ()

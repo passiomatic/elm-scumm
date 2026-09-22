@@ -97,7 +97,9 @@ systemHelpersSource =
         return table
     end
 
-    const MIN_USE_DIST = 60
+    const MIN_USE_DIST = 5
+
+    const VERB_NOT_CLOSE = ["verb_look_at"]
 
     let _on_object_clicked = function(verb, target, noun2):
         exec_sentence(verb, target, noun2)
@@ -123,7 +125,7 @@ systemHelpersSource =
         let use = Actor.use_position(exec.target)
         let dx = actor._position.x - use.x
         let dy = actor._position.y - use.y
-        if Math.sqrt(dx * dx + dy * dy) > MIN_USE_DIST:
+        if not Array.contains(VERB_NOT_CLOSE, exec.verb) and Math.sqrt(dx * dx + dy * dy) > MIN_USE_DIST:
             Actor.say_line(actor, "I can't reach that.")
             return nil
         end

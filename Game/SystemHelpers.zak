@@ -105,36 +105,67 @@ end
 #  Game/*.zak file) should lead with the same tag.
 #
 #  Scope, deliberately narrower than the real reference for now: no
-#  `okverb_*`/`preverb_*` gating, no `verb_no_walkto`/`verb_not_close`/
-#  `verb_no_reach` lists, no reach-gesture animation, no two-noun
-#  ("use X with Y") priority beyond this project's own existing `noun2`
-#  argument (always tried against `target`, never `target` tried against
-#  `noun2` the other way around). One flat `MIN_USE_DIST`-style distance
-#  gate covers every verb, not the real per-verb `min_use_dist`/
-#  `min_talk_dist` selection. Inventory is out of scope entirely -- being
-#  reworked separately from how it works today, so `exec_sentence` only
-#  ever handles roomed targets, always walking first, no immediate-dispatch
-#  escape hatch.
+#  `okverb_*`/`preverb_*` gating, no `verb_no_walkto`/`verb_no_reach` lists,
+#  no reach-gesture animation, no two-noun ("use X with Y") priority beyond
+#  this project's own existing `noun2` argument (always tried against
+#  `target`, never `target` tried against `noun2` the other way around).
+#  `verb_not_close` (below, as `VERB_NOT_CLOSE`) *is* ported -- real
+#  `_actorArrived` genuinely needs it even for a single flat distance
+#  constant (`verb_look_at` skips the gate entirely, not just a looser
+#  threshold), unlike `verb_no_walkto`/`verb_no_reach`, which no content
+#  ported so far has needed yet. One flat `MIN_USE_DIST`-style distance
+#  gate covers every verb still subject to it, not the real per-verb
+#  `min_use_dist`/`min_talk_dist` selection. Inventory is out of scope
+#  entirely -- being reworked separately from how it works today, so
+#  `exec_sentence` only ever handles roomed targets, always walking first,
+#  no immediate-dispatch escape hatch.
 #
 # ----------------------------------------------------------------------------
 
-# Real `Defines.dinky`'s own `MIN_USE_DIST` is 5 -- checked directly
-# against a live build (Diner, clicking `menu`/`hotDog1` from across the
-# room) and found unusable here: `Diner.json`'s own `usePosition` data was
-# authored against the *old* mechanism, which never distance-checked
-# arrival at all, so nobody had to make sure a `usePosition` point was
-# actually walkbox-reachable. Delores's real walkbox-clipped resting spot
-# lands ~50 room-space pixels short of both objects' own `use_position`
-# (the counter blocks direct floor access to the authored point) -- a
-# content-authoring gap, not a mechanism bug (confirmed by temporarily
-# setting this to 500: the walk/face/dispatch sequence runs correctly end
-# to end once the gate itself isn't the blocker). 60 gives a real margin
-# over that measured ~50 without abandoning the gate entirely; revisit
-# alongside re-tuning each room's own `usePosition` data, not something
-# this pass re-authors room by room. Real `MIN_TALK_DIST = 60` (a
-# separate, larger threshold specifically for `verb_talk_to`) is not
-# ported -- one flat constant for every verb, per this file's own header.
-const MIN_USE_DIST = 60
+# Real `Defines.dinky`'s own `MIN_USE_DIST` is 5 -- an earlier pass here
+# bumped it to 60 after a live build (Diner, clicking `menu`/`hotDog1` from
+# across the room) found Delores's walkbox-clipped resting spot landing
+# ~50 room-space pixels short of both objects' own `use_position` (the
+# counter blocks direct floor access to the authored point). That
+# measurement was real, but the diagnosis was incomplete: **both objects
+# only have a `verb_look_at`, no `verb_use`** (`Diner.zak`) -- and real
+# `_actorArrived` (`SystemHelpers.dinky:650`) never distance-checks
+# `verb_look_at` at all, regardless of `min_dist`:
+#
+#     if (actor._exec.verb !in ROOT(verb_not_close) && dist > min_dist) {
+#         actor.cantReach()
+#         ...
+#
+# `VERB_NOT_CLOSE`, below, ports that list -- so `menu`/`hotDog1` (and
+# every other look-only object) now skip this gate entirely, the same as
+# the real game, and the 50-pixel `usePosition` gap never gets a chance to
+# matter for them. That's the actual fix; 60 was only ever compensating
+# for the missing exemption. Restored to the real 5 -- a verb that
+# genuinely needs `verb_not_close`'s exemption (e.g. a future `use`-able
+# object authored with a walkbox-unreachable `usePosition`) is a content
+# bug to fix in that room's own data, not a reason to loosen this global
+# gate again. Real `MIN_TALK_DIST = 60` (a separate, larger threshold
+# specifically for `verb_talk_to`) is still not ported -- one flat
+# constant for every other verb, per this file's own header.
+const MIN_USE_DIST = 5
+
+# Real `VerbHelpers.dinky:190-192`'s own `verb_not_close` list, ported
+# verbatim (one entry, same name underscored per this project's own
+# convention -- `verb_look_at`, not `verb_lookat`):
+#
+#     // Verbs where you don't have to be close to the object
+#     ROOT(verb_not_close) <- [
+#         "verb_lookat"
+#     ]
+#
+# Every verb in this list skips `_on_actor_arrived`'s distance check
+# entirely (see `MIN_USE_DIST`'s own doc, above, and the check itself,
+# below) -- the actor still walks toward the target exactly as for any
+# other verb (this is *not* the real `verb_no_walkto` list, a separate,
+# still-unported one for verbs that never walk at all, e.g.
+# `verb_look_at_far`/`verb_instant`), the verb just fires wherever the
+# walkbox actually let them stop, never "I can't reach that.".
+const VERB_NOT_CLOSE = ["verb_look_at"]
 
 # ----------------------------------------------------------------------------
 #
@@ -247,7 +278,7 @@ let _on_actor_arrived = function(actor):
     let use = Actor.use_position(exec.target)
     let dx = actor._position.x - use.x
     let dy = actor._position.y - use.y
-    if Math.sqrt(dx * dx + dy * dy) > MIN_USE_DIST:
+    if not Array.contains(VERB_NOT_CLOSE, exec.verb) and Math.sqrt(dx * dx + dy * dy) > MIN_USE_DIST:
         Actor.say_line(actor, "I can't reach that.")
         return nil
     end

@@ -5,13 +5,11 @@ module Engine exposing
     , PlayingAnimation
     , Scale
     , SceneId
-    , SignalId
     , TalkingData
     , VerbId
     , WalkingData
     , WorldChange(..)
     , actorsInRoom
-    , broadcast
     , inventory
     , inventoryId
     , lock
@@ -256,18 +254,6 @@ type WorldChange
     | StartFx Fx
     | SilenceAllActors
 
-
-
--- | WaitFor SignalId
-
-
-type alias SignalId =
-    String
-
-
-broadcast : SignalId -> { a | signals : Set SignalId } -> { a | signals : Set SignalId }
-broadcast signalId model =
-    { model | signals = Set.insert signalId model.signals }
 
 
 

@@ -725,6 +725,53 @@ suite =
                     runWithState "return Actor.actor_at(1, 2)"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
             ]
+        , describe "Scene.enter_from(door) -- queues an enter_scene effect naming the live Actor.select-ed actor and the door's own id, bridged into Engine.WorldChange.ChangeRoom by Main.elm's own handler (out of reach at this native-dispatch layer -- see that handler's own tests/doc)" <|
+            [ test "queues an enter_scene effect naming the live selected actor and the door's own id" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let door = define_actor("MainStreetDoor", {})
+                            let hero = define_actor("Delores", {})
+                            Actor.select(hero)
+                            Scene.enter_from(door)
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible" && e.name /= "select_actor") state.pendingEffects
+                                |> Expect.equal [ { name = "enter_scene", args = [ VString "Delores", VString "MainStreetDoor" ] } ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "fails loudly if no actor has been selected yet -- a real RuntimeError, not a silent no-op" <|
+                \_ ->
+                    runWithState
+                        """
+                        let door = define_actor("MainStreetDoor", {})
+                        return Scene.enter_from(door)
+                        """
+                        |> Expect.equal (Err (RuntimeError (UndefinedName "_current_actor")))
+            , test "a door argument with no id field is a TypeError, not a crash" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let hero = define_actor("Delores", {})
+                            Actor.select(hero)
+                            return Scene.enter_from({ name = "nope" })
+                            """
+                    of
+                        Err (RuntimeError (TypeError { expected })) ->
+                            Expect.equal "a door table (with an id field)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithState "return Scene.enter_from()"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 0 })))
+            ]
         , test "multiple calls accumulate in call order, not reversed" <|
             \_ ->
                 case

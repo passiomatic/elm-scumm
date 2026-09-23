@@ -490,56 +490,6 @@ runScriptSuite =
                 Dict.get 0 newZakState.heap
                     |> Maybe.andThen (Dict.get "_current_scene")
                     |> Expect.equal (Just (VTable 999))
-        , test "Scene.enter_from(door) queues an enter_scene effect naming the live Actor.select-ed actor and the door's own id" <|
-            \_ ->
-                let
-                    ( _, state ) =
-                        runWithState
-                            """
-                            let door = define_actor("MainStreetDoor", {})
-                            let hero = define_actor("Delores", {})
-                            Actor.select(hero)
-                            Scene.enter_from(door)
-                            return door
-                            """
-
-                    ( effects, _ ) =
-                        I.drainEffects state
-                in
-                effects
-                    |> List.filter (\effect -> effect.name == "enter_scene")
-                    |> List.map (\effect -> ( effect.name, effect.args ))
-                    |> Expect.equal [ ( "enter_scene", [ VString "Delores", VString "MainStreetDoor" ] ) ]
-        , test "Scene.enter_from(door) fails loudly if no actor has been selected yet -- a real RuntimeError, not a silent no-op" <|
-            \_ ->
-                let
-                    ( env, state0 ) =
-                        I.initialWorld (Dict.union Natives.natives Actor.natives)
-
-                    state1 =
-                        case
-                            I.importSource "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource state0
-                                |> Result.andThen (\( _, s ) -> I.importSource "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
-                        of
-                            Ok ( _, s ) ->
-                                s
-
-                            Err err ->
-                                Debug.todo ("DefineHelpersFixture failed to import: " ++ Debug.toString err)
-                in
-                case
-                    I.runIncremental env
-                        state1
-                        """
-                        let door = define_actor("MainStreetDoor", {})
-                        Scene.enter_from(door)
-                        """
-                of
-                    Err (I.RuntimeError runtimeError) ->
-                        Runtime.dropPosition runtimeError |> Expect.equal (UndefinedName "_current_actor")
-
-                    other ->
-                        Expect.fail ("expected a RuntimeError wrapping UndefinedName \"_current_actor\", got: " ++ Debug.toString other)
         , test "Actor.select(actor) makes Actor.current() resolve to that same actor's own table afterward" <|
             \_ ->
                 let

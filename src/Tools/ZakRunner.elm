@@ -75,7 +75,7 @@ type alias Model =
 
 init : () -> ( Model, Cmd Msg )
 init _ =
-    ( { source = "", lastRunSource = "", result = Nothing }, Cmd.none )
+    ( { source = helloWorldExample, lastRunSource = "", result = Nothing }, Cmd.none )
 
 
 type Msg

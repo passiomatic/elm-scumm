@@ -6,7 +6,7 @@ clean:
 	rm -rf build/
 
 manifest:
-	python3 scripts/manifest.py $(filter-out $@,$(MAKECMDGOALS))
+	python3 scripts/manifest.py $(if $(filter manifest,$(firstword $(MAKECMDGOALS))),$(filter-out manifest,$(MAKECMDGOALS)))
 
 copy:
 	mkdir -p build

@@ -1,0 +1,58 @@
+name: Deploy Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Elm 0.19.2
+        run: |
+          curl -L -o elm.gz https://github.com/elm/compiler/releases/download/0.19.2/binary-for-linux-64-bit.gz
+          gunzip elm.gz
+          chmod +x elm
+          sudo mv elm /usr/local/bin/
+
+      - name: Build game
+        # Not `make build-opt`: --optimize refuses to compile while any
+        # Debug.* is reachable, and this codebase still has legitimate
+        # Debug.todo/Debug.log usage (impossible-branch assertions, boot
+        # error logging) mid-rework. Fine for an experimental deploy.
+        run: make build
+
+      - name: Assemble Pages site
+        # game.html fetches Game/ assets via a page-relative URL
+        # (Manifest.baseFolder, no leading slash), so the HTML entry point
+        # must sit next to build/Game/, not next to build/ itself. `build/`
+        # becomes the site root: strip the "./build/" prefix from the CSS
+        # and JS links game.html normally uses when served from repo root.
+        run: |
+          mkdir -p _site
+          sed 's#\./build/##g' game.html > build/index.html
+          cp -r build/. _site/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -6,7 +6,7 @@ clean:
 	rm -rf build/
 
 manifest:
-	python3 scripts/manifest.py
+	python3 scripts/manifest.py $(filter-out $@,$(MAKECMDGOALS))
 
 copy:
 	mkdir -p build
@@ -28,3 +28,9 @@ guide:
 
 dev: copy manifest
 	npx elm-watch hot
+
+# Lets `make manifest ManiacMansion` pass "ManiacMansion" through as an
+# argument (via $(MAKECMDGOALS) above) instead of make trying, and
+# failing, to build it as a target of its own.
+%:
+	@:

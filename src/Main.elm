@@ -1530,16 +1530,26 @@ Also resolves the real, room-driven render scale here -- `Engine.Scene.
 scaleAt`, fed `sceneAssets.scene.scaling` (parsed via `Scene.parseScaling`
 -- already normalized into this codebase's own top-down convention at
 conversion time, `scripts/convert_wimpy.py`, so no `roomHeight` needed
-here anymore) and this actor's own anchor Y (`Actor.absAnchor size actor`,
-the "where this actor is actually standing" point `walkTo`/`isCloseTo`/
-`ChangeRoom` already use -- not raw `actor.position`, which differs from
-the anchor by a real, non-trivial amount for the default bottom-center
-anchor ratio).
+here anymore) and this actor's own anchor Y (`pivot.y`, below) -- not raw
+`actor.position`, which differs from the anchor by a real, non-trivial
+amount for the default bottom-center anchor ratio.
+
+`pivot` (`Actor.absAnchor size actor`, the "where this actor is actually
+standing" point `walkTo`/`isCloseTo`/`ChangeRoom` already use) is passed
+through to `Engine.Actor.toEntity` alongside `scale` itself, not just
+used for the scale-curve lookup above -- `scale` needs to pivot around
+this exact same point when it's actually applied to the sprite
+(`Engine.Actor.rigEntities`/`Shaders.frameEntity`), or a scaled actor's
+feet visibly detach from wherever she's standing (confirmed live this
+session: shrinking Delores around her sprite's own geometric center,
+`actor.position`, instead of this anchor point, pulls her feet up off a
+doorway she's standing in as she scales down approaching it).
+
 Computed uniformly for every actor, objects included -- cheap, pure
 arithmetic over 1-2 short strings, consistent with this codebase's
 existing "recompute per frame, don't cache" convention -- `Engine.Actor.
-toEntity`'s own internal branch is what actually decides whether it's
-used (only a real costumed actor's rig, never a static object).
+toEntity`'s own internal branch is what actually decides whether either
+value is used (only a real costumed actor's rig, never a static object).
 
 -}
 actorEntities : Mat4 -> Vec2 -> PlayingModel -> SceneAssets -> Actor -> List ( Int, WebGL.Entity )
@@ -1550,10 +1560,13 @@ actorEntities projectionMatrix camera model sceneAssets actor =
                 size =
                     actorSize model actor
 
+                pivot =
+                    Actor.absAnchor size actor
+
                 scale =
-                    Scene.scaleAt (Scene.parseScaling sceneAssets.scene.scaling) (Actor.absAnchor size actor).y
+                    Scene.scaleAt (Scene.parseScaling sceneAssets.scene.scaling) pivot.y
             in
-            Actor.toEntity projectionMatrix camera sceneAssets.scene.ambientLight model.lastFrameTime costumeAssets scale actor
+            Actor.toEntity projectionMatrix camera sceneAssets.scene.ambientLight model.lastFrameTime costumeAssets scale pivot actor
 
         Nothing ->
             []

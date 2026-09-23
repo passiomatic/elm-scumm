@@ -252,51 +252,69 @@ quad atlasWidth atlasHeight originX originY flip geometry =
 
 
 {-| Builds one entity for a single frame, anchored at a world-space point
-(`anchor`) -- the frame's own `sourceSize` box centered on that point.
-Used by `Engine.Actor.toEntity` for every actor/object's own current
-frame, and (indirectly, via `quad`/`entityFor`/`atlasSize` directly, not
-this function) by `Engine.Scene`'s own tile layers.
+(`center`) -- the frame's own `sourceSize` box centered on that point,
+unscaled. Used by `Engine.Actor.toEntity` for every actor/object's own
+current frame, and (indirectly, via `quad`/`entityFor`/`atlasSize`
+directly, not this function) by `Engine.Scene`'s own tile layers.
 
-Deliberately simple: this `anchor` is just "the point this frame's
-`sourceSize` box is centered on," nothing calibrated per-actor -- see
-`Engine.Actor`'s own doc for why that's good enough for now.
+`center` is deliberately simple: just "the point this frame's
+`sourceSize` box is centered on" (always the sprite's real geometric
+center, `actor.position`) -- see `Engine.Actor`'s own doc for why that's
+good enough for now.
+
+`pivot` is a *separate* point (usually not equal to `center`) the
+`scale` transform itself pivots around -- see `scale`'s own doc below
+for why these two can't be the same point. `Engine.Actor.flatEntity`
+(never scales) passes `actor.position` for both, a no-op either way at
+`scale = 1.0`.
 
 `flip` passes straight through to `quad` -- see its own doc for exactly
 what mirroring does and doesn't do here.
 
-`scale` (1.0 = no change) grows/shrinks the sprite around `anchor`
-itself, not `quad`'s own unscaled geometry -- applied here, as a
-post-processing pass over the triangles `quad` already built, rather
-than threading it into `quad` itself: `quad` has a second real caller
-(`Engine.Scene`'s own tile/layer rendering, calling it directly, no
-`frameEntity` involved) with no scale concept at all, so `quad` stays
-scale-agnostic and unchanged. `Vertex.position` is `Math.Vector2.Vec2`
-(WebGL's own linear-algebra type, not this codebase's `AltMath.Vector2`)
--- `V2.add`/`V2.sub`/`V2.scale` (confirmed real `elm-explorations/
-linear-algebra` API) do the `anchor + (position - anchor) * scale`
-transform directly in that space, converting `anchor` itself once.
+`scale` (1.0 = no change) grows/shrinks the sprite around `pivot`, not
+`center` -- confirmed live this session that pivoting around `center`
+(the sprite's own geometric middle) instead is a real, visible bug: for
+a real actor's own default anchor ratio (bottom-center/"feet",
+`Engine.Actor.anchorOffset`'s own doc), `pivot` sits `sourceSize.y / 2`
+pixels *below* `center` -- scaling around `center` drags the feet up
+toward the sprite's own middle by `(sourceSize.y / 2) * (1 - scale)`
+pixels, visibly detaching an actor's feet from the ground/doorway she's
+actually standing on the moment `scale /= 1`, even though every
+position-dependent game-logic concern (`walkTo`, proximity checks, the
+scale curve's own Y lookup) already correctly treats that anchor point,
+not `center`, as "where she is." Applied here, as a post-processing pass
+over the triangles `quad` already built (still centered on `center`,
+unscaled), rather than threading it into `quad` itself: `quad` has a
+second real caller (`Engine.Scene`'s own tile/layer rendering, calling
+it directly, no `frameEntity` involved) with no scale concept at all, so
+`quad` stays scale-agnostic and unchanged. `Vertex.position` is
+`Math.Vector2.Vec2` (WebGL's own linear-algebra type, not this
+codebase's `AltMath.Vector2`) -- `V2.add`/`V2.sub`/`V2.scale` (confirmed
+real `elm-explorations/linear-algebra` API) do the
+`pivot + (position - pivot) * scale` transform directly in that space,
+converting `pivot` itself once.
 
 `ambientColor` passes straight through to `entityFor` -- the current
 room's own `Scene.ambientLight`, same as every other entity this module
 builds (see `Uniforms`' own doc).
 -}
-frameEntity : Mat4 -> Vec2 -> Color -> Texture -> Vec2 -> Float -> Bool -> FrameGeometry -> Entity
-frameEntity projection camera ambientColor atlas anchor scale flip geometry =
+frameEntity : Mat4 -> Vec2 -> Color -> Texture -> Vec2 -> Vec2 -> Float -> Bool -> FrameGeometry -> Entity
+frameEntity projection camera ambientColor atlas center pivot scale flip geometry =
     let
         ( atlasWidth, atlasHeight ) =
             atlasSize atlas
 
         originX =
-            anchor.x - geometry.sourceSize.x / 2
+            center.x - geometry.sourceSize.x / 2
 
         originY =
-            anchor.y - geometry.sourceSize.y / 2
+            center.y - geometry.sourceSize.y / 2
 
-        anchorV2 =
-            V2.vec2 anchor.x anchor.y
+        pivotV2 =
+            V2.vec2 pivot.x pivot.y
 
         scaleVertex vertex =
-            { vertex | position = V2.add anchorV2 (V2.scale scale (V2.sub vertex.position anchorV2)) }
+            { vertex | position = V2.add pivotV2 (V2.scale scale (V2.sub vertex.position pivotV2)) }
 
         scaleTriangle ( a, b, c ) =
             ( scaleVertex a, scaleVertex b, scaleVertex c )

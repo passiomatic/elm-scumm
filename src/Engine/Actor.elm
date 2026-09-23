@@ -1260,11 +1260,23 @@ completely separate, static-only path, `Engine.Scene.objectEntity`/
 matching the real engine's own behavior: DeloresDev/`engines/twp`'s
 automatic room-driven scale curve is specific to real, moving actors
 (`ActorNode`), not static room geometry.
+
+`pivot` is the world-space point `scale` itself pivots around --
+`Main.elm`'s `actorEntities` already computes this as `Actor.absAnchor
+size actor` (the same anchor-adjusted "feet" point the scale curve's own
+Y lookup already uses), a *different* point from `actor.position` (the
+sprite's own geometric center) for any actor whose anchor ratio isn't
+literally `(0.5, 0.5)`. Confirmed live this session that passing
+`actor.position` here instead (the bug this parameter fixes) visibly
+detaches a scaled actor's feet from the ground/doorway she's standing
+on -- see `Shaders.frameEntity`'s own doc for the exact math. Passed
+through to `rigEntities` only; irrelevant to `flatEntity`, which never
+scales.
 -}
-toEntity : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> Float -> Actor -> List ( Int, Entity )
-toEntity projectionMatrix camera ambientColor time costumeAssets scale actor =
+toEntity : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> Float -> Vec2 -> Actor -> List ( Int, Entity )
+toEntity projectionMatrix camera ambientColor time costumeAssets scale pivot actor =
     if isRigCostume costumeAssets.animations then
-        rigEntities projectionMatrix camera ambientColor time costumeAssets scale actor
+        rigEntities projectionMatrix camera ambientColor time costumeAssets scale pivot actor
 
     else
         flatEntity projectionMatrix camera ambientColor time costumeAssets actor
@@ -1287,8 +1299,8 @@ and would otherwise all draw at once. Now also the one costume-rendering
 path that actually applies `scale` (`Shaders.frameEntity`'s own new
 parameter) -- see `toEntity`'s own doc for why.
 -}
-rigEntities : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> Float -> Actor -> List ( Int, Entity )
-rigEntities projectionMatrix camera ambientColor time costumeAssets scale actor =
+rigEntities : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> Float -> Vec2 -> Actor -> List ( Int, Entity )
+rigEntities projectionMatrix camera ambientColor time costumeAssets scale pivot actor =
     let
         ( _, flip ) =
             poseSuffix actor.direction
@@ -1317,7 +1329,7 @@ rigEntities projectionMatrix camera ambientColor time costumeAssets scale actor 
             actor.playingAnimation |> Maybe.map .loop |> Maybe.withDefault True
 
         buildEntity zOrder geometry =
-            ( zOrder, Shaders.frameEntity projectionMatrix camera ambientColor costumeAssets.texture actor.position scale flip geometry )
+            ( zOrder, Shaders.frameEntity projectionMatrix camera ambientColor costumeAssets.texture actor.position pivot scale flip geometry )
 
         layerEntity ( index, layer ) =
             frameNameAt time maybeStartTime loop layer.fps layer.frames
@@ -1361,7 +1373,7 @@ flatEntity projectionMatrix camera ambientColor time costumeAssets actor =
             actor.playingAnimation |> Maybe.map .loop |> Maybe.withDefault False
     in
     flatAnimationFrame time maybeStartTime requestedLoop costumeAssets.spriteSheet animationName_ costumeAssets.animations
-        |> Maybe.map (\geometry -> ( actor.zOrder, Shaders.frameEntity projectionMatrix camera ambientColor costumeAssets.texture actor.position 1.0 False geometry ))
+        |> Maybe.map (\geometry -> ( actor.zOrder, Shaders.frameEntity projectionMatrix camera ambientColor costumeAssets.texture actor.position actor.position 1.0 False geometry ))
         |> Maybe.map List.singleton
         |> Maybe.withDefault []
 

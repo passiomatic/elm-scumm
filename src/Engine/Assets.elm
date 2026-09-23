@@ -1,4 +1,13 @@
-module Engine.Assets exposing (LoadStatus(..), allLoaded, allLoadedDict, fetchJson, fetchText, fetchTexture, map2, startAll)
+module Engine.Assets exposing
+    ( LoadStatus(..)
+    , allLoaded
+    , allLoadedDict
+    , fetchJson
+    , fetchText
+    , fetchTexture
+    , map2
+    , startAll
+    )
 
 {-| A shared way to fetch a remote asset (JSON, plain text, or a WebGL
 texture) and track its loading state — replacing the ad hoc pattern

@@ -506,6 +506,7 @@ make id name =
     , zakBehavior = Nothing
     , playingAnimation = Nothing
     , currentCostume = Nothing
+    , costumeSize = Nothing
     , zOrder = objectZOrder 0
     , hiddenLayers = Set.empty
     , ignoresWalkboxes = False
@@ -526,10 +527,10 @@ Elm-side `runScript`/`resolvePendingVerb`/`dispatchVerb`/`zakDispatch`/
 
 Refreshes every actor's own live-state snapshot first (`refreshLiveState`/
 `stampCurrentScene`, exactly what the old `dispatchVerb` already did
-before any Zak call) -- `resolvePosition` is threaded straight through to
-`refreshLiveState`, see that function's own doc for why a plain
-`actor.position` isn't good enough. The one moment a Zak function might read live
-actor/room state a `NativeFunction` otherwise has no access to at all.
+before any Zak call) -- see `stampActor`'s own doc for why its `_position`
+stamp isn't just a plain `actor.position`. The one moment a Zak function
+might read live actor/room state a `NativeFunction` otherwise has no
+access to at all.
 Looks `name` up in `state.heap` at `state.globalFrameId` -- the frame
 ordinary top-level `let`s land in (`Zak.Interpreter.importSource`'s own
 doc), *not* frame `0` (`bindReservedGlobal`'s own target, reserved for
@@ -541,11 +542,11 @@ surfaces as an ordinary `ScriptError` `WorldChange`, the same
 loud-not-silent precedent every other boot/import gap in this project
 already follows, rather than a crash.
 -}
-callGlobal : (Actor -> Vec2) -> String -> List Value -> { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene } -> ( List WorldChange, State )
-callGlobal resolvePosition name args model =
+callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene } -> ( List WorldChange, State )
+callGlobal name args model =
     let
         freshState =
-            refreshLiveState resolvePosition model.actors model.zakState
+            refreshLiveState model.actors model.zakState
                 |> stampCurrentScene (Zipper.current model.rooms)
     in
     case Dict.get freshState.globalFrameId freshState.heap |> Maybe.andThen (Dict.get name) of
@@ -576,40 +577,42 @@ no `zakBehavior` at all has no table to stamp, skipped.
 separate scalar fields -- a coordinate is never meaningfully partial, so
 storage matches that directly (`buildPointTable`, below) rather than
 reconstructing a table at every read site the way `Actor.position`'s own
-getter used to. `_position` is `resolvePosition actor` -- **not**
-`actor.position` directly -- confirmed live this session that the
-difference matters for real: `Game/SystemHelpers.zak`'s own
-`_on_actor_arrived` compares an arriving actor's `_position` against a
-target's `use_position` (`target._position + target._use_position`)
-against a `MIN_USE_DIST` of `5` -- if `_position` were the actor's raw
-`position` (the sprite's *center*, per `Actor.toEntity`'s own rendering
-convention), that comparison is off by roughly half the actor's own
-costume height, always -- tens of pixels against a `5`px threshold, so
-every `verb_use`-style proximity check on a real, feet-based
-`usePosition` (any real door, any future "walk up to" target) would
-always fail. `resolvePosition` is supplied by the caller (`Main.elm`,
-`\actor -> Actor.absAnchor (actorSize model actor) actor`) since
-`absAnchor` needs the actor's own costume size, not in scope in this
-module. Safe and correct for an object-actor too, not just a costumed
-one: `actorSize` is `vec2 0 0` for anything with no costume (every
-promoted object), making `absAnchor` a no-op there, so `_position`
-still matches a door's own exact authored position exactly as before --
-this only changes anything for a *costumed* actor. `_use_position`/
-`_use_direction` are the same treatment for `usePosition`/`useDirection`
--- an object's own "stand here, facing this way, to use me" point, real
-`objectUsePos`/`objectUseDir`'s equivalent, needed so `_on_actor_arrived`
-(`Game/SystemHelpers.zak`) can read a *target's* use point, not just an
-actor's own live position -- deliberately *not* run through
-`resolvePosition` itself, since it's already a relative offset (added
-onto the now-corrected `_position` at the point of use), not a raw
-position needing the same anchor correction. `_interactive?` mirrors
+getter used to. `_position` is `absAnchor (actor's own costumeSize, or a
+`vec2 0 0` no-op if it has none) actor` -- **not** `actor.position`
+directly -- confirmed live this session that the difference matters for
+real: `Game/SystemHelpers.zak`'s own `_on_actor_arrived` compares an
+arriving actor's `_position` against a target's `use_position`
+(`target._position + target._use_position`) against a `MIN_USE_DIST` of
+`5` -- if `_position` were the actor's raw `position` (the sprite's
+*center*, per `Actor.toEntity`'s own rendering convention), that
+comparison is off by roughly half the actor's own costume height,
+always -- tens of pixels against a `5`px threshold, so every
+`verb_use`-style proximity check on a real, feet-based `usePosition`
+(any real door, any future "walk up to" target) would always fail.
+`actor.costumeSize` (`Engine.elm`'s own doc) is refreshed once per frame
+by `Main.elm`'s `playingUpdate`, not recomputed here, since `absAnchor`
+needs the actor's own costume pixel size and this module has no asset
+lookup of its own. Safe and correct for an object-actor too, not just a
+costumed one: `costumeSize` is `Nothing` for anything with no costume
+(every promoted object), unwrapped to `vec2 0 0` here, making `absAnchor`
+a no-op there, so `_position` still matches a door's own exact authored
+position exactly as before -- this only changes anything for a
+*costumed* actor. `_use_position`/`_use_direction` are the same
+treatment for `usePosition`/`useDirection` -- an object's own "stand
+here, facing this way, to use me" point, real `objectUsePos`/
+`objectUseDir`'s equivalent, needed so `_on_actor_arrived` (`Game/
+SystemHelpers.zak`) can read a *target's* use point, not just an actor's
+own live position -- deliberately *not* run through the same `absAnchor`
+correction, since it's already a relative offset (added onto the
+now-corrected `_position` at the point of use), not a raw position
+needing the same anchor correction. `_interactive?` mirrors
 `Actor.interactive`, the nearest existing equivalent to real
 `objectTouchable` -- used by the same `_on_actor_arrived` to re-check a
 target didn't become untouchable mid-walk.
 -}
-refreshLiveState : (Actor -> Vec2) -> Dict ActorId Actor -> State -> State
-refreshLiveState resolvePosition actors state =
-    Dict.foldl (\_ actor state_ -> stampActor resolvePosition actor state_) state actors
+refreshLiveState : Dict ActorId Actor -> State -> State
+refreshLiveState actors state =
+    Dict.foldl (\_ actor state_ -> stampActor actor state_) state actors
 
 
 {-| Writes a `{x=,y=}` point into `state.heap`, reusing `existing`'s own
@@ -658,8 +661,8 @@ buildPointTable existing point state =
             )
 
 
-stampActor : (Actor -> Vec2) -> Actor -> State -> State
-stampActor resolvePosition actor state =
+stampActor : Actor -> State -> State
+stampActor actor state =
     case actor.zakBehavior of
         Just (VTable id) ->
             let
@@ -667,7 +670,7 @@ stampActor resolvePosition actor state =
                     Dict.get id state.heap |> Maybe.withDefault Dict.empty
 
                 ( positionValue, state1 ) =
-                    buildPointTable (Dict.get "_position" fields |> Maybe.withDefault VNil) (resolvePosition actor) state
+                    buildPointTable (Dict.get "_position" fields |> Maybe.withDefault VNil) (absAnchor (Maybe.withDefault (vec2 0 0) actor.costumeSize) actor) state
 
                 ( useValue, state2 ) =
                     buildPointTable (Dict.get "_use_position" fields |> Maybe.withDefault VNil) actor.usePosition state1

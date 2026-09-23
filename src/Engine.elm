@@ -83,6 +83,27 @@ type alias Actor =
     -}
     , currentCostume : Maybe String
 
+    {- A costumed actor's own current costume pixel size, refreshed every
+       frame (`Main.elm`'s `playingUpdate`, `AnimationFrame` branch, the
+       same fold that already refreshes `zOrder` below, from the exact
+       same `actorSize` call) -- not something `Engine.Actor` can resolve
+       itself, needs `PlayingModel`'s own loaded asset dicts. `Nothing`
+       for an object-actor (never has a costume, so never has a costume
+       size either -- not "zero size") -- the same idiom `currentCostume`
+       above already uses for "this might genuinely not exist," not an
+       implicit `vec2 0 0`-means-none sentinel. Consumed by
+       `Engine.Actor.stampActor`, composed with `absAnchor` there, to
+       give Zak's own `Actor.position`/`_position` the actor's real,
+       anchor-adjusted "feet" point instead of the raw sprite-center
+       `actor.position` itself is -- confirmed live this session that
+       skipping this broke every `verb_use`-style proximity check
+       (`Game/SystemHelpers.zak`'s `_on_actor_arrived`) by roughly half a
+       costume's height. `Actor.make`'s own default (`Nothing`) is a
+       safe placeholder only, overwritten before anything meaningful
+       reads it, same framing `zOrder`'s own doc below already uses.
+    -}
+    , costumeSize : Maybe Vec2
+
     {- This actor's own WebGL draw-order sort key -- reintroduced
        deliberately (a same-session earlier cleanup removed it as
        confirmed-dead, since nothing read it at the time) once

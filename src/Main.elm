@@ -276,20 +276,6 @@ actorSize model actor =
         |> Maybe.withDefault (Vector2.vec2 0 0)
 
 
-{-| The position value Zak code should actually see (`Actor.position`,
-`_position`) -- an actor's real, anchor-adjusted "feet" point, not the
-raw sprite-center `actor.position` itself is. Threaded into
-`Actor.refreshLiveState`/`Actor.callGlobal` (see their own doc for why
-`_position` needs this at all, not just `actor.position` directly) --
-a no-op for any object-actor (`actorSize` is `vec2 0 0` for anything
-with no costume, making `absAnchor` an identity), so this only changes
-anything for a real, costumed actor.
--}
-resolveActorPosition : PlayingModel -> Actor -> Vec2
-resolveActorPosition model actor =
-    Actor.absAnchor (actorSize model actor) actor
-
-
 -- Every rendering asset (`scenes`/`spriteSheets`/`glTextures`/
 -- `costumeAnimations`) is loaded upfront, in full, before `Playing` is
 -- ever reached (see `Manifest.elm`/`LoadingModel`) -- so unlike the
@@ -845,7 +831,7 @@ playingUpdate msg model =
                                                 y =
                                                     (Actor.absAnchor size updatedActor).y
                                             in
-                                            { updatedActor | zOrder = Actor.actorZOrder room.size.y y }
+                                            { updatedActor | zOrder = Actor.actorZOrder room.size.y y, costumeSize = Just size }
 
                                         Nothing ->
                                             updatedActor
@@ -864,7 +850,7 @@ playingUpdate msg model =
                                     -- by `exec_sentence`) is actually waiting.
                                     let
                                         ( changes, newZakState ) =
-                                            Actor.callGlobal (resolveActorPosition model) "_on_actor_arrived" [ targetValue ] accumWithActor
+                                            Actor.callGlobal "_on_actor_arrived" [ targetValue ] accumWithActor
                                     in
                                     { accumWithActor | zakState = newZakState, pendingChanges = accumWithActor.pendingChanges ++ changes }
 
@@ -1073,7 +1059,7 @@ execSentence verb target noun2 model =
                         |> Maybe.andThen .zakBehavior
                         |> Maybe.withDefault VNil
             in
-            Actor.callGlobal (resolveActorPosition model) "_on_object_clicked" [ VString verb, targetValue, noun2Value ] model
+            Actor.callGlobal "_on_object_clicked" [ VString verb, targetValue, noun2Value ] model
 
         Nothing ->
             case model.currentActorId of
@@ -1134,7 +1120,7 @@ tickZak : Float -> PlayingModel -> PlayingModel
 tickZak dt model =
     let
         freshState =
-            Actor.refreshLiveState (resolveActorPosition model) model.actors model.zakState
+            Actor.refreshLiveState model.actors model.zakState
 
         ( state1, _ ) =
             Interpreter.tick dt freshState
@@ -1219,7 +1205,7 @@ applyChangesHelp dt changes model =
                                         Just targetValue ->
                                             let
                                                 ( resolvedChanges, newZakState ) =
-                                                    Actor.callGlobal (resolveActorPosition newModel) "_on_actor_arrived" [ targetValue ] newModel
+                                                    Actor.callGlobal "_on_actor_arrived" [ targetValue ] newModel
                                             in
                                             applyChangesHelp dt (resolvedChanges ++ rest) { newModel | zakState = newZakState }
 

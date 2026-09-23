@@ -76,20 +76,6 @@ context zakState actors =
     { actors = actors, zakState = zakState, rooms = Zipper.singleton (Scene.make "TestRoom"), currentActorId = Just "Delores" }
 
 
-{-| `Actor.refreshLiveState`/`Actor.callGlobal` both now take an explicit
-"how do I resolve this actor's own live `_position`" function (see
-`Main.elm`'s `resolveActorPosition` for the real one, anchor-adjusted
-against a loaded costume's own pixel size -- not available to these
-tests at all, no `PlayingModel`/asset dicts exist here). This reproduces
-exactly what every one of these tests already assumed implicitly before
-that parameter existed: `_position` is the actor's raw `position`,
-unchanged.
--}
-identityPosition : Actor -> Vector2.Vec2
-identityPosition actor =
-    actor.position
-
-
 {-| `True` for every `WorldChange` `define_actor`'s own Zak source
 (`Engine.Natives`) unconditionally queues for any actor it defines --
 `CreateActor`, `hide_default_layers`'s 11 `ActorSetLayerVisible` calls,
@@ -184,7 +170,7 @@ runScriptSuite =
                         Dict.singleton "Taylor" actor
 
                     ( changes, newZakState ) =
-                        Actor.callGlobal identityPosition "_call_verb" [ value, VString Verb.talk_to, VNil ] (context state actors)
+                        Actor.callGlobal "_call_verb" [ value, VString Verb.talk_to, VNil ] (context state actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -207,7 +193,7 @@ runScriptSuite =
                         -- original state".
                         newZakState
                             |> Expect.equal
-                                (Actor.refreshLiveState identityPosition actors state
+                                (Actor.refreshLiveState actors state
                                     |> Actor.stampCurrentScene (Zipper.current (context state actors).rooms)
                                 )
                     ]
@@ -230,7 +216,7 @@ runScriptSuite =
                         Actor.make "Taylor" "Taylor" |> Actor.setZakBehavior value
 
                     ( changes, _ ) =
-                        Actor.callGlobal identityPosition "_call_verb" [ value, VString Verb.talk_to, VNil ] (context state (Dict.singleton "Taylor" actor))
+                        Actor.callGlobal "_call_verb" [ value, VString Verb.talk_to, VNil ] (context state (Dict.singleton "Taylor" actor))
                 in
                 case changes of
                     [ ScriptError message ] ->
@@ -268,7 +254,7 @@ runScriptSuite =
                         Dict.fromList [ ( "Delores", hero ), ( "CashRegister", target ) ]
 
                     ( changes, newZakState ) =
-                        Actor.callGlobal identityPosition "exec_sentence" [ VString Verb.look_at, targetValue, VNil ] (context state0 actors)
+                        Actor.callGlobal "exec_sentence" [ VString Verb.look_at, targetValue, VNil ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -321,7 +307,7 @@ runScriptSuite =
                         Dict.fromList [ ( "Delores", hero ), ( "Taylor", taylor ) ]
 
                     ( changes, newZakState ) =
-                        Actor.callGlobal identityPosition "_on_actor_arrived" [ heroValue ] (context state0 actors)
+                        Actor.callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -365,7 +351,7 @@ runScriptSuite =
                         Dict.fromList [ ( "Delores", hero ), ( "Taylor", taylor ) ]
 
                     ( changes, newZakState ) =
-                        Actor.callGlobal identityPosition "_on_actor_arrived" [ heroValue ] (context state0 actors)
+                        Actor.callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -411,7 +397,7 @@ runScriptSuite =
                         Dict.fromList [ ( "Delores", hero ), ( "Taylor", taylor ) ]
 
                     ( changes, newZakState ) =
-                        Actor.callGlobal identityPosition "_on_actor_arrived" [ heroValue ] (context state0 actors)
+                        Actor.callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -455,7 +441,7 @@ runScriptSuite =
                         Dict.fromList [ ( "Delores", hero ), ( "Taylor", taylor ) ]
 
                     ( changes, newZakState ) =
-                        Actor.callGlobal identityPosition "_on_actor_arrived" [ heroValue ] (context state0 actors)
+                        Actor.callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ -> List.filter (not << isDefineActorNoise) changes |> Expect.equal []
@@ -472,7 +458,7 @@ runScriptSuite =
                         Actor.make "Delores" "Delores" |> Actor.setZakBehavior value
 
                     ( changes, _ ) =
-                        Actor.callGlobal identityPosition "_on_actor_arrived" [ value ] (context state0 (Dict.singleton "Delores" hero))
+                        Actor.callGlobal "_on_actor_arrived" [ value ] (context state0 (Dict.singleton "Delores" hero))
                 in
                 List.filter (not << isDefineActorNoise) changes |> Expect.equal []
         , test "dispatching a verb through Actor.callGlobal stamps _current_scene onto the global frame with the current room's own zakBehavior value" <|
@@ -493,7 +479,7 @@ runScriptSuite =
                         Actor.make "Taylor" "Taylor" |> Actor.setZakBehavior value
 
                     ( _, newZakState ) =
-                        Actor.callGlobal identityPosition "_call_verb"
+                        Actor.callGlobal "_call_verb"
                             [ value, VString Verb.look_at, VNil ]
                             { actors = Dict.singleton "Taylor" actor
                             , zakState = state
@@ -855,7 +841,7 @@ queryStateSuite =
                             |> Actor.setDirection Back
 
                     newState =
-                        Actor.refreshLiveState identityPosition (Dict.singleton "Taylor" actor) state
+                        Actor.refreshLiveState (Dict.singleton "Taylor" actor) state
                 in
                 Expect.all
                     [ \_ ->
@@ -872,7 +858,7 @@ queryStateSuite =
                     , \_ -> Load.readField newState value "_direction" |> Expect.equal (Just (VString "Back"))
                     ]
                     ()
-        , test "_position reflects resolvePosition's own output, not raw actor.position -- confirms the parameter is genuinely wired through, not accepted and ignored (real bug this closes: Main.elm's actor.position is a sprite's center, not its feet, so a plain pass-through made every proximity check off by roughly half a costume's height)" <|
+        , test "_position reflects the actor's own costumeSize, anchor-adjusted, not raw actor.position -- confirms stampActor genuinely composes absAnchor with costumeSize, not just passing actor.position through (real bug this closes: Main.elm's actor.position is a sprite's center, not its feet, so a plain pass-through made every proximity check off by roughly half a costume's height)" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -882,15 +868,15 @@ queryStateSuite =
                         Actor.make "Taylor" "Taylor"
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setZakBehavior value
-
-                    -- A resolver that deliberately returns something other
-                    -- than `actor.position` -- e.g. `Main.elm`'s own real
-                    -- `resolveActorPosition`, an anchor-adjusted feet point.
-                    resolveFeet a =
-                        vec2 a.position.x (a.position.y + 50)
+                            -- Default anchor is (0.5, 1.0), bottom-center: a
+                            -- 100px-tall costume's feet sit 50px below
+                            -- `position`, same (10, 70) this test always
+                            -- expected, now driven by the cached field
+                            -- `stampActor` reads instead of a mock resolver.
+                            |> (\a -> { a | costumeSize = Just (vec2 0 100) })
 
                     newState =
-                        Actor.refreshLiveState resolveFeet (Dict.singleton "Taylor" actor) state
+                        Actor.refreshLiveState (Dict.singleton "Taylor" actor) state
                 in
                 Expect.all
                     [ \_ ->
@@ -912,7 +898,7 @@ queryStateSuite =
                     actor =
                         Actor.make "Ghost" "Ghost"
                 in
-                Actor.refreshLiveState identityPosition (Dict.singleton "Ghost" actor) state
+                Actor.refreshLiveState (Dict.singleton "Ghost" actor) state
                     |> Expect.equal state
         , test "refreshLiveState reuses the same _position/_use_position heap cell across repeated calls, not allocating a fresh one every time -- safe to call every tick, not just at click/arrival-dispatch time" <|
             \_ ->
@@ -926,7 +912,7 @@ queryStateSuite =
                             |> Actor.setPosition (vec2 10 20)
 
                     state1 =
-                        Actor.refreshLiveState identityPosition (Dict.singleton "Taylor" actorAt10) state0
+                        Actor.refreshLiveState (Dict.singleton "Taylor" actorAt10) state0
 
                     firstPositionValue =
                         Load.readField state1 value "_position"
@@ -935,7 +921,7 @@ queryStateSuite =
                         actorAt10 |> Actor.setPosition (vec2 99 88)
 
                     state2 =
-                        Actor.refreshLiveState identityPosition (Dict.singleton "Taylor" actorAt99) state1
+                        Actor.refreshLiveState (Dict.singleton "Taylor" actorAt99) state1
 
                     secondPositionValue =
                         Load.readField state2 value "_position"
@@ -971,7 +957,7 @@ queryStateSuite =
                         Actor.make "Taylor" "Taylor" |> Actor.setZakBehavior value
 
                     newState =
-                        Actor.refreshLiveState identityPosition (Dict.singleton "Taylor" actor) state
+                        Actor.refreshLiveState (Dict.singleton "Taylor" actor) state
                 in
                 Load.readField newState value "_room" |> Expect.equal (Just VNil)
         , test "Actor.walking?/talking?/facing/position read the live snapshot end to end, through a real verb dispatch" <|
@@ -1008,7 +994,7 @@ queryStateSuite =
                             |> Actor.setDirection Back
 
                     ( changes, _ ) =
-                        Actor.callGlobal identityPosition "_call_verb" [ value, VString Verb.talk_to, VNil ] (context state (Dict.singleton "Taylor" actor))
+                        Actor.callGlobal "_call_verb" [ value, VString Verb.talk_to, VNil ] (context state (Dict.singleton "Taylor" actor))
                 in
                 List.filter (not << isDefineActorNoise) changes
                     |> Expect.equal
@@ -1055,7 +1041,7 @@ queryStateSuite =
                         Dict.fromList [ ( "Taylor", taylorActor ), ( "Coroner", coronerActor ) ]
 
                     ( changes, _ ) =
-                        Actor.callGlobal identityPosition "_call_verb" [ taylorValue, VString Verb.talk_to, VNil ] (context state actors)
+                        Actor.callGlobal "_call_verb" [ taylorValue, VString Verb.talk_to, VNil ] (context state actors)
                 in
                 List.filter (not << isDefineActorNoise) changes
                     |> Expect.equal [ ActorSay "Taylor" "coroner walking" ]
@@ -1099,13 +1085,13 @@ threadHelpersSuite =
                             |> Actor.walkTo (vec2 0 0) [] (vec2 100 100)
 
                     ( _, dispatchState ) =
-                        Actor.callGlobal identityPosition "start_waiting" [ heroValue ] (context state0 (Dict.singleton "Delores" walkingHero))
+                        Actor.callGlobal "start_waiting" [ heroValue ] (context state0 (Dict.singleton "Delores" walkingHero))
 
                     -- One frame later, still walking -- refreshLiveState (as
                     -- tickZak now does every frame) then tick: the loop must
                     -- re-suspend, not finish.
                     ( stillWaitingState, _ ) =
-                        I.tick 1.0 (Actor.refreshLiveState identityPosition (Dict.singleton "Delores" walkingHero) dispatchState)
+                        I.tick 1.0 (Actor.refreshLiveState (Dict.singleton "Delores" walkingHero) dispatchState)
 
                     stillWaiting =
                         Load.readField stillWaitingState heroValue "done"
@@ -1117,7 +1103,7 @@ threadHelpersSuite =
                         Actor.make "Delores" "Delores" |> Actor.setZakBehavior heroValue
 
                     ( resumedState, _ ) =
-                        I.tick 1.0 (Actor.refreshLiveState identityPosition (Dict.singleton "Delores" stoppedHero) stillWaitingState)
+                        I.tick 1.0 (Actor.refreshLiveState (Dict.singleton "Delores" stoppedHero) stillWaitingState)
 
                     afterStopped =
                         Load.readField resumedState heroValue "done"

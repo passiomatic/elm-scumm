@@ -26,6 +26,7 @@ import Http
 import Hud
 import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
+import Manifest
 import Math.Matrix4 as Mat4 exposing (Mat4)
 import Random
 import Set exposing (Set)
@@ -140,8 +141,9 @@ type alias PlayingModel =
     , zakEnv : Env
     , zakState : State
 
-    -- Rendering assets for whichever rooms/costumes have been visited
-    -- so far. `scenes` is keyed by `SceneId` (a `Scene` is inherently
+    -- Rendering assets for every room/costume in `Manifest`, all loaded
+    -- upfront (see `LoadingModel`) before `Playing` is ever reached --
+    -- `scenes` is keyed by `SceneId` (a `Scene` is inherently
     -- room-specific) and `costumeAnimations` by costume name (a rig's
     -- animation list is inherently costume-specific, e.g.
     -- `"DeloresAnimation"`) -- but `spriteSheets`/`glTextures` are keyed
@@ -150,19 +152,11 @@ type alias PlayingModel =
     -- `SpriteSheet`/`Texture` is identified by its own sheet, not by
     -- whichever room or costume happens to reference it, and real sheet
     -- names never collide across the two uses (no room named
-    -- `"Delores"`, no costume sheet named `"Diner"`). The starting
-    -- room's `Scene`/`SpriteSheet` are seeded `Loaded` from
-    -- `LoadingModel` at `initPlaying` time (its `Texture` is not -- see
-    -- `initPlaying`'s own comment); every other room's are fetched
-    -- lazily, triggered once its room becomes current (see
-    -- `AnimationFrame`'s `requestSceneAssets` call), and Delores's
-    -- costume is fetched once at `tryStartPlaying` time (see
-    -- `costumeUrl`) -- all cached here so nothing already `Loaded` ever
-    -- re-fetches. Split into separate dicts (rather than one
-    -- `Dict SceneId (LoadStatus SceneAssets)`) because each stage only
-    -- learns its own next key/URL once the previous one has decoded --
-    -- `sceneAssetsFor`/`costumeAssetsFor` combine them with
-    -- `Assets.map2` on lookup instead of storing them pre-joined.
+    -- `"Delores"`, no costume sheet named `"Diner"`). Split into separate
+    -- dicts (rather than one `Dict SceneId (LoadStatus SceneAssets)`)
+    -- because `sceneAssetsFor`/`costumeAssetsFor` only ever learn a
+    -- sheet's own name once its `Scene`/`Animation` has decoded --
+    -- combined with `Assets.map2` on lookup instead of stored pre-joined.
     , scenes : Dict SceneId (LoadStatus Scene)
     , costumeAnimations : Dict String (LoadStatus (List Animation))
     , spriteSheets : Dict String (LoadStatus SpriteSheet)
@@ -283,147 +277,13 @@ actorSize model actor =
         |> Maybe.withDefault (Vector2.vec2 0 0)
 
 
-{-| Fetches a sheet's `SpriteSheet` frame data if `model.spriteSheets`
-doesn't already have it `Loading`/`Loaded`/`Failed` -- shared by both the
-scene cascade (`requestSceneAssets`) and the costume cascade
-(`CostumeAnimationsReceived`'s handler), since a `SpriteSheet` is
-identified purely by its own sheet name, not by whichever room/costume
-triggered the fetch.
--}
-requestSpriteSheet : String -> PlayingModel -> ( PlayingModel, Cmd Msg )
-requestSpriteSheet sheet model =
-    let
-        ( newSpriteSheets, cmd ) =
-            Assets.request sheet
-                model.spriteSheets
-                (\_ -> Assets.fetchJson (spriteSheetUrl sheet) SpriteSheet.codec (SpriteSheetReceived sheet))
-    in
-    ( { model | spriteSheets = newSpriteSheets }, cmd )
-
-
-{-| Fetches a sheet's atlas `Texture` (via its already-decoded
-`SpriteSheet`'s own `image` field) if `model.glTextures` doesn't already
-have it -- same sharing reasoning as `requestSpriteSheet`.
--}
-requestTexture : String -> SpriteSheet -> PlayingModel -> ( PlayingModel, Cmd Msg )
-requestTexture sheet spriteSheet model =
-    let
-        ( newTextures, cmd ) =
-            Assets.request sheet
-                model.glTextures
-                (\_ -> Assets.fetchTexture (imageUrlFor spriteSheet) (GLTextureReceived sheet))
-    in
-    ( { model | glTextures = newTextures }, cmd )
-
-
-{-| Fetches every distinct real costume any actor currently references
-(`Actor.costumeName`, off each one's own `zakBehavior`/`currentCostume`)
-that `model.costumeAnimations` doesn't already have `Loading`/`Loaded`/
-`Failed` -- a no-op otherwise (`Assets.request`'s own idempotency, the
-same "safe to call every frame" shape `requestSceneAssets` already
-relies on), so this is called both once at `tryStartPlaying` (when
-`costumeAnimations` starts empty, fetching every actor's own
-`default_costume`) and every frame thereafter (see `AnimationFrame`) --
-the latter is what makes a brand-new name `Actor.set_costume` references
-for the first time actually get fetched, since nothing else re-checks
-this once the game is already `Playing`.
--}
-requestCostumeAssets : PlayingModel -> ( PlayingModel, Cmd Msg )
-requestCostumeAssets model =
-    Dict.values model.actors
-        |> List.filterMap (Actor.costumeName model.zakState)
-        |> List.unique
-        |> (\costumeNames -> requestCostumes costumeNames model)
-
-
-{-| The actual per-name fetch loop `requestCostumeAssets` runs, factored
-out so `tryStartPlaying`/`BootingModel` can request a costume list read
-directly off boot's own still-unapplied `changes` (see `BootingModel`'s
-own doc) -- at that point nothing has been added to `model.actors` yet,
-so `requestCostumeAssets`'s own `Dict.values model.actors` scan would
-find nothing.
--}
-requestCostumes : List String -> PlayingModel -> ( PlayingModel, Cmd Msg )
-requestCostumes costumeNames model =
-    let
-        ( newCostumeAnimations, cmds ) =
-            List.foldl
-                (\name ( statuses, accumCmds ) ->
-                    let
-                        ( newStatuses, cmd ) =
-                            Assets.request name statuses (\_ -> Assets.fetchJson (costumeUrl name) Animation.codec (CostumeAnimationsReceived name))
-                    in
-                    ( newStatuses, cmd :: accumCmds )
-                )
-                ( model.costumeAnimations, [] )
-                costumeNames
-    in
-    ( { model | costumeAnimations = newCostumeAnimations }, Cmd.batch cmds )
-
-
-{-| Fetches a room's `Scene` if `model.scenes` doesn't already have it
-`Loading`/`Loaded`/`Failed` -- a no-op otherwise, so this is safe to call
-every time a room becomes current (see `AnimationFrame`) without ever
-re-fetching an already-visited room. Also re-checks the two later
-stages as a safety net for the starting room specifically (pre-seeded
-`Loaded` by `initPlaying` without ever going through `SceneReceived`'s
-own handler, which is what normally triggers them) -- see
-`SceneReceived`'s own doc.
--}
-requestSceneAssets : SceneId -> PlayingModel -> ( PlayingModel, Cmd Msg )
-requestSceneAssets roomId model =
-    let
-        ( newScenes, sceneCmd ) =
-            Assets.request roomId
-                model.scenes
-                (\id -> Assets.fetchJson (sceneUrl id) Scene.codec (SceneReceived id))
-
-        modelWithScene =
-            { model | scenes = newScenes }
-
-        -- Deliberately re-checked here every time, not just triggered
-        -- once from `SceneReceived`'s own handler: a room's `Scene` can
-        -- already be `Loaded` the very first time this runs (the
-        -- starting room, seeded by `initPlaying`) without its
-        -- `SpriteSheet` fetch ever having actually fired yet -- relying
-        -- on `SceneReceived` alone to cascade into it would silently
-        -- never fetch the starting room's own sprite sheet/texture at
-        -- all, since that message only ever arrives once, during
-        -- `Loading`, before `model.scenes` (this dict) even exists.
-        maybeScene =
-            case Dict.get roomId newScenes of
-                Just (Assets.Loaded scene) ->
-                    Just scene
-
-                _ ->
-                    Nothing
-
-        ( modelWithSpriteSheet, spriteSheetCmd ) =
-            case maybeScene of
-                Just scene ->
-                    requestSpriteSheet scene.sheet modelWithScene
-
-                Nothing ->
-                    ( modelWithScene, Cmd.none )
-
-        -- Same reasoning one stage further out: the starting room's
-        -- `SpriteSheet` is also pre-seeded `Loaded`, so its atlas
-        -- `Texture` fetch has to be triggered from here too, not solely
-        -- from `SpriteSheetReceived`'s handler.
-        ( modelWithTexture, textureCmd ) =
-            case maybeScene of
-                Just scene ->
-                    case Dict.get scene.sheet modelWithSpriteSheet.spriteSheets of
-                        Just (Assets.Loaded spriteSheet) ->
-                            requestTexture scene.sheet spriteSheet modelWithSpriteSheet
-
-                        _ ->
-                            ( modelWithSpriteSheet, Cmd.none )
-
-                Nothing ->
-                    ( modelWithSpriteSheet, Cmd.none )
-    in
-    ( modelWithTexture, Cmd.batch [ sceneCmd, spriteSheetCmd, textureCmd ] )
+-- Every rendering asset (`scenes`/`spriteSheets`/`glTextures`/
+-- `costumeAnimations`) is loaded upfront, in full, before `Playing` is
+-- ever reached (see `Manifest.elm`/`LoadingModel`) -- so unlike the
+-- lazy, discover-as-Zak-runs fetch cascade this used to be, nothing
+-- here ever triggers a fetch mid-game any more.
+-- `sceneAssetsFor`/`costumeAssetsFor` (above) are plain lookups against
+-- already-`Loaded` dicts.
 
 
 {-| Recomputes the camera window (`Viewport.resize`) and HUD bar geometry
@@ -464,137 +324,100 @@ setFx fx model =
 
 type Model
     = Loading LoadingModel
-    | Booting BootingModel
     | Playing PlayingModel
     | BootFailed String
 
 
-{-| Several independent HTTP fetches have to all land before there's
-enough to build a `PlayingModel` at all: the starting room's real
-geometry (`Engine.Scene`, decoded from `sceneUrl startingSceneId`) and its
-real sprite-sheet frame data (`Engine.SpriteSheet`, needed to render that
-geometry at all), and every real `.zak` behavior source (`zakSources`,
-one per `Engine.Boot.sourceUrls`, in that same order) -- `tryStartPlaying`
-only actually starts the game once all of them are `Loaded`. Only
-`dinerScene`/`dinerSpriteSheet` concern `startingSceneId` specifically --
-every _other_ room's `Scene`/`SpriteSheet` is fetched later, lazily, once
-it's actually entered (`PlayingModel.scenes`/`.spriteSheets`,
-`requestSceneAssets`).
+{-| Every real game asset (`Manifest.sources`/`.scenes`/`.spriteSheetData`/
+`.textures`/`.costumes`) is fetched here, all at once, upfront -- unlike
+the old lazy/discover-as-Zak-runs approach, nothing about which files are
+needed is inferred from live Zak/actor state any more: `Manifest.elm`
+(generated by `scripts/manifest.py` walking `Game/`) already lists every
+real file that exists. `loaded` counts `*Received` messages so far, for a
+simple "N / `Manifest.totalFiles`" progress display; `tryStartPlaying`
+only actually starts the game once every one of the five dicts below is
+fully `Loaded`.
 
-No save data is fetched at boot anymore -- `game/init.json` used to be
-(its every entry was already stale: actor ids from the removed `TestRoom`,
-`"$Hero"` predating the real `Delores` rename, `SaveGame.restore`'s own
-"unmatched id survives untouched" semantics meant it never actually
-overrode anything for a _live_ actor either) -- `Actor.objectActors`
-(scene geometry) plus whatever `Engine.Boot.attachBehaviors` creates by
-running Zak (real, scripted actors like Delores/Coroner -- see
+No save data is fetched at boot -- `game/init.json` used to be (its every
+entry was already stale: actor ids from the removed `TestRoom`, `"$Hero"`
+predating the real `Delores` rename, `SaveGame.restore`'s own "unmatched
+id survives untouched" semantics meant it never actually overrode
+anything for a _live_ actor either) -- `Actor.objectActors` (scene
+geometry) plus whatever `Engine.Boot.attachBehaviors` creates by running
+Zak (real, scripted actors like Delores/Coroner -- see
 `Engine.Natives.defineActor`'s own doc) together build every actor
 `PlayingModel` starts with; there's no hand-authored `World.actors` list
 at all anymore. `SaveGame.elm` itself stays, unused for now, real
 scaffolding for a future actual save/load feature rather than removed
 outright.
-
 -}
 type alias LoadingModel =
-    { message : String
-    , dinerScene : LoadStatus Scene
-    , dinerSpriteSheet : LoadStatus SpriteSheet
-    , zakSources : List (LoadStatus String)
+    { loaded : Int
+    , sources : Dict String (LoadStatus String)
+    , scenes : Dict SceneId (LoadStatus Scene)
+    , spriteSheetData : Dict String (LoadStatus SpriteSheet)
+    , textures : Dict String (LoadStatus GLTexture.Texture)
+    , costumes : Dict String (LoadStatus (List Animation))
     , windowWidth : Float
     , randomSeedMillis : Int
     }
 
 
-{-| Sits between `Loading` and `Playing`: the boot script has already run
-(`changes` is its full, still-*unapplied* `WorldChange` list -- see
-`tryStartPlaying`), so every actor it will create and the costume each
-one references (`neededCostumes`, read directly off each `CreateActor`
-change's own table, not off `model.actors` -- nothing in `changes` has
-been applied yet, so no boot-created actor exists in `model.actors` at
-this point at all) are already known. `tryFinishBooting` (checked after
-every artwork-arrival `Msg`, the same "keep checking, only proceed once
-everything's `Loaded`" shape `tryStartPlaying` itself uses) waits for
-every one of those costumes *and* the starting room's own atlas texture
-(`model.glTextures`, requested here too -- unlike every other room's,
-which stays lazy-on-visit, see `initPlaying`'s own comment) before
-finally applying `changes` and becoming `Playing`. This is what makes
-`Actor.placeIntoRoom`'s anchor math (`Main.elm`'s `actorSize`) correct
-the first time: nothing is ever placed against a costume size of
-`vec2 0 0` and corrected later, `ActorPlaceAt` (and the `ChangeRoom`
-door-arrival codepath, which is how Delores herself gets placed) simply
-doesn't run until the size it needs is already real.
--}
-type alias BootingModel =
-    { model : PlayingModel
-    , changes : List WorldChange
-    , neededCostumes : List String
-    }
-
-
 {-| The room the game boots directly into -- matches `World.startupScript`'s
-own `ChangeRoom Actor.heroId "MainStreetDoor"`.
+own `ChangeRoom Actor.heroId "MainStreetDoor"`. Also the key `Manifest.scenes`
+must carry (`tryStartPlaying`/`startPlaying` fail loudly, via `BootFailed`,
+if it doesn't).
 -}
 startingSceneId : SceneId
 startingSceneId =
     "Diner"
 
 
-{-| A room's real geometry -- fetched over HTTP, unlike `Engine.Boot`'s
-own compiled-in Zak _behavior_ sources (a separate, later "Web loading
-strategy" piece per `design/Engine Implementation.md`): this is real,
-sizeable data naturally suited to the async-fetch channel that already
-exists here. Every room's `Scene` lives at this same `Game/<id>.json`
-path, matching `Diner.json`/`MainStreet.json`/`AStreet.json` today.
--}
-sceneUrl : SceneId -> String
-sceneUrl sceneId =
-    "./Game/" ++ sceneId ++ ".json"
-
-
-{-| A sprite sheet's frame data -- fetched the same way `Tools/
-SceneStudio.elm` already does (`"./Game/SpriteSheets/" ++ scene.sheet ++
-".json"`), needed to render a `Scene`'s geometry at all (frame name ->
-pixel rect). Takes the sheet _name_ (`Scene.sheet`), not a room id --
-they happen to match for every real room so far, but aren't the same
-concept. Nested under `Game/`, same as every other real game asset
-(`sceneUrl`/`costumeUrl`) -- grouping every game-specific resource under
-one folder so a future multi-game setup can swap the whole thing out by
-pointing at a different `Game/`-shaped directory instead.
--}
-spriteSheetUrl : String -> String
-spriteSheetUrl sheetName =
-    "./Game/SpriteSheets/" ++ sheetName ++ ".json"
-
-
-{-| A costume's full animation rig -- matches Delores's own real
-`default_costume = "DeloresAnimation"` (`Game/Boot.zak`), which names
-`Game/Animation/DeloresAnimation.json` directly, the same convention
-`sceneUrl`/`spriteSheetUrl` already use for a room's own JSON.
--}
-costumeUrl : String -> String
-costumeUrl name =
-    "./Game/Animation/" ++ name ++ ".json"
-
-
 init : () -> ( Model, Cmd Msg )
 init () =
+    let
+        assetUrl path =
+            Manifest.baseFolder ++ "/" ++ path
+
+        ( sources, sourcesCmd ) =
+            Assets.startAll Manifest.sources
+                (\key path -> Assets.fetchText (assetUrl path) (SourceReceived key))
+
+        ( scenes, scenesCmd ) =
+            Assets.startAll Manifest.scenes
+                (\key path -> Assets.fetchJson (assetUrl path) Scene.codec (SceneReceived key))
+
+        ( spriteSheetData, spriteSheetDataCmd ) =
+            Assets.startAll Manifest.spriteSheetData
+                (\key path -> Assets.fetchJson (assetUrl path) SpriteSheet.codec (SpriteSheetDataReceived key))
+
+        ( textures, texturesCmd ) =
+            Assets.startAll Manifest.textures
+                (\key path -> Assets.fetchTexture (assetUrl path) (TextureReceived key))
+
+        ( costumes, costumesCmd ) =
+            Assets.startAll Manifest.costumes
+                (\key path -> Assets.fetchJson (assetUrl path) Animation.codec (CostumeReceived key))
+    in
     ( Loading
-        { message = "Loading game..."
-        , dinerScene = Assets.Loading
-        , dinerSpriteSheet = Assets.Loading
-        , zakSources = List.map (always Assets.Loading) Boot.sourceFiles
+        { loaded = 0
+        , sources = sources
+        , scenes = scenes
+        , spriteSheetData = spriteSheetData
+        , textures = textures
+        , costumes = costumes
         , windowWidth = defaultWindowWidth
         , randomSeedMillis = 0
         }
     , Cmd.batch
-        (getWindowWidth
-            :: Task.perform GotRandomSeed Time.now
-            :: Assets.fetchJson (sceneUrl startingSceneId) Scene.codec (SceneReceived startingSceneId)
-            :: Assets.fetchJson (spriteSheetUrl startingSceneId) SpriteSheet.codec (SpriteSheetReceived startingSceneId)
-            :: List.indexedMap
-                (\index name -> Assets.fetchText (Boot.sourceUrl name) (ZakSourceReceived index))
-                Boot.sourceFiles
-        )
+        [ getWindowWidth
+        , Task.perform GotRandomSeed Time.now
+        , sourcesCmd
+        , scenesCmd
+        , spriteSheetDataCmd
+        , texturesCmd
+        , costumesCmd
+        ]
     )
 
 
@@ -609,14 +432,14 @@ getWindowWidth =
     Task.perform (\{ viewport } -> GotWindowWidth viewport.width) Browser.Dom.getViewport
 
 
-initPlaying : Float -> Scene -> SpriteSheet -> Dict String String -> PlayingModel
-initPlaying windowWidth dinerScene dinerSpriteSheet sourceTexts =
+initPlaying : Float -> Scene -> Dict SceneId Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String (List Animation) -> Dict String String -> PlayingModel
+initPlaying windowWidth dinerScene scenes spriteSheetData textures costumeAnimations sourceTexts =
     let
         ( zakEnv, zakState ) =
             Interpreter.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sourceTexts)))
 
         -- A placeholder viewport only -- the initial `ChangeRoom`
-        -- `tryStartPlaying` builds once boot picks a `currentActorId` (the
+        -- `startPlaying` builds once boot picks a `currentActorId` (the
         -- very first `pendingChanges` entry, processed on the first
         -- `AnimationFrame`) immediately re-inits this for real via
         -- `applyChangesHelp`'s `ChangeRoom` branch. Still worth getting
@@ -648,20 +471,17 @@ initPlaying windowWidth dinerScene dinerSpriteSheet sourceTexts =
     , fx = Fx.none
     , zakEnv = zakEnv
     , zakState = zakState
-    , scenes = Dict.singleton dinerScene.name (Assets.Loaded dinerScene)
-    , spriteSheets = Dict.singleton dinerScene.sheet (Assets.Loaded dinerSpriteSheet)
-    , costumeAnimations = Dict.empty
 
-    -- Deliberately NOT seeded `Loaded` here, unlike `scenes`/`spriteSheets`
-    -- above: the starting room's atlas `Texture` loads lazily through the
-    -- exact same `requestSceneAssets` mechanism every other room's does
-    -- (it notices `dinerScene.sheet`'s `SpriteSheet` is already `Loaded`
-    -- from the very first `AnimationFrame` and fetches the texture right
-    -- then) -- no special-casing needed for "the first room's texture,"
-    -- at the cost of one brief loading flash on boot, same as any other
-    -- room's first visit. Delores's own costume is fetched separately,
-    -- once, right after this model is built -- see `tryStartPlaying`.
-    , glTextures = Dict.empty
+    -- Every room/costume, not just the starting one, is already `Loaded`
+    -- here -- `loading`'s own five dicts are the entirety of `Manifest`,
+    -- so there's nothing left to fetch lazily once `Playing` starts. Kept
+    -- as `LoadStatus`-wrapped dicts (rather than bare `Scene`/etc dicts)
+    -- purely so `sceneAssetsFor`/`costumeAssetsFor`'s existing `Dict.get`
+    -- + `Assets.map2` lookups don't need their own shape.
+    , scenes = Dict.map (\_ scene -> Assets.Loaded scene) scenes
+    , spriteSheets = Dict.map (\_ spriteSheet -> Assets.Loaded spriteSheet) spriteSheetData
+    , costumeAnimations = Dict.map (\_ animations -> Assets.Loaded animations) costumeAnimations
+    , glTextures = Dict.map (\_ texture -> Assets.Loaded texture) textures
     }
 
 
@@ -669,11 +489,11 @@ type Msg
     = AnimationFrame Posix
     | MouseClicked Event
     | MouseMoved Event
+    | SourceReceived String (Result Http.Error String)
     | SceneReceived SceneId (Result Http.Error Scene)
-    | CostumeAnimationsReceived String (Result Http.Error (List Animation))
-    | SpriteSheetReceived String (Result Http.Error SpriteSheet)
-    | GLTextureReceived String (Result GLTexture.Error GLTexture.Texture)
-    | ZakSourceReceived Int (Result Http.Error String)
+    | SpriteSheetDataReceived String (Result Http.Error SpriteSheet)
+    | TextureReceived String (Result GLTexture.Error GLTexture.Texture)
+    | CostumeReceived String (Result Http.Error (List Animation))
     | GotWindowWidth Float
     | GotRandomSeed Posix
     | WindowResized Int Int
@@ -682,11 +502,8 @@ type Msg
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case model of
-        Loading _ ->
-            loadingUpdate msg model
-
-        Booting booting ->
-            bootingUpdate msg booting
+        Loading loading ->
+            loadingUpdate msg loading
 
         Playing model_ ->
             let
@@ -699,104 +516,128 @@ update msg model =
             ( model, Cmd.none )
 
 
-loadingUpdate : Msg -> Model -> ( Model, Cmd Msg )
-loadingUpdate msg model =
-    case ( msg, model ) of
-        ( SceneReceived roomId (Ok scene), Loading loading ) ->
-            tryStartPlaying { loading | dinerScene = Assets.Loaded scene }
+loadingUpdate : Msg -> LoadingModel -> ( Model, Cmd Msg )
+loadingUpdate msg loading =
+    case msg of
+        SourceReceived key (Ok text) ->
+            tryStartPlaying { loading | loaded = loading.loaded + 1, sources = Dict.insert key (Assets.Loaded text) loading.sources }
 
-        ( SceneReceived roomId (Err e), Loading _ ) ->
-            ( BootFailed ("Oops! Error while loading " ++ sceneUrl roomId), Cmd.none )
+        SourceReceived key (Err _) ->
+            ( BootFailed ("Oops! Error while loading " ++ key), Cmd.none )
 
-        ( SpriteSheetReceived roomId (Ok spriteSheet), Loading loading ) ->
-            tryStartPlaying { loading | dinerSpriteSheet = Assets.Loaded spriteSheet }
+        SceneReceived key (Ok scene) ->
+            tryStartPlaying { loading | loaded = loading.loaded + 1, scenes = Dict.insert key (Assets.Loaded scene) loading.scenes }
 
-        ( SpriteSheetReceived roomId (Err e), Loading _ ) ->
-            ( BootFailed ("Oops! Error while loading " ++ spriteSheetUrl roomId), Cmd.none )
+        SceneReceived key (Err _) ->
+            ( BootFailed ("Oops! Error while loading scene " ++ key), Cmd.none )
 
-        ( ZakSourceReceived index (Ok source), Loading loading ) ->
-            tryStartPlaying { loading | zakSources = List.setAt index (Assets.Loaded source) loading.zakSources }
+        SpriteSheetDataReceived key (Ok spriteSheet) ->
+            tryStartPlaying { loading | loaded = loading.loaded + 1, spriteSheetData = Dict.insert key (Assets.Loaded spriteSheet) loading.spriteSheetData }
 
-        ( ZakSourceReceived index (Err e), Loading _ ) ->
-            let
-                url =
-                    List.getAt index Boot.sourceFiles |> Maybe.map Boot.sourceUrl |> Maybe.withDefault "a .zak source"
-            in
-            ( BootFailed ("Oops! Error while loading " ++ url), Cmd.none )
+        SpriteSheetDataReceived key (Err _) ->
+            ( BootFailed ("Oops! Error while loading sprite sheet " ++ key), Cmd.none )
 
-        ( GotWindowWidth width, Loading loading ) ->
+        TextureReceived key (Ok texture) ->
+            tryStartPlaying { loading | loaded = loading.loaded + 1, textures = Dict.insert key (Assets.Loaded texture) loading.textures }
+
+        TextureReceived key (Err _) ->
+            ( BootFailed ("Oops! Error while loading atlas texture for " ++ key), Cmd.none )
+
+        CostumeReceived key (Ok animations) ->
+            tryStartPlaying { loading | loaded = loading.loaded + 1, costumes = Dict.insert key (Assets.Loaded animations) loading.costumes }
+
+        CostumeReceived key (Err _) ->
+            ( BootFailed ("Oops! Error while loading costume " ++ key), Cmd.none )
+
+        GotWindowWidth width ->
             ( Loading { loading | windowWidth = width }, Cmd.none )
 
-        ( GotRandomSeed time, Loading loading ) ->
+        GotRandomSeed time ->
             ( Loading { loading | randomSeedMillis = Time.posixToMillis time }, Cmd.none )
 
-        ( WindowResized width _, Loading loading ) ->
+        WindowResized width _ ->
             ( Loading { loading | windowWidth = toFloat width }, Cmd.none )
 
         _ ->
-            ( model, Cmd.none )
+            ( Loading loading, Cmd.none )
 
 
-{-| `Booting`'s own `update` -- thin on purpose. Every artwork-arrival
-`Msg` (`CostumeAnimationsReceived`/`SpriteSheetReceived`/`GLTextureReceived`)
-is handled by `playingUpdate` completely unchanged (same dict-insert
-logic `Playing` itself uses, since `BootingModel.model` *is* a
-`PlayingModel`), then `tryFinishBooting` checks whether that was the
-last piece. Safe to run after *any* `Msg`, not just those three --
-`Booting`'s own `view` renders no canvas/mouse handlers at all (see
-`view`), so nothing else (`AnimationFrame`, `MouseClicked`, ...) can
-actually reach here in practice (confirmed via `subscriptions`, which
-only turns on `onAnimationFrame` once `Playing`).
+{-| The first `Failed` message across every one of `loading`'s five
+dicts, if any -- checked before the "is everything `Loaded` yet" gate
+below, since a real failure should stop the game, not hang it waiting
+for a fetch that already failed.
 -}
-bootingUpdate : Msg -> BootingModel -> ( Model, Cmd Msg )
-bootingUpdate msg booting =
+firstFailure : LoadingModel -> Maybe String
+firstFailure loading =
     let
-        ( newModel, cmd ) =
-            playingUpdate msg booting.model
+        failureIn dict =
+            Dict.values dict
+                |> List.filterMap
+                    (\status ->
+                        case status of
+                            Assets.Failed message ->
+                                Just message
 
-        ( finalModel, finishCmd ) =
-            tryFinishBooting { booting | model = newModel }
+                            _ ->
+                                Nothing
+                    )
+                |> List.head
     in
-    ( finalModel, Cmd.batch [ cmd, finishCmd ] )
+    [ failureIn loading.sources
+    , failureIn loading.scenes
+    , failureIn loading.spriteSheetData
+    , failureIn loading.textures
+    , failureIn loading.costumes
+    ]
+        |> List.filterMap identity
+        |> List.head
 
 
-{-| Only actually runs boot once every independent fetch has landed
-(`loading.dinerScene`, `loading.dinerSpriteSheet`, and every entry of
-`loading.zakSources`) -- otherwise just keeps waiting, whichever ones
-arrived first. Any `Failed` here is a genuine stop, not a silent hang --
-these are the one-time core assets everything else depends on, so there's
-nothing useful left to wait for.
-
-Deliberately does *not* apply boot's own `changes` yet, nor transition to
-`Playing` -- see `BootingModel`'s own doc for why (in short: every
-`WorldChange` boot produced, including every `ActorPlaceAt`, needs the
-costume/texture data it depends on to already be real, not fetched
-after the fact).
+{-| Checked after every `*Received` message -- only actually starts the
+game once every one of `Manifest`'s files has landed `Loaded` in all
+five `loading` dicts; otherwise just keeps waiting, whichever ones
+arrived first. Unlike the old staged `Loading -> Booting -> Playing`
+flow, there's no second wait once this succeeds: every costume/texture
+`ActorPlaceAt` could ever need is already real by the time boot's Zak
+`main()` runs, so `startPlaying` applies its `changes` immediately.
 -}
 tryStartPlaying : LoadingModel -> ( Model, Cmd Msg )
 tryStartPlaying loading =
-    case
-        ( Assets.map2 Tuple.pair loading.dinerScene loading.dinerSpriteSheet
-        , Assets.allLoaded loading.zakSources
-        )
-    of
-        ( Assets.Loaded ( dinerScene, dinerSpriteSheet ), Just zakSources ) ->
-            let
-                -- `zakSources` is positional (same order as `Boot.sourceFiles`,
-                -- `ZakSourceReceived`'s own index) -- zipped by short name here
-                -- since that's what `import(...)` calls resolve against, not
-                -- by position. Computed before `initPlaying` (not just for
-                -- `attachBehaviors`, below): `initPlaying` seeds `import`
-                -- itself into the world it builds, and only ever runs once
-                -- every `.zak` source has already loaded (this very `case`
-                -- guard), so there's no timing gap to work around -- `import`
-                -- is just one more native in the same `natives` dict
-                -- `Natives.natives`/`Actor.natives` already go through.
-                sourceTexts =
-                    List.map2 Tuple.pair Boot.sourceFiles zakSources |> Dict.fromList
+    case firstFailure loading of
+        Just message ->
+            ( BootFailed message, Cmd.none )
 
+        Nothing ->
+            case ( Assets.allLoadedDict loading.sources, Assets.allLoadedDict loading.scenes, Assets.allLoadedDict loading.spriteSheetData ) of
+                ( Just sourceTexts, Just scenes, Just spriteSheetData ) ->
+                    case ( Assets.allLoadedDict loading.textures, Assets.allLoadedDict loading.costumes ) of
+                        ( Just textures, Just costumes ) ->
+                            startPlaying loading sourceTexts scenes spriteSheetData textures costumes
+
+                        _ ->
+                            ( Loading loading, Cmd.none )
+
+                _ ->
+                    ( Loading loading, Cmd.none )
+
+
+{-| Runs Zak's boot chain and applies its resulting `changes` -- the
+whole reason this can happen in one step, unlike the old
+`tryStartPlaying`/`finishBooting` split, is that every costume/texture
+`ActorPlaceAt`'s anchor math could need is already `Loaded` in `scenes`/
+`spriteSheetData`/`textures`/`costumes` by the time this runs: nothing
+is ever placed against a costume size of `vec2 0 0` and corrected later.
+-}
+startPlaying : LoadingModel -> Dict String String -> Dict SceneId Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String (List Animation) -> ( Model, Cmd Msg )
+startPlaying loading sourceTexts scenes spriteSheetData textures costumes =
+    case Dict.get startingSceneId scenes of
+        Nothing ->
+            ( BootFailed ("Oops! Starting scene " ++ startingSceneId ++ " not found in Manifest.scenes"), Cmd.none )
+
+        Just dinerScene ->
+            let
                 modelWithActors =
-                    initPlaying loading.windowWidth dinerScene dinerSpriteSheet sourceTexts
+                    initPlaying loading.windowWidth dinerScene scenes spriteSheetData textures costumes sourceTexts
                         |> (\model ->
                                 { model
                                     | actors = Actor.objectActors dinerScene.name dinerScene
@@ -804,11 +645,6 @@ tryStartPlaying loading =
                                 }
                            )
 
-                -- `changes` stays completely unapplied here -- `bootedModel`
-                -- only picks up what `attachBehaviors` itself resolved
-                -- (`actors`/`rooms`/`state`, i.e. Zak behavior scripts
-                -- attached to *already-existing* actors/rooms, not anything
-                -- `changes` will still create). See `BootingModel`'s own doc.
                 ( bootedModel, changes ) =
                     case Boot.attachBehaviors sourceTexts modelWithActors.zakEnv modelWithActors.zakState modelWithActors.actors modelWithActors.rooms of
                         Ok result ->
@@ -845,130 +681,36 @@ tryStartPlaying loading =
                             in
                             ( modelWithActors, [] )
 
-                -- Every costume any `CreateActor` in `changes` will need --
-                -- read straight off that change's own table (`value`, the
-                -- exact table `define_actor(name, {..., default_costume =
-                -- "...", ...})` passed), via the same `Actor.costumeName`
-                -- runtime already uses -- no need to apply anything first.
-                -- `bootedModel.zakState` already has every table `changes`
-                -- references sitting in its heap (boot already finished
-                -- running to produce `changes` in the first place), so
-                -- resolving `default_costume` off it here is safe.
-                neededCostumes =
-                    changes
-                        |> List.filterMap
-                            (\change ->
-                                case change of
-                                    CreateActor id value ->
-                                        Actor.costumeName bootedModel.zakState (Actor.make id id |> Actor.setZakBehavior value)
+                -- `dt = 0` is fine here -- nothing boot-time produces depends on
+                -- elapsed time (no `Wait`, no animation timing), and
+                -- `bootedModel.runLock` is fresh (`0`), so `applyChangesHelp`'s
+                -- own top guard never blocks this call.
+                afterBoot =
+                    applyChangesHelp 0 changes bootedModel
 
-                                    _ ->
-                                        Nothing
-                            )
-                        |> List.unique
+                -- The initial `pendingChanges` -- built *here*, after boot's own
+                -- changes have actually been applied, not seeded as a static
+                -- constant back in `initPlaying` (the old `World.startupScript`
+                -- did that, hardcoding *which actor* via `Actor.heroId`;
+                -- `applyChangesHelp`'s own base case unconditionally clears
+                -- `pendingChanges` once its own `changes` argument drains, which
+                -- is exactly why this can't be seeded any earlier and survive the
+                -- `applyChangesHelp` call above). `afterBoot.currentActorId` is
+                -- whatever `Actor.select` (called from `Boot.zak`'s own `main()`)
+                -- just landed via the `SelectActor` branch.
+                newModel =
+                    case afterBoot.currentActorId of
+                        Just actorId ->
+                            { afterBoot | pendingChanges = [ ChangeRoom actorId World.startupDoor ] }
 
-                ( modelWithCostumesRequested, costumeCmd ) =
-                    requestCostumes neededCostumes bootedModel
-
-                -- The starting room's own atlas texture -- unlike every
-                -- other room's (lazy, on-visit, see `initPlaying`'s own
-                -- comment), this one needs to be ready *before* `Playing`
-                -- too: it's real "known artwork" the same way a costume is.
-                ( modelWithTextureRequested, textureCmd ) =
-                    requestTexture dinerScene.sheet dinerSpriteSheet modelWithCostumesRequested
+                        Nothing ->
+                            let
+                                _ =
+                                    Debug.log "Zak boot warning" "main() never called Actor.select -- no actor is placed in the starting room"
+                            in
+                            afterBoot
             in
-            ( Booting { model = modelWithTextureRequested, changes = changes, neededCostumes = neededCostumes }
-            , Cmd.batch [ costumeCmd, textureCmd ]
-            )
-
-        _ ->
-            ( Loading loading, Cmd.none )
-
-
-{-| Checked after every artwork-arrival `Msg` while `Booting` (see
-`bootingUpdate`) -- the same "keep checking, only proceed once
-everything's `Loaded`" shape `tryStartPlaying` itself uses for the core
-boot assets. `Failed` anywhere is a genuine stop (`BootFailed`), not a
-silent hang -- same reasoning as `tryStartPlaying`'s own core-asset gate.
--}
-tryFinishBooting : BootingModel -> ( Model, Cmd Msg )
-tryFinishBooting booting =
-    let
-        model =
-            booting.model
-
-        roomStatus =
-            sceneAssetsFor startingSceneId model
-
-        costumeStatuses =
-            List.map (\name -> costumeAssetsFor name model) booting.neededCostumes
-
-        failureMessage status =
-            case status of
-                Assets.Failed message ->
-                    Just message
-
-                _ ->
-                    Nothing
-    in
-    case failureMessage roomStatus of
-        Just message ->
-            ( BootFailed message, Cmd.none )
-
-        Nothing ->
-            case List.filterMap failureMessage costumeStatuses |> List.head of
-                Just message ->
-                    ( BootFailed message, Cmd.none )
-
-                Nothing ->
-                    case ( roomStatus, Assets.allLoaded costumeStatuses ) of
-                        ( Assets.Loaded _, Just _ ) ->
-                            finishBooting booting
-
-                        _ ->
-                            ( Booting booting, Cmd.none )
-
-
-{-| Everything `tryStartPlaying` used to do once costumes were merely
-*requested* -- now run only once they (and the starting room's texture)
-are actually `Loaded`, via `tryFinishBooting`. Applying `changes` here,
-for the first and only time, is what makes every `ActorPlaceAt`'s
-`actorSize` (and the later `ChangeRoom` door-arrival placement, e.g.
-Delores's own) resolve against real data instead of `vec2 0 0`.
--}
-finishBooting : BootingModel -> ( Model, Cmd Msg )
-finishBooting booting =
-    let
-        -- `dt = 0` is fine here -- nothing boot-time produces depends on
-        -- elapsed time (no `Wait`, no animation timing), and
-        -- `booting.model.runLock` is fresh (`0`), so `applyChangesHelp`'s
-        -- own top guard never blocks this call.
-        afterBoot =
-            applyChangesHelp 0 booting.changes booting.model
-
-        -- The initial `pendingChanges` -- built *here*, after boot's own
-        -- changes have actually been applied, not seeded as a static
-        -- constant back in `initPlaying` (the old `World.startupScript`
-        -- did that, hardcoding *which actor* via `Actor.heroId`;
-        -- `applyChangesHelp`'s own base case unconditionally clears
-        -- `pendingChanges` once its own `changes` argument drains, which
-        -- is exactly why this can't be seeded any earlier and survive the
-        -- `applyChangesHelp` call above). `afterBoot.currentActorId` is
-        -- whatever `Actor.select` (called from `Boot.zak`'s own `main()`)
-        -- just landed via the `SelectActor` branch.
-        newModel =
-            case afterBoot.currentActorId of
-                Just actorId ->
-                    { afterBoot | pendingChanges = [ ChangeRoom actorId World.startupDoor ] }
-
-                Nothing ->
-                    let
-                        _ =
-                            Debug.log "Zak boot warning" "main() never called Actor.select -- no actor is placed in the starting room"
-                    in
-                    afterBoot
-    in
-    ( Playing newModel, Cmd.none )
+            ( Playing newModel, Cmd.none )
 
 
 {-| `Zak.Interpreter.initialWorld` (called once, inside `initPlaying`) is
@@ -1072,30 +814,8 @@ playingUpdate msg model =
                         |> applyChanges dt
                         |> Viewport.update dt (actorSize model)
                         |> tickZak dt
-
-                -- Whichever room is current after this tick's `ChangeRoom`
-                -- (if any) gets its `Scene`/`SpriteSheet` requested if it
-                -- doesn't have them yet -- a no-op (`Cmd.none`, unchanged
-                -- dict) for a room already `Loading`/`Loaded`, so calling
-                -- this every frame is cheap and never re-fetches. This is
-                -- what makes entering a not-yet-visited room lazily fetch
-                -- its rendering assets, instead of every room needing to
-                -- be fetched upfront like `initPlaying` still does for
-                -- the starting room.
-                ( modelWithSceneAssetsRequested, sceneAssetsCmd ) =
-                    requestSceneAssets (Zipper.current newModel.rooms).name newModel
-
-                -- Cheap/no-op unless some actor's resolved costume name
-                -- (its own `default_costume`, or a fresh `Actor.set_costume`
-                -- override this very tick) isn't already being fetched --
-                -- see `requestCostumeAssets`'s own doc for why this has to
-                -- be checked every frame, not just once at boot.
-                ( modelWithAssetsRequested, costumeAssetsCmd ) =
-                    requestCostumeAssets modelWithSceneAssetsRequested
             in
-            ( { modelWithAssetsRequested | lastFrameTime = time }
-            , Cmd.batch [ sceneAssetsCmd, costumeAssetsCmd ]
-            )
+            ( { newModel | lastFrameTime = time }, Cmd.none )
 
         MouseMoved event ->
             let
@@ -1250,63 +970,6 @@ playingUpdate msg model =
 
             else
                 ( model, Cmd.none )
-
-        SceneReceived roomId (Ok scene) ->
-            -- Records the result, then immediately triggers the next
-            -- stage itself (`requestSpriteSheet`) -- `requestSceneAssets`
-            -- (called every `AnimationFrame`) *also* re-checks this as a
-            -- safety net for the one case that never goes through this
-            -- handler at all (the starting room, pre-seeded `Loaded` by
-            -- `initPlaying`) -- `Assets.request` is idempotent, so
-            -- triggering from both places is safe, never a double-fetch.
-            requestSpriteSheet scene.sheet { model | scenes = Dict.insert roomId (Assets.Loaded scene) model.scenes }
-
-        SceneReceived roomId (Err _) ->
-            ( { model | scenes = Dict.insert roomId (Assets.Failed ("Oops! Error while loading " ++ sceneUrl roomId)) model.scenes }
-            , Cmd.none
-            )
-
-        CostumeAnimationsReceived name (Ok animations) ->
-            -- Same shape as `SceneReceived`'s `Ok` case -- record, then
-            -- trigger the next stage. Unlike scenes, there's no per-frame
-            -- re-check for costumes (no "which costume is current"
-            -- concept exists yet), so this handler triggering the next
-            -- stage itself is the *only* thing that advances a costume
-            -- past its first stage -- not just a safety net.
-            let
-                modelWithAnimations =
-                    { model | costumeAnimations = Dict.insert name (Assets.Loaded animations) model.costumeAnimations }
-            in
-            case List.head animations |> Maybe.map .sheet of
-                Just sheet ->
-                    requestSpriteSheet sheet modelWithAnimations
-
-                Nothing ->
-                    ( modelWithAnimations, Cmd.none )
-
-        CostumeAnimationsReceived name (Err _) ->
-            ( { model | costumeAnimations = Dict.insert name (Assets.Failed ("Oops! Error while loading costume " ++ name)) model.costumeAnimations }
-            , Cmd.none
-            )
-
-        SpriteSheetReceived sheet (Ok spriteSheet) ->
-            -- Same reasoning as `SceneReceived`'s `Ok` case above.
-            requestTexture sheet spriteSheet { model | spriteSheets = Dict.insert sheet (Assets.Loaded spriteSheet) model.spriteSheets }
-
-        SpriteSheetReceived sheet (Err _) ->
-            ( { model | spriteSheets = Dict.insert sheet (Assets.Failed ("Oops! Error while loading sprite sheet " ++ sheet)) model.spriteSheets }
-            , Cmd.none
-            )
-
-        GLTextureReceived sheet (Ok texture) ->
-            ( { model | glTextures = Dict.insert sheet (Assets.Loaded texture) model.glTextures }
-            , Cmd.none
-            )
-
-        GLTextureReceived sheet (Err _) ->
-            ( { model | glTextures = Dict.insert sheet (Assets.Failed ("Oops! Error while loading atlas texture for " ++ sheet)) model.glTextures }
-            , Cmd.none
-            )
 
         WindowResized width _ ->
             ( resizeViewportAndHud (toFloat width) model, Cmd.none )
@@ -1651,12 +1314,10 @@ applyChangesHelp dt changes model =
                         in
                         -- Fire-and-continue, same as ActorPlayAnimation --
                         -- Actor.set_costume has no blocking argument at the
-                        -- Zak level either. Fetching `name`'s own costume
-                        -- assets, if this is the first time anything's
-                        -- referenced it, is `requestCostumeAssets`'s job
-                        -- (called every frame, see AnimationFrame), not
-                        -- this case's -- `applyChangesHelp` itself has no
-                        -- `Cmd` to return.
+                        -- Zak level either. No fetch to trigger here any
+                        -- more, either -- every costume `name` could ever
+                        -- name is already `Loaded` in `model.costumeAnimations`
+                        -- (see `LoadingModel`), so this is a pure state change.
                         applyChangesHelp dt rest { model | actors = newActors }
 
                     ActorSetUsePosition actorId pos dir ->
@@ -1739,12 +1400,8 @@ view model =
 
         Loading loading ->
             H.main_ []
-                [ H.div [ A.class "loading" ] [ H.text loading.message ]
-                ]
-
-        Booting _ ->
-            H.main_ []
-                [ H.div [ A.class "loading" ] [ H.text "Loading artwork..." ]
+                [ H.div [ A.class "loading" ]
+                    [ H.text ("Loading " ++ String.fromInt loading.loaded ++ " / " ++ String.fromInt Manifest.totalFiles) ]
                 ]
 
         BootFailed message ->
@@ -1863,11 +1520,10 @@ sceneView model =
         -- loaded renders via one fully z-sorted WebGL canvas (`Engine
         -- .Scene.entitiesWithZOrder`, combined with Delores's own entity
         -- and `Fx`'s own entities). Every other room (no matching
-        -- `Scene` at all, or still loading/failed -- see
-        -- `requestSceneAssets`) draws nothing here -- no room in
-        -- `World.rooms` is ever scene-less today (`TestRoom`/`TestRoom2`,
-        -- the last ones that were, have been removed), so this is a
-        -- brief loading-window gap, not a real fallback path.
+        -- `Scene` at all) draws nothing here -- can't happen once
+        -- `Playing` (every room in `Manifest.scenes` is `Loaded` before
+        -- boot even runs), kept as a total case only because `LoadStatus`
+        -- itself still has to be pattern-matched.
         maybeSceneAssets =
             loadedSceneAssets room.name model
 
@@ -2236,9 +1892,6 @@ subscriptions model =
             Sub.batch [ E.onAnimationFrame AnimationFrame, E.onResize WindowResized ]
 
         Loading _ ->
-            E.onResize WindowResized
-
-        Booting _ ->
             E.onResize WindowResized
 
         BootFailed _ ->

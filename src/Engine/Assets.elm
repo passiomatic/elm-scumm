@@ -1,4 +1,4 @@
-module Engine.Assets exposing (LoadStatus(..), allLoaded, fetchJson, fetchText, fetchTexture, map2, request)
+module Engine.Assets exposing (LoadStatus(..), allLoaded, allLoadedDict, fetchJson, fetchText, fetchTexture, map2, startAll)
 
 {-| A shared way to fetch a remote asset (JSON, plain text, or a WebGL
 texture) and track its loading state — replacing the ad hoc pattern
@@ -77,27 +77,20 @@ fetchTexture url toMsg =
         |> Task.attempt toMsg
 
 
-{-| Kicks off a fetch only if `key` doesn't already have a settled or
-in-flight status (`Loading`/`Loaded`/`Failed`) in `statuses`, and marks it
-`Loading` when it does — the piece that turns "fetch once at boot" into
-"fetch lazily, cached." `Failed` deliberately does NOT retry
-automatically: a caller like `Main.elm`'s `requestSceneAssets`, called
-every `AnimationFrame`, would otherwise hammer a genuinely-failing URL
-60 times a second forever. `fetch` is whatever `Assets.fetchJson`/
-`fetchText` call actually performs the request for this key (callers
-supply it, since the URL/decoder/`Msg` differ per asset).
+{-| Kicks off every entry of `entries` (a manifest-shaped `( key, path )`
+list — see `Manifest.elm`) at once, marking each `Loading` — the shape
+every "load everything upfront" batch needs (`Main.elm`'s `init`, one
+call per asset category). Unlike a lazy/on-demand fetch, there's no
+idempotency check here: every entry is genuinely new at `init` time,
+fetched exactly once. `fetch` is whatever `Assets.fetchJson`/`fetchText`/
+`fetchTexture` call actually performs the request for one entry (callers
+supply it, since the URL/decoder/`Msg` differ per asset category).
 -}
-request : String -> Dict String (LoadStatus a) -> (String -> Cmd msg) -> ( Dict String (LoadStatus a), Cmd msg )
-request key statuses fetch =
-    case Dict.get key statuses of
-        Just NotAsked ->
-            ( Dict.insert key Loading statuses, fetch key )
-
-        Just _ ->
-            ( statuses, Cmd.none )
-
-        Nothing ->
-            ( Dict.insert key Loading statuses, fetch key )
+startAll : List ( String, String ) -> (String -> String -> Cmd msg) -> ( Dict String (LoadStatus a), Cmd msg )
+startAll entries fetch =
+    ( entries |> List.map (\( key, _ ) -> ( key, Loading )) |> Dict.fromList
+    , entries |> List.map (\( key, path ) -> fetch key path) |> Cmd.batch
+    )
 
 
 {-| Combines two independent `LoadStatus`es into one, the shape every
@@ -137,3 +130,24 @@ allLoaded statuses =
 
         _ ->
             Nothing
+
+
+{-| Same as `allLoaded`, keyed — `Just` every loaded value, keys intact,
+only if every value in `statuses` is `Loaded`. What `Main.elm`'s
+`tryStartPlaying` needs: the underlying `Dict String a` once a whole
+manifest category (`startAll`'s own dict) has fully landed, not just a
+"yes/no, is it all loaded" signal.
+-}
+allLoadedDict : Dict comparable (LoadStatus a) -> Maybe (Dict comparable a)
+allLoadedDict statuses =
+    Dict.foldl
+        (\key status acc ->
+            case ( status, acc ) of
+                ( Loaded value, Just loadedDict ) ->
+                    Just (Dict.insert key value loadedDict)
+
+                _ ->
+                    Nothing
+        )
+        (Just Dict.empty)
+        statuses

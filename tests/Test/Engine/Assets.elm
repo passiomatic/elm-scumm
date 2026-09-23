@@ -12,59 +12,39 @@ suite =
         [ -- `Cmd` is opaque in Elm and can't meaningfully be compared with
           -- `Expect.equal`/`notEqual` -- these tests instead check the one
           -- thing that's actually observable and that callers actually
-          -- rely on: whether `request` marks the key `Loading` (the
-          -- "fetch was kicked off" branch) or leaves `statuses` untouched
-          -- (the "already settled/in-flight, no-op" branch). The `fetch`
-          -- argument itself is irrelevant to which branch runs, so every
-          -- test below passes a trivial `\_ -> Cmd.none`.
-          describe "request"
-            [ test "an unseen key (Dict.get returns Nothing) is marked Loading" <|
+          -- rely on: which keys `startAll` marks `Loading` in the dict it
+          -- returns. The `fetch` argument itself never affects that dict,
+          -- so every test below passes a trivial `\_ _ -> Cmd.none`.
+          describe "startAll"
+            [ test "an empty entry list produces an empty dict" <|
                 \_ ->
                     let
-                        ( newStatuses, _ ) =
-                            Assets.request "Diner" Dict.empty (\_ -> Cmd.none)
+                        ( statuses, _ ) =
+                            Assets.startAll [] (\_ _ -> Cmd.none)
                     in
-                    Dict.get "Diner" newStatuses |> Expect.equal (Just Loading)
-            , test "an already-Loading key is left alone and not re-fetched" <|
+                    statuses |> Expect.equal Dict.empty
+            , test "every entry's own key (not its path) is marked Loading" <|
                 \_ ->
                     let
-                        statuses =
-                            Dict.singleton "Diner" Loading
-
-                        ( newStatuses, _ ) =
-                            Assets.request "Diner" statuses (\_ -> Cmd.none)
+                        ( statuses, _ ) =
+                            Assets.startAll [ ( "Diner", "Scenes/Diner.json" ), ( "Bank", "Scenes/Bank.json" ) ] (\_ _ -> Cmd.none)
                     in
-                    newStatuses |> Expect.equal statuses
-            , test "an already-Loaded key is left alone and not re-fetched" <|
+                    statuses |> Expect.equal (Dict.fromList [ ( "Diner", Loading ), ( "Bank", Loading ) ])
+            ]
+        , describe "allLoadedDict"
+            [ test "an empty dict is trivially Just Dict.empty" <|
+                \_ -> Assets.allLoadedDict Dict.empty |> Expect.equal (Just Dict.empty)
+            , test "every value Loaded returns Just the unwrapped dict, keys intact" <|
                 \_ ->
-                    let
-                        statuses =
-                            Dict.singleton "Diner" (Loaded "geometry")
-
-                        ( newStatuses, _ ) =
-                            Assets.request "Diner" statuses (\_ -> Cmd.none)
-                    in
-                    newStatuses |> Expect.equal statuses
-            , test "a Failed key is left alone too -- no automatic retry storm" <|
+                    Assets.allLoadedDict (Dict.fromList [ ( "Diner", Loaded 1 ), ( "Bank", Loaded 2 ) ])
+                        |> Expect.equal (Just (Dict.fromList [ ( "Diner", 1 ), ( "Bank", 2 ) ]))
+            , test "any non-Loaded value (still loading, or failed) makes the whole thing Nothing" <|
                 \_ ->
-                    let
-                        statuses =
-                            Dict.singleton "Diner" (Failed "network error")
-
-                        ( newStatuses, _ ) =
-                            Assets.request "Diner" statuses (\_ -> Cmd.none)
-                    in
-                    newStatuses |> Expect.equal statuses
-            , test "an explicit NotAsked key does get (re-)fetched, unlike Failed" <|
-                \_ ->
-                    let
-                        statuses =
-                            Dict.singleton "Diner" NotAsked
-
-                        ( newStatuses, _ ) =
-                            Assets.request "Diner" statuses (\_ -> Cmd.none)
-                    in
-                    Dict.get "Diner" newStatuses |> Expect.equal (Just Loading)
+                    Expect.all
+                        [ \_ -> Assets.allLoadedDict (Dict.fromList [ ( "Diner", Loaded 1 ), ( "Bank", Loading ) ]) |> Expect.equal Nothing
+                        , \_ -> Assets.allLoadedDict (Dict.fromList [ ( "Diner", Loaded 1 ), ( "Bank", Failed "boom" ) ]) |> Expect.equal Nothing
+                        ]
+                        ()
             ]
         , describe "map2"
             [ test "both Loaded combines them" <|

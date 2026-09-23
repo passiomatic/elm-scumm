@@ -80,7 +80,7 @@ NOT the real `Boot.zak`/`Diner.zak` content (now fetched at runtime, per
 game's actual dialogue, just on there being a `$Hero`/`Sheriff` actor and
 a `Diner` scene shaped the way the assertions below expect.
 
-Keyed by short name, matching `Engine.Boot.sourceFiles`' own convention --
+Keyed by short name, matching `Manifest.sources`' own convention --
 `"Boot.zak"` is the one `attachBehaviors` actually runs; it `import`s
 `"Diner.zak"` itself (proving the same cross-file "later file sees an
 earlier file's globals" property the old, external `sourceUrls` list

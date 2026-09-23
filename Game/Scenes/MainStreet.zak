@@ -84,20 +84,30 @@ let defineMainStreet = function():
         end,
 
         # --------------------------------------------------------------
-        # Objects -- just enough to make each door Zak-referenceable (a
-        # real `_id`-bearing table `Scene.enter_from` can resolve), not
-        # yet a full port of the door itself. `dinerDoor`'s real
-        # DEFINE_OBJECT (Rooms/MainStreet.dinky) carries `door_verbs =
-        # YES`/`to_door = @Diner.MainStreetDoor` -- a declarative pair,
-        # consumed by shared engine code (`exitRoomFromDoor`, via
-        # `SystemHelpers.dinky`'s generic door-click handling), not a
-        # per-object verb function. Neither `door_verbs` nor a generic
-        # door dispatcher exist here yet (see this file's own header) --
-        # bare `{}` until that's built, matching the same "nothing to
-        # port yet" precedent this file's header already uses for
-        # `hotDogMachine`/`fireball`/etc.
+        # Objects -- `dinerDoor` now has real traversal wiring.
+        # `Scene.enter_from(door)` takes the *destination* door (the one
+        # in the room being arrived at -- `ChangeRoom`'s handler reads
+        # `door.roomId`/`door.usePosition` off it to place the arriving
+        # actor there), not the door actually clicked -- confirmed live:
+        # calling this with `self` here sent Delores right back into
+        # MainStreet, since `self` (`dinerDoor`) is physically *in*
+        # MainStreet. `Diner.MainStreetDoor` is the real counterpart --
+        # matches real DeloresDev's own `to_door` field convention
+        # (`exitRoomFromDoor(from_door, to_door)`, `SystemHelpers.dinky`)
+        # exactly, just as a direct, hand-wired call instead of a generic
+        # `door_verbs`/`to_door`-driven dispatcher (doesn't exist here
+        # yet). Real DeloresDev's own `dinerDoor` DEFINE_OBJECT
+        # (Rooms/MainStreet.dinky) carries `door_verbs = YES`/`to_door =
+        # @Diner.MainStreetDoor` -- the same declarative pair, consumed
+        # by shared engine code there, not a per-object verb function.
 
-        dinerDoor = define_object("dinerDoor", {})
+        dinerDoor = define_object("dinerDoor", {
+            default_verb = "verb_use",
+            verb_use = function(self):
+                Scene.enter_from(Diner.MainStreetDoor)
+                return nil
+            end
+        })
     })
     return nil
 end

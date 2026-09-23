@@ -137,8 +137,29 @@ let Diner = define_scene("Diner", {
     }),
 
     MainStreetDoor = define_object("MainStreetDoor", {
+        default_verb = "verb_use",
         verb_look_at = function(self):
             Actor.say_line(Delores, "It's the door to Main Street.")
+            return nil
+        end,
+
+        # Real door traversal -- `Scene.enter_from(door)` takes the
+        # *destination* door (the one in the room being arrived at,
+        # `ChangeRoom`'s handler reads `door.roomId`/`door.usePosition`
+        # to place the arriving actor there), not the door actually
+        # clicked -- confirmed live: calling this with `self` here sent
+        # Delores right back into Diner, since `self` (`MainStreetDoor`)
+        # is physically *in* Diner. `MainStreet.dinerDoor` is the real
+        # counterpart -- matches real DeloresDev's own `to_door` field
+        # convention (`exitRoomFromDoor(from_door, to_door)`,
+        # `SystemHelpers.dinky`) exactly, just as a direct, hand-wired
+        # call instead of a generic `door_verbs`/`to_door`-driven
+        # dispatcher (doesn't exist here yet, see this file's own
+        # header/`MainStreet.zak`'s own comment on `dinerDoor`), same
+        # "prove the mechanism minimally" precedent this file's other
+        # content already follows.
+        verb_use = function(self):
+            Scene.enter_from(MainStreet.dinerDoor)
             return nil
         end
     }),

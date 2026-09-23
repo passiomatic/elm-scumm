@@ -38,7 +38,6 @@ import Verb
 import Viewport exposing (Viewport)
 import WebGL
 import WebGL.Texture as GLTexture
-import World
 import Zak.Helpers
 import Zak.Interpreter as Interpreter
 import Zak.Runtime exposing (Env, State, Value(..))
@@ -275,6 +274,20 @@ actorSize model actor =
         |> Maybe.andThen (\name -> loadedCostumeAssets name model)
         |> Maybe.andThen (\assets -> SpriteSheet.sourceSize assets.spriteSheet)
         |> Maybe.withDefault (Vector2.vec2 0 0)
+
+
+{-| The position value Zak code should actually see (`Actor.position`,
+`_position`) -- an actor's real, anchor-adjusted "feet" point, not the
+raw sprite-center `actor.position` itself is. Threaded into
+`Actor.refreshLiveState`/`Actor.callGlobal` (see their own doc for why
+`_position` needs this at all, not just `actor.position` directly) --
+a no-op for any object-actor (`actorSize` is `vec2 0 0` for anything
+with no costume, making `absAnchor` an identity), so this only changes
+anything for a real, costumed actor.
+-}
+resolveActorPosition : PlayingModel -> Actor -> Vec2
+resolveActorPosition model actor =
+    Actor.absAnchor (actorSize model actor) actor
 
 
 -- Every rendering asset (`scenes`/`spriteSheets`/`glTextures`/
@@ -666,11 +679,29 @@ startPlaying loading sourceTexts scenes spriteSheetData textures costumes =
 
         Just startingScene ->
             let
+                -- Every loaded scene's own geometry becomes real,
+                -- clickable object-actors, not just the starting room's --
+                -- "there's nothing special about the starting room," the
+                -- same principle `buildScenes` already applies to the room
+                -- `Zipper` itself, above. `ChangeRoom`'s own handler only
+                -- ever updates the *arriving* actor's record, it never
+                -- creates a destination room's object-actors, so this is
+                -- the one place that has to happen for any of them.
+                -- `Dict.union`'s own "first wins" collision behavior is a
+                -- known, accepted gap for the handful of purely decorative
+                -- names (`star1`/`starB1`-style) a few rooms' geometry
+                -- happens to repeat -- not addressed here, see this
+                -- session's own plan doc.
+                allObjectActors =
+                    scenes
+                        |> Dict.values
+                        |> List.foldl (\scene acc -> Dict.union acc (Actor.objectActors scene.name scene)) Dict.empty
+
                 modelWithActors =
                     initPlaying loading.windowWidth startingScene scenes spriteSheetData textures costumes sourceTexts
                         |> (\model ->
                                 { model
-                                    | actors = Actor.objectActors startingScene.name startingScene
+                                    | actors = allObjectActors
                                     , zakState = reseedZakState loading.randomSeedMillis model.zakState
                                 }
                            )
@@ -718,20 +749,22 @@ startPlaying loading sourceTexts scenes spriteSheetData textures costumes =
                 afterBoot =
                     applyChangesHelp 0 changes bootedModel
 
-                -- The initial `pendingChanges` -- built *here*, after boot's own
-                -- changes have actually been applied, not seeded as a static
-                -- constant back in `initPlaying` (the old `World.startupScript`
-                -- did that, hardcoding *which actor* via `Actor.heroId`;
-                -- `applyChangesHelp`'s own base case unconditionally clears
-                -- `pendingChanges` once its own `changes` argument drains, which
-                -- is exactly why this can't be seeded any earlier and survive the
-                -- `applyChangesHelp` call above). `afterBoot.currentActorId` is
-                -- whatever `Actor.select` (called from `Boot.zak`'s own `main()`)
-                -- just landed via the `SelectActor` branch.
+                -- Placing the starting actor into the starting room is now
+                -- real content too -- `Boot.zak`'s own `main()` ends with a
+                -- real `Scene.enter_from(Diner.MainStreetDoor)` call, which
+                -- queues its own `ChangeRoom` effect exactly like any other
+                -- door transition, already applied above as part of
+                -- `changes`/`afterBoot`. Nothing left to synthesize here --
+                -- `afterBoot` already reflects it. Only the "did boot even
+                -- select someone" warning survives, unrelated to placement
+                -- itself: a broken boot script can still skip `Actor.select`
+                -- (in which case `Scene.enter_from`'s own effect would have
+                -- failed loudly too, via `UndefinedName "_current_actor"" --
+                -- this is a defence-in-depth check, not the only signal).
                 newModel =
                     case afterBoot.currentActorId of
-                        Just actorId ->
-                            { afterBoot | pendingChanges = [ ChangeRoom actorId World.startupDoor ] }
+                        Just _ ->
+                            afterBoot
 
                         Nothing ->
                             let
@@ -831,7 +864,7 @@ playingUpdate msg model =
                                     -- by `exec_sentence`) is actually waiting.
                                     let
                                         ( changes, newZakState ) =
-                                            Actor.callGlobal "_on_actor_arrived" [ targetValue ] accumWithActor
+                                            Actor.callGlobal (resolveActorPosition model) "_on_actor_arrived" [ targetValue ] accumWithActor
                                     in
                                     { accumWithActor | zakState = newZakState, pendingChanges = accumWithActor.pendingChanges ++ changes }
 
@@ -1040,7 +1073,7 @@ execSentence verb target noun2 model =
                         |> Maybe.andThen .zakBehavior
                         |> Maybe.withDefault VNil
             in
-            Actor.callGlobal "_on_object_clicked" [ VString verb, targetValue, noun2Value ] model
+            Actor.callGlobal (resolveActorPosition model) "_on_object_clicked" [ VString verb, targetValue, noun2Value ] model
 
         Nothing ->
             case model.currentActorId of
@@ -1101,7 +1134,7 @@ tickZak : Float -> PlayingModel -> PlayingModel
 tickZak dt model =
     let
         freshState =
-            Actor.refreshLiveState model.actors model.zakState
+            Actor.refreshLiveState (resolveActorPosition model) model.actors model.zakState
 
         ( state1, _ ) =
             Interpreter.tick dt freshState
@@ -1186,7 +1219,7 @@ applyChangesHelp dt changes model =
                                         Just targetValue ->
                                             let
                                                 ( resolvedChanges, newZakState ) =
-                                                    Actor.callGlobal "_on_actor_arrived" [ targetValue ] newModel
+                                                    Actor.callGlobal (resolveActorPosition newModel) "_on_actor_arrived" [ targetValue ] newModel
                                             in
                                             applyChangesHelp dt (resolvedChanges ++ rest) { newModel | zakState = newZakState }
 

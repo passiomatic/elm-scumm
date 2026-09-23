@@ -526,7 +526,9 @@ Elm-side `runScript`/`resolvePendingVerb`/`dispatchVerb`/`zakDispatch`/
 
 Refreshes every actor's own live-state snapshot first (`refreshLiveState`/
 `stampCurrentScene`, exactly what the old `dispatchVerb` already did
-before any Zak call) -- the one moment a Zak function might read live
+before any Zak call) -- `resolvePosition` is threaded straight through to
+`refreshLiveState`, see that function's own doc for why a plain
+`actor.position` isn't good enough. The one moment a Zak function might read live
 actor/room state a `NativeFunction` otherwise has no access to at all.
 Looks `name` up in `state.heap` at `state.globalFrameId` -- the frame
 ordinary top-level `let`s land in (`Zak.Interpreter.importSource`'s own
@@ -539,11 +541,11 @@ surfaces as an ordinary `ScriptError` `WorldChange`, the same
 loud-not-silent precedent every other boot/import gap in this project
 already follows, rather than a crash.
 -}
-callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene } -> ( List WorldChange, State )
-callGlobal name args model =
+callGlobal : (Actor -> Vec2) -> String -> List Value -> { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene } -> ( List WorldChange, State )
+callGlobal resolvePosition name args model =
     let
         freshState =
-            refreshLiveState model.actors model.zakState
+            refreshLiveState resolvePosition model.actors model.zakState
                 |> stampCurrentScene (Zipper.current model.rooms)
     in
     case Dict.get freshState.globalFrameId freshState.heap |> Maybe.andThen (Dict.get name) of
@@ -574,26 +576,40 @@ no `zakBehavior` at all has no table to stamp, skipped.
 separate scalar fields -- a coordinate is never meaningfully partial, so
 storage matches that directly (`buildPointTable`, below) rather than
 reconstructing a table at every read site the way `Actor.position`'s own
-getter used to. `_position` is the actor's *raw* `position`, not the
-anchor-adjusted point `absAnchor` resolves -- `absAnchor` needs the
-actor's own costume size, which isn't in scope here (only `Main.elm`
-currently resolves that), and widening this function's own signature
-just to thread it through would ripple into every caller for a real but
-genuinely secondary precision gain. Good enough for the real usage this
-was scoped against (rough proximity/direction comparisons), not
-pixel-exact physics -- a deliberate, flagged simplification. `_use_position`/
+getter used to. `_position` is `resolvePosition actor` -- **not**
+`actor.position` directly -- confirmed live this session that the
+difference matters for real: `Game/SystemHelpers.zak`'s own
+`_on_actor_arrived` compares an arriving actor's `_position` against a
+target's `use_position` (`target._position + target._use_position`)
+against a `MIN_USE_DIST` of `5` -- if `_position` were the actor's raw
+`position` (the sprite's *center*, per `Actor.toEntity`'s own rendering
+convention), that comparison is off by roughly half the actor's own
+costume height, always -- tens of pixels against a `5`px threshold, so
+every `verb_use`-style proximity check on a real, feet-based
+`usePosition` (any real door, any future "walk up to" target) would
+always fail. `resolvePosition` is supplied by the caller (`Main.elm`,
+`\actor -> Actor.absAnchor (actorSize model actor) actor`) since
+`absAnchor` needs the actor's own costume size, not in scope in this
+module. Safe and correct for an object-actor too, not just a costumed
+one: `actorSize` is `vec2 0 0` for anything with no costume (every
+promoted object), making `absAnchor` a no-op there, so `_position`
+still matches a door's own exact authored position exactly as before --
+this only changes anything for a *costumed* actor. `_use_position`/
 `_use_direction` are the same treatment for `usePosition`/`useDirection`
 -- an object's own "stand here, facing this way, to use me" point, real
 `objectUsePos`/`objectUseDir`'s equivalent, needed so `_on_actor_arrived`
 (`Game/SystemHelpers.zak`) can read a *target's* use point, not just an
-actor's own live position. `_interactive?` mirrors `Actor.interactive`,
-the nearest existing equivalent to real `objectTouchable` -- used by the
-same `_on_actor_arrived` to re-check a target didn't become untouchable
-mid-walk.
+actor's own live position -- deliberately *not* run through
+`resolvePosition` itself, since it's already a relative offset (added
+onto the now-corrected `_position` at the point of use), not a raw
+position needing the same anchor correction. `_interactive?` mirrors
+`Actor.interactive`, the nearest existing equivalent to real
+`objectTouchable` -- used by the same `_on_actor_arrived` to re-check a
+target didn't become untouchable mid-walk.
 -}
-refreshLiveState : Dict ActorId Actor -> State -> State
-refreshLiveState actors state =
-    Dict.foldl (\_ actor state_ -> stampActor actor state_) state actors
+refreshLiveState : (Actor -> Vec2) -> Dict ActorId Actor -> State -> State
+refreshLiveState resolvePosition actors state =
+    Dict.foldl (\_ actor state_ -> stampActor resolvePosition actor state_) state actors
 
 
 {-| Writes a `{x=,y=}` point into `state.heap`, reusing `existing`'s own
@@ -642,8 +658,8 @@ buildPointTable existing point state =
             )
 
 
-stampActor : Actor -> State -> State
-stampActor actor state =
+stampActor : (Actor -> Vec2) -> Actor -> State -> State
+stampActor resolvePosition actor state =
     case actor.zakBehavior of
         Just (VTable id) ->
             let
@@ -651,7 +667,7 @@ stampActor actor state =
                     Dict.get id state.heap |> Maybe.withDefault Dict.empty
 
                 ( positionValue, state1 ) =
-                    buildPointTable (Dict.get "_position" fields |> Maybe.withDefault VNil) actor.position state
+                    buildPointTable (Dict.get "_position" fields |> Maybe.withDefault VNil) (resolvePosition actor) state
 
                 ( useValue, state2 ) =
                     buildPointTable (Dict.get "_use_position" fields |> Maybe.withDefault VNil) actor.usePosition state1

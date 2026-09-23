@@ -251,6 +251,16 @@ const master_verb_list = [
 # Without this call, no actor is ever selected -- `Main.elm`'s own
 # `tryStartPlaying` logs a warning and nobody gets placed in the starting
 # room, rather than crashing (see its own doc).
+#
+# `Scene.enter_from(Diner.MainStreetDoor)`, last, places Delores into the
+# starting room for real -- real content, not an Elm-synthesized
+# `ChangeRoom`. Needs `defineDiner()` to have already run (so `Diner`,
+# and its own nested `MainStreetDoor` field, resolve) and `Actor.select`
+# to have already run (`Scene.enter_from` reads the live selection,
+# `UndefinedName "_current_actor"` otherwise) -- both already true by
+# this point. `Main.elm`'s own `startPlaying` used to build this same
+# `ChangeRoom` by hand, off a hardcoded `World.startupDoor = "MainStreetDoor"`
+# constant; this is that replaced.
 let main = function():
     print("Boot.zak: main() running...")
     defineHero()
@@ -260,5 +270,6 @@ let main = function():
     defineDiner()
     defineAStreet()
     defineMainStreet()
+    Scene.enter_from(Diner.MainStreetDoor)
     return nil
 end

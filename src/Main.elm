@@ -432,8 +432,38 @@ getWindowWidth =
     Task.perform (\{ viewport } -> GotWindowWidth viewport.width) Browser.Dom.getViewport
 
 
+{-| Every manifest scene becomes a real `Zipper` member, re-focused onto
+`startingScene` (so which room the game opens on is unchanged) -- replaces
+the old `World.rooms`, which only ever built a `Zipper.singleton` of the
+one starting scene, structurally unable to hold any other room even
+though every other scene is now a fully-loaded asset by this point
+(`Manifest`-driven loading, `LoadingModel`). `Bank` (a real asset with no
+matching `.zak`/`define_scene`) rides along harmlessly -- it just never
+gets Zak behavior attached, the same "structural presence, no hard
+error" treatment any other unmatched entity already gets elsewhere in
+this engine.
+
+The `Maybe.withDefault` fallback is structurally unreachable, not a real
+path: `Zipper.fromList` only returns `Nothing` for an empty list, but
+`scenes` is always non-empty here (`startingScene` itself came from a
+successful `Dict.get` on this exact same dict, in `startPlaying`).
+`Scene.find startingScene.name` only fails if no zipper member has that
+name, but `startingScene` *is* one of `Dict.values scenes`, so it's
+always a member of the zipper just built from that list. Kept only
+because Elm requires a total function -- reusing `startingScene` itself
+here (rather than inventing a placeholder identity) is deliberate: there
+is no real case that reaches this branch to give an identity to.
+-}
+buildScenes : Scene -> Dict SceneId Scene -> Zipper Scene
+buildScenes startingScene scenes =
+    Dict.values scenes
+        |> Zipper.fromList
+        |> Maybe.andThen (Scene.find startingScene.name)
+        |> Maybe.withDefault (Zipper.singleton startingScene)
+
+
 initPlaying : Float -> Scene -> Dict SceneId Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String (List Animation) -> Dict String String -> PlayingModel
-initPlaying windowWidth dinerScene scenes spriteSheetData textures costumeAnimations sourceTexts =
+initPlaying windowWidth startingScene scenes spriteSheetData textures costumeAnimations sourceTexts =
     let
         ( zakEnv, zakState ) =
             Interpreter.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sourceTexts)))
@@ -443,21 +473,21 @@ initPlaying windowWidth dinerScene scenes spriteSheetData textures costumeAnimat
         -- very first `pendingChanges` entry, processed on the first
         -- `AnimationFrame`) immediately re-inits this for real via
         -- `applyChangesHelp`'s `ChangeRoom` branch. Still worth getting
-        -- right rather than reaching for `default*`: `dinerScene` is
-        -- already the real Diner `Scene` right here, so there's no reason
-        -- to flash the wrong aspect ratio for even one frame.
+        -- right rather than reaching for `default*`: `startingScene` is
+        -- already the real starting `Scene` right here, so there's no
+        -- reason to flash the wrong aspect ratio for even one frame.
         scaling =
-            toFloat dinerScene.roomScale
+            toFloat startingScene.roomScale
 
         height =
-            dinerScene.size.y
+            startingScene.size.y
 
         width =
             canvasWidthFor windowWidth scaling
     in
     { armedUseWith = Nothing
     , verbLine = ""
-    , rooms = World.rooms dinerScene
+    , rooms = buildScenes startingScene scenes
     , actors = Dict.empty
     , currentActorId = Nothing
 
@@ -634,13 +664,13 @@ startPlaying loading sourceTexts scenes spriteSheetData textures costumes =
         Nothing ->
             ( BootFailed ("Oops! Starting scene " ++ startingSceneId ++ " not found in Manifest.scenes"), Cmd.none )
 
-        Just dinerScene ->
+        Just startingScene ->
             let
                 modelWithActors =
-                    initPlaying loading.windowWidth dinerScene scenes spriteSheetData textures costumes sourceTexts
+                    initPlaying loading.windowWidth startingScene scenes spriteSheetData textures costumes sourceTexts
                         |> (\model ->
                                 { model
-                                    | actors = Actor.objectActors dinerScene.name dinerScene
+                                    | actors = Actor.objectActors startingScene.name startingScene
                                     , zakState = reseedZakState loading.randomSeedMillis model.zakState
                                 }
                            )

@@ -4,35 +4,22 @@ module Engine.Actor exposing
     , absHotspot
     , absUsePosition
     , actorZOrder
-    , animationName
-    , blinkDurationMs
-    , blinkLayerName
-    , blinkPeriodMs
-    , bodyLayerName
     , callGlobal
     , costumeName
-    , defaultAnimationFps
     , findAt
-    , flatAnimationFrame
     , get
     , getSafe
-    , getTalking
     , getWalking
-    , headLayerName
-    , isBlinking
     , isCloseTo
     , isTalking
     , isWalking
     , defaultVerb
     , make
     , natives
-    , objectActor
     , objectActors
     , objectZOrder
     , placeIntoRoom
-    , poseSuffix
     , refreshLiveState
-    , removeFromRoom
     , renderBalloon
     , resolveAnimationName
     , stampCurrentScene
@@ -40,17 +27,14 @@ module Engine.Actor exposing
     , setDirection
     , setHotspot
     , setInteractive
-    , setAnchor
     , setLayerVisible
     , setIgnoresWalkboxes
-    , setName
     , setCostume
     , setPlayingAnimation
     , setPosition
     , setRoom
     , setUseDirection
     , setUsePosition
-    , setZOrder
     , setZakBehavior
     , silence
     , spriteRects
@@ -110,11 +94,6 @@ import Zak.Interpreter as Interpreter
 import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
 
 
-setName : String -> Actor -> Actor
-setName value actor =
-    { actor | name = value }
-
-
 setPosition : Vec2 -> Actor -> Actor
 setPosition position actor =
     { actor | position = position }
@@ -128,11 +107,6 @@ setUsePosition value actor =
 setUseDirection : Direction -> Actor -> Actor
 setUseDirection value actor =
     { actor | useDirection = value }
-
-
-setAnchor : Vec2 -> Actor -> Actor
-setAnchor anchor actor =
-    { actor | anchor = anchor }
 
 
 setDirection : Direction -> Actor -> Actor
@@ -258,10 +232,6 @@ stopWalking actor =
                 )
                 actor.motors
     }
-
-
-removeFromRoom actor =
-    { actor | roomId = Nothing }
 
 
 {-| `sourceSize` is the actor's own rendered costume size (pixels), used to
@@ -962,45 +932,8 @@ resolveAnimationName animations direction name =
         name ++ "_" ++ suffix
 
 
-{-| The torso/limbs rig layer, always drawn when it resolves, for any
-costumed actor -- shared rig-layer-naming convention across this asset
-pipeline, checked against both `DeloresAnimation.json` and
-`CoronerAnimation.json`, not something specific to Delores's own body.
-Not coded anywhere in the Dinky/JSON data itself -- a real, load-bearing
-engine-side convention, so it's hardcoded here rather than left implicit.
-**Does not include the head at all** -- discovered live, not assumed:
-`body`'s own trimmed content only occupies roughly the lower half of the
-shared per-animation canvas (checked directly against real screen
-coordinates while debugging `blink`'s own positioning below), leaving the
-upper half -- where a head belongs -- genuinely empty unless
-`headLayerName` is composited alongside it. `head1`-`head6`'s other 5
-lip-sync visemes, `eyes_left`/`eyes_right`, hats are still out of scope
-(see this codebase's own plan history).
--}
-bodyLayerName : String
-bodyLayerName =
-    "body"
-
-
-{-| The base head layer -- every real Delores animation checked
-(`stand_front`/`stand_back`/`stand_right`/`walk_front`) has exactly one
-`head1` entry, always present, always 1 frame for `stand_*` (multi-frame
-matching `body`'s own frame count for `walk_*`); the Coroner's own real
-`CoronerAnimation.json` follows the identical `head1`-`head6` convention.
-This is the *neutral* head pose (closed/resting mouth) -- `head2`-`head6`
-are the other 5 lip-sync viseme mouth-shapes, swapped in during dialogue
-in the real engine; still out of scope here (no talk-driven anything
-yet). Composited directly on top of `body` (the actor's own zsort base
-`+ 1`) -- discovered live that `body` alone leaves this whole region empty (see
-`bodyLayerName`'s own doc), so this is a required companion to `body`,
-not an optional extra.
--}
-headLayerName : String
-headLayerName =
-    "head1"
-
-
-{-| The one additional layer composited on top of `headLayerName` --
+{-| The one additional layer composited on top of the base head layer
+(`head1`) --
 DeloresDev's own idle "blink" behavior (`watchBlink` in the real engine: a
 scripted layer-visibility toggle, not baked into any animation's frame
 data). **Not universal** -- checked directly against

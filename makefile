@@ -5,8 +5,12 @@ all: dev
 clean:
 	rm -rf build/
 
+# manifest.py itself requires an explicit game folder (no default) -- this
+# target still defaults to "Game" for `make manifest`/`make dev`/`make build`
+# etc, so the common case stays a one-word command; an explicit
+# `make manifest ManiacMansion` overrides it.
 manifest:
-	python3 scripts/manifest.py $(if $(filter manifest,$(firstword $(MAKECMDGOALS))),$(filter-out manifest,$(MAKECMDGOALS)))
+	python3 scripts/manifest.py $(or $(if $(filter manifest,$(firstword $(MAKECMDGOALS))),$(filter-out manifest,$(MAKECMDGOALS))),Game)
 
 copy:
 	mkdir -p build

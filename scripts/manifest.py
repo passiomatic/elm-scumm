@@ -1,11 +1,12 @@
-"""Walks a game's asset folder (./Game by default -- any sibling folder of
-the same shape works, e.g. ./ManiacMansion) and generates src/Manifest.elm:
-a flat, literal list of every real game asset, bucketed by kind, so the
-running game can load everything upfront (see design/ discussion on
+"""Walks a game's asset folder (e.g. ./Game, or a sibling folder of the
+same shape, e.g. ./ManiacMansion) and generates src/Manifest.elm: a flat,
+literal list of every real game asset, bucketed by kind, so the running
+game can load everything upfront (see design/ discussion on
 manifest-driven loading) instead of discovering files while Zak scripts
 run. Not married to the "Game" name or layout itself -- a future second
 game just needs its own folder of the same shape and a re-run of this
-script pointed at it.
+script pointed at it. No default folder on purpose -- which game is
+being built should always be explicit at the call site, never assumed.
 
 Bucketing is by exact subfolder + extension, not extension alone --
 Scenes/*.json (scene geometry) and SpriteSheets/*.json (sprite frame
@@ -28,15 +29,14 @@ folder that doesn't match one of the five known patterns prints a
 warning instead of disappearing silently -- likely a new asset kind this
 script doesn't know about yet, not something to just drop.
 
-Usage: python3 scripts/manifest.py [GameFolder]
-       (GameFolder defaults to "Game", relative to the repo root)
+Usage: python3 scripts/manifest.py GameFolder
+       (GameFolder is relative to the repo root, e.g. "Game")
 """
 
 import pathlib
 import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
-DEFAULT_GAME_FOLDER = "Game"
 OUT_PATH = REPO_ROOT / "src" / "Manifest.elm"
 
 SKIPPED_NAMES = {".DS_Store"}
@@ -162,7 +162,11 @@ totalFiles =
 
 
 def main():
-    game_folder = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_GAME_FOLDER
+    if len(sys.argv) != 2:
+        print("Usage: python3 scripts/manifest.py GameFolder", file=sys.stderr)
+        sys.exit(1)
+
+    game_folder = sys.argv[1]
     game_dir = REPO_ROOT / game_folder
 
     if not game_dir.is_dir():

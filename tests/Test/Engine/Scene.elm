@@ -252,11 +252,90 @@ suite =
                         |> Result.map .name
                         |> Expect.equal (Ok "Bank")
             ]
+        , describe "codec: lights (real converted values -- Diner 2 has clipping, AStreet 0 is a trashcan fire with flicker; plus an innerRadius-0 light, which 3 real DeloresDev lights have but none of our 4 rooms)" <|
+            let
+                withLights lightsJson =
+                    """
+                    { "name": "Test", "background": [], "sheet": "Test", "roomScale": 1,
+                      "ambientLight": "#ffffffff", "layers": [], "objects": [],
+                      "size": {"x": 320, "y": 180}, "scaling": [], "walkboxes": []
+                    """
+                        ++ lightsJson
+                        ++ "}"
+
+                sample =
+                    withLights
+                        """
+                        , "lights": [
+                            { "id": 2, "position": {"x": 268, "y": 88}, "color": "#94f4d8", "innerRadius": 42, "outerRadius": 44,
+                              "clipping": {"x": -34, "y": -15, "width": 77, "height": 32} },
+                            { "id": 0, "position": {"x": 1599, "y": 104}, "color": "#fff5a8", "innerRadius": 81, "outerRadius": 151,
+                              "flicker": {"color": "#ffab32", "rate": 0.0105} },
+                            { "id": 1, "position": {"x": 10, "y": 20}, "color": "#ffffff", "innerRadius": 0, "outerRadius": 50 }
+                        ]
+                        """
+
+                lightAt index =
+                    decode sample |> Result.map (.lights >> List.drop index >> List.head)
+            in
+            [ test "a clipped light decodes its pos-relative rect, and no flicker" <|
+                \_ ->
+                    lightAt 0
+                        |> Expect.equal
+                            (Ok
+                                (Just
+                                    { id = 2
+                                    , position = Vec2 268 88
+                                    , color = Engine.Helpers.stringToColor "#94f4d8"
+                                    , innerRadius = 42
+                                    , outerRadius = 44
+                                    , flicker = Nothing
+                                    , clipping = Just (Rect -34 -15 77 32)
+                                    }
+                                )
+                            )
+            , test "a flickering light decodes its second color and rate, and no clipping" <|
+                \_ ->
+                    lightAt 1
+                        |> Result.map (Maybe.map (\light -> ( light.flicker, light.clipping )))
+                        |> Expect.equal
+                            (Ok (Just ( Just { color = Engine.Helpers.stringToColor "#ffab32", rate = 0.0105 }, Nothing )))
+            , test "innerRadius 0 is accepted" <|
+                \_ ->
+                    lightAt 2
+                        |> Result.map (Maybe.map .innerRadius)
+                        |> Expect.equal (Ok (Just 0))
+            , test "a scene with no lights key decodes to no lights, not a failure" <|
+                \_ ->
+                    decode (withLights "")
+                        |> Result.map .lights
+                        |> Expect.equal (Ok [])
+            , test "a malformed light fails the whole decode rather than being silently dropped" <|
+                \_ ->
+                    decode (withLights """, "lights": [ { "id": 0 } ]""")
+                        |> Expect.err
+            ]
         , describe "codec: decodes a real, trimmed slice of Game/Bank.json (BankFixture -- see its own doc), lights and all" <|
-            [ test "decodes successfully despite lights being present and unhandled" <|
+            [ test "decodes successfully" <|
                 \_ ->
                     decode BankFixture.json
                         |> Expect.ok
+            , test "its one real light: converted position, rgb color, radii, no flicker or clipping" <|
+                \_ ->
+                    decode BankFixture.json
+                        |> Result.map .lights
+                        |> Expect.equal
+                            (Ok
+                                [ { id = 0
+                                  , position = Vec2 64 67
+                                  , color = Engine.Helpers.stringToColor "#fffc91"
+                                  , innerRadius = 41
+                                  , outerRadius = 60
+                                  , flicker = Nothing
+                                  , clipping = Nothing
+                                  }
+                                ]
+                            )
             , test "name/background/sheet/roomScale" <|
                 \_ ->
                     decode BankFixture.json

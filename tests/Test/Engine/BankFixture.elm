@@ -51,26 +51,14 @@ json =
     ],
     "lights": [
         {
-            "color1": "{1,0.985294,0.568627,0}",
-            "color2": "{0,0,0,0}",
             "id": 0,
-            "iradius": 41,
-            "oradius": 60,
-            "rate": 0,
-            "clipping": [
-                [
-                    0,
-                    0
-                ],
-                [
-                    0,
-                    0
-                ]
-            ],
-            "position": [
-                64,
-                113
-            ]
+            "position": {
+                "x": 64,
+                "y": 67
+            },
+            "color": "#fffc91",
+            "innerRadius": 41,
+            "outerRadius": 60
         }
     ],
     "objects": [

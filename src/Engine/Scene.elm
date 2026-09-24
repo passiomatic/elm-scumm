@@ -1,6 +1,8 @@
 module Engine.Scene exposing
-    ( LayerEntry
+    ( Flicker
+    , LayerEntry
     , LayerMesh
+    , Light
     , ObjectEntry
     , ObjectKind(..)
     , Scene
@@ -31,9 +33,9 @@ matching this codebase's own established convention — see `SaveGame.elm`
 and `Geometry.rectCodec`/`AltMath.Vector2.Extra.codec` — rather than
 introducing a second, parallel `Json.Decode`-based style.
 
-**Deliberately omitted for now: `lights`, and most of `objects`.** `lights`
-is a real, substantial piece better tackled as its own follow-up. `objects`
-is now decoded (`ObjectEntry`, below) for its _geometry_ and its
+**`lights` is decoded (`Light`, below) but not yet rendered** — see its
+own doc for what each field means. **Most of `objects`** is deliberately
+omitted, though: `objects` is decoded (`ObjectEntry`, below) for its _geometry_ and its
 `animations`, matching exactly what a scene-assembly step (merging this
 with a Zak-defined scene's own behavior tables) needs. A handful of
 other object-level fields not listed in `ObjectEntry` still aren't
@@ -74,7 +76,8 @@ over:**
     `colorToString` (originally extracted from `SaveGame.elm`'s own
     private hex codec, written for the now-removed `Actor.textColor`,
     with alpha added since that original version was RGB-only).
-    `color1`/`color2` (once `lights` is tackled) can reuse the same codec.
+    `Light.color`/`Flicker.color` reuse the same codec (rgb-only
+    `#rrggbb`, since a light's own source alpha is always unused).
   - **Wiped:** `roomBounds` (the scene-level one — unrelated to
     `ObjectEntry.hotspot`'s own rect, `Geometry.Rect` now, see the
     "Resolved" bullet below) has been removed entirely — field, codec,
@@ -137,10 +140,9 @@ over:**
     doesn't touch that, only which two numbers alongside it express the
     rect's extent.
     `objects[].usePosition2`/`useDirection2` (the small number of objects
-    with a second interaction angle, e.g. `wallClock`) and `lights`' own
-    `pos`/`clipping` are still `.wimpy`-style arrays, left unconverted —
-    nothing decodes them yet, so there was nothing to gain by converting
-    them ahead of need.
+    with a second interaction angle, e.g. `wallClock`) are still
+    `.wimpy`-style arrays, left unconverted — nothing decodes them yet,
+    so there was nothing to gain by converting them ahead of need.
   - **Resolved:** `objects[].kind` (`ObjectEntry`, below) is no longer
     decoded from _presence_ of `prop`/`spot`/`trigger` — `.wimpy`/`Bank.wimpy`
     and the real `engines/twp` engine do encode it that way (see
@@ -204,6 +206,7 @@ type alias Scene =
     , size : Vec2
     , scaling : List String
     , walkboxes : List Walkbox
+    , lights : List Light
     , enter : ActorId -> List WorldChange
     , exit : ActorId -> List WorldChange
     , zakBehavior : Maybe Value
@@ -228,6 +231,57 @@ type alias LayerEntry =
     { name : List String
     , parallax : Float
     , zOrder : Int
+    }
+
+
+{-| One authored room light -- data only, nothing renders it yet. Field
+meanings come from surveying all 61 lights across every real DeloresDev
+room (`.wimpy`), cross-checked against the rooms' own `.dinky` scripts --
+not from `engines/twp`, whose lights are created by script with a
+different, cone-based field set (`createLight`/`lightConeAngle`/...) and
+never read from the room file at all:
+
+  - `id`: contiguous `0..n-1` per room -- the handle DeloresDev's own
+    `roomLightEnable(id, YES/NO)` addresses.
+  - `position`: the light's centre, top-down room pixels (flipped from
+    `.wimpy`'s floor-up at conversion time, `scripts/convert_wimpy.py`).
+    Floor-up is **inferred**, not documented: MainStreet's three evenly
+    spaced street-lamp lights only land on the sidewalk read that way --
+    to confirm visually once lights actually render.
+  - `color`: rgb only -- the source alpha is always 0 (61/61), unused.
+  - `innerRadius`/`outerRadius`: radial falloff, inner always `<` outer;
+    `innerRadius` can be `0` (3 real lights). The exact curve between the
+    two is unknown.
+  - `flicker`: `color2`/`rate` in the source, present only on the two
+    trashcan-fire lights (AStreet 0, Bank 4) -- a data-driven shimmer.
+    Neon-style flicker is something else entirely: script loops toggling
+    `roomLightEnable`. `rate`'s unit is unknown.
+  - `clipping`: a rect relative to `position`, same top-down-additive
+    shape as `ObjectEntry.hotspot` (every real one contains the origin);
+    `Nothing` where the source has its `((0,0),(0,0))` "no clipping"
+    sentinel.
+
+No `on` flag here: whether a light is on is runtime state
+(`roomLightEnable`), not authored data -- and lights start **on** (scripts
+only ever toggle 6 of the 61; the other 55 would never show otherwise).
+-}
+type alias Light =
+    { id : Int
+    , position : Vec2
+    , color : Color
+    , innerRadius : Float
+    , outerRadius : Float
+    , flicker : Maybe Flicker
+    , clipping : Maybe Rect
+    }
+
+
+{-| A light's shimmer: the second color it flickers toward, and how fast
+(unit unknown -- both real flickering lights use `0.0105`).
+-}
+type alias Flicker =
+    { color : Color
+    , rate : Float
     }
 
 
@@ -418,7 +472,7 @@ already follow: real behavior arrives later via `setZakBehavior` once a
 sceneCodec : String -> Codec Scene
 sceneCodec sheet =
     Codec.object
-        (\name background sheet_ roomScale ambientLight layers objects size scaling walkboxes ->
+        (\name background sheet_ roomScale ambientLight layers objects size scaling walkboxes lights ->
             { name = name
             , background = background
             , sheet = sheet_
@@ -429,6 +483,7 @@ sceneCodec sheet =
             , size = size
             , scaling = scaling
             , walkboxes = walkboxes
+            , lights = Maybe.withDefault [] lights
             , enter = \_ -> []
             , exit = \_ -> []
             , zakBehavior = Nothing
@@ -444,6 +499,10 @@ sceneCodec sheet =
         |> Codec.field "size" .size Vector2.codec
         |> Codec.field "scaling" .scaling scalingCodec
         |> Codec.field "walkboxes" .walkboxes (Codec.list Engine.Walkbox.codec)
+        -- Optional: a room with no lights at all (DeloresDev's own Bathroom,
+        -- QuickiePal, ...) has no `lights` key -- same `optionalField` +
+        -- `nonEmpty` shape `objectEntryCodec` uses for `animations`.
+        |> Codec.optionalField "lights" (Engine.Helpers.nonEmpty .lights) (Codec.list lightCodec)
         |> Codec.buildObject
 
 
@@ -452,6 +511,31 @@ sceneCodec sheet =
 colorCodec : Codec Color
 colorCodec =
     Codec.map Engine.Helpers.stringToColor Engine.Helpers.colorToString Codec.string
+
+
+{-| `flicker`/`clipping` are genuinely absent (not `null`) on lights that
+don't have them -- `Codec.optionalField`, same reasoning as
+`objectEntryCodec`'s own doc.
+-}
+lightCodec : Codec Light
+lightCodec =
+    Codec.object Light
+        |> Codec.field "id" .id Codec.int
+        |> Codec.field "position" .position Vector2.codec
+        |> Codec.field "color" .color colorCodec
+        |> Codec.field "innerRadius" .innerRadius Codec.float
+        |> Codec.field "outerRadius" .outerRadius Codec.float
+        |> Codec.optionalField "flicker" .flicker flickerCodec
+        |> Codec.optionalField "clipping" .clipping Geometry.rectCodec
+        |> Codec.buildObject
+
+
+flickerCodec : Codec Flicker
+flickerCodec =
+    Codec.object Flicker
+        |> Codec.field "color" .color colorCodec
+        |> Codec.field "rate" .rate Codec.float
+        |> Codec.buildObject
 
 
 layerCodec : Codec LayerEntry
@@ -537,6 +621,7 @@ make id =
     , size = Vector2.vec2 320 defaultRoomHeight
     , scaling = []
     , walkboxes = []
+    , lights = []
     , enter = \_ -> []
     , exit = \_ -> []
     , zakBehavior = Nothing

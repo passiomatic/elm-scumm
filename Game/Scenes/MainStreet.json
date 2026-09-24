@@ -34,202 +34,94 @@
     ],
     "lights": [
         {
-            "color1": "{0.828431,0.82843,0.527922,0}",
-            "color2": "{0,0,0,0}",
             "id": 0,
-            "iradius": 23,
-            "oradius": 100,
-            "rate": 0,
-            "clipping": [
-                [
-                    0,
-                    0
-                ],
-                [
-                    0,
-                    0
-                ]
-            ],
-            "position": [
-                832,
-                84
-            ]
+            "position": {
+                "x": 832,
+                "y": 156
+            },
+            "color": "#d4d487",
+            "innerRadius": 23,
+            "outerRadius": 100
         },
         {
-            "color1": "{0.828431,0.82843,0.527922,0}",
-            "color2": "{0,0,0,0}",
             "id": 1,
-            "iradius": 23,
-            "oradius": 100,
-            "rate": 0,
-            "clipping": [
-                [
-                    0,
-                    0
-                ],
-                [
-                    0,
-                    0
-                ]
-            ],
-            "position": [
-                1327,
-                85
-            ]
+            "position": {
+                "x": 1327,
+                "y": 155
+            },
+            "color": "#d4d487",
+            "innerRadius": 23,
+            "outerRadius": 100
         },
         {
-            "color1": "{0.828431,0.82843,0.527922,0}",
-            "color2": "{0,0,0,0}",
             "id": 2,
-            "iradius": 23,
-            "oradius": 100,
-            "rate": 0,
-            "clipping": [
-                [
-                    0,
-                    0
-                ],
-                [
-                    0,
-                    0
-                ]
-            ],
-            "position": [
-                1752,
-                84
-            ]
+            "position": {
+                "x": 1752,
+                "y": 156
+            },
+            "color": "#d4d487",
+            "innerRadius": 23,
+            "outerRadius": 100
         },
         {
-            "color1": "{0.828431,0.82843,0.527922,0}",
-            "color2": "{0,0,0,0}",
             "id": 3,
-            "iradius": 23,
-            "oradius": 100,
-            "rate": 0,
-            "clipping": [
-                [
-                    0,
-                    0
-                ],
-                [
-                    0,
-                    0
-                ]
-            ],
-            "position": [
-                2171,
-                81
-            ]
+            "position": {
+                "x": 2171,
+                "y": 159
+            },
+            "color": "#d4d487",
+            "innerRadius": 23,
+            "outerRadius": 100
         },
         {
-            "color1": "{0.828431,0.82843,0.527922,0}",
-            "color2": "{0,0,0,0}",
             "id": 4,
-            "iradius": 23,
-            "oradius": 100,
-            "rate": 0,
-            "clipping": [
-                [
-                    0,
-                    0
-                ],
-                [
-                    0,
-                    0
-                ]
-            ],
-            "position": [
-                2586,
-                83
-            ]
+            "position": {
+                "x": 2586,
+                "y": 157
+            },
+            "color": "#d4d487",
+            "innerRadius": 23,
+            "outerRadius": 100
         },
         {
-            "color1": "{0.828431,0.82843,0.527922,0}",
-            "color2": "{0,0,0,0}",
             "id": 5,
-            "iradius": 64,
-            "oradius": 106,
-            "rate": 0,
-            "clipping": [
-                [
-                    0,
-                    0
-                ],
-                [
-                    0,
-                    0
-                ]
-            ],
-            "position": [
-                1060,
-                179
-            ]
+            "position": {
+                "x": 1060,
+                "y": 61
+            },
+            "color": "#d4d487",
+            "innerRadius": 64,
+            "outerRadius": 106
         },
         {
-            "color1": "{0.828431,0.82843,0.527922,0}",
-            "color2": "{0,0,0,0}",
             "id": 6,
-            "iradius": 37,
-            "oradius": 83,
-            "rate": 0,
-            "clipping": [
-                [
-                    0,
-                    0
-                ],
-                [
-                    0,
-                    0
-                ]
-            ],
-            "position": [
-                1976,
-                157
-            ]
+            "position": {
+                "x": 1976,
+                "y": 83
+            },
+            "color": "#d4d487",
+            "innerRadius": 37,
+            "outerRadius": 83
         },
         {
-            "color1": "{0.828431,0.527922,0.828431,0}",
-            "color2": "{0,0,0,0}",
             "id": 7,
-            "iradius": 119,
-            "oradius": 198,
-            "rate": 0,
-            "clipping": [
-                [
-                    0,
-                    0
-                ],
-                [
-                    0,
-                    0
-                ]
-            ],
-            "position": [
-                2472,
-                133
-            ]
+            "position": {
+                "x": 2472,
+                "y": 107
+            },
+            "color": "#d487d4",
+            "innerRadius": 119,
+            "outerRadius": 198
         },
         {
-            "color1": "{0.698849,0.457516,0.784314,0}",
-            "color2": "{0,0,0,0}",
             "id": 8,
-            "iradius": 27,
-            "oradius": 32,
-            "rate": 0,
-            "clipping": [
-                [
-                    0,
-                    0
-                ],
-                [
-                    0,
-                    0
-                ]
-            ],
-            "position": [
-                2305,
-                116
-            ]
+            "position": {
+                "x": 2305,
+                "y": 124
+            },
+            "color": "#b275c8",
+            "innerRadius": 27,
+            "outerRadius": 32
         }
     ],
     "objects": [

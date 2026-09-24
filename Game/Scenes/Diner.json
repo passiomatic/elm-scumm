@@ -38,136 +38,88 @@
     ],
     "lights": [
         {
-            "color1": "{0.965686,0.937284,0.724265,0}",
-            "color2": "{0,0,0,0}",
             "id": 0,
-            "iradius": 62,
-            "oradius": 95,
-            "rate": 0,
-            "clipping": [
-                [
-                    0,
-                    0
-                ],
-                [
-                    0,
-                    0
-                ]
-            ],
-            "position": [
-                113,
-                127
-            ]
+            "position": {
+                "x": 113,
+                "y": 53
+            },
+            "color": "#f7efb9",
+            "innerRadius": 62,
+            "outerRadius": 95
         },
         {
-            "color1": "{0.964706,0.937255,0.72549,0}",
-            "color2": "{0,0,0,0}",
             "id": 1,
-            "iradius": 27,
-            "oradius": 45,
-            "rate": 0,
-            "clipping": [
-                [
-                    0,
-                    0
-                ],
-                [
-                    0,
-                    0
-                ]
-            ],
-            "position": [
-                21,
-                109
-            ]
+            "position": {
+                "x": 21,
+                "y": 71
+            },
+            "color": "#f6efb9",
+            "innerRadius": 27,
+            "outerRadius": 45
         },
         {
-            "color1": "{0.581027,0.955882,0.84513,0}",
-            "color2": "{0,0,0,0}",
             "id": 2,
-            "iradius": 42,
-            "oradius": 44,
-            "rate": 0,
-            "clipping": [
-                [
-                    -34,
-                    -17
-                ],
-                [
-                    43,
-                    15
-                ]
-            ],
-            "position": [
-                268,
-                92
-            ]
+            "position": {
+                "x": 268,
+                "y": 88
+            },
+            "color": "#94f4d8",
+            "innerRadius": 42,
+            "outerRadius": 44,
+            "clipping": {
+                "x": -34,
+                "y": -15,
+                "width": 77,
+                "height": 32
+            }
         },
         {
-            "color1": "{0.862745,0.843137,0.678431,0}",
-            "color2": "{0,0,0,0}",
             "id": 3,
-            "iradius": 29,
-            "oradius": 51,
-            "rate": 0,
-            "clipping": [
-                [
-                    -47,
-                    -45
-                ],
-                [
-                    34,
-                    3
-                ]
-            ],
-            "position": [
-                185,
-                71
-            ]
+            "position": {
+                "x": 185,
+                "y": 109
+            },
+            "color": "#dcd7ad",
+            "innerRadius": 29,
+            "outerRadius": 51,
+            "clipping": {
+                "x": -47,
+                "y": -3,
+                "width": 81,
+                "height": 48
+            }
         },
         {
-            "color1": "{0.862745,0.843137,0.678431,0}",
-            "color2": "{0,0,0,0}",
             "id": 4,
-            "iradius": 29,
-            "oradius": 51,
-            "rate": 0,
-            "clipping": [
-                [
-                    -74,
-                    -45
-                ],
-                [
-                    74,
-                    3
-                ]
-            ],
-            "position": [
-                285,
-                71
-            ]
+            "position": {
+                "x": 285,
+                "y": 109
+            },
+            "color": "#dcd7ad",
+            "innerRadius": 29,
+            "outerRadius": 51,
+            "clipping": {
+                "x": -74,
+                "y": -3,
+                "width": 148,
+                "height": 48
+            }
         },
         {
-            "color1": "{0.862745,0.841391,0.676663,0}",
-            "color2": "{0,0,0,0}",
             "id": 5,
-            "iradius": 29,
-            "oradius": 51,
-            "rate": 0,
-            "clipping": [
-                [
-                    -74,
-                    -45
-                ],
-                [
-                    74,
-                    3
-                ]
-            ],
-            "position": [
-                389,
-                71
-            ]
+            "position": {
+                "x": 389,
+                "y": 109
+            },
+            "color": "#dcd7ad",
+            "innerRadius": 29,
+            "outerRadius": 51,
+            "clipping": {
+                "x": -74,
+                "y": -3,
+                "width": 148,
+                "height": 48
+            }
         }
     ],
     "objects": [

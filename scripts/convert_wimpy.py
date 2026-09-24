@@ -3,11 +3,12 @@
 the same field conversions Bank.json/AStreet.json already went
 through: hex colors, {x,y} positions, hotspot corner-pair -> rect,
 explicit "kind", zsort -> zOrder, background/layer names always as a
-JSON array. Validated against Bank.wimpy (reproduces Bank.json
+JSON array, lights normalized into Engine.Scene's `Light` shape
+(`convert_light`). Validated against Bank.wimpy (reproduces Bank.json
 byte-for-byte) and used to produce AStreet.json from AStreet.wimpy.
 
-Fields nothing in Engine.Scene decodes yet (usepos2/usedir2/loop/layer,
-lights) are kept verbatim in the output JSON rather than stripped --
+Fields nothing in Engine.Scene decodes yet (usepos2/usedir2/loop/layer)
+are kept verbatim in the output JSON rather than stripped --
 matching this codebase's convention of leaving genuinely-undecoded
 fields in place rather than guessing what to do with them ahead of
 need.
@@ -159,16 +160,41 @@ def convert_object(obj, room_height):
     return out
 
 
-def convert_light(light):
+def color_to_hex_rgb(s):
+    """`color_to_hex` without the alpha byte -- a light's own `color1`/
+    `color2` alpha is always 0 in every real room (61/61 lights), unused,
+    so it's dropped rather than baked into the JSON as a misleading
+    "fully transparent"."""
+    return color_to_hex(s)[:7]
+
+
+def convert_light(light, room_height):
+    """Normalizes one `.wimpy` light into Engine.Scene's `Light` shape:
+      - `pos` -> `position`, floor-up flipped to top-down (`room_height -
+        y`), same as `convert_object`'s own `position`.
+      - `color1` -> `color`, rgb-only hex (`color_to_hex_rgb`).
+      - `color2`/`rate` -> one optional `flicker`, only when `rate > 0` --
+        the two never appear without each other in any real room (only
+        the two trashcan-fire lights, AStreet 0 and Bank 4, use them).
+      - `clipping` -> an optional, pos-relative rect, via
+        `convert_hotspot` (same floor-up, pos-relative corner pair as a
+        hotspot); `((0,0),(0,0))` is the "no clipping" sentinel, omitted.
+      - `iradius`/`oradius` -> `innerRadius`/`outerRadius`, unchanged.
+    """
     out = OrderedDict()
-    out["color1"] = light["color1"]
-    out["color2"] = light["color2"]
     out["id"] = light["id"]
-    out["iradius"] = light["iradius"]
-    out["oradius"] = light["oradius"]
-    out["rate"] = light["rate"]
-    out["clipping"] = [list(light["clipping"][0]), list(light["clipping"][1])]
-    out["position"] = list(light["pos"])
+    pos_x, pos_y = light["pos"]
+    out["position"] = vec2((pos_x, room_height - pos_y))
+    out["color"] = color_to_hex_rgb(light["color1"])
+    out["innerRadius"] = light["iradius"]
+    out["outerRadius"] = light["oradius"]
+    if light["rate"]:
+        out["flicker"] = OrderedDict(
+            [("color", color_to_hex_rgb(light["color2"])), ("rate", light["rate"])]
+        )
+    (min_x, min_y), (max_x, max_y) = light["clipping"]
+    if (min_x, min_y, max_x, max_y) != (0, 0, 0, 0):
+        out["clipping"] = convert_hotspot(light["clipping"])
     return out
 
 
@@ -252,7 +278,7 @@ def convert(source):
     out["sheet"] = source["sheet"]
     out["layers"] = [convert_layer(l) for l in source.get("layers", [])]
     if "lights" in source:
-        out["lights"] = [convert_light(l) for l in source["lights"]]
+        out["lights"] = [convert_light(l, room_height) for l in source["lights"]]
     out["objects"] = [convert_object(o, room_height) for o in source["objects"]]
     # room_bounds dropped -- see the sanity check in __main__ below,
     # which refuses to drop it silently if it ever isn't just room_size.

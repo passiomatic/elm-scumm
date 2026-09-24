@@ -1,4 +1,4 @@
-module Main exposing (main)
+port module Main exposing (main)
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
@@ -40,7 +40,7 @@ import WebGL
 import WebGL.Texture as GLTexture
 import Zak.Helpers
 import Zak.Interpreter as Interpreter
-import Zak.Runtime exposing (Env, State, Value(..))
+import Zak.Runtime exposing (Env, LogLevel(..), RuntimeError(..), State, Value(..))
 
 
 {-| Fallback logical room height (room-space px), used only while a room's
@@ -548,11 +548,22 @@ type Msg
     | WindowResized Int Int
 
 
+{-| Every drained `LogEntry` goes out as *one* ordered list per call --
+see `Tools/ZakRunner.elm`'s own `logToConsole` doc for why one call per
+entry isn't safe (`Cmd.batch` reordered them). `game.html` subscribes and
+calls `console[entry.level](entry.message)`.
+-}
+port logToConsole : List { level : String, message : String } -> Cmd msg
+
+
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case model of
         Loading loading ->
+            -- Also drained here: the boot transition (`Boot.zak`'s own
+            -- `main()`) runs Zak and lands in `Playing` from this branch.
             loadingUpdate msg loading
+                |> withConsoleLogs
 
         Playing model_ ->
             let
@@ -560,9 +571,68 @@ update msg model =
                     playingUpdate msg model_
             in
             ( Playing newModel, newMsg )
+                |> withConsoleLogs
 
         BootFailed _ ->
             ( model, Cmd.none )
+
+
+{-| The game's one log drain: after every `update`, whatever the Zak side
+queued in `zakState.pendingLogs` (a script's own `Debug.log*`, plus the
+engine's own `logError`s) goes to the browser console, and the queue is
+emptied -- without this, logs were silently lost *and* `pendingLogs`
+grew for the whole session. Draining here, once, rather than next to
+each of the many places `zakState` changes (clicks, ticks, `ChangeRoom`,
+`callGlobal`, ...), means a new one can't forget to.
+-}
+withConsoleLogs : ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+withConsoleLogs ( model, cmd ) =
+    case model of
+        Playing playing ->
+            case Interpreter.drainLogs playing.zakState of
+                ( [], _ ) ->
+                    ( model, cmd )
+
+                ( entries, zakState ) ->
+                    ( Playing { playing | zakState = zakState }
+                    , Cmd.batch [ cmd, logToConsole (List.map Zak.Helpers.toConsoleEntry entries) ]
+                    )
+
+        _ ->
+            ( model, cmd )
+
+
+{-| Queues an engine-side message into the same log queue a script's own
+`Debug.log*` uses, so it reaches the console through `withConsoleLogs`,
+in order with the script's own output.
+-}
+logMessage : LogLevel -> String -> PlayingModel -> PlayingModel
+logMessage level message model =
+    let
+        zakState =
+            model.zakState
+    in
+    { model | zakState = { zakState | pendingLogs = zakState.pendingLogs ++ [ { level = level, message = message } ] } }
+
+
+logError : String -> PlayingModel -> PlayingModel
+logError =
+    logMessage LogError
+
+
+{-| A thread's own `RuntimeError` (from `Interpreter.tick`) -- keeps the
+row/column `AtPosition` carries (`describeRuntimeError` alone would drop
+it). No source line snippet: a thread error carries no file identity to
+look one up with.
+-}
+threadErrorMessage : RuntimeError -> String
+threadErrorMessage error =
+    case error of
+        AtPosition position inner ->
+            "Zak thread error at line " ++ String.fromInt position.row ++ ", column " ++ String.fromInt position.col ++ ": " ++ Zak.Helpers.describeRuntimeError inner
+
+        _ ->
+            "Zak thread error: " ++ Zak.Helpers.describeRuntimeError error
 
 
 loadingUpdate : Msg -> LoadingModel -> ( Model, Cmd Msg )
@@ -742,11 +812,10 @@ startPlaying loading sourceTexts scenes spriteSheetData textures costumes =
 
                                         Boot.BootFileNotFound ->
                                             "Boot error: " ++ Boot.bootFile ++ " was not found among the loaded Zak sources"
-
-                                _ =
-                                    Debug.log "Zak boot error (a .zak source failed to parse/run; continuing as if it defined nothing)" message
                             in
-                            ( modelWithActors, [] )
+                            ( logError ("Zak boot error (a .zak source failed to parse/run; continuing as if it defined nothing): " ++ message) modelWithActors
+                            , []
+                            )
 
                 -- `dt = 0` is fine here -- nothing boot-time produces depends on
                 -- elapsed time (no `Wait`, no animation timing).
@@ -771,11 +840,7 @@ startPlaying loading sourceTexts scenes spriteSheetData textures costumes =
                             afterBoot
 
                         Nothing ->
-                            let
-                                _ =
-                                    Debug.log "Zak boot warning" "main() never called Actor.select -- no actor is placed in the starting room"
-                            in
-                            afterBoot
+                            logMessage LogWarning "Zak boot warning: main() never called Actor.select -- no actor is placed in the starting room" afterBoot
             in
             ( Playing newModel, Cmd.none )
 
@@ -1129,9 +1194,9 @@ every call — see `stampActor`'s/`buildPointTable`'s own doc for why that
 mattered here (a real, otherwise-unbounded heap-growth bug, not a
 hypothetical one).
 
-Per-thread runtime errors from a bad resume are silently dropped, same
-as `ZakRunner`'s own choice and for the same reason — nothing here has
-a second, parallel error channel to surface them through yet.
+Per-thread runtime errors from a bad resume (the thread itself is
+dropped by `Interpreter.tick`) go to the browser console, via
+`logError`/`withConsoleLogs`.
 
 -}
 tickZak : Float -> PlayingModel -> PlayingModel
@@ -1140,7 +1205,7 @@ tickZak dt model =
         freshState =
             Actor.refreshLiveState model.actors model.zakState
 
-        ( state1, _ ) =
+        ( state1, threadErrors ) =
             Interpreter.tick dt freshState
 
         ( effects, state2 ) =
@@ -1149,7 +1214,11 @@ tickZak dt model =
         changes =
             List.filterMap Load.toWorldChange effects
     in
-    { model | zakState = state2, pendingChanges = model.pendingChanges ++ changes }
+    -- `tick` accumulates errors newest-first; reversed to log them in the
+    -- order the threads actually failed.
+    List.foldl (threadErrorMessage >> logError)
+        { model | zakState = state2, pendingChanges = model.pendingChanges ++ changes }
+        (List.reverse threadErrors)
 
 
 applyChangesHelp : Float -> List WorldChange -> PlayingModel -> PlayingModel
@@ -1426,8 +1495,8 @@ applyChangesHelp dt changes model =
                     in
                     applyChangesHelp dt rest { model | actors = newActors }
 
-                ScriptError _ ->
-                    applyChangesHelp dt rest model
+                ScriptError message ->
+                    applyChangesHelp dt rest (logError message model)
 
                 SilenceAllActors ->
                     applyChangesHelp dt

@@ -13,8 +13,17 @@
   <div id="app"></div>
   <script src="./build/app.js"></script>
   <script>
-    Elm.Main.init({
+    var app = Elm.Main.init({
       node: document.getElementById("app")
+    });
+
+    // Zak's Debug.log* output plus the engine's own script errors (see
+    // Main.elm's withConsoleLogs). One port call carries the whole ordered
+    // list, iterated here in order -- same as zak-runner.html.
+    app.ports.logToConsole.subscribe(function (entries) {
+      entries.forEach(function (entry) {
+        console[entry.level](entry.message);
+      });
     });
   </script>
 </body>

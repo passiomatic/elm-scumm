@@ -25,7 +25,7 @@ import Html.Events exposing (onClick, onInput)
 import Set exposing (Set)
 import Zak.Helpers
 import Zak.Interpreter as Interpreter exposing (Error)
-import Zak.Runtime exposing (LogEntry, LogLevel(..), State, Value(..))
+import Zak.Runtime exposing (State, Value(..))
 
 
 {-| The one JS-facing effect this tool has: hand every `LogEntry` drained
@@ -105,42 +105,8 @@ drainAndLog state =
         Cmd.none
 
       else
-        logToConsole (List.map toPortEntry entries)
+        logToConsole (List.map Zak.Helpers.toConsoleEntry entries)
     )
-
-
-toPortEntry : LogEntry -> { level : String, message : String }
-toPortEntry entry =
-    { level = consoleMethod entry.level, message = entry.message }
-
-
-{-| The real `console.*` method each `LogLevel` maps to. None of the five
-match their Zak-level `Debug.log*` names *literally* — `Debug.log` maps
-to `console.log`, not a `console.print`/`console.debug`/... family this
-already isn't — but each is still the obvious, predictable suffix once
-the shared `Debug.log`/`Debug.log_` prefix is stripped off, except
-`LogWarning`: `console.warn`, not `console.warning` (the one place the
-browser API's own naming and Zak's diverge — `warning` chosen for
-`Debug.log_warning` to read better as an imperative-verb suffix than the
-browser's own noun-shaped `warn` would).
--}
-consoleMethod : LogLevel -> String
-consoleMethod level =
-    case level of
-        LogPrint ->
-            "log"
-
-        LogDebug ->
-            "debug"
-
-        LogInfo ->
-            "info"
-
-        LogWarning ->
-            "warn"
-
-        LogError ->
-            "error"
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )

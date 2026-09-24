@@ -1,14 +1,55 @@
-module Zak.Helpers exposing (formatError)
+module Zak.Helpers exposing (describeRuntimeError, formatError, toConsoleEntry)
 
 {-| Cross-cutting Zak utilities that don't belong to any one type's own
-home module — the `Zak` namespace's counterpart to `Engine.Helpers`.
-Currently just `formatError`, below.
+home module — the `Zak` namespace's counterpart to `Engine.Helpers`:
+error formatting (`formatError`, `describeRuntimeError`) and the
+`LogEntry` → browser-console mapping every embedder's log port shares
+(`toConsoleEntry`).
 -}
 
 import Parser exposing (DeadEnd, Problem(..))
 import Zak.AST exposing (Position)
 import Zak.Interpreter as Interpreter exposing (Error)
-import Zak.Runtime exposing (RuntimeError(..), Value(..))
+import Zak.Runtime exposing (LogEntry, LogLevel(..), RuntimeError(..), Value(..))
+
+
+{-| One drained `LogEntry` as the plain record an embedder's
+`logToConsole` port sends to JS, which then only has to call
+`console[entry.level](entry.message)` -- used by both `Main.elm` (the
+game) and `Tools/ZakRunner.elm`, so the level-name mapping exists once.
+-}
+toConsoleEntry : LogEntry -> { level : String, message : String }
+toConsoleEntry entry =
+    { level = consoleMethod entry.level, message = entry.message }
+
+
+{-| The real `console.*` method each `LogLevel` maps to. None of the five
+match their Zak-level `Debug.log*` names *literally* — `Debug.log` maps
+to `console.log`, not a `console.print`/`console.debug`/... family this
+already isn't — but each is still the obvious, predictable suffix once
+the shared `Debug.log`/`Debug.log_` prefix is stripped off, except
+`LogWarning`: `console.warn`, not `console.warning` (the one place the
+browser API's own naming and Zak's diverge — `warning` chosen for
+`Debug.log_warning` to read better as an imperative-verb suffix than the
+browser's own noun-shaped `warn` would).
+-}
+consoleMethod : LogLevel -> String
+consoleMethod level =
+    case level of
+        LogPrint ->
+            "log"
+
+        LogDebug ->
+            "debug"
+
+        LogInfo ->
+            "info"
+
+        LogWarning ->
+            "warn"
+
+        LogError ->
+            "error"
 
 
 {-| A one-line, plain-English description of a `Zak.Interpreter.Error`,

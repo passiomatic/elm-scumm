@@ -1524,7 +1524,7 @@ resolveCostumeAssets model sceneAssets actor =
 (`resolveCostumeAssets`, covering both a fetched costume and a room's own
 object animations) then delegates the actual entity-building to
 `Engine.Actor.toEntity`, the same "resolve which assets apply here,
-build entities in `Engine.*`" split `Engine.Scene`'s own `frameEntity`/
+build entities in `Engine.*`" split `Engine.Scene`'s own old `frameEntity`/
 `objectEntity` already established. `[]` whenever nothing resolves at
 all -- no costume field on this actor's `zakBehavior`, no matching room
 object with animations either, or the resolved costume's assets haven't
@@ -1546,7 +1546,7 @@ standing" point `walkTo`/`isCloseTo`/`ChangeRoom` already use) is passed
 through to `Engine.Actor.toEntity` alongside `scale` itself, not just
 used for the scale-curve lookup above -- `scale` needs to pivot around
 this exact same point when it's actually applied to the sprite
-(`Engine.Actor.rigEntities`/`Shaders.frameEntity`), or a scaled actor's
+(`Engine.Actor.rigEntities`/`spriteEntity`), or a scaled actor's
 feet visibly detach from wherever she's standing (confirmed live this
 session: shrinking Delores around her sprite's own geometric center,
 `actor.position`, instead of this anchor point, pulls her feet up off a

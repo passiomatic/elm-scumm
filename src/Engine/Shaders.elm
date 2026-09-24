@@ -5,23 +5,18 @@ module Engine.Shaders exposing
     , atlasSize
     , entityFor
     , fragmentShader
-    , frameEntity
     , quad
     , toGL
     , vertexShader
     )
 
-{-| The shared, textured-quad-on-an-atlas WebGL primitives every real
-scene-rendering module needs -- factored out of `Engine.Scene` (where all
-of this used to live) once `Engine.Actor.toEntity` needed `frameEntity`
-too: an actor/object's own rendering had no business reaching into
-`Engine.Scene` for it (`Engine.Scene` has no callers of `frameEntity` left
-inside itself either, now that `objectEntity`/`renderableFrame` are gone
--- see `design/Engine Implementation.md`'s "Costume" section), and the
-underlying `quad`/`entityFor`/`atlasSize` plumbing `Engine.Scene`'s own
-`tilesMesh`/`layerEntity` still need is exactly the same plumbing
-`frameEntity` needs too. One shared module, not two copies of the same
-shaders.
+{-| The shared, textured-quad-on-an-atlas WebGL primitives -- factored
+out of `Engine.Scene` (where all of this used to live). `Engine.Scene`'s
+static tile layers use all of it (`quad`/`Vertex`/`vertexShader`/
+`entityFor`); `Engine.Actor`'s own sprite rendering (its own unit-quad
+mesh and vertex shader, see its "RENDERING (sprites)" section) reuses
+`fragmentShader`, `atlasSize`, `toGL` and `ambientVec3`. One shared
+module, not two copies of the same shaders.
 
 **Deliberately not `Engine.SceneFx`'s home too** -- `SceneFx` needs its own,
 genuinely different `Vertex`/`Uniforms`/shaders (flat-color quads, no
@@ -111,8 +106,12 @@ where a future point-light's own additive contribution would join the
 same clamp, unmodified). Standard alpha blending (`entityFor`'s own
 `Blend.add` setting) makes a trimmed frame's transparent padding actually
 transparent instead of opaque black/white, same as before this existed.
+
+Typed with an extensible record (only the two uniforms it actually reads)
+rather than `Uniforms` itself, so `Engine.Actor`'s own sprite vertex
+shader, with its own wider uniforms record, can pair with it too.
 -}
-fragmentShader : Shader {} Uniforms { vUv : V2.Vec2 }
+fragmentShader : Shader {} { u | atlas : Texture, ambientColor : Vec3 } { vUv : V2.Vec2 }
 fragmentShader =
     [glsl|
 
@@ -183,10 +182,9 @@ atlasSize atlas =
 {-| Builds both triangles of one frame's quad, in room-space pixels, with
 UV coordinates pointing at that frame's own packed rect in the atlas.
 `origin` is the quad's own top-left corner *before* the frame's own
-`offset` (its trim position within its `sourceSize` canvas) -- callers
-pass a tile's running X position (`Engine.Scene.tilesMesh`) or an
-actor/object's computed top-left (`frameEntity`); a frame is drawn at
-`offset` inside whatever local origin its caller already placed it at.
+`offset` (its trim position within its `sourceSize` canvas) -- its
+caller (`Engine.Scene.tilesMesh`) passes a tile's running X position; a
+frame is drawn at `offset` inside whatever local origin was passed.
 
 UV math: an atlas pixel `(px, py)` (top-left origin, Y-down, exactly
 what `frame.x`/`.y` already are) becomes `(px / atlasWidth, 1 - py /
@@ -199,20 +197,11 @@ Triangle winding isn't controlled for (no backface culling is enabled
 anywhere this is used), so it doesn't matter which diagonal splits the
 quad or which order each triangle's three corners come in.
 
-`flip`, when `True`, swaps which screen-space corner samples which edge
-of the atlas rect (left corners sample the *right* edge's U and vice
-versa) instead of moving any vertex position -- the quad's own footprint
-(and so `frameEntity`'s `anchor` centering) stays exactly where it was,
-only the pixels drawn inside it mirror horizontally. **Known
-simplification**: only the sampled UVs mirror, not `geometry.offset`
-itself -- a frame trimmed asymmetrically (more padding on one side than
-the other) will mirror with its trim on the "wrong" side too. Good
-enough to read as a recognizable mirror; not attempted to correct here
-(see `Engine.Actor`'s own `poseSuffix` doc for why this exists --
-DeloresDev has no real `_left` art, only a runtime mirror of `_right`).
+No mirroring here: tiles never flip. Sprite flipping lives in
+`Engine.Actor.spriteRects`.
 -}
-quad : Float -> Float -> Float -> Float -> Bool -> FrameGeometry -> List ( Vertex, Vertex, Vertex )
-quad atlasWidth atlasHeight originX originY flip geometry =
+quad : Float -> Float -> Float -> Float -> FrameGeometry -> List ( Vertex, Vertex, Vertex )
+quad atlasWidth atlasHeight originX originY geometry =
     let
         left =
             originX + geometry.offset.x
@@ -229,12 +218,11 @@ quad atlasWidth atlasHeight originX originY flip geometry =
         uvAt atlasX atlasY =
             V2.vec2 (atlasX / atlasWidth) (1 - atlasY / atlasHeight)
 
-        ( uvLeftX, uvRightX ) =
-            if flip then
-                ( geometry.frame.x + geometry.frame.width, geometry.frame.x )
+        uvLeftX =
+            geometry.frame.x
 
-            else
-                ( geometry.frame.x, geometry.frame.x + geometry.frame.width )
+        uvRightX =
+            geometry.frame.x + geometry.frame.width
 
         topLeft =
             { position = V2.vec2 left top, uv = uvAt uvLeftX geometry.frame.y }
@@ -249,80 +237,3 @@ quad atlasWidth atlasHeight originX originY flip geometry =
             { position = V2.vec2 right bottom, uv = uvAt uvRightX (geometry.frame.y + geometry.frame.height) }
     in
     [ ( topLeft, topRight, bottomRight ), ( topLeft, bottomRight, bottomLeft ) ]
-
-
-{-| Builds one entity for a single frame, anchored at a world-space point
-(`center`) -- the frame's own `sourceSize` box centered on that point,
-unscaled. Used by `Engine.Actor.toEntity` for every actor/object's own
-current frame, and (indirectly, via `quad`/`entityFor`/`atlasSize`
-directly, not this function) by `Engine.Scene`'s own tile layers.
-
-`center` is deliberately simple: just "the point this frame's
-`sourceSize` box is centered on" (always the sprite's real geometric
-center, `actor.position`) -- see `Engine.Actor`'s own doc for why that's
-good enough for now.
-
-`pivot` is a *separate* point (usually not equal to `center`) the
-`scale` transform itself pivots around -- see `scale`'s own doc below
-for why these two can't be the same point. `Engine.Actor.flatEntity`
-(never scales) passes `actor.position` for both, a no-op either way at
-`scale = 1.0`.
-
-`flip` passes straight through to `quad` -- see its own doc for exactly
-what mirroring does and doesn't do here.
-
-`scale` (1.0 = no change) grows/shrinks the sprite around `pivot`, not
-`center` -- confirmed live this session that pivoting around `center`
-(the sprite's own geometric middle) instead is a real, visible bug: for
-a real actor's own default anchor ratio (bottom-center/"feet",
-`Engine.Actor.anchorOffset`'s own doc), `pivot` sits `sourceSize.y / 2`
-pixels *below* `center` -- scaling around `center` drags the feet up
-toward the sprite's own middle by `(sourceSize.y / 2) * (1 - scale)`
-pixels, visibly detaching an actor's feet from the ground/doorway she's
-actually standing on the moment `scale /= 1`, even though every
-position-dependent game-logic concern (`walkTo`, proximity checks, the
-scale curve's own Y lookup) already correctly treats that anchor point,
-not `center`, as "where she is." Applied here, as a post-processing pass
-over the triangles `quad` already built (still centered on `center`,
-unscaled), rather than threading it into `quad` itself: `quad` has a
-second real caller (`Engine.Scene`'s own tile/layer rendering, calling
-it directly, no `frameEntity` involved) with no scale concept at all, so
-`quad` stays scale-agnostic and unchanged. `Vertex.position` is
-`Math.Vector2.Vec2` (WebGL's own linear-algebra type, not this
-codebase's `AltMath.Vector2`) -- `V2.add`/`V2.sub`/`V2.scale` (confirmed
-real `elm-explorations/linear-algebra` API) do the
-`pivot + (position - pivot) * scale` transform directly in that space,
-converting `pivot` itself once.
-
-`ambientColor` passes straight through to `entityFor` -- the current
-room's own `Scene.ambientLight`, same as every other entity this module
-builds (see `Uniforms`' own doc).
--}
-frameEntity : Mat4 -> Vec2 -> Color -> Texture -> Vec2 -> Vec2 -> Float -> Bool -> FrameGeometry -> Entity
-frameEntity projection camera ambientColor atlas center pivot scale flip geometry =
-    let
-        ( atlasWidth, atlasHeight ) =
-            atlasSize atlas
-
-        originX =
-            center.x - geometry.sourceSize.x / 2
-
-        originY =
-            center.y - geometry.sourceSize.y / 2
-
-        pivotV2 =
-            V2.vec2 pivot.x pivot.y
-
-        scaleVertex vertex =
-            { vertex | position = V2.add pivotV2 (V2.scale scale (V2.sub vertex.position pivotV2)) }
-
-        scaleTriangle ( a, b, c ) =
-            ( scaleVertex a, scaleVertex b, scaleVertex c )
-
-        mesh =
-            WebGL.triangles
-                (quad atlasWidth atlasHeight originX originY flip geometry
-                    |> List.map scaleTriangle
-                )
-    in
-    entityFor projection camera 1 ambientColor atlas mesh

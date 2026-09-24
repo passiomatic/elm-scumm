@@ -53,6 +53,7 @@ module Engine.Actor exposing
     , setZOrder
     , setZakBehavior
     , silence
+    , spriteRects
     , stopWalking
     , toEntity
     , update
@@ -90,16 +91,20 @@ import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
 import Engine.Walkbox as Walkbox exposing (Walkbox)
 import Engine.Shaders as Shaders
-import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
+import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Engine.Geometry as Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A
 import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 exposing (Mat4)
+import Math.Vector2 as V2
+import Math.Vector3 exposing (Vec3)
+import Math.Vector4 as V4 exposing (Vec4)
 import Set exposing (Set)
 import Time exposing (Posix)
 import Verb
-import WebGL exposing (Entity)
+import WebGL exposing (Entity, Mesh, Shader)
+import WebGL.Settings.Blend as Blend
 import WebGL.Texture exposing (Texture)
 import Zak.Interpreter as Interpreter
 import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
@@ -426,7 +431,7 @@ absHotspot actor =
 `Engine.Actor`'s own field doc. Resolved against `sourceSize` (the
 costume's own pixel dimensions, uniform across every frame of a given
 costume -- confirmed against real `SpriteSheets/Delores.json`), *not*
-against `sourceSize / 2`: `frameEntity` already centers a rendered frame
+against `sourceSize / 2`: `spriteEntity` already centers a rendered frame
 on `actor.position`, so the offset from that center to the ratio point is
 `sourceSize * (anchor - 0.5)` -- e.g. the default `(0.5, 1.0)` (bottom
 -center/"feet") works out to `(0, +sourceSize.y / 2)`, half the sprite's
@@ -890,7 +895,7 @@ real animation-name suffix and whether it needs mirroring. `Front`
 every one of the 98 real entries in `Animation/DeloresAnimation.json`:
 exactly three directional suffixes exist per verb (`_front`/`_back`/
 `_right`), never `_left` -- so `Left` reuses the real `_right` frame
-with `flip = True` (`Shaders.frameEntity`'s own `flip` parameter mirrors
+with `flip = True` (`spriteEntity`'s own `flip` parameter mirrors
 it in place).
 -}
 poseSuffix : Direction -> ( String, Bool )
@@ -1208,7 +1213,7 @@ turns out to be. `[]` only if the resolved animation name itself doesn't
 resolve to a real frame (an unauthored name, or the sheet doesn't have
 it) -- `costumeAssets` itself is assumed already-resolved by the caller
 (`Main.elm`), the same "only called once something real is known to
-exist" contract `Engine.Scene`'s own `frameEntity` already follows.
+exist" contract `spriteEntity` already follows.
 
 Called once per actor in the current room (`Main.elm`'s `sceneView`), so
 any actor with a real costume -- fetched (`default_costume`/
@@ -1235,7 +1240,7 @@ sprite's own geometric center) for any actor whose anchor ratio isn't
 literally `(0.5, 0.5)`. Confirmed live this session that passing
 `actor.position` here instead (the bug this parameter fixes) visibly
 detaches a scaled actor's feet from the ground/doorway she's standing
-on -- see `Shaders.frameEntity`'s own doc for the exact math. Passed
+on -- see `spriteEntity`'s own doc for the exact math. Passed
 through to `rigEntities` only; irrelevant to `flatEntity`, which never
 scales.
 -}
@@ -1262,7 +1267,7 @@ hide_default_layers` (`Engine.Natives`) for why a real costume rig needs
 this at all: every layer a costume defines (all 6 head visemes, both
 hats, both eyes, `splash`, `blink`) exists in the resolved `Animation`
 and would otherwise all draw at once. Now also the one costume-rendering
-path that actually applies `scale` (`Shaders.frameEntity`'s own new
+path that actually applies `scale` (`spriteEntity`'s own
 parameter) -- see `toEntity`'s own doc for why.
 -}
 rigEntities : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> Float -> Vec2 -> Actor -> List ( Int, Entity )
@@ -1295,7 +1300,7 @@ rigEntities projectionMatrix camera ambientColor time costumeAssets scale pivot 
             actor.playingAnimation |> Maybe.map .loop |> Maybe.withDefault True
 
         buildEntity zOrder geometry =
-            ( zOrder, Shaders.frameEntity projectionMatrix camera ambientColor costumeAssets.texture actor.position pivot scale flip geometry )
+            ( zOrder, spriteEntity projectionMatrix camera ambientColor costumeAssets.texture actor.position pivot scale flip geometry )
 
         layerEntity ( index, layer ) =
             frameNameAt time maybeStartTime loop layer.fps layer.frames
@@ -1339,9 +1344,177 @@ flatEntity projectionMatrix camera ambientColor time costumeAssets actor =
             actor.playingAnimation |> Maybe.map .loop |> Maybe.withDefault False
     in
     flatAnimationFrame time maybeStartTime requestedLoop costumeAssets.spriteSheet animationName_ costumeAssets.animations
-        |> Maybe.map (\geometry -> ( actor.zOrder, Shaders.frameEntity projectionMatrix camera ambientColor costumeAssets.texture actor.position actor.position 1.0 False geometry ))
+        |> Maybe.map (\geometry -> ( actor.zOrder, spriteEntity projectionMatrix camera ambientColor costumeAssets.texture actor.position actor.position 1.0 False geometry ))
         |> Maybe.map List.singleton
         |> Maybe.withDefault []
+
+
+
+-- RENDERING (sprites)
+--
+-- Every actor/object frame draws the same `unitQuad` mesh, placed and
+-- cropped entirely by uniforms (`SpriteUniforms`). The mesh never changes,
+-- so `elm-explorations/webgl` uploads it to the GPU once: its buffer cache
+-- is keyed by mesh *identity* (a `WeakMap`, `Elm/Kernel/WebGL.js`), and a
+-- mesh built fresh per frame -- what this replaced -- misses that cache
+-- every time and re-uploads. Lives here, not in `Engine.Shaders`: actors
+-- are its only users; `Engine.Shaders` keeps the shared tile/quad
+-- plumbing `Engine.Scene` also needs.
+
+
+{-| One corner of the unit quad, `(0,0)` top-left to `(1,1)` bottom-right.
+A record even with one field: `elm-explorations/webgl` binds mesh data to
+GLSL `attribute`s by field name (`corner` here), so a bare `Vec2` can't be
+a vertex.
+-}
+type alias SpriteVertex =
+    { corner : V2.Vec2 }
+
+
+{-| Must stay a top-level constant -- evaluated once, one JS object for
+the program's whole lifetime. Built inside a `let` or a function instead,
+it would be a new mesh every frame again, defeating the whole point.
+-}
+unitQuad : Mesh SpriteVertex
+unitQuad =
+    let
+        at x y =
+            SpriteVertex (V2.vec2 x y)
+    in
+    WebGL.triangles
+        [ ( at 0 0, at 1 0, at 1 1 )
+        , ( at 0 0, at 1 1, at 0 1 )
+        ]
+
+
+{-| `Shaders.Uniforms`' five fields (same names and types, so
+`Shaders.fragmentShader` pairs with `spriteVertexShader` unchanged) plus
+the per-sprite placement: `destRect` (left, top, width, height -- room
+px, unscaled), `uvRect` (u/v at the top-left corner, then u/v at the
+bottom-right -- flip already applied), and the `scale` + `pivot` it
+grows/shrinks around.
+-}
+type alias SpriteUniforms =
+    { projection : Mat4
+    , cameraOffset : V2.Vec2
+    , parallax : Float
+    , atlas : Texture
+    , ambientColor : Vec3
+    , destRect : Vec4
+    , uvRect : Vec4
+    , pivot : V2.Vec2
+    , scale : Float
+    }
+
+
+spriteVertexShader : Shader SpriteVertex SpriteUniforms { vUv : V2.Vec2 }
+spriteVertexShader =
+    [glsl|
+
+attribute vec2 corner;
+uniform mat4 projection;
+uniform vec2 cameraOffset;
+uniform float parallax;
+uniform vec4 destRect;
+uniform vec4 uvRect;
+uniform vec2 pivot;
+uniform float scale;
+varying vec2 vUv;
+
+void main () {
+    vec2 local = destRect.xy + corner * destRect.zw;
+    vec2 world = pivot + (local - pivot) * scale;
+    gl_Position = projection * vec4(world - cameraOffset * parallax, 0.0, 1.0);
+    vUv = mix(uvRect.xy, uvRect.zw, corner);
+}
+
+|]
+
+
+{-| Where a frame lands (`destRect`) and which atlas pixels it samples
+(`uvRect`) -- the CPU half of `spriteEntity`, pure so it can be tested.
+
+`destRect`: the frame's own `sourceSize` box is centered on `center`, and
+the packed (trimmed) `frame` sits at `offset` inside it -- see
+`Engine.SpriteSheet.FrameGeometry`'s own doc.
+
+`uvRect`: an atlas pixel `(px, py)` (top-left origin, Y-down) becomes
+`(px / atlasWidth, 1 - py / atlasHeight)` -- the `1 -` matches
+`Engine.Assets.fetchTexture`'s own `flipY = True` (same math as
+`Shaders.quad`). `flip` swaps which edge's `u` the left and right corners
+sample, mirroring the pixels without moving the quad. **Known
+simplification**: `offset` itself isn't mirrored, so an asymmetrically
+trimmed frame mirrors with its trim on the "wrong" side too (see
+`poseSuffix`'s own doc for why flipping exists at all -- DeloresDev has
+no real `_left` art, only a runtime mirror of `_right`).
+-}
+spriteRects : Float -> Float -> Vec2 -> Bool -> FrameGeometry -> { destRect : Vec4, uvRect : Vec4 }
+spriteRects atlasWidth atlasHeight center flip geometry =
+    let
+        left =
+            center.x - geometry.sourceSize.x / 2 + geometry.offset.x
+
+        top =
+            center.y - geometry.sourceSize.y / 2 + geometry.offset.y
+
+        uLeftEdge =
+            geometry.frame.x / atlasWidth
+
+        uRightEdge =
+            (geometry.frame.x + geometry.frame.width) / atlasWidth
+
+        ( uAtLeft, uAtRight ) =
+            if flip then
+                ( uRightEdge, uLeftEdge )
+
+            else
+                ( uLeftEdge, uRightEdge )
+    in
+    { destRect = V4.vec4 left top geometry.frame.width geometry.frame.height
+    , uvRect =
+        V4.vec4 uAtLeft
+            (1 - geometry.frame.y / atlasHeight)
+            uAtRight
+            (1 - (geometry.frame.y + geometry.frame.height) / atlasHeight)
+    }
+
+
+{-| One entity for a single frame, its `sourceSize` box centered on
+`center` (the sprite's geometric center, `actor.position`).
+
+`scale` (1.0 = no change) grows/shrinks the sprite around `pivot`, not
+`center` -- for a real actor `pivot` is its anchor (`absAnchor`, the
+"feet", `sourceSize.y / 2` below `center` for the default bottom-center
+ratio). Scaling around `center` instead drags the feet up by
+`(sourceSize.y / 2) * (1 - scale)` pixels, visibly detaching a scaled
+actor from the floor/doorway she's standing on -- confirmed live.
+`flatEntity` (never scales) passes `actor.position` for both, a no-op at
+`scale = 1.0`. The transform itself runs in `spriteVertexShader`.
+-}
+spriteEntity : Mat4 -> Vec2 -> Color -> Texture -> Vec2 -> Vec2 -> Float -> Bool -> FrameGeometry -> Entity
+spriteEntity projection camera ambientColor atlas center pivot scale flip geometry =
+    let
+        ( atlasWidth, atlasHeight ) =
+            Shaders.atlasSize atlas
+
+        rects =
+            spriteRects atlasWidth atlasHeight center flip geometry
+    in
+    WebGL.entityWith
+        [ Blend.add Blend.srcAlpha Blend.oneMinusSrcAlpha ]
+        spriteVertexShader
+        Shaders.fragmentShader
+        unitQuad
+        { projection = projection
+        , cameraOffset = Shaders.toGL camera
+        , parallax = 1
+        , atlas = atlas
+        , ambientColor = Shaders.ambientVec3 ambientColor
+        , destRect = rects.destRect
+        , uvRect = rects.uvRect
+        , pivot = Shaders.toGL pivot
+        , scale = scale
+        }
 
 
 {-| Which animation an object shows before anything ever plays one for it

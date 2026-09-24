@@ -863,13 +863,9 @@ layerZOrder zOrder =
 -- deleted now that every real room renders through this instead).
 --
 -- The actual shader/quad/entity-building primitives (`Vertex`/`Uniforms`,
--- `vertexShader`/`fragmentShader`, `toGL`, `entityFor`/`atlasSize`/`quad`,
--- `frameEntity`) live in `Engine.Shaders` now, not here -- factored out
--- once `Engine.Actor.toEntity` needed `frameEntity` too, and reaching
--- into `Engine.Scene` for it (a module with no `frameEntity` callers of
--- its own left, once `objectEntity`/`renderableFrame` were deleted) was
--- the wrong direction for that dependency to run. See `Engine.Shaders`'
--- own module doc.
+-- `vertexShader`/`fragmentShader`, `toGL`, `entityFor`/`atlasSize`/`quad`)
+-- live in `Engine.Shaders`, shared with `Engine.Actor`'s own sprite
+-- rendering. See `Engine.Shaders`' own module doc.
 
 
 {-| Every one of this `Scene`'s own _layer_ entities (its own tiles
@@ -976,7 +972,7 @@ tilesMesh atlas sheet names =
 
                 Just geometry ->
                     ( tileX + geometry.sourceSize.x
-                    , triangles ++ Shaders.quad atlasWidth atlasHeight tileX 0 False geometry
+                    , triangles ++ Shaders.quad atlasWidth atlasHeight tileX 0 geometry
                     )
     in
     List.foldl step ( 0, [] ) names |> Tuple.second |> WebGL.triangles

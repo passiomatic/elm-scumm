@@ -7,6 +7,7 @@ This is a working design log, not a finished spec — it records rationale and d
 # Design goals
 
 * Keep the API between boundaries small enough
+* Try to model Elm types  to make imposible states impossible
 * Do not scatter Elm code around modules if there isn't a clear division of labour among them 
 
 ## Where new code lives

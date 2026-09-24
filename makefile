@@ -5,12 +5,10 @@ all: dev
 clean:
 	rm -rf build/
 
-# manifest.py itself requires an explicit game folder (no default) -- this
-# target still defaults to "Game" for `make manifest`/`make dev`/`make build`
-# etc, so the common case stays a one-word command; an explicit
-# `make manifest ManiacMansion` overrides it.
+# Hardcoded to "Game" for now -- makes explicit which game this build is
+# for. Revisit if/when a second game folder actually shows up.
 manifest:
-	python3 scripts/manifest.py $(or $(if $(filter manifest,$(firstword $(MAKECMDGOALS))),$(filter-out manifest,$(MAKECMDGOALS))),Game)
+	python3 scripts/manifest.py Game
 
 copy:
 	mkdir -p build
@@ -32,9 +30,3 @@ guide:
 
 dev: copy manifest
 	npx elm-watch hot
-
-# Lets `make manifest ManiacMansion` pass "ManiacMansion" through as an
-# argument (via $(MAKECMDGOALS) above) instead of make trying, and
-# failing, to build it as a target of its own.
-%:
-	@:

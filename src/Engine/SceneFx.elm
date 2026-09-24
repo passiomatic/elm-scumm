@@ -240,9 +240,9 @@ same batching idiom `Engine.Scene.tilesMesh` already uses for a layer's
 tiles. Same per-row math the old, pre-`Timing` version had (`
 maxBlindHeight` = an even `blindCount`-way split of the screen,
 `blindHeight` lerped by how far into `timing.duration` this frame is,
-`timing.direction` flips which end it lerps from/to). Rebuilt fresh every
-frame -- correctness first, matching `Engine.Scene.entitiesWithZOrder`'s
-own stated precedent for WebGL meshes in this codebase.
+`timing.direction` flips which end it lerps from/to). Still rebuilt fresh
+every frame (unlike `Engine.Scene`'s own layer meshes, now built once) --
+only ever runs during a transition, so it hasn't been worth fixing yet.
 -}
 blindsMesh : Float -> Float -> Timing -> Mesh Vertex
 blindsMesh width height timing =

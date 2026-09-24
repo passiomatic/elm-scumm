@@ -159,18 +159,25 @@ type alias PlayingModel =
     , costumeAnimations : Dict String (LoadStatus (List Animation))
     , spriteSheets : Dict String (LoadStatus SpriteSheet)
     , glTextures : Dict String (LoadStatus GLTexture.Texture)
+
+    -- Every room's layer meshes, built once in `initPlaying` (see
+    -- `Engine.Scene.layerMeshes`) -- kept here, not rebuilt in `view`,
+    -- so each mesh keeps its JS identity and its GPU buffers stay cached.
+    , sceneLayerMeshes : Dict SceneId (List Scene.LayerMesh)
     }
 
 
 {-| A room's full renderable bundle -- `Engine.Scene`'s `entitiesBehindActors`/
 `entitiesInFrontOfActors` need the decoded geometry, its matching sprite
 sheet's frame data, and the loaded WebGL texture those frames crop from,
-all three together.
+all three together. `layerMeshes` is the prebuilt geometry for the
+scene's own layers (`sceneLayerMeshes`).
 -}
 type alias SceneAssets =
     { scene : Scene
     , spriteSheet : SpriteSheet
     , texture : GLTexture.Texture
+    , layerMeshes : List Scene.LayerMesh
     }
 
 
@@ -187,7 +194,10 @@ sceneAssetsFor : SceneId -> PlayingModel -> LoadStatus SceneAssets
 sceneAssetsFor roomId model =
     case Dict.get roomId model.scenes |> Maybe.withDefault Assets.NotAsked of
         Assets.Loaded scene ->
-            Assets.map2 (SceneAssets scene)
+            Assets.map2
+                (\spriteSheet texture ->
+                    SceneAssets scene spriteSheet texture (Dict.get roomId model.sceneLayerMeshes |> Maybe.withDefault [])
+                )
                 (Dict.get scene.sheet model.spriteSheets |> Maybe.withDefault Assets.NotAsked)
                 (Dict.get scene.sheet model.glTextures |> Maybe.withDefault Assets.NotAsked)
 
@@ -509,6 +519,18 @@ initPlaying windowWidth startingScene scenes spriteSheetData textures costumeAni
     , spriteSheets = Dict.map (\_ spriteSheet -> Assets.Loaded spriteSheet) spriteSheetData
     , costumeAnimations = Dict.map (\_ animations -> Assets.Loaded animations) costumeAnimations
     , glTextures = Dict.map (\_ texture -> Assets.Loaded texture) textures
+    , sceneLayerMeshes =
+        Dict.foldl
+            (\sceneId scene meshes ->
+                case ( Dict.get scene.sheet textures, Dict.get scene.sheet spriteSheetData ) of
+                    ( Just texture, Just spriteSheet ) ->
+                        Dict.insert sceneId (Scene.layerMeshes texture spriteSheet scene) meshes
+
+                    _ ->
+                        meshes
+            )
+            Dict.empty
+            scenes
     }
 
 
@@ -1642,7 +1664,7 @@ sceneView model =
                         -- sorted together by the shared numeric sort key
                         -- all three carry.
                         entities =
-                            (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture assets.spriteSheet assets.scene
+                            (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture assets.scene.ambientLight assets.layerMeshes
                                 ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (Engine.actorsInRoom (Just room.name) model.actors)
                                 ++ SceneFx.entitiesWithZOrder projectionMatrix width height model.fx
                             )

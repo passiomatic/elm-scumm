@@ -1,11 +1,13 @@
 module Engine.Scene exposing
     ( LayerEntry
+    , LayerMesh
     , ObjectEntry
     , ObjectKind(..)
     , Scene
     , codec
     , entitiesWithZOrder
     , find
+    , layerMeshes
     , make
     , natives
     , parseScaling
@@ -914,23 +916,45 @@ and `sky` last, painting the sky gradient over the whole room. Confirmed
 live: that exact bug was what made the floor render as a smeared
 gradient before this sort key existed.
 
-Deliberately not optimized yet: every mesh here is rebuilt from scratch
-on every call (i.e. every `view`), which the `elm-explorations/webgl`
-package's own docs advise against for genuinely static geometry like
-this. Correctness first, matching this project's own established
-"prove it works, then batch/optimize only if profiling calls for it"
-precedent (see the original WebGL-migration plan's own object-count
-reasoning) -- revisit if this is ever measured to matter.
+Takes prebuilt `LayerMesh`es (`layerMeshes`, below), never builds a mesh
+itself -- every per-frame input (`projection`, `camera`, `ambientColor`)
+is a uniform, so the meshes stay the exact same JS objects frame after
+frame, which is what `elm-explorations/webgl`'s own buffer cache keys on
+(a `WeakMap` by mesh identity, `Elm/Kernel/WebGL.js`): a mesh rebuilt in
+`view` misses it every frame and re-uploads its vertices to the GPU.
 -}
-entitiesWithZOrder : Mat4 -> Vec2 -> Texture -> SpriteSheet -> Scene -> List ( Int, Entity )
-entitiesWithZOrder projection camera atlas sheet scene =
+entitiesWithZOrder : Mat4 -> Vec2 -> Texture -> Color -> List LayerMesh -> List ( Int, Entity )
+entitiesWithZOrder projection camera atlas ambientColor meshes =
+    meshes
+        |> List.map (\layer -> ( layer.sortKey, Shaders.entityFor projection camera layer.parallax ambientColor atlas layer.mesh ))
+
+
+{-| One layer's static, GPU-ready geometry: its tiles batched into a
+single mesh, plus the two per-layer values `entitiesWithZOrder` still
+needs at draw time (`layerZOrder`'s sort key, the parallax uniform).
+-}
+type alias LayerMesh =
+    { sortKey : Int
+    , parallax : Float
+    , mesh : Mesh Shaders.Vertex
+    }
+
+
+{-| Builds every layer's mesh for a scene -- meant to run once, when the
+scene's sheet and texture are both loaded (`Main.initPlaying`), with the
+result kept in the model and handed to `entitiesWithZOrder` each frame.
+Only needs the texture for its size (UV normalization), not its pixels.
+-}
+layerMeshes : Texture -> SpriteSheet -> Scene -> List LayerMesh
+layerMeshes atlas sheet scene =
     allSceneLayers scene
-        |> List.map (\layer -> ( layerZOrder layer.zOrder, layerEntity projection camera scene.ambientLight atlas sheet layer ))
-
-
-layerEntity : Mat4 -> Vec2 -> Color -> Texture -> SpriteSheet -> LayerEntry -> Entity
-layerEntity projection camera ambientColor atlas sheet layer =
-    Shaders.entityFor projection camera layer.parallax ambientColor atlas (tilesMesh atlas sheet layer.name)
+        |> List.map
+            (\layer ->
+                { sortKey = layerZOrder layer.zOrder
+                , parallax = layer.parallax
+                , mesh = tilesMesh atlas sheet layer.name
+                }
+            )
 
 
 {-| Lays out a layer's frame names left-to-right, into one combined mesh:

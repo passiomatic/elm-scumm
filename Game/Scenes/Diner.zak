@@ -159,7 +159,7 @@ let Diner = define_scene("Diner", {
         # "prove the mechanism minimally" precedent this file's other
         # content already follows.
         #
-        # Wrapped in `Scene.transition("blinds_down"/"blinds_up", ...)` +
+        # Wrapped in `Scene.transition(FX_BLINDS_DOWN/FX_BLINDS_UP, ...)` +
         # `Thread.wait_for(...)` -- room entry is never silent/automatic
         # in either reference engine (real DeloresDev's own
         # `overlayColorTo(...)`/`breaktime(...)`, real `engines/twp`'s
@@ -171,10 +171,10 @@ let Diner = define_scene("Diner", {
         # can't be called directly here.
         verb_use = function(self):
             Thread.start(function():
-                Scene.transition("blinds_down", 0.4)
+                Scene.transition(FX_BLINDS_DOWN, 0.4)
                 Thread.wait_for(0.4)
                 Scene.enter_from(MainStreet.dinerDoor)
-                Scene.transition("blinds_up", 0.4)
+                Scene.transition(FX_BLINDS_UP, 0.4)
             end)
             return nil
         end

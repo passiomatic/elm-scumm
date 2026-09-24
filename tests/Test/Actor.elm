@@ -514,24 +514,6 @@ runScriptSuite =
 
                     other ->
                         Expect.fail ("expected a RuntimeError wrapping UndefinedName \"_current_actor\", got: " ++ Debug.toString other)
-        , test "Scene.current() returns whatever stampCurrentScene last stamped into _current_scene" <|
-            \_ ->
-                let
-                    ( env, state1 ) =
-                        I.initialWorld (Dict.union Natives.natives Actor.natives)
-
-                    room =
-                        Scene.make "Diner" |> Scene.setZakBehavior (VTable 999)
-
-                    stampedState =
-                        Actor.stampCurrentScene room state1
-                in
-                case I.runIncremental env stampedState "return Scene.current()" of
-                    Ok ( VTable id, _ ) ->
-                        VTable id |> Expect.equal (VTable 999)
-
-                    other ->
-                        Expect.fail ("expected Ok (VTable 999, _), got: " ++ Debug.toString other)
         ]
 
 

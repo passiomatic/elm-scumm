@@ -158,8 +158,24 @@ let Diner = define_scene("Diner", {
         # header/`MainStreet.zak`'s own comment on `dinerDoor`), same
         # "prove the mechanism minimally" precedent this file's other
         # content already follows.
+        #
+        # Wrapped in `Scene.transition("blinds_down"/"blinds_up", ...)` +
+        # `Thread.wait_for(...)` -- room entry is never silent/automatic
+        # in either reference engine (real DeloresDev's own
+        # `overlayColorTo(...)`/`breaktime(...)`, real `engines/twp`'s
+        # own `roomFade(...)`/`breaktime(...)`), so this engine no longer
+        # fires a transition for you either (`Engine.SceneFx`'s own doc).
+        # `Thread.start(...)` is required, not optional -- a verb body
+        # runs the same non-suspending way `main()` does
+        # (`Engine.Actor.callVerb`'s own doc), so `Thread.wait_for`
+        # can't be called directly here.
         verb_use = function(self):
-            Scene.enter_from(MainStreet.dinerDoor)
+            Thread.start(function():
+                Scene.transition("blinds_down", 0.4)
+                Thread.wait_for(0.4)
+                Scene.enter_from(MainStreet.dinerDoor)
+                Scene.transition("blinds_up", 0.4)
+            end)
             return nil
         end
     }),

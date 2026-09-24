@@ -17,8 +17,8 @@ import Json.Decode
 import Test exposing (Test, describe, test)
 import Test.Engine.BankFixture as BankFixture
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
-import Zak.Interpreter as I
-import Zak.Runtime exposing (State, Value)
+import Zak.Interpreter as I exposing (Error(..))
+import Zak.Runtime as Runtime exposing (RuntimeError(..), State, Value(..))
 
 
 decode : String -> Result String Scene
@@ -27,20 +27,38 @@ decode input =
         |> Result.mapError Json.Decode.errorToString
 
 
-{-| A fresh world seeded with both `Engine.Natives.natives` (`_create_actor`/
-`_register_global`, needed by `define_scene`'s own Zak body) and
+{-| A fresh world seeded with `Engine.Natives.natives` (`_create_actor`/
+`_register_global`, needed by `define_scene`'s own Zak body),
 `Engine.Actor.natives` (`say_line`, so an `enter`/`exit` body can actually
-queue an effect) -- used by the `runEnter`/`runExit` tests below, moved
-here from the now-deleted `Test.Room`. `define_scene`/`define_object`
-themselves are real Zak source now (`Game/SystemHelpers.zak`),
-imported here via `DefineHelpersFixture`'s hand-synced mirror (`elm-test`
-can't fetch the real file the way `Main.elm` does).
+queue an effect), and `Engine.Scene.natives` (`Scene.enter_from`/
+`Scene.current`/`Scene.transition`, the natives actually under test
+below) -- used by the `runEnter`/`runExit` tests below, moved here from
+the now-deleted `Test.Room`. `define_scene`/`define_object` themselves
+are real Zak source now (`Game/SystemHelpers.zak`), imported here via
+`DefineHelpersFixture`'s hand-synced mirror (`elm-test` can't fetch the
+real file the way `Main.elm` does).
 -}
 runWithState : String -> ( Value, State )
 runWithState source =
+    case runWithStateResult source of
+        Ok result ->
+            result
+
+        Err err ->
+            Debug.todo ("test script failed to run: " ++ Debug.toString err)
+
+
+{-| Same seeded world as `runWithState`, but surfaces a failing script's
+own `Error` instead of crashing the test suite via `Debug.todo` -- needed
+by the `Scene.enter_from`/`Scene.transition` tests below, which assert
+on real `RuntimeError` cases (`UndefinedName`/`TypeError`/`DomainError`/
+`WrongArgCount`), not just the happy path `runWithState` itself covers.
+-}
+runWithStateResult : String -> Result Error ( Value, State )
+runWithStateResult source =
     let
         ( env, state0 ) =
-            I.initialWorld (Dict.union Natives.natives EngineActor.natives)
+            I.initialWorld (Dict.union Natives.natives (Dict.union EngineActor.natives Scene.natives))
 
         state1 =
             case
@@ -53,12 +71,21 @@ runWithState source =
                 Err err ->
                     Debug.todo ("DefineHelpersFixture failed to import: " ++ Debug.toString err)
     in
-    case I.runIncremental env state1 source of
-        Ok result ->
-            result
+    I.runIncremental env state1 source |> Result.mapError dropRuntimePosition
 
-        Err err ->
-            Debug.todo ("test script failed to run: " ++ Debug.toString err)
+
+{-| Strips the `AtPosition` wrapper a real runtime error carries (row/col
+of the failing call) -- irrelevant to what these tests assert on, same
+convention `Test.Engine.Actor`'s own `runWithState` already establishes.
+-}
+dropRuntimePosition : Error -> Error
+dropRuntimePosition error =
+    case error of
+        RuntimeError e ->
+            RuntimeError (Runtime.dropPosition e)
+
+        SyntaxError _ ->
+            error
 
 
 suite : Test
@@ -482,5 +509,115 @@ suite =
                         , \_ -> newState |> Expect.equal state
                         ]
                         ()
+            ]
+        , test "Scene.current() returns whatever stampCurrentScene last stamped into _current_scene" <|
+            \_ ->
+                let
+                    ( env, state1 ) =
+                        I.initialWorld (Dict.union Natives.natives (Dict.union EngineActor.natives Scene.natives))
+
+                    room =
+                        Scene.make "Diner" |> Scene.setZakBehavior (VTable 999)
+
+                    stampedState =
+                        EngineActor.stampCurrentScene room state1
+                in
+                case I.runIncremental env stampedState "return Scene.current()" of
+                    Ok ( VTable id, _ ) ->
+                        VTable id |> Expect.equal (VTable 999)
+
+                    other ->
+                        Expect.fail ("expected Ok (VTable 999, _), got: " ++ Debug.toString other)
+        , describe "Scene.enter_from(door) -- queues an enter_scene effect naming the live Actor.select-ed actor and the door's own id, bridged into Engine.WorldChange.ChangeRoom by Main.elm's own handler (out of reach at this native-dispatch layer -- see that handler's own tests/doc)" <|
+            [ test "queues an enter_scene effect naming the live selected actor and the door's own id" <|
+                \_ ->
+                    case
+                        runWithStateResult
+                            """
+                            let door = define_actor("MainStreetDoor", {})
+                            let hero = define_actor("Delores", {})
+                            Actor.select(hero)
+                            Scene.enter_from(door)
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible" && e.name /= "select_actor") state.pendingEffects
+                                |> Expect.equal [ { name = "enter_scene", args = [ VString "Delores", VString "MainStreetDoor" ] } ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "fails loudly if no actor has been selected yet -- a real RuntimeError, not a silent no-op" <|
+                \_ ->
+                    runWithStateResult
+                        """
+                        let door = define_actor("MainStreetDoor", {})
+                        return Scene.enter_from(door)
+                        """
+                        |> Expect.equal (Err (RuntimeError (UndefinedName "_current_actor")))
+            , test "a door argument with no id field is a TypeError, not a crash" <|
+                \_ ->
+                    case
+                        runWithStateResult
+                            """
+                            let hero = define_actor("Delores", {})
+                            Actor.select(hero)
+                            return Scene.enter_from({ name = "nope" })
+                            """
+                    of
+                        Err (RuntimeError (TypeError { expected })) ->
+                            Expect.equal "a door table (with an id field)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithStateResult "return Scene.enter_from()"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 0 })))
+            ]
+        , describe "Scene.transition(name, time) -- queues a start_fx effect naming a whole-screen scene effect and its duration, bridged into Engine.WorldChange.StartFx by Main.elm's own handler; fire-and-continue, a script waits out the duration itself via Thread.wait_for" <|
+            [ test "queues a start_fx effect for each real effect name" <|
+                \_ ->
+                    case
+                        runWithStateResult
+                            """
+                            Scene.transition("blinds_down", 0.4)
+                            Scene.transition("blinds_up", 0.4)
+                            Scene.transition("fade_out", 1.0)
+                            Scene.transition("fade_in", 1.0)
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            state.pendingEffects
+                                |> Expect.equal
+                                    [ { name = "start_fx", args = [ VString "blinds_down", VNumber 0.4 ] }
+                                    , { name = "start_fx", args = [ VString "blinds_up", VNumber 0.4 ] }
+                                    , { name = "start_fx", args = [ VString "fade_out", VNumber 1.0 ] }
+                                    , { name = "start_fx", args = [ VString "fade_in", VNumber 1.0 ] }
+                                    ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "an unknown effect name is a DomainError, not a crash" <|
+                \_ ->
+                    case runWithStateResult "return Scene.transition(\"sparkle\", 0.4)" of
+                        Err (RuntimeError (DomainError message)) ->
+                            String.contains "sparkle" message |> Expect.equal True
+
+                        other ->
+                            Expect.fail ("expected DomainError, got: " ++ Debug.toString other)
+            , test "a non-number time argument is a TypeError, not a crash" <|
+                \_ ->
+                    case runWithStateResult "return Scene.transition(\"blinds_down\", \"fast\")" of
+                        Err (RuntimeError (TypeError { expected })) ->
+                            Expect.equal "a number (duration in seconds)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithStateResult "return Scene.transition(\"blinds_down\")"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             ]
         ]

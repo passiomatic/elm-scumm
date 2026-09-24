@@ -23,12 +23,12 @@ underlying `quad`/`entityFor`/`atlasSize` plumbing `Engine.Scene`'s own
 `frameEntity` needs too. One shared module, not two copies of the same
 shaders.
 
-**Deliberately not `Fx.elm`'s home too** -- `Fx` needs its own, genuinely
-different `Vertex`/`Uniforms`/shaders (flat-color quads, no texture atlas,
-no `cameraOffset`/`parallax` at all), by its own explicit design. Nothing
-here is meant to be a catch-all "every WebGL thing in this codebase"
-module, just the one real, shared shape: a textured quad sampled from a
-sprite-sheet atlas.
+**Deliberately not `Engine.SceneFx`'s home too** -- `SceneFx` needs its own,
+genuinely different `Vertex`/`Uniforms`/shaders (flat-color quads, no
+texture atlas, no `cameraOffset`/`parallax` at all), by its own explicit
+design. Nothing here is meant to be a catch-all "every WebGL thing in
+this codebase" module, just the one real, shared shape: a textured quad
+sampled from a sprite-sheet atlas.
 -}
 
 import AltMath.Vector2 exposing (Vec2)

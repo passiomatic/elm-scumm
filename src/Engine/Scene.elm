@@ -7,6 +7,7 @@ module Engine.Scene exposing
     , entitiesWithZOrder
     , find
     , make
+    , natives
     , parseScaling
     , runEnter
     , runExit
@@ -169,11 +170,13 @@ import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
 import Color exposing (Color)
+import Dict exposing (Dict)
 import Engine.Animation as Animation exposing (Animation)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Helpers
 import Engine exposing (ActorId, Scale, SceneId, WorldChange(..))
 import Engine.Load as Load
+import Engine.SceneFx as SceneFx
 import Engine.Walkbox exposing (Walkbox)
 import Engine.Shaders as Shaders
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
@@ -185,7 +188,7 @@ import Math.Matrix4 as Mat4 exposing (Mat4)
 import WebGL exposing (Entity, Mesh)
 import WebGL.Texture as Texture exposing (Texture)
 import Zak.Interpreter as Interpreter
-import Zak.Runtime exposing (State, Value(..))
+import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
 
 
 type alias Scene =
@@ -632,6 +635,120 @@ callHook state fnValue args =
 find : SceneId -> Zipper Scene -> Maybe (Zipper Scene)
 find id scenes =
     Zipper.findFirst (\scene -> scene.name == id) scenes
+
+
+
+-- ZAK NATIVES ("Scene.*")
+
+
+{-| `Scene.*` -- `enter_from`/`current`/`transition`. Used to live inside
+`Engine.Actor`'s own `natives` (back when `pushEffect`/`currentActorId`
+were defined there) -- moved here once those two were generalized into
+`Engine.Load` (both are fully generic `Zak.Runtime.State` helpers, no
+`Engine.Actor.Actor` type involved), the one module both `Engine.Actor`
+and this one already import without a cycle (`Engine.Actor` imports
+`Engine.Scene`, not the reverse, so this module importing anything from
+`Engine.Actor` directly isn't an option). Named to match `Engine.Actor`'s
+own `natives`/`Thread`↔`Zak.Thread` precedent.
+-}
+natives : Dict String NativeValue
+natives =
+    Dict.fromList
+        [ ( "Scene"
+          , NativeNamespace
+                (Dict.fromList
+                    [ ( "enter_from", NativeFunction enterFromNative )
+                    , ( "current", NativeZakExpr "function(): return _current_scene end" )
+                    , ( "transition", NativeFunction transitionNative )
+                    ]
+                )
+          )
+        ]
+
+
+{-| `Scene.enter_from(door)` — queues an `"enter_scene"` effect naming the
+live selection (`Load.currentActorId state`, resolved from the reserved
+`_current_actor` global `Actor.select` maintains) and `door`'s own id,
+bridged into `Engine.WorldChange.ChangeRoom` by `Engine.Load.toWorldChange`
+(the existing, real mechanism `Main.elm`'s `ChangeRoom` handler already
+implements in full: finds the destination scene off `door`'s own
+`roomId`, positions/faces the entering actor at `door`'s own
+`usePosition`/`useDirection`, runs the old room's `exit` and the new
+room's `enter` scripts). One argument only, not the real API's broader
+`enterRoom(room|object[,door])` — this engine has no way to enter a room
+by name/object alone, without a door supplying both the destination *and*
+where to place the arriving actor, so this native doesn't pretend
+otherwise. The selected actor's id travels inside the effect's own args
+(not read back out of `Engine.Load` some other way) so `Engine.Load`
+stays exactly as actor-agnostic as it already is for every other effect
+— it doesn't import this module (or `Engine.Actor`) at all.
+
+No validation here beyond resolving `door` to an id: `ChangeRoom`'s own
+handler already has real error paths (`ScriptError`, not a crash) for a
+door with no `roomId`, or a `roomId` that doesn't resolve to a real
+scene — duplicating those checks here would just be two places that can
+disagree. Nobody selected yet (`Load.currentActorId state == Nothing`)
+*is* validated here, though, with a real `RuntimeError` rather than a
+silent no-op or a crash — reusing `UndefinedName "_current_actor"`
+rather than inventing a new `RuntimeError` case just for this, since
+that's exactly what's true: the reserved global genuinely isn't bound
+yet.
+-}
+enterFromNative : State -> List Value -> Result RuntimeError ( Value, State )
+enterFromNative state args =
+    case args of
+        [ doorValue ] ->
+            case ( Load.currentActorId state, Load.actorId state doorValue ) of
+                ( Just actorId, Just doorId ) ->
+                    Ok ( VNil, Load.pushEffect "enter_scene" [ VString actorId, VString doorId ] state )
+
+                ( Nothing, _ ) ->
+                    Err (UndefinedName "_current_actor")
+
+                ( _, Nothing ) ->
+                    Err (TypeError { expected = "a door table (with an id field)", got = doorValue })
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| `Scene.transition(name, time)` — queues a `"start_fx"` effect naming a
+whole-screen scene effect (`"blinds_up"`/`"blinds_down"`/`"fade_in"`/
+`"fade_out"`, `Engine.SceneFx.fromName`'s own vocabulary) and its
+duration in seconds, bridged into `Engine.WorldChange.StartFx` by
+`Engine.Load.toWorldChange`. Fire-and-continue, like every other native
+here and in `Engine.Actor` — does **not** block room changes or anything
+else queued after it; a script waits out the effect's own duration
+itself, explicitly, via `Thread.wait_for(time)`, matching both real
+DeloresDev's own `overlayColorTo(...)`/`breaktime(...)` idiom and real
+`engines/twp`'s own `roomFade(...)`/`breaktime(...)` idiom (neither
+reference engine fires a room-transition effect automatically — see
+`Main.elm`'s `ChangeRoom` handler, which used to).
+
+Validated against `SceneFx.fromName` itself (not a separately-maintained
+list of valid names here) so this native and the actual `WorldChange`
+construction in `Engine.Load` can never disagree about which names are
+real.
+-}
+transitionNative : State -> List Value -> Result RuntimeError ( Value, State )
+transitionNative state args =
+    case args of
+        [ VString name, VNumber time ] ->
+            case SceneFx.fromName name time of
+                Just _ ->
+                    Ok ( VNil, Load.pushEffect "start_fx" [ VString name, VNumber time ] state )
+
+                Nothing ->
+                    Err (DomainError ("Scene.transition: unknown effect name " ++ name))
+
+        [ VString _, other ] ->
+            Err (TypeError { expected = "a number (duration in seconds)", got = other })
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "an effect name string", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
 
 
 {-| Parses `Scene.scaling`'s two `"<scale>@<y>"` strings (e.g. `"1.304@166"`,

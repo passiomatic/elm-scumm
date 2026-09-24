@@ -101,10 +101,25 @@ let defineMainStreet = function():
         # @Diner.MainStreetDoor` -- the same declarative pair, consumed
         # by shared engine code there, not a per-object verb function.
 
+        # Wrapped in `Scene.transition("blinds_down"/"blinds_up", ...)` +
+        # `Thread.wait_for(...)` -- room entry is never silent/automatic
+        # in either reference engine (real DeloresDev's own
+        # `overlayColorTo(...)`/`breaktime(...)`, real `engines/twp`'s
+        # own `roomFade(...)`/`breaktime(...)`), so this engine no longer
+        # fires a transition for you either (`Engine.SceneFx`'s own doc).
+        # `Thread.start(...)` is required, not optional -- a verb body
+        # runs the same non-suspending way `main()` does
+        # (`Engine.Actor.callVerb`'s own doc), so `Thread.wait_for`
+        # can't be called directly here.
         dinerDoor = define_object("dinerDoor", {
             default_verb = "verb_use",
             verb_use = function(self):
-                Scene.enter_from(Diner.MainStreetDoor)
+                Thread.start(function():
+                    Scene.transition("blinds_down", 0.4)
+                    Thread.wait_for(0.4)
+                    Scene.enter_from(Diner.MainStreetDoor)
+                    Scene.transition("blinds_up", 0.4)
+                end)
                 return nil
             end
         })

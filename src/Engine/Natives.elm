@@ -50,7 +50,7 @@ anywhere** either — no `Zak.Runtime.State` extension, no registry.
 -}
 
 import Dict exposing (Dict)
-import Engine.Actor as Actor
+import Engine.Load as Load
 import Zak.Runtime as Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
 
 
@@ -100,7 +100,7 @@ createActor state args =
             in
             Ok
                 ( table
-                , Actor.pushEffect "create_actor" [ VString name, table ] (Runtime.bindGlobal name table stateWithId)
+                , Load.pushEffect "create_actor" [ VString name, table ] (Runtime.bindGlobal name table stateWithId)
                 )
 
         [ VString _, other ] ->

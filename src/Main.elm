@@ -18,7 +18,7 @@ import Engine.Load as Load
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
-import Fx exposing (Fx)
+import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Html as H exposing (Html)
 import Html.Attributes as A
 import Html.Events.Extra.Mouse as Mouse exposing (Button(..), Event, EventOptions)
@@ -131,12 +131,11 @@ type alias PlayingModel =
 
     -- , signals : Set SignalId
     , pendingChanges : List WorldChange
-    , runLock : Int
     , lastFrameTime : Posix
     , viewport : Viewport
     , windowWidth : Float
     , hud : Rect
-    , fx : Fx
+    , fx : SceneFx
     , zakEnv : Env
     , zakState : State
 
@@ -316,7 +315,7 @@ resizeViewportAndHud windowWidth model =
     }
 
 
-setFx : Fx -> PlayingModel -> PlayingModel
+setFx : SceneFx -> PlayingModel -> PlayingModel
 setFx fx model =
     { model | fx = fx }
 
@@ -465,7 +464,7 @@ initPlaying : Float -> Scene -> Dict SceneId Scene -> Dict String SpriteSheet ->
 initPlaying windowWidth startingScene scenes spriteSheetData textures costumeAnimations sourceTexts =
     let
         ( zakEnv, zakState ) =
-            Interpreter.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sourceTexts)))
+            Interpreter.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Dict.union Scene.natives (Boot.natives sourceTexts))))
 
         -- A placeholder viewport only -- the initial `ChangeRoom`
         -- `startPlaying` builds once boot picks a `currentActorId` (the
@@ -492,12 +491,11 @@ initPlaying windowWidth startingScene scenes spriteSheetData textures costumeAni
 
     -- , signals = Set.empty
     , pendingChanges = []
-    , runLock = 0
     , lastFrameTime = Time.millisToPosix 0
     , viewport = Viewport.init width height width height
     , windowWidth = windowWidth
     , hud = Hud.init width height
-    , fx = Fx.none
+    , fx = SceneFx.none
     , zakEnv = zakEnv
     , zakState = zakState
 
@@ -729,9 +727,7 @@ startPlaying loading sourceTexts scenes spriteSheetData textures costumes =
                             ( modelWithActors, [] )
 
                 -- `dt = 0` is fine here -- nothing boot-time produces depends on
-                -- elapsed time (no `Wait`, no animation timing), and
-                -- `bootedModel.runLock` is fresh (`0`), so `applyChangesHelp`'s
-                -- own top guard never blocks this call.
+                -- elapsed time (no `Wait`, no animation timing).
                 afterBoot =
                     applyChangesHelp 0 changes bootedModel
 
@@ -789,9 +785,9 @@ playingUpdate msg model =
                 -- `initPlaying.lastFrameTime` starts at the Unix epoch, so
                 -- the very first tick would otherwise compute a dt of
                 -- literally billions of seconds (discovered live: it
-                -- froze Fx.blindsUp fully "closed" forever, since its own
+                -- froze SceneFx.blindsUp fully "closed" forever, since its own
                 -- 0.4s duration is instantly blown through in one huge
-                -- step -- see Fx.update -- and sent every dt-driven actor
+                -- step -- see SceneFx.update -- and sent every dt-driven actor
                 -- update just as far out); a backgrounded tab resuming
                 -- later would hit the same problem for the same reason.
                 dt =
@@ -859,7 +855,7 @@ playingUpdate msg model =
                         )
                         model
                         actors
-                        |> Fx.update dt
+                        |> SceneFx.update dt
                         |> applyChanges dt
                         |> Viewport.update dt (actorSize model)
                         |> tickZak dt
@@ -1136,303 +1132,292 @@ tickZak dt model =
 
 applyChangesHelp : Float -> List WorldChange -> PlayingModel -> PlayingModel
 applyChangesHelp dt changes model =
-    if model.runLock > 0 then
-        -- Save changes for next frame
-        { model | pendingChanges = changes }
+    case changes of
+        change :: rest ->
+            case change of
+                ActorSay actorId text ->
+                    let
+                        newActors =
+                            Engine.updateActor actorId (Actor.setBalloon text) model.actors
+                    in
+                    applyChangesHelp dt rest { model | actors = newActors }
 
-    else
-        case changes of
-            change :: rest ->
-                case change of
-                    ActorSay actorId text ->
-                        let
-                            newActors =
-                                Engine.updateActor actorId (Actor.setBalloon text) model.actors
-                        in
-                        applyChangesHelp dt rest { model | actors = newActors }
+                ActorPickUp itemId ->
+                    let
+                        newActors =
+                            Engine.updateActor itemId
+                                (\a ->
+                                    let
+                                        itemsCount =
+                                            Engine.inventory model.actors
+                                                |> List.length
 
-                    ActorPickUp itemId ->
-                        let
-                            newActors =
-                                Engine.updateActor itemId
-                                    (\a ->
+                                        newPosition =
+                                            Hud.nextItemPosition model.hud itemsCount
+                                    in
+                                    -- Set new item position so we mantain insert order
+                                    --   and we can keep clicking within inventory too
+                                    a
+                                        |> Actor.setRoom inventoryId
+                                        |> Actor.setPosition newPosition
+                                )
+                                model.actors
+                    in
+                    applyChangesHelp dt rest { model | actors = newActors }
+
+                ActorWalkTo actorId target ->
+                    let
+                        size =
+                            Actor.get actorId model.actors
+                                |> Maybe.map (actorSize model)
+                                |> Maybe.withDefault (Vector2.vec2 0 0)
+
+                        walkboxes =
+                            (Zipper.current model.rooms).walkboxes
+
+                        newActors =
+                            Engine.updateActor actorId
+                                (Actor.walkTo size walkboxes target)
+                                model.actors
+
+                        newModel =
+                            { model | actors = newActors }
+                    in
+                    -- If `walkTo` didn't actually start a `Walking`
+                    -- motor (already close enough), there's no future
+                    -- motor-completion tick to call the Zak-side
+                    -- `_on_actor_arrived` with -- call it right here
+                    -- instead, same as the other trigger site (`Main.
+                    -- elm`'s per-tick loop), unconditionally.
+                    case Actor.get actorId newActors of
+                        Just actor ->
+                            if Actor.getWalking actor == Nothing then
+                                case actor.zakBehavior of
+                                    Just targetValue ->
                                         let
-                                            itemsCount =
-                                                Engine.inventory model.actors
-                                                    |> List.length
-
-                                            newPosition =
-                                                Hud.nextItemPosition model.hud itemsCount
+                                            ( resolvedChanges, newZakState ) =
+                                                Actor.callGlobal "_on_actor_arrived" [ targetValue ] newModel
                                         in
-                                        -- Set new item position so we mantain insert order
-                                        --   and we can keep clicking within inventory too
-                                        a
-                                            |> Actor.setRoom inventoryId
-                                            |> Actor.setPosition newPosition
-                                    )
-                                    model.actors
-                        in
-                        applyChangesHelp dt rest { model | actors = newActors }
-
-                    ActorWalkTo actorId target ->
-                        let
-                            size =
-                                Actor.get actorId model.actors
-                                    |> Maybe.map (actorSize model)
-                                    |> Maybe.withDefault (Vector2.vec2 0 0)
-
-                            walkboxes =
-                                (Zipper.current model.rooms).walkboxes
-
-                            newActors =
-                                Engine.updateActor actorId
-                                    (Actor.walkTo size walkboxes target)
-                                    model.actors
-
-                            newModel =
-                                { model | actors = newActors }
-                        in
-                        -- If `walkTo` didn't actually start a `Walking`
-                        -- motor (already close enough), there's no future
-                        -- motor-completion tick to call the Zak-side
-                        -- `_on_actor_arrived` with -- call it right here
-                        -- instead, same as the other trigger site (`Main.
-                        -- elm`'s per-tick loop), unconditionally.
-                        case Actor.get actorId newActors of
-                            Just actor ->
-                                if Actor.getWalking actor == Nothing then
-                                    case actor.zakBehavior of
-                                        Just targetValue ->
-                                            let
-                                                ( resolvedChanges, newZakState ) =
-                                                    Actor.callGlobal "_on_actor_arrived" [ targetValue ] newModel
-                                            in
-                                            applyChangesHelp dt (resolvedChanges ++ rest) { newModel | zakState = newZakState }
-
-                                        Nothing ->
-                                            applyChangesHelp dt rest newModel
-
-                                else
-                                    applyChangesHelp dt rest newModel
-
-                            Nothing ->
-                                applyChangesHelp dt rest newModel
-
-                    ActorStopWalking actorId ->
-                        applyChangesHelp dt rest { model | actors = Engine.updateActor actorId Actor.stopWalking model.actors }
-
-                    ActorWalkForward actorId distance ->
-                        case Actor.get actorId model.actors of
-                            Just actor ->
-                                let
-                                    size =
-                                        actorSize model actor
-
-                                    target =
-                                        Vector2.add (Actor.absAnchor size actor)
-                                            (Vector2.scale distance (Vector2.fromDirection actor.direction))
-                                in
-                                applyChangesHelp dt (ActorWalkTo actorId target :: rest) model
-
-                            Nothing ->
-                                applyChangesHelp dt rest model
-
-                    ActorSetHotspot actorId rect ->
-                        applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setHotspot rect) model.actors }
-
-                    ActorSetLayerVisible actorId layer visible ->
-                        applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setLayerVisible layer visible) model.actors }
-
-                    ActorSetIgnoresWalkboxes actorId ignoresWalkboxes ->
-                        applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setIgnoresWalkboxes ignoresWalkboxes) model.actors }
-
-                    ChangeRoom actorId doorId ->
-                        let
-                            door =
-                                Actor.getSafe doorId model.actors
-
-                            -- Captured before `room` below is reassigned to
-                            -- the destination scene -- `runExit` needs to
-                            -- fire on the scene actually being left, not on
-                            -- wherever we're headed.
-                            oldRoom =
-                                Zipper.current model.rooms
-                        in
-                        case door.roomId of
-                            Just roomId ->
-                                case Scene.find roomId model.rooms of
-                                    Just newRooms ->
-                                        let
-                                            room =
-                                                Zipper.current newRooms
-
-                                            scaling =
-                                                sceneScalingFor (loadedSceneAssets roomId model)
-
-                                            height =
-                                                canvasHeightFor (loadedSceneAssets roomId model)
-
-                                            width =
-                                                canvasWidthFor model.windowWidth scaling
-
-                                            newViewport =
-                                                Viewport.init width height room.size.x room.size.y
-                                                    |> Viewport.setFollowMode actorId
-
-                                            size =
-                                                Actor.get actorId model.actors
-                                                    |> Maybe.map (actorSize model)
-                                                    |> Maybe.withDefault (Vector2.vec2 0 0)
-
-                                            newActors =
-                                                Engine.updateActor actorId (Actor.placeIntoRoom size (Actor.absUsePosition door) (Direction.opposite door.useDirection) roomId) model.actors
-
-                                            -- Queue changes found in room "exit" and "enter" scripts
-                                            -- (Zak-first, same fallback shape Actor.runScript uses)
-                                            ( exitChanges, zakState1 ) =
-                                                Scene.runExit oldRoom actorId model.zakState
-
-                                            ( enterChanges, zakState2 ) =
-                                                Scene.runEnter room actorId (Actor.stampCurrentScene room zakState1)
-
-                                            nextChanges =
-                                                List.concat [ rest, exitChanges, [ StartFx Fx.blindsUp ], enterChanges ]
-                                        in
-                                        applyChangesHelp dt
-                                            nextChanges
-                                            { model
-                                                | viewport = newViewport
-                                                , rooms = newRooms
-                                                , actors = newActors
-                                                , zakState = zakState2
-                                            }
+                                        applyChangesHelp dt (resolvedChanges ++ rest) { newModel | zakState = newZakState }
 
                                     Nothing ->
-                                        -- Stop consuming changes and just show an error
-                                        { model | pendingChanges = [ ScriptError ("Cannot find room " ++ roomId ++ " to change to") ] }
+                                        applyChangesHelp dt rest newModel
 
-                            Nothing ->
-                                -- Stop consuming changes and just show an error
-                                { model | pendingChanges = [ ScriptError ("Door " ++ door.id ++ " is not in room") ] }
+                            else
+                                applyChangesHelp dt rest newModel
 
-                    ActorPlayAnimation actorId animationName loop ->
-                        let
-                            newActors =
-                                Engine.updateActor actorId (Actor.setPlayingAnimation animationName loop model.lastFrameTime) model.actors
-                        in
-                        -- Fire-and-continue, same as ActorSay/ActorWalkTo --
-                        -- Actor.play_animation/loop_animation have no
-                        -- blocking argument at the Zak level at all.
-                        applyChangesHelp dt rest { model | actors = newActors }
+                        Nothing ->
+                            applyChangesHelp dt rest newModel
 
-                    CreateActor id value ->
-                        -- Boot's own `main()` is the one real caller today
-                        -- (via Engine.Boot.attachBehaviors, which now routes
-                        -- every WorldChange it drains through this same
-                        -- function instead of its own separate copy -- see
-                        -- that module's own doc), but nothing here is
-                        -- boot-specific: a live script calling
-                        -- Actor.define_actor(...) mid-game gets a genuine new
-                        -- actor too.
-                        let
-                            newActors =
-                                Dict.insert id (Actor.make id id |> Actor.setZakBehavior value) model.actors
-                        in
-                        applyChangesHelp dt rest { model | actors = newActors }
+                ActorStopWalking actorId ->
+                    applyChangesHelp dt rest { model | actors = Engine.updateActor actorId Actor.stopWalking model.actors }
 
-                    SelectActor actorId ->
-                        -- `Actor.select`'s own Elm-side half -- the
-                        -- Zak-side half (`_current_actor`, readable via
-                        -- `Actor.current()`) is already live by the time
-                        -- this drains, via `Zak.Runtime.bindGlobal` inside
-                        -- the native itself. This is what replaces the old,
-                        -- hardcoded `Engine.Actor.heroId` constant.
-                        applyChangesHelp dt rest { model | currentActorId = Just actorId }
-
-                    ActorPlaceAt actorId roomId pos ->
-                        let
-                            newActors =
-                                Engine.updateActor actorId (\a -> Actor.placeIntoRoom (actorSize model a) pos a.direction roomId a) model.actors
-                        in
-                        applyChangesHelp dt rest { model | actors = newActors }
-
-                    ActorSetCostume actorId name ->
-                        let
-                            newActors =
-                                Engine.updateActor actorId (Actor.setCostume name) model.actors
-                        in
-                        -- Fire-and-continue, same as ActorPlayAnimation --
-                        -- Actor.set_costume has no blocking argument at the
-                        -- Zak level either. No fetch to trigger here any
-                        -- more, either -- every costume `name` could ever
-                        -- name is already `Loaded` in `model.costumeAnimations`
-                        -- (see `LoadingModel`), so this is a pure state change.
-                        applyChangesHelp dt rest { model | actors = newActors }
-
-                    ActorSetUsePosition actorId pos dir ->
-                        let
-                            newActors =
-                                Engine.updateActor actorId (Actor.setUsePosition pos >> Actor.setUseDirection dir) model.actors
-                        in
-                        applyChangesHelp dt rest { model | actors = newActors }
-
-                    ActorUpdate actorId fn ->
-                        let
-                            newActors =
-                                Engine.updateActor actorId fn model.actors
-                        in
-                        applyChangesHelp dt rest { model | actors = newActors }
-
-                    Wait timeout ->
-                        -- Timeout expired?
-                        if timeout > 0 then
+                ActorWalkForward actorId distance ->
+                    case Actor.get actorId model.actors of
+                        Just actor ->
                             let
-                                newChanges =
-                                    Wait (timeout - dt) :: rest
-                            in
-                            { model | pendingChanges = newChanges }
+                                size =
+                                    actorSize model actor
 
-                        else
+                                target =
+                                    Vector2.add (Actor.absAnchor size actor)
+                                        (Vector2.scale distance (Vector2.fromDirection actor.direction))
+                            in
+                            applyChangesHelp dt (ActorWalkTo actorId target :: rest) model
+
+                        Nothing ->
                             applyChangesHelp dt rest model
 
-                    -- WaitFor signalId ->
-                    --     -- Signal broadcasted?
-                    --     if Set.member signalId model.signals then
-                    --         let
-                    --             newSignals =
-                    --                 Set.remove signalId model.signals
-                    --         in
-                    --         -- Consume mext change
-                    --         applyChangesHelp dt rest { model | signals = newSignals }
-                    --     else
-                    --         model
-                    ActorSetDirection actorId direction ->
-                        let
-                            newActors =
-                                Engine.updateActor actorId (Actor.setDirection direction) model.actors
-                        in
-                        applyChangesHelp dt rest { model | actors = newActors }
+                ActorSetHotspot actorId rect ->
+                    applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setHotspot rect) model.actors }
 
-                    ScriptError _ ->
+                ActorSetLayerVisible actorId layer visible ->
+                    applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setLayerVisible layer visible) model.actors }
+
+                ActorSetIgnoresWalkboxes actorId ignoresWalkboxes ->
+                    applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setIgnoresWalkboxes ignoresWalkboxes) model.actors }
+
+                ChangeRoom actorId doorId ->
+                    let
+                        door =
+                            Actor.getSafe doorId model.actors
+
+                        -- Captured before `room` below is reassigned to
+                        -- the destination scene -- `runExit` needs to
+                        -- fire on the scene actually being left, not on
+                        -- wherever we're headed.
+                        oldRoom =
+                            Zipper.current model.rooms
+                    in
+                    case door.roomId of
+                        Just roomId ->
+                            case Scene.find roomId model.rooms of
+                                Just newRooms ->
+                                    let
+                                        room =
+                                            Zipper.current newRooms
+
+                                        scaling =
+                                            sceneScalingFor (loadedSceneAssets roomId model)
+
+                                        height =
+                                            canvasHeightFor (loadedSceneAssets roomId model)
+
+                                        width =
+                                            canvasWidthFor model.windowWidth scaling
+
+                                        newViewport =
+                                            Viewport.init width height room.size.x room.size.y
+                                                |> Viewport.setFollowMode actorId
+
+                                        size =
+                                            Actor.get actorId model.actors
+                                                |> Maybe.map (actorSize model)
+                                                |> Maybe.withDefault (Vector2.vec2 0 0)
+
+                                        newActors =
+                                            Engine.updateActor actorId (Actor.placeIntoRoom size (Actor.absUsePosition door) (Direction.opposite door.useDirection) roomId) model.actors
+
+                                        -- Queue changes found in room "exit" and "enter" scripts
+                                        -- (Zak-first, same fallback shape Actor.runScript uses)
+                                        ( exitChanges, zakState1 ) =
+                                            Scene.runExit oldRoom actorId model.zakState
+
+                                        ( enterChanges, zakState2 ) =
+                                            Scene.runEnter room actorId (Actor.stampCurrentScene room zakState1)
+
+                                        nextChanges =
+                                            List.concat [ rest, exitChanges, enterChanges ]
+                                    in
+                                    applyChangesHelp dt
+                                        nextChanges
+                                        { model
+                                            | viewport = newViewport
+                                            , rooms = newRooms
+                                            , actors = newActors
+                                            , zakState = zakState2
+                                        }
+
+                                Nothing ->
+                                    -- Stop consuming changes and just show an error
+                                    { model | pendingChanges = [ ScriptError ("Cannot find room " ++ roomId ++ " to change to") ] }
+
+                        Nothing ->
+                            -- Stop consuming changes and just show an error
+                            { model | pendingChanges = [ ScriptError ("Door " ++ door.id ++ " is not in room") ] }
+
+                ActorPlayAnimation actorId animationName loop ->
+                    let
+                        newActors =
+                            Engine.updateActor actorId (Actor.setPlayingAnimation animationName loop model.lastFrameTime) model.actors
+                    in
+                    -- Fire-and-continue, same as ActorSay/ActorWalkTo --
+                    -- Actor.play_animation/loop_animation have no
+                    -- blocking argument at the Zak level at all.
+                    applyChangesHelp dt rest { model | actors = newActors }
+
+                CreateActor id value ->
+                    -- Boot's own `main()` is the one real caller today
+                    -- (via Engine.Boot.attachBehaviors, which now routes
+                    -- every WorldChange it drains through this same
+                    -- function instead of its own separate copy -- see
+                    -- that module's own doc), but nothing here is
+                    -- boot-specific: a live script calling
+                    -- Actor.define_actor(...) mid-game gets a genuine new
+                    -- actor too.
+                    let
+                        newActors =
+                            Dict.insert id (Actor.make id id |> Actor.setZakBehavior value) model.actors
+                    in
+                    applyChangesHelp dt rest { model | actors = newActors }
+
+                SelectActor actorId ->
+                    -- `Actor.select`'s own Elm-side half -- the
+                    -- Zak-side half (`_current_actor`, readable via
+                    -- `Actor.current()`) is already live by the time
+                    -- this drains, via `Zak.Runtime.bindGlobal` inside
+                    -- the native itself. This is what replaces the old,
+                    -- hardcoded `Engine.Actor.heroId` constant.
+                    applyChangesHelp dt rest { model | currentActorId = Just actorId }
+
+                ActorPlaceAt actorId roomId pos ->
+                    let
+                        newActors =
+                            Engine.updateActor actorId (\a -> Actor.placeIntoRoom (actorSize model a) pos a.direction roomId a) model.actors
+                    in
+                    applyChangesHelp dt rest { model | actors = newActors }
+
+                ActorSetCostume actorId name ->
+                    let
+                        newActors =
+                            Engine.updateActor actorId (Actor.setCostume name) model.actors
+                    in
+                    -- Fire-and-continue, same as ActorPlayAnimation --
+                    -- Actor.set_costume has no blocking argument at the
+                    -- Zak level either. No fetch to trigger here any
+                    -- more, either -- every costume `name` could ever
+                    -- name is already `Loaded` in `model.costumeAnimations`
+                    -- (see `LoadingModel`), so this is a pure state change.
+                    applyChangesHelp dt rest { model | actors = newActors }
+
+                ActorSetUsePosition actorId pos dir ->
+                    let
+                        newActors =
+                            Engine.updateActor actorId (Actor.setUsePosition pos >> Actor.setUseDirection dir) model.actors
+                    in
+                    applyChangesHelp dt rest { model | actors = newActors }
+
+                ActorUpdate actorId fn ->
+                    let
+                        newActors =
+                            Engine.updateActor actorId fn model.actors
+                    in
+                    applyChangesHelp dt rest { model | actors = newActors }
+
+                Wait timeout ->
+                    -- Timeout expired?
+                    if timeout > 0 then
+                        let
+                            newChanges =
+                                Wait (timeout - dt) :: rest
+                        in
+                        { model | pendingChanges = newChanges }
+
+                    else
                         applyChangesHelp dt rest model
 
-                    SilenceAllActors ->
-                        applyChangesHelp dt
-                            rest
-                            { model | actors = Dict.map (\_ -> Actor.silence) model.actors }
+                -- WaitFor signalId ->
+                --     -- Signal broadcasted?
+                --     if Set.member signalId model.signals then
+                --         let
+                --             newSignals =
+                --                 Set.remove signalId model.signals
+                --         in
+                --         -- Consume mext change
+                --         applyChangesHelp dt rest { model | signals = newSignals }
+                --     else
+                --         model
+                ActorSetDirection actorId direction ->
+                    let
+                        newActors =
+                            Engine.updateActor actorId (Actor.setDirection direction) model.actors
+                    in
+                    applyChangesHelp dt rest { model | actors = newActors }
 
-                    StartFx fx ->
-                        let
-                            newModel =
-                                model
-                                    |> setFx fx
-                                    |> Engine.lock
-                        in
-                        applyChangesHelp dt rest newModel
+                ScriptError _ ->
+                    applyChangesHelp dt rest model
 
-            [] ->
-                -- No more changes to apply
-                { model | pendingChanges = [] }
+                SilenceAllActors ->
+                    applyChangesHelp dt
+                        rest
+                        { model | actors = Dict.map (\_ -> Actor.silence) model.actors }
+
+                StartFx fx ->
+                    applyChangesHelp dt rest (setFx fx model)
+
+        [] ->
+            -- No more changes to apply
+            { model | pendingChanges = [] }
 
 
 toRoomPoint point scaling viewport =
@@ -1652,14 +1637,14 @@ sceneView model =
                         -- this room (costumed characters *and* objects
                         -- alike, both routed through `actorEntities`/
                         -- `Engine.Actor.toEntity` -- see that function's
-                        -- own doc), and `Fx`'s own full-screen overlay
-                        -- entities (always drawn last, see `Fx.fxZOrder`),
+                        -- own doc), and `SceneFx`'s own full-screen overlay
+                        -- entities (always drawn last, see `SceneFx.fxZOrder`),
                         -- sorted together by the shared numeric sort key
                         -- all three carry.
                         entities =
                             (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture assets.spriteSheet assets.scene
                                 ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (Engine.actorsInRoom (Just room.name) model.actors)
-                                ++ Fx.entitiesWithZOrder projectionMatrix width height model.fx
+                                ++ SceneFx.entitiesWithZOrder projectionMatrix width height model.fx
                             )
                                 |> List.sortBy Tuple.first
                                 |> List.map Tuple.second

@@ -1,6 +1,8 @@
 module Engine.Load exposing
     ( actorId
+    , currentActorId
     , fields
+    , pushEffect
     , readField
     , toWorldChange
     )
@@ -40,8 +42,9 @@ evidenced case at a time, not speculatively.
 
 import AltMath.Vector2 as Vector2
 import Dict exposing (Dict)
-import Engine exposing (WorldChange(..))
+import Engine exposing (ActorId, WorldChange(..))
 import Engine.Direction as Direction
+import Engine.SceneFx as SceneFx
 import Zak.Runtime exposing (Effect, State, Value(..))
 
 
@@ -75,6 +78,50 @@ actorId state value =
 
         _ ->
             Nothing
+
+
+{-| The live "who is the player controlling right now" selection, if
+any -- resolves `Actor.select`'s own reserved `_current_actor` global
+back into a plain `ActorId`. Moved here (from `Engine.Actor`, alongside
+`pushEffect` below) since it's a fully generic `Zak.Runtime.State`
+reader -- no `Engine.Actor.Actor` type involved at all -- and both
+`Engine.Actor`'s own natives and `Engine.Scene`'s (`Scene.enter_from`)
+need it; keeping it in `Engine.Actor` would have forced `Engine.Scene`
+to import `Engine.Actor` to reach it, a real cycle (`Engine.Actor`
+already imports `Engine.Scene`).
+
+Reads heap frame `0` directly, not `state.globalFrameId` -- deliberately
+the same frame `Engine.Actor.stampCurrentScene` already writes
+`_current_scene` into, and for the same reason: `Actor.current()`/
+`Scene.current()` are both `NativeZakExpr` functions, and a
+`NativeZakExpr`'s own closure environment is fixed to `globalEnv`
+(frame `0`) once, at boot (`Zak.Interpreter.execNative`'s own doc: "it
+only captures `globalEnv`"). `state.globalFrameId` is a *child* of frame
+`0` (where ordinary top-level `let`s/`define_actor` calls land, so
+*they* can see a `bindGlobal`-bound name like `Delores`) -- a parent
+frame's own natives can never see into a child frame, so binding
+`_current_actor` there instead would leave `Actor.current()` unable to
+find it at all. `Engine.Actor`'s own `selectNative` writes here to
+match.
+-}
+currentActorId : State -> Maybe ActorId
+currentActorId state =
+    Dict.get 0 state.heap
+        |> Maybe.andThen (Dict.get "_current_actor")
+        |> Maybe.andThen (actorId state)
+
+
+{-| Appends one `Effect` to `state.pendingEffects` -- the one place every
+native across `Engine.Actor`/`Engine.Scene` actually touches `State`,
+matching `Zak.Debug.logNative`'s own inline-append style (no dedicated
+push abstraction for a handful of call sites). Moved here alongside
+`currentActorId` for the same reason -- fully generic, needed by natives
+in both modules, and `Engine.Load` is the one place both already import
+without creating a cycle.
+-}
+pushEffect : String -> List Value -> State -> State
+pushEffect name args state =
+    { state | pendingEffects = state.pendingEffects ++ [ { name = name, args = args } ] }
 
 
 {-| Every field on `value`, if `value` is a `VTable` — `state.heap` is
@@ -170,6 +217,9 @@ toWorldChange effect =
 
         ( "enter_scene", [ VString subjectId, VString doorId ] ) ->
             Just (ChangeRoom subjectId doorId)
+
+        ( "start_fx", [ VString name, VNumber time ] ) ->
+            SceneFx.fromName name time |> Maybe.map StartFx
 
         _ ->
             Nothing

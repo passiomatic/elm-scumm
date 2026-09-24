@@ -12,10 +12,7 @@ module Engine exposing
     , actorsInRoom
     , inventory
     , inventoryId
-    , lock
-    , release
     , updateActor
-    , updateRunLock
     )
 
 {-| Core game engine types. We put everything here to avoid circular imports.
@@ -25,7 +22,7 @@ See `Engine.Actor`/`Engine.Scene` for helper functions that work with these type
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Dict exposing (Dict)
 import Engine.Direction exposing (Direction(..))
-import Fx exposing (..)
+import Engine.SceneFx exposing (..)
 import Engine.Geometry as Geometry exposing (Rect)
 import Set exposing (Set)
 import Time exposing (Posix)
@@ -272,7 +269,7 @@ type WorldChange
     | ActorSetIgnoresWalkboxes ActorId Bool
     | ScriptError String
     | Wait Float
-    | StartFx Fx
+    | StartFx SceneFx
     | SilenceAllActors
 
 
@@ -303,16 +300,3 @@ updateActor actorId fn actors =
         actors
 
 
-lock : { a | runLock : Int } -> { a | runLock : Int }
-lock model =
-    updateRunLock 1 model
-
-
-release : { a | runLock : Int } -> { a | runLock : Int }
-release model =
-    updateRunLock -1 model
-
-
-updateRunLock : Int -> { a | runLock : Int } -> { a | runLock : Int }
-updateRunLock value model =
-    { model | runLock = max 0 (model.runLock + value) }

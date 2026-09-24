@@ -11,7 +11,6 @@ module Engine.Actor exposing
     , bodyLayerName
     , callGlobal
     , costumeName
-    , currentActorId
     , defaultAnimationFps
     , findAt
     , flatAnimationFrame
@@ -32,7 +31,6 @@ module Engine.Actor exposing
     , objectZOrder
     , placeIntoRoom
     , poseSuffix
-    , pushEffect
     , refreshLiveState
     , removeFromRoom
     , renderBalloon
@@ -105,38 +103,6 @@ import WebGL exposing (Entity)
 import WebGL.Texture exposing (Texture)
 import Zak.Interpreter as Interpreter
 import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
-
-
-{-| The live "who is the player controlling right now" selection, if
-any -- resolves `Actor.select`'s own reserved `_current_actor` global
-back into a plain `ActorId`. Replaces the old, hardcoded
-`heroId = "Delores"` constant -- `Nothing` before anything has ever
-called `Actor.select` (matching the real reference's own
-`selectedActor <- null` default, `Globals.dinky:25`), not a placeholder
-string. Every call site that used to read `heroId` directly now goes
-through this (from `State`, for a native that has nothing else) or
-through `PlayingModel.currentActorId` (from `Main.elm`, for code that
-already has the full model in scope -- see `Main.applyChangesHelp`'s
-`SelectActor` branch for how that field gets populated).
-
-Reads heap frame `0` directly, not `state.globalFrameId` -- deliberately
-the same frame `stampCurrentScene` already writes `_current_scene` into,
-and for the same reason: `Actor.current()`/`Scene.current()` are both
-`NativeZakExpr` functions (`natives`, below), and a `NativeZakExpr`'s own
-closure environment is fixed to `globalEnv` (frame `0`) once, at boot
-(`Zak.Interpreter.execNative`'s own doc: "it only captures `globalEnv`").
-`state.globalFrameId` is a *child* of frame `0` (where ordinary top-level
-`let`s/`define_actor` calls land, so *they* can see a `bindGlobal`-bound
-name like `Delores`) -- a parent frame's own natives can never see into a
-child frame, so binding `_current_actor` there instead would leave
-`Actor.current()` unable to find it at all. `selectNative` writes here to
-match.
--}
-currentActorId : State -> Maybe ActorId
-currentActorId state =
-    Dict.get 0 state.heap
-        |> Maybe.andThen (Dict.get "_current_actor")
-        |> Maybe.andThen (Load.actorId state)
 
 
 setName : String -> Actor -> Actor
@@ -1516,8 +1482,10 @@ actor-update loop uses it to know when to call the Zak-side
 which is what actually resolves whatever verb call this actor might have
 deferred until arriving (`self._exec`, entirely Zak-side state now --
 see that function's own doc). `Talking`'s own completion needs no
-equivalent signal -- nothing external depends on it since `wait`/
-`runLock` stopped being derived from actor motors at all.
+equivalent signal -- nothing external depends on it; waiting on a
+balloon's own duration is a script's explicit choice (`Thread.wait_for`
+plus a `talking?` poll), not something this engine derives from actor
+motors itself.
 -}
 update : Float -> Actor -> ( Bool, Actor )
 update dt actor =
@@ -1699,11 +1667,14 @@ Named to match the `Thread` ↔ `Zak.Thread` naming precedent: `natives`
 mirrors the Zak-visible namespaces it feeds, 1:1 — this used to be its
 own separate Elm module (`Engine.Actor`, before this file absorbed the
 actor-record helpers above) for exactly that reason; kept as its own
-clearly separate section now instead, same reasoning, one file. Two
-namespaces live here now, not one (`Actor.*` and `Scene.*`) — `Scene.
-enter_from` needs the exact same `pushEffect`/`Load.actorId` machinery
-every `Actor.*` native already uses, so it lives alongside `Actor.*` here
-rather than in a third module of its own.
+clearly separate section now instead, same reasoning, one file. `Scene.*`
+(`enter_from`/`current`/`transition`) used to live here too — moved out
+to `Engine.Scene` once `pushEffect`/`currentActorId` (the only things
+those natives actually needed, both fully generic `Zak.Runtime.State`
+helpers with no `Actor` type involved) were generalized into
+`Engine.Load`, the one module both `Engine.Actor` and `Engine.Scene`
+already import without a cycle (`Engine.Actor` imports `Engine.Scene`,
+not the reverse) — see `Engine.Scene`'s own `natives` doc.
 
 Unlike `define_actor`/`define_scene`, these *do* need a channel to an
 already-running game — a verb calling `say_line` has to make an actor
@@ -1751,25 +1722,7 @@ natives =
                     ]
                 )
           )
-        , ( "Scene"
-          , NativeNamespace
-                (Dict.fromList
-                    [ ( "enter_from", NativeFunction enterFromNative )
-                    , ( "current", NativeZakExpr "function(): return _current_scene end" )
-                    ]
-                )
-          )
         ]
-
-
-{-| Appends one `Effect` to `state.pendingEffects` — the one place every
-native below actually touches `State`, matching `Zak.Debug.logNative`'s
-own inline-append style (no dedicated push abstraction for a handful of
-call sites).
--}
-pushEffect : String -> List Value -> State -> State
-pushEffect name args state =
-    { state | pendingEffects = state.pendingEffects ++ [ { name = name, args = args } ] }
 
 
 {-| `Actor.say_line(actor, text)` — queues a `"say_line"` effect naming
@@ -1790,7 +1743,7 @@ sayLine state args =
         [ actorValue, VString text ] ->
             case Load.actorId state actorValue of
                 Just actorId ->
-                    Ok ( VNil, pushEffect "say_line" [ VString actorId, VString text ] state )
+                    Ok ( VNil, Load.pushEffect "say_line" [ VString actorId, VString text ] state )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -1814,7 +1767,7 @@ shutUp : State -> List Value -> Result RuntimeError ( Value, State )
 shutUp state args =
     case args of
         [] ->
-            Ok ( VNil, pushEffect "shut_up" [] state )
+            Ok ( VNil, Load.pushEffect "shut_up" [] state )
 
         _ ->
             Err (WrongArgCount { expected = 0, got = List.length args })
@@ -1840,7 +1793,7 @@ walkToNative state args =
         [ actorValue, targetValue ] ->
             case ( Load.actorId state actorValue, Load.readField state targetValue "x", Load.readField state targetValue "y" ) of
                 ( Just actorId, Just (VNumber x), Just (VNumber y) ) ->
-                    Ok ( VNil, pushEffect "walk_to" [ VString actorId, VNumber x, VNumber y ] state )
+                    Ok ( VNil, Load.pushEffect "walk_to" [ VString actorId, VNumber x, VNumber y ] state )
 
                 _ ->
                     Err (TypeError { expected = "an actor table and a { x, y } table", got = targetValue })
@@ -1900,7 +1853,7 @@ playAnimationEffect : State -> Value -> String -> Bool -> Result RuntimeError ( 
 playAnimationEffect state actorValue name loop =
     case Load.actorId state actorValue of
         Just actorId ->
-            Ok ( VNil, pushEffect "play_animation" [ VString actorId, VString name, VBool loop ] state )
+            Ok ( VNil, Load.pushEffect "play_animation" [ VString actorId, VString name, VBool loop ] state )
 
         Nothing ->
             Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -1921,7 +1874,7 @@ setCostumeNative state args =
         [ actorValue, VString name ] ->
             case Load.actorId state actorValue of
                 Just actorId ->
-                    Ok ( VNil, pushEffect "set_costume" [ VString actorId, VString name ] state )
+                    Ok ( VNil, Load.pushEffect "set_costume" [ VString actorId, VString name ] state )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -1961,7 +1914,7 @@ faceNative state args =
         [ actorValue, VString dirString ] ->
             case ( Load.actorId state actorValue, Direction.fromString dirString ) of
                 ( Just actorId, Just _ ) ->
-                    Ok ( VNil, pushEffect "face" [ VString actorId, VString dirString ] state )
+                    Ok ( VNil, Load.pushEffect "face" [ VString actorId, VString dirString ] state )
 
                 ( Nothing, _ ) ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2017,7 +1970,7 @@ setUsePositionNative state args =
             in
             case ( resolved, Direction.fromString dirString ) of
                 ( Just { actorId, x, y }, Just _ ) ->
-                    Ok ( VNil, pushEffect "use_position" [ VString actorId, VNumber x, VNumber y, VString dirString ] state )
+                    Ok ( VNil, Load.pushEffect "use_position" [ VString actorId, VNumber x, VNumber y, VString dirString ] state )
 
                 ( Nothing, _ ) ->
                     Err (TypeError { expected = "an actor table and a { x, y } table", got = posValue })
@@ -2043,55 +1996,10 @@ stopWalkingNative state args =
         [ actorValue ] ->
             case Load.actorId state actorValue of
                 Just actorId ->
-                    Ok ( VNil, pushEffect "stop_walking" [ VString actorId ] state )
+                    Ok ( VNil, Load.pushEffect "stop_walking" [ VString actorId ] state )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
-
-        _ ->
-            Err (WrongArgCount { expected = 1, got = List.length args })
-
-
-{-| `Scene.enter_from(door)` — queues an `"enter_scene"` effect naming the
-live selection (`currentActorId state`, resolved from the reserved
-`_current_actor` global `Actor.select` maintains) and `door`'s own id,
-bridged into `Engine.WorldChange.ChangeRoom` by `Engine.Load.toWorldChange`
-(the existing, real mechanism `Main.elm`'s `ChangeRoom` handler already
-implements in full: finds the destination scene off `door`'s own
-`roomId`, positions/faces the entering actor at `door`'s own
-`usePosition`/`useDirection`, runs the old room's `exit` and the new
-room's `enter` scripts). One argument only, not the real API's broader
-`enterRoom(room|object[,door])` — this engine has no way to enter a room
-by name/object alone, without a door supplying both the destination *and*
-where to place the arriving actor, so this native doesn't pretend
-otherwise. The selected actor's id travels inside the effect's own args
-(not read back out of `Engine.Load` some other way) so `Engine.Load`
-stays exactly as actor-agnostic as it already is for every other effect
-— it already imports nothing from this module.
-
-No validation here beyond resolving `door` to an id: `ChangeRoom`'s own
-handler already has real error paths (`ScriptError`, not a crash) for a
-door with no `roomId`, or a `roomId` that doesn't resolve to a real
-scene — duplicating those checks here would just be two places that can
-disagree. Nobody selected yet (`currentActorId state == Nothing`) *is*
-validated here, though, with a real `RuntimeError` rather than a silent
-no-op or a crash — reusing `UndefinedName "_current_actor"` rather than
-inventing a new `RuntimeError` case just for this, since that's exactly
-what's true: the reserved global genuinely isn't bound yet.
--}
-enterFromNative : State -> List Value -> Result RuntimeError ( Value, State )
-enterFromNative state args =
-    case args of
-        [ doorValue ] ->
-            case ( currentActorId state, Load.actorId state doorValue ) of
-                ( Just actorId, Just doorId ) ->
-                    Ok ( VNil, pushEffect "enter_scene" [ VString actorId, VString doorId ] state )
-
-                ( Nothing, _ ) ->
-                    Err (UndefinedName "_current_actor")
-
-                ( _, Nothing ) ->
-                    Err (TypeError { expected = "a door table (with an id field)", got = doorValue })
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })
@@ -2120,7 +2028,7 @@ selectNative state args =
                         ( VNil
                         , state
                             |> bindReservedGlobal "_current_actor" actorValue
-                            |> pushEffect "select_actor" [ VString actorId ]
+                            |> Load.pushEffect "select_actor" [ VString actorId ]
                         )
 
                 Nothing ->
@@ -2146,7 +2054,7 @@ walkForwardNative state args =
         [ actorValue, VNumber distance ] ->
             case Load.actorId state actorValue of
                 Just actorId ->
-                    Ok ( VNil, pushEffect "walk_forward" [ VString actorId, VNumber distance ] state )
+                    Ok ( VNil, Load.pushEffect "walk_forward" [ VString actorId, VNumber distance ] state )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2188,7 +2096,7 @@ actorAtNative state args =
             in
             case resolved of
                 Just { actorId, roomId, x, y } ->
-                    Ok ( VNil, pushEffect "actor_at" [ VString actorId, VString roomId, VNumber x, VNumber y ] state )
+                    Ok ( VNil, Load.pushEffect "actor_at" [ VString actorId, VString roomId, VNumber x, VNumber y ] state )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table, a room table, and a { x, y } position table", got = actorValue })
@@ -2225,7 +2133,7 @@ setHotspotNative state args =
             in
             case resolved of
                 Just { actorId, x1, y1, x2, y2 } ->
-                    Ok ( VNil, pushEffect "set_hotspot" [ VString actorId, VNumber x1, VNumber y1, VNumber x2, VNumber y2 ] state )
+                    Ok ( VNil, Load.pushEffect "set_hotspot" [ VString actorId, VNumber x1, VNumber y1, VNumber x2, VNumber y2 ] state )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table and two { x, y } corner tables", got = topLeft })
@@ -2284,7 +2192,7 @@ layerVisibilityEffect : State -> Value -> String -> Bool -> Result RuntimeError 
 layerVisibilityEffect state actorValue layer visible =
     case Load.actorId state actorValue of
         Just actorId ->
-            Ok ( VNil, pushEffect "set_layer_visible" [ VString actorId, VString layer, VBool visible ] state )
+            Ok ( VNil, Load.pushEffect "set_layer_visible" [ VString actorId, VString layer, VBool visible ] state )
 
         Nothing ->
             Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2322,7 +2230,7 @@ useWalkboxSetNative state args =
         [ actorValue, VBool useWalkboxes ] ->
             case Load.actorId state actorValue of
                 Just actorId ->
-                    Ok ( VNil, pushEffect "set_ignores_walkboxes" [ VString actorId, VBool (not useWalkboxes) ] state )
+                    Ok ( VNil, Load.pushEffect "set_ignores_walkboxes" [ VString actorId, VBool (not useWalkboxes) ] state )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })

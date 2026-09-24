@@ -24,9 +24,9 @@ sources =
     [ ( "ActorHelpers.zak", "ActorHelpers.zak" )
     , ( "Boot.zak", "Boot.zak" )
     , ( "Helpers.zak", "Helpers.zak" )
-    , ( "AStreet.zak", "Scenes/AStreet.zak" )
-    , ( "Diner.zak", "Scenes/Diner.zak" )
-    , ( "MainStreet.zak", "Scenes/MainStreet.zak" )
+    , ( "Scenes/AStreet.zak", "Scenes/AStreet.zak" )
+    , ( "Scenes/Diner.zak", "Scenes/Diner.zak" )
+    , ( "Scenes/MainStreet.zak", "Scenes/MainStreet.zak" )
     , ( "SystemHelpers.zak", "SystemHelpers.zak" )
     ]
 

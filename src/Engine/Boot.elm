@@ -174,8 +174,9 @@ real `define_actor`/`define_scene` call actually happens -- see
 matching Elm `Actor` (by id) or `Scene` (by id) via
 `Actor.setZakBehavior`/`Scene.setZakBehavior`. `sourceTexts` is expected
 to be every file named by `Manifest.sources`, already fetched, keyed by
-that same short name -- this function itself does no fetching and knows
-nothing about HTTP.
+that same relative-to-`Game/` path (e.g. `"Scenes/Diner.zak"`, matching
+a real `import("Scenes/Diner.zak")` call verbatim) -- this function
+itself does no fetching and knows nothing about HTTP.
 
 Returns whatever `WorldChange`s running `main()` queued (real actors are
 now *created* by running Zak, not seeded by `World.elm` -- see

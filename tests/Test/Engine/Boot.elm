@@ -80,11 +80,14 @@ NOT the real `Boot.zak`/`Diner.zak` content (now fetched at runtime, per
 game's actual dialogue, just on there being a `$Hero`/`Sheriff` actor and
 a `Diner` scene shaped the way the assertions below expect.
 
-Keyed by short name, matching `Manifest.sources`' own convention --
-`"Boot.zak"` is the one `attachBehaviors` actually runs; it `import`s
-`"Diner.zak"` itself (proving the same cross-file "later file sees an
-earlier file's globals" property the old, external `sourceUrls` list
-used to guarantee externally), and defines the now-required `main`.
+Keyed by relative-to-`Game/` path, matching `Manifest.sources`' own
+convention -- `"Boot.zak"` is the one `attachBehaviors` actually runs;
+it `import`s `"Scenes/Diner.zak"` itself (proving both the same
+cross-file "later file sees an earlier file's globals" property the
+old, external `sourceUrls` list used to guarantee externally, *and*
+that a subfolder file's own import call names its real path, matching
+`Game/Boot.zak`'s own real `import("Scenes/Diner.zak")`), and defines
+the now-required `main`.
 
 `define_actor`/`define_scene` bind their own result into the global frame
 themselves (`Engine.Natives`' own `bindGlobal`) -- matching the real
@@ -122,7 +125,7 @@ testSources =
                 return nil
             end
 
-            import("Diner.zak")
+            import("Scenes/Diner.zak")
 
             let main = function():
                 defineActors()
@@ -131,7 +134,7 @@ testSources =
             end
             """
                  )
-               , ( "Diner.zak"
+               , ( "Scenes/Diner.zak"
                  , """
             let defineDiner = function():
                 let Diner = define_scene("Diner", {

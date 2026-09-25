@@ -46,7 +46,8 @@ hand-synced mirror, since `elm-test` can't fetch the real files the way
 -}
 defineHelperFiles : List ( String, String )
 defineHelperFiles =
-    [ ( "ActorHelpers.zak", DefineHelpersFixture.actorHelpersSource )
+    [ ( "Helpers.zak", DefineHelpersFixture.helpersSource )
+    , ( "ActorHelpers.zak", DefineHelpersFixture.actorHelpersSource )
     , ( "SystemHelpers.zak", DefineHelpersFixture.systemHelpersSource )
     ]
 
@@ -106,6 +107,7 @@ testSources =
         (defineHelperFiles
             ++ [ ( "Boot.zak"
                  , """
+            import("Helpers.zak")
             import("ActorHelpers.zak")
             import("SystemHelpers.zak")
 
@@ -399,6 +401,7 @@ suite =
                             (defineHelperFiles
                                 ++ [ ( "Boot.zak"
                               , """
+                                import("Helpers.zak")
                                 import("ActorHelpers.zak")
                                 import("SystemHelpers.zak")
 
@@ -522,6 +525,7 @@ suite =
                                 (defineHelperFiles
                                     ++ [ ( "Boot.zak"
                                          , """
+                                import("Helpers.zak")
                                 import("ActorHelpers.zak")
                                 import("SystemHelpers.zak")
 

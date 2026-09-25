@@ -1,4 +1,4 @@
-module Zak.Helpers exposing (describeRuntimeError, formatError, toConsoleEntry)
+module Zak.Helpers exposing (describeRuntimeError, describeRuntimeErrorAt, formatError, toConsoleEntry)
 
 {-| Cross-cutting Zak utilities that don't belong to any one type's own
 home module — the `Zak` namespace's counterpart to `Engine.Helpers`:
@@ -102,6 +102,23 @@ formatRuntimeError source runtimeError =
 
         untaggedError ->
             "Runtime error: " ++ describeRuntimeError untaggedError
+
+
+{-| A one-line description for when there's no source text to show a
+snippet from (e.g. an error inside a thread or an engine-called Zak
+function, which carries no file identity): keeps the row/column an
+`AtPosition` wrapper carries, which `describeRuntimeError` alone drops.
+`"line 3, column 7: “x” is not defined"`, or just the message when there's
+no position -- callers add their own prefix (`"Zak thread error: " ++ …`).
+-}
+describeRuntimeErrorAt : RuntimeError -> String
+describeRuntimeErrorAt runtimeError =
+    case runtimeError of
+        AtPosition position inner ->
+            "line " ++ String.fromInt position.row ++ ", column " ++ String.fromInt position.col ++ ": " ++ describeRuntimeError inner
+
+        _ ->
+            describeRuntimeError runtimeError
 
 
 {-| The leaf `RuntimeError` variants, one plain-English sentence each —

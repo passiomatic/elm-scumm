@@ -112,7 +112,9 @@ let defineMainStreet = function():
         # (`Engine.Actor.callVerb`'s own doc), so `Thread.wait_for`
         # can't be called directly here.
         dinerDoor = define_object("dinerDoor", {
+            name = "door",
             default_verb = "verb_use",
+            verb_use_desc = "Enter Diner",
             verb_use = function(self):
                 Thread.start(function():
                     Scene.transition(FX_BLINDS_DOWN, 0.4)

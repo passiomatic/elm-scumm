@@ -62,7 +62,8 @@ runWithStateResult source =
 
         state1 =
             case
-                I.importSource "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource state0
+                I.importSource "Helpers.zak" DefineHelpersFixture.helpersSource state0
+                    |> Result.andThen (\( _, s ) -> I.importSource "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
                     |> Result.andThen (\( _, s ) -> I.importSource "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
             of
                 Ok ( _, s ) ->

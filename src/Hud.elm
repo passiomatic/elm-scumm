@@ -27,7 +27,9 @@ init width height =
     Rect margin (height - margin - padding * 2 - iconSize) (width - margin * 2) (padding * 2 + iconSize)
 
 
-{-| The verb-line text, as a plain screen-fixed `Html` overlay -- moved
+{-| The hover text (DeloresDev's "cursor sentence", built in Zak by
+`_create_hover_name` -- see `Main.createHoverText`), as a plain
+screen-fixed `Html` overlay -- moved
 off `Canvas.text` alongside this codebase's own `Canvas` removal. Inventory
 items (the icon row `Engine.inventory actors` would supply) and the HUD's
 own background bar are still deliberately not rendered -- not needed for
@@ -38,13 +40,13 @@ now; `hud`'s own geometry is still used for hit-testing (`Main.elm`'s
 `sceneScalingFor`) -- the HUD text doesn't move with the camera (unlike
 room content), so unlike `Engine.Actor.renderBalloon`'s screen-position
 math, no viewport-translation subtraction is needed here, only scaling.
-Positioned via the existing, previously-unused `.verb-line` CSS class
-(`app.css`) for font/size/color, matching `.balloon`'s own
+Styled via the `.sentence` CSS class (`Misc/app.css`) for
+font/size/color, matching `.balloon`'s own
 class-driven-styling precedent rather than duplicating those as inline
 styles.
 -}
-view : Float -> { a | hud : Rect, verbLine : String } -> Html msg
-view scaling { hud, verbLine } =
+view : Float -> { a | hud : Rect, hoverText : String } -> Html msg
+view scaling { hud, hoverText } =
     let
         position =
             vec2 (margin + hud.width / 2) (hud.y - 3)
@@ -58,7 +60,7 @@ view scaling { hud, verbLine } =
         , A.style "transform" "translate(-50%, -25%)"
         , A.style "white-space" "nowrap"
         ]
-        [ H.text verbLine ]
+        [ H.text hoverText ]
 
 
 nextItemPosition : Rect -> Int -> Vec2

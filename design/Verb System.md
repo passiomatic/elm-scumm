@@ -6,33 +6,37 @@ How DeloresDev's verb system works, where this engine's own verb pipeline stands
 
 ## Current engine status
 
-- **The verb line is built in Elm, on `MouseMoved`** (`src/Main.elm`):
-  - It is `Verb.line verbId noun2 model.actors ++ " " ++ target.name`.
-  - `Verb.name` (`src/Verb.elm`) hard-codes the labels ("Look at", "Use", …) and derives the rest from the verb id (`verb_dial` becomes "Dial").
-  - The target name is the **Elm `Actor.name`, which always equals the id**, so the line shows "Use MainStreetDoor". The Zak table's own `name` field (e.g. `name = "Delores"` in `Game/Boot.zak`) is never read. See the project memory on deferring `Actor.name`: this is one of its four readers.
-- **The default verb** comes from `Actor.defaultVerb` (`src/Engine/Actor.elm`), a synchronous heap read (`Engine.Load.readField`):
+- **The hover text (cursor sentence) is built in Zak** (phase 1, done):
+  - On every `MouseMoved`, `Main.createHoverText` calls `_create_hover_name(object, item)` in `Game/SystemHelpers.zak` through `Actor.queryGlobal`, and shows the returned string in `hoverText` (rendered by `Hud.view`).
+  - `_create_hover_name` follows DeloresDev's rule: no `name` → nothing; a default verb the object doesn't have, or whose `verb_ok_*` says no → nothing; `<verb>_desc` replaces the sentence; otherwise `master_verb_names[verb] + " " + name`. `name` can be a function (`get_value`).
+  - The armed "use X with" item uses the `verb_use_with` template (`_replace_object_item`).
+  - Content now carries DeloresDev's names: "door" + `verb_use_desc` "Leave the Diner"/"Enter Diner", "hot dog", "radio", "menu", "fireballs". Dave has a placeholder `verb_talk_to` until Yack.
+  - The call is read-only: its returned state is dropped, except for `Debug.log*` output. An error is logged on every mouse move, on purpose.
+  - `Verb.line`/`Verb.name` are gone; the labels live in `master_verb_names`. `Actor.name` is now read only by `renderBalloon` and SaveGame.
+- **The default verb for clicks** still comes from Elm's `Actor.defaultVerb` (`src/Engine/Actor.elm`), a synchronous heap read (`Engine.Load.readField`):
   - It uses the table's `default_verb`, else `verb_look_at` if that exists, else `verb_walk_to`, else `verb_look_at`.
   - It never checks that the default verb actually exists on the object.
+  - Hover reads `default_verb` on the Zak side instead, with a plain `verb_look_at` fallback; phase 2's `registerVerbs` unifies the two.
 - **Clicks:**
   - Right-click always runs look_at; there's no verb pop-up.
   - Left-click runs the default verb through `Actor.callGlobal "_on_object_clicked"`, then Zak's `exec_sentence` → `_on_actor_arrived` → `_call_verb` (`Game/SystemHelpers.zak`). That code already includes the walk to the use position, `MIN_USE_DIST = 5`, `VERB_NOT_CLOSE = ["verb_look_at"]`, facing the use direction, and "Nothing happens." when the verb is missing.
   - JSON-only objects with no `define_object` reply "Nothing happens." without walking.
 - **Gaps in the current pipeline:**
   - Every verb walks first, even look_at; there's no `verb_no_walkto`.
-  - There's no `verb_ok_*` check. `radio.verb_ok_dance` exists as inert data, and the name `verb_ok_<base>` was already decided in `design/Engine Implementation.md`.
+  - Clicks don't check `verb_ok_*` yet (hover does). The name `verb_ok_<base>` was decided in `design/Engine Implementation.md`.
   - No `preverb`.
   - No reach animation.
   - No per-actor `min_use_dist`/`min_talk_dist`, and no `cantReach` hook; the string "I can't reach that." is hard-coded.
   - No `door_verbs`: doors are wired by hand with `verb_use` in `Diner.zak`/`MainStreet.zak`.
-  - No object `name` fields.
+  - The hover text isn't cleared on a room change: the last sentence stays until the mouse moves again (DeloresDev clears it through `_cancleAllHovers`).
   - Verb bodies must wrap themselves in `Thread.start(...)` to wait, because a verb body can't suspend (`SuspendedNotAllowed`).
-- **Hit-testing:** `Actor.findAt` picks by id order, not by actor priority or z-order, and it **returns the selected actor too** ("Look at Delores").
+- **Hit-testing:** `Actor.findAt` picks by id order, not by actor priority or z-order, and it **returns the selected actor too**. Hover now shows nothing for Delores (she has no default verb), but she still hides the door behind her.
 - **Missing subsystems:**
   - **Inventory** is a stub: no `pick_up` native, no icons. The `armedUseWith` "Use X with" path can't be reached.
   - **Yack** dialogues don't exist.
   - No **localization** (`TEXT`/`TR`).
   - No **audio**.
-- **Engine plumbing:** the engine can't call a Zak function and use its return value. `callVerb`/`callGlobal`/`Scene.callHook` all throw it away, even though `Zak.Interpreter.call` returns it and can't suspend.
+- **Engine plumbing:** `Actor.queryGlobal` calls a Zak global and returns its value, read-only (no live-state stamping). `callVerb`/`callGlobal`/`Scene.callHook` still throw the return value away.
 
 ## How DeloresDev does it
 
@@ -124,13 +128,13 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 | **Per-actor `min_use_dist`/`min_talk_dist`** and a **`cantReach()` hook** | `ActorHelpers.dinky:57-63`, SH:648-653 | Replaces the hard-coded string |
 | **`door_verbs` + `to_door` + `exit_room_from_door`**, including `autoclose`, `walk_forward` and `entered_using` | SH:132-223, SH:1143-1171 | Removes the hand-wired door `verb_use`. Needs an `object_state(obj, state)` helper (state field + `play_animation` + `state_change`). Skip the sounds |
 | **`on_off_verbs`, `open_close_verbs`, `drawer_verbs`** | SH:225-335 | Same pattern |
-| **`master_verb_names`**, `verb_X_text`/`verb_X_desc`, a `get_value(name)` helper | VH:73-134, SH:43-49 | Only useful once hover text is built in Zak (next section) |
+| ~~**`master_verb_names`**, `verb_X_desc`, a `get_value(name)` helper~~ | VH:73-134, SH:43-49 | **Done in phase 1.** `verb_X_text` (the pop-up label) waits for the pop-up |
 
 ### 2. Needs a small engine change first
 
 | Item | What's missing | Size |
 |---|---|---|
-| **Hover/verb-line text built in Zak** (`_create_hover_name`) | A way to call a Zak global and **use its return value**. `MouseMoved` would call `_hover_name(object)` when the hovered object changes; `Interpreter.call` already returns the value and can't suspend. This is the DeloresDev-style fix for the verb-line and "Use X with" readers of `Actor.name` | Small. **The main unblocker** |
+| ~~**Hover text built in Zak** (`_create_hover_name`)~~ | **Done in phase 1**, via `Actor.queryGlobal` | |
 | **Every verb runs in its own thread** (no more `Thread.start` boilerplate), and a new click cancels the previous verb | A `Thread.stop(id)` native (Zak has `start`/`join`/`wait_*` but no stop) | Small |
 | **`objectTouchable`/`objectHidden`** | A native to set touchable from Zak (`Actor.setInteractive` exists in Elm but isn't exposed) | Small |
 | **`findActorObjectAt` semantics** (actors take priority; never the selected actor) | A change to `Actor.findAt` in Elm | Small |
@@ -146,7 +150,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 | **talkto → dialogue** | Yack isn't implemented (`design/Yack.md`) |
 | **Localization** (`TEXT`/`TR`, `Translations_*.tsv`) | No TSV loading. Plain strings work for now, and `TR` could start as a no-op |
 | **Hover beep, door and pickup sounds** | No audio |
-| **Hover text drawn next to the cursor** (outline, pop effect) | UI work. Our verb line is a fixed box in the HUD |
+| **Hover text drawn next to the cursor** (outline, pop effect) | UI work. Our hover text is a fixed box in the HUD |
 
 ### 4. Don't port: likely DeloresDev bugs
 
@@ -159,7 +163,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 
 ## Suggested order
 
-1. **Hover text from Zak:** the return-value call path plus `_hover_name`, `master_verb_names`, `get_value(name)` and `verb_X_desc`. This turns "Look at MainStreetDoor" into "Look at door" and settles the verb-line reader of `Actor.name` the DeloresDev way.
+1. ~~**Hover text from Zak**~~ **Done:** `Actor.queryGlobal` + `_create_hover_name`, `master_verb_names`, `get_value`, `verb_X_desc`. "Look at MainStreetDoor" became "Leave the Diner".
 2. **`registerVerbs` + `verb_ok_*`:** hover text and left-click only offer valid verbs, and Elm's `Actor.defaultVerb` fallback logic goes away.
 3. **`door_verbs`/`to_door`/`exit_room_from_door`**, together with `Thread.stop` and "every verb runs in its own thread".
 4. The rest of §1 (`verb_no_walkto`, per-actor distances, `cantReach`, reach animation), then the `findAt` fix.

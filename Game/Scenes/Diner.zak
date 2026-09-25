@@ -109,6 +109,7 @@ let Diner = define_scene("Diner", {
     # matching Diner.dinky's real structure.
 
     hotDog1 = define_object("hotDog1", {
+        name = "hot dog",
         verb_look_at = function(self):
             Actor.say_line(Delores, "It's a Kobe beef hot dog.")
             return nil
@@ -116,6 +117,7 @@ let Diner = define_scene("Diner", {
     }),
 
     hotDog2 = define_object("hotDog2", {
+        name = "hot dog",
         verb_look_at = function(self):
             Actor.say_line(Delores, "It's a Swiss pork hot dog.")
             return nil
@@ -123,6 +125,7 @@ let Diner = define_scene("Diner", {
     }),
 
     hotDog3 = define_object("hotDog3", {
+        name = "hot dog",
         verb_look_at = function(self):
             Actor.say_line(Delores, "It's a herb and chicken hot dog.")
             return nil
@@ -130,6 +133,7 @@ let Diner = define_scene("Diner", {
     }),
 
     hotDog4 = define_object("hotDog4", {
+        name = "hot dog",
         verb_look_at = function(self):
             Actor.say_line(Delores, "It's a French mustard and kale veggie dog.")
             return nil
@@ -137,7 +141,9 @@ let Diner = define_scene("Diner", {
     }),
 
     MainStreetDoor = define_object("MainStreetDoor", {
+        name = "door",
         default_verb = "verb_use",
+        verb_use_desc = "Leave the Diner",
         verb_look_at = function(self):
             Actor.say_line(Delores, "It's the door to Main Street.")
             return nil
@@ -181,6 +187,7 @@ let Diner = define_scene("Diner", {
     }),
 
     radio = define_object("radio", {
+        name = "radio",
         state = "off",
         default_verb = "verb_use",
         verb_look_at = function(self):
@@ -235,6 +242,7 @@ let Diner = define_scene("Diner", {
     }),
 
     menu = define_object("menu", {
+        name = "menu",
         verb_look_at = function(self):
             Thread.start(function():
                 Actor.say_line(Delores, "Fancy stuff! All kinds of gourmet hot dogs.")
@@ -246,6 +254,7 @@ let Diner = define_scene("Diner", {
     }),
 
     fireballsObject = define_object("fireballsObject", {
+        name = "fireballs",
         verb_look_at = function(self):
             Thread.start(function():
                 Actor.say_line(Delores, "That's a lot of fire!")

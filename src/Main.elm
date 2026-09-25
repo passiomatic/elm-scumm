@@ -115,7 +115,7 @@ canvasWidthFor windowWidth scaling =
 
 type alias PlayingModel =
     { armedUseWith : Maybe ActorId
-    , verbLine : String
+    , hoverText : String
     , rooms : Zipper Scene
     , actors : Dict ActorId Actor
 
@@ -494,7 +494,7 @@ initPlaying windowWidth startingScene scenes spriteSheetData textures costumeAni
             canvasWidthFor windowWidth scaling
     in
     { armedUseWith = Nothing
-    , verbLine = ""
+    , hoverText = ""
     , rooms = buildScenes startingScene scenes
     , actors = Dict.empty
     , currentActorId = Nothing
@@ -620,19 +620,64 @@ logError =
     logMessage LogError
 
 
-{-| A thread's own `RuntimeError` (from `Interpreter.tick`) -- keeps the
-row/column `AtPosition` carries (`describeRuntimeError` alone would drop
-it). No source line snippet: a thread error carries no file identity to
-look one up with.
+{-| Sets `hoverText` -- the "cursor sentence" under the mouse ("Look at hot
+dog", "Enter Diner") -- by asking Zak: `Game/SystemHelpers.zak`'s
+`_create_hover_name(object, item)`, a port of real DeloresDev's own
+function of that name. `item` is the armed "use X with" item, if any.
+A string answer is shown; `nil` (no `name`, or no such default verb)
+shows nothing.
+
+Read-only by construction: the `State` the call returns is dropped, apart
+from its `pendingLogs` (it started out as `model.zakState`, so those are
+a superset), so a `Debug.log` inside hover code still reaches the
+console. An error is logged on *every* mouse move, deliberately not
+deduplicated -- a broken `_create_hover_name` is a bug to fix, not a
+state to live with quietly.
+-}
+createHoverText : Maybe Actor -> Maybe ActorId -> PlayingModel -> PlayingModel
+createHoverText hovered armedItem model =
+    let
+        -- A JSON-only object (no `define_object`, e.g. Diner's counter)
+        -- has no Zak table -- in DeloresDev terms it has no `name`, so it
+        -- counts as "nothing hovered".
+        hoveredTable =
+            hovered |> Maybe.andThen .zakBehavior
+
+        itemTable =
+            armedItem |> Maybe.andThen (\id -> Actor.get id model.actors) |> Maybe.andThen .zakBehavior
+    in
+    case ( hoveredTable, itemTable ) of
+        ( Nothing, Nothing ) ->
+            { model | hoverText = "" }
+
+        _ ->
+            case Actor.queryGlobal "_create_hover_name" [ Maybe.withDefault VNil hoveredTable, Maybe.withDefault VNil itemTable ] model.zakState of
+                Ok ( value, state ) ->
+                    let
+                        zakState =
+                            model.zakState
+                    in
+                    { model
+                        | hoverText =
+                            case value of
+                                VString text ->
+                                    text
+
+                                _ ->
+                                    ""
+                        , zakState = { zakState | pendingLogs = state.pendingLogs }
+                    }
+
+                Err message ->
+                    logError message { model | hoverText = "" }
+
+
+{-| A thread's own `RuntimeError` (from `Interpreter.tick`). No source line
+snippet: a thread error carries no file identity to look one up with.
 -}
 threadErrorMessage : RuntimeError -> String
 threadErrorMessage error =
-    case error of
-        AtPosition position inner ->
-            "Zak thread error at line " ++ String.fromInt position.row ++ ", column " ++ String.fromInt position.col ++ ": " ++ Zak.Helpers.describeRuntimeError inner
-
-        _ ->
-            "Zak thread error: " ++ Zak.Helpers.describeRuntimeError error
+    "Zak thread error: " ++ Zak.Helpers.describeRuntimeErrorAt error
 
 
 loadingUpdate : Msg -> LoadingModel -> ( Model, Cmd Msg )
@@ -965,41 +1010,14 @@ playingUpdate msg model =
                     else
                         Engine.actorsInRoom (Just room.name) model.actors
             in
-            case Actor.findAt roomPoint foundActors of
-                target :: _ ->
-                    -- Found an actor under the cursor -- the label previews
-                    -- whichever verb a left-click would actually run: the
-                    -- armed "use X with" item if one is held, otherwise the
-                    -- target's own resolved default verb.
-                    let
-                        ( verbId, noun2 ) =
-                            case model.armedUseWith of
-                                Just itemId ->
-                                    ( Verb.use_with, Just itemId )
-
-                                Nothing ->
-                                    ( Actor.defaultVerb target model.zakState, Nothing )
-                    in
-                    ( { model
-                        | verbLine = Verb.line verbId noun2 model.actors ++ " " ++ target.name
-                      }
-                    , Cmd.none
-                    )
-
-                [] ->
-                    -- Nothing under the cursor -- no verb bar means no verb
-                    -- to preview, except a still-armed "use X with" item,
-                    -- which stays visible as a reminder until it's used.
-                    case model.armedUseWith of
-                        Just itemId ->
-                            ( { model | verbLine = Verb.line Verb.use_with (Just itemId) model.actors }
-                            , Cmd.none
-                            )
-
-                        Nothing ->
-                            ( { model | verbLine = "" }
-                            , Cmd.none
-                            )
+            -- The hover text previews what a left-click would do (the
+            -- hovered object's own default verb, or the armed "use X
+            -- with" item against it) -- built in Zak (`createHoverText`).
+            -- With nothing under the cursor, a still-armed item stays
+            -- visible as a reminder ("Use X with") until it's used.
+            ( createHoverText (List.head (Actor.findAt roomPoint foundActors)) model.armedUseWith model
+            , Cmd.none
+            )
 
         MouseClicked event ->
             let
@@ -1046,10 +1064,8 @@ playingUpdate msg model =
                                         -- Arm "use X with..." -- the next
                                         -- click, on any target, uses this
                                         -- item with it.
-                                        ( { model
-                                            | armedUseWith = Just target.id
-                                            , verbLine = Verb.line Verb.use_with (Just target.id) model.actors
-                                          }
+                                        ( { model | armedUseWith = Just target.id }
+                                            |> createHoverText Nothing (Just target.id)
                                         , Cmd.none
                                         )
 

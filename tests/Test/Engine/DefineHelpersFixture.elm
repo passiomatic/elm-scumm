@@ -9,8 +9,11 @@ Doc-comment prose from the real files (the anchor-math hotspot
 derivation, the `Bank.zak` naming divergences, the flattening/
 default-verb open questions) isn't reproduced here -- tests only need the
 functional behavior, not the design story; see the real files for that.
-`helpersSource` is a trimmed slice, not the whole real file -- just
-`point(x, y)`, the one thing `exec_sentence` (below) actually needs.
+`helpersSource` mirrors all of `Game/Helpers.zak`'s functional code (the
+`is_*` checks, `error`/`print`/`point`, the direction and `FX_*`
+constants) -- import it before `systemHelpersSource`, the same order
+`Boot.zak` uses, since `SystemHelpers.zak` calls into it
+(`_create_hover_name`'s `is_function`, `exec_sentence`'s `point`).
 
 Every test that used to get `define_actor`/`define_scene`/`define_object`
 "for free" via `Dict.union Engine.Natives.natives ...` (back when they
@@ -77,9 +80,51 @@ actorHelpersSource =
 helpersSource : String
 helpersSource =
     """
+    let is_string = function(value):
+        return type(value) == "string"
+    end
+
+    let is_number = function(value):
+        return type(value) == "number"
+    end
+
+    let is_bool = function(value):
+        return type(value) == "bool"
+    end
+
+    let is_array = function(value):
+        return type(value) == "array"
+    end
+
+    let is_table = function(value):
+        return type(value) == "table"
+    end
+
+    let is_function = function(value):
+        return type(value) == "function"
+    end
+
+    let error = function(message):
+        Debug.assert(false, message)
+    end
+
+    let print = function(message):
+        Debug.log(message)
+    end
+
     let point = function(x, y):
         return { x=x, y=y }
     end
+
+    const BACK = "Back"
+    const RIGHT = "Right"
+    const FRONT = "Front"
+    const LEFT = "Left"
+
+    const FX_BLINDS_UP = "blinds_up"
+    const FX_BLINDS_DOWN = "blinds_down"
+    const FX_FADE_IN = "fade_in"
+    const FX_FADE_OUT = "fade_out"
     """
 
 
@@ -110,6 +155,130 @@ systemHelpersSource =
     const MIN_USE_DIST = 5
 
     const VERB_NOT_CLOSE = ["verb_look_at"]
+
+    const master_verb_list = [
+        "verb_default", "verb_use", "verb_walk_to", "verb_look_at", "verb_look_in",
+        "verb_look_at_far", "verb_examine", "verb_check", "verb_drop_in", "verb_leave",
+        "verb_enter", "verb_read", "verb_unlock", "verb_kick", "verb_open",
+        "verb_pry_open", "verb_close", "verb_fill", "verb_empty", "verb_take_photo",
+        "verb_pick_up", "verb_take", "verb_talk_to", "verb_give_to", "verb_instant",
+        "verb_flip", "verb_put_on", "verb_burn_in", "verb_dial", "verb_push",
+        "verb_pull", "verb_pull_down", "verb_push_right", "verb_push_left", "verb_turn_on",
+        "verb_turn_off", "verb_climb", "verb_spin", "verb_turn", "verb_flush",
+        "verb_unlock_with", "verb_vandalize_with", "verb_smell", "verb_activate", "verb_jab_with",
+        "verb_dissolve", "verb_loosen", "verb_tighten", "verb_show", "verb_take_from",
+        "verb_scrape", "verb_toss", "verb_drink", "verb_lick", "verb_repair",
+        "verb_eat", "verb_dance"
+    ]
+
+    const master_verb_names = {
+        verb_default = "NEVER SEEN",
+        verb_walk_to = "Walk to",
+        verb_look_at = "Look at",
+        verb_use = "Use",
+        verb_look_in = "Look in",
+        verb_check = "Check",
+        verb_look_at_far = "Look at",
+        verb_examine = "Examine",
+        verb_leave = "Leave",
+        verb_enter = "Enter",
+        verb_read = "Read",
+        verb_talk_to = "Talk to",
+        verb_unlock = "Unlock",
+        verb_kick = "Kick",
+        verb_open = "Open",
+        verb_close = "Close",
+        verb_pry_open = "Pry open",
+        verb_pick_up = "Pick up",
+        verb_take = "Take",
+        verb_flip = "Flip",
+        verb_dial = "Dial",
+        verb_push = "Push",
+        verb_pull = "Pull",
+        verb_pull_down = "Pull down",
+        verb_push_right = "Push right",
+        verb_push_left = "Push left",
+        verb_turn_on = "Turn on",
+        verb_turn_off = "Turn off",
+        verb_climb = "Climb",
+        verb_spin = "Spin",
+        verb_turn = "Turn",
+        verb_flush = "Flush",
+        verb_smell = "Smell",
+        verb_activate = "Activate",
+        verb_drink = "Drink",
+        verb_lick = "Lick",
+        verb_eat = "Eat",
+        verb_dance = "Dance",
+        verb_instant = "",
+        verb_take_from = "Give to $NOUN1$",
+        verb_give_to = "Give to $NOUN2$",
+        verb_burn_in = "Burn $NOUN1$ in $NOUN2$",
+        verb_drop_in = "Drop in $NOUN2$",
+        verb_fill = "Fill $NOUN2$",
+        verb_empty = "Empty $NOUN2$ in $NOUN1$",
+        verb_take_photo = "Take photo of $NOUN2$",
+        verb_put_on = "Put $NOUN1$ on $NOUN2$",
+        verb_unlock_with = "Unlock $NOUN1$ with $NOUN2$",
+        verb_vandalize_with = "Vandalize $NOUN1$ with $NOUN2$",
+        verb_jab_with = "Jab $NOUN2$ with $NOUN1$",
+        verb_dissolve = "Dissolve poster glue with $NOUN2$",
+        verb_loosen = "Loosen $NOUN1$ with $NOUN2$",
+        verb_tighten = "Tighten $NOUN1$ with $NOUN2$",
+        verb_show = "Show $NOUN1$ the $NOUN2$",
+        verb_scrape = "Scrape $NOUN1$ with $NOUN2$",
+        verb_toss = "Toss $NOUN1$ in $NOUN2$",
+        verb_repair = "Repair $NOUN1$ with $NOUN2$",
+        verb_use_with = "Use $NOUN1$ with $NOUN2$"
+    }
+
+    let get_value = function(owner, value):
+        if is_function(value):
+            return value(owner)
+        end
+        return value
+    end
+
+    let _replace_object_item = function(template, noun1, noun2):
+        let text = template
+        if noun1 /= nil:
+            text = String.replace(text, "$NOUN1$", get_value(noun1, Table.get_default(noun1, "name", "")))
+        end
+        if noun2 /= nil:
+            text = String.replace(text, "$NOUN2$", get_value(noun2, Table.get_default(noun2, "name", "")))
+        end
+        return text
+    end
+
+    let _create_hover_name = function(object, item):
+        if item /= nil:
+            if object == nil:
+                return String.format("Use %s with", [get_value(item, Table.get_default(item, "name", ""))])
+            end
+            return _replace_object_item(master_verb_names.verb_use_with, item, object)
+        end
+        let name = get_value(object, Table.get_default(object, "name", nil))
+        if name == nil:
+            return nil
+        end
+        let verb = Table.get_default(object, "default_verb", "verb_look_at")
+        if not is_function(Table.get_default(object, verb, nil)):
+            return nil
+        end
+        let ok = Table.get_default(object, String.format("verb_ok_%s", [String.slice(verb, 5)]), nil)
+        if ok /= nil and not ok(object, nil):
+            return nil
+        end
+        let desc = Table.get_default(object, String.format("%s_desc", [verb]), nil)
+        if desc /= nil:
+            return get_value(object, desc)
+        end
+        let label = Table.get_default(master_verb_names, verb, "")
+        if label == "":
+            return name
+        end
+        return String.format("%s %s", [label, name])
+    end
 
     let _on_object_clicked = function(verb, target, noun2):
         exec_sentence(verb, target, noun2)

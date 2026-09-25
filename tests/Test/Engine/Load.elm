@@ -30,7 +30,8 @@ worldWithDefineHelpers =
             I.initialWorld (Dict.union Natives.natives Actor.natives)
     in
     case
-        I.importSource "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource state0
+        I.importSource "Helpers.zak" DefineHelpersFixture.helpersSource state0
+            |> Result.andThen (\( _, s ) -> I.importSource "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
             |> Result.andThen (\( _, state1 ) -> I.importSource "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource state1)
     of
         Ok ( _, state2 ) ->

@@ -44,7 +44,8 @@ runWithState source =
 
         state1 =
             case
-                I.importSource "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource state0
+                I.importSource "Helpers.zak" DefineHelpersFixture.helpersSource state0
+                    |> Result.andThen (\( _, s ) -> I.importSource "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
                     |> Result.andThen (\( _, s ) -> I.importSource "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
             of
                 Ok ( _, s ) ->
@@ -845,6 +846,91 @@ suite =
                             [ .destRect >> expectVec4 (V4.vec4 80 55 40 50)
                             , .uvRect >> expectVec4 (V4.vec4 0.3 0.9 0.1 0.4)
                             ]
+            ]
+        , describe "_create_hover_name(object, item) (Game/SystemHelpers.zak, ported from SystemHelpers.dinky -- the hover text / cursor sentence)" <|
+            let
+                hover body =
+                    runWithState body |> Result.map Tuple.first
+            in
+            [ test "label + name, default_verb unset -> falls back to verb_look_at" <|
+                \_ ->
+                    hover """
+                        let hotDog = { name = "hot dog", verb_look_at = function(self): return nil end }
+                        return _create_hover_name(hotDog, nil)
+                        """
+                        |> Expect.equal (Ok (VString "Look at hot dog"))
+            , test "an explicit default_verb picks its own label" <|
+                \_ ->
+                    hover """
+                        let radio = { name = "radio", default_verb = "verb_use", verb_use = function(self): return nil end }
+                        return _create_hover_name(radio, nil)
+                        """
+                        |> Expect.equal (Ok (VString "Use radio"))
+            , test "<verb>_desc replaces the whole sentence" <|
+                \_ ->
+                    hover """
+                        let door = { name = "door", default_verb = "verb_use", verb_use_desc = "Enter Diner", verb_use = function(self): return nil end }
+                        return _create_hover_name(door, nil)
+                        """
+                        |> Expect.equal (Ok (VString "Enter Diner"))
+            , test "no name -> nil (nothing shown)" <|
+                \_ ->
+                    hover """
+                        let thing = { verb_look_at = function(self): return nil end }
+                        return _create_hover_name(thing, nil)
+                        """
+                        |> Expect.equal (Ok VNil)
+            , test "a default verb the object doesn't have -> nil" <|
+                \_ ->
+                    hover """
+                        let dave = { name = "Dave", default_verb = "verb_talk_to" }
+                        return _create_hover_name(dave, nil)
+                        """
+                        |> Expect.equal (Ok VNil)
+            , test "verb_ok_<verb> saying no -> nil" <|
+                \_ ->
+                    hover """
+                        let radio = { name = "radio", default_verb = "verb_use",
+                            verb_use = function(self): return nil end,
+                            verb_ok_use = function(self, noun2): return false end }
+                        return _create_hover_name(radio, nil)
+                        """
+                        |> Expect.equal (Ok VNil)
+            , test "name can be a function of its object (real getValue)" <|
+                \_ ->
+                    hover """
+                        let glass = { filled = true, verb_look_at = function(self): return nil end,
+                            name = function(self):
+                                if self.filled:
+                                    return "glass of water"
+                                end
+                                return "empty glass"
+                            end }
+                        return _create_hover_name(glass, nil)
+                        """
+                        |> Expect.equal (Ok (VString "Look at glass of water"))
+            , test "a verb with no label (verb_instant's empty one) -> just the name, no leading space" <|
+                \_ ->
+                    hover """
+                        let sign = { name = "sign", default_verb = "verb_instant", verb_instant = function(self): return nil end }
+                        return _create_hover_name(sign, nil)
+                        """
+                        |> Expect.equal (Ok (VString "sign"))
+            , test "an armed item over an object -> the verb_use_with template" <|
+                \_ ->
+                    hover """
+                        let key = { name = "key" }
+                        let door = { name = "door" }
+                        return _create_hover_name(door, key)
+                        """
+                        |> Expect.equal (Ok (VString "Use key with door"))
+            , test "an armed item over nothing -> \"Use X with\"" <|
+                \_ ->
+                    hover """
+                        let key = { name = "key" }
+                        return _create_hover_name(nil, key)
+                        """
+                        |> Expect.equal (Ok (VString "Use key with"))
             ]
         ]
 

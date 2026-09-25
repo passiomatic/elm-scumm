@@ -19,6 +19,7 @@ module Engine.Actor exposing
     , objectActors
     , objectZOrder
     , placeIntoRoom
+    , queryGlobal
     , refreshLiveState
     , renderBalloon
     , resolveAnimationName
@@ -90,6 +91,7 @@ import Verb
 import WebGL exposing (Entity, Mesh, Shader)
 import WebGL.Settings.Blend as Blend
 import WebGL.Texture exposing (Texture)
+import Zak.Helpers
 import Zak.Interpreter as Interpreter
 import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
 
@@ -496,6 +498,36 @@ callGlobal name args model =
 
         Nothing ->
             ( [ ScriptError ("Undefined Zak global: " ++ name) ], freshState )
+
+
+{-| `callGlobal`'s read-only sibling: calls a Zak global and hands back its
+**return value** (which `callGlobal`/`callVerb` throw away), for queries
+like `Game/SystemHelpers.zak`'s `_create_hover_name` -- whose answer is a
+string, not a batch of `WorldChange`s. The caller decides what to keep
+of the returned `State`; for hover, only its `pendingLogs`.
+
+Unlike `callGlobal`, no `refreshLiveState`/`stampCurrentScene` first:
+queries like hover run on every mouse move and only read script-owned
+fields (`name`, `verb_*`, `*_desc`), not the engine-stamped `_position`/
+`_room`/... ones, so the stamping would be pure cost.
+-}
+queryGlobal : String -> List Value -> State -> Result String ( Value, State )
+queryGlobal name args state =
+    case Dict.get state.globalFrameId state.heap |> Maybe.andThen (Dict.get name) of
+        Just fnValue ->
+            Interpreter.call state fnValue args
+                |> Result.mapError
+                    (\error ->
+                        case error of
+                            Interpreter.RuntimeError runtimeError ->
+                                "Zak error in " ++ name ++ ": " ++ Zak.Helpers.describeRuntimeErrorAt runtimeError
+
+                            Interpreter.SyntaxError _ ->
+                                "Zak error in " ++ name ++ ": " ++ Zak.Helpers.formatError "" error
+                    )
+
+        Nothing ->
+            Err ("Undefined Zak global: " ++ name)
 
 
 {-| Stamps a live snapshot of every actor's own position/room/motor/

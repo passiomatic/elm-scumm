@@ -7,9 +7,9 @@ How DeloresDev's verb system works, where this engine's own verb pipeline stands
 ## Current engine status
 
 - **The hover text (cursor sentence) is built in Zak** (phase 1, done):
-  - On every `MouseMoved`, `Main.createHoverText` calls `_create_hover_name(object, item)` in `Game/SystemHelpers.zak` through `Actor.queryGlobal`, and shows the returned string in `hoverText` (rendered by `Hud.view`).
+  - On every `MouseMoved`, `Main.createHoverText` calls `_create_hover_name(object)` (DeloresDev's exact signature) in `Game/SystemHelpers.zak` through `Actor.queryGlobal`, for a room object or an inventory item alike, and shows the returned string in `hoverText` (rendered by `Hud.view`).
   - `_create_hover_name` follows DeloresDev's rule: no `name` → nothing; a default verb the object doesn't have, or whose `verb_ok_*` says no → nothing; `<verb>_desc` replaces the sentence; otherwise `master_verb_names[verb] + " " + name`. `name` can be a function (`get_value`).
-  - The armed "use X with" item uses the `verb_use_with` template (`_replace_object_item`).
+  - `_replace_object_item` (the `$NOUN1$/$NOUN2$` template filler) is ported, waiting for drag-and-drop (`design/Inventory.md`, phase 3). The old click-to-arm "Use X with" path is gone.
   - Content now carries DeloresDev's names: "door" + `verb_use_desc` "Leave the Diner"/"Enter Diner", "hot dog", "radio", "menu", "fireballs". Dave has a placeholder `verb_talk_to` until Yack.
   - The call is read-only: its returned state is dropped, except for `Debug.log*` output. An error is logged on every mouse move, on purpose.
   - `Verb.line`/`Verb.name` are gone; the labels live in `master_verb_names`. `Actor.name` is now read only by `renderBalloon` and SaveGame.
@@ -32,7 +32,7 @@ How DeloresDev's verb system works, where this engine's own verb pipeline stands
   - Verb bodies must wrap themselves in `Thread.start(...)` to wait, because a verb body can't suspend (`SuspendedNotAllowed`).
 - **Hit-testing:** `Actor.findAt` picks by id order, not by actor priority or z-order, and it **returns the selected actor too**. Hover now shows nothing for Delores (she has no default verb), but she still hides the door behind her.
 - **Missing subsystems:**
-  - **Inventory** is a stub: no `pick_up` native, no icons. The `armedUseWith` "Use X with" path can't be reached.
+  - **Inventory:** phase 1 is done (Zak-owned store, start items, icons, hover/click). Inventory-only sentences run immediately, with no walk. Picking up room objects and drag-and-drop are next; see `design/Inventory.md`.
   - **Yack** dialogues don't exist.
   - No **localization** (`TEXT`/`TR`).
   - No **audio**.
@@ -146,7 +146,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 | Item | Blocker |
 |---|---|
 | **Right-click verb pop-up** (`openVerbsFor`) | A pop-up UI in Elm. The list of valid verbs itself can be computed in Zak |
-| **Two-object verbs** (drag an item onto an object or actor, "$NOUN1$/$NOUN2$" templates, noun1-then-noun2 dispatch) | A real inventory (UI, a `pick_up` native, icons) and dragging |
+| **Two-object verbs** (drag an item onto an object or actor, "$NOUN1$/$NOUN2$" templates, noun1-then-noun2 dispatch) | Drag-and-drop input; the inventory itself now exists (`design/Inventory.md`, phase 3) |
 | **talkto → dialogue** | Yack isn't implemented (`design/Yack.md`) |
 | **Localization** (`TEXT`/`TR`, `Translations_*.tsv`) | No TSV loading. Plain strings work for now, and `TR` could start as a no-op |
 | **Hover beep, door and pickup sounds** | No audio |

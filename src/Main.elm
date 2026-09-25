@@ -1,19 +1,20 @@
 port module Main exposing (main)
 
-import AltMath.Vector2 as Vector2 exposing (Vec2)
+import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Browser
 import Browser.Dom
 import Browser.Events as E
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, SceneId, VerbId, WorldChange(..), inventoryId)
+import Engine exposing (Actor, ActorId, SceneId, VerbId, WorldChange(..))
 import Engine.Actor as Actor
 import Engine.Animation as Animation exposing (Animation)
 import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Geometry as Geometry exposing (Rect)
+import Engine.Inventory as Inventory
 import Engine.Load as Load
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Scene)
@@ -114,8 +115,11 @@ canvasWidthFor windowWidth scaling =
 
 
 type alias PlayingModel =
-    { armedUseWith : Maybe ActorId
-    , hoverText : String
+    { hoverText : String
+
+    -- The current actor's inventory row, laid out on screen -- re-read
+    -- from Zak every frame (`refreshInventory`).
+    , inventory : List Inventory.Slot
     , rooms : Zipper Scene
     , actors : Dict ActorId Actor
 
@@ -493,8 +497,8 @@ initPlaying windowWidth startingScene scenes spriteSheetData textures costumeAni
         width =
             canvasWidthFor windowWidth scaling
     in
-    { armedUseWith = Nothing
-    , hoverText = ""
+    { hoverText = ""
+    , inventory = []
     , rooms = buildScenes startingScene scenes
     , actors = Dict.empty
     , currentActorId = Nothing
@@ -622,10 +626,10 @@ logError =
 
 {-| Sets `hoverText` -- the "cursor sentence" under the mouse ("Look at hot
 dog", "Enter Diner") -- by asking Zak: `Game/SystemHelpers.zak`'s
-`_create_hover_name(object, item)`, a port of real DeloresDev's own
-function of that name. `item` is the armed "use X with" item, if any.
-A string answer is shown; `nil` (no `name`, or no such default verb)
-shows nothing.
+`_create_hover_name(object)`, a port of real DeloresDev's own function of
+that name, for the hovered object's Zak table (a room object's or an
+inventory item's alike). A string answer is shown; `nil` (no `name`, or
+no such default verb) shows nothing, as does nothing hovered at all.
 
 Read-only by construction: the `State` the call returns is dropped, apart
 from its `pendingLogs` (it started out as `model.zakState`, so those are
@@ -634,29 +638,15 @@ console. An error is logged on *every* mouse move, deliberately not
 deduplicated -- a broken `_create_hover_name` is a bug to fix, not a
 state to live with quietly.
 -}
-createHoverText : Maybe Actor -> Maybe ActorId -> PlayingModel -> PlayingModel
-createHoverText hovered armedItem model =
-    let
-        -- A JSON-only object (no `define_object`, e.g. Diner's counter)
-        -- has no Zak table -- in DeloresDev terms it has no `name`, so it
-        -- counts as "nothing hovered".
-        hoveredTable =
-            hovered |> Maybe.andThen .zakBehavior
-
-        itemTable =
-            armedItem |> Maybe.andThen (\id -> Actor.get id model.actors) |> Maybe.andThen .zakBehavior
-    in
-    case ( hoveredTable, itemTable ) of
-        ( Nothing, Nothing ) ->
+createHoverText : Maybe Value -> PlayingModel -> PlayingModel
+createHoverText hovered model =
+    case hovered of
+        Nothing ->
             { model | hoverText = "" }
 
-        _ ->
-            case Actor.queryGlobal "_create_hover_name" [ Maybe.withDefault VNil hoveredTable, Maybe.withDefault VNil itemTable ] model.zakState of
+        Just table ->
+            case Actor.queryGlobal "_create_hover_name" [ table ] model.zakState of
                 Ok ( value, state ) ->
-                    let
-                        zakState =
-                            model.zakState
-                    in
                     { model
                         | hoverText =
                             case value of
@@ -665,11 +655,135 @@ createHoverText hovered armedItem model =
 
                                 _ ->
                                     ""
-                        , zakState = { zakState | pendingLogs = state.pendingLogs }
                     }
+                        |> keepLogs state
 
                 Err message ->
                     logError message { model | hoverText = "" }
+
+
+{-| Keeps only the `Debug.log*` output of a read-only Zak query (hover
+text, the inventory view): `state` began as `model.zakState`, so its
+`pendingLogs` are a superset of the model's own.
+-}
+keepLogs : State -> PlayingModel -> PlayingModel
+keepLogs state model =
+    let
+        zakState =
+            model.zakState
+    in
+    { model | zakState = { zakState | pendingLogs = state.pendingLogs } }
+
+
+{-| A mouse event's position in screen pixels -- the scene wrapper's own
+physical pixels, the space the inventory row (`Engine.Inventory`) lives
+in.
+-}
+screenPoint : Event -> Vec2
+screenPoint event =
+    let
+        ( x, y ) =
+            event.offsetPos
+    in
+    vec2 x y
+
+
+{-| The Zak table under the mouse: an inventory item first (the row is
+drawn on top of the room), else a room object/actor. A JSON-only room
+object (no `define_object`, e.g. Diner's counter) has no table -- in
+DeloresDev terms it has no `name` -- so it counts as nothing hovered.
+-}
+hoveredTable : Event -> PlayingModel -> Maybe Value
+hoveredTable event model =
+    case Inventory.hitTest (screenPoint event) model.inventory of
+        Just slot ->
+            Just slot.item
+
+        Nothing ->
+            let
+                room =
+                    Zipper.current model.rooms
+
+                roomPoint =
+                    toRoomPoint event.offsetPos (sceneScalingFor (loadedSceneAssets room.name model)) model.viewport
+            in
+            Actor.findAt roomPoint (Engine.actorsInRoom (Just room.name) model.actors)
+                |> List.head
+                |> Maybe.andThen .zakBehavior
+
+
+{-| The loaded `"Inventory"` sprite sheet and texture (DeloresDev's own,
+`Game/SpriteSheets/Inventory.*`), once both have loaded.
+-}
+inventoryAssets : PlayingModel -> Maybe ( SpriteSheet, GLTexture.Texture )
+inventoryAssets model =
+    case ( Dict.get "Inventory" model.spriteSheets, Dict.get "Inventory" model.glTextures ) of
+        ( Just (Assets.Loaded sheet), Just (Assets.Loaded texture) ) ->
+            Just ( sheet, texture )
+
+        _ ->
+            Nothing
+
+
+{-| The scene wrapper's size in physical (screen) pixels -- the same
+`physicalWidth`/`physicalHeight` `sceneView` sizes the canvas with.
+-}
+screenSize : PlayingModel -> ( Float, Float )
+screenSize model =
+    let
+        maybeSceneAssets =
+            loadedSceneAssets (Zipper.current model.rooms).name model
+
+        scaling =
+            sceneScalingFor maybeSceneAssets
+    in
+    ( toFloat (round (canvasWidthFor model.windowWidth scaling * scaling))
+    , toFloat (round (canvasHeightFor maybeSceneAssets * scaling))
+    )
+
+
+{-| Re-reads what the current actor carries -- `Game/InventoryHelpers.zak`'s
+`_inventory_view()`, asked once per frame (read-only, like hover text)
+-- and lays it out on screen (`Engine.Inventory.layout`). Asking every
+frame, instead of DeloresDev's own hand-called `refreshInventory()`,
+means a pickup, a removal or an item's icon changing can't leave the row
+stale. An error is logged every frame, deliberately (see
+`createHoverText`).
+-}
+refreshInventory : PlayingModel -> PlayingModel
+refreshInventory model =
+    case ( inventoryAssets model, model.currentActorId ) of
+        ( Just ( sheet, _ ), Just _ ) ->
+            case Actor.queryGlobal "_inventory_view" [] model.zakState of
+                Ok ( value, state ) ->
+                    let
+                        entry itemView =
+                            case ( Load.readField state itemView "item", Load.readField state itemView "icon" ) of
+                                ( Just item, Just (VString icon) ) ->
+                                    Just { item = item, icon = icon }
+
+                                _ ->
+                                    Nothing
+
+                        entries =
+                            Load.readArray state value
+                                |> Maybe.withDefault []
+                                |> List.filterMap entry
+
+                        ( width, height ) =
+                            screenSize model
+                    in
+                    { model | inventory = Inventory.layout width height sheet entries }
+                        |> keepLogs state
+
+                Err message ->
+                    logError message { model | inventory = [] }
+
+        -- Nothing to show yet: the sheet hasn't loaded, or nobody is
+        -- selected (`_inventory_view` asks `Actor.current()`, which
+        -- raises until `Actor.select` has run).
+        _ ->
+            { model | inventory = [] }
 
 
 {-| A thread's own `RuntimeError` (from `Interpreter.tick`). No source line
@@ -991,31 +1105,15 @@ playingUpdate msg model =
                         |> applyChanges dt
                         |> Viewport.update dt (actorSize model)
                         |> tickZak dt
+                        |> refreshInventory
             in
             ( { newModel | lastFrameTime = time }, Cmd.none )
 
         MouseMoved event ->
-            let
-                room =
-                    Zipper.current model.rooms
-
-                roomPoint =
-                    toRoomPoint event.offsetPos (sceneScalingFor (loadedSceneAssets room.name model)) model.viewport
-
-                foundActors =
-                    -- Rough check with HUD geometry first
-                    if Geometry.isPointInside roomPoint model.hud then
-                        Engine.inventory model.actors
-
-                    else
-                        Engine.actorsInRoom (Just room.name) model.actors
-            in
-            -- The hover text previews what a left-click would do (the
-            -- hovered object's own default verb, or the armed "use X
-            -- with" item against it) -- built in Zak (`createHoverText`).
-            -- With nothing under the cursor, a still-armed item stays
-            -- visible as a reminder ("Use X with") until it's used.
-            ( createHoverText (List.head (Actor.findAt roomPoint foundActors)) model.armedUseWith model
+            -- The hover text previews what a left-click would do -- built
+            -- in Zak (`createHoverText`), for an inventory item (checked
+            -- first: the row is drawn on top) or a room object alike.
+            ( createHoverText (hoveredTable event model) model
             , Cmd.none
             )
 
@@ -1026,95 +1124,77 @@ playingUpdate msg model =
 
                 roomPoint =
                     toRoomPoint event.offsetPos (sceneScalingFor (loadedSceneAssets room.name model)) model.viewport
-
-                ( inInventory, foundActors ) =
-                    -- Rough check with HUD geometry first
-                    if Geometry.isPointInside roomPoint model.hud then
-                        ( True, Engine.inventory model.actors )
-
-                    else
-                        ( False, Engine.actorsInRoom (Just room.name) model.actors )
             in
             -- Don't start another script if we still consuming
             --    changes from previous run
             if List.isEmpty model.pendingChanges then
-                case Actor.findAt roomPoint foundActors of
-                    target :: _ ->
-                        -- Found a clicked actor
-                        if event.button == SecondButton then
-                            -- Right-click always resolves to a look -- the
-                            -- popup verb list this would normally open (the
-                            -- real engine's `openVerbsFor`) is deferred.
-                            let
-                                ( changes, newZakState ) =
-                                    execSentence Verb.look_at target Nothing model
-                            in
-                            ( { model | pendingChanges = changes, zakState = newZakState }
-                            , Cmd.none
-                            )
-
-                        else
-                            case model.armedUseWith of
-                                Nothing ->
-                                    let
-                                        verb =
-                                            Actor.defaultVerb target model.zakState
-                                    in
-                                    if inInventory && verb == Verb.use then
-                                        -- Arm "use X with..." -- the next
-                                        -- click, on any target, uses this
-                                        -- item with it.
-                                        ( { model | armedUseWith = Just target.id }
-                                            |> createHoverText Nothing (Just target.id)
-                                        , Cmd.none
-                                        )
-
-                                    else
-                                        let
-                                            ( changes, newZakState ) =
-                                                execSentence verb target Nothing model
-                                        in
-                                        ( { model | pendingChanges = changes, zakState = newZakState }
-                                        , Cmd.none
-                                        )
-
-                                Just itemId ->
-                                    -- Consume the armed item against this
-                                    -- target, then un-arm -- otherwise, with
-                                    -- no verb bar left to reset it, every
-                                    -- click afterward would stay stuck in
-                                    -- "use X with" mode forever.
-                                    let
-                                        ( changes, newZakState ) =
-                                            execSentence Verb.use_with target (Just itemId) model
-                                    in
-                                    ( { model | pendingChanges = changes, zakState = newZakState, armedUseWith = Nothing }
-                                    , Cmd.none
-                                    )
-
-                    [] ->
-                        -- Clicked on room instead
+                case Inventory.hitTest (screenPoint event) model.inventory of
+                    Just slot ->
+                        -- An inventory item: its default verb on a left
+                        -- click, look_at on a right one (the verb pop-up
+                        -- the real engine opens there doesn't exist yet).
+                        -- `exec_sentence` runs it right away, no walking
+                        -- (real `execSentence`'s inventory branch).
                         let
-                            changes =
-                                case model.currentActorId |> Maybe.andThen (\id -> Actor.get id model.actors) of
-                                    Just hero ->
-                                        if Actor.isCloseTo (actorSize model hero) roomPoint hero then
-                                            []
+                            verb =
+                                if event.button == SecondButton then
+                                    Verb.look_at
 
-                                        else
-                                            [ ActorWalkTo hero.id roomPoint
-                                            ]
+                                else
+                                    Actor.defaultVerbOf model.zakState slot.item
 
-                                    Nothing ->
-                                        -- Nobody's selected yet -- no one to walk.
-                                        []
+                            ( changes, newZakState ) =
+                                Actor.callGlobal "_on_object_clicked" [ VString verb, slot.item, VNil ] model
                         in
-                        --
-                        ( { model
-                            | pendingChanges = changes
-                          }
+                        ( { model | pendingChanges = changes, zakState = newZakState }
                         , Cmd.none
                         )
+
+                    Nothing ->
+                        case Actor.findAt roomPoint (Engine.actorsInRoom (Just room.name) model.actors) of
+                            target :: _ ->
+                                -- Found a clicked actor: right-click always
+                                -- resolves to a look -- the popup verb list
+                                -- this would normally open (the real
+                                -- engine's `openVerbsFor`) is deferred.
+                                let
+                                    verb =
+                                        if event.button == SecondButton then
+                                            Verb.look_at
+
+                                        else
+                                            Actor.defaultVerb target model.zakState
+
+                                    ( changes, newZakState ) =
+                                        execSentence verb target model
+                                in
+                                ( { model | pendingChanges = changes, zakState = newZakState }
+                                , Cmd.none
+                                )
+
+                            [] ->
+                                -- Clicked on room instead
+                                let
+                                    changes =
+                                        case model.currentActorId |> Maybe.andThen (\id -> Actor.get id model.actors) of
+                                            Just hero ->
+                                                if Actor.isCloseTo (actorSize model hero) roomPoint hero then
+                                                    []
+
+                                                else
+                                                    [ ActorWalkTo hero.id roomPoint
+                                                    ]
+
+                                            Nothing ->
+                                                -- Nobody's selected yet -- no one to walk.
+                                                []
+                                in
+                                --
+                                ( { model
+                                    | pendingChanges = changes
+                                  }
+                                , Cmd.none
+                                )
 
             else
                 ( model, Cmd.none )
@@ -1147,18 +1227,11 @@ own exact reply for this case, just without a walk first (the old
 `runScript` never walked for one either, since dispatch was always
 immediate whenever `zakDispatch` had nothing to find).
 -}
-execSentence : VerbId -> Actor -> Maybe ActorId -> PlayingModel -> ( List WorldChange, State )
-execSentence verb target noun2 model =
+execSentence : VerbId -> Actor -> PlayingModel -> ( List WorldChange, State )
+execSentence verb target model =
     case target.zakBehavior of
         Just targetValue ->
-            let
-                noun2Value =
-                    noun2
-                        |> Maybe.andThen (\id -> Actor.get id model.actors)
-                        |> Maybe.andThen .zakBehavior
-                        |> Maybe.withDefault VNil
-            in
-            Actor.callGlobal "_on_object_clicked" [ VString verb, targetValue, noun2Value ] model
+            Actor.callGlobal "_on_object_clicked" [ VString verb, targetValue, VNil ] model
 
         Nothing ->
             case model.currentActorId of
@@ -1246,29 +1319,6 @@ applyChangesHelp dt changes model =
                     let
                         newActors =
                             Engine.updateActor actorId (Actor.setBalloon text) model.actors
-                    in
-                    applyChangesHelp dt rest { model | actors = newActors }
-
-                ActorPickUp itemId ->
-                    let
-                        newActors =
-                            Engine.updateActor itemId
-                                (\a ->
-                                    let
-                                        itemsCount =
-                                            Engine.inventory model.actors
-                                                |> List.length
-
-                                        newPosition =
-                                            Hud.nextItemPosition model.hud itemsCount
-                                    in
-                                    -- Set new item position so we mantain insert order
-                                    --   and we can keep clicking within inventory too
-                                    a
-                                        |> Actor.setRoom inventoryId
-                                        |> Actor.setPosition newPosition
-                                )
-                                model.actors
                     in
                     applyChangesHelp dt rest { model | actors = newActors }
 
@@ -1739,22 +1789,37 @@ sceneView model =
                         projectionMatrix =
                             projection width height
 
-                        -- One combined, fully z-sorted list -- the scene's
-                        -- own layer entities, every actor's own entities in
+                        -- The room itself as one z-sorted list -- the scene's
+                        -- own layer entities and every actor's own entities in
                         -- this room (costumed characters *and* objects
                         -- alike, both routed through `actorEntities`/
                         -- `Engine.Actor.toEntity` -- see that function's
-                        -- own doc), and `SceneFx`'s own full-screen overlay
-                        -- entities (always drawn last, see `SceneFx.fxZOrder`),
-                        -- sorted together by the shared numeric sort key
-                        -- all three carry.
+                        -- own doc), sorted together by their shared numeric
+                        -- sort key -- then `SceneFx`'s own full-screen
+                        -- overlay entities, always drawn last.
+                        --
+                        -- The inventory row (`Engine.Inventory`) goes
+                        -- between the two: on top of the room, under the
+                        -- screen transitions. It's in screen pixels, not
+                        -- room units, hence its own projection.
+                        sortedEntities list =
+                            list |> List.sortBy Tuple.first |> List.map Tuple.second
+
+                        inventoryEntities =
+                            case inventoryAssets model of
+                                Just ( _, inventoryTexture ) ->
+                                    Inventory.entities (projection (toFloat physicalWidth) (toFloat physicalHeight)) inventoryTexture model.inventory
+
+                                Nothing ->
+                                    []
+
                         entities =
-                            (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture assets.scene.ambientLight assets.layerMeshes
-                                ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (Engine.actorsInRoom (Just room.name) model.actors)
-                                ++ SceneFx.entitiesWithZOrder projectionMatrix width height model.fx
-                            )
-                                |> List.sortBy Tuple.first
-                                |> List.map Tuple.second
+                            sortedEntities
+                                (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture assets.scene.ambientLight assets.layerMeshes
+                                    ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (Engine.actorsInRoom (Just room.name) model.actors)
+                                )
+                                ++ inventoryEntities
+                                ++ sortedEntities (SceneFx.entitiesWithZOrder projectionMatrix width height model.fx)
                     in
                     [ webglLayer physicalWidth physicalHeight entities ]
 

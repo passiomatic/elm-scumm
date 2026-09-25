@@ -1,0 +1,55 @@
+# ----------------------------------------------------------------------------
+#
+#  Inventory items -- ported from real DeloresDev's own
+#  `Scripts/Inventory.dinky`, which defines every item as a field of an
+#  "Inventory" pseudo-room. Here it's a plain `Inventory` table instead (no
+#  room needed: an item is never drawn in a scene), keeping the same
+#  `Inventory.<item>` access every real script uses. Icons are frame names
+#  in `SpriteSheets/Inventory.json` (DeloresDev's own sheet, copied as is).
+#
+#  Only the two items Delores starts with are ported so far (real
+#  `StartScreen.dinky`: the assignment, plus the camera) -- see
+#  `design/Inventory.md` for the phases.
+#
+# ----------------------------------------------------------------------------
+
+const Inventory = {
+    # Real `assignment` (`Inventory.dinky:291-306`).
+    assignment = define_inventory("assignment", {
+        icon = "tasks",
+        name = "my assignment",
+        # Stand-in: the real one sets no default verb and lets
+        # `registerVerbs` pick the first of lookat/examine/read/... it
+        # has, i.e. `verb_read` -- not ported yet (design/Verb System.md).
+        default_verb = "verb_read",
+
+        # Placeholder: the real one opens the `Note` room (the assignment
+        # sheet close-up), which doesn't exist here yet.
+        verb_read = function(self):
+            Actor.say_line(Actor.current(), "I know it by heart: find a good story, take a good photo.")
+            return nil
+        end
+    }),
+
+    # Real `camera` (`Inventory.dinky:91-259`) -- only `verb_check` so far;
+    # taking photos needs two-noun verbs (drag-and-drop, a later phase).
+    camera = define_inventory("camera", {
+        icon = "polaroid_camera",
+        name = "camera",
+        shots_left = 10,
+        default_verb = "verb_check",
+
+        verb_check = function(self):
+            Thread.start(function():
+                let actor = Actor.current()
+                Actor.say_line(actor, "It's my trusting SnapTron3000™.")
+                # A fixed wait, like Diner's own `menu`: `wait_while_talking`
+                # right after `say_line` returns at once (the line only
+                # starts on the next frame, so `_talking?` is still false).
+                Thread.wait_for(2.0)
+                Actor.say_line(actor, String.format("I have %d shots left.", [self.shots_left]))
+            end)
+            return nil
+        end
+    })
+}

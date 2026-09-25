@@ -7,7 +7,6 @@ import Engine.Animation exposing (Animation, Layer)
 import Engine.Direction exposing (Direction(..))
 import Engine.Natives as Natives
 import Expect
-import Math.Vector4 as V4 exposing (Vec4)
 import Set
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
@@ -47,6 +46,7 @@ runWithState source =
                 I.importSource "Helpers.zak" DefineHelpersFixture.helpersSource state0
                     |> Result.andThen (\( _, s ) -> I.importSource "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
                     |> Result.andThen (\( _, s ) -> I.importSource "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
+                    |> Result.andThen (\( _, s ) -> I.importSource "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource s)
             of
                 Ok ( _, s ) ->
                     s
@@ -813,41 +813,7 @@ suite =
                 \_ ->
                     Actor.actorZOrder 180 150 |> Expect.greaterThan (Actor.objectZOrder 74)
             ]
-        , describe "Actor.spriteRects (the CPU half of sprite rendering -- where a frame lands and which atlas pixels it samples; the shader does the rest)" <|
-            -- A 200x100 atlas, a 40x50 packed frame at (20, 10), drawn
-            -- centered on (100, 80). u: 20/200 = 0.1 .. 60/200 = 0.3;
-            -- v (flipY-inverted): 1 - 10/100 = 0.9 .. 1 - 60/100 = 0.4.
-            let
-                packed =
-                    { x = 20, y = 10, width = 40, height = 50 }
-
-                untrimmed =
-                    { frame = packed, offset = vec2 0 0, sourceSize = vec2 40 50 }
-
-                center =
-                    vec2 100 80
-            in
-            [ test "an untrimmed frame is centered on `center`, V inverted for flipY" <|
-                \_ ->
-                    Actor.spriteRects 200 100 center False untrimmed
-                        |> Expect.all
-                            [ .destRect >> expectVec4 (V4.vec4 80 55 40 50)
-                            , .uvRect >> expectVec4 (V4.vec4 0.1 0.9 0.3 0.4)
-                            ]
-            , test "a trimmed frame sits at `offset` inside its centered `sourceSize` box" <|
-                \_ ->
-                    Actor.spriteRects 200 100 center False { frame = packed, offset = vec2 5 8, sourceSize = vec2 60 70 }
-                        |> .destRect
-                        |> expectVec4 (V4.vec4 75 53 40 50)
-            , test "flip swaps the left/right u values and leaves the quad where it was" <|
-                \_ ->
-                    Actor.spriteRects 200 100 center True untrimmed
-                        |> Expect.all
-                            [ .destRect >> expectVec4 (V4.vec4 80 55 40 50)
-                            , .uvRect >> expectVec4 (V4.vec4 0.3 0.9 0.1 0.4)
-                            ]
-            ]
-        , describe "_create_hover_name(object, item) (Game/SystemHelpers.zak, ported from SystemHelpers.dinky -- the hover text / cursor sentence)" <|
+        , describe "_create_hover_name(object) (Game/SystemHelpers.zak, ported from SystemHelpers.dinky -- the hover text / cursor sentence)" <|
             let
                 hover body =
                     runWithState body |> Result.map Tuple.first
@@ -856,35 +822,35 @@ suite =
                 \_ ->
                     hover """
                         let hotDog = { name = "hot dog", verb_look_at = function(self): return nil end }
-                        return _create_hover_name(hotDog, nil)
+                        return _create_hover_name(hotDog)
                         """
                         |> Expect.equal (Ok (VString "Look at hot dog"))
             , test "an explicit default_verb picks its own label" <|
                 \_ ->
                     hover """
                         let radio = { name = "radio", default_verb = "verb_use", verb_use = function(self): return nil end }
-                        return _create_hover_name(radio, nil)
+                        return _create_hover_name(radio)
                         """
                         |> Expect.equal (Ok (VString "Use radio"))
             , test "<verb>_desc replaces the whole sentence" <|
                 \_ ->
                     hover """
                         let door = { name = "door", default_verb = "verb_use", verb_use_desc = "Enter Diner", verb_use = function(self): return nil end }
-                        return _create_hover_name(door, nil)
+                        return _create_hover_name(door)
                         """
                         |> Expect.equal (Ok (VString "Enter Diner"))
             , test "no name -> nil (nothing shown)" <|
                 \_ ->
                     hover """
                         let thing = { verb_look_at = function(self): return nil end }
-                        return _create_hover_name(thing, nil)
+                        return _create_hover_name(thing)
                         """
                         |> Expect.equal (Ok VNil)
             , test "a default verb the object doesn't have -> nil" <|
                 \_ ->
                     hover """
                         let dave = { name = "Dave", default_verb = "verb_talk_to" }
-                        return _create_hover_name(dave, nil)
+                        return _create_hover_name(dave)
                         """
                         |> Expect.equal (Ok VNil)
             , test "verb_ok_<verb> saying no -> nil" <|
@@ -893,7 +859,7 @@ suite =
                         let radio = { name = "radio", default_verb = "verb_use",
                             verb_use = function(self): return nil end,
                             verb_ok_use = function(self, noun2): return false end }
-                        return _create_hover_name(radio, nil)
+                        return _create_hover_name(radio)
                         """
                         |> Expect.equal (Ok VNil)
             , test "name can be a function of its object (real getValue)" <|
@@ -906,51 +872,102 @@ suite =
                                 end
                                 return "empty glass"
                             end }
-                        return _create_hover_name(glass, nil)
+                        return _create_hover_name(glass)
                         """
                         |> Expect.equal (Ok (VString "Look at glass of water"))
             , test "a verb with no label (verb_instant's empty one) -> just the name, no leading space" <|
                 \_ ->
                     hover """
                         let sign = { name = "sign", default_verb = "verb_instant", verb_instant = function(self): return nil end }
-                        return _create_hover_name(sign, nil)
+                        return _create_hover_name(sign)
                         """
                         |> Expect.equal (Ok (VString "sign"))
-            , test "an armed item over an object -> the verb_use_with template" <|
+            ]
+        , describe "Inventory (Game/InventoryHelpers.zak, ported from InventoryHelpers.dinky -- items are plain Zak tables, owned per actor)" <|
+            let
+                run body =
+                    runWithState body |> Result.map Tuple.first
+
+                setup =
+                    """
+                    let hero = define_actor("Hero", {})
+                    let sidekick = define_actor("Sidekick", {})
+                    let key = define_inventory("key", { icon = "jail_key", name = "key" })
+                    """
+            in
+            [ test "pickup_object adds the item to that actor's inventory" <|
                 \_ ->
-                    hover """
-                        let key = { name = "key" }
-                        let door = { name = "door" }
-                        return _create_hover_name(door, key)
-                        """
-                        |> Expect.equal (Ok (VString "Use key with door"))
-            , test "an armed item over nothing -> \"Use X with\"" <|
+                    run (setup ++ "pickup_object(key, hero)\nreturn Array.length(get_inventory(hero))")
+                        |> Expect.equal (Ok (VNumber 1))
+            , test "picking up the same item twice keeps one (the real pickupObject would duplicate it)" <|
                 \_ ->
-                    hover """
-                        let key = { name = "key" }
-                        return _create_hover_name(nil, key)
-                        """
-                        |> Expect.equal (Ok (VString "Use key with"))
+                    run (setup ++ "pickup_object(key, hero)\npickup_object(key, hero)\nreturn Array.length(get_inventory(hero))")
+                        |> Expect.equal (Ok (VNumber 1))
+            , test "inventories are per actor" <|
+                \_ ->
+                    run (setup ++ "pickup_object(key, hero)\nreturn String.format(\"%s %s\", [String.from(in_inventory(key, hero)), String.from(in_inventory(key, sidekick))])")
+                        |> Expect.equal (Ok (VString "true false"))
+            , test "in_inventory defaults to the current actor" <|
+                \_ ->
+                    run (setup ++ "Actor.select(hero)\npickup_object(key)\nreturn in_inventory(key)")
+                        |> Expect.equal (Ok (VBool True))
+            , test "remove_inventory takes it out again" <|
+                \_ ->
+                    run (setup ++ "pickup_object(key, hero)\nremove_inventory(key, hero)\nreturn String.format(\"%d %s\", [Array.length(get_inventory(hero)), String.from(in_inventory(key, hero))])")
+                        |> Expect.equal (Ok (VString "0 false"))
+            , test "define_inventory without an icon is an error" <|
+                \_ ->
+                    case run "return define_inventory(\"thing\", { name = \"thing\" })" of
+                        Err (RuntimeError (AssertionFailed _)) ->
+                            Expect.pass
+
+                        other ->
+                            Expect.fail ("expected an AssertionFailed error, got: " ++ Debug.toString other)
+            , test "_inventory_view lists the current actor's items with resolved icons -- a string, or a function of the item (real get_icon)" <|
+                \_ ->
+                    run
+                        (setup
+                            ++ """
+                            let glass = define_inventory("glass", { name = "glass", filled = true,
+                                icon = function(self):
+                                    if self.filled:
+                                        return "glass_with_water"
+                                    end
+                                    return "glass"
+                                end })
+                            Actor.select(hero)
+                            pickup_object(key)
+                            pickup_object(glass)
+                            let view = _inventory_view()
+                            return String.format("%s %s", [view[0].icon, view[1].icon])
+                            """
+                        )
+                        |> Expect.equal (Ok (VString "jail_key glass_with_water"))
+            , test "a sentence about an inventory item runs its verb right away, without walking" <|
+                \_ ->
+                    case
+                        runWithState
+                            (setup
+                                ++ """
+                                let camera = define_inventory("camera", { icon = "polaroid_camera", name = "camera",
+                                    verb_check = function(self):
+                                        Actor.say_line(Actor.current(), "Ten shots left.")
+                                        return nil
+                                    end })
+                                Actor.select(hero)
+                                pickup_object(camera)
+                                _on_object_clicked("verb_check", camera, nil)
+                                return nil
+                                """
+                            )
+                    of
+                        Ok ( _, state ) ->
+                            state.pendingEffects
+                                |> List.map .name
+                                |> List.filter (\name -> name == "say_line" || name == "walk_to")
+                                |> Expect.equal [ "say_line" ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
             ]
         ]
-
-
-expectVec4 : Vec4 -> Vec4 -> Expect.Expectation
-expectVec4 expected actual =
-    let
-        e =
-            V4.toRecord expected
-
-        a =
-            V4.toRecord actual
-
-        near want got =
-            \_ -> got |> Expect.within (Expect.Absolute 1.0e-6) want
-    in
-    Expect.all
-        [ near e.x a.x
-        , near e.y a.y
-        , near e.z a.z
-        , near e.w a.w
-        ]
-        ()

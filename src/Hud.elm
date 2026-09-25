@@ -1,6 +1,6 @@
-module Hud exposing (init, nextItemPosition, view)
+module Hud exposing (init, view)
 
-import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
+import AltMath.Vector2 as Vector2 exposing (vec2)
 import Engine.Geometry as Geometry exposing (Rect)
 import Html as H exposing (Html)
 import Html.Attributes as A
@@ -18,9 +18,6 @@ margin =
     4
 
 
-gap =
-    3
-
 
 init : Float -> Float -> Rect
 init width height =
@@ -29,12 +26,9 @@ init width height =
 
 {-| The hover text (DeloresDev's "cursor sentence", built in Zak by
 `_create_hover_name` -- see `Main.createHoverText`), as a plain
-screen-fixed `Html` overlay -- moved
-off `Canvas.text` alongside this codebase's own `Canvas` removal. Inventory
-items (the icon row `Engine.inventory actors` would supply) and the HUD's
-own background bar are still deliberately not rendered -- not needed for
-now; `hud`'s own geometry is still used for hit-testing (`Main.elm`'s
-`MouseMoved`/`MouseClicked`), independent of what's drawn here.
+screen-fixed `Html` overlay, placed just above `hud`'s own rect (whose
+only remaining job is that placement). The inventory row itself is
+`Engine.Inventory`, drawn as WebGL sprites in screen pixels.
 
 `scaling` is the current room's own pixels-per-unit factor (`Main.elm`'s
 `sceneScalingFor`) -- the HUD text doesn't move with the camera (unlike
@@ -61,15 +55,3 @@ view scaling { hud, hoverText } =
         , A.style "white-space" "nowrap"
         ]
         [ H.text hoverText ]
-
-
-nextItemPosition : Rect -> Int -> Vec2
-nextItemPosition rect count =
-    let
-        x =
-            rect.x + padding + toFloat count * (iconSize + gap)
-
-        y =
-            rect.y + padding
-    in
-    vec2 x y

@@ -10,8 +10,6 @@ module Engine exposing
     , WalkingData
     , WorldChange(..)
     , actorsInRoom
-    , inventory
-    , inventoryId
     , updateActor
     )
 
@@ -27,12 +25,6 @@ import Engine.Geometry as Geometry exposing (Rect)
 import Set exposing (Set)
 import Time exposing (Posix)
 import Zak.Runtime exposing (Value)
-
-
-{-| Special room id for inventory.
--}
-inventoryId =
-    "$Inventory"
 
 
 
@@ -252,7 +244,6 @@ type alias VerbId =
 type WorldChange
     = ActorSay ActorId String
     | ActorWalkTo ActorId Vec2
-    | ActorPickUp ActorId
     | ActorSetDirection ActorId Direction
     | ActorPlayAnimation ActorId String Bool
     | ActorUpdate ActorId (Actor -> Actor)
@@ -286,11 +277,6 @@ actorsInRoom maybeId actors =
         )
         actors
         |> Dict.values
-
-
-inventory : Dict ActorId Actor -> List Actor
-inventory actors =
-    actorsInRoom (Just inventoryId) actors
 
 
 updateActor : ActorId -> (Actor -> Actor) -> Dict ActorId Actor -> Dict ActorId Actor

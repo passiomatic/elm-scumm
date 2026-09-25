@@ -3,6 +3,7 @@ module Engine.Load exposing
     , currentActorId
     , fields
     , pushEffect
+    , readArray
     , readField
     , toWorldChange
     )
@@ -41,6 +42,7 @@ evidenced case at a time, not speculatively.
 -}
 
 import AltMath.Vector2 as Vector2
+import Array
 import Dict exposing (Dict)
 import Engine exposing (ActorId, WorldChange(..))
 import Engine.Direction as Direction
@@ -59,6 +61,20 @@ readField state value fieldName =
         VTable id ->
             Dict.get id state.heap
                 |> Maybe.andThen (Dict.get fieldName)
+
+        _ ->
+            Nothing
+
+
+{-| The elements of `value`, if it's a `VArray` -- `readField`'s
+counterpart for arrays (e.g. the list `_inventory_view` returns).
+`Nothing` for anything else.
+-}
+readArray : State -> Value -> Maybe (List Value)
+readArray state value =
+    case value of
+        VArray id ->
+            Dict.get id state.arrayHeap |> Maybe.map Array.toList
 
         _ ->
             Nothing

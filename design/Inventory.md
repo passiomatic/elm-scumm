@@ -1,0 +1,76 @@
+# Inventory
+
+How DeloresDev's inventory works, what this engine has decided to port, and where the work stands. This is a working design log, like the other `design/` docs.
+
+**Sources:** DeloresDev's scripts in the local checkout (`~/Projects/DeloresDev/Scripts/`, with no engine source): mainly `Helpers/InventoryHelpers.dinky` (**IH**), `Helpers/UIHelpers.dinky` (**UI**), `Inventory.dinky`, `Helpers/SystemHelpers.dinky` (**SH**), plus `SpriteSheets/Inventory.*`. There's also a screenshot of the real game's inventory (shared in the session that started this work).
+
+## Current status (phase 1 done)
+
+| Piece | Where |
+|---|---|
+| Item store, per actor | `Game/InventoryHelpers.zak`: `const _inventory` (actor `_id` → array of item tables), `define_inventory`, `get_inventory`/`set_inventory`, `in_inventory`, `pickup_object`, `remove_inventory` |
+| Items | `Game/Inventory.zak`: `const Inventory = { assignment, camera }`, with DeloresDev's names and icons |
+| Start items | `Game/Boot.zak` `main()`: picks up the assignment and the camera (DeloresDev's `StartScreen.dinky` start) |
+| Engine view of the inventory | Main.elm `refreshInventory`: calls the ENGINE-CALLED `_inventory_view()` **every frame** (read-only, like the hover text) |
+| Layout / hit-test / drawing | `src/Engine/Inventory.elm` (`layout`, `hitTest`, `entities`), in **screen pixels** |
+| Sprite drawing | `src/Engine/Sprite.elm` (`toEntity`), shared with actors |
+| Art | `Game/SpriteSheets/Inventory.json`/`.png`, DeloresDev's own sheet copied as is |
+| Hover / click | Hover shows the same `_create_hover_name(object)` text as room objects. Left-click runs the default verb, right-click runs look_at. Inventory-only sentences run **immediately, with no walk** (`exec_sentence`'s inventory branch) |
+
+Removed from Elm: the `$Inventory` pseudo-room (`Engine.inventoryId`/`Engine.inventory`), `ActorPickUp`, `Hud.nextItemPosition`, and the `armedUseWith` click-to-arm "Use X with" path. The HUD-rect hit-test is also gone. It compared a screen-fixed rect against *room* coordinates, which silently blocked hover and clicks on room objects in a strip near the bottom of the screen.
+
+## How DeloresDev does it
+
+### Items and ownership
+- **An item is a plain script table**: `DEFINE_INVENTORY` → `_defineInventory(name, table)` (IH:26-38) sets `_key` and `_is_inventory`, and requires `icon`. All items are fields of an "Inventory" pseudo-room (`Inventory.dinky`), so scripts use `Inventory.bottle`.
+- **Items are separate from room objects.** Picking up a room object means `pickupObject(Inventory.bottle)` **plus** `objectState(this, "gone")` on the room object (`AStreet.dinky:279-282`). The caller is responsible for the room side (IH:117-119).
+- **Ownership is per actor**: `GLOBAL(inventory)` maps `actor._key` → array (IH:9). The functions are `getInventory`/`setInventory` (IH:62-73), `inInventory` (identity membership, IH:50-54), `pickupObject` (IH:123-157, with an optional `silent`) and `removeInventory` (IH:105-112).
+- **The UI only ever shows the selected actor's items.** Giving works through verbs (`verb_giveto` on the item, `verb_takefrom` on the actor); items never move into an NPC's inventory.
+- `icon` and `name` can be **functions**. For example, the glass's icon depends on what it's filled with, and the dust item's name and icon change with a counter. Photos are clones of one template item.
+- **Not saved.** The inventory is in memory only.
+
+### UI (`expandInventory`, UI:91-192)
+- A bare row of icons at **3×**, with no panel and no slots. It's anchored **bottom-right** (`INVENTORY_OFFSET` = 50 px above the bottom) and **grows leftward** in pickup order, so the first item is rightmost.
+- Spacing is `(10, 70)` (`Settings.dinky:45`), with a 16 px minimum width. It wraps upward into new rows.
+- The `i` key toggles it with a 0.25 s animation. Picking something up while it's hidden shows a brief slide-in peek. It's hidden during dialogues and close-ups.
+- Buttons (`createButton`):
+  - ENTER shows the hover text and a wiggle;
+  - UP with the right button opens the verb menu;
+  - UP with the left button runs `execSentence(null, default_verb, item)`;
+  - DRAG starts `dragInventory`, and DROP runs the matched sentence.
+- **Two-object verbs work only by drag-and-drop** (`dragInventory`, UI:204-270):
+  - drop targets are another item (`findButtonAt`) or a room object/actor (`findActorObjectAt`);
+  - verbs are tried in `verb_usewith_list` order, on the target first, then on the item, and each needs a `verb_ok` accepting the other noun;
+  - the label comes from the verb's `$NOUN1$/$NOUN2$` template.
+- Sounds: pickup, open and close.
+
+## Decisions for this engine
+
+1. **Items are Zak tables**, not engine actors. The engine only sees `{ item, icon }` pairs.
+2. **Two-object verbs use drag-and-drop**, as in DeloresDev (phase 3).
+3. **Always shown** for now; the `i` toggle and slide-in are deferred.
+4. **The engine asks Zak every frame** (`_inventory_view()`), instead of DeloresDev's hand-called `refreshInventory()`. A pickup, removal or icon change can't leave the row stale, and content never needs to call a refresh.
+5. **WebGL sprites in screen pixels**, not an HTML overlay. The scene's mouse handlers use `offsetPos` relative to the wrapper, and HTML children would change the event target. The physical canvas is 720 px tall in every room (180×4, 240×3), which matches DeloresDev's 1280×720 UI space, so its 3× scale gives the same icon size. The icons are lit plain white: the room's ambient light doesn't apply to the UI. They're drawn above the room and below `SceneFx`, so transitions cover them.
+6. **Names:** DeloresDev's own, underscored (`pickup_object`, `in_inventory`, `define_inventory`, `_inventory_view`).
+
+## Phases
+
+1. ~~**Store, start items, rendering, hover/click**, the dead-zone fix, and removal of the Elm leftovers.~~ **Done.**
+2. **Picking up room objects:** wire the MainStreet ↔ AStreet doors, then port AStreet's `bottle` (`verb_pick_up` → `pickup_object(Inventory.bottle)` plus its `"gone"` state; `AStreet.json` already has a `"gone"` animation). This also needs a way to make an object untouchable (a `set_touchable`-style native; see `design/Verb System.md`).
+3. **Drag-and-drop:** mouse down/drag/up input and a port of `dragInventory` (without the bugs below), dropping onto an item or a room object/actor.
+
+Later: the `i` toggle and slide-in, sounds, and the right-click verb pop-up (shared with room objects).
+
+## Don't port: likely DeloresDev bugs
+
+- `setdelegate(this, base_inventory)` in `_defineInventory` sets the delegate on the wrong table (IH:32).
+- No duplicate check in `_addInventory` (IH:82). Ours skips duplicates.
+- A **stale drop target**: moving straight from a valid target onto an adjacent invalid one and dropping runs the sentence against the first, because the drag state is only reset when there's no target at all (UI:261-268).
+- Drag requires a `verb_ok`, while click dispatch doesn't (UI:231,240 vs SH:801).
+- Emptying the inventory leaves stale icons on screen (UI:95-99).
+- The wrap check uses the item just placed, not the next one (UI:137). `Engine.Inventory.layout` checks the next icon's width.
+- Inventory left-click skips the OK check that room clicks apply (UI:159-162); see `design/Verb System.md`.
+
+## Known issue found along the way
+
+- **`Thread.wait_while_talking` right after `Actor.say_line` returns immediately.** The line is only an effect, applied on the next frame, so the stamped `_talking?` flag is still false and a second line replaces the first. The camera's `verb_check` uses a fixed `Thread.wait_for` instead, as Diner's `menu` already did. This affects every "say, wait, say" sequence and wants a real fix.

@@ -49,6 +49,7 @@ defineHelperFiles =
     [ ( "Helpers.zak", DefineHelpersFixture.helpersSource )
     , ( "ActorHelpers.zak", DefineHelpersFixture.actorHelpersSource )
     , ( "SystemHelpers.zak", DefineHelpersFixture.systemHelpersSource )
+    , ( "InventoryHelpers.zak", DefineHelpersFixture.inventoryHelpersSource )
     ]
 
 
@@ -110,6 +111,7 @@ testSources =
             import("Helpers.zak")
             import("ActorHelpers.zak")
             import("SystemHelpers.zak")
+            import("InventoryHelpers.zak")
 
             let defineActors = function():
                 let Hero = define_actor("$Hero", {})
@@ -404,6 +406,7 @@ suite =
                                 import("Helpers.zak")
                                 import("ActorHelpers.zak")
                                 import("SystemHelpers.zak")
+                                import("InventoryHelpers.zak")
 
                                 let defineCoroner = function():
                                     let Coroner = define_actor("Coroner", { name = "Coroner" })
@@ -528,6 +531,7 @@ suite =
                                 import("Helpers.zak")
                                 import("ActorHelpers.zak")
                                 import("SystemHelpers.zak")
+                                import("InventoryHelpers.zak")
 
                                 let main = function():
                                     let extra = define_actor("Extra", {})

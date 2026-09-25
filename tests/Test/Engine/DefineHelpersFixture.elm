@@ -1,4 +1,4 @@
-module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, systemHelpersSource)
+module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, inventoryHelpersSource, systemHelpersSource)
 
 {-| Hand-synced mirrors of `Game/ActorHelpers.zak`/`Game/SystemHelpers.zak`/
 `Game/Helpers.zak`'s own functional Zak code -- same shape as
@@ -26,9 +26,13 @@ walk → verb-dispatch orchestration (`exec_sentence`/`_on_actor_arrived`/
 `resolvePendingVerb`/`dispatchVerb`) before it moved into `Game/
 SystemHelpers.zak` for real.
 
+`inventoryHelpersSource` mirrors `Game/InventoryHelpers.zak` -- import it
+after `systemHelpersSource`, like `Boot.zak` does: `exec_sentence` calls
+its `in_inventory`.
+
 **Keep this in sync by hand** if `ActorHelpers.zak`/`SystemHelpers.zak`/
-`Helpers.zak` ever change their own functional Zak code (not their
-comments).
+`Helpers.zak`/`InventoryHelpers.zak` ever change their own functional
+Zak code (not their comments).
 -}
 
 
@@ -156,6 +160,26 @@ systemHelpersSource =
 
     const VERB_NOT_CLOSE = ["verb_look_at"]
 
+    const COLOR_NONE = "#00000000"
+    const COLOR_BLACK = "#000000ff"
+    const COLOR_WHITE = "#ffffffff"
+    const COLOR_RED = "#ff0000ff"
+    const COLOR_BROWN = "#805000ff"
+    const COLOR_GREEN = "#00ff00ff"
+    const COLOR_BLUE = "#0000ffff"
+    const COLOR_YELLOW = "#ffff00ff"
+    const COLOR_CYAN = "#00ffffff"
+    const COLOR_PURPLE = "#ff00ffff"
+    const COLOR_LIGHTGRAY = "#b0b0b0ff"
+    const COLOR_GRAY = "#808080ff"
+    const COLOR_ORANGE = "#ff8000ff"
+    const COLOR_LIGHTPURPLE = "#ff80ffff"
+    const COLOR_DARKRED = "#040000ff"
+    const COLOR_DARKGREEN = "#004000ff"
+    const COLOR_LIGHTGREEN = "#80ff80ff"
+    const COLOR_DARKBLUE = "#000040ff"
+    const COLOR_DARKGRAY = "#404040ff"
+
     const master_verb_list = [
         "verb_default", "verb_use", "verb_walk_to", "verb_look_at", "verb_look_in",
         "verb_look_at_far", "verb_examine", "verb_check", "verb_drop_in", "verb_leave",
@@ -228,8 +252,7 @@ systemHelpersSource =
         verb_show = "Show $NOUN1$ the $NOUN2$",
         verb_scrape = "Scrape $NOUN1$ with $NOUN2$",
         verb_toss = "Toss $NOUN1$ in $NOUN2$",
-        verb_repair = "Repair $NOUN1$ with $NOUN2$",
-        verb_use_with = "Use $NOUN1$ with $NOUN2$"
+        verb_repair = "Repair $NOUN1$ with $NOUN2$"
     }
 
     let get_value = function(owner, value):
@@ -250,13 +273,7 @@ systemHelpersSource =
         return text
     end
 
-    let _create_hover_name = function(object, item):
-        if item /= nil:
-            if object == nil:
-                return String.format("Use %s with", [get_value(item, Table.get_default(item, "name", ""))])
-            end
-            return _replace_object_item(master_verb_names.verb_use_with, item, object)
-        end
+    let _create_hover_name = function(object):
         let name = get_value(object, Table.get_default(object, "name", nil))
         if name == nil:
             return nil
@@ -286,6 +303,10 @@ systemHelpersSource =
     end
 
     let exec_sentence = function(verb, target, noun2):
+        if in_inventory(target) and (noun2 == nil or in_inventory(noun2)):
+            _call_verb(target, verb, noun2)
+            return nil
+        end
         Actor.current()._exec = { verb = verb, target = target, noun2 = noun2 }
         let use = Actor.use_position(target)
         Actor.walk_to(Actor.current(), point(use.x, use.y))
@@ -325,5 +346,74 @@ systemHelpersSource =
             fn(target, noun2)
         end
         return nil
+    end
+    """
+
+
+inventoryHelpersSource : String
+inventoryHelpersSource =
+    """
+    const _inventory = {}
+
+    const _inventory_names = []
+
+    let define_inventory = function(name, table):
+        if not Table.contains(table, "icon"):
+            error(String.format("Inventory %s has no 'icon' defined", [name]))
+        end
+        if Array.contains(_inventory_names, name):
+            error(String.format("Inventory %s already defined.", [name]))
+        end
+        Array.push(_inventory_names, name)
+        table._key = name
+        table._is_inventory = true
+        return table
+    end
+
+    let get_inventory = function(actor):
+        if not Table.contains(_inventory, actor._id):
+            Table.set(_inventory, actor._id, [])
+        end
+        return Table.get(_inventory, actor._id)
+    end
+
+    let set_inventory = function(actor, items):
+        Table.set(_inventory, actor._id, items)
+        return nil
+    end
+
+    let in_inventory = function(object, actor = nil):
+        if actor == nil:
+            actor = Actor.current()
+        end
+        return Array.contains(get_inventory(actor), object)
+    end
+
+    let pickup_object = function(object, actor = nil):
+        if actor == nil:
+            actor = Actor.current()
+        end
+        if not Table.get_default(object, "_is_inventory", false):
+            Debug.log_warning(String.format("pickup_object: %s is not an inventory item", [String.from(Table.get_default(object, "_key", "?"))]))
+            return nil
+        end
+        if not in_inventory(object, actor):
+            Array.push(get_inventory(actor), object)
+        end
+        return nil
+    end
+
+    let remove_inventory = function(object, actor = nil):
+        if actor == nil:
+            actor = Actor.current()
+        end
+        set_inventory(actor, Array.filter(get_inventory(actor), function(item): return item /= object end))
+        return nil
+    end
+
+    let _inventory_view = function():
+        return Array.map(get_inventory(Actor.current()), function(item):
+            return { item = item, icon = get_value(item, item.icon) }
+        end)
     end
     """

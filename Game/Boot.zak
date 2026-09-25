@@ -68,6 +68,11 @@ import("SystemHelpers.zak")
 # DeloresDev convention (`Boot.dinky`'s own `import(...)` chain) would.
 import("Helpers.zak")
 
+# Inventory: the helpers (real `InventoryHelpers.dinky`), then the item
+# definitions themselves (real `Inventory.dinky`).
+import("InventoryHelpers.zak")
+import("Inventory.zak")
+
 # The real hero, matching the real game's own `.dinky` source directly
 # (`DEFINE_ACTOR("delores", { name = TEXT(11028,"Delores"), talk_color =
 # 0xbd8cbf, jibber_sid = SOUNDID(jibber_delores), default_costume =
@@ -277,6 +282,10 @@ let main = function():
     defineDiner()
     defineAStreet()
     defineMainStreet()
+    # Real `StartScreen.dinky`'s own start: Delores already has her
+    # assignment (and, when skipping the intro, the camera).
+    pickup_object(Inventory.assignment, Delores)
+    pickup_object(Inventory.camera, Delores)
     Thread.start(function():
         Scene.transition(FX_BLINDS_DOWN, 0.4)
         Thread.wait_for(0.4)

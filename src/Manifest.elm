@@ -24,6 +24,8 @@ sources =
     [ ( "ActorHelpers.zak", "ActorHelpers.zak" )
     , ( "Boot.zak", "Boot.zak" )
     , ( "Helpers.zak", "Helpers.zak" )
+    , ( "Inventory.zak", "Inventory.zak" )
+    , ( "InventoryHelpers.zak", "InventoryHelpers.zak" )
     , ( "Scenes/AStreet.zak", "Scenes/AStreet.zak" )
     , ( "Scenes/Diner.zak", "Scenes/Diner.zak" )
     , ( "Scenes/MainStreet.zak", "Scenes/MainStreet.zak" )
@@ -48,6 +50,7 @@ spriteSheetData =
     , ( "Dave", "SpriteSheets/Dave.json" )
     , ( "Delores", "SpriteSheets/Delores.json" )
     , ( "Diner", "SpriteSheets/Diner.json" )
+    , ( "Inventory", "SpriteSheets/Inventory.json" )
     , ( "MainStreet", "SpriteSheets/MainStreet.json" )
     ]
 
@@ -60,6 +63,7 @@ textures =
     , ( "Dave", "SpriteSheets/Dave.png" )
     , ( "Delores", "SpriteSheets/Delores.png" )
     , ( "Diner", "SpriteSheets/Diner.png" )
+    , ( "Inventory", "SpriteSheets/Inventory.png" )
     , ( "MainStreet", "SpriteSheets/MainStreet.png" )
     ]
 
@@ -74,4 +78,4 @@ costumes =
 
 totalFiles : Int
 totalFiles =
-    28
+    32

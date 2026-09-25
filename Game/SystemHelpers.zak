@@ -153,10 +153,10 @@ end
 #  threshold), unlike `verb_no_walkto`/`verb_no_reach`, which no content
 #  ported so far has needed yet. One flat `MIN_USE_DIST`-style distance
 #  gate covers every verb still subject to it, not the real per-verb
-#  `min_use_dist`/`min_talk_dist` selection. Inventory is out of scope
-#  entirely -- being reworked separately from how it works today, so
-#  `exec_sentence` only ever handles roomed targets, always walking first,
-#  no immediate-dispatch escape hatch.
+#  `min_use_dist`/`min_talk_dist` selection. A sentence about inventory
+#  items only (`InventoryHelpers.zak`) runs right away, no walking -- the
+#  real `execSentence`'s own inventory branch; `verb_no_walkto` isn't
+#  ported yet.
 #
 # ----------------------------------------------------------------------------
 
@@ -288,9 +288,7 @@ const master_verb_list = [
 # The real `ROOT(master_verb_names)` (`VerbHelpers.dinky:73-134`): verb id
 # -> label, plain strings (no `TEXT(...)` -- no localization yet). The
 # two-noun entries are `_replace_object_item` templates, where `$NOUN1$` is
-# always whichever object *owns* the verb. `verb_use_with` is this
-# engine's own addition (the armed "use X with" flow; DeloresDev has no
-# such verb -- it drags instead).
+# always whichever object *owns* the verb.
 const master_verb_names = {
     verb_default = "NEVER SEEN",
     verb_walk_to = "Walk to",
@@ -348,8 +346,7 @@ const master_verb_names = {
     verb_show = "Show $NOUN1$ the $NOUN2$",
     verb_scrape = "Scrape $NOUN1$ with $NOUN2$",
     verb_toss = "Toss $NOUN1$ in $NOUN2$",
-    verb_repair = "Repair $NOUN1$ with $NOUN2$",
-    verb_use_with = "Use $NOUN1$ with $NOUN2$"
+    verb_repair = "Repair $NOUN1$ with $NOUN2$"
 }
 
 # Real `getValue` (`SystemHelpers.dinky:43-49`): a field like `name` may be
@@ -377,7 +374,8 @@ let _replace_object_item = function(template, noun1, noun2):
 end
 
 # ENGINE-CALLED -- Main.elm's `createHoverText` calls this on every mouse
-# move (`Actor.queryGlobal`) and shows whatever string it returns; `nil`
+# move (`Actor.queryGlobal`), for a room object or an inventory item alike,
+# and shows whatever string it returns; `nil`
 # means "show nothing". Keeps the real function's own name
 # (`_create_hover_name`, `SystemHelpers.dinky:831-858`) rather than this
 # file's `_on_` prefix: it's a query answered with a value, not an event.
@@ -389,20 +387,12 @@ end
 # text at all. `<verb>_desc` replaces the whole sentence ("Enter Diner").
 #
 # Divergences, all deliberate:
-#   - `item` is this engine's own armed "use X with" flow (inventory; not
-#     reachable yet) -- DeloresDev drags items instead.
 #   - An unset `default_verb` falls back to `verb_look_at` -- a stand-in
 #     until `registerVerbs` (which picks it at definition time) is ported.
 #   - No "has no name" warning: this runs on every mouse move.
 #   - An empty label (`verb_instant`) gives just the name, not a leading
 #     space (a real-engine bug, see `design/Verb System.md`).
-let _create_hover_name = function(object, item):
-    if item /= nil:
-        if object == nil:
-            return String.format("Use %s with", [get_value(item, Table.get_default(item, "name", ""))])
-        end
-        return _replace_object_item(master_verb_names.verb_use_with, item, object)
-    end
+let _create_hover_name = function(object):
     let name = get_value(object, Table.get_default(object, "name", nil))
     if name == nil:
         return nil
@@ -449,9 +439,15 @@ end
 # noun2}` exactly -- `target`/`noun2` are stored as the real table
 # *references* themselves, not ids, since Zak tables are already
 # reference values, so `_on_actor_arrived` never needs to look anything
-# back up by id), then walk there. No immediate-dispatch escape hatch --
-# see this file's own header for why.
+# back up by id), then walk there -- unless the sentence is only about
+# inventory items, which runs right away (the real inventory branch).
 let exec_sentence = function(verb, target, noun2):
+    # Real `execSentence`'s inventory branch (`SystemHelpers.dinky:686-708`):
+    # a sentence about inventory items only runs right away, no walking.
+    if in_inventory(target) and (noun2 == nil or in_inventory(noun2)):
+        _call_verb(target, verb, noun2)
+        return nil
+    end
     Actor.current()._exec = { verb = verb, target = target, noun2 = noun2 }
     let use = Actor.use_position(target)
     Actor.walk_to(Actor.current(), point(use.x, use.y))

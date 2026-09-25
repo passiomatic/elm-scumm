@@ -171,10 +171,10 @@ let Diner = define_scene("Diner", {
         # can't be called directly here.
         verb_use = function(self):
             Thread.start(function():
-                Scene.transition(FX_BLINDS_DOWN, 0.4)
+                Scene.transition(FX_FADE_OUT, 0.6)
                 Thread.wait_for(0.4)
                 Scene.enter_from(MainStreet.dinerDoor)
-                Scene.transition(FX_BLINDS_UP, 0.4)
+                Scene.transition(FX_FADE_IN, 0.6)
             end)
             return nil
         end

@@ -2,6 +2,7 @@
 
 Things to ponder to improve usability of the language. 
 
+* Implement Array.remove(array, value) This will help with inventory code
 * ~~Array.member? -> Array.has?(array, value) or Array.contains?(array, value)~~ Fixed, differently: retired `?` from the stdlib's own naming entirely rather than swapping it for another `?`-suffixed alternative — `Array.member?` is now `Array.contains(array, value)` (see "Identifiers and reserved words" in `design/Zak Language Implementation.md`; the `?`/`!` convention itself stays valid grammar for a script's own functions, just no longer used by the stdlib).
 * Array.get_default(ary, name, default) -> Array.safe_get(ary, name, default=nil) or Array.get_or_default(ary, name, default=nil)
 * Drop `for .. in` and add Array.each(ary, function(entry): ... end ) like Gleam 

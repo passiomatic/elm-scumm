@@ -6,7 +6,7 @@ Same exercise as `design/Actor Functions.md`, one page over: catalog DeloresDev'
 
 The catalog is DeloresDev's own `room_functions.html`. Usage counts are over every real `.dinky` file in the source game, matching each function name immediately followed by `(`, with `/* ... */` and `//` comments stripped first (see the note below on why that matters).
 
-**Correction to this page's own earlier count: the real corpus is 45 `.dinky` files, not 49.** Re-run directly (`find . -iname "*.dinky" | wc -l` under `DeloresDev/Scripts`) while refreshing this page — the "49 files" figure was already quoted in a few other places in this repo (`src/Zak/Thread.elm`'s own doc, `design/Dinky Findings.md`) and should be treated as off by 4 wherever it appears. Doesn't change any conclusion (`breaktime` is still overwhelmingly more common than `breakhere` either way), just a factual correction worth having right.
+**Correction to this page's own earlier count: the real corpus is 45 `.dinky` files, not 49.** Re-run directly (`find . -iname "*.dinky" | wc -l` under `DeloresDev/Scripts`) while refreshing this page — the "49 files" figure was already quoted in a few other places in this repo (`../elm-zak/src/Zak/Thread.elm`'s own doc, `design/Dinky Findings.md`) and should be treated as off by 4 wherever it appears. Doesn't change any conclusion (`breaktime` is still overwhelmingly more common than `breakhere` either way), just a factual correction worth having right.
 
 Re-counting also shifted two numbers slightly from this page's first pass: `defineRoom` 24 (was 23), `enterRoom` 9 (was 8) — small enough not to change any ranking, but the table below uses the freshly re-verified counts.
 

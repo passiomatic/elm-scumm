@@ -552,10 +552,11 @@ type Msg
     | WindowResized Int Int
 
 
-{-| Every drained `LogEntry` goes out as *one* ordered list per call --
-see `Tools/ZakRunner.elm`'s own `logToConsole` doc for why one call per
-entry isn't safe (`Cmd.batch` reordered them). `game.html` subscribes and
-calls `console[entry.level](entry.message)`.
+{-| Every drained `LogEntry` goes out as *one* ordered list per call, not
+one call per entry: `Cmd.batch` doesn't promise same-order dispatch for
+independently-mapped port calls, and in a real browser one-call-per-entry
+came back in reverse order. `game.html` subscribes and iterates the list
+in order, calling `console[entry.level](entry.message)`.
 -}
 port logToConsole : List { level : String, message : String } -> Cmd msg
 
@@ -1248,8 +1249,7 @@ applyChanges dt model =
 
 
 {-| Refreshes every actor's live-state snapshot, advances every
-currently-suspended Zak thread by one scheduler step (same as
-`Tools/ZakRunner.elm`'s own `Tick` handler), then drains and applies
+currently-suspended Zak thread by one scheduler step, then drains and applies
 whatever `Engine.Actor`'s natives (`say_line`/`shut_up`/`walk_to`) queued
 this tick — the "point 3" effect bridge: `Interpreter.drainEffects` hands
 back plain `Effect`s, `Engine.Load.toWorldChange` decodes each into a real

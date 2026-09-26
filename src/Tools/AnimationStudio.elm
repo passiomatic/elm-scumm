@@ -1,7 +1,7 @@
 port module Tools.AnimationStudio exposing (main)
 
 {-| A small standalone viewer for DeloresDev's real animation assets —
-separate from the actual game (`Main.elm`), the same way `ZakRunner` is.
+separate from the actual game (`Main.elm`).
 Loads the real `Animation/DeloresAnimation.json` rig and the real
 `SpriteSheets/Delores.json` atlas over HTTP, and renders the picked
 animation using CSS alone (`background-position` cropping a `<div>`
@@ -10,8 +10,7 @@ deliberately, since CSS clipping alone already proved out fine against
 real trimmed art (confirmed live, screenshotted, with `"stand_front"`,
 before this picker/playback pass existed).
 
-Needs an HTTP origin, not `file://` — unlike `ZakRunner` (pure `elm make
-→ open html`, no I/O at all), this fetches real files, so run it via
+Needs an HTTP origin, not `file://` — this fetches real files, so run it via
 
     npm run animation
 

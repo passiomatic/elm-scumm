@@ -19,7 +19,7 @@
 
     // Zak's Debug.log* output plus the engine's own script errors (see
     // Main.elm's withConsoleLogs). One port call carries the whole ordered
-    // list, iterated here in order -- same as zak-runner.html.
+    // list, iterated here in order (see Main.elm's logToConsole doc).
     app.ports.logToConsole.subscribe(function (entries) {
       entries.forEach(function (entry) {
         console[entry.level](entry.message);

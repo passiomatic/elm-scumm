@@ -17,12 +17,6 @@
                 "src/Tools/SceneStudio.elm"
             ],
             "output": "build/scene-studio.js"
-        },
-        "ZakRunner": {
-            "inputs": [
-                "src/Tools/ZakRunner.elm"
-            ],
-            "output": "build/zak-runner.js"
         }
     },
     "serve": "."

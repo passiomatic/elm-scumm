@@ -93,7 +93,7 @@ These map to Elm's `Bool` type.
 
 ### Nil
 
-`nil` is a single literal value representing "no value." Unlike the other types, it has no natural "empty" counterpart to reach for — it exists specifically for cases where a value is genuinely optional and none of the other types' empty forms (`""`, `0`, `[]`, `{}`, `false`) fit. `==`/`/=` work on `nil` like any other value, so checking for it needs no special syntax:
+`nil` is a single literal value representing "no value." Unlike the other types, it has no natural "empty" counterpart to reach for — it exists specifically for cases where a value is genuinely optional and none of the other types' empty forms (`""`, `0`, `[]`, `{}`, `false`) fit. `==`/`!=` work on `nil` like any other value, so checking for it needs no special syntax:
 
 ```
 if some_value == nil:
@@ -134,7 +134,7 @@ a[0] = 99   -- mutates a directly, same as Array.set(a, 0, 99)
 
 `[index]` chains freely with itself and with dot access, in either order, the same way dot access alone already chained: `matrix[0][1] = 99`, `Taylor.items[0].name = key`. This is the one place the language uses bracket syntax rather than a built-in function for something — a deliberate, conscious exception to "prefer a built-in function over a new operator" (see "Design goals" above), on the grounds that indexed read/write is common enough, and `Array.get`/`Array.set` (or a future `Array.get(array, index)` spelled out at every position in a chain) are cumbersome enough by comparison, to be worth its own syntax; every other array operation still goes through `Array.*` functions, not new syntax.
 
-This follows a general rule for collections, meant to apply to arrays and tables alike as the built-in library grows: **a targeted edit mutates in place; a whole-collection derivation returns a new value.** A targeted edit is one where the caller already knows exactly what's changing — a slot to overwrite (`Array.set`), a specific value being appended (`Array.push`) — so mutating in place is unsurprising and there's no reason to pay for a copy; this is the same always-mutates behavior as a table field assignment. `Array.map`/`Array.filter`/`Array.foldl`/`Array.foldr` are whole-collection derivations — a *different* value computed from this one via an arbitrary caller-supplied function — and those always return a new value regardless of whether the result happens to be the same length as the input, because "transform this into something else" and "edit the thing I'm holding" are different operations even when they'd produce a same-shaped result. This is also why none of these functions gets a mutating `!` twin (or, for `Array.set`/`Array.push`, a copy-returning one): for each operation, only one of the two behaviors is ever offered, decided by which category it's in, not a naming choice per function (see "Identifiers and reserved words" below for why this also matches real precedent, not just internal consistency). A constructor like `Array.range(lo, hi)` sits outside this rule entirely rather than being a third exception to it — there's no existing array to mutate or derive from in the first place, so the question of which behavior it gets doesn't arise. `Array.clone(array)` sits outside it too, the other direction: an existing array to copy from, but no caller-supplied function driving the copy the way a real derivation has — when an independent copy is actually needed, rather than the shared-by-reference behavior every other array operation gives by default, `Array.clone` is that copy, one level deep (see "Table" below for the same function on the table side).
+This follows a general rule for collections, meant to apply to arrays and tables alike as the built-in library grows: **a targeted edit mutates in place; a whole-collection derivation returns a new value.** A targeted edit is one where the caller already knows exactly what's changing — a slot to overwrite (`Array.set`), a specific value being appended (`Array.push`) — so mutating in place is unsurprising and there's no reason to pay for a copy; this is the same always-mutates behavior as a table field assignment. `Array.map`/`Array.filter`/`Array.foldl`/`Array.foldr` are whole-collection derivations — a *different* value computed from this one via an arbitrary caller-supplied function — and those always return a new value regardless of whether the result happens to be the same length as the input, because "transform this into something else" and "edit the thing I'm holding" are different operations even when they'd produce a same-shaped result. This is also why none of these functions gets a mutating twin (or, for `Array.set`/`Array.push`, a copy-returning one): for each operation, only one of the two behaviors is ever offered, decided by which category it's in, not a naming choice per function (see "Identifiers and reserved words" below for why this also matches real precedent, not just internal consistency). A constructor like `Array.range(lo, hi)` sits outside this rule entirely rather than being a third exception to it — there's no existing array to mutate or derive from in the first place, so the question of which behavior it gets doesn't arise. `Array.clone(array)` sits outside it too, the other direction: an existing array to copy from, but no caller-supplied function driving the copy the way a real derivation has — when an independent copy is actually needed, rather than the shared-by-reference behavior every other array operation gives by default, `Array.clone` is that copy, one level deep (see "Table" below for the same function on the table side).
 
 ### Tables
 
@@ -259,11 +259,13 @@ player = { }      -- error: reassigns the name itself
 
 ### Identifiers and reserved words
 
-A name (for a `let` binding, a function parameter, or anything else user-chosen) starts with a letter or underscore and continues with letters, digits, or underscores, optionally ending in a single `?` or `!`. It cannot be one of the reserved words: `let`, `if`, `else`, `end`, `while`, `for`, `in`, `break`, `continue`, `return`, `function`, `and`, `or`, `not`. These are the only names special-cased at the tokenizer level, since they're part of the grammar itself. The keyword boundary check treats a trailing `?`/`!` the same as a letter/digit/underscore: `function?` is an ordinary name in its own right, not a truncated match of the `function` keyword plus a stray `?` — true both where a name is *declared* and where it's *used* (e.g. called).
+A name (for a `let` binding, a function parameter, or anything else user-chosen) starts with a letter or underscore and continues with letters, digits, or underscores, optionally ending in a single `?`. It cannot be one of the reserved words: `let`, `if`, `else`, `end`, `while`, `for`, `in`, `break`, `continue`, `return`, `function`, `and`, `or`, `not`. These are the only names special-cased at the tokenizer level, since they're part of the grammar itself. The keyword boundary check treats a trailing `?` the same as a letter/digit/underscore: `function?` is an ordinary name in its own right, not a truncated match of the `function` keyword plus a stray `?` — true both where a name is *declared* and where it's *used* (e.g. called).
 
-A trailing `?` or `!` carries a conventional meaning, the same way it does in Ruby or Scheme, but nothing about it is checked or enforced by the language — it's purely a naming convention between the author and the reader: `?` signals that the name is a predicate (a function returning `Bool`, e.g. `ready?`), and `!` signals that calling it mutates the value passed to it in place, as opposed to returning a new one — useful for a script's own functions when the same operation could plausibly be offered either way and the name alone wouldn't tell you which. The stdlib itself no longer uses the `?` convention (`Array.is_empty`, `Array.contains`, `Table.contains` — deliberately explicit names instead, chosen over a `?`-suffix), but the convention remains valid grammar for a script's own predicates to use if the author wants to. Zak's own built-in collection functions don't need a `!`: whether a given one mutates or returns a new value is decided by a fixed rule (targeted edit vs. whole-collection derivation, see "Arrays" above), not a per-function naming choice, so no built-in ever needs a `!` twin to disambiguate itself from a plain counterpart — this matches Ruby's own actual convention, not just an assumption about it: Ruby reserves `!` for a method that has a plain counterpart of the same name to contrast against (`sort`/`sort!`, `map`/`map!`, `select`/`select!`), while its inherently-mutating methods with no such counterpart (`push`, `pop`, `delete`, `delete_at`, `clear`, `concat`, `insert`) get no bang at all — the same way Zak's `Array.push`/`Array.set` don't. At most one such character is allowed, and only at the very end of the name — `ready?`, `sort!`, and `push` are all valid; `read?y`, `!push`, and `ready!?` are not. There's no collision to guard against here: `!` isn't used anywhere else in Zak's grammar (inequality is `/=`, not `!=`, and negation is the word `not` — see "Comparison operators" and "Logical operators" below), and `?` isn't used anywhere else either.
+A trailing `?` carries a conventional meaning, the same way it does in Ruby or Scheme, but nothing about it is checked or enforced by the language — it's purely a naming convention between the author and the reader: `?` signals that the name is a predicate (a function returning `Bool`, e.g. `ready?`). The stdlib itself doesn't use the convention (`Array.is_empty`, `Array.contains`, `Table.contains` — deliberately explicit names instead, chosen over a `?`-suffix), but it remains valid grammar for a script's own predicates to use if the author wants to. At most one `?` is allowed, and only at the very end of the name — `ready?` is valid; `read?y` and `ready??` are not.
 
-A **leading** `_` carries a conventional meaning too, the same way it does in Python, Ruby, or C: it signals a "semi-private" name, one the author considers internal to whatever table or scope it's declared in, not meant to be read or written from outside. Exactly like `?`/`!`, nothing about this is checked or enforced — Zak has no actual visibility/privacy mechanism (a table's fields are always reachable by dot access from anywhere a reference to that table reaches), so `_soundid` is purely a signal to a reader, not a guarantee. It applies uniformly wherever an identifier is allowed — a `let` binding, a function parameter, a table field — not as a special case for any one of them. A bare `_`, with nothing after it, is a valid identifier in its own right, the same as `a` or `A`; there's no pattern-matching "throwaway" binding in Zak for it to collide with, so it carries no meaning beyond whatever the author intends by it.
+`!` is never part of a name. It used to be allowed as a trailing "mutates in place" marker, but nothing used it (built-in collection functions don't need one: whether a given one mutates is decided by a fixed rule, targeted edit vs. whole-collection derivation, see "Arrays" above), and it would collide with the `!=` inequality operator: with `!` allowed, `done!=x` would lex as the name `done!` followed by `= x`, silently turning a comparison into an assignment.
+
+A **leading** `_` carries a conventional meaning too, the same way it does in Python, Ruby, or C: it signals a "semi-private" name, one the author considers internal to whatever table or scope it's declared in, not meant to be read or written from outside. Exactly like `?`, nothing about this is checked or enforced — Zak has no actual visibility/privacy mechanism (a table's fields are always reachable by dot access from anywhere a reference to that table reaches), so `_soundid` is purely a signal to a reader, not a guarantee. It applies uniformly wherever an identifier is allowed — a `let` binding, a function parameter, a table field — not as a special case for any one of them. A bare `_`, with nothing after it, is a valid identifier in its own right, the same as `a` or `A`; there's no pattern-matching "throwaway" binding in Zak for it to collide with, so it carries no meaning beyond whatever the author intends by it.
 
 `true`, `false`, and `nil` are not reserved words — they're ordinary values, pre-bound to those names in the outermost scope before any script runs, the same way a built-in function name is. Since they're just bindings like any other, they follow the same scoping rules as everything else in "Names, bindings, and scope" above: a script's own `let true = ...` would shadow the built-in `true` for the rest of that scope, rather than being rejected outright.
 
@@ -306,7 +308,7 @@ end
 
 ```
 ==  equal to
-/=  not equal to
+!=  not equal to
 >   greater than
 <   lower than
 >=  equal or greater than
@@ -314,13 +316,13 @@ end
 in  membership: a value in an array, a field name in a table
 ```
 
-`==` and `/=` work across every value type. The ordering operators (`>`, `<`, `>=`, `<=`) are defined for `Number`s and `String`s — comparing two `String`s orders them lexicographically by Unicode code point, the same order Elm's own `String`/`compare` already gives every `String` value, reused directly rather than hand-written. Ordering a `Number` against a `String` is a hard `TypeError`, same as any other type mismatch — there's no coercion in either direction, matching how `++` already refuses to coerce a `Number` into a `String` for concatenation. `Bool` and `Nil` have no ordering at all, in either direction, even against a value of their own type (`true < false`, `nil < nil` are both errors) — `==`/`/=` are the only comparisons they support.
+`==` and `!=` work across every value type. The ordering operators (`>`, `<`, `>=`, `<=`) are defined for `Number`s and `String`s — comparing two `String`s orders them lexicographically by Unicode code point, the same order Elm's own `String`/`compare` already gives every `String` value, reused directly rather than hand-written. Ordering a `Number` against a `String` is a hard `TypeError`, same as any other type mismatch — there's no coercion in either direction, matching how `++` already refuses to coerce a `Number` into a `String` for concatenation. `Bool` and `Nil` have no ordering at all, in either direction, even against a value of their own type (`true < false`, `nil < nil` are both errors) — `==`/`/=` are the only comparisons they support.
 
 This split was checked against Python, Lua, and Squirrel rather than picked from habit: string ordering is the one case all three actually define, though not identically (Lua's is locale-dependent — the same script's `<` could disagree with itself across two machines with different locale settings, which is a bad property for a shipped game; Python's and Squirrel's are both deterministic, matching the code-point order Zak inherits from Elm here). `Bool`/`Nil` ordering, where a language allows it at all, turned out to be an accidental side effect of something else, not a deliberate feature: Python's `bool` orders only because it's secretly an `int` subclass, and Squirrel's `Bool`/`Nil` "support" comes from an internal pointer-comparison fallback and a null-sorts-first rule neither of which reads as an intentionally designed comparison — Lua, by contrast, just errors on both, the same choice Zak makes here.
 
 Equality is deliberately spelled `==`, distinct from the `=` used in assignment, so the two can never be confused for one another. 
 
-Inequality is `/=` (Elm's spelling), rather than `!=`, to avoid mixing a symbol-shaped operator in among the word-based logical operators above.
+Inequality is `!=`. It was originally `/=` (Elm's spelling), but that spelling is kept free for a future compound divide-assign (`x /= 2`), alongside `+=`, `-=` and `*=` — Elm can use `/=` for inequality only because it has no compound assignment at all.
 
 Tables compare by identity, not by contents: two separately-created tables with identical fields are *not* `==` to one another — only a table compared against itself (reached through two different names, say) is. This follows from tables being mutable objects rather than values (see "Tables" above) — "are these the same object" is the meaningful question for those, the same way `===` works on objects in JS. Two function values are never `==` to one another either, not even a function compared to itself — Zak doesn't give functions a comparable identity the way tables have one.
 
@@ -333,7 +335,7 @@ if Taylor.food == 0:
     ...
 end
 
-if Taylor.health /= 100:
+if Taylor.health != 100:
     ...
 end
 
@@ -480,7 +482,7 @@ Operators bind according to the following table, from loosest (evaluated last) t
 | 1 (loosest) | `or` | left |
 | 2 | `and` | left |
 | 3 | `not` (unary) | — |
-| 4 | `==` `/=` `>` `<` `>=` `<=` `in` | **non-associative** |
+| 4 | `==` `!=` `>` `<` `>=` `<=` `in` | **non-associative** |
 | 5 | `+` `-` `++` (binary) | left |
 | 6 | `*` `/` `//` | left |
 | 7 (tightest) | unary `-` (negation) | — |
@@ -583,7 +585,7 @@ This is a first pass — a few of the choices below are transcription decisions 
 ```
 digit        ::= "0" | "1" | ... | "9"
 letter       ::= "a" | ... | "z" | "A" | ... | "Z"
-identifier   ::= ( letter | "_" ) { letter | digit | "_" } [ "?" | "!" ]
+identifier   ::= ( letter | "_" ) { letter | digit | "_" } [ "?" ]
 
 number       ::= digit { digit } [ "." digit { digit } ]
 
@@ -651,7 +653,7 @@ and-expr          ::= not-expr { "and" not-expr }
 not-expr          ::= "not" not-expr | comparison-expr
 
 comparison-expr   ::= additive-expr [ comparison-op additive-expr ]
-comparison-op     ::= "==" | "/=" | ">" | "<" | ">=" | "<=" | "in"
+comparison-op     ::= "==" | "!=" | ">" | "<" | ">=" | "<=" | "in"
 
 additive-expr     ::= multiplicative-expr { ( "+" | "-" | "++" ) multiplicative-expr }
 multiplicative-expr ::= unary-expr { ( "*" | "/" | "//" ) unary-expr }
@@ -737,7 +739,7 @@ A second real room, ported by hand to `design/CoronersOffice.zak`, same construc
 
 ### New gaps found
 
-**No increment/decrement operators (`++`/`--`).** `looked_at_trons++` and `++lookin_drawers` have no Zak equivalent — `++` is already taken (string concatenation, see "Math operators"), and there's no prefix/postfix increment of any kind. The only port is spelling it out: `looked_at_trons = looked_at_trons + 1`. Small mechanically, but it's the kind of one-liner that appears constantly in real counter-driven dialogue (`lookAtTrons`'s whole seven-line branch depends on it), so this will keep coming up. **Decided: not pursuing `++`/`--` specifically.** If this gets revisited, compound assignment (`looked_at_trons += 1`) is the preferred shape, not a standalone increment operator — it generalizes to `-=`/`*=`/`/=` too, rather than solving only the by-one case. Not implemented yet either way.
+**No increment/decrement operators (`++`/`--`).** `looked_at_trons++` and `++lookin_drawers` have no Zak equivalent — `++` is already taken (string concatenation, see "Math operators"), and there's no prefix/postfix increment of any kind. The only port is spelling it out: `looked_at_trons = looked_at_trons + 1`. Small mechanically, but it's the kind of one-liner that appears constantly in real counter-driven dialogue (`lookAtTrons`'s whole seven-line branch depends on it), so this will keep coming up. **Decided: not pursuing `++`/`--` specifically.** If this gets revisited, compound assignment (`looked_at_trons += 1`) is the preferred shape, not a standalone increment operator — it generalizes to `-=`/`*=`/`/=` too, rather than solving only the by-one case. Not implemented yet either way; inequality has already moved from `/=` to `!=` to free up `/=` for it.
 
 **No `else if`/`elif` chaining.** Confirmed directly against the parser (`Zak/Parser.elm`'s `ifStmt`), not just the language doc: `if ... : ... else: ... end` accepted exactly one `else`, and that `else`'s own block was never itself parsed as another `if` — no chaining production existed at all. A real `if/else if/else if/.../else` ladder (`lookAtTrons`'s own seven-way branch on a monotonically-increasing counter) had to be ported either as deeply nested `if`s (one extra indent level per branch) or, when the conditions are already mutually exclusive by construction, as a flat sequence of independent `if`s with no `else` at all — the technique `CoronersOffice.zak` originally used. **Resolved: `else if` chaining is implemented** (`Zak/Parser.elm`'s `elseBranch`, see "if" above) — parser sugar only, no new `Zak.AST` node and no `Zak.Interpreter` change: `else if cond: ...` desugars straight into a nested `If`, sharing the *one* `end` the outermost `if` consumes, the exact tree hand-nesting `else: if cond: ... end end` would already produce. `CoronersOffice.zak`'s own `look_at_trons` has been rewritten to use a real `else if` chain instead of the flat-sequence workaround.
 

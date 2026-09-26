@@ -264,10 +264,10 @@ systemHelpersSource =
 
     let _replace_object_item = function(template, noun1, noun2):
         let text = template
-        if noun1 /= nil:
+        if noun1 != nil:
             text = String.replace(text, "$NOUN1$", get_value(noun1, Table.get_default(noun1, "name", "")))
         end
-        if noun2 /= nil:
+        if noun2 != nil:
             text = String.replace(text, "$NOUN2$", get_value(noun2, Table.get_default(noun2, "name", "")))
         end
         return text
@@ -283,11 +283,11 @@ systemHelpersSource =
             return nil
         end
         let ok = Table.get_default(object, String.format("verb_ok_%s", [String.slice(verb, 5)]), nil)
-        if ok /= nil and not ok(object, nil):
+        if ok != nil and not ok(object, nil):
             return nil
         end
         let desc = Table.get_default(object, String.format("%s_desc", [verb]), nil)
-        if desc /= nil:
+        if desc != nil:
             return get_value(object, desc)
         end
         let label = Table.get_default(master_verb_names, verb, "")
@@ -407,7 +407,7 @@ inventoryHelpersSource =
         if actor == nil:
             actor = Actor.current()
         end
-        set_inventory(actor, Array.filter(get_inventory(actor), function(item): return item /= object end))
+        set_inventory(actor, Array.filter(get_inventory(actor), function(item): return item != object end))
         return nil
     end
 

@@ -25,7 +25,7 @@ ln -s "$(pwd)" ~/.vscode/extensions/zak-language-0.2.0
 - numbers
 - `true` / `false` / `nil`
 - keywords: `let`, `const`, `function`, `if`, `else`, `end`, `while`, `for`, `in`, `break`, `continue`, `return`, `and`, `or`, `not`
-- operators: `== /= > < >= <= in + - * / // ++ =` (`in` doubles as both a `for`-loop keyword and a comparison-tier membership operator — highlighted the same either way, since a regex grammar can't tell the two roles apart by position)
+- operators: `== != > < >= <= in + - * / // ++ =` (`in` doubles as both a `for`-loop keyword and a comparison-tier membership operator — highlighted the same either way, since a regex grammar can't tell the two roles apart by position)
 - capitalized namespace access (`Array.push`, `Reach.high`, ...)
 - function calls vs. plain identifiers vs. `.property` access
 

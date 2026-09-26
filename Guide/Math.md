@@ -66,6 +66,20 @@ Angle, in radians, to the point `(x, y)` — full-circle range. Note the argumen
 Math.atan2(1, 1)   -- 0.785... (45 degrees)
 ```
 
+## Math.min(a, b)
+
+The smaller of `a` and `b`.
+```
+Math.min(3, 7)   -- 3
+```
+
+## Math.max(a, b)
+
+The larger of `a` and `b`.
+```
+Math.max(3, 7)   -- 7
+```
+
 ## Math.round(x)
 
 Rounds `x` to the nearest whole number. Ties round up, toward positive infinity.

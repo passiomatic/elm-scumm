@@ -19,6 +19,8 @@ Everything on this page is always available in a real Zak program, regardless of
 | `Math.round(x)` | Rounds `x` to the nearest whole number. Ties round up (toward positive infinity): `Math.round(1.5) == 2`, `Math.round(-1.5) == -1`. |
 | `Math.sqrt(x)` | Square root of `x`. Negative `x` is a `DomainError`, not a silent `NaN` — matches `checkedDivide`'s own "guard the domain, don't let a `NaN`/`Infinity` leak into later arithmetic" precedent for `/`/`//`. |
 | `Math.abs(x)` | Absolute value of `x`. |
+| `Math.min(a, b)` | The smaller of `a` and `b`. Number-only — `TypeError` on anything else, same as every other `Math` function (deliberately *not* implemented via Zak's own `<`, which also accepts strings). |
+| `Math.max(a, b)` | The larger of `a` and `b`. Number-only, same rationale as `Math.min`. |
 
 ```
 Math.cos(Math.pi / 3)   -- 0.5
@@ -27,6 +29,8 @@ Math.round(1.5)         -- 2
 Math.round(-1.5)        -- -1
 Math.sqrt(16)           -- 4
 Math.abs(-4)            -- 4
+Math.min(3, 7)          -- 3
+Math.max(3, 7)          -- 7
 ```
 
 ## Array

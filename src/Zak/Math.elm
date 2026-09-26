@@ -10,6 +10,20 @@ so it's written as Zak source (`NativeZakExpr`) instead of native code —
 "don't implement what the language can already express" applies here too,
 it just happens to sit inside a namespace instead of the global scope.
 
+`min`/`max` are *also* fully expressible from Zak's own `<` — but unlike
+`abs`, they're still plain `NativeFunction`s (`binaryNumber min`/
+`binaryNumber max`, the same helper `atan2` already uses), not
+`NativeZakExpr`. Reason: Zak's own `<` (`orderedCompare` in
+`Zak.Interpreter`) already accepts strings, not just numbers, so a pure
+`if a < b: return a else return b end` snippet would silently make
+`Math.min`/`Math.max` the one Math function that also works on strings —
+inconsistent with every sibling here, all of which `TypeError` on
+anything but a `Number`. Matching that requires an explicit Number check,
+and pure Zak has no way to raise a `TypeError` itself (only a native's own
+Elm code can construct a `RuntimeError` value directly) — so `binaryNumber`
+it is, reusing `Basics.min`/`Basics.max` the same way `pi`/`round` already
+reuse their own `Basics` counterparts.
+
 Building `abs` this way, as part of the same `Math` `NativeNamespace` as
 the native trig functions, is also what avoids ever needing to add an
 `abs` field to an already-built `Math` table after the fact (which the
@@ -62,6 +76,8 @@ natives =
                 , ( "asin", NativeFunction asinNative )
                 , ( "atan", NativeFunction (unaryNumber atan) )
                 , ( "atan2", NativeFunction (binaryNumber atan2) )
+                , ( "min", NativeFunction (binaryNumber min) )
+                , ( "max", NativeFunction (binaryNumber max) )
                 , ( "round", NativeFunction (unaryNumber (\n -> toFloat (round n))) )
                 , ( "sqrt", NativeFunction sqrtNative )
                 , ( "abs"

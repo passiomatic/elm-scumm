@@ -127,6 +127,34 @@ suite =
             , test "wrong second argument type" <|
                 \_ -> run "return Math.atan2(1, \"y\")" |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "y" })))
             ]
+        , describe "min" <|
+            [ test "min(3, 7) is 3" <| \_ -> run "return Math.min(3, 7)" |> Expect.equal (Ok (VNumber 3))
+            , test "min(7, 3) is 3" <| \_ -> run "return Math.min(7, 3)" |> Expect.equal (Ok (VNumber 3))
+            , test "min(5, 5) is 5" <| \_ -> run "return Math.min(5, 5)" |> Expect.equal (Ok (VNumber 5))
+            , test "min(-2, 3) is -2" <| \_ -> run "return Math.min(-2, 3)" |> Expect.equal (Ok (VNumber -2))
+            , test "wrong argument count (too few)" <|
+                \_ -> run "return Math.min(1)" |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            , test "wrong argument count (too many)" <|
+                \_ -> run "return Math.min(1, 2, 3)" |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 3 })))
+            , test "wrong first argument type" <|
+                \_ -> run "return Math.min(\"x\", 1)" |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
+            , test "wrong second argument type" <|
+                \_ -> run "return Math.min(1, \"y\")" |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "y" })))
+            ]
+        , describe "max" <|
+            [ test "max(3, 7) is 7" <| \_ -> run "return Math.max(3, 7)" |> Expect.equal (Ok (VNumber 7))
+            , test "max(7, 3) is 7" <| \_ -> run "return Math.max(7, 3)" |> Expect.equal (Ok (VNumber 7))
+            , test "max(5, 5) is 5" <| \_ -> run "return Math.max(5, 5)" |> Expect.equal (Ok (VNumber 5))
+            , test "max(-2, 3) is 3" <| \_ -> run "return Math.max(-2, 3)" |> Expect.equal (Ok (VNumber 3))
+            , test "wrong argument count (too few)" <|
+                \_ -> run "return Math.max(1)" |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            , test "wrong argument count (too many)" <|
+                \_ -> run "return Math.max(1, 2, 3)" |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 3 })))
+            , test "wrong first argument type" <|
+                \_ -> run "return Math.max(\"x\", 1)" |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "x" })))
+            , test "wrong second argument type" <|
+                \_ -> run "return Math.max(1, \"y\")" |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "y" })))
+            ]
         , describe "pi (a NativeConstant, not callable at all)" <|
             [ test "Math.pi matches Elm's own pi" <| \_ -> run "return Math.pi" |> expectNumber pi
             , test "Math.pi participates in arithmetic like any other number" <|

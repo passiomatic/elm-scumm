@@ -27,6 +27,7 @@ sources =
     , ( "Inventory.zak", "Inventory.zak" )
     , ( "InventoryHelpers.zak", "InventoryHelpers.zak" )
     , ( "Scenes/AStreet.zak", "Scenes/AStreet.zak" )
+    , ( "Scenes/Alleyway.zak", "Scenes/Alleyway.zak" )
     , ( "Scenes/Diner.zak", "Scenes/Diner.zak" )
     , ( "Scenes/MainStreet.zak", "Scenes/MainStreet.zak" )
     , ( "SystemHelpers.zak", "SystemHelpers.zak" )
@@ -36,6 +37,7 @@ sources =
 scenes : List ( String, String )
 scenes =
     [ ( "AStreet", "Scenes/AStreet.json" )
+    , ( "Alleyway", "Scenes/Alleyway.json" )
     , ( "Bank", "Scenes/Bank.json" )
     , ( "Diner", "Scenes/Diner.json" )
     , ( "MainStreet", "Scenes/MainStreet.json" )
@@ -45,6 +47,7 @@ scenes =
 spriteSheetData : List ( String, String )
 spriteSheetData =
     [ ( "AStreet", "SpriteSheets/AStreet.json" )
+    , ( "Alleyway", "SpriteSheets/Alleyway.json" )
     , ( "Bank", "SpriteSheets/Bank.json" )
     , ( "Coroner", "SpriteSheets/Coroner.json" )
     , ( "Dave", "SpriteSheets/Dave.json" )
@@ -58,6 +61,7 @@ spriteSheetData =
 textures : List ( String, String )
 textures =
     [ ( "AStreet", "SpriteSheets/AStreet.png" )
+    , ( "Alleyway", "SpriteSheets/Alleyway.png" )
     , ( "Bank", "SpriteSheets/Bank.png" )
     , ( "Coroner", "SpriteSheets/Coroner.png" )
     , ( "Dave", "SpriteSheets/Dave.png" )
@@ -78,4 +82,4 @@ costumes =
 
 totalFiles : Int
 totalFiles =
-    32
+    36

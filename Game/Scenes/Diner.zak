@@ -154,10 +154,10 @@ let Diner = define_scene("Diner", {
 
     radio = define_object("radio", {
         name = "radio",
-        initial_state = "off",
+        initial_state = OFF,
         default_verb = "verb_use",
         verb_look_at = function(self):
-            if Actor.state(self) == "on":
+            if Actor.state(self) == ON:
                 Actor.say_line(Delores, "It's tuned to KSCUM. As it should be!")
             else:
                 Actor.say_line(Delores, "Needs more KSCUM!")
@@ -165,11 +165,11 @@ let Diner = define_scene("Diner", {
             return nil
         end,
         verb_use = function(self):
-            if Actor.state(self) == "on":
-                Actor.set_state(self, "off")
+            if Actor.state(self) == ON:
+                Actor.set_state(self, OFF)
                 Actor.say_line(Delores, "You turn the radio off.")
             else:
-                Actor.set_state(self, "on")
+                Actor.set_state(self, ON)
                 Actor.say_line(Delores, "You turn the radio on.")
             end
             return nil
@@ -188,7 +188,7 @@ let Diner = define_scene("Diner", {
         # inert data -- exactly matching the real game's own field, which
         # sits unused the same way until those exist.
         verb_ok_dance = function(self, noun2):
-            return Actor.state(self) == "on"
+            return Actor.state(self) == ON
         end,
 
         # Real `VERB(dance) { startthread(deloresDance) }` starts a whole

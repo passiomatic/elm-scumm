@@ -44,11 +44,11 @@
 #  (`Engine.Scene.BoundObject`'s own doc).
 #
 #  MainStreet's own door graph, for whoever wires the next piece: besides
-#  `dinerDoor` (-> Diner) and `AStreetDoor` (-> AStreet), it also has
-#  `alleywayDoor` (-> Alleyway.MainStreetDoor), `bankDoor` (-> Bank -- this
+#  `dinerDoor` (-> Diner), `AStreetDoor` (-> AStreet) and `alleywayDoor`
+#  (-> Alleyway), all wired, it also has `bankDoor` (-> Bank -- this
 #  repo *does* have Bank.json/Bank.wimpy already, just no Bank.zak yet),
 #  `cityHallDoor` (-> CityHall.mainStreetDoor) and `quickiePalDoor` (->
-#  QuickiePalOutside.mainStreetDoor) -- Alleyway/CityHall/QuickiePalOutside
+#  QuickiePalOutside.mainStreetDoor) -- CityHall/QuickiePalOutside
 #  have no asset in this repo at all yet, and `BStreetDoor`/`highwayDoor`
 #  are both dead ends by design in the real game (`sayLine`-only, no
 #  `to_door`).
@@ -91,6 +91,21 @@ let defineMainStreet = function():
         # Real `AStreetDoor` (MainStreet.dinky:77-84): a street exit, no
         # door art. `default_verb` stands in for `registerVerbs`, which
         # picks walkto for an object whose only verb is walkto.
+        # Real `alleywayDoor` (MainStreet.dinky:229-240): a street exit into
+        # the alley behind the Diner.
+        alleywayDoor = define_object("alleywayDoor", {
+            name = "alley",
+            default_verb = "verb_walk_to",
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "Looks pretty dark down there.")
+                return nil
+            end,
+            verb_walk_to = function(self):
+                exit_room_from_door(self, Alleyway.MainStreetDoor)
+                return nil
+            end
+        }),
+
         AStreetDoor = define_object("AStreetDoor", {
             name = "A Street",
             default_verb = "verb_walk_to",

@@ -219,6 +219,7 @@ end
 # they show up in).
 import("Scenes/Diner.zak")
 import("Scenes/AStreet.zak")
+import("Scenes/Alleyway.zak")
 import("Scenes/MainStreet.zak")
 
 # `master_verb_list` (and its `master_verb_names` labels) now live in
@@ -283,6 +284,7 @@ let main = function():
     defineDave()
     defineDiner()
     defineAStreet()
+    defineAlleyway()
     defineMainStreet()
     # Real `StartScreen.dinky`'s own start: Delores already has her
     # assignment (and, when skipping the intro, the camera).

@@ -404,7 +404,7 @@ suite =
                                 |> Expect.equal
                                     ( VString "verb_open"
                                     , [ { name = "set_state", args = [ VNumber 3011, VString "open", VBool True ] }
-                                      , { name = "enter_scene", args = [ VNumber 1000, VNumber 3011 ] }
+                                      , { name = "enter_scene", args = [ VNumber 1000, VNumber 3011, VNumber 0 ] }
                                       , { name = "walk_forward", args = [ VNumber 1000, VNumber 4 ] }
                                       ]
                                     )
@@ -417,7 +417,7 @@ suite =
                         |> Result.map (Tuple.second >> doorEffects)
                         |> Expect.equal
                             (Ok
-                                [ { name = "enter_scene", args = [ VNumber 1000, VNumber 3021 ] }
+                                [ { name = "enter_scene", args = [ VNumber 1000, VNumber 3021, VNumber 0 ] }
                                 , { name = "walk_forward", args = [ VNumber 1000, VNumber 4 ] }
                                 ]
                             )

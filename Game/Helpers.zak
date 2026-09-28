@@ -102,4 +102,6 @@ const FX_FADE_OUT = "fade_out"
 # the same string, `Engine.Actor.setState`).
 const OPEN = "open"
 const CLOSED = "closed"
+const ON = "on"
+const OFF = "off"
 const GONE = "gone"

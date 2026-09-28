@@ -259,8 +259,8 @@ toWorldChange effect =
         ( "set_interactive", [ VNumber id, VBool interactive ] ) ->
             Just (ActorSetInteractive (round id) interactive)
 
-        ( "enter_scene", [ VNumber subjectId, VNumber doorId ] ) ->
-            Just (ChangeRoom (round subjectId) (round doorId))
+        ( "enter_scene", [ VNumber subjectId, VNumber doorId, VNumber threadMark ] ) ->
+            Just (ChangeRoom (round subjectId) (round doorId) (round threadMark))
 
         ( "start_fx", [ VString name, VNumber time ] ) ->
             SceneFx.fromName name time |> Maybe.map StartFx

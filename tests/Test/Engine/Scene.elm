@@ -680,7 +680,46 @@ suite =
                     of
                         Ok ( _, state ) ->
                             List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible" && e.name /= "select_actor") state.pendingEffects
-                                |> Expect.equal [ { name = "enter_scene", args = [ VNumber 1001, VNumber 1000 ] } ]
+                                |> Expect.equal [ { name = "enter_scene", args = [ VNumber 1001, VNumber 1000, VNumber 0 ] } ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "the effect carries a thread mark, and leaving the room stops only the local threads started before it" <|
+                \_ ->
+                    case
+                        runWithStateResult
+                            """
+                            let door = define_actor("MainStreetDoor", {})
+                            let hero = define_actor("Delores", {})
+                            Actor.select(hero)
+                            Thread.start(function():
+                                Thread.wait_for(10)
+                                return nil
+                            end)
+                            Thread.start_global(function():
+                                Thread.wait_for(10)
+                                return nil
+                            end)
+                            Scene.enter_from(door)
+                            Thread.start(function():
+                                Thread.wait_for(10)
+                                return nil
+                            end)
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            let
+                                mark =
+                                    state.pendingEffects
+                                        |> List.filter (\e -> e.name == "enter_scene")
+                                        |> List.concatMap .args
+                                        |> List.drop 2
+                            in
+                            ( mark, Scene.stopLocalThreads 2 state |> .threads |> Dict.keys )
+                                -- threads 0 (local, before) and 1 (global) were started
+                                -- before the mark (2); 2 (local, after) was started after it.
+                                |> Expect.equal ( [ VNumber 2 ], [ 1, 2 ] )
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)

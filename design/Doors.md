@@ -11,7 +11,8 @@ How DeloresDev's doors work, what this engine ports, and what's still open. This
 | Object state (the engine side) | `Actor.set_state(object, state, instant = false)` / `Actor.state(object)`, `initial_state` in a definition. `Actor.animation` is `Maybe { name, playback }`, with `Playback = Playing { startTime, loop } \| Settled` (`src/Engine.elm`, `src/Engine/Actor.elm`) |
 | Door behaviour | `Game/SystemHelpers.zak`: `_base_door`, `define_object` (`is_door`), `_to_door`, `exit_room_from_door` |
 | Wired doors | Diner `MainStreetDoor` ↔ MainStreet `dinerDoor` |
-| Street exits | MainStreet `AStreetDoor` ↔ AStreet `mainStreetDoor` (`verb_walk_to` → `exit_room_from_door`) |
+| Street exits | MainStreet `AStreetDoor` ↔ AStreet `mainStreetDoor`, MainStreet `alleywayDoor` ↔ Alleyway `MainStreetDoor` (`verb_walk_to` → `exit_room_from_door`) |
+| Room threads | Leaving a room stops its local threads (`Scene.stopLocalThreads`, from `ChangeRoom`), as TWP does; `Thread.start_global` threads keep running |
 | Interactivity | `Actor.set_interactive(object, bool)` / `Actor.is_interactive(object)` (DeloresDev's `objectTouchable`). Setting the state to `GONE` also makes an object non-interactive, one-way. MainStreet's `bankDoor` is ported and made non-interactive on entry, since there's no `Bank.open` yet |
 | State constants | `OPEN`, `CLOSED`, `GONE` in `Game/Helpers.zak`, imported first in `Boot.zak` (they play the role of DeloresDev's `Defines.dinky`) |
 | Room change | `Scene.enter_from(door)`: places the selected actor at the door's use position, facing away from it, with the camera following (`Main.elm`, `ChangeRoom`) |
@@ -58,6 +59,14 @@ A door walks through this sequence:
 6. **No transition on a door:** an instant cut, as in DeloresDev. The Blinds FX is only used for the game's first entry (`Boot.zak`).
 7. **Street exits go through `exit_room_from_door` too.** The arrival exit is only set open if it's a door (`"verb_open" in to`, DeloresDev's `to_door?.verb_open` check), and it only closes behind if it autocloses. An exit states `default_verb = "verb_walk_to"` itself, standing in for `registerVerbs`.
 8. **`Actor.state` reads a stamped field.** Like `Actor.position`, it reflects a `set_state` from the next engine call on, not later in the same call. Doors only read it on later clicks and hovers.
+
+## Leaving a room stops its local threads
+
+TWP's `exitRoom` stops every thread not started as global ("stop all local threads", `engines/twp/twp.cpp:1725`). A room's endless loops, like Alleyway's neon flicker, therefore end when you leave, and don't stack up on every visit. Ours does the same in `ChangeRoom`, between the old room's `exit` hook and the new room's `enter` hook.
+
+**The thread mark.** DeloresDev's `enterRoom` is synchronous. The old room's threads stop before the script's next line, so `exitRoomFromDoor`'s `startthread(autoclose)`, which runs right after it, survives as a local thread of the new room.
+
+Our `Scene.enter_from` only queues an effect, and the room changes after the whole Zak call returns. By then the autoclose thread already exists. So `enter_from` records `state.nextThreadId`, the id the next thread will get, in the effect (`enter_scene [actor, door, mark]` → `ChangeRoom actor door mark`), and `stopLocalThreads mark` only drops local threads older than it. The result is DeloresDev's order: threads started before the room change stop, and the ones started after it keep going. The thread that asked for the change finishes its current run, and is dropped if it then waits.
 
 ## Deferred
 

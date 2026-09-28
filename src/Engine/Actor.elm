@@ -1623,7 +1623,7 @@ natives =
                     , ( "walk_to", NativeFunction walkToNative )
                     , ( "play_animation", NativeFunction playAnimation )
                     , ( "set_state", NativeFunction setStateNative )
-                    , ( "state", NativeZakExpr "function(object): return object._state end" )
+                    , ( "state", NativeZakExpr "function(object): return Table.get_default(object, \"_state\", nil) end" )
                     , ( "actor_at", NativeFunction actorAtNative )
                     , ( "set_costume", NativeFunction setCostumeNative )
                     , ( "face", NativeFunction faceNative )

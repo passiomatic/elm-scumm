@@ -7,13 +7,14 @@ import Engine.Actor as Actor
 import Engine.Animation exposing (Animation, Layer)
 import Engine.Direction exposing (Direction(..))
 import Engine.Natives as Natives
+import Engine.Scene as Scene
 import Expect
 import Set
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Time
 import Zak.Interpreter as I exposing (Error(..))
-import Zak.Runtime as Runtime exposing (RuntimeError(..), State, Value(..))
+import Zak.Runtime as Runtime exposing (NativeValue, RuntimeError(..), State, Value(..))
 
 
 {-| A minimal `Layer` for `visibleLayers` tests -- only `name` varies per
@@ -37,10 +38,23 @@ hand-synced mirror (`elm-test` can't fetch the real file the way
 `say_line`/`walk_to`.
 -}
 runWithState : String -> Result Error ( Value, State )
-runWithState source =
+runWithState =
+    runWithNatives (Dict.union Natives.natives Actor.natives)
+
+
+{-| `runWithState` plus the `Scene.*` natives, for the door tests
+(`exit_room_from_door` calls `Scene.enter_from`).
+-}
+runWithScene : String -> Result Error ( Value, State )
+runWithScene =
+    runWithNatives (Dict.union Natives.natives (Dict.union Actor.natives Scene.natives))
+
+
+runWithNatives : Dict.Dict String NativeValue -> String -> Result Error ( Value, State )
+runWithNatives natives source =
     let
         ( env, state0 ) =
-            I.initialWorld (Dict.union Natives.natives Actor.natives)
+            I.initialWorld natives
 
         state1 =
             case
@@ -270,6 +284,105 @@ suite =
                     runWithState "return Actor.state({ _state = \"open\" })"
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (VString "open"))
+            ]
+        , describe "Doors: define_object with is_door = true (Game/SystemHelpers.zak's _base_door, ported from _initObject's door_verbs and exitRoomFromDoor)" <|
+            let
+                -- Two paired doors and a selected actor. `street`'s
+                -- `_state` is set by hand where a test needs it, the way
+                -- the engine stamps it (`Engine.Actor.stampActor`).
+                setup =
+                    """
+                    let delores = define_actor("Delores", {})
+                    Actor.select(delores)
+                    let doors = {}
+                    doors.street = define_object("street_door", { name = "door", is_door = true, verb_use_desc = "Leave the Diner", to_door = function(): return doors.diner end })
+                    doors.diner = define_object("diner_door", { name = "door", is_door = true, to_door = function(): return doors.street end })
+                    """
+
+                run body =
+                    runWithScene (setup ++ body)
+
+                doorEffects state =
+                    List.filter (\e -> List.member e.name [ "set_state", "enter_scene", "walk_forward" ]) state.pendingEffects
+
+                returns body =
+                    run body |> Result.map Tuple.first
+            in
+            [ test "a door starts closed, opened by default, and closes behind itself" <|
+                \_ ->
+                    returns "return String.format(\"%s %s %s\", [doors.street.initial_state, doors.street.default_verb, String.from(doors.street.autoclose)])"
+                        |> Expect.equal (Ok (VString "closed verb_open true"))
+            , test "what a door sets itself wins over the base, verbs included" <|
+                \_ ->
+                    runWithScene "let d = define_object(\"d\", { is_door = true, autoclose = false, verb_open = function(self, noun2 = nil): return \"mine\" end })\nreturn String.format(\"%s %s\", [String.from(d.autoclose), d.verb_open(d)])"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (VString "false mine"))
+            , test "an object that isn't a door is left as it was" <|
+                \_ ->
+                    runWithScene "let o = define_object(\"o\", { name = \"menu\" })\nreturn Table.contains(o, \"verb_open\")"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (VBool False))
+            , test "opening a closed door opens its pair too, and both default to use" <|
+                \_ ->
+                    case run "doors.street.verb_open(doors.street)\nreturn String.format(\"%s %s\", [doors.street.default_verb, doors.diner.default_verb])" of
+                        Ok ( value, state ) ->
+                            ( value, doorEffects state )
+                                |> Expect.equal
+                                    ( VString "verb_use verb_use"
+                                    , [ { name = "set_state", args = [ VString "street_door", VString "open", VBool False ] }
+                                      , { name = "set_state", args = [ VString "diner_door", VString "open", VBool False ] }
+                                      ]
+                                    )
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "opening an already open door changes nothing" <|
+                \_ ->
+                    run "doors.street._state = \"open\"\ndoors.street.verb_open(doors.street)\nreturn nil"
+                        |> Result.map (Tuple.second >> doorEffects)
+                        |> Expect.equal (Ok [])
+            , test "closing an open door closes its pair too, and both default to open" <|
+                \_ ->
+                    case run "doors.street._state = \"open\"\ndoors.street.verb_close(doors.street)\nreturn String.format(\"%s %s\", [doors.street.default_verb, doors.diner.default_verb])" of
+                        Ok ( value, state ) ->
+                            ( value, doorEffects state )
+                                |> Expect.equal
+                                    ( VString "verb_open verb_open"
+                                    , [ { name = "set_state", args = [ VString "street_door", VString "closed", VBool False ] }
+                                      , { name = "set_state", args = [ VString "diner_door", VString "closed", VBool False ] }
+                                      ]
+                                    )
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "the verb_ok checks follow the door's state" <|
+                \_ ->
+                    returns "let d = doors.street\nlet closed = String.format(\"%s %s %s\", [String.from(d.verb_ok_open(d)), String.from(d.verb_ok_close(d)), String.from(d.verb_ok_use(d))])\nd._state = \"open\"\nreturn String.format(\"%s / %s %s %s\", [closed, String.from(d.verb_ok_open(d)), String.from(d.verb_ok_close(d)), String.from(d.verb_ok_use(d))])"
+                        |> Expect.equal (Ok (VString "true false false / false true true"))
+            , test "using a closed door does nothing" <|
+                \_ ->
+                    run "doors.street.verb_use(doors.street)\nreturn nil"
+                        |> Result.map (Tuple.second >> doorEffects)
+                        |> Expect.equal (Ok [])
+            , test "using an open door arrives through its pair, already open, one step into the room, and the pair defaults to open again" <|
+                \_ ->
+                    case run "doors.street._state = \"open\"\ndoors.street.verb_use(doors.street)\nreturn doors.diner.default_verb" of
+                        Ok ( value, state ) ->
+                            ( value, doorEffects state )
+                                |> Expect.equal
+                                    ( VString "verb_open"
+                                    , [ { name = "set_state", args = [ VString "diner_door", VString "open", VBool True ] }
+                                      , { name = "enter_scene", args = [ VString "Delores", VString "diner_door" ] }
+                                      , { name = "walk_forward", args = [ VString "Delores", VNumber 4 ] }
+                                      ]
+                                    )
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "hover: a closed door offers to open it, an open one says where it leads" <|
+                \_ ->
+                    returns "let closed = _create_hover_name(doors.street)\ndoors.street.default_verb = \"verb_use\"\ndoors.street._state = \"open\"\nreturn String.format(\"%s / %s\", [closed, _create_hover_name(doors.street)])"
+                        |> Expect.equal (Ok (VString "Open door / Leave the Diner"))
             ]
         , describe "Actor.set_costume(actor, costume)" <|
             [ test "queues a set_costume effect naming the actor's id and the new costume name" <|

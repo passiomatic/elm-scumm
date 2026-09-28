@@ -336,8 +336,10 @@ suite =
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             , test "a non-table second argument is a NotATable, same as define_actor/define_scene -- nothing bespoke" <|
                 \_ ->
+                    -- The first field define_object reads is `is_door` (doors
+                    -- start from `_base_door`), before it stamps `_id`.
                     run "return define_object(\"hotDog1\", 1)"
-                        |> Expect.equal (Err (RuntimeError (NotATable (VNumber 1) "_id")))
+                        |> Expect.equal (Err (RuntimeError (NotATable (VNumber 1) "is_door")))
             , test "define_object is not part of the language's own stdlib either" <|
                 \_ ->
                     I.run Dict.empty "return define_object(\"hotDog1\", { name = \"hot dog\" })"

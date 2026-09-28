@@ -142,8 +142,84 @@ systemHelpersSource =
     end
 
     let define_object = function(name, table):
+        if Table.get_default(table, "is_door", false):
+            let door = Table.clone(_base_door)
+            Table.each(table, function(key, value):
+                Table.set(door, key, value)
+                return nil
+            end)
+            door._id = name
+            return door
+        end
         table._id = name
         return table
+    end
+
+    let _base_door = {
+        initial_state = "closed",
+        default_verb = "verb_open",
+        autoclose = true,
+        verb_open = function(self, noun2 = nil):
+            if Actor.state(self) != "open":
+                Actor.set_state(self, "open")
+                let to = _to_door(self)
+                if to != nil:
+                    Actor.set_state(to, "open")
+                    to.default_verb = "verb_use"
+                end
+            end
+            self.default_verb = "verb_use"
+            return nil
+        end,
+        verb_close = function(self, noun2 = nil):
+            if Actor.state(self) != "closed":
+                Actor.set_state(self, "closed")
+                let to = _to_door(self)
+                if to != nil:
+                    Actor.set_state(to, "closed")
+                    to.default_verb = "verb_open"
+                end
+            end
+            self.default_verb = "verb_open"
+            return nil
+        end,
+        verb_use = function(self, noun2 = nil):
+            let to = _to_door(self)
+            if Actor.state(self) == "open" and to != nil:
+                exit_room_from_door(self, to)
+            end
+            return nil
+        end,
+        verb_ok_open = function(self, noun2 = nil): return Actor.state(self) != "open" end,
+        verb_ok_close = function(self, noun2 = nil): return Actor.state(self) == "open" end,
+        verb_ok_use = function(self, noun2 = nil): return Actor.state(self) == "open" end
+    }
+
+    let _to_door = function(door):
+        let to = Table.get_default(door, "to_door", nil)
+        if is_function(to):
+            return to()
+        end
+        return to
+    end
+
+    let exit_room_from_door = function(from, to):
+        Actor.set_state(to, "open", true)
+        Scene.enter_from(to)
+        let entered = Table.get_default(to, "entered_using", nil)
+        if entered != nil:
+            entered(to)
+        else:
+            Actor.walk_forward(Actor.current(), Table.get_default(to, "walk_forward", 4))
+        end
+        if Table.get_default(to, "autoclose", false):
+            to.default_verb = "verb_open"
+            Thread.start(function():
+                Thread.wait_for(0.1)
+                to.verb_close(to)
+            end)
+        end
+        return nil
     end
 
     Thread.wait_while_walking = function(actor):
@@ -347,7 +423,8 @@ systemHelpersSource =
         end
         return nil
     end
-    """
+    
+"""
 
 
 inventoryHelpersSource : String

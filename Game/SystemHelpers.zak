@@ -70,8 +70,114 @@ let define_scene = function(name, table):
 end
 
 let define_object = function(name, table):
+    if Table.get_default(table, "is_door", false):
+        let door = Table.clone(_base_door)
+        Table.each(table, function(key, value):
+            Table.set(door, key, value)
+            return nil
+        end)
+        door._id = name
+        return door
+    end
     table._id = name
     return table
+end
+
+# ----------------------------------------------------------------------------
+#
+#  Doors. Real `DEFINE_OBJECT({ door_verbs = YES, to_door = @Room.door })`
+#  (`_initObject`, `SystemHelpers.dinky:132-221`); here `is_door = true`,
+#  since the flag gives a door far more than its verbs. A door starts from
+#  `_base_door` -- the way `define_actor` starts from `_base_actor` -- so
+#  whatever the definition sets itself wins, like the real `!in object`
+#  checks.
+#
+#  `to_door` is the door on the other side, as a zero-argument function
+#  (`function(): return MainStreet.dinerDoor end`): the other room isn't
+#  defined yet when this one is, the reason the real one is a lazy `@`.
+#
+#  Opening or closing a door does the same to its `to_door`, and each one
+#  switches its own `default_verb` between open and use. That's what the
+#  real `stateChange` hook does too; it isn't ported as a hook.
+#
+#  Not ported: sounds (`door_sound`, `doorOpen`), `no_animation` doorways,
+#  `door_trigger` sliding doors, `reach`. The real close falls back to the
+#  *open* sound (`SystemHelpers.dinky:200`), a bug not carried over.
+#
+# ----------------------------------------------------------------------------
+
+let _base_door = {
+    initial_state = "closed",
+    default_verb = "verb_open",
+    autoclose = true,
+    verb_open = function(self, noun2 = nil):
+        if Actor.state(self) != "open":
+            Actor.set_state(self, "open")
+            let to = _to_door(self)
+            if to != nil:
+                Actor.set_state(to, "open")
+                to.default_verb = "verb_use"
+            end
+        end
+        self.default_verb = "verb_use"
+        return nil
+    end,
+    verb_close = function(self, noun2 = nil):
+        if Actor.state(self) != "closed":
+            Actor.set_state(self, "closed")
+            let to = _to_door(self)
+            if to != nil:
+                Actor.set_state(to, "closed")
+                to.default_verb = "verb_open"
+            end
+        end
+        self.default_verb = "verb_open"
+        return nil
+    end,
+    verb_use = function(self, noun2 = nil):
+        let to = _to_door(self)
+        if Actor.state(self) == "open" and to != nil:
+            exit_room_from_door(self, to)
+        end
+        return nil
+    end,
+    verb_ok_open = function(self, noun2 = nil): return Actor.state(self) != "open" end,
+    verb_ok_close = function(self, noun2 = nil): return Actor.state(self) == "open" end,
+    verb_ok_use = function(self, noun2 = nil): return Actor.state(self) == "open" end
+}
+
+# Called with no arguments, like the real `to_door()` thunk -- unlike
+# `get_value`, which hands a computed field its owner.
+let _to_door = function(door):
+    let to = Table.get_default(door, "to_door", nil)
+    if is_function(to):
+        return to()
+    end
+    return to
+end
+
+# Real `exitRoomFromDoor` (`SystemHelpers.dinky:1143-1171`): arrive through
+# `to` already open, stepping into the room, and let it close behind. An
+# instant cut, no transition, as in the real game. `Scene.enter_from` is
+# the real `enterRoom` + `actorAt(to)` + `DIR_FLIP` + `cameraFollow`.
+let exit_room_from_door = function(from, to):
+    Actor.set_state(to, "open", true)
+    Scene.enter_from(to)
+    let entered = Table.get_default(to, "entered_using", nil)
+    if entered != nil:
+        entered(to)
+    else:
+        Actor.walk_forward(Actor.current(), Table.get_default(to, "walk_forward", 4))
+    end
+    if Table.get_default(to, "autoclose", false):
+        to.default_verb = "verb_open"
+        # A verb body can't suspend, so the wait runs in its own thread.
+        Thread.start(function():
+            Thread.wait_for(0.1)
+            to.verb_close(to)
+        end)
+    end
+    return nil
 end
 
 # ----------------------------------------------------------------------------

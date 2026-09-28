@@ -57,11 +57,9 @@
 #
 #  Wired into the live game via Engine.Boot -- this file is fetched for
 #  real (Engine.Assets.fetchText, per Engine.Boot.sourceUrls), not a
-#  compiled-in copy. Still not yet true: any actual doors (real,
-#  clickable in-game traversal between MainStreet <-> Diner and
-#  MainStreet <-> AStreet, via the promoted door object-actors both
-#  scenes' own JSON geometry already provides) -- separate, subsequent
-#  wiring work. `SpriteSheets/MainStreet.png`/`.json` do exist though (real
+#  compiled-in copy. MainStreet <-> Diner is wired (`dinerDoor`,
+#  `is_door`); MainStreet <-> AStreet (`AStreetDoor`, a street exit) isn't
+#  yet. `SpriteSheets/MainStreet.png`/`.json` do exist though (real
 #  TexturePacker output, same shape as Diner's and AStreet's own), so once
 #  wired, MainStreet is renderable via `Engine.Scene.entitiesWithZOrder`
 #  the same way Diner already is -- no separate art pipeline gap here.
@@ -84,44 +82,17 @@ let defineMainStreet = function():
         end,
 
         # --------------------------------------------------------------
-        # Objects -- `dinerDoor` now has real traversal wiring.
-        # `Scene.enter_from(door)` takes the *destination* door (the one
-        # in the room being arrived at -- `ChangeRoom`'s handler reads
-        # `door.roomId`/`door.usePosition` off it to place the arriving
-        # actor there), not the door actually clicked -- confirmed live:
-        # calling this with `self` here sent Delores right back into
-        # MainStreet, since `self` (`dinerDoor`) is physically *in*
-        # MainStreet. `Diner.MainStreetDoor` is the real counterpart --
-        # matches real DeloresDev's own `to_door` field convention
-        # (`exitRoomFromDoor(from_door, to_door)`, `SystemHelpers.dinky`)
-        # exactly, just as a direct, hand-wired call instead of a generic
-        # `door_verbs`/`to_door`-driven dispatcher (doesn't exist here
-        # yet). Real DeloresDev's own `dinerDoor` DEFINE_OBJECT
-        # (Rooms/MainStreet.dinky) carries `door_verbs = YES`/`to_door =
-        # @Diner.MainStreetDoor` -- the same declarative pair, consumed
-        # by shared engine code there, not a per-object verb function.
-
-        # Wrapped in `Scene.transition(FX_BLINDS_DOWN/FX_BLINDS_UP, ...)` +
-        # `Thread.wait_for(...)` -- room entry is never silent/automatic
-        # in either reference engine (real DeloresDev's own
-        # `overlayColorTo(...)`/`breaktime(...)`, real `engines/twp`'s
-        # own `roomFade(...)`/`breaktime(...)`), so this engine no longer
-        # fires a transition for you either (`Engine.SceneFx`'s own doc).
-        # `Thread.start(...)` is required, not optional -- a verb body
-        # runs the same non-suspending way `main()` does
-        # (`Engine.Actor.callVerb`'s own doc), so `Thread.wait_for`
-        # can't be called directly here.
+        # Objects. Real `door_verbs = YES`/`to_door = @Diner.MainStreetDoor`
+        # (MainStreet.dinky:244-255): open, close and use come from
+        # `is_door` (Game/SystemHelpers.zak's `_base_door`). The real
+        # look-at's second, `ONCE` line isn't ported.
         dinerDoor = define_object("dinerDoor", {
             name = "door",
-            default_verb = "verb_use",
+            is_door = true,
             verb_use_desc = "Enter Diner",
-            verb_use = function(self):
-                Thread.start(function():
-                    Scene.transition(FX_BLINDS_DOWN, 0.4)
-                    Thread.wait_for(0.4)
-                    Scene.enter_from(Diner.MainStreetDoor)
-                    Scene.transition(FX_BLINDS_UP, 0.4)
-                end)
+            to_door = function(): return Diner.MainStreetDoor end,
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "The Diner is open for business.")
                 return nil
             end
         })

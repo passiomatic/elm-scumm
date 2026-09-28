@@ -27,7 +27,7 @@ How DeloresDev's verb system works, where this engine's own verb pipeline stands
   - No `preverb`.
   - No reach animation.
   - No per-actor `min_use_dist`/`min_talk_dist`, and no `cantReach` hook; the string "I can't reach that." is hard-coded.
-  - No `door_verbs`: doors are wired by hand with `verb_use` in `Diner.zak`/`MainStreet.zak`.
+  - Doors are ported as `is_door = true` (DeloresDev's `door_verbs`), see `design/Doors.md`. Street exits (`verb_walk_to`) aren't yet.
   - The hover text isn't cleared on a room change: the last sentence stays until the mouse moves again (DeloresDev clears it through `_cancleAllHovers`).
   - Verb bodies must wrap themselves in `Thread.start(...)` to wait, because a verb body can't suspend (`SuspendedNotAllowed`).
 - **Hit-testing:** `Actor.findAt` picks by id order, not by actor priority or z-order, and it **returns the selected actor too**. Hover now shows nothing for Delores (she has no default verb), but she still hides the door behind her.
@@ -126,7 +126,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 | **`verb_ok_*` checks** in `_call_verb` and on left-click; a `preverb` equivalent | SH:769-824, SH:997 | `verb_ok_<base>` is already the decided name; `preverb` still needs a name |
 | **`verb_no_walkto`** (turn toward the object and act without walking) | SH:680-712 | Turning toward an object is simple maths plus `Actor.face` |
 | **Per-actor `min_use_dist`/`min_talk_dist`** and a **`cantReach()` hook** | `ActorHelpers.dinky:57-63`, SH:648-653 | Replaces the hard-coded string |
-| **`door_verbs` + `to_door` + `exit_room_from_door`**, including `autoclose`, `walk_forward` and `entered_using` | SH:132-223, SH:1143-1171 | Removes the hand-wired door `verb_use`. Needs an `object_state(obj, state)` helper (state field + `play_animation` + `state_change`). Skip the sounds |
+| ~~**`door_verbs` + `to_door` + `exit_room_from_door`**, including `autoclose`, `walk_forward` and `entered_using`~~ | SH:132-223, SH:1143-1171 | **Done** as `is_door` / `_base_door` on top of the engine's `Actor.set_state` (`design/Doors.md`). Sounds skipped |
 | **`on_off_verbs`, `open_close_verbs`, `drawer_verbs`** | SH:225-335 | Same pattern |
 | ~~**`master_verb_names`**, `verb_X_desc`, a `get_value(name)` helper~~ | VH:73-134, SH:43-49 | **Done in phase 1.** `verb_X_text` (the pop-up label) waits for the pop-up |
 
@@ -165,7 +165,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 
 1. ~~**Hover text from Zak**~~ **Done:** `Actor.queryGlobal` + `_create_hover_name`, `master_verb_names`, `get_value`, `verb_X_desc`. "Look at MainStreetDoor" became "Leave the Diner".
 2. **`registerVerbs` + `verb_ok_*`:** hover text and left-click only offer valid verbs, and Elm's `Actor.defaultVerb` fallback logic goes away.
-3. **`door_verbs`/`to_door`/`exit_room_from_door`**, together with `Thread.stop` and "every verb runs in its own thread".
+3. ~~**`door_verbs`/`to_door`/`exit_room_from_door`**~~ **Done** (`is_door`, `design/Doors.md`). Still open from this step: `Thread.stop` and "every verb runs in its own thread".
 4. The rest of §1 (`verb_no_walkto`, per-actor distances, `cantReach`, reach animation), then the `findAt` fix.
 
 ## Stale notes elsewhere

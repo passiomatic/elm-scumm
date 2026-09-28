@@ -35,12 +35,10 @@
 #
 #  What's deliberately NOT ported, and why (all pre-existing engine gaps,
 #  not new ones this creates):
-#    - MainStreetDoor's real `to_door`/`door_verbs`/room-switch -- no
-#      cross-room navigation exists yet (AStreet.zak/MainStreet.zak
-#      already document this same gap for their own doors). Its one line
-#      below is flavor text repurposed from the real `photo_name`, not a
-#      verbatim port -- the real object has no `verb_look_at` of its own at
-#      all, only the unportable door fields.
+#    - MainStreetDoor's `photo_name`/`verb_use_text` (no photos, no verb
+#      menu yet). Its door itself is ported (`is_door`/`to_door`); its
+#      look-at line is flavor text repurposed from the real `photo_name`,
+#      the real object has no `verb_look_at` of its own.
 #    - radio's real VERB(empty) (needs Inventory.glass/.screwdriver -- no
 #      inventory-item system) -- neither VERB_OK(empty) nor VERB(empty) are
 #      ported, unlike dance below, since there's no Inventory.glass to
@@ -140,48 +138,16 @@ let Diner = define_scene("Diner", {
         end
     }),
 
+    # Real `door_verbs = YES`/`to_door = @MainStreet.dinerDoor`
+    # (Diner.dinky:217-225): open, close and use come from `is_door`
+    # (Game/SystemHelpers.zak's `_base_door`).
     MainStreetDoor = define_object("MainStreetDoor", {
         name = "door",
-        default_verb = "verb_use",
+        is_door = true,
         verb_use_desc = "Leave the Diner",
+        to_door = function(): return MainStreet.dinerDoor end,
         verb_look_at = function(self):
             Actor.say_line(Delores, "It's the door to Main Street.")
-            return nil
-        end,
-
-        # Real door traversal -- `Scene.enter_from(door)` takes the
-        # *destination* door (the one in the room being arrived at,
-        # `ChangeRoom`'s handler reads `door.roomId`/`door.usePosition`
-        # to place the arriving actor there), not the door actually
-        # clicked -- confirmed live: calling this with `self` here sent
-        # Delores right back into Diner, since `self` (`MainStreetDoor`)
-        # is physically *in* Diner. `MainStreet.dinerDoor` is the real
-        # counterpart -- matches real DeloresDev's own `to_door` field
-        # convention (`exitRoomFromDoor(from_door, to_door)`,
-        # `SystemHelpers.dinky`) exactly, just as a direct, hand-wired
-        # call instead of a generic `door_verbs`/`to_door`-driven
-        # dispatcher (doesn't exist here yet, see this file's own
-        # header/`MainStreet.zak`'s own comment on `dinerDoor`), same
-        # "prove the mechanism minimally" precedent this file's other
-        # content already follows.
-        #
-        # Wrapped in `Scene.transition(FX_BLINDS_DOWN/FX_BLINDS_UP, ...)` +
-        # `Thread.wait_for(...)` -- room entry is never silent/automatic
-        # in either reference engine (real DeloresDev's own
-        # `overlayColorTo(...)`/`breaktime(...)`, real `engines/twp`'s
-        # own `roomFade(...)`/`breaktime(...)`), so this engine no longer
-        # fires a transition for you either (`Engine.SceneFx`'s own doc).
-        # `Thread.start(...)` is required, not optional -- a verb body
-        # runs the same non-suspending way `main()` does
-        # (`Engine.Actor.callVerb`'s own doc), so `Thread.wait_for`
-        # can't be called directly here.
-        verb_use = function(self):
-            Thread.start(function():
-                Scene.transition(FX_FADE_OUT, 0.6)
-                Thread.wait_for(0.4)
-                Scene.enter_from(MainStreet.dinerDoor)
-                Scene.transition(FX_FADE_IN, 0.6)
-            end)
             return nil
         end
     }),

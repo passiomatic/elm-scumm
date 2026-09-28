@@ -7,6 +7,7 @@ module Engine.Actor exposing
     , callGlobal
     , costumeName
     , findAt
+    , frameNameAt
     , get
     , getSafe
     , getWalking
@@ -24,6 +25,7 @@ module Engine.Actor exposing
     , refreshLiveState
     , renderBalloon
     , resolveAnimationName
+    , restingAnimation
     , stampCurrentScene
     , setBalloon
     , setDirection
@@ -32,9 +34,10 @@ module Engine.Actor exposing
     , setLayerVisible
     , setIgnoresWalkboxes
     , setCostume
-    , setPlayingAnimation
+    , setAnimation
     , setPosition
     , setRoom
+    , setState
     , setUseDirection
     , setUsePosition
     , setZakBehavior
@@ -68,7 +71,7 @@ import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, Motor(..), SceneId, VerbId, WorldChange(..))
+import Engine exposing (Actor, ActorId, CurrentAnimation, Motor(..), Playback(..), SceneId, VerbId, WorldChange(..))
 import Engine.Animation exposing (Animation, Layer)
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Load as Load
@@ -160,17 +163,62 @@ setZakBehavior value actor =
     { actor | zakBehavior = Just value }
 
 
-{-| Starts (or replaces) a `play_animation` override (`loop` chosen by its
-own third argument) -- `startTime` is stamped from the current frame's
-own clock by the caller
-(`Main.elm`'s `applyChangesHelp`, the only real call site), so
-`layerFrame`'s own elapsed-time-since-start math lines up with when this
-specific playback actually began, not some arbitrary point in an eternal
-wall-clock cycle the way idle/walk animations use.
+{-| Replaces what the actor shows. An actor with no render data
+(`animation = Nothing`: a trigger, a spot, a hotspot-only object) has
+nothing to play it on, so it stays as it is.
 -}
-setPlayingAnimation : String -> Bool -> Posix -> Actor -> Actor
-setPlayingAnimation name loop startTime actor =
-    { actor | playingAnimation = Just { name = name, loop = loop, startTime = startTime } }
+setAnimation : String -> Playback -> Actor -> Actor
+setAnimation name playback actor =
+    { actor | animation = Maybe.map (\_ -> { name = name, playback = playback }) actor.animation }
+
+
+{-| DeloresDev's `objectState`: records `state` and shows the animation
+of the same name (`setAnimation`, so an actor with no render data only
+gets the label). `Settled` for its `INSTANT` form.
+-}
+setState : String -> Playback -> Actor -> Actor
+setState state playback actor =
+    { actor | state = Just state } |> setAnimation state playback
+
+
+{-| A looping animation on the shared wall clock (the epoch), the way
+idle and walk cycles have always run: every actor's cycle stays in step
+with the frame time alone, whenever it started.
+-}
+looping : Playback
+looping =
+    Playing { startTime = Time.millisToPosix 0, loop = True }
+
+
+{-| What an object shows before anything plays on it: DeloresDev's
+"`default` animation, else the first one", held `Settled` (its resting
+frame, the last one, as `objectState(obj, state, INSTANT)` does on room
+entry), or `looping` when the animation is authored to loop (hot dogs,
+fireballs). `Nothing` for an object with no animations at all.
+-}
+restingAnimation : List Animation -> Maybe CurrentAnimation
+restingAnimation animations =
+    let
+        resting =
+            case List.filter (\animation -> animation.name == "default") animations of
+                animation :: _ ->
+                    Just animation
+
+                [] ->
+                    List.head animations
+    in
+    resting
+        |> Maybe.map
+            (\animation ->
+                { name = animation.name
+                , playback =
+                    if animation.loop then
+                        looping
+
+                    else
+                        Settled
+                }
+            )
 
 
 textSpeed =
@@ -218,6 +266,15 @@ instead. Backs `Actor.stop_walking(actor)`.
 -}
 stopWalking : Actor -> Actor
 stopWalking actor =
+    if isWalking actor then
+        removeWalking actor |> setAnimation "stand" looping
+
+    else
+        actor
+
+
+removeWalking : Actor -> Actor
+removeWalking actor =
     { actor
         | motors =
             List.filter
@@ -385,6 +442,7 @@ objectActor roomId object =
         |> setUsePosition (Maybe.withDefault Vector2.zero object.usePosition)
         |> setUseDirection (Maybe.withDefault Right object.useDirection)
         |> setZOrder (Maybe.withDefault (objectZOrder 0) (Maybe.map objectZOrder object.zOrder))
+        |> (\actor -> { actor | animation = restingAnimation object.animations })
 
 
 absHotspot : Actor -> Rect
@@ -444,7 +502,8 @@ make id name =
     , roomId = Nothing
     , motors = []
     , zakBehavior = Nothing
-    , playingAnimation = Nothing
+    , animation = Just { name = "stand", playback = looping }
+    , state = Nothing
     , currentCostume = Nothing
     , costumeSize = Nothing
     , zOrder = objectZOrder 0
@@ -655,6 +714,7 @@ stampActor actor state =
                         |> Dict.insert "_use_position" useValue
                         |> Dict.insert "_use_direction" (VString (Direction.name actor.useDirection))
                         |> Dict.insert "_interactive?" (VBool actor.interactive)
+                        |> Dict.insert "_state" (actor.state |> Maybe.map VString |> Maybe.withDefault VNil)
             in
             { state2 | heap = Dict.insert id stamped state2.heap }
 
@@ -830,8 +890,7 @@ renderBalloon sceneScaling selectedActorId actor translation =
 
 
 {-| An actor's own costume name -- `actor.currentCostume` (an explicit
-runtime override, set by `Actor.set_costume`/`setCostume`, the exact same
-override-shape `playingAnimation` already is for animation names) if one
+runtime override, set by `Actor.set_costume`/`setCostume`) if one
 is set, else `defaultCostumeName`'s own static, Zak-identity-derived
 read. A second actor needing a costume needs no new Elm code at all, just
 its own real `default_costume` field plus a real costume JSON asset --
@@ -872,8 +931,7 @@ defaultCostumeName zakState actor =
 
 
 {-| Sets `actor.currentCostume` -- `Actor.set_costume`'s own effect
-application (`Main.elm`'s `applyChangesHelp`, `ActorSetCostume`), mirrors
-`setPlayingAnimation`'s shape.
+application (`Main.elm`'s `applyChangesHelp`, `ActorSetCostume`).
 -}
 setCostume : String -> Actor -> Actor
 setCostume name actor =
@@ -919,29 +977,6 @@ poseSuffix direction =
 
         Left ->
             ( "right", True )
-
-
-{-| Any costumed actor's *default* animation name -- a real function of
-its own live `Actor` state (`.direction`/`isWalking`), not a hardcoded
-constant, and not specific to any one actor. Only the default: an actor
-with a `playingAnimation` override active (`Actor.play_animation`) should
-resolve through `resolveAnimationName` instead, using this only as what a
-real walk (`walkTo`, which clears any override) falls back to.
--}
-animationName : Actor -> String
-animationName actor =
-    let
-        ( suffix, _ ) =
-            poseSuffix actor.direction
-
-        prefix =
-            if isWalking actor then
-                "walk"
-
-            else
-                "stand"
-    in
-    prefix ++ "_" ++ suffix
 
 
 {-| Resolves a `play_animation`-requested name against a
@@ -1020,37 +1055,20 @@ defaultAnimationFps =
     8
 
 
-{-| The shared "given a plain frame-name list, an fps, the wall clock, an
-optional start time, and an already-resolved loop decision, which frame
-name is current" arithmetic -- shared by `rigEntities` (a costumed
-actor's own resolved-layer frames) and `flatAnimationFrame` (an object's
-own flat animation, no named-layer nesting) so both reuse the exact same
-timing/looping rules instead of two separate copies of them.
+{-| Which frame of `frames` is current: the arithmetic shared by
+`rigEntities` (a costumed actor's rig layers) and `flatAnimationFrame` (an
+object's flat animation).
 
-`maybeStartTime`/`loop` are deliberately independent, not one bundled
-override -- conflating "no live `play_animation` override is active"
-with "so it must loop" was wrong for flat/object animations once their
-own authored `Animation.loop` needed consulting (see `flatAnimationFrame`'s
-own doc): the caller now resolves the *effective* loop decision itself,
-from whichever source(s) apply, and this function just acts on it.
+  - `Settled` is the last frame (DeloresDev's `INSTANT`).
+  - `Playing` counts frames from `startTime`. Looping wraps (`modBy`),
+    otherwise it holds the last frame once played through. The effective
+    loop is `loop || authoredLoop`, the TWP rule (`engines/twp/
+    scenegraph.cpp:344`, `Anim::setAnim`: `_loop = loop || anim->loop;`):
+    a script can add a loop, never suppress an authored one.
 
-`Nothing, loop = True` (every idle/walk/blink call today, for a costumed
-actor's rig) keeps the original, eternally-looping-from-the-wall-clock
-behavior (a plain `Time.posixToMillis time // frameDuration` modulo) --
-correct for ambient animation that never "finishes." `Nothing, loop =
-False` (a flat/object animation, ambient, not authored to loop) shows
-its first frame statically -- there's no live playback to measure
-elapsed time against, and indexing a raw, ever-growing wall-clock offset
-into a short frame list would have `clamp` immediately bottom out on the
-*last* frame instead, not animate through it at all. `Just startTime`
-(a `play_animation` override, `PlayingAnimation`) measures elapsed time
-*since that specific playback started*, and only wraps back to frame 0
-(`modBy`) when `loop` -- otherwise it clamps to the last frame once
-played through once, i.e. freezes there, per this project's own "freeze
-on last frame, no auto-revert" decision.
 -}
-frameNameAt : Posix -> Maybe Posix -> Bool -> Maybe Int -> List String -> Maybe String
-frameNameAt time maybeStartTime loop fps frames =
+frameNameAt : Posix -> Playback -> Bool -> Maybe Int -> List String -> Maybe String
+frameNameAt time playback authoredLoop fps frames =
     case frames of
         [] ->
             Nothing
@@ -1069,20 +1087,16 @@ frameNameAt time maybeStartTime loop fps frames =
                     List.length frames
 
                 index =
-                    case maybeStartTime of
-                        Nothing ->
-                            if loop then
-                                modBy frameCount (Time.posixToMillis time // frameDuration)
+                    case playback of
+                        Settled ->
+                            frameCount - 1
 
-                            else
-                                0
-
-                        Just startTime ->
+                        Playing { startTime, loop } ->
                             let
                                 rawIndex =
                                     (Time.posixToMillis time - Time.posixToMillis startTime) // frameDuration
                             in
-                            if loop then
+                            if loop || authoredLoop then
                                 modBy frameCount rawIndex
 
                             else
@@ -1114,36 +1128,21 @@ visibleLayers time actor animation =
         |> List.filter
             (\( _, layer ) ->
                 not (Set.member layer.name actor.hiddenLayers)
-                    && (layer.name /= blinkLayerName || (isBlinking time && not (isWalking actor) && actor.playingAnimation == Nothing))
+                    && (layer.name /= blinkLayerName || (isBlinking time && Maybe.map .name actor.animation == Just "stand"))
             )
 
 
-{-| A named *flat* animation's current frame -- the object-sourced
-counterpart to a costumed actor's own rig frames (`rigEntities`), for a
-costume whose animations are flat
-(`frames` populated, `layers` empty, confirmed true of every real
-per-object entry checked -- see `Engine.Animation`'s own doc) rather than
-a rig. No named-layer lookup at all: the animation's own `frames` list
-*is* what gets cycled through, via the same `frameNameAt` arithmetic
-`layerFrame` uses.
-
-**The one place `Animation.loop` (the authored JSON flag, real evidence:
-11 real occurrences across `hotDog1`-`4`/`fireball`/`fireball1`-`6` in
-`Game/Diner.json`) actually gets consulted**: the effective loop
-decision is `requestedLoop || animation.loop` -- matching the real
-reference engine's own formula exactly (`engines/twp/scenegraph.cpp:344`,
-`Anim::setAnim`: `_loop = loop || anim->loop;`). An explicit
-`Actor.play_animation(actor, name, true)` always loops regardless of
-authored data; an explicit `..., false)` (or omitted, same default)
-still loops if the animation's own data says it should -- nothing here
-ever *suppresses* an authored loop, only ever adds to it.
+{-| A named *flat* animation's current frame: the object counterpart of a
+costumed actor's rig frames (`rigEntities`). The animation's own `frames`
+list is what gets cycled through (`frameNameAt`), and its authored `loop`
+flag (hot dogs, fireballs) is honoured on top of the playback's.
 -}
-flatAnimationFrame : Posix -> Maybe Posix -> Bool -> SpriteSheet -> String -> List Animation -> Maybe SpriteSheet.FrameGeometry
-flatAnimationFrame time maybeStartTime requestedLoop sheet animationName_ animations =
+flatAnimationFrame : Posix -> Playback -> SpriteSheet -> String -> List Animation -> Maybe SpriteSheet.FrameGeometry
+flatAnimationFrame time playback sheet animationName_ animations =
     animations
         |> List.filter (\animation -> animation.name == animationName_)
         |> List.head
-        |> Maybe.andThen (\animation -> frameNameAt time maybeStartTime (requestedLoop || animation.loop) animation.fps animation.frames)
+        |> Maybe.andThen (\animation -> frameNameAt time playback animation.loop animation.fps animation.frames)
         |> Maybe.andThen (\frameName -> SpriteSheet.frame frameName sheet)
 
 
@@ -1216,11 +1215,17 @@ scales.
 -}
 toEntity : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> Float -> Vec2 -> Actor -> List ( Int, Entity )
 toEntity projectionMatrix camera ambientColor time costumeAssets scale pivot actor =
-    if isRigCostume costumeAssets.animations then
-        rigEntities projectionMatrix camera ambientColor time costumeAssets scale pivot actor
+    case actor.animation of
+        Nothing ->
+            -- No render data (a trigger, a spot, a hotspot-only object).
+            []
 
-    else
-        flatEntity projectionMatrix camera ambientColor time costumeAssets actor
+        Just current ->
+            if isRigCostume costumeAssets.animations then
+                rigEntities projectionMatrix camera ambientColor time costumeAssets scale pivot current actor
+
+            else
+                flatEntity projectionMatrix camera ambientColor time costumeAssets current actor
 
 
 {-| The composited rig -- every layer the resolved animation defines,
@@ -1240,40 +1245,24 @@ and would otherwise all draw at once. Now also the one costume-rendering
 path that actually applies `scale` (`Engine.Sprite.toEntity`'s own
 parameter) -- see `toEntity`'s own doc for why.
 -}
-rigEntities : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> Float -> Vec2 -> Actor -> List ( Int, Entity )
-rigEntities projectionMatrix camera ambientColor time costumeAssets scale pivot actor =
+rigEntities : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> Float -> Vec2 -> CurrentAnimation -> Actor -> List ( Int, Entity )
+rigEntities projectionMatrix camera ambientColor time costumeAssets scale pivot current actor =
     let
         ( _, flip ) =
             poseSuffix actor.direction
 
-        -- A `play_animation` override takes priority over the
-        -- direction/`isWalking`-derived default, resolved against this
-        -- actor's own real costume data (exact name first, else
-        -- direction-suffixed -- `resolveAnimationName`).
+        -- Exact name first, else direction-suffixed, so a bare "stand"/
+        -- "walk" follows the actor's facing (`resolveAnimationName`).
         animationName_ =
-            case actor.playingAnimation of
-                Just playing ->
-                    resolveAnimationName costumeAssets.animations actor.direction playing.name
-
-                Nothing ->
-                    animationName actor
-
-        -- No live playback -> no start time to measure elapsed time
-        -- against (`frameNameAt`'s own doc). Loop: a costumed actor's rig
-        -- has no authored `loop` data of its own to consult (real rig
-        -- JSON never carries it), so idle/walk/blink always loop
-        -- (`True`) unless a live override says otherwise.
-        maybeStartTime =
-            actor.playingAnimation |> Maybe.map .startTime
-
-        loop =
-            actor.playingAnimation |> Maybe.map .loop |> Maybe.withDefault True
+            resolveAnimationName costumeAssets.animations actor.direction current.name
 
         buildEntity zOrder geometry =
             ( zOrder, Sprite.toEntity projectionMatrix camera ambientColor costumeAssets.texture actor.position pivot scale flip geometry )
 
+        -- Rig JSON never carries an authored `loop`, so only the
+        -- playback's own counts.
         layerEntity ( index, layer ) =
-            frameNameAt time maybeStartTime loop layer.fps layer.frames
+            frameNameAt time current.playback False layer.fps layer.frames
                 |> Maybe.andThen (\frameName -> SpriteSheet.frame frameName costumeAssets.spriteSheet)
                 |> Maybe.map (buildEntity (actor.zOrder + index))
     in
@@ -1284,55 +1273,15 @@ rigEntities projectionMatrix camera ambientColor time costumeAssets scale pivot 
         |> Maybe.withDefault []
 
 
-{-| A single flat frame -- an object's own animation, no rig layers, no
-direction/walking-derived default (a static object has neither): whatever
-`actor.playingAnimation` names (`Actor.play_animation`, already fully
-generic over any actor, object included), else `defaultFlatAnimationName`'s
-own fallback.
+{-| A single flat frame: an object's own animation, no rig layers and no
+facing suffix.
 -}
-flatEntity : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> Actor -> List ( Int, Entity )
-flatEntity projectionMatrix camera ambientColor time costumeAssets actor =
-    let
-        animationName_ =
-            case actor.playingAnimation of
-                Just playing ->
-                    playing.name
-
-                Nothing ->
-                    defaultFlatAnimationName costumeAssets.animations
-
-        maybeStartTime =
-            actor.playingAnimation |> Maybe.map .startTime
-
-        -- Unlike a rig's own idle default (always `True`), a flat/object
-        -- animation with no live override defaults to `False` here --
-        -- same default `Actor.play_animation` itself uses when its own
-        -- third argument is omitted -- and `flatAnimationFrame` ORs this
-        -- with the resolved animation's own authored `loop`, so an
-        -- object authored to loop still does, with no override active.
-        requestedLoop =
-            actor.playingAnimation |> Maybe.map .loop |> Maybe.withDefault False
-    in
-    flatAnimationFrame time maybeStartTime requestedLoop costumeAssets.spriteSheet animationName_ costumeAssets.animations
+flatEntity : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> CurrentAnimation -> Actor -> List ( Int, Entity )
+flatEntity projectionMatrix camera ambientColor time costumeAssets current actor =
+    flatAnimationFrame time current.playback costumeAssets.spriteSheet current.name costumeAssets.animations
         |> Maybe.map (\geometry -> ( actor.zOrder, Sprite.toEntity projectionMatrix camera ambientColor costumeAssets.texture actor.position actor.position 1.0 False geometry ))
         |> Maybe.map List.singleton
         |> Maybe.withDefault []
-
-
-{-| Which animation an object shows before anything ever plays one for it
--- real `objectState`'s own words: "If state is null, it plays the
-'default' animation." An animation literally named `"default"` if one
-exists, else the first one in the list -- preserves the exact fallback
-every object had before any of this existed (`Engine.Scene`'s old
-`renderableFrame` always took `List.head`).
--}
-defaultFlatAnimationName : List Animation -> String
-defaultFlatAnimationName animations =
-    if List.any (\animation -> animation.name == "default") animations then
-        "default"
-
-    else
-        animations |> List.head |> Maybe.map .name |> Maybe.withDefault ""
 
 
 
@@ -1397,10 +1346,9 @@ with none authored yet -- `Engine.Pathfinding.findPath`'s own "no
 data, no pathfinding" rule then degenerates to today's exact pre-
 pathfinding behaviour, a real regression risk this rule avoids.
 
-Clears any `playingAnimation` override once a real walk actually starts --
-a real walk always wins back over a played gesture, matching how "walk"
-already implicitly takes priority over "stand" (`animationName`'s own
-`isWalking` check). `sourceSize` is the actor's own rendered costume size
+Plays `"walk"` once a real walk starts, replacing whatever was shown (a
+real walk always wins over a played gesture); arriving plays `"stand"`
+again (`updateWalking`, `stopWalking`). `sourceSize` is the actor's own rendered costume size
 (pixels), see `anchorOffset`'s own doc -- needed both for the anchor point
 pathfinding itself is queried with, and to convert each returned anchor-
 space waypoint back into `actor.position`-space (what `WalkingData.target`/
@@ -1443,10 +1391,8 @@ walkTo sourceSize walkboxes target actor =
                     , remaining = remaining
                     }
             in
-            { actor
-                | direction = Vector2.toDirection d
-                , playingAnimation = Nothing
-            }
+            { actor | direction = Vector2.toDirection d }
+                |> setAnimation "walk" looping
                 |> replaceMotor (Walking data)
 
 
@@ -1506,7 +1452,7 @@ updateWalking dt actor =
 
                     [] ->
                         -- Arrived
-                        ( True, removeMotor (Walking data) actor )
+                        ( True, removeMotor (Walking data) actor |> setAnimation "stand" looping )
 
         Nothing ->
             ( False, actor )
@@ -1676,6 +1622,8 @@ natives =
                     , ( "shut_up", NativeFunction shutUp )
                     , ( "walk_to", NativeFunction walkToNative )
                     , ( "play_animation", NativeFunction playAnimation )
+                    , ( "set_state", NativeFunction setStateNative )
+                    , ( "state", NativeZakExpr "function(object): return object._state end" )
                     , ( "actor_at", NativeFunction actorAtNative )
                     , ( "set_costume", NativeFunction setCostumeNative )
                     , ( "face", NativeFunction faceNative )
@@ -1958,6 +1906,52 @@ setUsePositionNative state args =
 
         _ ->
             Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `Actor.set_state(object, state, instant=false)`, DeloresDev's
+`objectState(object, state[, INSTANT])`: queues a `"set_state"` effect.
+Once applied (`Main.elm`, `ActorSetState`) the object's state label is
+`state`, and it plays the animation of the same name, or, with `instant`,
+shows that animation's last frame right away. An object with no render
+data only gets the label.
+
+Like `play_animation`, the name isn't checked against the object's
+animations here: an unknown one draws nothing.
+
+Read back with `Actor.state(object)`, a stamped field like
+`Actor.position`: it reflects the set from the next engine call on, not
+later in the same one.
+-}
+setStateNative : State -> List Value -> Result RuntimeError ( Value, State )
+setStateNative state args =
+    case args of
+        [ objectValue, VString name ] ->
+            setStateEffect state objectValue name False
+
+        [ objectValue, VString name, VBool instant ] ->
+            setStateEffect state objectValue name instant
+
+        [ _, VString _, other ] ->
+            Err (TypeError { expected = "Bool", got = other })
+
+        [ _, other ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        [ _, other, _ ] ->
+            Err (TypeError { expected = "String", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+setStateEffect : State -> Value -> String -> Bool -> Result RuntimeError ( Value, State )
+setStateEffect state objectValue name instant =
+    case Load.actorId state objectValue of
+        Just actorId ->
+            Ok ( VNil, Load.pushEffect "set_state" [ VString actorId, VString name, VBool instant ] state )
+
+        Nothing ->
+            Err (TypeError { expected = "an actor table (with an id field)", got = objectValue })
 
 
 {-| `Actor.stop_walking(actor)` — queues a `"stop_walking"` effect naming

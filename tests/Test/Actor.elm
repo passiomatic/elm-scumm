@@ -822,6 +822,21 @@ queryStateSuite =
                             |> Expect.equal (Just (VNumber 70))
                     ]
                     ()
+        , test "stamps _state from the object's state label, nil when it has none" <|
+            \_ ->
+                let
+                    ( value, state ) =
+                        runWithState "return define_object(\"door\", {})"
+
+                    door =
+                        Actor.make "door" "door" |> Actor.setZakBehavior value
+
+                    stateField actor =
+                        Actor.refreshLiveState (Dict.singleton "door" actor) state
+                            |> (\newState -> Load.readField newState value "_state")
+                in
+                ( stateField door, stateField (Actor.setState "open" Engine.Settled door) )
+                    |> Expect.equal ( Just VNil, Just (VString "open") )
         , test "an actor with no zakBehavior at all is skipped -- no crash, state genuinely unchanged" <|
             \_ ->
                 let

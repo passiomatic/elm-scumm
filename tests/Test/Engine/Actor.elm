@@ -2,6 +2,7 @@ module Test.Engine.Actor exposing (suite)
 
 import AltMath.Vector2 exposing (vec2)
 import Dict
+import Engine exposing (Playback(..))
 import Engine.Actor as Actor
 import Engine.Animation exposing (Animation, Layer)
 import Engine.Direction exposing (Direction(..))
@@ -218,6 +219,57 @@ suite =
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.play_animation(taylor, \"kick_back\", true, 1)"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 4 })))
+            ]
+        , describe "Actor.set_state(object, state, instant=false) / Actor.state(object) -- DeloresDev's objectState" <|
+            [ test "queues a set_state effect naming the object's id and the state, instant defaulting to false" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let door = define_object("door", {})
+                            Actor.set_state(door, "open")
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            state.pendingEffects
+                                |> Expect.equal [ { name = "set_state", args = [ VString "door", VString "open", VBool False ] } ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "an explicit third argument sets instant = true" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let door = define_object("door", {})
+                            Actor.set_state(door, "open", true)
+                            return nil
+                            """
+                    of
+                        Ok ( _, state ) ->
+                            state.pendingEffects
+                                |> Expect.equal [ { name = "set_state", args = [ VString "door", VString "open", VBool True ] } ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "wrong third argument type" <|
+                \_ ->
+                    runWithState "let door = define_object(\"door\", {})\nreturn Actor.set_state(door, \"open\", 1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Bool", got = VNumber 1 })))
+            , test "an object argument with no id field is a TypeError, not a crash" <|
+                \_ ->
+                    case runWithState "return Actor.set_state({ name = \"door\" }, \"open\")" of
+                        Err (RuntimeError (TypeError { expected })) ->
+                            Expect.equal "an actor table (with an id field)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "Actor.state reads the engine-stamped state" <|
+                \_ ->
+                    runWithState "return Actor.state({ _state = \"open\" })"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (VString "open"))
             ]
         , describe "Actor.set_costume(actor, costume)" <|
             [ test "queues a set_costume effect naming the actor's id and the new costume name" <|
@@ -646,6 +698,18 @@ suite =
                     Actor.visibleLayers (Time.millisToPosix 0) actor animation
                         |> List.map (\( _, layer ) -> layer.name)
                         |> Expect.equal [ "body" ]
+            , test "blink is excluded while the actor shows anything but stand (a played gesture)" <|
+                \_ ->
+                    let
+                        actor =
+                            Actor.make "Taylor" "Taylor" |> Actor.setAnimation "kick" Settled
+
+                        animation =
+                            { sheet = "", name = "kick_front", fps = Nothing, flags = Nothing, frames = [], loop = False, layers = [ testLayer "body", testLayer "blink" ] }
+                    in
+                    Actor.visibleLayers (Time.millisToPosix 0) actor animation
+                        |> List.map (\( _, layer ) -> layer.name)
+                        |> Expect.equal [ "body" ]
             , test "original list index is preserved through filtering, not the post-filter position" <|
                 \_ ->
                     let
@@ -758,6 +822,112 @@ suite =
                 I.run Dict.empty "return Actor.say_line(nil, \"Hi\")"
                     |> Result.mapError dropRuntimePosition
                     |> Expect.equal (Err (RuntimeError (UndefinedName "Actor")))
+        , describe "the current animation (Actor.animation): always one, unless there's no render data" <|
+            let
+                flat name loop =
+                    Animation "Test" name Nothing Nothing [] [] loop
+
+                currentName actor =
+                    Maybe.map .name actor.animation
+            in
+            [ test "a character starts on a looping stand" <|
+                \_ ->
+                    (Actor.make "Taylor" "Taylor").animation
+                        |> Expect.equal (Just { name = "stand", playback = Playing { startTime = Time.millisToPosix 0, loop = True } })
+            , test "starting a walk plays walk, arriving plays stand again" <|
+                \_ ->
+                    let
+                        walking =
+                            Actor.make "Taylor" "Taylor" |> Actor.walkTo (vec2 0 0) [] (vec2 10 0)
+
+                        ( _, arrived ) =
+                            walking |> Actor.update 1.0 |> Tuple.second |> Actor.update 1.0
+                    in
+                    ( currentName walking, currentName arrived )
+                        |> Expect.equal ( Just "walk", Just "stand" )
+            , test "stop_walking mid-walk goes back to stand" <|
+                \_ ->
+                    Actor.make "Taylor" "Taylor"
+                        |> Actor.walkTo (vec2 0 0) [] (vec2 10 0)
+                        |> Actor.stopWalking
+                        |> currentName
+                        |> Expect.equal (Just "stand")
+            , test "stop_walking when not walking leaves a played animation alone" <|
+                \_ ->
+                    Actor.make "Taylor" "Taylor"
+                        |> Actor.setAnimation "kick" Settled
+                        |> Actor.stopWalking
+                        |> currentName
+                        |> Expect.equal (Just "kick")
+            , test "an object with no animations has no render data" <|
+                \_ ->
+                    Actor.restingAnimation []
+                        |> Expect.equal Nothing
+            , test "an object rests settled on its first animation" <|
+                \_ ->
+                    Actor.restingAnimation [ flat "closed" False, flat "open" False ]
+                        |> Expect.equal (Just { name = "closed", playback = Settled })
+            , test "an animation named default wins over the first one" <|
+                \_ ->
+                    Actor.restingAnimation [ flat "closed" False, flat "default" False ]
+                        |> Maybe.map .name
+                        |> Expect.equal (Just "default")
+            , test "an authored-looping animation keeps looping" <|
+                \_ ->
+                    Actor.restingAnimation [ flat "sizzle" True ]
+                        |> Maybe.map .playback
+                        |> Expect.equal (Just (Playing { startTime = Time.millisToPosix 0, loop = True }))
+            , test "setState records the label and plays the animation of the same name" <|
+                \_ ->
+                    let
+                        door =
+                            Actor.make "door" "door"
+                                |> (\a -> { a | animation = Actor.restingAnimation [ flat "closed" False, flat "open" False ] })
+                    in
+                    Actor.setState "open" Settled door
+                        |> (\a -> ( a.state, a.animation ))
+                        |> Expect.equal ( Just "open", Just { name = "open", playback = Settled } )
+            , test "setState on an object with no render data only records the label" <|
+                \_ ->
+                    Actor.make "trigger" "trigger"
+                        |> (\a -> { a | animation = Nothing })
+                        |> Actor.setState "on" Settled
+                        |> (\a -> ( a.state, a.animation ))
+                        |> Expect.equal ( Just "on", Nothing )
+            ]
+        , describe "Actor.frameNameAt (which frame of a playback is current)" <|
+            let
+                frames =
+                    [ "a", "b", "c" ]
+
+                -- 8 fps default: 125 ms a frame
+                at ms =
+                    Time.millisToPosix ms
+
+                playing loop =
+                    Playing { startTime = at 1000, loop = loop }
+            in
+            [ test "Settled shows the last frame" <|
+                \_ ->
+                    Actor.frameNameAt (at 1000) Settled False Nothing frames
+                        |> Expect.equal (Just "c")
+            , test "Playing counts frames from its start time" <|
+                \_ ->
+                    Actor.frameNameAt (at 1130) (playing False) False Nothing frames
+                        |> Expect.equal (Just "b")
+            , test "a non-looping playback holds its last frame once played through" <|
+                \_ ->
+                    Actor.frameNameAt (at 9000) (playing False) False Nothing frames
+                        |> Expect.equal (Just "c")
+            , test "a looping playback wraps" <|
+                \_ ->
+                    Actor.frameNameAt (at 1380) (playing True) False Nothing frames
+                        |> Expect.equal (Just "a")
+            , test "an authored loop wraps even when the playback doesn't ask for it" <|
+                \_ ->
+                    Actor.frameNameAt (at 1380) (playing False) True Nothing frames
+                        |> Expect.equal (Just "a")
+            ]
         , describe "Actor.resolveAnimationName (exact-match-then-direction-suffix, ported from the real engine's own Object::play/suffix())" <|
             let
                 animations =

@@ -2,7 +2,7 @@ module Test.Engine.Boot exposing (suite)
 
 import AltMath.Vector2 as Vector2
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, WorldChange(..))
+import Engine exposing (Actor, ActorId, Playback(..), WorldChange(..))
 import Engine.Actor as Actor
 import Engine.Boot as Boot exposing (BootError)
 import Engine.Geometry as Geometry
@@ -154,7 +154,8 @@ testSources =
                             Actor.say_line(Hero, "It's a hot dog.")
                             return nil
                         end
-                    })
+                    }),
+                    radio = define_object("radio", { initial_state = "on" })
                 })
                 return nil
             end
@@ -392,6 +393,37 @@ suite =
 
                             Nothing ->
                                 Expect.fail "expected hotDog1 to survive attachBehaviors"
+
+                    Err err ->
+                        Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+        , test "a definition's initial_state sets the object's state and settles it on that animation" <|
+            \_ ->
+                let
+                    actors =
+                        Dict.fromList
+                            [ ( "$Hero", Actor.make "$Hero" "The hero" )
+                            , ( "Sheriff", Actor.make "Sheriff" "Sheriff" )
+                            , ( "radio", Actor.make "radio" "radio" )
+                            , ( "hotDog1", Actor.make "hotDog1" "hotDog1" )
+                            ]
+                in
+                case freshWorld actors of
+                    Ok result ->
+                        let
+                            newActors =
+                                applyTestChanges result.changes result.actors
+                        in
+                        Expect.all
+                            [ \_ ->
+                                Dict.get "radio" newActors
+                                    |> Maybe.map (\radio -> ( radio.state, radio.animation ))
+                                    |> Expect.equal (Just ( Just "on", Just { name = "on", playback = Settled } ))
+                            , \_ ->
+                                Dict.get "hotDog1" newActors
+                                    |> Maybe.map .state
+                                    |> Expect.equal (Just Nothing)
+                            ]
+                            ()
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)

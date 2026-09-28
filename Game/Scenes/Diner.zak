@@ -45,10 +45,10 @@
 #      inventory-item system) -- neither VERB_OK(empty) nor VERB(empty) are
 #      ported, unlike dance below, since there's no Inventory.glass to
 #      guard against or interact with at all yet. VERB(lookat)/an on-off
-#      VERB(use) toggle are ported, via a plain `self.state` table field
-#      (real, working Zak table mutation, not invented -- see
-#      Zak.Interpreter.execAssign). VERB_OK(dance)/VERB(dance) are now
-#      ported too -- the guard for real (`self.state == "on"`, fully
+#      VERB(use) toggle are ported, via `Actor.set_state`/`Actor.state`
+#      (the real object gets the same toggle from `on_off_verbs`, not
+#      ported as a flag). VERB_OK(dance)/VERB(dance) are now
+#      ported too -- the guard for real (`Actor.state(self) == "on"`, fully
 #      self-contained), the verb itself as a minimal stand-in (the real
 #      one starts a whole cutscene this engine can't run yet) -- see the
 #      radio object's own comments, below.
@@ -188,10 +188,10 @@ let Diner = define_scene("Diner", {
 
     radio = define_object("radio", {
         name = "radio",
-        state = "off",
+        initial_state = "off",
         default_verb = "verb_use",
         verb_look_at = function(self):
-            if self.state == "on":
+            if Actor.state(self) == "on":
                 Actor.say_line(Delores, "It's tuned to KSCUM. As it should be!")
             else:
                 Actor.say_line(Delores, "Needs more KSCUM!")
@@ -199,11 +199,11 @@ let Diner = define_scene("Diner", {
             return nil
         end,
         verb_use = function(self):
-            if self.state == "on":
-                self.state = "off"
+            if Actor.state(self) == "on":
+                Actor.set_state(self, "off")
                 Actor.say_line(Delores, "You turn the radio off.")
             else:
-                self.state = "on"
+                Actor.set_state(self, "on")
                 Actor.say_line(Delores, "You turn the radio on.")
             end
             return nil
@@ -222,7 +222,7 @@ let Diner = define_scene("Diner", {
         # inert data -- exactly matching the real game's own field, which
         # sits unused the same way until those exist.
         verb_ok_dance = function(self, noun2):
-            return self.state == "on"
+            return Actor.state(self) == "on"
         end,
 
         # Real `VERB(dance) { startthread(deloresDance) }` starts a whole

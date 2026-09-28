@@ -61,7 +61,7 @@ purity boundary instead of blurring it.
 
 import Engine.Actor as Actor
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, SceneId, WorldChange(..))
+import Engine exposing (Actor, ActorId, Playback(..), SceneId, WorldChange(..))
 import Engine.Load as Load
 import Engine.Scene as Scene exposing (Scene)
 import List.Zipper as Zipper exposing (Zipper)
@@ -262,7 +262,7 @@ attachAll env state actors rooms =
                             case Load.actorId state value of
                                 Just id ->
                                     if Dict.member id accActors then
-                                        ( Dict.update id (Maybe.map (Actor.setZakBehavior value)) accActors, accRooms )
+                                        ( Dict.update id (Maybe.map (Actor.setZakBehavior value >> applyInitialState state value)) accActors, accRooms )
 
                                     else
                                         ( accActors, updateRoomById id (Scene.setZakBehavior value) accRooms )
@@ -274,6 +274,20 @@ attachAll env state actors rooms =
                         candidates
             in
             ( newActors, newRooms, state )
+
+
+{-| A definition's authored `initial_state = "..."`: the object starts in
+that state, settled on its last frame (`Actor.set_state(obj, s, true)`),
+instead of on its default animation (`Engine.Actor.restingAnimation`).
+-}
+applyInitialState : State -> Value -> Actor -> Actor
+applyInitialState state value actor =
+    case Load.readField state value "initial_state" of
+        Just (VString initialState) ->
+            Actor.setState initialState Settled actor
+
+        _ ->
+            actor
 
 
 {-| `value` itself, plus every `VTable` reachable by recursively walking

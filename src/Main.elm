@@ -1466,12 +1466,26 @@ applyChangesHelp dt changes model =
                 ActorPlayAnimation actorId animationName loop ->
                     let
                         newActors =
-                            Engine.updateActor actorId (Actor.setPlayingAnimation animationName loop model.lastFrameTime) model.actors
+                            Engine.updateActor actorId (Actor.setAnimation animationName (Engine.Playing { startTime = model.lastFrameTime, loop = loop })) model.actors
                     in
                     -- Fire-and-continue, same as ActorSay/ActorWalkTo --
                     -- Actor.play_animation/loop_animation have no
                     -- blocking argument at the Zak level at all.
                     applyChangesHelp dt rest { model | actors = newActors }
+
+                ActorSetState actorId state instant ->
+                    let
+                        playback =
+                            if instant then
+                                Engine.Settled
+
+                            else
+                                Engine.Playing { startTime = model.lastFrameTime, loop = False }
+                    in
+                    -- Fire-and-continue, like ActorPlayAnimation. Applies
+                    -- to an object in any room (all of them are actors from
+                    -- load time), so a door's pair can change while unseen.
+                    applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setState state playback) model.actors }
 
                 CreateActor id value ->
                     -- Boot's own `main()` is the one real caller today

@@ -67,7 +67,7 @@ fromActor id actor =
 `Actor` (one of the templates `Engine.Boot.attachBehaviors`/
 `Actor.objectActors` already built, carrying its real zakBehavior) --
 everything `ActorState` doesn't carry (zakBehavior, motors,
-playingAnimation) is left exactly as `actor` already had it.
+animation, state) is left exactly as `actor` already had it.
 -}
 applyState : ActorState -> Actor -> Actor
 applyState state actor =

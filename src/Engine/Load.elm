@@ -198,6 +198,9 @@ toWorldChange effect =
         ( "play_animation", [ VString id, VString name, VBool loop ] ) ->
             Just (ActorPlayAnimation id name loop)
 
+        ( "set_state", [ VString id, VString state, VBool instant ] ) ->
+            Just (ActorSetState id state instant)
+
         ( "create_actor", [ VString name, table ] ) ->
             Just (CreateActor name table)
 

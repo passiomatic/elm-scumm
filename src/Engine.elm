@@ -2,7 +2,8 @@ module Engine exposing
     ( Actor
     , ActorId
     , Motor(..)
-    , PlayingAnimation
+    , CurrentAnimation
+    , Playback(..)
     , Scale
     , SceneId
     , TalkingData
@@ -61,12 +62,26 @@ type alias Actor =
     , roomId : Maybe SceneId
     , motors : List Motor
     , zakBehavior : Maybe Value
-    , playingAnimation : Maybe PlayingAnimation
+
+    {- What this actor shows right now (`CurrentAnimation`). `Nothing`
+       means it has no render data at all: a trigger, a spot, or a
+       hotspot-only object like a street exit (`Engine.Actor.objectActor`).
+       Everything else always has one: a character starts on `"stand"`, an
+       object on its default or `initial_state` animation.
+    -}
+    , animation : Maybe CurrentAnimation
+
+    {- The object's current state label, DeloresDev's `objectState`
+       (`Actor.set_state`/`Actor.state`). Usually also the name of the
+       animation shown, but kept separately: it survives a later
+       `play_animation`, and an object with no render data can still
+       have one.
+    -}
+    , state : Maybe String
 
     {- Which costume this actor is *currently* wearing, overriding the
        static `default_costume` read off `zakBehavior` (`Engine.Actor.
-       costumeName`) -- the exact same override-shape `playingAnimation`
-       above already is for animation names. `Nothing` (the default) means
+       costumeName`). `Nothing` (the default) means
        "whatever `default_costume` says, same as before this field
        existed." Set by `Actor.set_costume` (`Engine.Actor.setCostume`).
     -}
@@ -151,26 +166,35 @@ type alias Actor =
     }
 
 
-{-| An actor's own current, explicitly-requested animation override --
-set by `Actor.play_animation` (`Engine.Actor.setPlayingAnimation`),
-overriding the direction/`isWalking`-derived default (`Engine.Actor.
-animationName`) until something else changes it: a new `play_animation`
-call, or the actor starting to walk (`Engine.Actor.walkTo` clears it).
-Not a `Motor` -- a played animation
-blocks nothing and needs no per-tick `dt` advancement the way `Walking`/
-`Talking` do (see `Motor`'s own doc); freeze-vs-loop is computed
-statelessly from `startTime` at render time instead (`Engine.Actor.
-frameNameAt`). `loop = False` freezes on the animation's own last frame
-once it's played through once -- no auto-revert-to-idle, by design (see
-this session's own plan history for why: no plumbing exists today to
-know a costume's own frame-count/fps from inside `Actor.update`, and nothing
-evidences the real engine needing it either).
+{-| The animation an actor is showing: its name (a bare `"stand"`/`"walk"`
+gets the facing suffix at draw time, `Engine.Actor.resolveAnimationName`)
+and how it plays.
+
+Set by the engine when a walk starts and ends (`"walk"`/`"stand"`), by
+`Actor.play_animation`, and by `Actor.set_state`. Not a `Motor`: an
+animation blocks nothing and needs no per-tick advancement, the frame is
+computed from `playback` at draw time (`Engine.Actor.frameNameAt`).
 -}
-type alias PlayingAnimation =
+type alias CurrentAnimation =
     { name : String
-    , loop : Bool
-    , startTime : Posix
+    , playback : Playback
     }
+
+
+{-| How a `CurrentAnimation` plays.
+
+  - `Playing` runs from `startTime`. With `loop = False` it stops on the
+    last frame once played through, no revert to idle. Looping idles
+    (`"stand"`/`"walk"`) start at the epoch (`Engine.Actor.sharedClock`),
+    so every actor's cycle runs on the same wall clock, as before.
+  - `Settled` shows the last frame right away: DeloresDev's `INSTANT`,
+    used for an object's resting state (`Actor.set_state(obj, s, true)`,
+    `initial_state`, and objects at load).
+
+-}
+type Playback
+    = Playing { startTime : Posix, loop : Bool }
+    | Settled
 
 
 {-| Something an actor is currently doing that plays out over time. An actor
@@ -246,6 +270,7 @@ type WorldChange
     | ActorWalkTo ActorId Vec2
     | ActorSetDirection ActorId Direction
     | ActorPlayAnimation ActorId String Bool
+    | ActorSetState ActorId String Bool
     | ActorUpdate ActorId (Actor -> Actor)
     | ChangeRoom ActorId ActorId
     | CreateActor ActorId Value

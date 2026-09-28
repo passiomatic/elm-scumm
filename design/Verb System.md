@@ -136,7 +136,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 |---|---|---|
 | ~~**Hover text built in Zak** (`_create_hover_name`)~~ | **Done in phase 1**, via `Actor.queryGlobal` | |
 | **Every verb runs in its own thread** (no more `Thread.start` boilerplate), and a new click cancels the previous verb | A `Thread.stop(id)` native (Zak has `start`/`join`/`wait_*` but no stop) | Small |
-| **`objectTouchable`/`objectHidden`** | A native to set touchable from Zak (`Actor.setInteractive` exists in Elm but isn't exposed) | Small |
+| **`objectTouchable`** ~~done~~ / **`objectHidden`** | `objectTouchable` is done as `Actor.set_interactive`/`Actor.is_interactive`, with `GONE` making an object non-interactive (`design/Doors.md`). `objectHidden` is still missing | Small |
 | **`findActorObjectAt` semantics** (actors take priority; never the selected actor) | A change to `Actor.findAt` in Elm | Small |
 | **Reach animation** (`actorQuickReach`) | Probably `play_animation("reach_med")` plus a wait; first check that the costume has `reach_low/med/high` | Small, once the art is checked |
 | **A failing verb loses its logs and threads** | `Actor.callVerb` rolls back to the pre-call state on error | Needs a decision |

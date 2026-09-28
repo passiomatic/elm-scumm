@@ -11,6 +11,9 @@ How DeloresDev's doors work, what this engine ports, and what's still open. This
 | Object state (the engine side) | `Actor.set_state(object, state, instant = false)` / `Actor.state(object)`, `initial_state` in a definition. `Actor.animation` is `Maybe { name, playback }`, with `Playback = Playing { startTime, loop } \| Settled` (`src/Engine.elm`, `src/Engine/Actor.elm`) |
 | Door behaviour | `Game/SystemHelpers.zak`: `_base_door`, `define_object` (`is_door`), `_to_door`, `exit_room_from_door` |
 | Wired doors | Diner `MainStreetDoor` ↔ MainStreet `dinerDoor` |
+| Street exits | MainStreet `AStreetDoor` ↔ AStreet `mainStreetDoor` (`verb_walk_to` → `exit_room_from_door`) |
+| Interactivity | `Actor.set_interactive(object, bool)` / `Actor.is_interactive(object)` (DeloresDev's `objectTouchable`). Setting the state to `GONE` also makes an object non-interactive, one-way. MainStreet's `bankDoor` is ported and made non-interactive on entry, since there's no `Bank.open` yet |
+| State constants | `OPEN`, `CLOSED`, `GONE` in `Game/Helpers.zak`, imported first in `Boot.zak` (they play the role of DeloresDev's `Defines.dinky`) |
 | Room change | `Scene.enter_from(door)`: places the selected actor at the door's use position, facing away from it, with the camera following (`Main.elm`, `ChangeRoom`) |
 
 A door walks through this sequence:
@@ -53,12 +56,11 @@ A door walks through this sequence:
 4. **Object state is engine-owned** (`Actor.set_state` / `Actor.state`). It is not Zak sugar over `play_animation`. `Settled` is only reachable through `set_state`, as with DeloresDev's `objectState`/`playAnimation` split. Objects don't need a re-apply on room entry: every room's actors stay in memory, so a door's state survives while nobody's looking.
 5. **No `stateChange` hook.** Open and close set both doors' `default_verb` themselves, which is all `stateChange` does for doors.
 6. **No transition on a door:** an instant cut, as in DeloresDev. The Blinds FX is only used for the game's first entry (`Boot.zak`).
-7. **`Actor.state` reads a stamped field.** Like `Actor.position`, it reflects a `set_state` from the next engine call on, not later in the same call. Doors only read it on later clicks and hovers.
+7. **Street exits go through `exit_room_from_door` too.** The arrival exit is only set open if it's a door (`"verb_open" in to`, DeloresDev's `to_door?.verb_open` check), and it only closes behind if it autocloses. An exit states `default_verb = "verb_walk_to"` itself, standing in for `registerVerbs`.
+8. **`Actor.state` reads a stamped field.** Like `Actor.position`, it reflects a `set_state` from the next engine call on, not later in the same call. Doors only read it on later clicks and hovers.
 
 ## Deferred
 
-- **Street exits** (MainStreet ↔ AStreet, `verb_walk_to` + `exit_room_from_door`): phase 3.
-- **A touchable native**, with `"gone"` implying untouchable: phase 3, needed for the Bank door and AStreet's bottle.
 - `no_animation` doorways, `door_trigger` sliding doors (QuickiePal), and `reach`.
 - Sounds: there's no audio engine.
 - **Saves don't keep object state** (`SaveGame.ActorState` has no `state`): a door left open comes back closed.
@@ -69,3 +71,8 @@ A door walks through this sequence:
 
 - The fallback close sound is `doorOpen`, not `doorClose` (SH:200).
 - `door_trigger` hard-codes `quickiePalDoor.verb_open()/verb_close()`, whatever door it's attached to (SH:141, 144).
+
+## Known issues found along the way
+
+- **MainStreet's walkboxes** seem to stop Delores short of the A Street exit when walking from the diner (reported, not investigated yet). The street exits were checked live by starting the game at the exit (a temporary `Boot.zak` change, reverted).
+- **The camera's resting position after entering a room varies from one page load to the next** (three different ones seen at MainStreet's A Street exit, each stable within its run). Probably the viewport's follow mode settling differently with frame timing. It makes fixed-coordinate driver scripts unreliable.

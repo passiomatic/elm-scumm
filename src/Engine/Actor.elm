@@ -9,7 +9,6 @@ module Engine.Actor exposing
     , findAt
     , frameNameAt
     , get
-    , getSafe
     , getWalking
     , isCloseTo
     , isTalking
@@ -324,13 +323,20 @@ that already-generic by-id attachment picks up a matching
 `define_actor("hotDog1", {...})` automatically -- no changes needed
 there. Replaces the old, never-wired-in `Engine.Scene.BoundObject`/`bind`
 design with a real `Actor` directly, rather than a separate bridge type.
+
+Allocates the objects' ids: `nextId` onward, in file order, returning the
+next free id so the caller can number every room's objects in one run
+(from `Engine.firstObjectId`, as TWP's `newObjId`). Names repeat across
+rooms (`star1`, `streetLight1`, ...); ids don't.
 -}
-objectActors : SceneId -> Scene -> Dict ActorId Actor
-objectActors roomId scene =
-    scene.objects
-        |> List.map (objectActor roomId)
+objectActors : ActorId -> Scene -> ( Dict ActorId Actor, ActorId )
+objectActors nextId scene =
+    ( scene.objects
+        |> List.indexedMap (\index object -> objectActor (nextId + index) scene.id object)
         |> List.map (\actor -> ( actor.id, actor ))
         |> Dict.fromList
+    , nextId + List.length scene.objects
+    )
 
 
 {-| A scene object's own draw-order key -- moved here from `Engine.Scene`
@@ -442,9 +448,9 @@ anymore (see this feature's own plan doc, "Normalize Y-coordinates at
 the source for every remaining game entity", and `Tools/SceneStudio.elm`'s
 own matching update).
 -}
-objectActor : SceneId -> ObjectEntry -> Actor
-objectActor roomId object =
-    make object.name object.name
+objectActor : ActorId -> SceneId -> ObjectEntry -> Actor
+objectActor id roomId object =
+    make id object.name
         |> setPosition object.position
         |> setRoom roomId
         |> setInteractive (object.kind == Scene.Default)
@@ -717,7 +723,7 @@ stampActor actor state =
                 stamped =
                     fields
                         |> Dict.insert "_position" positionValue
-                        |> Dict.insert "_room" (actor.roomId |> Maybe.map VString |> Maybe.withDefault VNil)
+                        |> Dict.insert "_room" (actor.roomId |> Maybe.map Load.idValue |> Maybe.withDefault VNil)
                         |> Dict.insert "_walking?" (VBool (isWalking actor))
                         |> Dict.insert "_talking?" (VBool (isTalking actor))
                         |> Dict.insert "_direction" (VString (Direction.name actor.direction))
@@ -1317,18 +1323,6 @@ get id actors =
     Dict.get id actors
 
 
-{-| TODO Remove me. use Api.get instead
--}
-getSafe : ActorId -> Dict ActorId Actor -> Actor
-getSafe id actors =
-    case Dict.get id actors of
-        Just actor ->
-            actor
-
-        Nothing ->
-            make "$actor-not-found" "Actor not found"
-
-
 {-| Check if actor is close enough to target -- `sourceSize` is the
 actor's own rendered costume size (pixels), see `anchorOffset`'s own doc.
 -}
@@ -1678,7 +1672,7 @@ sayLine state args =
         [ actorValue, VString text ] ->
             case Load.actorId state actorValue of
                 Just actorId ->
-                    Ok ( VNil, Load.pushEffect "say_line" [ VString actorId, VString text ] state )
+                    Ok ( VNil, Load.pushEffect "say_line" [ Load.idValue actorId, VString text ] state )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -1728,7 +1722,7 @@ walkToNative state args =
         [ actorValue, targetValue ] ->
             case ( Load.actorId state actorValue, Load.readField state targetValue "x", Load.readField state targetValue "y" ) of
                 ( Just actorId, Just (VNumber x), Just (VNumber y) ) ->
-                    Ok ( VNil, Load.pushEffect "walk_to" [ VString actorId, VNumber x, VNumber y ] state )
+                    Ok ( VNil, Load.pushEffect "walk_to" [ Load.idValue actorId, VNumber x, VNumber y ] state )
 
                 _ ->
                     Err (TypeError { expected = "an actor table and a { x, y } table", got = targetValue })
@@ -1788,7 +1782,7 @@ playAnimationEffect : State -> Value -> String -> Bool -> Result RuntimeError ( 
 playAnimationEffect state actorValue name loop =
     case Load.actorId state actorValue of
         Just actorId ->
-            Ok ( VNil, Load.pushEffect "play_animation" [ VString actorId, VString name, VBool loop ] state )
+            Ok ( VNil, Load.pushEffect "play_animation" [ Load.idValue actorId, VString name, VBool loop ] state )
 
         Nothing ->
             Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -1809,7 +1803,7 @@ setCostumeNative state args =
         [ actorValue, VString name ] ->
             case Load.actorId state actorValue of
                 Just actorId ->
-                    Ok ( VNil, Load.pushEffect "set_costume" [ VString actorId, VString name ] state )
+                    Ok ( VNil, Load.pushEffect "set_costume" [ Load.idValue actorId, VString name ] state )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -1849,7 +1843,7 @@ faceNative state args =
         [ actorValue, VString dirString ] ->
             case ( Load.actorId state actorValue, Direction.fromString dirString ) of
                 ( Just actorId, Just _ ) ->
-                    Ok ( VNil, Load.pushEffect "face" [ VString actorId, VString dirString ] state )
+                    Ok ( VNil, Load.pushEffect "face" [ Load.idValue actorId, VString dirString ] state )
 
                 ( Nothing, _ ) ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -1905,7 +1899,7 @@ setUsePositionNative state args =
             in
             case ( resolved, Direction.fromString dirString ) of
                 ( Just { actorId, x, y }, Just _ ) ->
-                    Ok ( VNil, Load.pushEffect "use_position" [ VString actorId, VNumber x, VNumber y, VString dirString ] state )
+                    Ok ( VNil, Load.pushEffect "use_position" [ Load.idValue actorId, VNumber x, VNumber y, VString dirString ] state )
 
                 ( Nothing, _ ) ->
                     Err (TypeError { expected = "an actor table and a { x, y } table", got = posValue })
@@ -1960,7 +1954,7 @@ setStateEffect : State -> Value -> String -> Bool -> Result RuntimeError ( Value
 setStateEffect state objectValue name instant =
     case Load.actorId state objectValue of
         Just actorId ->
-            Ok ( VNil, Load.pushEffect "set_state" [ VString actorId, VString name, VBool instant ] state )
+            Ok ( VNil, Load.pushEffect "set_state" [ Load.idValue actorId, VString name, VBool instant ] state )
 
         Nothing ->
             Err (TypeError { expected = "an actor table (with an id field)", got = objectValue })
@@ -1977,7 +1971,7 @@ stopWalkingNative state args =
         [ actorValue ] ->
             case Load.actorId state actorValue of
                 Just actorId ->
-                    Ok ( VNil, Load.pushEffect "stop_walking" [ VString actorId ] state )
+                    Ok ( VNil, Load.pushEffect "stop_walking" [ Load.idValue actorId ] state )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2009,7 +2003,7 @@ selectNative state args =
                         ( VNil
                         , state
                             |> bindReservedGlobal "_current_actor" actorValue
-                            |> Load.pushEffect "select_actor" [ VString actorId ]
+                            |> Load.pushEffect "select_actor" [ Load.idValue actorId ]
                         )
 
                 Nothing ->
@@ -2035,7 +2029,7 @@ walkForwardNative state args =
         [ actorValue, VNumber distance ] ->
             case Load.actorId state actorValue of
                 Just actorId ->
-                    Ok ( VNil, Load.pushEffect "walk_forward" [ VString actorId, VNumber distance ] state )
+                    Ok ( VNil, Load.pushEffect "walk_forward" [ Load.idValue actorId, VNumber distance ] state )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2071,13 +2065,13 @@ actorAtNative state args =
                 resolved =
                     Maybe.map4 (\actorId roomId x y -> { actorId = actorId, roomId = roomId, x = x, y = y })
                         (Load.actorId state actorValue)
-                        (Load.actorId state roomValue)
+                        (Load.sceneId state roomValue)
                         (numberField state posValue "x")
                         (numberField state posValue "y")
             in
             case resolved of
                 Just { actorId, roomId, x, y } ->
-                    Ok ( VNil, Load.pushEffect "actor_at" [ VString actorId, VString roomId, VNumber x, VNumber y ] state )
+                    Ok ( VNil, Load.pushEffect "actor_at" [ Load.idValue actorId, Load.idValue roomId, VNumber x, VNumber y ] state )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table, a room table, and a { x, y } position table", got = actorValue })
@@ -2114,7 +2108,7 @@ setHotspotNative state args =
             in
             case resolved of
                 Just { actorId, x1, y1, x2, y2 } ->
-                    Ok ( VNil, Load.pushEffect "set_hotspot" [ VString actorId, VNumber x1, VNumber y1, VNumber x2, VNumber y2 ] state )
+                    Ok ( VNil, Load.pushEffect "set_hotspot" [ Load.idValue actorId, VNumber x1, VNumber y1, VNumber x2, VNumber y2 ] state )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table and two { x, y } corner tables", got = topLeft })
@@ -2173,7 +2167,7 @@ layerVisibilityEffect : State -> Value -> String -> Bool -> Result RuntimeError 
 layerVisibilityEffect state actorValue layer visible =
     case Load.actorId state actorValue of
         Just actorId ->
-            Ok ( VNil, Load.pushEffect "set_layer_visible" [ VString actorId, VString layer, VBool visible ] state )
+            Ok ( VNil, Load.pushEffect "set_layer_visible" [ Load.idValue actorId, VString layer, VBool visible ] state )
 
         Nothing ->
             Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2211,7 +2205,7 @@ useWalkboxSetNative state args =
         [ actorValue, VBool useWalkboxes ] ->
             case Load.actorId state actorValue of
                 Just actorId ->
-                    Ok ( VNil, Load.pushEffect "set_ignores_walkboxes" [ VString actorId, VBool (not useWalkboxes) ] state )
+                    Ok ( VNil, Load.pushEffect "set_ignores_walkboxes" [ Load.idValue actorId, VBool (not useWalkboxes) ] state )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2237,7 +2231,7 @@ setInteractiveNative state args =
         [ objectValue, VBool interactive ] ->
             case Load.actorId state objectValue of
                 Just actorId ->
-                    Ok ( VNil, Load.pushEffect "set_interactive" [ VString actorId, VBool interactive ] state )
+                    Ok ( VNil, Load.pushEffect "set_interactive" [ Load.idValue actorId, VBool interactive ] state )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = objectValue })

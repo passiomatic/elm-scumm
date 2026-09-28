@@ -202,6 +202,26 @@ That disabled `setdelegate` line is the likely real history here: `DEFINE_OBJECT
 
 The hand-rolled anchor kind (`dinerDoor`) disappears entirely — once a door's own real, promoted `MainStreetDoor`-style actor carries `to_door`/`change_room` wiring (the deferred room-lifecycle plan), there's nothing left for an anchor to stand in for. This section records the direction; turning it into code (the new effect/`WorldChange`, `Boot.zak` calling it, deleting `dinerDoor`, the dead-field cleanup) is deliberately a separate, follow-up plan.
 
+## Actor ids: numbers, partitioned by kind (TWP-style)
+
+Every actor, a character or a room object, lives in one flat `Dict ActorId Actor`. `ActorId` used to be a bare name, but object names repeat across rooms: 66 of them across Diner, MainStreet, AStreet and Bank (`star1…43`, `streetLight1–3`, `trashcan`, `willieTrigger`, …). With first-wins merging, AStreet kept every clash, so MainStreet had no street lights or Willie spot at all.
+
+**TWP's model, now ours** (`engines/twp/resmanager.h:37-52`, `room.cpp:314-318`, `squtil.cpp:278-284`):
+- **Ids are numbers, allocated by the engine and partitioned by kind.** TWP: actors 1000–2000, rooms 2000–3000, objects 3000–100000. The kind is a range test (`isActor`/`isObject`), the name is `_key`, and a script table resolves as `_allObjects[table._id]`.
+- **Ours** (`src/Engine.elm`):
+  - `ActorId = Int`. Characters are 1000–2999, allocated by `_create_actor` (a `_next_character_id` global). Room objects are 3000+, allocated when the rooms load (`Engine.Actor.objectActors`, scene-name order then file order).
+  - `isCharacter`/`isObject` are the range tests. `Main.resolveCostumeAssets` uses `isObject` to pick room-JSON animations over a costume.
+- **Rooms are a separate namespace:** `SceneId = Int`, 1, 2, … in name order, assigned in `Main.startPlaying`. `Scene.name` stays the asset key (`model.scenes`, sheets, meshes, manifest) and the room's global name in Zak.
+- **Names moved out of ids:** `actor.name` in Elm, `_key` in Zak. Objects also get `_room_id` (their room's id), as DeloresDev's `exitRoomFromDoor` reads (`roomForID(to_door._room_id)`).
+- **How scripts get the ids:**
+  - Main seeds a `_rooms` global (`Engine.Boot.seedRooms`: `{ Diner = { id, objects = { star1 = 3000, … } } }`).
+  - `define_scene` stamps the room's `_id`, and each nested `define_object`'s `_id`/`_room_id`, from it. That's TWP's `defineRoom`. It warns about a room or object key it has no data for.
+  - `define_object` only sets `_key`.
+  - `Engine.Natives` provides an empty `_rooms` default, which the seed shadows.
+- **Attachment** (`Engine.Boot.attachAll`): a room attaches through its global name, and an actor or object through its numeric `_id`. They never meet.
+- **The inventory is keyed by `actor._key`**, as in DeloresDev.
+- Not done: TWP's numeric room *range* (not needed with separate namespaces); lights, sounds and threads ids.
+
 ## Costume: one concept, shared by every kind of Actor
 
 The previous section flagged this and deliberately didn't design it: *"an actor is rendered with its costume, and an object is an actor with a costume too, just usually a simpler one... the eventual object-creation fix (kind 2, above) and any costume/rendering rework should converge, not stay parallel."* This section is that follow-up.

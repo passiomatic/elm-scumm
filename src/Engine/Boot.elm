@@ -3,6 +3,8 @@ module Engine.Boot exposing
     , attachBehaviors
     , bootFile
     , natives
+    , seedRoomData
+    , seedRooms
     )
 
 {-| Runs the real `.zak` boot chain, fetched over HTTP and handed in by the
@@ -67,7 +69,7 @@ import Engine.Scene as Scene exposing (Scene)
 import List.Zipper as Zipper exposing (Zipper)
 import Set exposing (Set)
 import Zak.Interpreter as Interpreter
-import Zak.Runtime exposing (Env(..), NativeValue(..), RuntimeError(..), State, Value(..))
+import Zak.Runtime exposing (Env(..), NativeValue(..), RuntimeError(..), State, Value(..), bindGlobal)
 
 
 {-| The one file `attachBehaviors` actually runs via `runIncremental` --
@@ -203,12 +205,11 @@ for further `_id`-stamped tables sitting as *its own* fields -- e.g. a
 real Dinky's own nesting convention (`Diner.dinky`'s `hotDog1 =
 DEFINE_OBJECT({...})` sitting inside `DEFINE_ROOM("Diner", {...})`) --
 not just top-level `let`s themselves. Every candidate found, at any
-depth, is filtered down to real actor/scene tables via the
-already-existing `Engine.Load.actorId` and checked against the actors
-`Dict` first, then against the rooms `Zipper` -- the same `_id` stamp is
-used by `define_actor`/`define_scene`/`define_object` alike, so nothing
-here needs to know in advance which kind of thing a given name turns out
-to be, or how deeply nested it was written.
+depth, with a numeric `_id` (`Engine.Load.actorId`: stamped by
+`_create_actor` for characters, by `define_scene` for room objects)
+attaches to the actor with that id. Rooms are a separate id namespace and
+attach separately, by the global their `define_scene` registers under the
+room's name.
 
 An id anything defines with no matching Elm actor or room, or an
 actor/room with no matching Zak definition, is left exactly as it was --
@@ -252,28 +253,95 @@ attachAll env state actors rooms =
                 worldFrame =
                     Dict.get frameId state.heap |> Maybe.withDefault Dict.empty
 
-                candidates =
+                -- Rooms and actors are separate id namespaces, so they
+                -- attach separately: a room through the global its
+                -- `define_scene` registers under the room's name, an actor
+                -- or object through its numeric `_id`.
+                newRooms =
+                    Zipper.map
+                        (\room ->
+                            case Dict.get room.name worldFrame of
+                                Just ((VTable _) as value) ->
+                                    Scene.setZakBehavior value room
+
+                                _ ->
+                                    room
+                        )
+                        rooms
+
+                newActors =
                     Dict.values worldFrame
                         |> List.concatMap (collectNested state Set.empty)
+                        |> List.foldl
+                            (\value accActors ->
+                                case Load.actorId state value of
+                                    Just id ->
+                                        Dict.update id (Maybe.map (Actor.setZakBehavior value >> applyInitialState state value)) accActors
 
-                ( newActors, newRooms ) =
-                    List.foldl
-                        (\value ( accActors, accRooms ) ->
-                            case Load.actorId state value of
-                                Just id ->
-                                    if Dict.member id accActors then
-                                        ( Dict.update id (Maybe.map (Actor.setZakBehavior value >> applyInitialState state value)) accActors, accRooms )
-
-                                    else
-                                        ( accActors, updateRoomById id (Scene.setZakBehavior value) accRooms )
-
-                                Nothing ->
-                                    ( accActors, accRooms )
-                        )
-                        ( actors, rooms )
-                        candidates
+                                    Nothing ->
+                                        accActors
+                            )
+                            actors
             in
             ( newActors, newRooms, state )
+
+
+{-| Seeds the global `_rooms` table the scripts read their engine ids
+from: `{ Diner = { id = 3, objects = { star1 = 3000, ... } }, ... }`,
+one entry per room, from the rooms' ids and their object actors. Must run
+before `attachBehaviors`: `define_scene` (Game/SystemHelpers.zak) stamps
+the room's `_id`, and each of its objects' `_id`/`_room_id`, from it --
+TWP's `defineRoom` does the same when a room is defined.
+-}
+seedRooms : Zipper Scene -> Dict ActorId Actor -> State -> State
+seedRooms rooms actors =
+    let
+        objectsIn room =
+            actors
+                |> Dict.values
+                |> List.filter (\actor -> actor.roomId == Just room.id)
+                |> List.map (\actor -> ( actor.name, actor.id ))
+    in
+    rooms
+        |> Zipper.toList
+        |> List.map (\room -> { name = room.name, id = room.id, objects = objectsIn room })
+        |> seedRoomData
+
+
+{-| `seedRooms`' plain-data half: the `_rooms` table from each room's name,
+id and `(name, id)` objects. Tests seed rooms with it directly.
+-}
+seedRoomData : List { name : String, id : SceneId, objects : List ( String, ActorId ) } -> State -> State
+seedRoomData rooms state =
+    let
+        ( roomEntries, state1 ) =
+            List.foldl
+                (\room ( entries, st ) ->
+                    let
+                        ( objectsValue, st1 ) =
+                            table (List.map (Tuple.mapSecond Load.idValue) room.objects) st
+
+                        ( roomValue, st2 ) =
+                            table [ ( "id", Load.idValue room.id ), ( "objects", objectsValue ) ] st1
+                    in
+                    ( ( room.name, roomValue ) :: entries, st2 )
+                )
+                ( [], state )
+                rooms
+
+        ( roomsValue, state2 ) =
+            table roomEntries state1
+    in
+    bindGlobal "_rooms" roomsValue state2
+
+
+table : List ( String, Value ) -> State -> ( Value, State )
+table entries state =
+    let
+        ( id, state1 ) =
+            Interpreter.allocCell state
+    in
+    ( VTable id, { state1 | heap = Dict.insert id (Dict.fromList entries) state1.heap } )
 
 
 {-| A definition's authored `initial_state = "..."`: the object starts in
@@ -319,16 +387,3 @@ collectNested state visited value =
 
         _ ->
             []
-
-
-updateRoomById : SceneId -> (Scene -> Scene) -> Zipper Scene -> Zipper Scene
-updateRoomById id fn rooms =
-    Zipper.map
-        (\room ->
-            if room.name == id then
-                fn room
-
-            else
-                room
-        )
-        rooms

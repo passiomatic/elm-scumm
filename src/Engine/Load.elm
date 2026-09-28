@@ -2,9 +2,11 @@ module Engine.Load exposing
     ( actorId
     , currentActorId
     , fields
+    , idValue
     , pushEffect
     , readArray
     , readField
+    , sceneId
     , toWorldChange
     )
 
@@ -44,7 +46,7 @@ evidenced case at a time, not speculatively.
 import AltMath.Vector2 as Vector2
 import Array
 import Dict exposing (Dict)
-import Engine exposing (ActorId, WorldChange(..))
+import Engine exposing (ActorId, SceneId, WorldChange(..))
 import Engine.Direction as Direction
 import Engine.SceneFx as SceneFx
 import Zak.Runtime exposing (Effect, State, Value(..))
@@ -80,20 +82,40 @@ readArray state value =
             Nothing
 
 
-{-| The `_id` field `define_actor` stamps onto every table it returns —
-leading underscore so it doesn't collide with a game-authored `id` field
-of its own (a save-file id, a "criminal id" stat, whatever) — `Nothing` if
-`value` isn't a table `define_actor` actually produced (no `_id` field, or
-`_id` isn't a `String`).
+{-| The engine id stamped onto a table as `_id` -- an actor's or an
+object's (`Engine.ActorId`, stamped by `_create_actor` and `define_scene`).
+Leading underscore so it doesn't collide with a game-authored `id` field.
+`Nothing` if `value` isn't a table, or has no numeric `_id`.
 -}
-actorId : State -> Value -> Maybe String
-actorId state value =
+actorId : State -> Value -> Maybe ActorId
+actorId =
+    numericId
+
+
+{-| A room table's engine id (`Engine.SceneId`), stamped as `_id` by
+`define_scene` -- the same field as `actorId`, in the rooms' own namespace.
+-}
+sceneId : State -> Value -> Maybe SceneId
+sceneId =
+    numericId
+
+
+numericId : State -> Value -> Maybe Int
+numericId state value =
     case readField state value "_id" of
-        Just (VString id) ->
-            Just id
+        Just (VNumber id) ->
+            Just (round id)
 
         _ ->
             Nothing
+
+
+{-| An engine id as the value an effect carries it in (Zak numbers are
+`Float`s).
+-}
+idValue : Int -> Value
+idValue id =
+    VNumber (toFloat id)
 
 
 {-| The live "who is the player controlling right now" selection, if
@@ -186,59 +208,59 @@ themselves need to express.
 toWorldChange : Effect -> Maybe WorldChange
 toWorldChange effect =
     case ( effect.name, effect.args ) of
-        ( "say_line", [ VString id, VString text ] ) ->
-            Just (ActorSay id text)
+        ( "say_line", [ VNumber id, VString text ] ) ->
+            Just (ActorSay (round id) text)
 
-        ( "walk_to", [ VString id, VNumber x, VNumber y ] ) ->
-            Just (ActorWalkTo id (Vector2.vec2 x y))
+        ( "walk_to", [ VNumber id, VNumber x, VNumber y ] ) ->
+            Just (ActorWalkTo (round id) (Vector2.vec2 x y))
 
         ( "shut_up", [] ) ->
             Just SilenceAllActors
 
-        ( "play_animation", [ VString id, VString name, VBool loop ] ) ->
-            Just (ActorPlayAnimation id name loop)
+        ( "play_animation", [ VNumber id, VString name, VBool loop ] ) ->
+            Just (ActorPlayAnimation (round id) name loop)
 
-        ( "set_state", [ VString id, VString state, VBool instant ] ) ->
-            Just (ActorSetState id state instant)
+        ( "set_state", [ VNumber id, VString state, VBool instant ] ) ->
+            Just (ActorSetState (round id) state instant)
 
-        ( "create_actor", [ VString name, table ] ) ->
-            Just (CreateActor name table)
+        ( "create_actor", [ VNumber id, VString name, table ] ) ->
+            Just (CreateActor (round id) name table)
 
-        ( "select_actor", [ VString id ] ) ->
-            Just (SelectActor id)
+        ( "select_actor", [ VNumber id ] ) ->
+            Just (SelectActor (round id))
 
-        ( "actor_at", [ VString subjectId, VString roomId, VNumber x, VNumber y ] ) ->
-            Just (ActorPlaceAt subjectId roomId (Vector2.vec2 x y))
+        ( "actor_at", [ VNumber subjectId, VNumber roomId, VNumber x, VNumber y ] ) ->
+            Just (ActorPlaceAt (round subjectId) (round roomId) (Vector2.vec2 x y))
 
-        ( "set_costume", [ VString id, VString name ] ) ->
-            Just (ActorSetCostume id name)
+        ( "set_costume", [ VNumber id, VString name ] ) ->
+            Just (ActorSetCostume (round id) name)
 
-        ( "face", [ VString id, VString dirString ] ) ->
-            Direction.fromString dirString |> Maybe.map (ActorSetDirection id)
+        ( "face", [ VNumber id, VString dirString ] ) ->
+            Direction.fromString dirString |> Maybe.map (ActorSetDirection (round id))
 
-        ( "use_position", [ VString id, VNumber x, VNumber y, VString dirString ] ) ->
-            Direction.fromString dirString |> Maybe.map (ActorSetUsePosition id (Vector2.vec2 x y))
+        ( "use_position", [ VNumber id, VNumber x, VNumber y, VString dirString ] ) ->
+            Direction.fromString dirString |> Maybe.map (ActorSetUsePosition (round id) (Vector2.vec2 x y))
 
-        ( "stop_walking", [ VString id ] ) ->
-            Just (ActorStopWalking id)
+        ( "stop_walking", [ VNumber id ] ) ->
+            Just (ActorStopWalking (round id))
 
-        ( "walk_forward", [ VString id, VNumber distance ] ) ->
-            Just (ActorWalkForward id distance)
+        ( "walk_forward", [ VNumber id, VNumber distance ] ) ->
+            Just (ActorWalkForward (round id) distance)
 
-        ( "set_hotspot", [ VString id, VNumber x1, VNumber y1, VNumber x2, VNumber y2 ] ) ->
-            Just (ActorSetHotspot id { x = x1, y = y1, width = x2 - x1, height = y2 - y1 })
+        ( "set_hotspot", [ VNumber id, VNumber x1, VNumber y1, VNumber x2, VNumber y2 ] ) ->
+            Just (ActorSetHotspot (round id) { x = x1, y = y1, width = x2 - x1, height = y2 - y1 })
 
-        ( "set_layer_visible", [ VString id, VString layer, VBool visible ] ) ->
-            Just (ActorSetLayerVisible id layer visible)
+        ( "set_layer_visible", [ VNumber id, VString layer, VBool visible ] ) ->
+            Just (ActorSetLayerVisible (round id) layer visible)
 
-        ( "set_ignores_walkboxes", [ VString id, VBool ignoresWalkboxes ] ) ->
-            Just (ActorSetIgnoresWalkboxes id ignoresWalkboxes)
+        ( "set_ignores_walkboxes", [ VNumber id, VBool ignoresWalkboxes ] ) ->
+            Just (ActorSetIgnoresWalkboxes (round id) ignoresWalkboxes)
 
-        ( "set_interactive", [ VString id, VBool interactive ] ) ->
-            Just (ActorSetInteractive id interactive)
+        ( "set_interactive", [ VNumber id, VBool interactive ] ) ->
+            Just (ActorSetInteractive (round id) interactive)
 
-        ( "enter_scene", [ VString subjectId, VString doorId ] ) ->
-            Just (ChangeRoom subjectId doorId)
+        ( "enter_scene", [ VNumber subjectId, VNumber doorId ] ) ->
+            Just (ChangeRoom (round subjectId) (round doorId))
 
         ( "start_fx", [ VString name, VNumber time ] ) ->
             SceneFx.fromName name time |> Maybe.map StartFx

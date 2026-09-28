@@ -25,7 +25,7 @@ worldWithDefineHelpers : ( Env, State )
 worldWithDefineHelpers =
     let
         ( env, state0 ) =
-            I.initialWorld (Dict.union Natives.natives Actor.natives)
+            (I.initialWorld (Dict.union Natives.natives Actor.natives) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
     in
     case
         I.importSource "Helpers.zak" DefineHelpersFixture.helpersSource state0
@@ -76,10 +76,14 @@ suite : Test
 suite =
     describe "Engine.Natives"
         [ describe "define_actor" <|
-            [ test "stamps the given name onto the table as _id" <|
+            [ test "stamps an engine id (characters from 1000) as _id, and the name as _key" <|
                 \_ ->
-                    run "let a = define_actor(\"Taylor\", { health = 100 })\nreturn a._id"
-                        |> Expect.equal (Ok (VString "Taylor"))
+                    run "let a = define_actor(\"Taylor\", { health = 100 })\nreturn String.format(\"%d %s\", [a._id, a._key])"
+                        |> Expect.equal (Ok (VString "1000 Taylor"))
+            , test "each character gets the next id, in definition order" <|
+                \_ ->
+                    run "let a = define_actor(\"Taylor\", {})\nlet b = define_actor(\"Coroner\", {})\nreturn b._id"
+                        |> Expect.equal (Ok (VNumber 1001))
             , test "every other field on the table passes through untouched" <|
                 \_ ->
                     run "let a = define_actor(\"Taylor\", { health = 100 })\nreturn a.health"
@@ -179,7 +183,7 @@ suite =
                                      , ( "head5", False )
                                      , ( "head6", False )
                                      ]
-                                        |> List.map (\( layer, visible ) -> [ VString "Taylor", VString layer, VBool visible ])
+                                        |> List.map (\( layer, visible ) -> [ VNumber 1000, VString layer, VBool visible ])
                                     )
 
                         Err err ->
@@ -200,7 +204,7 @@ suite =
                     of
                         Ok ( _, state ) ->
                             List.filter (\e -> e.name == "set_layer_visible") state.pendingEffects
-                                |> Expect.equal [ { name = "set_layer_visible", args = [ VString "Taylor", VString "only_this_one", VBool False ] } ]
+                                |> Expect.equal [ { name = "set_layer_visible", args = [ VNumber 1000, VString "only_this_one", VBool False ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -262,10 +266,22 @@ suite =
                         |> Expect.equal (Err (RuntimeError (UndefinedName "define_actor")))
             ]
         , describe "define_scene (design/Engine Implementation.md's define_room, renamed to match Engine.Scene) -- currently a stub, exactly define_actor's shape" <|
-            [ test "stamps the given name onto the table as _id" <|
+            [ test "stamps the room's engine id from the room data (_rooms) as _id" <|
                 \_ ->
                     run "let s = define_scene(\"Bank\", { music_pool = \"town\" })\nreturn s._id"
-                        |> Expect.equal (Ok (VString "Bank"))
+                        |> Expect.equal (Ok (VNumber 2))
+            , test "stamps each nested object's id and its room's id from the room data, keeping its name as _key" <|
+                \_ ->
+                    run "let d = define_scene(\"Diner\", { radio = define_object(\"radio\", {}) })\nreturn String.format(\"%d %d %s\", [d.radio._id, d.radio._room_id, d.radio._key])"
+                        |> Expect.equal (Ok (VString "3001 3 radio"))
+            , test "the same object name in two rooms gets each room's own id" <|
+                \_ ->
+                    run "let a = define_scene(\"Diner\", { radio = define_object(\"radio\", {}) })\nlet b = define_scene(\"Bank\", { radio = define_object(\"radio\", {}) })\nreturn String.format(\"%d %d\", [a.radio._id, b.radio._id])"
+                        |> Expect.equal (Ok (VString "3001 3100"))
+            , test "an object the room data doesn't have gets no id (and a warning)" <|
+                \_ ->
+                    run "let d = define_scene(\"Diner\", { ghost = define_object(\"ghost\", {}) })\nreturn Table.contains(d.ghost, \"_id\")"
+                        |> Expect.equal (Ok (VBool False))
             , test "every other field on the table passes through untouched" <|
                 \_ ->
                     run "let s = define_scene(\"Bank\", { music_pool = \"town\" })\nreturn s.music_pool"
@@ -311,9 +327,9 @@ suite =
                         |> Expect.equal (Err (RuntimeError (UndefinedName "define_scene")))
             ]
         , describe "define_object -- a real, distinct native (not an alias for define_actor), currently the same stub shape" <|
-            [ test "stamps the given name onto the table as _id" <|
+            [ test "stamps the given name onto the table as _key (its id comes from its room, define_scene)" <|
                 \_ ->
-                    run "let o = define_object(\"hotDog1\", { name = \"hot dog\" })\nreturn o._id"
+                    run "let o = define_object(\"hotDog1\", { name = \"hot dog\" })\nreturn o._key"
                         |> Expect.equal (Ok (VString "hotDog1"))
             , test "every other field on the table passes through untouched" <|
                 \_ ->

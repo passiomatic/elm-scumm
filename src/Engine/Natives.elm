@@ -50,6 +50,7 @@ anywhere** either — no `Zak.Runtime.State` extension, no registry.
 -}
 
 import Dict exposing (Dict)
+import Engine exposing (ActorId)
 import Engine.Load as Load
 import Zak.Runtime as Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
 
@@ -63,12 +64,18 @@ natives =
         , ( "_register_global"
           , NativeFunction registerGlobal
           )
+
+        -- The room data `define_scene` reads its ids from. Empty by
+        -- default (a world with no rooms loaded, as in the tests); the
+        -- game seeds the real one over it (`Engine.Boot.seedRooms`).
+        , ( "_rooms", NativeZakExpr "{}" )
         ]
 
 
 {-| `_create_actor(name, table)` — the one piece of `define_actor`'s own
-Zak source (above) that genuinely can't be Zak itself: stamping `_id` via
-a direct heap write, pushing the `"create_actor"` effect that
+Zak source (above) that genuinely can't be Zak itself: allocating the
+character's engine id (`nextCharacterId`) and stamping it as `_id`, with
+the name as `_key`, via a direct heap write, pushing the `"create_actor"` effect that
 `Main.elm`'s own `applyChangesHelp` later drains into a real
 `Engine.Actor` in `model.actors`, and (see `bindGlobal`'s own doc)
 registering `name` as a global too — real DeloresDev source settles that
@@ -90,17 +97,26 @@ Leading-underscore name matches this codebase's own documented
 createActor : State -> List Value -> Result RuntimeError ( Value, State )
 createActor state args =
     case args of
-        [ VString name, (VTable id) as table ] ->
+        [ VString name, (VTable cell) as table ] ->
             let
-                fields =
-                    Dict.get id state.heap |> Maybe.withDefault Dict.empty
+                id =
+                    nextCharacterId state
 
-                stateWithId =
-                    { state | heap = Dict.insert id (Dict.insert "_id" (VString name) fields) state.heap }
+                fields =
+                    Dict.get cell state.heap |> Maybe.withDefault Dict.empty
+
+                stamped =
+                    fields
+                        |> Dict.insert "_id" (Load.idValue id)
+                        |> Dict.insert "_key" (VString name)
+
+                state1 =
+                    { state | heap = Dict.insert cell stamped state.heap }
+                        |> Runtime.bindGlobal nextCharacterIdName (Load.idValue (id + 1))
             in
             Ok
                 ( table
-                , Load.pushEffect "create_actor" [ VString name, table ] (Runtime.bindGlobal name table stateWithId)
+                , Load.pushEffect "create_actor" [ Load.idValue id, VString name, table ] (Runtime.bindGlobal name table state1)
                 )
 
         [ VString _, other ] ->
@@ -111,6 +127,25 @@ createActor state args =
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| Characters are numbered from `Engine.firstCharacterId`, in the order
+they're defined -- TWP's `newActorId`. The next free one is kept in a
+reserved global, the only place a native can keep a counter.
+-}
+nextCharacterId : State -> ActorId
+nextCharacterId state =
+    case Dict.get state.globalFrameId state.heap |> Maybe.andThen (Dict.get nextCharacterIdName) of
+        Just (VNumber n) ->
+            round n
+
+        _ ->
+            Engine.firstCharacterId
+
+
+nextCharacterIdName : String
+nextCharacterIdName =
+    "_next_character_id"
 
 
 {-| `_register_global(name, value)` — `define_scene`'s own equivalent of

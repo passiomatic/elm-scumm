@@ -129,16 +129,26 @@ codec : Codec SaveGame
 codec =
     Codec.object SaveGame
         |> Codec.field "schemaVersion" .schemaVersion Codec.int
-        |> Codec.field "actors" .actors (Codec.dict actorCodec)
+        |> Codec.field "actors" .actors actorsCodec
         |> Codec.field "currentRoomId" .currentRoomId Codec.string
         |> Codec.field "thumbnailUrl" .thumbnailUrl Codec.string
         |> Codec.buildObject
 
 
+{-| JSON object keys are strings, so ids are written with `String.fromInt`.
+-}
+actorsCodec : Codec (Dict ActorId ActorState)
+actorsCodec =
+    Codec.map
+        (Dict.foldl (\key value acc -> String.toInt key |> Maybe.map (\id -> Dict.insert id value acc) |> Maybe.withDefault acc) Dict.empty)
+        (Dict.foldl (\id value acc -> Dict.insert (String.fromInt id) value acc) Dict.empty)
+        (Codec.dict actorCodec)
+
+
 actorCodec : Codec ActorState
 actorCodec =
     Codec.object ActorState
-        |> Codec.field "id" .id Codec.string
+        |> Codec.field "id" .id Codec.int
         |> Codec.field "name" .name Codec.string
         |> Codec.field "position" .position Vector2.codec
         |> Codec.field "anchor" .anchor Vector2.codec
@@ -147,5 +157,5 @@ actorCodec =
         |> Codec.field "usePosition" .usePosition Vector2.codec
         |> Codec.field "useDirection" .useDirection Direction.codec
         |> Codec.field "interactive" .interactive Codec.bool
-        |> Codec.field "roomId" .roomId (Codec.maybe Codec.string)
+        |> Codec.field "roomId" .roomId (Codec.maybe Codec.int)
         |> Codec.buildObject

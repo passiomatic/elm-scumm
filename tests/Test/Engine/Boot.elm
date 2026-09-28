@@ -56,8 +56,8 @@ defineHelperFiles =
 applyTestChange : WorldChange -> Dict ActorId Actor -> Dict ActorId Actor
 applyTestChange change actors =
     case change of
-        CreateActor id value ->
-            Dict.insert id (Actor.make id id |> Actor.setZakBehavior value) actors
+        CreateActor id name value ->
+            Dict.insert id (Actor.make id name |> Actor.setZakBehavior value) actors
 
         ActorPlaceAt actorId roomId pos ->
             Dict.update actorId (Maybe.map (\a -> { a | roomId = Just roomId, position = pos })) actors
@@ -171,7 +171,7 @@ testSources =
 freshWorld actors =
     let
         ( env, state ) =
-            I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives testSources)))
+            (I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives testSources))) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
 
         rooms =
             Zipper.singleton (Scene.make "Diner")
@@ -187,8 +187,8 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( "$Hero", Actor.make "$Hero" "The hero" )
-                            , ( "Sheriff", Actor.make "Sheriff" "Sheriff" )
+                            [ ( 1000, Actor.make 1000 "The hero" )
+                            , ( 1001, Actor.make 1001 "Sheriff" )
                             ]
                 in
                 case freshWorld actors of
@@ -200,11 +200,11 @@ suite =
                             newState =
                                 result.state
                         in
-                        case ( Dict.get "$Hero" newActors, Dict.get "Sheriff" newActors ) of
+                        case ( Dict.get 1000 newActors, Dict.get 1001 newActors ) of
                             ( Just hero, Just sheriff ) ->
                                 Expect.all
-                                    [ \_ -> hero.zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just "$Hero")
-                                    , \_ -> sheriff.zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just "Sheriff")
+                                    [ \_ -> hero.zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just 1000)
+                                    , \_ -> sheriff.zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just 1001)
                                     , \_ ->
                                         sheriff.zakBehavior
                                             |> Maybe.andThen (\v -> Load.readField newState v "verb_talkto")
@@ -222,15 +222,15 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( "$Hero", Actor.make "$Hero" "The hero" )
-                            , ( "Sheriff", Actor.make "Sheriff" "Sheriff" )
-                            , ( "Bear", Actor.make "Bear" "Bear" )
+                            [ ( 1000, Actor.make 1000 "The hero" )
+                            , ( 1001, Actor.make 1001 "Sheriff" )
+                            , ( 1003, Actor.make 1003 "Bear" )
                             ]
                 in
                 case freshWorld actors of
                     Ok result ->
                         applyTestChanges result.changes result.actors
-                            |> Dict.get "Bear"
+                            |> Dict.get 1003
                             |> Maybe.map .zakBehavior
                             |> Expect.equal (Just Nothing)
 
@@ -246,7 +246,7 @@ suite =
                     -- regardless, exactly as it would for the real game's own
                     -- Boot.zak/Diner.zak (see this module's own doc).
                     actors =
-                        Dict.singleton "Note" (Actor.make "Note" "Note")
+                        Dict.singleton 1004 (Actor.make 1004 "Note")
                 in
                 case freshWorld actors of
                     Ok result ->
@@ -259,9 +259,9 @@ suite =
                         in
                         Expect.all
                             [ \_ -> Dict.size newActors |> Expect.equal 3
-                            , \_ -> Dict.get "Note" newActors |> Maybe.map .zakBehavior |> Expect.equal (Just Nothing)
-                            , \_ -> Dict.get "$Hero" newActors |> Maybe.andThen .zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just "$Hero")
-                            , \_ -> Dict.get "Sheriff" newActors |> Maybe.andThen .zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just "Sheriff")
+                            , \_ -> Dict.get 1004 newActors |> Maybe.map .zakBehavior |> Expect.equal (Just Nothing)
+                            , \_ -> Dict.get 1000 newActors |> Maybe.andThen .zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just 1000)
+                            , \_ -> Dict.get 1001 newActors |> Maybe.andThen .zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just 1001)
                             ]
                             ()
 
@@ -272,14 +272,14 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( "$Hero", Actor.make "$Hero" "The hero" )
-                            , ( "Sheriff", Actor.make "Sheriff" "Sheriff" )
+                            [ ( 1000, Actor.make 1000 "The hero" )
+                            , ( 1001, Actor.make 1001 "Sheriff" )
                             ]
                 in
                 case freshWorld actors of
                     Ok result ->
                         applyTestChanges result.changes result.actors
-                            |> Dict.get "Sheriff"
+                            |> Dict.get 1001
                             |> Maybe.map .hotspot
                             |> Expect.notEqual (Just Geometry.rectZero)
 
@@ -290,14 +290,14 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( "$Hero", Actor.make "$Hero" "The hero" )
-                            , ( "Sheriff", Actor.make "Sheriff" "Sheriff" )
+                            [ ( 1000, Actor.make 1000 "The hero" )
+                            , ( 1001, Actor.make 1001 "Sheriff" )
                             ]
                 in
                 case freshWorld actors of
                     Ok result ->
                         applyTestChanges result.changes result.actors
-                            |> Dict.get "Sheriff"
+                            |> Dict.get 1001
                             |> Maybe.map .hiddenLayers
                             |> Expect.equal
                                 (Just
@@ -313,8 +313,8 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( "$Hero", Actor.make "$Hero" "The hero" )
-                            , ( "Sheriff", Actor.make "Sheriff" "Sheriff" )
+                            [ ( 1000, Actor.make 1000 "The hero" )
+                            , ( 1001, Actor.make 1001 "Sheriff" )
                             ]
                 in
                 case freshWorld actors of
@@ -329,7 +329,7 @@ suite =
                         case diner.zakBehavior of
                             Just dinerValue ->
                                 Expect.all
-                                    [ \_ -> Load.actorId newState dinerValue |> Expect.equal (Just "Diner")
+                                    [ \_ -> Load.sceneId newState dinerValue |> Expect.equal (Just 3)
                                     , \_ -> Load.readField newState dinerValue "enter" |> Expect.notEqual Nothing
                                     ]
                                     ()
@@ -344,8 +344,8 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( "$Hero", Actor.make "$Hero" "The hero" )
-                            , ( "Sheriff", Actor.make "Sheriff" "Sheriff" )
+                            [ ( 1000, Actor.make 1000 "The hero" )
+                            , ( 1001, Actor.make 1001 "Sheriff" )
                             ]
                 in
                 case freshWorld actors of
@@ -355,7 +355,7 @@ suite =
                                 Zipper.current result.rooms
 
                             ( sayLineChanges, _ ) =
-                                Scene.runEnter diner "$Hero" result.state
+                                Scene.runEnter diner 1000 result.state
                         in
                         sayLineChanges |> Expect.notEqual []
 
@@ -366,9 +366,9 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( "$Hero", Actor.make "$Hero" "The hero" )
-                            , ( "Sheriff", Actor.make "Sheriff" "Sheriff" )
-                            , ( "hotDog1", Actor.make "hotDog1" "hotDog1" )
+                            [ ( 1000, Actor.make 1000 "The hero" )
+                            , ( 1001, Actor.make 1001 "Sheriff" )
+                            , ( 3000, Actor.make 3000 "hotDog1" )
                             ]
                 in
                 case freshWorld actors of
@@ -380,10 +380,10 @@ suite =
                             newState =
                                 result.state
                         in
-                        case Dict.get "hotDog1" newActors of
+                        case Dict.get 3000 newActors of
                             Just hotDog1 ->
                                 Expect.all
-                                    [ \_ -> hotDog1.zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just "hotDog1")
+                                    [ \_ -> hotDog1.zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just 3000)
                                     , \_ ->
                                         hotDog1.zakBehavior
                                             |> Maybe.andThen (\v -> Load.readField newState v "verb_lookat")
@@ -401,10 +401,10 @@ suite =
                 let
                     actors =
                         Dict.fromList
-                            [ ( "$Hero", Actor.make "$Hero" "The hero" )
-                            , ( "Sheriff", Actor.make "Sheriff" "Sheriff" )
-                            , ( "radio", Actor.make "radio" "radio" )
-                            , ( "hotDog1", Actor.make "hotDog1" "hotDog1" )
+                            [ ( 1000, Actor.make 1000 "The hero" )
+                            , ( 1001, Actor.make 1001 "Sheriff" )
+                            , ( 3001, Actor.make 3001 "radio" )
+                            , ( 3000, Actor.make 3000 "hotDog1" )
                             ]
                 in
                 case freshWorld actors of
@@ -415,11 +415,11 @@ suite =
                         in
                         Expect.all
                             [ \_ ->
-                                Dict.get "radio" newActors
+                                Dict.get 3001 newActors
                                     |> Maybe.map (\radio -> ( radio.state, radio.animation ))
                                     |> Expect.equal (Just ( Just "on", Just { name = "on", playback = Settled } ))
                             , \_ ->
-                                Dict.get "hotDog1" newActors
+                                Dict.get 3000 newActors
                                     |> Maybe.map .state
                                     |> Expect.equal (Just Nothing)
                             ]
@@ -472,7 +472,7 @@ suite =
                             )
 
                     ( env, state ) =
-                        I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sources)))
+                        (I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sources))) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
 
                     rooms =
                         Zipper.singleton (Scene.make "Diner")
@@ -486,11 +486,11 @@ suite =
                             newState =
                                 result.state
                         in
-                        case Dict.get "Coroner" newActors of
+                        case Dict.get 1000 newActors of
                             Just coroner ->
                                 Expect.all
-                                    [ \_ -> coroner.zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just "Coroner")
-                                    , \_ -> coroner.roomId |> Expect.equal (Just "Diner")
+                                    [ \_ -> coroner.zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just 1000)
+                                    , \_ -> coroner.roomId |> Expect.equal (Just 3)
                                     , \_ -> coroner.position |> Expect.equal (Vector2.vec2 330 140)
                                     ]
                                     ()
@@ -508,7 +508,7 @@ suite =
                             Dict.singleton "Boot.zak" "let x = 1"
 
                         ( env, state ) =
-                            I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sources)))
+                            (I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sources))) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
 
                         rooms =
                             Zipper.singleton (Scene.make "Diner")
@@ -523,7 +523,7 @@ suite =
                 \_ ->
                     let
                         ( env, state ) =
-                            I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives Dict.empty)))
+                            (I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives Dict.empty))) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
 
                         rooms =
                             Zipper.singleton (Scene.make "Diner")
@@ -541,7 +541,7 @@ suite =
                                 """
 
                         ( env, state ) =
-                            I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sources)))
+                            (I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sources))) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
 
                         rooms =
                             Zipper.singleton (Scene.make "Diner")
@@ -575,7 +575,7 @@ suite =
                                 )
 
                         ( env, state ) =
-                            I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sources)))
+                            (I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sources))) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
 
                         rooms =
                             Zipper.singleton (Scene.make "Diner")
@@ -583,10 +583,10 @@ suite =
                     case Boot.attachBehaviors sources env state Dict.empty rooms of
                         Ok result ->
                             applyTestChanges result.changes result.actors
-                                |> Dict.get "Extra"
+                                |> Dict.get 1000
                                 |> Maybe.andThen .zakBehavior
                                 |> Maybe.andThen (Load.actorId result.state)
-                                |> Expect.equal (Just "Extra")
+                                |> Expect.equal (Just 1000)
 
                         Err err ->
                             Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)

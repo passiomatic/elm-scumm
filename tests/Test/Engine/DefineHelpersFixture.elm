@@ -1,4 +1,4 @@
-module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, inventoryHelpersSource, systemHelpersSource)
+module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, inventoryHelpersSource, seedRooms, systemHelpersSource)
 
 {-| Hand-synced mirrors of `Game/ActorHelpers.zak`/`Game/SystemHelpers.zak`/
 `Game/Helpers.zak`'s own functional Zak code -- same shape as
@@ -34,6 +34,26 @@ its `in_inventory`.
 `Helpers.zak`/`InventoryHelpers.zak` ever change their own functional
 Zak code (not their comments).
 -}
+
+
+import Engine.Boot as Boot
+import Zak.Runtime exposing (State)
+
+
+{-| The room data the tests' scripts get their engine ids from, standing
+in for the rooms the game loads (`Engine.Boot.seedRooms`): room ids in
+name order, object ids from 3000. Only the rooms and objects the tests
+actually define are listed.
+-}
+seedRooms : State -> State
+seedRooms =
+    Boot.seedRoomData
+        [ { name = "AStreet", id = 1, objects = [] }
+        , { name = "Bank", id = 2, objects = [ ( "radio", 3100 ) ] }
+        , { name = "Diner", id = 3, objects = [ ( "hotDog1", 3000 ), ( "radio", 3001 ) ] }
+        , { name = "MainStreet", id = 4, objects = [] }
+        , { name = "TestRoom", id = 5, objects = [] }
+        ]
 
 
 actorHelpersSource : String
@@ -141,7 +161,23 @@ systemHelpersSource : String
 systemHelpersSource =
     """
     let define_scene = function(name, table):
-        table._id = name
+        let room = Table.get_default(_rooms, name, nil)
+        if room == nil:
+            Debug.log_warning(String.format("%s has no room data", [name]))
+        else:
+            table._id = room.id
+            Table.each(table, function(key, value):
+                if type(value) == "table" and "_key" in value:
+                    if value._key in room.objects:
+                        value._id = Table.get(room.objects, value._key)
+                        value._room_id = room.id
+                    else:
+                        Debug.log_warning(String.format("%s.%s has no object in the room data", [name, value._key]))
+                    end
+                end
+                return nil
+            end)
+        end
         _register_global(name, table)
         return table
     end
@@ -153,10 +189,10 @@ systemHelpersSource =
                 Table.set(door, key, value)
                 return nil
             end)
-            door._id = name
+            door._key = name
             return door
         end
-        table._id = name
+        table._key = name
         return table
     end
 
@@ -455,14 +491,14 @@ inventoryHelpersSource =
     end
 
     let get_inventory = function(actor):
-        if not Table.contains(_inventory, actor._id):
-            Table.set(_inventory, actor._id, [])
+        if not Table.contains(_inventory, actor._key):
+            Table.set(_inventory, actor._key, [])
         end
-        return Table.get(_inventory, actor._id)
+        return Table.get(_inventory, actor._key)
     end
 
     let set_inventory = function(actor, items):
-        Table.set(_inventory, actor._id, items)
+        Table.set(_inventory, actor._key, items)
         return nil
     end
 
@@ -500,4 +536,5 @@ inventoryHelpersSource =
             return { item = item, icon = get_value(item, item.icon) }
         end)
     end
-    """
+    
+"""

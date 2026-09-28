@@ -63,12 +63,36 @@
 #
 # ----------------------------------------------------------------------------
 
+# Ids are the engine's, numbers, as in TWP: a room's and each of its
+# objects' `_id` come from the room data the engine loaded (`_rooms`,
+# seeded by `Engine.Boot.seedRooms`), stamped here when the room is
+# defined -- TWP's `defineRoom`. A name is `_key`, and an object also gets
+# its room's id as `_room_id` (DeloresDev's `roomForID(_room_id)`).
+# Object names repeat across rooms (`star1`); their ids never do.
 let define_scene = function(name, table):
-    table._id = name
+    let room = Table.get_default(_rooms, name, nil)
+    if room == nil:
+        Debug.log_warning(String.format("%s has no room data", [name]))
+    else:
+        table._id = room.id
+        Table.each(table, function(key, value):
+            if type(value) == "table" and "_key" in value:
+                if value._key in room.objects:
+                    value._id = Table.get(room.objects, value._key)
+                    value._room_id = room.id
+                else:
+                    Debug.log_warning(String.format("%s.%s has no object in the room data", [name, value._key]))
+                end
+            end
+            return nil
+        end)
+    end
     _register_global(name, table)
     return table
 end
 
+# The object's `_id` is stamped by the room it's defined in
+# (`define_scene`); here it only gets its name.
 let define_object = function(name, table):
     if Table.get_default(table, "is_door", false):
         let door = Table.clone(_base_door)
@@ -76,10 +100,10 @@ let define_object = function(name, table):
             Table.set(door, key, value)
             return nil
         end)
-        door._id = name
+        door._key = name
         return door
     end
-    table._id = name
+    table._key = name
     return table
 end
 

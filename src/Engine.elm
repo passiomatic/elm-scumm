@@ -11,6 +11,10 @@ module Engine exposing
     , WalkingData
     , WorldChange(..)
     , actorsInRoom
+    , firstCharacterId
+    , firstObjectId
+    , isCharacter
+    , isObject
     , updateActor
     )
 
@@ -32,8 +36,40 @@ import Zak.Runtime exposing (Value)
 -- ACTOR
 
 
+{-| An actor's engine id: a number, allocated by the engine, never a name
+(the name is `Actor.name`, `_key` on the Zak side). Partitioned by kind,
+as in TWP (`engines/twp/resmanager.h`): characters from
+`firstCharacterId`, room objects from `firstObjectId`, so `isCharacter`/
+`isObject` are plain range checks. Room objects' names repeat across rooms
+(`star1`, `streetLight1`, ...); their ids never do.
+-}
 type alias ActorId =
-    String
+    Int
+
+
+{-| Characters (`define_actor`, allocated by `_create_actor`): 1000–2999.
+-}
+firstCharacterId : ActorId
+firstCharacterId =
+    1000
+
+
+{-| Room objects (every entry in a room's JSON, allocated when the rooms
+load): 3000 and up.
+-}
+firstObjectId : ActorId
+firstObjectId =
+    3000
+
+
+isCharacter : ActorId -> Bool
+isCharacter id =
+    id >= firstCharacterId && id < firstObjectId
+
+
+isObject : ActorId -> Bool
+isObject id =
+    id >= firstObjectId
 
 
 {-| Actor state and definition at runtime.
@@ -231,8 +267,12 @@ type alias TalkingData =
 -- SCENE
 
 
+{-| A room's engine id: a number, allocated when the rooms load (1, 2, …
+in name order). Its own namespace, apart from `ActorId`. The room's name
+(`Scene.name`) is its asset key and its global name in Zak.
+-}
 type alias SceneId =
-    String
+    Int
 
 
 type alias Scale =
@@ -273,7 +313,7 @@ type WorldChange
     | ActorSetState ActorId String Bool
     | ActorUpdate ActorId (Actor -> Actor)
     | ChangeRoom ActorId ActorId
-    | CreateActor ActorId Value
+    | CreateActor ActorId String Value
     | SelectActor ActorId
     | ActorPlaceAt ActorId SceneId Vec2
     | ActorSetCostume ActorId String

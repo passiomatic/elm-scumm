@@ -28,7 +28,7 @@ sampleState id =
     , usePosition = vec2 0 0
     , useDirection = Right
     , interactive = True
-    , roomId = Just "TestRoom"
+    , roomId = Just 5
     }
 
 
@@ -48,12 +48,12 @@ suite =
                 \_ ->
                     let
                         template =
-                            Actor.make "Bear" "Bear"
+                            Actor.make 1003 "Bear"
                                 |> Actor.setZakBehavior VNil
                                 |> Actor.walkTo (vec2 0 0) [] (vec2 1 1)
 
                         state =
-                            sampleState "Bear"
+                            sampleState 1003
 
                         result =
                             SaveGame.applyState state template
@@ -62,7 +62,7 @@ suite =
                         [ \_ -> result.name |> Expect.equal "Renamed"
                         , \_ -> result.position |> Expect.equal (vec2 5 5)
                         , \_ -> result.direction |> Expect.equal Back
-                        , \_ -> result.roomId |> Expect.equal (Just "TestRoom")
+                        , \_ -> result.roomId |> Expect.equal (Just 5)
                         , \_ -> result.zakBehavior |> Expect.equal template.zakBehavior
                         , \_ -> result.motors |> Expect.equal template.motors
                         ]
@@ -73,15 +73,15 @@ suite =
                 \_ ->
                     let
                         template =
-                            Actor.make "Bear" "Bear"
+                            Actor.make 1003 "Bear"
 
                         saveGame =
-                            { emptySaveGame | actors = Dict.singleton "Bear" (sampleState "Bear") }
+                            { emptySaveGame | actors = Dict.singleton 1003 (sampleState 1003) }
 
                         result =
-                            SaveGame.restore (Dict.singleton "Bear" template) saveGame emptyModel
+                            SaveGame.restore (Dict.singleton 1003 template) saveGame emptyModel
                     in
-                    case Dict.get "Bear" result.actors of
+                    case Dict.get 1003 result.actors of
                         Just actor ->
                             actor.position |> Expect.equal (vec2 5 5)
 
@@ -91,12 +91,12 @@ suite =
                 \_ ->
                     let
                         template =
-                            Actor.make "Note" "Note" |> Actor.setPosition (vec2 9 9)
+                            Actor.make 1004 "Note" |> Actor.setPosition (vec2 9 9)
 
                         result =
-                            SaveGame.restore (Dict.singleton "Note" template) emptySaveGame emptyModel
+                            SaveGame.restore (Dict.singleton 1004 template) emptySaveGame emptyModel
                     in
-                    case Dict.get "Note" result.actors of
+                    case Dict.get 1004 result.actors of
                         Just actor ->
                             actor.position |> Expect.equal (vec2 9 9)
 
@@ -106,11 +106,11 @@ suite =
                 \_ ->
                     let
                         saveGame =
-                            { emptySaveGame | actors = Dict.singleton "Ghost" (sampleState "Ghost") }
+                            { emptySaveGame | actors = Dict.singleton 1005 (sampleState 1005) }
 
                         result =
                             SaveGame.restore Dict.empty saveGame emptyModel
                     in
-                    Dict.get "Ghost" result.actors |> Expect.equal Nothing
+                    Dict.get 1005 result.actors |> Expect.equal Nothing
             ]
         ]

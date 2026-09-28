@@ -4,6 +4,7 @@ import AltMath.Vector2 exposing (Vec2)
 import Codec
 import Dict
 import Engine exposing (WorldChange(..))
+import List.Zipper as Zipper
 import Engine.Actor as EngineActor
 import Engine.Animation exposing (Animation)
 import Engine.Direction exposing (Direction(..))
@@ -58,7 +59,7 @@ runWithStateResult : String -> Result Error ( Value, State )
 runWithStateResult source =
     let
         ( env, state0 ) =
-            I.initialWorld (Dict.union Natives.natives (Dict.union EngineActor.natives Scene.natives))
+            (I.initialWorld (Dict.union Natives.natives (Dict.union EngineActor.natives Scene.natives)) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
 
         state1 =
             case
@@ -93,7 +94,62 @@ dropRuntimePosition error =
 suite : Test
 suite =
     describe "Engine.Scene"
-        [ describe "codec: a small, hand-written sample covering every field" <|
+        [ describe "engine ids (numbers; characters from 1000, room objects from 3000, rooms in their own namespace)" <|
+            [ test "the id ranges tell a character from a room object" <|
+                \_ ->
+                    ( ( Engine.isCharacter 1000, Engine.isCharacter 2999, Engine.isCharacter 3000 )
+                    , ( Engine.isObject 3000, Engine.isObject 1000 )
+                    )
+                        |> Expect.equal ( ( True, True, False ), ( True, False ) )
+            , test "a room's objects are numbered from the given id, in file order, in that room, keeping their names" <|
+                \_ ->
+                    decode BankFixture.json
+                        |> Result.map
+                            (\bank ->
+                                let
+                                    ( actors, nextId ) =
+                                        EngineActor.objectActors 3000 { bank | id = 2 }
+
+                                    first =
+                                        List.head bank.objects |> Maybe.map .name
+                                in
+                                ( nextId - 3000 == List.length bank.objects
+                                , Dict.get 3000 actors |> Maybe.map .name
+                                , List.all (\actor -> actor.roomId == Just 2) (Dict.values actors)
+                                )
+                                    |> Expect.equal ( True, first, True )
+                            )
+                        |> Result.withDefault (Expect.fail "BankFixture failed to decode")
+            , test "the same names in two rooms get distinct ids" <|
+                \_ ->
+                    decode BankFixture.json
+                        |> Result.map
+                            (\bank ->
+                                let
+                                    ( first, next ) =
+                                        EngineActor.objectActors 3000 { bank | id = 1 }
+
+                                    ( second, _ ) =
+                                        EngineActor.objectActors next { bank | id = 2 }
+                                in
+                                Dict.size (Dict.union first second) |> Expect.equal (2 * List.length bank.objects)
+                            )
+                        |> Result.withDefault (Expect.fail "BankFixture failed to decode")
+            , test "Scene.find finds a room by its id, not its name" <|
+                \_ ->
+                    let
+                        diner =
+                            Scene.make "Diner"
+
+                        bank =
+                            Scene.make "Bank"
+                    in
+                    Zipper.fromCons { diner | id = 3 } [ { bank | id = 2 } ]
+                        |> Scene.find 2
+                        |> Maybe.map (Zipper.current >> .name)
+                        |> Expect.equal (Just "Bank")
+            ]
+        , describe "codec: a small, hand-written sample covering every field" <|
             let
                 sample =
                     """
@@ -439,15 +495,15 @@ suite =
                             Scene.make "Diner"
                     in
                     Expect.all
-                        [ \_ -> scene.enter "$Hero" |> Expect.equal []
-                        , \_ -> scene.exit "$Hero" |> Expect.equal []
+                        [ \_ -> scene.enter 1000 |> Expect.equal []
+                        , \_ -> scene.exit 1000 |> Expect.equal []
                         , \_ -> scene.zakBehavior |> Expect.equal Nothing
                         ]
                         ()
             , test "decoding a real scene defaults enter/exit/zakBehavior the same way make does -- they aren't in the JSON at all" <|
                 \_ ->
                     decode BankFixture.json
-                        |> Result.map (\scene -> ( scene.enter "$Hero", scene.zakBehavior ))
+                        |> Result.map (\scene -> ( scene.enter 1000, scene.zakBehavior ))
                         |> Expect.equal (Ok ( [], Nothing ))
             , test "parseScaling: two \"<scale>@<y>\" strings become minScale/minY/maxScale/maxY, sorted by y regardless of source order -- no flip anymore, the JSON is expected to already be normalized top-down at conversion time (scripts/convert_wimpy.py)" <|
                 \_ ->
@@ -501,9 +557,9 @@ suite =
                                 |> Scene.setEnterScript (\actorId -> [ ActorSay actorId "elm enter" ])
 
                         ( changes, _ ) =
-                            Scene.runEnter room "$Hero" state
+                            Scene.runEnter room 1000 state
                     in
-                    changes |> Expect.equal [ ActorSay "$Hero" "elm enter" ]
+                    changes |> Expect.equal [ ActorSay 1000 "elm enter" ]
             , test "no zakBehavior at all -- falls back to the room's own Elm exit closure" <|
                 \_ ->
                     let
@@ -515,9 +571,9 @@ suite =
                                 |> Scene.setExitScript (\actorId -> [ ActorSay actorId "elm exit" ])
 
                         ( changes, _ ) =
-                            Scene.runExit room "$Hero" state
+                            Scene.runExit room 1000 state
                     in
-                    changes |> Expect.equal [ ActorSay "$Hero" "elm exit" ]
+                    changes |> Expect.equal [ ActorSay 1000 "elm exit" ]
             , test "a zakBehavior with an enter field runs it instead of the Elm closure" <|
                 \_ ->
                     let
@@ -538,9 +594,9 @@ suite =
                                 |> Scene.setZakBehavior value
 
                         ( changes, _ ) =
-                            Scene.runEnter room "$Hero" state
+                            Scene.runEnter room 1000 state
                     in
-                    changes |> Expect.equal [ ActorSay "Diner" "Something smells delicious." ]
+                    changes |> Expect.equal [ ActorSay 3 "Something smells delicious." ]
             , test "a zakBehavior that doesn't define exit falls back to the Elm closure too, not an error" <|
                 \_ ->
                     let
@@ -558,9 +614,9 @@ suite =
                                 |> Scene.setZakBehavior value
 
                         ( changes, _ ) =
-                            Scene.runExit room "$Hero" state
+                            Scene.runExit room 1000 state
                     in
-                    changes |> Expect.equal [ ActorSay "$Hero" "elm exit" ]
+                    changes |> Expect.equal [ ActorSay 1000 "elm exit" ]
             , test "an enter body raising a RuntimeError becomes a ScriptError, and state is left as it was before the call" <|
                 \_ ->
                     let
@@ -577,7 +633,7 @@ suite =
                                 |> Scene.setZakBehavior value
 
                         ( changes, newState ) =
-                            Scene.runEnter room "$Hero" state
+                            Scene.runEnter room 1000 state
                     in
                     Expect.all
                         [ \_ ->
@@ -595,7 +651,7 @@ suite =
             \_ ->
                 let
                     ( env, state1 ) =
-                        I.initialWorld (Dict.union Natives.natives (Dict.union EngineActor.natives Scene.natives))
+                        (I.initialWorld (Dict.union Natives.natives (Dict.union EngineActor.natives Scene.natives)) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
 
                     room =
                         Scene.make "Diner" |> Scene.setZakBehavior (VTable 999)
@@ -624,7 +680,7 @@ suite =
                     of
                         Ok ( _, state ) ->
                             List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible" && e.name /= "select_actor") state.pendingEffects
-                                |> Expect.equal [ { name = "enter_scene", args = [ VString "Delores", VString "MainStreetDoor" ] } ]
+                                |> Expect.equal [ { name = "enter_scene", args = [ VNumber 1001, VNumber 1000 ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)

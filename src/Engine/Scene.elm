@@ -196,7 +196,8 @@ import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..)
 
 
 type alias Scene =
-    { name : String
+    { id : SceneId
+    , name : String
     , background : List String
     , sheet : String
     , roomScale : Int
@@ -473,7 +474,8 @@ sceneCodec : String -> Codec Scene
 sceneCodec sheet =
     Codec.object
         (\name background sheet_ roomScale ambientLight layers objects size scaling walkboxes lights ->
-            { name = name
+            { id = 0
+            , name = name
             , background = background
             , sheet = sheet_
             , roomScale = roomScale
@@ -606,12 +608,14 @@ objectKindCodec =
 asset (`codec`); this is what tests reach for instead. `enter`/`exit`/
 `zakBehavior` stay their no-op/`Nothing` defaults until `setEnterScript`/
 `setExitScript`/`setZakBehavior` (or, in practice, `Engine.Boot.attachAll`
-matching a `define_scene` table by id) replace them -- the decoder
+matching a `define_scene` table by name) replace them -- the decoder
 (`sceneCodec`) defaults them the exact same way for a real, loaded scene.
+`id` is 0 until the rooms are numbered at load (`Main.startPlaying`).
 -}
-make : SceneId -> Scene
-make id =
-    { name = id
+make : String -> Scene
+make name =
+    { id = 0
+    , name = name
     , background = []
     , sheet = ""
     , roomScale = 1
@@ -721,7 +725,7 @@ callHook state fnValue args =
 
 find : SceneId -> Zipper Scene -> Maybe (Zipper Scene)
 find id scenes =
-    Zipper.findFirst (\scene -> scene.name == id) scenes
+    Zipper.findFirst (\scene -> scene.id == id) scenes
 
 
 
@@ -787,7 +791,7 @@ enterFromNative state args =
         [ doorValue ] ->
             case ( Load.currentActorId state, Load.actorId state doorValue ) of
                 ( Just actorId, Just doorId ) ->
-                    Ok ( VNil, Load.pushEffect "enter_scene" [ VString actorId, VString doorId ] state )
+                    Ok ( VNil, Load.pushEffect "enter_scene" [ Load.idValue actorId, Load.idValue doorId ] state )
 
                 ( Nothing, _ ) ->
                     Err (UndefinedName "_current_actor")

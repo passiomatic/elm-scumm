@@ -1,4 +1,4 @@
-module Viewport exposing
+module Engine.Viewport exposing
     ( Viewport
     , init
     , resize

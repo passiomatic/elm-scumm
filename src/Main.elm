@@ -20,6 +20,7 @@ import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
+import Engine.Viewport as Viewport exposing (Viewport)
 import Html as H exposing (Html)
 import Html.Attributes as A
 import Html.Events.Extra.Mouse as Mouse exposing (Button(..), Event, EventOptions)
@@ -36,7 +37,6 @@ import Svg.Attributes as SvgA
 import Task
 import Time exposing (Posix)
 import Verb
-import Viewport exposing (Viewport)
 import WebGL
 import WebGL.Texture as GLTexture
 import Zak.Helpers

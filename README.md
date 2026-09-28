@@ -22,23 +22,3 @@ The default `index.html` served by elm-watch has direct links to the game and ot
 This makefile task will use the Elm compiler with full optmization to build a ready-to-deploy game:
 
     make build-opt
-
-## Build the documentation
-
-The project uses [mkdocs][m] to convert the Markdown files into browsable HTML pages.
-
-To rebuild the docs, first create a Pyhton virtual env and install all the required mkdocs dependencies with:
-
-    python -m venv .venv            
-    source .venv/bin/activate
-    pip install -r requrements.txt
-
-Then run:
-
-    make guide
-
-The guide will be available in `./build/Guide/Index.html`.
-
-[1]: https://github.com/lydell/elm-watch
-[s]: https://en.wikipedia.org/wiki/SCUMM
-[m]: https://www.mkdocs.org

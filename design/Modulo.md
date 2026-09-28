@@ -6,6 +6,7 @@ A modulo operation for Zak: which semantics, operator or function, and how it re
 - Elm's `modBy` / `remainderBy`: https://package.elm-lang.org/packages/elm/core/latest/Basics#modBy
 - Daan Leijen, *Division and Modulus for Computer Scientists* (linked from Elm's docs): https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/divmodnote-letter.pdf
 - Python's `%` (floored).
+- Squirrel 3.2 (Homebrew `squirrel-lang`), run locally, plus its VM source `squirrel/sqvm.cpp` at tag `v3.2` (github.com/albertodemichelis/squirrel), fetched with `gh`.
 - Zak source in `../elm-zak`: `src/Zak/Interpreter.elm` (`evalBinary`, `checkedDivide`), `src/Zak/Parser.elm` (`multiplicativeOp`).
 
 ## What Zak has today
@@ -26,12 +27,34 @@ a == b * (a // b) + a % b
 
 | | `-7 % 3` | `7 % -3` | `-7 % -3` | Sign of the result | Used by |
 |---|---|---|---|---|---|
-| **T**: truncated (rounds toward 0) | -1 | 1 | -1 | same as the left number | C, JS, Elm `remainderBy`; Squirrel/Dinky probably (C style, not verified) |
+| **T**: truncated (rounds toward 0) | -1 | 1 | -1 | same as the left number | C, JS, Squirrel, Elm `remainderBy` |
 | **F**: floored | 2 | -2 | -1 | same as the right number | Python `%`, Lua `%`, Elm `modBy` |
 | **E**: Euclidean | 2 | 1 | 2 | never negative | Leijen's recommendation |
 
 - **F and E give the same answer whenever the divisor is positive**, which covers nearly all game uses: wrapping an index or animation frame, `angle % 360`, "every Nth tick". They differ only when you divide by a negative number, which is rare.
 - **T is the one that causes bugs.** Stepping back through a list with `(i - 1) % n` gives `-1` when `i` is 0. This is the pitfall Leijen's paper warns about.
+
+## What Squirrel does
+
+Squirrel's `%` is **truncated**, like C's: the result takes the sign of the left number. Checked by running Squirrel 3.2:
+
+| Expression | Squirrel | Truncated `/` |
+|---|---|---|
+| `-7 % 3` | -1 | `-7 / 3 == -2` |
+| `7 % -3` | 1 | `7 / -3 == -2` |
+| `-7 % -3` | -1 | `-7 / -3 == 2` |
+| `-1 % 4` | -1 | |
+| `5.5 % 2` | 1.5 | |
+
+- **Integers** use C's `%` directly (`res = i1 % i2`). Squirrel's integer `/` also truncates, so its `/` and `%` are a consistent T pair.
+- **Floats** use C's `fmod`, which is truncated too.
+- **Modulo by zero is broken for integers.** The VM raises `"modulo by zero"`, but the `_OP_MOD` case calls `ARITH_OP` without the `_GUARD` wrapper that `/` has (`sqvm.cpp:875` at v3.2; unchanged on master). The error is never thrown:
+  - `local a = 7; local b = 0; a % b` evaluates to `null` without an error;
+  - the constant expression `7 % 0` evaluates to `7`;
+  - integer `7 / 0` correctly raises `"division by zero"`.
+- **Float modulo by zero** returns `nan`, with no error either. Float `/` by zero likewise doesn't raise; only integer `/` does.
+
+**Dinky.** DeloresDev's docs (`HelpDocsHtml`) don't define `%`. The one use in its scripts is `open_count++ % 4 == 0` (`Scripts/Rooms/Nickel.dinky:334`), with a non-negative left number and a positive divisor. There T, F and E all agree, so matching Dinky doesn't force a choice.
 
 ## Why choosing E means changing `//`
 
@@ -76,4 +99,3 @@ Euclidean is the choice in principle, but it only wins for negative divisors and
 - Floored `%` (recommended) or Euclidean with `//` redefined?
 - `%` operator or `Math.mod` function?
 - Fractional numbers allowed (recommended), or whole numbers only?
-- Check what Squirrel/Dinky's `%` actually does, if matching Dinky scripts matters.

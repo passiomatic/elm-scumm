@@ -135,7 +135,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 | Item | What's missing | Size |
 |---|---|---|
 | ~~**Hover text built in Zak** (`_create_hover_name`)~~ | **Done in phase 1**, via `Actor.queryGlobal` | |
-| **Every verb runs in its own thread** (no more `Thread.start` boilerplate), and a new click cancels the previous verb | A `Thread.stop(id)` native (Zak has `start`/`join`/`wait_*` but no stop) | Small |
+| **Every verb runs in its own thread** (no more `Thread.start` boilerplate), and a new click cancels the previous verb | `Thread.stop(id)` now exists (it stops waiting threads only, a no-op on the running one); still missing is running each verb in a thread and stopping `actor._verb_tid` on the next click | Small |
 | **`objectTouchable`** ~~done~~ / **`objectHidden`** | `objectTouchable` is done as `Actor.set_interactive`/`Actor.is_interactive`, with `GONE` making an object non-interactive (`design/Doors.md`). `objectHidden` is still missing | Small |
 | **`findActorObjectAt` semantics** (actors take priority; never the selected actor) | A change to `Actor.findAt` in Elm | Small |
 | **Reach animation** (`actorQuickReach`) | Probably `play_animation("reach_med")` plus a wait; first check that the costume has `reach_low/med/high` | Small, once the art is checked |
@@ -165,7 +165,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 
 1. ~~**Hover text from Zak**~~ **Done:** `Actor.queryGlobal` + `_create_hover_name`, `master_verb_names`, `get_value`, `verb_X_desc`. "Look at MainStreetDoor" became "Leave the Diner".
 2. **`registerVerbs` + `verb_ok_*`:** hover text and left-click only offer valid verbs, and Elm's `Actor.defaultVerb` fallback logic goes away.
-3. ~~**`door_verbs`/`to_door`/`exit_room_from_door`**~~ **Done** (`is_door`, `design/Doors.md`). Still open from this step: `Thread.stop` and "every verb runs in its own thread".
+3. ~~**`door_verbs`/`to_door`/`exit_room_from_door`**~~ **Done** (`is_door`, `design/Doors.md`). Still open from this step: "every verb runs in its own thread" (`Thread.stop` is done).
 4. The rest of §1 (`verb_no_walkto`, per-actor distances, `cantReach`, reach animation), then the `findAt` fix.
 
 ## Stale notes elsewhere

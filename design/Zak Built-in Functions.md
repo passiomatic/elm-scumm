@@ -390,8 +390,10 @@ The namespace itself was `Threading` through the rest of this redesign, then ren
 
 All four function names shortened/clarified in one pass, following straight on from the `Threading` → `Thread` namespace rename above: `start_thread`/`start_global_thread` dropped their now-redundant `_thread` suffix once they read as `Thread.start(...)`/`Thread.start_global(...)` — the namespace already says "thread," repeating it in the function name added nothing. `yield_time`/`yield_while_running` became `wait_for`/`join`: `wait_for(seconds)` reads directly as "wait for this many seconds," and `join(thread_id)` matches Python's own `Thread.join()` — "wait for this thread to finish" is exactly what `join` conventionally means, and it's shorter than what it replaced. Every one of these is a rename only — nothing about what any function does changed, matching the namespace rename right before it.
 
-### Open naming points, not yet decided
+### Decided: `Thread.stop(thread_id)`, not `Thread.kill`
 
-* Add `Thread.kill(thread_id)`, like Ruby's own richer thread API (beyond Python's, which has no equivalent) — forcibly stop a thread rather than just waiting for it. Not yet implemented; no forced-stop mechanism exists in the scheduler today for it to call into.
+Added as `stop`, matching DeloresDev's `stopthread`, rather than the `kill` floated earlier. It removes a *waiting* thread from the scheduler: it never resumes, can't be restarted, and anything `join`ing on it is released. An unknown or finished id does nothing, the same softening `join` has.
 
-The namespace now reads as `Thread.start(...)` / `Thread.start_global(...)` / `Thread.wait_for(...)` / `Thread.join(...)` end to end — every rename this page's naming notes discuss above has landed; `kill` above is the only remaining open idea, and it's a new function, not a rename of an existing one.
+Stopping the thread that's currently running (the caller itself, or a thread further up the call chain) is a no-op, by choice: making it halt on the spot would need the interpreter to track the running thread and a new "stopped" wait condition threaded through `start` and `tick`. A thread ends itself by returning from its closure instead. The only scheduler change is `tick` skipping a thread that another thread stopped earlier in the same pass.
+
+The namespace now reads as `Thread.start(...)` / `Thread.start_global(...)` / `Thread.wait_for(...)` / `Thread.join(...)` / `Thread.stop(...)` end to end.

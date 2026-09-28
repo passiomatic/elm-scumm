@@ -57,9 +57,9 @@
 #
 #  Wired into the live game via Engine.Boot -- this file is fetched for
 #  real (Engine.Assets.fetchText, per Engine.Boot.sourceUrls), not a
-#  compiled-in copy. MainStreet <-> Diner is wired (`dinerDoor`,
-#  `is_door`); MainStreet <-> AStreet (`AStreetDoor`, a street exit) isn't
-#  yet. `SpriteSheets/MainStreet.png`/`.json` do exist though (real
+#  compiled-in copy. MainStreet <-> Diner (`dinerDoor`, `is_door`) and
+#  MainStreet <-> AStreet (`AStreetDoor`, a street exit) are wired;
+#  `bankDoor` is ported but stays non-interactive until there's a Bank.zak. `SpriteSheets/MainStreet.png`/`.json` do exist though (real
 #  TexturePacker output, same shape as Diner's and AStreet's own), so once
 #  wired, MainStreet is renderable via `Engine.Scene.entitiesWithZOrder`
 #  the same way Diner already is -- no separate art pipeline gap here.
@@ -75,6 +75,10 @@ let defineMainStreet = function():
     let MainStreet = define_scene("MainStreet", {
         enter = function(self, from_door):
             Actor.say_line(Delores, "The diner's not far from here.")
+            # The real bankDoor's own `enter()`: `objectTouchable(this,
+            # Bank.open ? YES : NO)`. Objects get no `enter` call here, and
+            # there's no Bank.zak (or `Bank.open`) yet, so it's always shut.
+            Actor.set_interactive(self.bankDoor, false)
             return nil
         end,
         exit = function(self):
@@ -82,7 +86,30 @@ let defineMainStreet = function():
         end,
 
         # --------------------------------------------------------------
-        # Objects. Real `door_verbs = YES`/`to_door = @Diner.MainStreetDoor`
+        # Objects.
+
+        # Real `AStreetDoor` (MainStreet.dinky:77-84): a street exit, no
+        # door art. `default_verb` stands in for `registerVerbs`, which
+        # picks walkto for an object whose only verb is walkto.
+        AStreetDoor = define_object("AStreetDoor", {
+            name = "A Street",
+            default_verb = "verb_walk_to",
+            verb_walk_to = function(self):
+                exit_room_from_door(self, AStreet.mainStreetDoor)
+                return nil
+            end
+        }),
+
+        # Real `bankDoor` (MainStreet.dinky:258-268); its `VERB(lookat)` is
+        # empty, so none is ported. Made non-interactive in `enter` above.
+        bankDoor = define_object("bankDoor", {
+            name = "bank door",
+            is_door = true,
+            verb_use_desc = "Enter bank",
+            to_door = function(): return Bank.frontDoor end
+        }),
+
+        # Real `door_verbs = YES`/`to_door = @Diner.MainStreetDoor`
         # (MainStreet.dinky:244-255): open, close and use come from
         # `is_door` (Game/SystemHelpers.zak's `_base_door`). The real
         # look-at's second, `ONCE` line isn't ported.

@@ -837,6 +837,21 @@ queryStateSuite =
                 in
                 ( stateField door, stateField (Actor.setState "open" Engine.Settled door) )
                     |> Expect.equal ( Just VNil, Just (VString "open") )
+        , test "stamps _interactive? from the object's interactive flag" <|
+            \_ ->
+                let
+                    ( value, state ) =
+                        runWithState "return define_object(\"bankDoor\", {})"
+
+                    door =
+                        Actor.make "bankDoor" "bankDoor" |> Actor.setZakBehavior value
+
+                    stamped actor =
+                        Actor.refreshLiveState (Dict.singleton "bankDoor" actor) state
+                            |> (\newState -> Load.readField newState value "_interactive?")
+                in
+                ( stamped door, stamped (Actor.setInteractive False door) )
+                    |> Expect.equal ( Just (VBool True), Just (VBool False) )
         , test "an actor with no zakBehavior at all is skipped -- no crash, state genuinely unchanged" <|
             \_ ->
                 let

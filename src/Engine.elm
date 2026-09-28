@@ -283,6 +283,7 @@ type WorldChange
     | ActorSetHotspot ActorId Rect
     | ActorSetLayerVisible ActorId String Bool
     | ActorSetIgnoresWalkboxes ActorId Bool
+    | ActorSetInteractive ActorId Bool
     | ScriptError String
     | Wait Float
     | StartFx SceneFx

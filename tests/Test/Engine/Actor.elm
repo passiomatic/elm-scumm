@@ -285,6 +285,34 @@ suite =
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (VString "open"))
             ]
+        , describe "Actor.set_interactive(object, interactive) / Actor.is_interactive(object) -- DeloresDev's objectTouchable" <|
+            [ test "queues a set_interactive effect naming the object's id" <|
+                \_ ->
+                    runWithState "let door = define_object(\"door\", {})\nActor.set_interactive(door, false)\nreturn nil"
+                        |> Result.map (Tuple.second >> .pendingEffects)
+                        |> Expect.equal (Ok [ { name = "set_interactive", args = [ VString "door", VBool False ] } ])
+            , test "wrong second argument type" <|
+                \_ ->
+                    runWithState "let door = define_object(\"door\", {})\nreturn Actor.set_interactive(door, 1)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Bool", got = VNumber 1 })))
+            , test "an object argument with no id field is a TypeError, not a crash" <|
+                \_ ->
+                    case runWithState "return Actor.set_interactive({ name = \"door\" }, false)" of
+                        Err (RuntimeError (TypeError { expected })) ->
+                            Expect.equal "an actor table (with an id field)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithState "let door = define_object(\"door\", {})\nreturn Actor.set_interactive(door)"
+                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            , test "Actor.is_interactive reads the engine-stamped flag" <|
+                \_ ->
+                    runWithState "return Actor.is_interactive({ _interactive? = false })"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (VBool False))
+            ]
         , describe "Doors: define_object with is_door = true (Game/SystemHelpers.zak's _base_door, ported from _initObject's door_verbs and exitRoomFromDoor)" <|
             let
                 -- Two paired doors and a selected actor. `street`'s
@@ -379,6 +407,20 @@ suite =
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "a street exit arrives at the other exit with no state to open, and steps into the room" <|
+                \_ ->
+                    run "let exits = {}\nexits.a = define_object(\"a_exit\", { name = \"A Street\", default_verb = \"verb_walk_to\", verb_walk_to = function(self):\n    exit_room_from_door(self, exits.b)\n    return nil\nend })\nexits.b = define_object(\"b_exit\", { name = \"Main Street\" })\nexits.a.verb_walk_to(exits.a)\nreturn nil"
+                        |> Result.map (Tuple.second >> doorEffects)
+                        |> Expect.equal
+                            (Ok
+                                [ { name = "enter_scene", args = [ VString "Delores", VString "b_exit" ] }
+                                , { name = "walk_forward", args = [ VString "Delores", VNumber 4 ] }
+                                ]
+                            )
+            , test "hover: a street exit offers to walk there" <|
+                \_ ->
+                    returns "let exit = define_object(\"a_exit\", { name = \"A Street\", default_verb = \"verb_walk_to\", verb_walk_to = function(self): return nil end })\nreturn _create_hover_name(exit)"
+                        |> Expect.equal (Ok (VString "Walk to A Street"))
             , test "hover: a closed door offers to open it, an open one says where it leads" <|
                 \_ ->
                     returns "let closed = _create_hover_name(doors.street)\ndoors.street.default_verb = \"verb_use\"\ndoors.street._state = \"open\"\nreturn String.format(\"%s / %s\", [closed, _create_hover_name(doors.street)])"
@@ -1000,6 +1042,18 @@ suite =
                     Actor.setState "open" Settled door
                         |> (\a -> ( a.state, a.animation ))
                         |> Expect.equal ( Just "open", Just { name = "open", playback = Settled } )
+            , test "setState to gone makes the object non-interactive, and another state doesn't undo it" <|
+                \_ ->
+                    let
+                        bottle =
+                            Actor.make "bottle" "bottle" |> Actor.setState "gone" Settled
+                    in
+                    ( bottle.interactive, (Actor.setState "here" Settled bottle).interactive )
+                        |> Expect.equal ( False, False )
+            , test "any other state leaves interactive alone" <|
+                \_ ->
+                    (Actor.make "door" "door" |> Actor.setState "open" Settled).interactive
+                        |> Expect.equal True
             , test "setState on an object with no render data only records the label" <|
                 \_ ->
                     Actor.make "trigger" "trigger"

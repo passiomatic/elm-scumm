@@ -43,14 +43,12 @@
 #  `mainStreetDoor` object (a plain walkto, no `to_door`) is the door back
 #  the other way. So this scene's real neighbor is MainStreet, not Diner.
 #
-#  Only `enter`/`exit` are defined, same shape as Diner.zak's.
+#  `enter`/`exit` plus the street exit back to MainStreet
+#  (`mainStreetDoor`) are defined.
 #
 #  Wired into the live game via Engine.Boot -- this file is fetched for
 #  real (Engine.Assets.fetchText, per Engine.Boot.sourceUrls), not a
-#  compiled-in copy. Still not yet true: an actual door connecting
-#  AStreet and MainStreet, real, clickable in-game traversal via the
-#  promoted door object-actors both scenes' own JSON geometry already
-#  provides -- separate, subsequent wiring work.
+#  compiled-in copy. AStreet <-> MainStreet is wired both ways.
 #
 # ----------------------------------------------------------------------------
 
@@ -67,7 +65,18 @@ let defineAStreet = function():
         end,
         exit = function(self):
             return nil
-        end
+        end,
+
+        # Real `mainStreetDoor` (AStreet.dinky:258-265): a street exit back
+        # to MainStreet, the mirror of MainStreet's `AStreetDoor`.
+        mainStreetDoor = define_object("mainStreetDoor", {
+            name = "Main Street",
+            default_verb = "verb_walk_to",
+            verb_walk_to = function(self):
+                exit_room_from_door(self, MainStreet.AStreetDoor)
+                return nil
+            end
+        })
     })
     return nil
 end

@@ -96,3 +96,10 @@ const FX_BLINDS_UP = "blinds_up"
 const FX_BLINDS_DOWN = "blinds_down"
 const FX_FADE_IN = "fade_in"
 const FX_FADE_OUT = "fade_out"
+
+# Object states (`Actor.set_state`). DeloresDev writes these as plain
+# strings; `GONE` also makes the object non-interactive (the engine checks
+# the same string, `Engine.Actor.setState`).
+const OPEN = "open"
+const CLOSED = "closed"
+const GONE = "gone"

@@ -234,6 +234,9 @@ toWorldChange effect =
         ( "set_ignores_walkboxes", [ VString id, VBool ignoresWalkboxes ] ) ->
             Just (ActorSetIgnoresWalkboxes id ignoresWalkboxes)
 
+        ( "set_interactive", [ VString id, VBool interactive ] ) ->
+            Just (ActorSetInteractive id interactive)
+
         ( "enter_scene", [ VString subjectId, VString doorId ] ) ->
             Just (ChangeRoom subjectId doorId)
 

@@ -129,7 +129,12 @@ helpersSource =
     const FX_BLINDS_DOWN = "blinds_down"
     const FX_FADE_IN = "fade_in"
     const FX_FADE_OUT = "fade_out"
-    """
+
+    const OPEN = "open"
+    const CLOSED = "closed"
+    const GONE = "gone"
+    
+"""
 
 
 systemHelpersSource : String
@@ -156,15 +161,15 @@ systemHelpersSource =
     end
 
     let _base_door = {
-        initial_state = "closed",
+        initial_state = CLOSED,
         default_verb = "verb_open",
         autoclose = true,
         verb_open = function(self, noun2 = nil):
-            if Actor.state(self) != "open":
-                Actor.set_state(self, "open")
+            if Actor.state(self) != OPEN:
+                Actor.set_state(self, OPEN)
                 let to = _to_door(self)
                 if to != nil:
-                    Actor.set_state(to, "open")
+                    Actor.set_state(to, OPEN)
                     to.default_verb = "verb_use"
                 end
             end
@@ -172,11 +177,11 @@ systemHelpersSource =
             return nil
         end,
         verb_close = function(self, noun2 = nil):
-            if Actor.state(self) != "closed":
-                Actor.set_state(self, "closed")
+            if Actor.state(self) != CLOSED:
+                Actor.set_state(self, CLOSED)
                 let to = _to_door(self)
                 if to != nil:
-                    Actor.set_state(to, "closed")
+                    Actor.set_state(to, CLOSED)
                     to.default_verb = "verb_open"
                 end
             end
@@ -185,14 +190,14 @@ systemHelpersSource =
         end,
         verb_use = function(self, noun2 = nil):
             let to = _to_door(self)
-            if Actor.state(self) == "open" and to != nil:
+            if Actor.state(self) == OPEN and to != nil:
                 exit_room_from_door(self, to)
             end
             return nil
         end,
-        verb_ok_open = function(self, noun2 = nil): return Actor.state(self) != "open" end,
-        verb_ok_close = function(self, noun2 = nil): return Actor.state(self) == "open" end,
-        verb_ok_use = function(self, noun2 = nil): return Actor.state(self) == "open" end
+        verb_ok_open = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
+        verb_ok_close = function(self, noun2 = nil): return Actor.state(self) == OPEN end,
+        verb_ok_use = function(self, noun2 = nil): return Actor.state(self) == OPEN end
     }
 
     let _to_door = function(door):
@@ -204,7 +209,9 @@ systemHelpersSource =
     end
 
     let exit_room_from_door = function(from, to):
-        Actor.set_state(to, "open", true)
+        if "verb_open" in to:
+            Actor.set_state(to, OPEN, true)
+        end
         Scene.enter_from(to)
         let entered = Table.get_default(to, "entered_using", nil)
         if entered != nil:

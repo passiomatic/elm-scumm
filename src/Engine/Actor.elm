@@ -175,10 +175,20 @@ setAnimation name playback actor =
 {-| DeloresDev's `objectState`: records `state` and shows the animation
 of the same name (`setAnimation`, so an actor with no render data only
 gets the label). `Settled` for its `INSTANT` form.
+
+`"gone"` (`GONE` in `Game/Helpers.zak`) also makes the object
+non-interactive, as in DeloresDev and TWP ("Once an object is set to
+GONE, if you want to make it visible and touchable again, you have to
+set both", `engines/twp/objlib.cpp`). One-way: another state doesn't
+make it interactive again, `Actor.set_interactive` does.
 -}
 setState : String -> Playback -> Actor -> Actor
 setState state playback actor =
-    { actor | state = Just state } |> setAnimation state playback
+    { actor
+        | state = Just state
+        , interactive = actor.interactive && state /= "gone"
+    }
+        |> setAnimation state playback
 
 
 {-| A looping animation on the shared wall clock (the epoch), the way
@@ -1635,6 +1645,8 @@ natives =
                     , ( "hide_layer", NativeFunction hideLayerNative )
                     , ( "show_layer", NativeFunction showLayerNative )
                     , ( "use_walkbox_set", NativeFunction useWalkboxSetNative )
+                    , ( "set_interactive", NativeFunction setInteractiveNative )
+                    , ( "is_interactive", NativeZakExpr "function(object): return object._interactive? end" )
                     , ( "walking?", NativeZakExpr "function(actor): return actor._walking? end" )
                     , ( "talking?", NativeZakExpr "function(actor): return actor._talking? end" )
                     , ( "position", NativeZakExpr "function(actor): return actor._position end" )
@@ -2203,6 +2215,32 @@ useWalkboxSetNative state args =
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
+
+        [ _, other ] ->
+            Err (TypeError { expected = "Bool", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.set_interactive(object, interactive)`, DeloresDev's
+`objectTouchable(object, state)`: whether the player can hover and click
+the object (`findAt` skips a non-interactive one). Read back with
+`Actor.is_interactive(object)`, a stamped field like `Actor.position`.
+
+Setting an object's state to `GONE` also makes it non-interactive
+(`setState`); this is how to make it interactive again.
+-}
+setInteractiveNative : State -> List Value -> Result RuntimeError ( Value, State )
+setInteractiveNative state args =
+    case args of
+        [ objectValue, VBool interactive ] ->
+            case Load.actorId state objectValue of
+                Just actorId ->
+                    Ok ( VNil, Load.pushEffect "set_interactive" [ VString actorId, VBool interactive ] state )
+
+                Nothing ->
+                    Err (TypeError { expected = "an actor table (with an id field)", got = objectValue })
 
         [ _, other ] ->
             Err (TypeError { expected = "Bool", got = other })

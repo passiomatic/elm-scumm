@@ -49,6 +49,14 @@
 #
 # ----------------------------------------------------------------------------
 
+# Pure, no-dependency helpers and the shared constants (`BACK`/`FRONT`,
+# `FX_*`, `OPEN`/`CLOSED`/`GONE`) come first: they're this project's
+# equivalent of real `Defines.dinky`, which every real script sees (it's
+# included, ahead of every import). `SystemHelpers.zak` needs them at load
+# time -- `_base_door`'s `initial_state = CLOSED` is evaluated when the
+# table is built, not when a door is used.
+import("Helpers.zak")
+
 # `define_actor`/`define_scene`/`define_object` themselves used to be
 # hardcoded Elm string literals (`Engine.Natives`'s own `NativeZakExpr`
 # entries) -- now real Zak source, loaded like everything else, matching
@@ -61,12 +69,6 @@
 # time), but there's no reason not to match the reference's own ordering.
 import("ActorHelpers.zak")
 import("SystemHelpers.zak")
-
-# Loads pure, no-dependency helpers first (matching the old, external
-# load order, kept here now instead) -- nothing below actually needs
-# these yet, but there's no reason to place it later than the real
-# DeloresDev convention (`Boot.dinky`'s own `import(...)` chain) would.
-import("Helpers.zak")
 
 # Inventory: the helpers (real `InventoryHelpers.dinky`), then the item
 # definitions themselves (real `Inventory.dinky`).

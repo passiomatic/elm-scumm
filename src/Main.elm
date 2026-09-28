@@ -1394,6 +1394,9 @@ applyChangesHelp dt changes model =
                 ActorSetIgnoresWalkboxes actorId ignoresWalkboxes ->
                     applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setIgnoresWalkboxes ignoresWalkboxes) model.actors }
 
+                ActorSetInteractive actorId interactive ->
+                    applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setInteractive interactive) model.actors }
+
                 ChangeRoom actorId doorId ->
                     let
                         door =

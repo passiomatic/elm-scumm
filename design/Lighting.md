@@ -6,7 +6,7 @@ What we know about room lighting in DeloresDev (and, for comparison, ScummVM's `
 
 | Piece | Status |
 |---|---|
-| Room `ambientLight` | **Decoded** (`Scene.ambientLight : Color`) and **rendered**: `Engine.Shaders.fragmentShader` multiplies every sampled pixel by `min(ambient, 1)`, for sprites **and** background tiles. See the open question on ambient scope below. |
+| Room `ambientLight` | **Decoded** (`Scene.ambientLight : Color`) but **not applied**: `Main.ambientLight` passes pure white to the shader for sprites and background tiles alike, with the room's value commented out. Ambient never tints the background (see "Decided" below), and nothing is lit yet. The shader still multiplies every pixel by `min(ambient, 1)`, so white leaves it unchanged. |
 | Room lights | **Decoded only** (`Scene.lights : List Light`, `Engine.Scene`). Nothing renders them yet. |
 | Converter | `scripts/convert_wimpy.py` (`convert_light`) normalises lights into the engine's shape once, at conversion time. The 4 rooms in `Game/Scenes/` have been regenerated. |
 | On/off state | Not modelled. It will be runtime scene state, not data, since lights start on (see below). |
@@ -94,18 +94,20 @@ type alias Flicker = { color : Color, rate : Float }
 
 `Scene.lights` is optional in the JSON and defaults to `[]`. The codec tests in `tests/Test/Engine/Scene.elm` use real converted values: Diner 2 (clipping), AStreet 0 (flicker), Bank 0 (plain), plus an `innerRadius = 0` case.
 
+## Decided
+
+- **Ambient doesn't tint background tiles.** As in TWP, where only lit objects use the lighting shader. DeloresDev's ambient values (e.g. Diner `#cc9c7e`) are meant to tint *actors* to match a background already painted with its lighting; applying them to the tiles darkened backgrounds by roughly 20–40%. Until lit actors are rendered, everything is drawn with pure white ambient.
+
 ## Open questions
 
-1. **Should ambient tint background tiles?** Today it does. In TWP it never does (only lit objects), and DeloresDev's ambient values (e.g. Diner `#cc9c7e`) look designed to tint *actors* to match a background already painted with its lighting. If so, we currently darken backgrounds by roughly 20–40% for no reason. **Needs a decision.**
-2. **Is `pos` floor-up?** This is inferred. Confirm visually against MainStreet's street lamps once lights render.
-3. **The falloff curve** between `innerRadius` and `outerRadius`: TWP's piecewise-linear curve, or something else?
-4. **The unit of `rate`**, and the exact fire-shimmer behaviour.
-5. **How `clipping` applies**: a hard cut at the rect's edge, or something softer?
-6. **Actors lit by default?** Inferred from `actorUseLighting` never being called.
+1. **Is `pos` floor-up?** This is inferred. Confirm visually against MainStreet's street lamps once lights render.
+2. **The falloff curve** between `innerRadius` and `outerRadius`: TWP's piecewise-linear curve, or something else?
+3. **The unit of `rate`**, and the exact fire-shimmer behaviour.
+4. **How `clipping` applies**: a hard cut at the rect's edge, or something softer?
+5. **Actors lit by default?** Inferred from `actorUseLighting` never being called.
 
 ## Next steps (proposed, in order)
 
-1. Decide open question 1 (ambient scope), since it affects the current rendering.
-2. Render lights for lit things only: actors by default, plus objects that opt in. Start from TWP's shader formula, with DeloresDev's omnidirectional lights and `clipping`. This is also where open question 2 gets confirmed visually.
-3. Runtime on/off state plus `Scene.light_enable(id, on)`-style natives (DeloresDev's `roomLightEnable`), then script-settable ambient.
-4. Fire flicker (`Flicker`), once `rate`'s behaviour is understood well enough.
+1. Render lights for lit things only: actors by default, plus objects that opt in. Start from TWP's shader formula, with DeloresDev's omnidirectional lights and `clipping`. This is also where open question 1 gets confirmed visually.
+2. Runtime on/off state plus `Scene.light_enable(id, on)`-style natives (DeloresDev's `roomLightEnable`), then script-settable ambient.
+3. Fire flicker (`Flicker`), once `rate`'s behaviour is understood well enough.

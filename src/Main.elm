@@ -1749,10 +1749,22 @@ actorEntities projectionMatrix camera model sceneAssets actor =
                 scale =
                     Scene.scaleAt (Scene.parseScaling sceneAssets.scene.scaling) pivot.y
             in
-            Actor.toEntity projectionMatrix camera sceneAssets.scene.ambientLight model.lastFrameTime costumeAssets scale pivot actor
+            Actor.toEntity projectionMatrix camera ambientLight model.lastFrameTime costumeAssets scale pivot actor
 
         Nothing ->
             []
+
+
+{-| The ambient tint sprites and background tiles are drawn with: pure
+white, which leaves them unchanged. The room's own value
+(`Scene.ambientLight`, from its JSON) isn't used for now: in TWP ambient
+never touches the background art, only lit objects, and nothing here is
+lit yet (see `design/Lighting.md`).
+-}
+ambientLight : Color
+ambientLight =
+    -- sceneAssets.scene.ambientLight
+    Color.white
 
 
 sceneView : PlayingModel -> Html Msg
@@ -1856,7 +1868,7 @@ sceneView model =
 
                         entities =
                             sortedEntities
-                                (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture assets.scene.ambientLight assets.layerMeshes
+                                (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture ambientLight assets.layerMeshes
                                     ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (Engine.actorsInRoom (Just room.id) model.actors)
                                 )
                                 ++ inventoryEntities

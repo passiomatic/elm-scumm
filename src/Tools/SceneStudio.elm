@@ -292,7 +292,7 @@ init lastSceneFileName =
             , zoom = 1
             , selectedObjectName = Nothing
             , hiddenLayerZOrders = Set.empty
-            , ambientLightEnabled = True
+            , ambientLightEnabled = False
             , objectFilter = ""
             , isDraggingOver = False
             , selectedSceneFile = Nothing
@@ -361,7 +361,7 @@ update msg model =
                         , zoom = toFloat scene.roomScale
                         , selectedObjectName = Nothing
                         , hiddenLayerZOrders = Set.empty
-                        , ambientLightEnabled = True
+                        , ambientLightEnabled = False
                         , objectFilter = ""
                       }
                     , Cmd.batch [ fetchSpriteSheetCmd scene, saveLastSceneFileName fileName ]

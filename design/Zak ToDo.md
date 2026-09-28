@@ -17,5 +17,5 @@ Things to ponder to improve usability of the language.
 * Should we suppport \n and \t in strings? What does they mean since we don't have a tradional stdout? 
 * ~~Add Math.min and max functions ~~ Done.
 * Add += and other assign in place operators
-* Add modulo operator - https://docs.python.org/3/reference/expressions.html#binary-arithmetic-operations
+* Add modulo operator. Options and a recommendation (floored `%`, paired with the existing floored `//`) are in `design/Modulo.md`. Dinky has one: `Nickel.dinky:334`.
 * Add Math.power() function

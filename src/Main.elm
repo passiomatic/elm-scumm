@@ -1330,7 +1330,7 @@ applyChangesHelp dt changes model =
                                                 newCamera =
                                                     Camera.init width height room.size.x room.size.y
                                                         |> Camera.at (Actor.absUsePosition door)
-                                                        |> Camera.setFollowMode actorId
+                                                        |> Camera.follow actorId
 
                                                 size =
                                                     Actor.get actorId model.actors

@@ -1,8 +1,8 @@
 module Engine.Camera exposing
     ( Camera
     , at
+    , follow
     , init
-    , setFollowMode
     , translation
     , update
     )
@@ -79,10 +79,11 @@ at point camera =
     clampCenter { camera | center = point, mode = WithPosition point }
 
 
-{-| Start following the given actor id, from wherever the camera is now.
+{-| Start following the given actor id, from wherever the camera is now:
+DeloresDev's `cameraFollow(actor)`.
 -}
-setFollowMode : ActorId -> Camera -> Camera
-setFollowMode actorId camera =
+follow : ActorId -> Camera -> Camera
+follow actorId camera =
     { camera | mode = Follow actorId }
 
 
@@ -107,7 +108,7 @@ update actorSize ({ camera, actors } as model) =
         Follow actorId ->
             case Actor.get actorId actors of
                 Just actor ->
-                    { model | camera = follow (Actor.absAnchor (actorSize actor) actor) camera }
+                    { model | camera = track (Actor.absAnchor (actorSize actor) actor) camera }
 
                 Nothing ->
                     -- Do not move camera at all
@@ -120,8 +121,8 @@ update actorSize ({ camera, actors } as model) =
 {-| The centre after following `target` (the actor's feet) for one frame --
 see `update`.
 -}
-follow : Vec2 -> Camera -> Camera
-follow target ({ center, width, height } as camera) =
+track : Vec2 -> Camera -> Camera
+track target ({ center, width, height } as camera) =
     let
         marginX =
             width / 6

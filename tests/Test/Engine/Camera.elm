@@ -78,7 +78,7 @@ suite =
                 \_ ->
                     wideRoom
                         |> Camera.at (vec2 1500 90)
-                        |> Camera.setFollowMode 1000
+                        |> Camera.follow 1000
                         |> updateWith (vec2 1540 90)
                         |> Camera.translation
                         |> Expect.equal (vec2 1340 0)
@@ -87,7 +87,7 @@ suite =
                     -- margin: 320 / 6
                     wideRoom
                         |> Camera.at (vec2 1500 90)
-                        |> Camera.setFollowMode 1000
+                        |> Camera.follow 1000
                         |> updateWith (vec2 1700 90)
                         |> Camera.translation
                         |> Expect.equal (vec2 (1700 - 320 / 6 - 160) 0)
@@ -97,7 +97,7 @@ suite =
                         once =
                             wideRoom
                                 |> Camera.at (vec2 1500 90)
-                                |> Camera.setFollowMode 1000
+                                |> Camera.follow 1000
                                 |> updateWith (vec2 1200 90)
                     in
                     ( Camera.translation once, Camera.translation (updateWith (vec2 1200 90) once) )
@@ -106,7 +106,7 @@ suite =
                 \_ ->
                     wideRoom
                         |> Camera.at (vec2 200 90)
-                        |> Camera.setFollowMode 1000
+                        |> Camera.follow 1000
                         |> updateWith (vec2 5 90)
                         |> Camera.translation
                         |> Expect.equal (vec2 0 0)

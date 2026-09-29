@@ -157,7 +157,7 @@ suite =
                         |> Result.andThen (findAnimation "climb_stand_back" >> Result.fromMaybe "missing animation")
                         |> Result.andThen (findLayer "head1" >> Result.fromMaybe "missing layer")
                         |> Result.map (\l -> ( l.flags, l.offsets ))
-                        |> Expect.equal (Ok ( Just 1, [ Vec2 0 5 ] ))
+                        |> Expect.equal (Ok ( Just 1, [ Vec2 0 -5 ] ))
             , test "kick_back's real fps and body triggers (null and a real trigger name)" <|
                 \_ ->
                     decode AnimationFixture.json

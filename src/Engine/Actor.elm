@@ -7,12 +7,14 @@ module Engine.Actor exposing
     , callGlobal
     , costumeName
     , findAt
+    , frameIndexAt
     , frameNameAt
     , get
     , getWalking
     , isCloseTo
     , isTalking
     , isWalking
+    , layerOffset
     , defaultVerb
     , defaultVerbOf
     , make
@@ -1073,7 +1075,18 @@ defaultAnimationFps =
 
 
 {-| Which frame of `frames` is current: the arithmetic `toEntity` uses for
-a `Frames` animation and for each layer of a `Layers` one.
+a `Frames` animation and for each layer of a `Layers` one. See
+`frameIndexAt` for the rules.
+-}
+frameNameAt : Posix -> Playback -> Bool -> Maybe Int -> List String -> Maybe String
+frameNameAt time playback authoredLoop fps frames =
+    frameIndexAt time playback authoredLoop fps (List.length frames)
+        |> Maybe.andThen (\index -> frames |> List.drop index |> List.head)
+
+
+{-| The index of the current frame, out of `frameCount` (`Nothing` when
+there are none). The index, not just the name, since a layer's per-frame
+`offsets` line up with it (`layerOffset`).
 
   - `Settled` is the last frame (DeloresDev's `INSTANT`).
   - `Playing` counts frames from `startTime`. Looping wraps (`modBy`),
@@ -1083,42 +1096,59 @@ a `Frames` animation and for each layer of a `Layers` one.
     a script can add a loop, never suppress an authored one.
 
 -}
-frameNameAt : Posix -> Playback -> Bool -> Maybe Int -> List String -> Maybe String
-frameNameAt time playback authoredLoop fps frames =
-    case frames of
-        [] ->
-            Nothing
+frameIndexAt : Posix -> Playback -> Bool -> Maybe Int -> Int -> Maybe Int
+frameIndexAt time playback authoredLoop fps frameCount =
+    if frameCount <= 0 then
+        Nothing
 
-        _ ->
-            let
-                fpsValue =
-                    fps
-                        |> Maybe.map toFloat
-                        |> Maybe.withDefault defaultAnimationFps
+    else
+        let
+            fpsValue =
+                fps
+                    |> Maybe.map toFloat
+                    |> Maybe.withDefault defaultAnimationFps
 
-                frameDuration =
-                    round (1000 / fpsValue)
+            frameDuration =
+                round (1000 / fpsValue)
+        in
+        Just
+            (case playback of
+                Settled ->
+                    frameCount - 1
 
-                frameCount =
-                    List.length frames
+                Playing { startTime, loop } ->
+                    let
+                        rawIndex =
+                            (Time.posixToMillis time - Time.posixToMillis startTime) // frameDuration
+                    in
+                    if loop || authoredLoop then
+                        modBy frameCount rawIndex
 
-                index =
-                    case playback of
-                        Settled ->
-                            frameCount - 1
+                    else
+                        clamp 0 (frameCount - 1) rawIndex
+            )
 
-                        Playing { startTime, loop } ->
-                            let
-                                rawIndex =
-                                    (Time.posixToMillis time - Time.posixToMillis startTime) // frameDuration
-                            in
-                            if loop || authoredLoop then
-                                modBy frameCount rawIndex
 
-                            else
-                                clamp 0 (frameCount - 1) rawIndex
-            in
-            frames |> List.drop index |> List.head
+{-| How far a layer's frame `index` is moved from the actor's position, in
+room space: its `offsets[index]` (none past the end of the list), as TWP's
+`Anim::update` applies it (`engines/twp/scenegraph.cpp:387-392`), with the
+x mirrored when the actor faces left, like the sprite itself. The data is
+already top-down (`scripts/convert_animation.py` flips DeloresDev's y-up
+offsets once). Applied before scaling, so the offset shrinks with the
+actor.
+-}
+layerOffset : Direction -> Int -> Layer -> Vec2
+layerOffset direction index layer =
+    case layer.offsets |> List.drop index |> List.head of
+        Just offset ->
+            if direction == Left then
+                vec2 -offset.x offset.y
+
+            else
+                offset
+
+        Nothing ->
+            Vector2.zero
 
 
 {-| Which of a layered animation's own layers should draw this frame,
@@ -1184,7 +1214,8 @@ renderScale scale actor =
   - its `content` says which frames to draw: a `Frames` animation is one
     sprite at `actor.zOrder`; a `Layers` one is a sprite per visible layer
     (`visibleLayers`: `actor.hiddenLayers`, the blink), at
-    `actor.zOrder + index`;
+    `actor.zOrder + index`, each moved by its frame's own offset
+    (`layerOffset`);
   - every sprite shares the same placement: flipped when the actor faces
     left (`poseSuffix`; room objects always face right), and scaled by
     `renderScale` around `pivot`.
@@ -1213,26 +1244,36 @@ toEntity projectionMatrix camera ambientColor time costumeAssets scale pivot act
                 animationName_ =
                     resolveAnimationName costumeAssets.animations actor.direction current.name
 
-                sprite zOrder fps frames authoredLoop =
-                    frameNameAt time current.playback authoredLoop fps frames
-                        |> Maybe.andThen (\frameName -> SpriteSheet.frame frameName costumeAssets.spriteSheet)
+                sprite zOrder position frameName =
+                    SpriteSheet.frame frameName costumeAssets.spriteSheet
                         |> Maybe.map
                             (\geometry ->
                                 ( zOrder
-                                , Sprite.toEntity projectionMatrix camera ambientColor costumeAssets.texture actor.position pivot (renderScale scale actor) flip geometry
+                                , Sprite.toEntity projectionMatrix camera ambientColor costumeAssets.texture position pivot (renderScale scale actor) flip geometry
                                 )
+                            )
+
+                layerSprite animation ( index, layer ) =
+                    frameIndexAt time current.playback animation.loop layer.fps (List.length layer.frames)
+                        |> Maybe.andThen
+                            (\frameIndex ->
+                                layer.frames
+                                    |> List.drop frameIndex
+                                    |> List.head
+                                    |> Maybe.andThen (sprite (actor.zOrder + index) (Vector2.add actor.position (layerOffset actor.direction frameIndex layer)))
                             )
 
                 entities animation =
                     case animation.content of
                         Frames frames ->
-                            sprite actor.zOrder animation.fps frames animation.loop
+                            frameNameAt time current.playback animation.loop animation.fps frames
+                                |> Maybe.andThen (sprite actor.zOrder actor.position)
                                 |> Maybe.map List.singleton
                                 |> Maybe.withDefault []
 
                         Layers layers ->
                             visibleLayers time actor layers
-                                |> List.filterMap (\( index, layer ) -> sprite (actor.zOrder + index) layer.fps layer.frames animation.loop)
+                                |> List.filterMap (layerSprite animation)
             in
             costumeAssets.animations
                 |> List.filter (\animation -> animation.name == animationName_)

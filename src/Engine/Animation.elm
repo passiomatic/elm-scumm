@@ -6,9 +6,9 @@ module Engine.Animation exposing (Animation, Content(..), Layer, animationCodec,
 documented shape, lines 187-215). Despite the `.json` extension this file
 isn't valid JSON as authored — unquoted keys, no commas between entries,
 a bare (unwrapped) pair of top-level fields instead of one root object,
-and `NULL` instead of `null` — `Animation/DeloresAnimation.json` itself
-has already been converted to real JSON (via a written parser, not by
-hand); this module only ever decodes real JSON.
+and `NULL` instead of `null` — so each costume in `Game/Animation/` is
+converted to real JSON by `scripts/convert_animation.py`; this module
+only ever decodes real JSON.
 
 **Flattened to one `Animation` type — no separate file-level wrapper.**
 The JSON root is `{"sheet": "...", "animations": [...]}`; rather than a
@@ -87,10 +87,13 @@ DeloresDev's own `"{x,y}"` vector-string encoding (594 real occurrences,
 all plain integer pairs, checked) doesn't match `AltMath.Vector2.Extra
 .codec`'s `{"x": ..., "y": ...}` object shape directly — so, the same
 reshaping this session has applied to `Bank.json` repeatedly
-(`size`/`roomBounds`/`objects[].position`/`kind`), `Animation/
-DeloresAnimation.json` was changed to the object shape instead, letting
-`offsets` reuse the one shared `Vec2` codec rather than a bespoke
-string parser.
+(`size`/`roomBounds`/`objects[].position`/`kind`), the converter
+writes the object shape instead, letting `offsets` reuse the one shared
+`Vec2` codec rather than a bespoke string parser. It also flips their y
+into room space (top-down), as the room converter does for object
+offsets: DeloresDev's point y up (`reach_low_front` moves its head by
+y = -13, down), so a converted offset is used as is at draw time
+(`Engine.Actor.layerOffset`).
 
 **What `triggers`/`flags` actually mean, for later study — traced
 through the real `engines/twp` source, not yet acted on here:**

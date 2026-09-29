@@ -19,7 +19,8 @@ import Zak.Runtime as Runtime exposing (NativeValue, RuntimeError(..), State, Va
 
 {-| A minimal `Layer` for `visibleLayers` tests -- only `name` varies per
 test, everything else is irrelevant to that function's own filtering
-logic (it never reads `fps`/`frames`/`offsets`/`triggers`).
+logic (it never reads `fps`/`frames`/`offsets`/`triggers`). Also a layer
+without offsets for `layerOffset`.
 -}
 testLayer : String -> Layer
 testLayer name =
@@ -1108,6 +1109,33 @@ suite =
                 \_ ->
                     Actor.frameNameAt (at 1380) (playing False) True Nothing frames
                         |> Expect.equal (Just "a")
+            , test "the frame index follows the same rules, and there's none without frames" <|
+                \_ ->
+                    ( Actor.frameIndexAt (at 1130) (playing False) False Nothing 3
+                    , Actor.frameIndexAt (at 1000) Settled False Nothing 3
+                    , Actor.frameIndexAt (at 1000) Settled False Nothing 0
+                    )
+                        |> Expect.equal ( Just 1, Just 2, Nothing )
+            ]
+        , describe "Actor.layerOffset (a layer's per-frame offset, TWP's Anim::update)" <|
+            let
+                -- `reach_low_right`'s head, as converted: y already points
+                -- down, so 14 is down.
+                head =
+                    { name = "head1", flags = Nothing, fps = Nothing, frames = [ "a", "b" ], offsets = [ vec2 7 14 ], triggers = [] }
+            in
+            [ test "the frame's offset, as is" <|
+                \_ ->
+                    Actor.layerOffset Right 0 head
+                        |> Expect.equal (vec2 7 14)
+            , test "mirrored on x when the actor faces left, like the sprite" <|
+                \_ ->
+                    Actor.layerOffset Left 0 head
+                        |> Expect.equal (vec2 -7 14)
+            , test "no offset for a frame past the end of the list, or a layer without offsets" <|
+                \_ ->
+                    ( Actor.layerOffset Right 1 head, Actor.layerOffset Right 0 (testLayer "body") )
+                        |> Expect.equal ( vec2 0 0, vec2 0 0 )
             ]
         , describe "Actor.resolveAnimationName (exact-match-then-direction-suffix, ported from the real engine's own Object::play/suffix())" <|
             let

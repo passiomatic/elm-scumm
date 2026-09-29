@@ -44,28 +44,27 @@ suite : Test
 suite =
     describe "Engine.Walkbox"
         [ describe "codec" <|
-            [ test "decodes the polygon string straight into points, no flip -- the JSON is expected to already be normalized top-down at conversion time (scripts/convert_wimpy.py), keeps name" <|
+            [ test "decodes the polygon's points as they are, no flip -- the JSON is already top-down from conversion (scripts/convert_wimpy.py), keeps name" <|
                 \_ ->
-                    Codec.decodeString Walkbox.codec """{"name":"foo","polygon":"(0,0);(10,0);(10,10);(0,10)"}"""
+                    Codec.decodeString Walkbox.codec """{"name":"foo","polygon":[{"x":0,"y":0},{"x":10,"y":0},{"x":10,"y":10},{"x":0,"y":10}]}"""
                         |> Expect.equal
                             (Ok
                                 { name = Just "foo"
                                 , polygon = [ Vec2 0 0, Vec2 10 0, Vec2 10 10, Vec2 0 10 ]
                                 }
                             )
-            , test "a malformed point in the string is dropped, not crashed on" <|
+            , test "a malformed point fails to decode, instead of being silently dropped" <|
                 \_ ->
-                    Codec.decodeString Walkbox.codec """{"polygon":"(0,0);garbage;(10,10)"}"""
-                        |> Result.map .polygon
-                        |> Expect.equal (Ok [ Vec2 0 0, Vec2 10 10 ])
-            , test "fed Diner's own real, already-normalized walkbox string -- a direct, evidenced regression check" <|
+                    Codec.decodeString Walkbox.codec """{"polygon":[{"x":0,"y":0},"garbage",{"x":10,"y":10}]}"""
+                        |> Expect.err
+            , test "fed one of Diner's own real, already-normalized walkboxes" <|
                 \_ ->
-                    Codec.decodeString Walkbox.codec """{"polygon":"(3,127);(466,127);(469,166);(15,166)"}"""
+                    Codec.decodeString Walkbox.codec """{"polygon":[{"x":3,"y":127},{"x":466,"y":127},{"x":469,"y":166},{"x":15,"y":166}]}"""
                         |> Result.map .polygon
                         |> Expect.equal (Ok [ Vec2 3 127, Vec2 466 127, Vec2 469 166, Vec2 15 166 ])
             , test "a walkbox with no name decodes name as Nothing" <|
                 \_ ->
-                    Codec.decodeString Walkbox.codec """{"polygon":"(0,0);(10,0);(10,10)"}"""
+                    Codec.decodeString Walkbox.codec """{"polygon":[{"x":0,"y":0},{"x":10,"y":0},{"x":10,"y":10}]}"""
                         |> Result.map .name
                         |> Expect.equal (Ok Nothing)
             , test "round-trips through encode/decode unchanged -- a real, working encoder, even though nothing in this codebase currently calls Engine.Scene.codec's own encode side in practice" <|

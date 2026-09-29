@@ -1,7 +1,6 @@
 module Test.Engine.Pathfinding exposing (suite)
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
-import Codec
 import Engine.Pathfinding as Pathfinding
 import Engine.Walkbox as Walkbox exposing (Walkbox)
 import Expect
@@ -68,22 +67,22 @@ main floor (`dinerFloor` and `dinerFront`, which share their whole-width
 -}
 dinerFloor : Walkbox
 dinerFloor =
-    decodeWalkbox "(466,127);(3,127);(3,96);(32,96);(34,101);(51,101);(59,97);(150,97);(153,103);(133,103);(146,123);(190,123);(195,120);(209,120);(217,123);(244,123);(247,120);(262,120);(268,123);(293,123);(296,120);(313,120);(324,123);(342,123);(348,120);(361,120);(369,124);(395,124);(401,120);(417,120);(422,124);(456,124)"
+    walkbox [ ( 466, 127 ), ( 3, 127 ), ( 3, 96 ), ( 32, 96 ), ( 34, 101 ), ( 51, 101 ), ( 59, 97 ), ( 150, 97 ), ( 153, 103 ), ( 133, 103 ), ( 146, 123 ), ( 190, 123 ), ( 195, 120 ), ( 209, 120 ), ( 217, 123 ), ( 244, 123 ), ( 247, 120 ), ( 262, 120 ), ( 268, 123 ), ( 293, 123 ), ( 296, 120 ), ( 313, 120 ), ( 324, 123 ), ( 342, 123 ), ( 348, 120 ), ( 361, 120 ), ( 369, 124 ), ( 395, 124 ), ( 401, 120 ), ( 417, 120 ), ( 422, 124 ), ( 456, 124 ) ]
 
 
 dinerCounter : Walkbox
 dinerCounter =
-    decodeWalkbox "(167,99);(174,99);(187,107);(372,107);(388,113);(184,113)"
+    walkbox [ ( 167, 99 ), ( 174, 99 ), ( 187, 107 ), ( 372, 107 ), ( 388, 113 ), ( 184, 113 ) ]
 
 
 dinerKitchen : Walkbox
 dinerKitchen =
-    decodeWalkbox "(211,96);(356,96);(358,104);(207,104)"
+    walkbox [ ( 211, 96 ), ( 356, 96 ), ( 358, 104 ), ( 207, 104 ) ]
 
 
 dinerFront : Walkbox
 dinerFront =
-    decodeWalkbox "(3,127);(466,127);(469,166);(15,166)"
+    walkbox [ ( 3, 127 ), ( 466, 127 ), ( 469, 166 ), ( 15, 166 ) ]
 
 
 diner : List Walkbox
@@ -91,10 +90,9 @@ diner =
     [ dinerFloor, dinerCounter, dinerKitchen, dinerFront ]
 
 
-decodeWalkbox : String -> Walkbox
-decodeWalkbox polygon =
-    Codec.decodeString Walkbox.codec ("{ \"polygon\": \"" ++ polygon ++ "\" }")
-        |> Result.withDefault { name = Nothing, polygon = [] }
+walkbox : List ( Float, Float ) -> Walkbox
+walkbox points =
+    { name = Nothing, polygon = List.map (\( x, y ) -> Vec2 x y) points }
 
 
 {-| Where a path ends: its last leg, or `start` if there's nothing to walk.
@@ -176,11 +174,7 @@ suite =
                 Pathfinding.findPath adjoiningBoxes (Vec2 30 20) (Vec2 70 90)
                     |> Expect.equal [ Vec2 70 90 ]
         , describe "the Diner's real walkboxes: an actor never walks into a region she didn't start in"
-            [ test "the fixture decodes every real polygon (guards the tests below)" <|
-                \_ ->
-                    List.map (.polygon >> List.length) diner
-                        |> Expect.equal [ 32, 6, 4, 4 ]
-            , test "from the main floor, a target behind the counter stops at the counter's front" <|
+            [ test "from the main floor, a target behind the counter stops at the counter's front" <|
                 \_ ->
                     Pathfinding.findPath diner (Vec2 100 140) (Vec2 280 110)
                         |> arrival (Vec2 100 140)

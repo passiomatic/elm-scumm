@@ -241,18 +241,25 @@ def convert_scaling(entries, room_height):
     return list(entries)
 
 
+def coord_number(n):
+    """A coordinate as a JSON number: an int when it's whole (every real
+    walkbox coordinate so far), a float otherwise."""
+    f = float(n)
+    return int(f) if f.is_integer() else f
+
+
 def flip_polygon_y(polygon, room_height):
-    """Normalizes a "(x,y);(x,y);..." polygon string's own floor-up Y
-    (DeloresDev's real, raw convention) into this codebase's top-down
-    convention (`room_height - y`) *once*, here, at conversion time --
-    Engine.Walkbox.parse used to redo this same flip on every single
-    call instead (every walk, every debug-overlay render); see that
-    function's own doc for why this is better done once, at the source."""
+    """Turns a "(x,y);(x,y);..." polygon string into a list of {x, y}
+    points, the same shape as every other point in the scene JSON
+    (decoded by `AltMath.Vector2.Extra.codec`, so Engine.Walkbox has
+    nothing to parse). Y is flipped from DeloresDev's floor-up
+    convention into this codebase's top-down one (`room_height - y`),
+    once, here, at conversion time."""
     points = []
     for point in polygon.split(";"):
         x, y = point.strip("()").split(",")
-        points.append(f"({format_coord(x)},{format_coord(room_height - float(y))})")
-    return ";".join(points)
+        points.append(vec2((coord_number(x), coord_number(room_height - float(y)))))
+    return points
 
 
 def convert_walkbox(walkbox, room_height):

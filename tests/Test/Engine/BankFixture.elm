@@ -5,7 +5,7 @@ module Test.Engine.BankFixture exposing (json)
 (wallClock/flyerHolder/bankRope/triggerTest/bankTellerSpot, one of each
 ObjectKind except a second Default, copied verbatim), 1 of the real 5
 lights, and shortened (but still real-prefix, not fabricated) walkbox
-polygon strings -- not the full 44-object file, so this fixture is quick
+polygons -- not the full 44-object file, so this fixture is quick
 to adjust by hand if Bank.json's own shape ever changes, while still
 exercising Engine.Scene.codec against genuinely real data.
 
@@ -200,13 +200,13 @@ json =
     ],
     "walkboxes": [
         {
-            "polygon": "(266,75);(363,75)"
+            "polygon": [{"x": 266, "y": 75}, {"x": 363, "y": 75}]
         },
         {
-            "polygon": "(274,86);(373,86)"
+            "polygon": [{"x": 274, "y": 86}, {"x": 373, "y": 86}]
         },
         {
-            "polygon": "(169,58);(381,58)"
+            "polygon": [{"x": 169, "y": 58}, {"x": 381, "y": 58}]
         }
     ]
 }

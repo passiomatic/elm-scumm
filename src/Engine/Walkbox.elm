@@ -14,26 +14,12 @@ Functions.md`'s `walkboxHidden`/`clampInWalkbox` and `design/Actor
 Functions.md`'s `actorUseWalkboxSet` all ultimately operate on, and the
 input `Engine.Pathfinding`'s visibility graph is built from.
 
-**One shape, decoded straight into its final, usable form** -- `polygon`
-is real points (`List Vec2`), not the raw `"(x,y);(x,y);..."` string
-DeloresDev's own `.wimpy`-derived JSON encodes a polygon as. This used to
-be two types (`Walkbox`, raw; `ParsedWalkbox`, a separate `parse` step's
-output), split because parsing needed a scene's `roomHeight` to flip each
-point's Y -- not available inside `Walkbox`'s own decode step, a sibling
-field on `Scene` instead. That's no longer true: `scripts/
-convert_wimpy.py` normalizes every point into this codebase's own
-top-down convention *once*, at conversion time (see that script's own
-`flip_polygon_y`) -- `Diner.json`/`Bank.json`/`AStreet.json`/
-`MainStreet.json`'s own `walkboxes[].polygon` strings are already
-top-down as committed, so parsing the string is now a pure, no-input
-transform, free to happen right inside the codec (`polygonCodec`, below)
-instead of a separate step every caller had to remember to run (`Main.elm`
-used to have two: `List.map Walkbox.parse ...` at the pathfinding call
-site, and again in the debug overlay). A `.json` scene asset converted
-before the Y-normalization work would need reconverting; there's no live
-fallback here that detects and flips an unconverted, still-raw file --
-this trusts the convention its own JSON files are supposed to already be
-in, the same trust every other already-decoded field here extends.
+**`polygon` is plain data: a list of `{x, y}` points**, the same shape as
+every other point in the scene JSON, decoded with the shared
+`AltMath.Vector2.Extra.codec`. `scripts/convert_wimpy.py` (`flip_polygon_y`)
+turns DeloresDev's `"(x,y);(x,y);..."` strings into that list and flips
+their y into this codebase's top-down convention, once, at conversion
+time, so nothing here parses or flips anything.
 
 **`elm-geometry` (`Polygon2d`/`Point2d`) is used internally here for
 `contains`, and nowhere else in this module or exposed to any caller** --
@@ -46,6 +32,7 @@ over `AltMath.Vector2`, not worth a unit-typed round-trip.
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
+import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
 import List.Extra as List
 import Pixels exposing (Pixels)
@@ -65,69 +52,12 @@ type alias Walkbox =
     }
 
 
-{-| One ordinary `Codec.object` chain, matching every other codec in this
-codebase -- see `Engine.Scene.walkboxCodec`'s own former shape, identical
-but for this module's added `name` and `polygon` now decoding straight to
-`List Vec2` (`polygonCodec`) instead of staying a raw string.
--}
 codec : Codec Walkbox
 codec =
     Codec.object Walkbox
         |> Codec.optionalField "name" .name Codec.string
-        |> Codec.field "polygon" .polygon polygonCodec
+        |> Codec.field "polygon" .polygon (Codec.list Vector2.codec)
         |> Codec.buildObject
-
-
-{-| `Codec.map`'s own two functions cover both directions a `Codec` always
-needs (`miniBill/elm-codec`'s `Codec` is inherently bidirectional, not
-just a decoder): `parsePolygonPoints` decodes the real `"(x,y);(x,y);..."`
-string into points, `polygonToString` is the real inverse, needed to
-construct a valid `Codec (List Vec2)` at all even though nothing in this
-codebase currently calls `Engine.Scene.codec`'s own encode side in
-practice (confirmed: `Main.elm`/`Tools/SceneStudio.elm`/tests only ever
-decode) -- still worth getting right rather than leaving a
-never-exercised encoder that doesn't actually round-trip.
--}
-polygonCodec : Codec (List Vec2)
-polygonCodec =
-    Codec.map parsePolygonPoints polygonToString Codec.string
-
-
-parsePolygonPoints : String -> List Vec2
-parsePolygonPoints polygon =
-    polygon
-        |> String.split ";"
-        |> List.filterMap parsePoint
-
-
-parsePoint : String -> Maybe Vec2
-parsePoint raw =
-    case
-        raw
-            |> String.trim
-            |> String.dropLeft 1
-            |> String.dropRight 1
-            |> String.split ","
-    of
-        [ xStr, yStr ] ->
-            Maybe.map2 Vector2.vec2 (String.toFloat xStr) (String.toFloat yStr)
-
-        _ ->
-            Nothing
-
-
-{-| The real inverse of `parsePolygonPoints` -- `String.fromFloat` already
-drops the trailing `.0` for whole numbers (real walkbox coordinates
-always are, confirmed against every real room checked), matching
-`scripts/convert_wimpy.py`'s own `flip_polygon_y`/`format_coord`
-formatting directly, so no custom rounding/formatting helper is needed
-here to stay consistent with it.
--}
-polygonToString : List Vec2 -> String
-polygonToString points =
-    points
-        |> List.map (\p -> "(" ++ String.fromFloat p.x ++ "," ++ String.fromFloat p.y ++ ")")
-        |> String.join ";"
 
 
 {-| Is `point` inside this one walkbox -- the real point-in-polygon test,
@@ -225,7 +155,7 @@ toPolygon2d points =
 
 
 {-| Consecutive vertex pairs, wrapping the last point back to the first --
-a walkbox's own polygon string never repeats its first point at the end
+a walkbox's own polygon never repeats its first point at the end
 (confirmed against every real room's real data), so this closes the loop
 itself rather than assuming the input already does.
 -}

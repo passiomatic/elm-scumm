@@ -171,7 +171,7 @@ suite =
                         "size": {"x": 624, "y": 180},
                         "scaling": ["1.2@0", "1.0@58", ".85@78"],
                         "walkboxes": [
-                            { "polygon": "(266,75);(363,75)" }
+                            { "polygon": [{"x": 266, "y": 75}, {"x": 363, "y": 75}] }
                         ]
                     }
                     """
@@ -245,7 +245,7 @@ suite =
                     decode sample
                         |> Result.map .scaling
                         |> Expect.equal (Ok [ "1.2@0", "1.0@58", ".85@78" ])
-            , test "walkboxes' polygon decodes straight into points -- Engine.Walkbox.codec itself does the parsing now, not a separate step" <|
+            , test "walkboxes' polygon decodes as a list of points" <|
                 \_ ->
                     decode sample
                         |> Result.map .walkboxes

@@ -22,3 +22,7 @@ The default `index.html` served by elm-watch has direct links to the game and ot
 This makefile task will use the Elm compiler with full optmization to build a ready-to-deploy game:
 
     make build-opt
+
+
+[1]: https://lydell.github.io/elm-watch/
+[s]: https://en.wikipedia.org/wiki/SCUMM

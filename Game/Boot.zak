@@ -293,7 +293,7 @@ let main = function():
     Thread.start(function():
         # Scene.transition(FX_BLINDS_DOWN, 0.4)
         # Thread.wait_for(0.4)
-        Scene.enter_from(Alleyway.MainStreetDoor)
+        Scene.enter_from(Diner.MainStreetDoor)
         # Scene.transition(FX_BLINDS_UP, 0.4)
     end)
     return nil

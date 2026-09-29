@@ -392,17 +392,37 @@ systemHelpersSource =
         return text
     end
 
+    const DEFAULT_VERB_CHAIN = [
+        "verb_look_at", "verb_examine", "verb_read", "verb_look_at_far",
+        "verb_instant", "verb_walk_to"
+    ]
+
+    let _default_verb = function(object):
+        let verb = Table.get_default(object, "default_verb", nil)
+        if verb == nil:
+            for candidate in DEFAULT_VERB_CHAIN:
+                if verb == nil and is_function(Table.get_default(object, candidate, nil)):
+                    verb = candidate
+                end
+            end
+        end
+        if verb == nil or not is_function(Table.get_default(object, verb, nil)):
+            return nil
+        end
+        let ok = Table.get_default(object, String.format("verb_ok_%s", [String.slice(verb, 5)]), nil)
+        if ok != nil and not ok(object, nil):
+            return nil
+        end
+        return verb
+    end
+
     let _create_hover_name = function(object):
         let name = get_value(object, Table.get_default(object, "name", nil))
         if name == nil:
             return nil
         end
-        let verb = Table.get_default(object, "default_verb", "verb_look_at")
-        if not is_function(Table.get_default(object, verb, nil)):
-            return nil
-        end
-        let ok = Table.get_default(object, String.format("verb_ok_%s", [String.slice(verb, 5)]), nil)
-        if ok != nil and not ok(object, nil):
+        let verb = _default_verb(object)
+        if verb == nil:
             return nil
         end
         let desc = Table.get_default(object, String.format("%s_desc", [verb]), nil)
@@ -416,8 +436,15 @@ systemHelpersSource =
         return String.format("%s %s", [label, name])
     end
 
-    let _on_object_clicked = function(verb, target, noun2):
-        exec_sentence(verb, target, noun2)
+    let _on_object_clicked = function(target, right_click):
+        if right_click:
+            exec_sentence("verb_look_at", target, nil)
+            return nil
+        end
+        let verb = _default_verb(target)
+        if verb != nil:
+            exec_sentence(verb, target, nil)
+        end
         return nil
     end
 

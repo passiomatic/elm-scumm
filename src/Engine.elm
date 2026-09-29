@@ -7,7 +7,6 @@ module Engine exposing
     , Scale
     , SceneId
     , TalkingData
-    , VerbId
     , WalkingData
     , WorldChange(..)
     , actorsInRoom
@@ -281,22 +280,6 @@ type alias Scale =
     , maxScale : Float
     , maxY : Float
     }
-
-
-
--- VERBS
-
-
-{-| A verb's identity is just its own Zak field name (`"verb_look_at"`,
-`"verb_use"`, a custom object-specific `"verb_dial"`, ...) -- there is no
-closed set of verbs, matching DeloresDev's own Dinky-side model
-(`Scripts/Helpers/VerbHelpers.dinky`'s `registerVerbs`: a verb exists on
-an object purely by structural presence of a `"verb_"`-prefixed field,
-never a fixed dispatch type). See `Verb.elm` for the named constants and
-display-name/line helpers built on top of this alias.
--}
-type alias VerbId =
-    String
 
 
 

@@ -1255,6 +1255,13 @@ suite =
                         return _create_hover_name(glass)
                         """
                         |> Expect.equal (Ok (VString "Look at glass of water"))
+            , test "an object whose only verb is verb_walk_to hovers with it (registerVerbs' chain)" <|
+                \_ ->
+                    hover """
+                        let exit = { name = "Main Street", verb_walk_to = function(self): return nil end }
+                        return _create_hover_name(exit)
+                        """
+                        |> Expect.equal (Ok (VString "Walk to Main Street"))
             , test "a verb with no label (verb_instant's empty one) -> just the name, no leading space" <|
                 \_ ->
                     hover """
@@ -1262,6 +1269,48 @@ suite =
                         return _create_hover_name(sign)
                         """
                         |> Expect.equal (Ok (VString "sign"))
+            ]
+        , describe "_default_verb(object) (Game/SystemHelpers.zak -- registerVerbs' fallback chain, then _clickedDownAt's checks)" <|
+            let
+                defaultVerb fields =
+                    runWithState ("return _default_verb(" ++ fields ++ ")") |> Result.map Tuple.first
+
+                verb name =
+                    name ++ " = function(self): return nil end"
+            in
+            [ test "an explicit default_verb wins over the chain" <|
+                \_ ->
+                    defaultVerb ("{ default_verb = \"verb_use\", " ++ verb "verb_use" ++ ", " ++ verb "verb_look_at" ++ " }")
+                        |> Expect.equal (Ok (VString "verb_use"))
+            , test "no default_verb: verb_look_at comes before verb_walk_to" <|
+                \_ ->
+                    defaultVerb ("{ " ++ verb "verb_walk_to" ++ ", " ++ verb "verb_look_at" ++ " }")
+                        |> Expect.equal (Ok (VString "verb_look_at"))
+            , test "no default_verb: verb_examine, verb_read, verb_look_at_far and verb_instant are each picked on their own" <|
+                \_ ->
+                    [ "verb_examine", "verb_read", "verb_look_at_far", "verb_instant" ]
+                        |> List.map (\name -> defaultVerb ("{ " ++ verb name ++ " }"))
+                        |> Expect.equal [ Ok (VString "verb_examine"), Ok (VString "verb_read"), Ok (VString "verb_look_at_far"), Ok (VString "verb_instant") ]
+            , test "no default_verb: verb_walk_to alone is picked" <|
+                \_ ->
+                    defaultVerb ("{ " ++ verb "verb_walk_to" ++ " }")
+                        |> Expect.equal (Ok (VString "verb_walk_to"))
+            , test "a verb outside the chain is never picked without default_verb" <|
+                \_ ->
+                    defaultVerb ("{ " ++ verb "verb_use" ++ " }")
+                        |> Expect.equal (Ok VNil)
+            , test "no verbs at all -> nil" <|
+                \_ ->
+                    defaultVerb "{ name = \"thing\" }"
+                        |> Expect.equal (Ok VNil)
+            , test "an explicit default_verb the object doesn't have -> nil" <|
+                \_ ->
+                    defaultVerb "{ default_verb = \"verb_talk_to\" }"
+                        |> Expect.equal (Ok VNil)
+            , test "verb_ok_<verb> saying no -> nil" <|
+                \_ ->
+                    defaultVerb ("{ " ++ verb "verb_look_at" ++ ", verb_ok_look_at = function(self, noun2): return false end }")
+                        |> Expect.equal (Ok VNil)
             ]
         , describe "Inventory (Game/InventoryHelpers.zak, ported from InventoryHelpers.dinky -- items are plain Zak tables, owned per actor)" <|
             let
@@ -1329,14 +1378,14 @@ suite =
                         runWithState
                             (setup
                                 ++ """
-                                let camera = define_inventory("camera", { icon = "polaroid_camera", name = "camera",
+                                let camera = define_inventory("camera", { icon = "polaroid_camera", name = "camera", default_verb = "verb_check",
                                     verb_check = function(self):
                                         Actor.say_line(Actor.current(), "Ten shots left.")
                                         return nil
                                     end })
                                 Actor.select(hero)
                                 pickup_object(camera)
-                                _on_object_clicked("verb_check", camera, nil)
+                                _on_object_clicked(camera, false)
                                 return nil
                                 """
                             )

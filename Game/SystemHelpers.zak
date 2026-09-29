@@ -509,6 +509,43 @@ let _replace_object_item = function(template, noun1, noun2):
     return text
 end
 
+# The real `registerVerbs` fallback (`VerbHelpers.dinky:219-265`): with
+# no `default_verb` of its own, an object's default is the first of these
+# it defines.
+const DEFAULT_VERB_CHAIN = [
+    "verb_look_at", "verb_examine", "verb_read", "verb_look_at_far",
+    "verb_instant", "verb_walk_to"
+]
+
+# The verb a left click on `object` runs, and the one its hover text
+# names -- or `nil` when there's none it can run. `default_verb` if set,
+# else the first of `DEFAULT_VERB_CHAIN` the object has; then the same
+# check real `_clickedDownAt` (`SystemHelpers.dinky:963`) applies before
+# `execSentence`: the object has that verb as a function, and its
+# `verb_ok_*` (if any) says yes.
+#
+# Divergence, deliberate: resolved on every call, not stamped onto the
+# object at definition time as `registerVerbs` does -- so nothing has to
+# re-run it after verbs are added or removed.
+let _default_verb = function(object):
+    let verb = Table.get_default(object, "default_verb", nil)
+    if verb == nil:
+        for candidate in DEFAULT_VERB_CHAIN:
+            if verb == nil and is_function(Table.get_default(object, candidate, nil)):
+                verb = candidate
+            end
+        end
+    end
+    if verb == nil or not is_function(Table.get_default(object, verb, nil)):
+        return nil
+    end
+    let ok = Table.get_default(object, String.format("verb_ok_%s", [String.slice(verb, 5)]), nil)
+    if ok != nil and not ok(object, nil):
+        return nil
+    end
+    return verb
+end
+
 # ENGINE-CALLED -- Main.elm's `createHoverText` calls this on every mouse
 # move (`Actor.queryGlobal`), for a room object or an inventory item alike,
 # and shows whatever string it returns; `nil`
@@ -518,13 +555,11 @@ end
 # Runs read-only -- the engine discards any state changes it makes, apart
 # from `Debug.log*` output.
 #
-# Same rule as the real one: no `name`, or a default verb the object
-# doesn't actually have (or whose `verb_ok_*` check says no), means no
-# text at all. `<verb>_desc` replaces the whole sentence ("Enter Diner").
+# Same rule as the real one: no `name`, or no usable default verb
+# (`_default_verb`), means no text at all. `<verb>_desc` replaces the
+# whole sentence ("Enter Diner").
 #
 # Divergences, all deliberate:
-#   - An unset `default_verb` falls back to `verb_look_at` -- a stand-in
-#     until `registerVerbs` (which picks it at definition time) is ported.
 #   - No "has no name" warning: this runs on every mouse move.
 #   - An empty label (`verb_instant`) gives just the name, not a leading
 #     space (a real-engine bug, see `design/Verb System.md`).
@@ -533,12 +568,8 @@ let _create_hover_name = function(object):
     if name == nil:
         return nil
     end
-    let verb = Table.get_default(object, "default_verb", "verb_look_at")
-    if not is_function(Table.get_default(object, verb, nil)):
-        return nil
-    end
-    let ok = Table.get_default(object, String.format("verb_ok_%s", [String.slice(verb, 5)]), nil)
-    if ok != nil and not ok(object, nil):
+    let verb = _default_verb(object)
+    if verb == nil:
         return nil
     end
     let desc = Table.get_default(object, String.format("%s_desc", [verb]), nil)
@@ -554,19 +585,27 @@ end
 
 
 # ENGINE-CALLED -- Main.elm invokes this directly (`Actor.callGlobal
-# "_on_object_clicked" [...]`, from `MouseClicked`); nothing in Game/*.zak
-# should call it. See this file's own header for the `_on_` naming
-# convention every such entry point follows.
+# "_on_object_clicked" [...]`, from `MouseClicked`), for a room object or
+# an inventory item alike; nothing in Game/*.zak should call it. See this
+# file's own header for the `_on_` naming convention every such entry
+# point follows.
 #
-# Its body just calls the still-bare, ordinary `exec_sentence` -- matching
-# real DeloresDev's own layering, where `_clickedDownAt` (the real
-# native-fired click hook) is what calls `execSentence`, not the native
-# engine calling `execSentence` directly. `Main.elm` still owns
-# hit-testing and default-verb resolution itself (this project's own
-# `Actor.defaultVerb`) -- there's no `_clickedDownAt`-equivalent hook here
-# yet, so `verb`/`target`/`noun2` arrive already resolved.
-let _on_object_clicked = function(verb, target, noun2):
-    exec_sentence(verb, target, noun2)
+# Real `_clickedDownAt`'s object branch (`SystemHelpers.dinky:963`):
+#   - a left click runs `_default_verb(target)` through the still-bare,
+#     ordinary `exec_sentence`, or does nothing at all when there's no
+#     usable one -- no walk, no line, matching the empty hover text;
+#   - a right click opens the verb popup there (`openVerbsFor`), which
+#     doesn't exist yet: it runs `verb_look_at` instead, a stand-in.
+# `Main.elm` owns only the hit-testing: which object, which button.
+let _on_object_clicked = function(target, right_click):
+    if right_click:
+        exec_sentence("verb_look_at", target, nil)
+        return nil
+    end
+    let verb = _default_verb(target)
+    if verb != nil:
+        exec_sentence(verb, target, nil)
+    end
     return nil
 end
 

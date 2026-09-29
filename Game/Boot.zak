@@ -114,11 +114,10 @@ end
 # above already follows: `name`/`talk_color`/`default_costume` transfer
 # (the real `0xdbd64a` RGB int reshaped into `"#rrggbbaa"`); `default_verb`
 # transfers too (renamed `"verb_talkto"` -> `"verb_talk_to"`, this
-# project's own underscored convention) since `Engine.Actor.defaultVerb`
-# already resolves an arbitrary `default_verb` string generically -- it
-# just falls through to `elmDispatch`'s generic "Nothing happens." reply
-# for now, same as any actor with no matching verb handler defined, not a
-# half-built feature. `jibber_sid`/`article`/`no_yack_face`/`bad_story`
+# project's own underscored convention). With no `verb_talk_to` body
+# ported yet, `_default_verb` finds nothing to run: no hover text, and a
+# left click does nothing, as in the real game for any object whose
+# default verb it doesn't define -- not a half-built feature. `jibber_sid`/`article`/`no_yack_face`/`bad_story`
 # and the `init`/`VERB(talkto)`/`endYack`/`triggerSound` bodies are
 # dialogue/yack/sound machinery this engine doesn't have at all yet, so
 # none of it ports -- same treatment Delores's own untransferable real

@@ -18,10 +18,8 @@ const Inventory = {
     assignment = define_inventory("assignment", {
         icon = "tasks",
         name = "my assignment",
-        # Stand-in: the real one sets no default verb and lets
-        # `registerVerbs` pick the first of lookat/examine/read/... it
-        # has, i.e. `verb_read` -- not ported yet (design/Verb System.md).
-        default_verb = "verb_read",
+        # No `default_verb`, as in the real one: `_default_verb` picks
+        # `verb_read`, the first of its chain this item has.
 
         # Placeholder: the real one opens the `Note` room (the assignment
         # sheet close-up), which doesn't exist here yet.

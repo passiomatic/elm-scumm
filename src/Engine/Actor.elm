@@ -15,8 +15,6 @@ module Engine.Actor exposing
     , isTalking
     , isWalking
     , layerOffset
-    , defaultVerb
-    , defaultVerbOf
     , make
     , natives
     , objectActors
@@ -73,7 +71,7 @@ import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, CurrentAnimation, Motor(..), Playback(..), SceneId, VerbId, WorldChange(..))
+import Engine exposing (Actor, ActorId, CurrentAnimation, Motor(..), Playback(..), SceneId, WorldChange(..))
 import Engine.Animation exposing (Animation, Content(..), Layer)
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Load as Load
@@ -91,7 +89,6 @@ import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 exposing (Mat4)
 import Set exposing (Set)
 import Time exposing (Posix)
-import Verb
 import WebGL exposing (Entity)
 import WebGL.Texture exposing (Texture)
 import Zak.Helpers
@@ -155,11 +152,11 @@ setInteractive value actor =
     { actor | interactive = value }
 
 
-{-| Attaches the Zak table `define_actor` returned for this actor —
-`runScript` reads verb fields off it directly (the `VerbId` string *is*
-the field name) before ever falling back to `elmDispatch`'s generic
-replies. `Nothing` (every actor's default, see `make`/`fromDef`) means "no
-Zak behavior at all, use the generic replies" — there is no third state.
+{-| Attaches the Zak table `define_actor`/`define_object` returned for
+this actor -- what a click hands to `_on_object_clicked`, and what hover
+text is built from. `Nothing` (every actor's default, see `make`) means no
+Zak behavior at all: no hover text, and a click just gets "Nothing
+happens." (`Main.clickObject`).
 -}
 setZakBehavior : Value -> Actor -> Actor
 setZakBehavior value actor =
@@ -787,48 +784,6 @@ see into a child frame, which is exactly why this can't reuse
 bindReservedGlobal : String -> Value -> State -> State
 bindReservedGlobal name value state =
     { state | heap = Dict.update 0 (Maybe.map (Dict.insert name value)) state.heap }
-
-
-{-| The `VerbId` a left-click on `target` should run -- matches the real
-engine's own two-tier resolution (`VerbHelpers.dinky`'s `registerVerbs`/
-generic fallback, `design/Engine Implementation.md`): (1) no
-`zakBehavior` at all -> `Verb.look_at`; (2) otherwise, `defaultVerbOf`
-its table.
--}
-defaultVerb : Actor -> State -> VerbId
-defaultVerb actor state =
-    case actor.zakBehavior of
-        Nothing ->
-            Verb.look_at
-
-        Just selfValue ->
-            defaultVerbOf state selfValue
-
-
-{-| `defaultVerb` for a bare Zak table -- also what an inventory item
-(a plain table, not an `Actor`) uses. The table's own `default_verb`
-field (an author override, e.g. `radio`'s `verb_use`) if it has one,
-used directly as a plain `VerbId`; otherwise the narrow generic chain the
-real engine uses when no `default_verb` is set -- `Verb.look_at` if the
-table defines it, else `Verb.walk_to` if it defines that, else
-`Verb.look_at` regardless (so a plain, undefined object still gets a
-sensible click response).
--}
-defaultVerbOf : State -> Value -> VerbId
-defaultVerbOf state table =
-    case Load.readField state table "default_verb" of
-        Just (VString verbId) ->
-            verbId
-
-        _ ->
-            if Load.readField state table Verb.look_at /= Nothing then
-                Verb.look_at
-
-            else if Load.readField state table Verb.walk_to /= Nothing then
-                Verb.walk_to
-
-            else
-                Verb.look_at
 
 
 {-| Calls an already-resolved Zak verb function and drains whatever

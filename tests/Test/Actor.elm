@@ -14,7 +14,6 @@ import Expect
 import List.Zipper as Zipper exposing (Zipper)
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
-import Verb
 import Zak.Interpreter as I
 import Zak.Runtime as Runtime exposing (RuntimeError(..), State, Value(..))
 
@@ -100,6 +99,56 @@ isDefineActorNoise change =
             False
 
 
+{-| Delores, selected, clicks a target defined with `fields` (a Zak table
+literal) through `_on_object_clicked` -- left or right. Returns her table,
+the changes the click queued, and the resulting state.
+-}
+clickTarget : String -> Bool -> ( Value, List WorldChange, State )
+clickTarget fields rightClick =
+    let
+        ( combined, state0 ) =
+            runWithState
+                ("let hero = define_actor(\"Delores\", {})\nActor.select(hero)\nlet target = define_actor(\"CashRegister\", "
+                    ++ fields
+                    ++ ")\nreturn { hero = hero, target = target }"
+                )
+
+        heroValue =
+            Load.readField state0 combined "hero" |> Maybe.withDefault VNil
+
+        targetValue =
+            Load.readField state0 combined "target" |> Maybe.withDefault VNil
+
+        actors =
+            Dict.fromList
+                [ ( 1000, Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue )
+                , ( 3006, Actor.make 3006 "Cash Register" |> Actor.setZakBehavior targetValue |> Actor.setUsePosition (vec2 50 0) )
+                ]
+
+        ( changes, zakState ) =
+            Actor.callGlobal "_on_object_clicked" [ targetValue, VBool rightClick ] (context state0 actors)
+    in
+    ( heroValue, changes, zakState )
+
+
+isWalk : WorldChange -> Bool
+isWalk change =
+    case change of
+        ActorWalkTo _ _ ->
+            True
+
+        _ ->
+            False
+
+
+{-| The verb of `actor`'s pending sentence (`_exec.verb`), if any.
+-}
+pendingVerb : State -> Value -> Maybe Value
+pendingVerb zakState actor =
+    Load.readField zakState actor "_exec"
+        |> Maybe.andThen (\execValue -> Load.readField zakState execValue "verb")
+
+
 suite : Test
 suite =
     Test.concat [ runScriptSuite, motorsSuite, anchorSuite, queryStateSuite, walkboxPathfindingSuite, threadHelpersSuite ]
@@ -171,7 +220,7 @@ runScriptSuite =
                         Dict.singleton 1000 actor
 
                     ( changes, newZakState ) =
-                        Actor.callGlobal "_call_verb" [ value, VString Verb.talk_to, VNil ] (context state actors)
+                        Actor.callGlobal "_call_verb" [ value, VString "verb_talk_to", VNil ] (context state actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -217,7 +266,7 @@ runScriptSuite =
                         Actor.make 1000 "Taylor" |> Actor.setZakBehavior value
 
                     ( changes, _ ) =
-                        Actor.callGlobal "_call_verb" [ value, VString Verb.talk_to, VNil ] (context state (Dict.singleton 1000 actor))
+                        Actor.callGlobal "_call_verb" [ value, VString "verb_talk_to", VNil ] (context state (Dict.singleton 1000 actor))
                 in
                 case changes of
                     [ ScriptError message ] ->
@@ -255,13 +304,13 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 3006, target ) ]
 
                     ( changes, newZakState ) =
-                        Actor.callGlobal "exec_sentence" [ VString Verb.look_at, targetValue, VNil ] (context state0 actors)
+                        Actor.callGlobal "exec_sentence" [ VString "verb_look_at", targetValue, VNil ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
                         Load.readField newZakState heroValue "_exec"
                             |> Maybe.andThen (\execValue -> Load.readField newZakState execValue "verb")
-                            |> Expect.equal (Just (VString Verb.look_at))
+                            |> Expect.equal (Just (VString "verb_look_at"))
                     , \_ ->
                         Load.readField newZakState heroValue "_exec"
                             |> Maybe.andThen (\execValue -> Load.readField newZakState execValue "target")
@@ -270,6 +319,35 @@ runScriptSuite =
                         changes |> List.member (ActorWalkTo 1000 (vec2 50 0)) |> Expect.equal True
                     ]
                     ()
+        , test "_on_object_clicked, left click: runs the target's default verb through exec_sentence (the pending _exec and the walk)" <|
+            \_ ->
+                let
+                    ( heroValue, changes, zakState ) =
+                        clickTarget "{ verb_look_at = function(self): return nil end }" False
+                in
+                Expect.all
+                    [ \_ -> pendingVerb zakState heroValue |> Expect.equal (Just (VString "verb_look_at"))
+                    , \_ -> changes |> List.member (ActorWalkTo 1000 (vec2 50 0)) |> Expect.equal True
+                    ]
+                    ()
+        , test "_on_object_clicked, left click with no usable default verb: does nothing at all -- no _exec, no walk (real _clickedDownAt)" <|
+            \_ ->
+                let
+                    ( heroValue, changes, zakState ) =
+                        clickTarget "{ default_verb = \"verb_talk_to\" }" False
+                in
+                Expect.all
+                    [ \_ -> pendingVerb zakState heroValue |> Expect.equal Nothing
+                    , \_ -> changes |> List.any isWalk |> Expect.equal False
+                    ]
+                    ()
+        , test "_on_object_clicked, right click: runs verb_look_at (a stand-in for the verb popup), whatever the default verb" <|
+            \_ ->
+                let
+                    ( heroValue, _, zakState ) =
+                        clickTarget "{ default_verb = \"verb_use\", verb_use = function(self): return nil end }" True
+                in
+                pendingVerb zakState heroValue |> Expect.equal (Just (VString "verb_look_at"))
         , test "_on_actor_arrived faces the target, dispatches the verb (self = target), and clears _exec, once the actor's live position is within reach of the target's own use_position" <|
             \_ ->
                 let
@@ -481,7 +559,7 @@ runScriptSuite =
 
                     ( _, newZakState ) =
                         Actor.callGlobal "_call_verb"
-                            [ value, VString Verb.look_at, VNil ]
+                            [ value, VString "verb_look_at", VNil ]
                             { actors = Dict.singleton 1000 actor
                             , zakState = state
                             , rooms = Zipper.singleton room
@@ -957,7 +1035,7 @@ queryStateSuite =
                             |> Actor.setDirection Back
 
                     ( changes, _ ) =
-                        Actor.callGlobal "_call_verb" [ value, VString Verb.talk_to, VNil ] (context state (Dict.singleton 1000 actor))
+                        Actor.callGlobal "_call_verb" [ value, VString "verb_talk_to", VNil ] (context state (Dict.singleton 1000 actor))
                 in
                 List.filter (not << isDefineActorNoise) changes
                     |> Expect.equal
@@ -1004,7 +1082,7 @@ queryStateSuite =
                         Dict.fromList [ ( 1001, taylorActor ), ( 1000, coronerActor ) ]
 
                     ( changes, _ ) =
-                        Actor.callGlobal "_call_verb" [ taylorValue, VString Verb.talk_to, VNil ] (context state actors)
+                        Actor.callGlobal "_call_verb" [ taylorValue, VString "verb_talk_to", VNil ] (context state actors)
                 in
                 List.filter (not << isDefineActorNoise) changes
                     |> Expect.equal [ ActorSay 1001 "coroner walking" ]

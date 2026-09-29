@@ -6,7 +6,7 @@ import Browser
 import Browser.Events as E
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, SceneId, VerbId, WorldChange(..))
+import Engine exposing (Actor, ActorId, SceneId, WorldChange(..))
 import Engine.Actor as Actor
 import Engine.Animation as Animation exposing (Animation)
 import Engine.Assets as Assets exposing (LoadStatus)
@@ -34,7 +34,6 @@ import Svg
 import Svg.Attributes as SvgA
 import Task
 import Time exposing (Posix)
-import Verb
 import WebGL
 import WebGL.Texture as GLTexture
 import Zak.Helpers
@@ -1037,21 +1036,13 @@ playingUpdate msg model =
             if List.isEmpty model.pendingChanges then
                 case Inventory.hitTest (screenPoint event) model.inventory of
                     Just slot ->
-                        -- An inventory item: its default verb on a left
-                        -- click, look_at on a right one (the verb pop-up
-                        -- the real engine opens there doesn't exist yet).
-                        -- `exec_sentence` runs it right away, no walking
-                        -- (real `execSentence`'s inventory branch).
+                        -- An inventory item: `_on_object_clicked` picks
+                        -- the verb, and `exec_sentence` runs it right
+                        -- away, no walking (real `execSentence`'s
+                        -- inventory branch).
                         let
-                            verb =
-                                if event.button == SecondButton then
-                                    Verb.look_at
-
-                                else
-                                    Actor.defaultVerbOf model.zakState slot.item
-
                             ( changes, newZakState ) =
-                                Actor.callGlobal "_on_object_clicked" [ VString verb, slot.item, VNil ] model
+                                Actor.callGlobal "_on_object_clicked" [ slot.item, VBool (event.button == SecondButton) ] model
                         in
                         ( { model | pendingChanges = changes, zakState = newZakState }
                         , Cmd.none
@@ -1060,20 +1051,9 @@ playingUpdate msg model =
                     Nothing ->
                         case Actor.findAt model.currentActorId roomPoint (Engine.actorsInRoom (Just room.id) model.actors) of
                             Just target ->
-                                -- Found a clicked actor: right-click always
-                                -- resolves to a look -- the popup verb list
-                                -- this would normally open (the real
-                                -- engine's `openVerbsFor`) is deferred.
                                 let
-                                    verb =
-                                        if event.button == SecondButton then
-                                            Verb.look_at
-
-                                        else
-                                            Actor.defaultVerb target model.zakState
-
                                     ( changes, newZakState ) =
-                                        execSentence verb target model
+                                        clickObject (event.button == SecondButton) target model
                                 in
                                 ( { model | pendingChanges = changes, zakState = newZakState }
                                 , Cmd.none
@@ -1110,12 +1090,11 @@ playingUpdate msg model =
             ( model, Cmd.none )
 
 
-{-| The one entry point every `MouseClicked` verb-dispatch call site now
-goes through -- calls the Zak-side `_on_object_clicked` (`Game/
-SystemHelpers.zak`, via `Actor.callGlobal`), which owns the whole "walk
-there first, then react" orchestration this used to be `Actor.runScript`/
-`Engine.Actor`'s own pending-verb machinery (see the plan for the full
-before/after).
+{-| A click on a room actor -- calls the Zak-side `_on_object_clicked`
+(`Game/SystemHelpers.zak`, via `Actor.callGlobal`) with the target and
+whether it was a right click. Zak picks the verb (`_default_verb`, or the
+right-click stand-in) and owns the whole "walk there first, then react"
+orchestration; Elm only hit-tests.
 
 `target.zakBehavior == Nothing` (a pure JSON-geometry object with no
 matching `define_object` call at all, e.g. Diner's own `counter`/
@@ -1128,11 +1107,11 @@ own exact reply for this case, just without a walk first (the old
 `runScript` never walked for one either, since dispatch was always
 immediate whenever `zakDispatch` had nothing to find).
 -}
-execSentence : VerbId -> Actor -> PlayingModel -> ( List WorldChange, State )
-execSentence verb target model =
+clickObject : Bool -> Actor -> PlayingModel -> ( List WorldChange, State )
+clickObject rightClick target model =
     case target.zakBehavior of
         Just targetValue ->
-            Actor.callGlobal "_on_object_clicked" [ VString verb, targetValue, VNil ] model
+            Actor.callGlobal "_on_object_clicked" [ targetValue, VBool rightClick ] model
 
         Nothing ->
             case model.currentActorId of

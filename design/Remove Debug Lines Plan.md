@@ -1,48 +1,77 @@
-Remove all Debug.* usage so the game compiles with --optimize
-Context
-While setting up a GitHub Pages deploy for the game, elm make src/Main.elm --optimize turned out to fail outright: Elm hard-refuses --optimize if any Debug.* call is reachable anywhere in the compiled module graph, and this codebase has six such call sites, all legitimate at the time they were written — not stray debugging leftovers. The user flagged these as "concerning" and asked for a real fix, not a workaround that just avoids --optimize.
+# Remove Debug lines so the game compiles with `--optimize`
 
-Investigated in depth (two Explore agents + one Plan agent, each reading the actual code, tracing every caller, and verifying the "this can't happen" claims rather than taking the existing comments' word for it). All six sites, plus two related Debug.toString sites found during investigation, are covered below. The underlying philosophy: prefer a real Result-based error that surfaces through the channel that's already there, over a silent fallback — except where doing so would require disproportionate plumbing for something already proven to be dead code, in which case fall back to this codebase's own existing precedent (arrayContents in ../elm-zak/src/Zak/Interpreter.elm, which already documents choosing a safe default over threading a new error case through every caller for an interpreter-only invariant).
+Elm refuses `--optimize` while any `Debug.*` call is reachable from the compiled modules. This plan removes every `Debug` call from the game and from `../elm-zak`, so `make build-opt` works and the GitHub Pages deploy can use it.
 
-Sites 1–2: ../elm-zak/src/Zak/Interpreter.elm:787,795 — resolveNative, NativeZakExpr branch
-resolveNative : State -> NativeValue -> ( Value, State ) seeds Zak's built-in natives; its NativeZakExpr source -> ... branch parses and evaluates a hardcoded Elm string literal (only two exist in the whole codebase: Math.abs in ../elm-zak/src/Zak/Math.elm, waitWhileSource in ../elm-zak/src/Zak/Thread.elm, both checked into the repo, never runtime input). A failure here can only come from someone else editing one of those two literals incorrectly — and the full test suite (1073 tests, all of which call initialWorld transitively) would immediately and loudly fail everywhere if that ever happened.
+## Status
 
-Fix: change resolveNative to return ( Maybe Value, State ) (Nothing on parse/eval failure instead of crashing), and have resolveNatives's Dict.foldl skip inserting into the accumulator dict on Nothing. This is fully contained to these two functions — initialWorld and its ~30 external callers (across Main.elm, Tools/ZakRunner.elm, Engine/Boot.elm, Engine/Actor.elm, tests/Test/**) only ever see the resulting Dict String Value, unchanged in shape. A native that fails to seed becomes simply undefined, which already has a well-formed existing error path if a script actually calls it (ScriptError ("Undefined Zak global: " ++ name), src/Engine/Actor.elm:557).
+| Sites | Where | Status |
+|---|---|---|
+| 1–6 | `../elm-zak`: `Debug.todo` in `Zak.Interpreter` and `Zak.String` | **Done** |
+| 7–8 | `Engine.Actor.callVerb`, `Engine.Scene.callHook`: `Debug.toString` | To do |
+| 9–10 | `Main.elm`: boot error/warning `Debug.log` | **Done** (`logToConsole` port) |
+| Deploy | `.github/workflows/deploy-pages.yml` still runs `make build` | To do, after sites 7–8 |
 
-Deliberately not wiring this into any log/diagnostic mechanism — the alternative (route through State's pendingLogs) wouldn't actually surface anywhere today anyway, since Main.elm doesn't drain pendingLogs (only Tools/ZakRunner.elm does, via its own port — a separate, pre-existing gap, out of scope here). Adding that plumbing for a condition backed by "there are only two literals and the whole test suite already guards them" isn't proportionate.
+`elm make src/Main.elm --optimize` currently fails on `Engine.Actor` and `Engine.Scene` only.
 
-Sites 3–4: ../elm-zak/src/Zak/Interpreter.elm:812,815 — signalValue, Breaking/Continuing arms
-signalValue : Signal -> Value converts a block's final Signal (Normal | Returning Value | Breaking | Continuing) into a Value. Traced end-to-end and confirmed genuinely dead: Breaking/Continuing can only be produced inside a loop body (the parser hard-rejects break/continue outside one — ../elm-zak/src/Zak/Parser.elm's insideLoop flag), and are always absorbed by execWhile/execForLoop before they can escape their own enclosing loop. A real type-level split (a narrower "block result" type with only Normal/Returning) turned out not to be achievable without duplicating the entire statement-execution recursion (execStatement/execStatements/execBlock/execWhile/execForLoop are one shared recursive family serving both loop-internal and top-level callers) — too invasive for a dead-code cleanup, and it would fork logic that's guaranteed to stay in sync today by being the same code path.
+**Check with a real output file:** `elm make src/Main.elm --optimize --output=/tmp/app.js`. With `--output=/dev/null`, Elm skips code generation, and the `Debug` check with it, so the build falsely reports success.
 
-Fix: change signalValue to Signal -> Result RuntimeError Value, returning Ok for Normal/Returning and Err (InternalError "...") (message text unchanged from the current Debug.todo strings) for Breaking/Continuing — a real, catchable error instead of a silently-wrong fallback value, using the same RuntimeError channel already threaded everywhere else. Two call sites change:
+## Approach
 
-runProgramInto (../elm-zak/src/Zak/Interpreter.elm): trivial, already inside a Result RuntimeError (...) pipeline.
-callFunction's VFunction branch: currently does execBlock callEnv state3 body |> Result.map (\( outcome, state4 ) -> ( mapOutcome signalValue outcome, state4 )). Since signalValue now returns a Result, add one small sibling to mapOutcome in ../elm-zak/src/Zak/Runtime.elm — mapOutcomeResult : (a -> Result RuntimeError b) -> Outcome a -> Result RuntimeError (Outcome b) — and use it here instead. mapOutcome itself and its other call site (execStatement's ExprStatement (Call ...) arm, a total mapping function) are untouched.
-Site 5: ../elm-zak/src/Zak/Interpreter.elm:1649 — evalBinary's In arm
-Already Result RuntimeError Value-based — trivial. Confirmed structurally dead: evalExpr's Binary In leftExpr rightExpr has its own earlier, dedicated case (via evalIn) before the generic Binary op ... fallthrough that calls evalBinary is ever reached for op = In; evalBinary is module-private with that single caller. One-line change: Err (InternalError "Binary In is handled directly in evalExpr (needs State) -- see evalIn").
+Prefer a real error, through the `Result`/`RuntimeError` channel that's already there, over a crash or a made-up value. The exception is a case that's provably unreachable and would need disproportionate plumbing to report; there, fall back to a safe default. That's the precedent `arrayContents` in `Zak.Interpreter` already sets.
 
-Site 6: ../elm-zak/src/Zak/String.elm:504,515,526,537,548 — substituteFormat's five directive arms
-Already Result RuntimeError String-based — trivial. stringFormat (the only caller) checks countPlaceholders format == List.length argValues before ever calling substituteFormat, so the empty-args branch mid-recursion is structurally unreachable for all five directives (%s/%d/%f/%x/%X). Five one-line changes, each keeping its own directive-specific message, e.g. Err (InternalError "String.format: %s with no argument left -- arg count was already checked").
+## Done: elm-zak (sites 1–6)
 
-New RuntimeError variant
-Add InternalError String to ../elm-zak/src/Zak/Runtime.elm's RuntimeError type (21 variants today; place it right before AtPosition, the other structural wrapper case) — the one shared "this is an interpreter bug, not a script problem" channel for sites 3–6. Add the corresponding arm to describeRuntimeError in ../elm-zak/src/Zak/Helpers.elm (InternalError message -> message, matching the existing style for DivisionByZero/DomainError/AssertionFailed, which already pass their string straight through). Confirmed by grepping every exhaustive case ... of RuntimeError variant in the repo: describeRuntimeError is the only place that needs a new arm — everything else either matches a different type or already uses a wildcard.
+**New `RuntimeError` constructor `InternalError String`** (`Zak.Runtime`, just before `AtPosition`): an interpreter bug, not a script error.
+- `Zak.Helpers.describeRuntimeError` shows it as `internal interpreter error: <message>`.
+- It was the only exhaustive `case` over `RuntimeError` that needed a new arm. The Try Zak playground and the game both still compile.
 
-Sites 7–8 (found during investigation, same root problem): src/Engine/Actor.elm:799, src/Engine/Scene.elm:629
-callVerb/callHook (mirror-image functions) both do ( [ ScriptError (Debug.toString error) ], state ) on a script failure, where error : Zak.Interpreter.Error — exactly the type Zak.Helpers.formatError : String -> Error -> String already exists to format (its own module doc: "in preference to Debug.toString, which only ever dumps the raw constructor tree"). formatError needs a source : String for its line-snippet, which isn't in scope at either call site (only Main.elm's boot path currently threads source text around) — but formatError/errorBlock/sourceLineSnippet all degrade gracefully to a snippet-free message if given "" (verified: sourceLineSnippet "" hits its own documented Nothing/"" branch, no crash).
+**Sites 1–2, `resolveNative`'s `NativeZakExpr` branch** (`Zak.Interpreter`).
+- The source is fixed Zak code written alongside a native, never script input: `Math.abs`, `Thread.wait_while`, and the host's own natives.
+- `resolveNative` now returns `( Maybe Value, State )`, and `resolveNatives` skips a `Nothing`.
+- So a native whose source doesn't parse or evaluate is simply left undefined: a script calling it gets the usual `UndefinedName`, and the other natives still load.
+- It isn't logged. The test suite already exercises every one of these sources.
 
-Fix: Zak.Helpers.formatError "" error at both sites (add import Zak.Helpers to Engine/Actor.elm and Engine/Scene.elm, neither imports it today). Note, out of scope for this task: the resulting ScriptError string is currently discarded unread at Main.elm:1416 (ScriptError _ -> applyChangesHelp dt rest model) — a pre-existing gap, not something this fix needs to address, just worth being honest that this makes the message better-formatted, not yet visible anywhere.
+**Sites 3–4, `signalValue`'s `Breaking`/`Continuing` arms** (`Zak.Interpreter`).
+- These are unreachable: the parser only accepts `break`/`continue` inside a `while`/`for` body, and the loop absorbs them.
+- A narrower "block result" type would mean duplicating the whole statement-execution recursion, so the cases stay and report an error instead.
+- `signalValue : Signal -> Result RuntimeError Value` returns `Err (InternalError …)` for both. Its two callers:
+  - `runProgramInto`, already inside a `Result` pipeline;
+  - `callFunction`, through a new `Runtime.mapOutcomeResult : (a -> Result RuntimeError b) -> Outcome a -> Result RuntimeError (Outcome b)`. That's `mapOutcome` for a mapping that can fail; for a suspended call, the error surfaces when it resumes.
 
-Sites 9–10: src/Main.elm:727,758 — boot-error/boot-warning Debug.log
-Both are deliberate, per the surrounding comments ("Logged, not silent: a broken .zak file used to fail with zero diagnostic signal anywhere") — not something to just delete. Confirmed: Main.elm is a plain module Main exposing (main) today (unlike Tools/ZakRunner.elm, a port module with its own logToConsole port + JS-side console[level](message) subscriber in zak-runner.html). Decision (confirmed with the user): add the same pattern to Main.elm.
+**Site 5, `evalBinary`'s `In` arm** (`Zak.Interpreter`). It's unreachable: `evalExpr` handles `Binary In` itself (`evalIn`), because it needs `State`. It now returns `Err (InternalError "Binary In is handled directly in evalExpr (needs State) -- see evalIn")`.
 
-src/Main.elm: module Main exposing (main) → port module Main exposing (main), add port logToConsole : List { level : String, message : String } -> Cmd msg (identical shape to Tools/ZakRunner.elm's, for consistency — also sidesteps the exact multi-call ordering bug that module's own comment documents already hitting once: batch every entry into one port call, not one call per entry).
-Restructure the two branches to collect a List { level : String, message : String } instead of firing Debug.log inline (both are nested inside pure let/case computations that don't currently return a Cmd):
-( bootedModel, changes ) = case ... of → ( bootedModel, changes, bootErrorLog ) = case ... of — Ok branch appends [], Err branch's already-computed message (via the existing formatError call, unchanged) becomes [ { level = "error", message = message } ].
-newModel = case afterBoot.currentActorId of → ( newModel, bootWarningLog ) = case ... of — Just _ branch appends [], Nothing branch becomes [ { level = "warn", message = "main() never called Actor.select -- no actor is placed in the starting room" } ].
-Final return ( Playing newModel, Cmd.none ) → ( Playing newModel, logToConsole (bootErrorLog ++ bootWarningLog) ).
-game.html: capture the app (var app = Elm.Main.init({...})) and add the same app.ports.logToConsole.subscribe(function (entries) { entries.forEach(function (entry) { console[entry.level](entry.message); }); }) block zak-runner.html already has.
-Verification
-npx elm-test — confirm all 1073 existing tests still pass (none of the six original sites are reachable from any currently-passing test, so none should need updating, but this is the actual check, not an assumption).
-elm make src/Main.elm --optimize --output /tmp/app.js — confirm it now compiles (this is the actual point of the whole change).
-Use the run-elm-adventure skill to launch the real game (npm run dev, not the optimized build) and click through a couple of interactions, to confirm the Signal/RuntimeError/port plumbing changes didn't regress normal play (break/continue in any Zak script path, a verb call, a room transition).
-Re-run make build (the GitHub Pages workflow's build step) end-to-end once more, same as the previous session's verification, to confirm the deploy workflow still produces a working static build — and consider switching that workflow from make build to make build-opt now that --optimize compiles, since that was the whole reason this came up.
+**Site 6, `substituteFormat`'s five "no argument left" arms** (`Zak.String`: `%s`, `%d`, `%f`, `%x`, `%X`). They're unreachable, since `stringFormat` checks the argument count first. Each now returns an error that only says what went wrong, e.g. `Err (InternalError "String.format ran out of arguments at %s")`. The reason it can't happen stays in the code comment.
+
+**Tests** (`tests/Test/Zak/Interpreter.elm`, 791 passing):
+- a `NativeZakExpr` that doesn't parse, and one that fails to evaluate, are both left undefined;
+- a broken native doesn't take the others down;
+- `mapOutcomeResult` on a `Done` outcome, on a failing mapping, and on a suspended outcome when it resumes;
+- the `InternalError` description.
+
+## Done: Main's boot logs (sites 9–10)
+
+`Main.elm` is a `port module` with `port logToConsole : List { level : String, message : String } -> Cmd msg`. `game.html` subscribes and calls `console[level](message)` for each entry.
+
+Boot errors and warnings, and Zak's own `Debug.log*` output (`zakState.pendingLogs`), are sent as one list per call, so their order is kept.
+
+## To do: sites 7–8, script errors from verbs and room hooks
+
+`Engine.Actor.callVerb` (`src/Engine/Actor.elm:856`) and `Engine.Scene.callHook` (`src/Engine/Scene.elm:724`) both turn a failed Zak call into `ScriptError (Debug.toString error)`, where `error : Zak.Interpreter.Error`.
+
+**Fix:** `Zak.Helpers.formatError "" error` at both sites.
+- `formatError` is the formatter meant for this. It takes the source text for a line snippet, which neither site has, and with `""` it gives the message without a snippet.
+- `Engine.Actor` already imports `Zak.Helpers`; `Engine.Scene` needs the import.
+
+**The effect is visible:** Main now logs `ScriptError` messages to the console (`ScriptError message -> … logError message model`). So this turns a raw constructor dump into a readable error, and it unblocks `--optimize`.
+
+## To do: deploy
+
+Once sites 7–8 are in, switch `.github/workflows/deploy-pages.yml` from `make build` to `make build-opt`, and drop its comment saying `--optimize` refuses to compile.
+
+## Verification
+
+- **`npx elm-test`** in both repositories: the game (417 today) and `../elm-zak` (791).
+- **`elm make src/Main.elm --optimize --output=/tmp/app.js` compiles.** That's the point of the whole change; use a real output file, as noted above.
+- **The game in the dev server** (`run-elm-adventure` skill): a verb call, a room change, a script running a `while` loop with `break`. Confirm there's no regression and the console stays clean.
+- **A deliberately broken verb** (temporary) shows a readable `formatError` message in the console, not a constructor dump.
+- **`make build-opt`** end to end, then the deploy workflow on it.

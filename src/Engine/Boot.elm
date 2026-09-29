@@ -184,7 +184,7 @@ Returns whatever `WorldChange`s running `main()` queued (real actors are
 now *created* by running Zak, not seeded by `World.elm` -- see
 `Engine.Natives.createActor`'s own doc), raw, rather than applying them
 itself: by the time `Main.elm`'s `startPlaying` actually calls this, a
-full, real `PlayingModel` already exists (viewport, hud, rooms,
+full, real `PlayingModel` already exists (camera, hud, rooms,
 everything `initPlaying` builds) -- there never was a real "machinery
 isn't ready yet" gap that justified this module keeping its own
 trimmed-down reimplementation of `Main.elm`'s `applyChangesHelp`, and

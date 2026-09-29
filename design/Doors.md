@@ -15,7 +15,7 @@ How DeloresDev's doors work, what this engine ports, and what's still open. This
 | Room threads | Leaving a room stops its local threads (`Scene.stopLocalThreads`, from `ChangeRoom`), as TWP does; `Thread.start_global` threads keep running |
 | Interactivity | `Actor.set_interactive(object, bool)` / `Actor.is_interactive(object)` (DeloresDev's `objectTouchable`). Setting the state to `GONE` also makes an object non-interactive, one-way. MainStreet's `bankDoor` is ported and made non-interactive on entry, since there's no `Bank.open` yet |
 | State constants | `OPEN`, `CLOSED`, `GONE` in `Game/Helpers.zak`, imported first in `Boot.zak` (they play the role of DeloresDev's `Defines.dinky`) |
-| Room change | `Scene.enter_from(door)`: places the selected actor at the door's use position, facing away from it, with the camera following (`Main.elm`, `ChangeRoom`) |
+| Room change | `Scene.enter_from(door)`: places the selected actor at the door's use position, facing away from it. The camera snaps onto her, then follows (`Camera.at` + `setFollowMode`, as TWP's `follow` on a room change) (`Main.elm`, `ChangeRoom`) |
 
 A door walks through this sequence:
 1. It starts **closed**, and its default verb is **open**. The hover text reads "Open door".
@@ -84,4 +84,4 @@ Our `Scene.enter_from` only queues an effect, and the room changes after the who
 ## Known issues found along the way
 
 - **MainStreet's walkboxes** seem to stop Delores short of the A Street exit when walking from the diner (reported, not investigated yet). The street exits were checked live by starting the game at the exit (a temporary `Boot.zak` change, reverted).
-- **The camera's resting position after entering a room varies from one page load to the next** (three different ones seen at MainStreet's A Street exit, each stable within its run). Probably the viewport's follow mode settling differently with frame timing. It makes fixed-coordinate driver scripts unreliable.
+- **Fixed: the camera's resting position after entering a room varied from one page load to the next.** The camera started at the room's left edge and slid towards the actor at a `dt`-dependent speed, stopping at slightly different spots. It now snaps onto the arriving actor and follows with TWP's margin rule, which doesn't depend on frame timing (`Engine.Camera`).

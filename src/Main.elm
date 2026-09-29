@@ -19,7 +19,7 @@ import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
-import Engine.Viewport as Viewport exposing (Viewport)
+import Engine.Camera as Camera exposing (Camera)
 import Html as H exposing (Html)
 import Html.Attributes as A
 import Html.Events.Extra.Mouse as Mouse exposing (Button(..), Event, EventOptions)
@@ -80,7 +80,7 @@ screenHeight =
 {-| The camera window in room-space pixels: the screen divided by the
 room's own `roomScale`. Every room is authored so that its full height
 fits (`size.y * roomScale` is 720); a room wider than the camera window
-pans horizontally (`Viewport`), a narrower one just fits.
+pans horizontally (`Camera`), a narrower one just fits.
 -}
 cameraSize : Float -> ( Float, Float )
 cameraSize scaling =
@@ -107,7 +107,7 @@ type alias PlayingModel =
     , currentActorId : Maybe ActorId
     , pendingChanges : List WorldChange
     , lastFrameTime : Posix
-    , viewport : Viewport
+    , camera : Camera
     , hud : Rect
     , fx : SceneFx
     , zakEnv : Env
@@ -405,7 +405,7 @@ initPlaying startingScene scenes spriteSheetData textures costumeAnimations sour
         ( zakEnv, zakState ) =
             Interpreter.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Dict.union Scene.natives (Boot.natives sourceTexts))))
 
-        -- A placeholder viewport only -- the initial `ChangeRoom`
+        -- A placeholder camera only -- the initial `ChangeRoom`
         -- `startPlaying` builds once boot picks a `currentActorId` (the
         -- very first `pendingChanges` entry, processed on the first
         -- `AnimationFrame`) immediately re-inits this for real via
@@ -423,7 +423,7 @@ initPlaying startingScene scenes spriteSheetData textures costumeAnimations sour
     , currentActorId = Nothing
     , pendingChanges = []
     , lastFrameTime = Time.millisToPosix 0
-    , viewport = Viewport.init width height width height
+    , camera = Camera.init width height width height
     , hud = Hud.init width height
     , fx = SceneFx.none
     , zakEnv = zakEnv
@@ -620,7 +620,7 @@ hoveredTable event model =
                     Zipper.current model.rooms
 
                 roomPoint =
-                    toRoomPoint event.offsetPos (sceneScalingFor (loadedSceneAssets room.name model)) model.viewport
+                    toRoomPoint event.offsetPos (sceneScalingFor (loadedSceneAssets room.name model)) model.camera
             in
             Actor.findAt roomPoint (Engine.actorsInRoom (Just room.id) model.actors)
                 |> List.head
@@ -1011,7 +1011,7 @@ playingUpdate msg model =
                         actors
                         |> SceneFx.update dt
                         |> applyChanges dt
-                        |> Viewport.update dt (actorSize model)
+                        |> Camera.update (actorSize model)
                         |> tickZak dt
                         |> refreshInventory
             in
@@ -1031,7 +1031,7 @@ playingUpdate msg model =
                     Zipper.current model.rooms
 
                 roomPoint =
-                    toRoomPoint event.offsetPos (sceneScalingFor (loadedSceneAssets room.name model)) model.viewport
+                    toRoomPoint event.offsetPos (sceneScalingFor (loadedSceneAssets room.name model)) model.camera
             in
             -- Don't start another script if we still consuming
             --    changes from previous run
@@ -1324,9 +1324,13 @@ applyChangesHelp dt changes model =
                                                 ( width, height ) =
                                                     cameraSize (sceneScalingFor (loadedSceneAssets room.name model))
 
-                                                newViewport =
-                                                    Viewport.init width height room.size.x room.size.y
-                                                        |> Viewport.setFollowMode actorId
+                                                -- Snap onto where her feet arrive, then follow her,
+                                                -- as TWP's `follow` does on a room change: no slide
+                                                -- from the room's edge.
+                                                newCamera =
+                                                    Camera.init width height room.size.x room.size.y
+                                                        |> Camera.at (Actor.absUsePosition door)
+                                                        |> Camera.setFollowMode actorId
 
                                                 size =
                                                     Actor.get actorId model.actors
@@ -1352,7 +1356,7 @@ applyChangesHelp dt changes model =
                                             applyChangesHelp dt
                                                 nextChanges
                                                 { model
-                                                    | viewport = newViewport
+                                                    | camera = newCamera
                                                     , rooms = newRooms
                                                     , actors = newActors
                                                     , zakState = zakState2
@@ -1464,11 +1468,11 @@ applyChangesHelp dt changes model =
             { model | pendingChanges = [] }
 
 
-toRoomPoint point scaling viewport =
+toRoomPoint point scaling camera =
     point
         |> Geometry.toVec2
         |> Vector2.scale (1 / scaling)
-        |> Vector2.add (Viewport.translation viewport)
+        |> Vector2.add (Camera.translation camera)
 
 
 view model =
@@ -1675,7 +1679,7 @@ sceneView model =
                 Just assets ->
                     let
                         cameraOffset =
-                            Viewport.translation model.viewport
+                            Camera.translation model.camera
 
                         projectionMatrix =
                             projection width height
@@ -1726,7 +1730,7 @@ sceneView model =
 
 {-| An orthographic projection mapping room-space pixels (top-left
 origin, X right, Y down -- the same logical `width`x`height` camera
-window `Viewport`/the `Canvas` group already render into) to WebGL clip
+window `Camera`/the `Canvas` group already render into) to WebGL clip
 space. `bottom`/`top` are swapped from what "top-left origin, Y-down"
 would naively suggest (`0` then `height`) specifically to flip Y --
 WebGL's own clip space has Y pointing _up_, so without this swap
@@ -1788,7 +1792,7 @@ renderBalloons model =
             sceneScalingFor (loadedSceneAssets room.name model)
 
         translation =
-            Viewport.translation model.viewport
+            Camera.translation model.camera
     in
     Dict.map (\_ actor -> Actor.renderBalloon scaling model.currentActorId actor translation)
         model.actors
@@ -1824,7 +1828,7 @@ renderHotspots model =
                 sceneScalingFor (loadedSceneAssets room.name model)
 
             translation =
-                Viewport.translation model.viewport
+                Camera.translation model.camera
         in
         Engine.actorsInRoom (Just room.id) model.actors
             |> List.filter (\actor -> actor.hotspot /= Geometry.rectZero)
@@ -1908,7 +1912,7 @@ renderWalkboxes model =
                 sceneScalingFor (loadedSceneAssets room.name model)
 
             translation =
-                Viewport.translation model.viewport
+                Camera.translation model.camera
 
             toScreen p =
                 Vector2.sub p translation |> Vector2.scale scaling

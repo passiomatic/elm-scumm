@@ -1,8 +1,9 @@
 module Test.Engine.Pathfinding exposing (suite)
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
+import Codec
 import Engine.Pathfinding as Pathfinding
-import Engine.Walkbox exposing (Walkbox)
+import Engine.Walkbox as Walkbox exposing (Walkbox)
 import Expect
 import Test exposing (Test, describe, test)
 
@@ -60,6 +61,49 @@ adjoiningBoxes =
     ]
 
 
+{-| The Diner's four real walkboxes, as in `Game/Scenes/Diner.json`: the
+main floor (`dinerFloor` and `dinerFront`, which share their whole-width
+`y = 127` edge), and two walkboxes that touch neither: behind the counter
+(`dinerCounter`, Sandy's) and the kitchen (`dinerKitchen`, Dave's).
+-}
+dinerFloor : Walkbox
+dinerFloor =
+    decodeWalkbox "(466,127);(3,127);(3,96);(32,96);(34,101);(51,101);(59,97);(150,97);(153,103);(133,103);(146,123);(190,123);(195,120);(209,120);(217,123);(244,123);(247,120);(262,120);(268,123);(293,123);(296,120);(313,120);(324,123);(342,123);(348,120);(361,120);(369,124);(395,124);(401,120);(417,120);(422,124);(456,124)"
+
+
+dinerCounter : Walkbox
+dinerCounter =
+    decodeWalkbox "(167,99);(174,99);(187,107);(372,107);(388,113);(184,113)"
+
+
+dinerKitchen : Walkbox
+dinerKitchen =
+    decodeWalkbox "(211,96);(356,96);(358,104);(207,104)"
+
+
+dinerFront : Walkbox
+dinerFront =
+    decodeWalkbox "(3,127);(466,127);(469,166);(15,166)"
+
+
+diner : List Walkbox
+diner =
+    [ dinerFloor, dinerCounter, dinerKitchen, dinerFront ]
+
+
+decodeWalkbox : String -> Walkbox
+decodeWalkbox polygon =
+    Codec.decodeString Walkbox.codec ("{ \"polygon\": \"" ++ polygon ++ "\" }")
+        |> Result.withDefault { name = Nothing, polygon = [] }
+
+
+{-| Where a path ends: its last leg, or `start` if there's nothing to walk.
+-}
+arrival : Vec2 -> List Vec2 -> Vec2
+arrival start path =
+    List.reverse path |> List.head |> Maybe.withDefault start
+
+
 {-| Sum of consecutive leg lengths, `start` included as the implicit first
 point -- used to prove a detoured path is genuinely longer than the direct
 line it had to avoid, without pinning down exact waypoint coordinates.
@@ -114,10 +158,15 @@ suite =
                 -- Both points sit in the same (bottom) strip -- no need to detour at all.
                 Pathfinding.findPath frameRoom (Vec2 10 10) (Vec2 90 10)
                     |> Expect.equal [ Vec2 90 10 ]
-        , test "genuinely disjoint walkboxes (no path exists) still resolve to a sensible fallback, not a crash or a no-op" <|
+        , test "a target in a walkbox that doesn't connect to the start's lands on the start's own region, never a straight line across" <|
             \_ ->
                 Pathfinding.findPath disjointSquares (Vec2 5 5) (Vec2 1005 1005)
-                    |> Expect.equal [ Vec2 1005 1005 ]
+                    |> Expect.equal [ Vec2 10 10 ]
+        , test "a start outside every walkbox uses the nearest walkbox's region" <|
+            \_ ->
+                Pathfinding.findPath disjointSquares (Vec2 -5 5) (Vec2 1005 1005)
+                    |> arrival (Vec2 -5 5)
+                    |> Expect.equal (Vec2 10 10)
         , test "a target far outside every walkbox is clamped onto the nearest edge, not left untouched" <|
             \_ ->
                 Pathfinding.findPath openRoom (Vec2 50 50) (Vec2 500 50)
@@ -126,4 +175,41 @@ suite =
             \_ ->
                 Pathfinding.findPath adjoiningBoxes (Vec2 30 20) (Vec2 70 90)
                     |> Expect.equal [ Vec2 70 90 ]
+        , describe "the Diner's real walkboxes: an actor never walks into a region she didn't start in"
+            [ test "the fixture decodes every real polygon (guards the tests below)" <|
+                \_ ->
+                    List.map (.polygon >> List.length) diner
+                        |> Expect.equal [ 32, 6, 4, 4 ]
+            , test "from the main floor, a target behind the counter stops at the counter's front" <|
+                \_ ->
+                    Pathfinding.findPath diner (Vec2 100 140) (Vec2 280 110)
+                        |> arrival (Vec2 100 140)
+                        |> Expect.equal (Vec2 280 123)
+            , test "from the main floor, a target in the kitchen stops on the main floor" <|
+                \_ ->
+                    let
+                        end =
+                            Pathfinding.findPath diner (Vec2 300 125) (Vec2 280 100)
+                                |> arrival (Vec2 300 125)
+                    in
+                    Expect.all
+                        [ \_ -> Walkbox.contains end dinerKitchen |> Expect.equal False
+                        , \_ -> Walkbox.clampToWalkable end [ dinerFloor, dinerFront ] |> Expect.equal end
+                        ]
+                        ()
+            , test "from behind the counter, a target on the main floor stays behind the counter" <|
+                \_ ->
+                    Pathfinding.findPath diner (Vec2 280 110) (Vec2 100 140)
+                        |> arrival (Vec2 280 110)
+                        |> Expect.equal (Walkbox.clampToWalkable (Vec2 100 140) [ dinerCounter ])
+            , test "from the kitchen, a target on the main floor stays in the kitchen" <|
+                \_ ->
+                    Pathfinding.findPath diner (Vec2 280 100) (Vec2 100 140)
+                        |> arrival (Vec2 280 100)
+                        |> Expect.equal (Walkbox.clampToWalkable (Vec2 100 140) [ dinerKitchen ])
+            , test "a walk across the seam between the two main-floor walkboxes still goes straight there" <|
+                \_ ->
+                    Pathfinding.findPath diner (Vec2 100 110) (Vec2 100 150)
+                        |> Expect.equal [ Vec2 100 150 ]
+            ]
         ]

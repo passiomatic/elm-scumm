@@ -6,10 +6,19 @@ weighted A* (below, `findPath`'s own private `search`/`relax`/
 `cheapestOpen`/`reconstructPath`). Replaces `src/Pathfinding.elm` (deleted
 alongside its own never-wired fixture, `src/WalkAreas.elm`) -- that file
 only ever extracted concave vertices, had no edge/visibility logic and no
-A* call, and was never imported by anything. See this feature's own plan
-doc for the full algorithm writeup and why it deliberately doesn't
-attempt a real polygon-boolean-union the way `engines/twp`'s own
-Clipper-backed merge does.
+A* call, and was never imported by anything.
+
+**An actor stays inside her own region.** `engines/twp` first merges a
+room's walkboxes with a polygon union (Clipper, `room.cpp`), so walkboxes
+that touch become one region and the others stay separate; then
+`PathFinder::calculatePath` (`graph.cpp`) paths only inside the region the
+actor starts in, snapping a target outside it onto its closest point ("we
+don't want the actor to walk in a different walkbox"). That's what keeps
+Delores off the Diner's counter and kitchen walkboxes, which don't touch
+its main floor, while Sandy and Dave, who start there, stay there. There's
+no per-actor switch involved. This module doesn't compute the union: it
+only needs which walkboxes connect (`connected`), grouped into the start's
+region (`regionOf`), and runs everything below on that region alone.
 
 **Not `krisajenkins/elm-astar` (tried first, then dropped -- a real bug
 found and root-caused, not a style preference)**: that package's own
@@ -72,10 +81,13 @@ type in a public signature" rule.
 `[]` walkboxes (a room with none defined/authored yet) deliberately skips
 pathfinding entirely and returns `[ end ]` -- a direct line, exactly
 today's pre-pathfinding behaviour -- rather than treating "no data" as
-"nothing is walkable." A genuinely unreachable target (no visibility path
-exists at all between the graph `start` clamps onto and the one `end`
-clamps onto) falls back the same way: `[ clampedEnd ]`, so an actor always
-ends up moving somewhere sensible instead of silently not moving at all.
+"nothing is walkable."
+
+Otherwise only the start's own region counts (`regionOf`, see this
+module's doc): `start` and `end` are clamped into it, so a target in
+another region lands on the closest point of this one, and the path never
+leaves it. If no path exists even so, the result is `[]`, don't move, as
+TWP returns an empty path: never a straight line through a wall.
 
 The returned list never includes `start` itself (only the legs still left
 to walk, ending at the -- possibly clamped -- `end`) -- `[]` means "already
@@ -88,15 +100,18 @@ findPath walkboxes start end =
 
     else
         let
+            region =
+                regionOf start walkboxes
+
             clampedStart =
-                Walkbox.clampToWalkable start walkboxes
+                Walkbox.clampToWalkable start region
 
             clampedEnd =
-                Walkbox.clampToWalkable end walkboxes
+                Walkbox.clampToWalkable end region
 
             nodes : List Vec2
             nodes =
-                (clampedStart :: clampedEnd :: List.concatMap .polygon walkboxes)
+                (clampedStart :: clampedEnd :: List.concatMap .polygon region)
                     |> List.map toKey
                     |> Set.fromList
                     |> Set.toList
@@ -104,7 +119,7 @@ findPath walkboxes start end =
 
             adjacency : Dict ( Float, Float ) (Set ( Float, Float ))
             adjacency =
-                buildAdjacency walkboxes nodes
+                buildAdjacency region nodes
 
             neighborsOf : ( Float, Float ) -> Set ( Float, Float )
             neighborsOf key =
@@ -119,7 +134,93 @@ findPath walkboxes start end =
                 List.map fromKey steps
 
             Nothing ->
-                [ clampedEnd ]
+                []
+
+
+
+-- REGIONS
+
+
+{-| The walkboxes of the region `point` is in: the walkbox containing it,
+or, if none does, the one whose edge is closest to it (TWP's own choice in
+`PathFinder::calculatePath`), plus every walkbox connected to it, directly
+or through others (`connected`). In the room's own order.
+-}
+regionOf : Vec2 -> List Walkbox -> List Walkbox
+regionOf point walkboxes =
+    let
+        indexed =
+            List.indexedMap Tuple.pair walkboxes
+
+        distanceTo ( _, walkbox ) =
+            if Walkbox.contains point walkbox then
+                0
+
+            else
+                Walkbox.edges walkbox
+                    |> List.map (Walkbox.closestPointOnSegment point >> Vector2.distance point)
+                    |> List.minimum
+                    |> Maybe.withDefault (1 / 0)
+
+        grow reached frontier =
+            case frontier of
+                [] ->
+                    reached
+
+                ( index, walkbox ) :: rest ->
+                    let
+                        new =
+                            List.filter
+                                (\( otherIndex, other ) -> not (Set.member otherIndex reached) && connected walkbox other)
+                                indexed
+                    in
+                    grow
+                        (List.foldl (\( newIndex, _ ) acc -> Set.insert newIndex acc) reached new)
+                        (rest ++ new)
+    in
+    case List.minimumBy distanceTo indexed of
+        Just (( seedIndex, _ ) as seed) ->
+            let
+                members =
+                    grow (Set.singleton seedIndex) [ seed ]
+            in
+            List.filterMap
+                (\( index, walkbox ) ->
+                    if Set.member index members then
+                        Just walkbox
+
+                    else
+                        Nothing
+                )
+                indexed
+
+        Nothing ->
+            []
+
+
+{-| Whether two walkboxes touch or overlap, and so walking from one into
+the other is possible: a vertex of one inside the other, or within
+`losEpsilon` of its edges (a shared edge, a vertex on a seam), or two of
+their edges crossing. This stands in for TWP's polygon union, which merges
+connected walkboxes into one region before pathfinding.
+-}
+connected : Walkbox -> Walkbox -> Bool
+connected a b =
+    let
+        touches from to =
+            List.any
+                (\vertex ->
+                    Walkbox.contains vertex to
+                        || List.any (\edge -> Vector2.distance vertex (Walkbox.closestPointOnSegment vertex edge) <= losEpsilon) (Walkbox.edges to)
+                )
+                from.polygon
+
+        edgesCross =
+            List.any
+                (\( a1, a2 ) -> List.any (\( b1, b2 ) -> segmentIntersection a1 a2 b1 b2 /= Nothing) (Walkbox.edges b))
+                (Walkbox.edges a)
+    in
+    touches a b || touches b a || edgesCross
 
 
 toKey : Vec2 -> ( Float, Float )

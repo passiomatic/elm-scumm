@@ -146,13 +146,10 @@ contains point walkbox =
             False
 
 
-{-| Is `point` walkable at all -- inside *any* of a room's walkboxes. This
-is the implicit "union" this module relies on instead of a real geometric
-merge (a full polygon-boolean-union, the way the real `engines/twp` engine
-does via its bundled Clipper library, is real, intricate geometry this
-codebase doesn't need for real DeloresDev room shapes -- see this
-feature's own plan doc for the full reasoning and its one named
-limitation).
+{-| Is `point` inside *any* of the given walkboxes. `Engine.Pathfinding`
+passes it one region's walkboxes (the ones connected to the actor's start,
+its stand-in for `engines/twp`'s polygon union), so "walkable" means
+walkable for that actor.
 -}
 containsAny : Vec2 -> List Walkbox -> Bool
 containsAny point walkboxes =

@@ -1774,14 +1774,6 @@ webglLayer physicalWidth physicalHeight entities =
         entities
 
 
-{-| A sprite sheet's atlas image (`Game/SpriteSheets/<image>`, per its own
-`meta.image`), only for the sheet's own frame-rect JSON (`spriteSheetUrl`).
--}
-imageUrlFor : SpriteSheet -> String
-imageUrlFor spriteSheet =
-    "./Game/SpriteSheets/" ++ spriteSheet.image
-
-
 renderBalloons : PlayingModel -> List (Html Msg)
 renderBalloons model =
     let

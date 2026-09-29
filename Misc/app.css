@@ -165,6 +165,10 @@ main{
     /* align-items: center;  */
 }
 
+.scene__canvas {
+    overflow: hidden;
+}
+
 .scene__canvas canvas {
     display: block;
     user-select: none;

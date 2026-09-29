@@ -622,8 +622,7 @@ hoveredTable event model =
                 roomPoint =
                     toRoomPoint event.offsetPos (sceneScalingFor (loadedSceneAssets room.name model)) model.camera
             in
-            Actor.findAt roomPoint (Engine.actorsInRoom (Just room.id) model.actors)
-                |> List.head
+            Actor.findAt model.currentActorId roomPoint (Engine.actorsInRoom (Just room.id) model.actors)
                 |> Maybe.andThen .zakBehavior
 
 
@@ -1059,8 +1058,8 @@ playingUpdate msg model =
                         )
 
                     Nothing ->
-                        case Actor.findAt roomPoint (Engine.actorsInRoom (Just room.id) model.actors) of
-                            target :: _ ->
+                        case Actor.findAt model.currentActorId roomPoint (Engine.actorsInRoom (Just room.id) model.actors) of
+                            Just target ->
                                 -- Found a clicked actor: right-click always
                                 -- resolves to a look -- the popup verb list
                                 -- this would normally open (the real
@@ -1080,7 +1079,7 @@ playingUpdate msg model =
                                 , Cmd.none
                                 )
 
-                            [] ->
+                            Nothing ->
                                 -- Clicked on room instead
                                 let
                                     changes =

@@ -86,6 +86,7 @@ import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.Geometry as Geometry exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A
+import List.Extra
 import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 exposing (Mat4)
 import Set exposing (Set)
@@ -1286,18 +1287,32 @@ toEntity projectionMatrix camera ambientColor time costumeAssets scale pivot act
 -- QUERY/GET
 
 
-findAt : Vec2 -> List Actor -> List Actor
-findAt point actors =
-    List.foldl
-        (\actor found ->
-            if actor.interactive && Geometry.isPointInside point (absHotspot actor) then
-                actor :: found
+{-| The frontmost interactive actor whose hotspot contains `point`, never
+`currentActorId` itself -- what the cursor hovers and a click targets.
 
-            else
-                found
-        )
-        []
-        actors
+Ported from `engines/twp`'s `objsAt`/`GetByZOrder` (`twp.cpp`): skip the
+current actor, keep the hits, pick the one drawn in front. "In front" is
+the same key rendering sorts by (`actor.zOrder`, highest drawn last, see
+`objectZOrder`/`actorZOrder`), so a character standing in front of an
+object wins over it, as with TWP's actor zsort being its y
+(`ActorNode::getZSort`, `scenegraph.cpp`). On an equal `zOrder` the
+higher id wins: TWP's `<=` keeps the later-iterated object, and ids
+follow the room JSON's order.
+
+Hotspots genuinely overlap in real rooms (Diner's `hotDog1` over
+`fireballsObject`, Bank's `bankKey` over `bankKeyHolder`), so the order
+matters.
+-}
+findAt : Maybe ActorId -> Vec2 -> List Actor -> Maybe Actor
+findAt currentActorId point actors =
+    actors
+        |> List.filter
+            (\actor ->
+                (Just actor.id /= currentActorId)
+                    && actor.interactive
+                    && Geometry.isPointInside point (absHotspot actor)
+            )
+        |> List.Extra.maximumBy (\actor -> ( actor.zOrder, actor.id ))
 
 
 get : ActorId -> Dict ActorId Actor -> Maybe Actor

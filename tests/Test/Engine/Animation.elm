@@ -2,7 +2,7 @@ module Test.Engine.Animation exposing (suite)
 
 import AltMath.Vector2 exposing (Vec2)
 import Codec
-import Engine.Animation as Animation exposing (Animation, Layer)
+import Engine.Animation as Animation exposing (Animation, Content(..), Layer)
 import Expect
 import Json.Decode
 import Test exposing (Test, describe, test)
@@ -20,9 +20,26 @@ findAnimation name animations =
     animations |> List.filter (\a -> a.name == name) |> List.head
 
 
+layersOf : Animation -> List Layer
+layersOf animation =
+    case animation.content of
+        Layers layers ->
+            layers
+
+        Frames _ ->
+            []
+
+
 findLayer : String -> Animation -> Maybe Layer
 findLayer name animation =
-    animation.layers |> List.filter (\l -> l.name == name) |> List.head
+    layersOf animation |> List.filter (\l -> l.name == name) |> List.head
+
+
+{-| One `animations[]` entry, wrapped in a minimal file.
+-}
+decodeEntry : String -> Result String (List Animation)
+decodeEntry entry =
+    decode ("{ \"sheet\": \"Test\", \"animations\": [ " ++ entry ++ " ] }")
 
 
 suite : Test
@@ -74,14 +91,14 @@ suite =
                 \_ ->
                     decode sample
                         |> Result.andThen (findAnimation "walk_back" >> Result.fromMaybe "missing")
-                        |> Result.map (\a -> ( a.fps, List.length a.layers ))
+                        |> Result.map (\a -> ( a.fps, List.length (layersOf a) ))
                         |> Expect.equal (Ok ( Just 6, 2 ))
-            , test "a top-level animation can carry flags and have no frames of its own -- just layers" <|
+            , test "a top-level animation can carry flags; an empty layers list, with no frames, is Frames []" <|
                 \_ ->
                     decode sample
                         |> Result.andThen (findAnimation "stand_front" >> Result.fromMaybe "missing")
-                        |> Result.map (\a -> ( a.flags, a.frames ))
-                        |> Expect.equal (Ok ( Just 1, [] ))
+                        |> Result.map (\a -> ( a.flags, a.content ))
+                        |> Expect.equal (Ok ( Just 1, Frames [] ))
             , test "a layer's frames, offsets, and triggers (null and string entries both)" <|
                 \_ ->
                     decode sample
@@ -131,7 +148,7 @@ suite =
                 \_ ->
                     decode AnimationFixture.json
                         |> Result.andThen (findAnimation "accusatory_point_end_right" >> Result.fromMaybe "missing")
-                        |> Result.map (.layers >> List.map .name)
+                        |> Result.map (layersOf >> List.map .name)
                         |> Expect.equal
                             (Ok [ "body", "head1", "head2", "head3", "head4", "head5", "head6", "blink", "pirate_hat", "foil_hat" ])
             , test "climb_stand_back's head1 layer -- real flags and offsets" <|
@@ -151,7 +168,39 @@ suite =
                 \_ ->
                     decode AnimationFixture.json
                         |> Result.andThen (findAnimation "stand_front" >> Result.fromMaybe "missing")
-                        |> Result.map (\a -> ( a.flags, a.frames, List.length a.layers ))
-                        |> Expect.equal (Ok ( Just 1, [], 12 ))
+                        |> Result.map (\a -> ( a.flags, List.length (layersOf a) ))
+                        |> Expect.equal (Ok ( Just 1, 12 ))
+            ]
+        , describe "codec: an animation is either frames or layers (Content)"
+            [ test "an entry with layers decodes to Layers" <|
+                \_ ->
+                    decodeEntry """{ "name": "stand", "layers": [ { "name": "body", "frames": [ "a", "b" ] } ] }"""
+                        |> Result.map (List.map (.content >> layersOrFrames))
+                        |> Expect.equal (Ok [ "layers: body" ])
+            , test "an entry with frames decodes to Frames, and one with neither to Frames []" <|
+                \_ ->
+                    decodeEntry """{ "name": "open", "frames": [ "a", "b" ] }, { "name": "off", "frames": [] }, { "name": "gone" }"""
+                        |> Result.map (List.map .content)
+                        |> Expect.equal (Ok [ Frames [ "a", "b" ], Frames [], Frames [] ])
+            , test "an entry with both frames and layers fails to decode, rather than picking one" <|
+                \_ ->
+                    decodeEntry """{ "name": "both", "frames": [ "a" ], "layers": [ { "name": "body", "frames": [ "b" ] } ] }"""
+                        |> Expect.err
+            , test "encoding and decoding again keeps the content" <|
+                \_ ->
+                    decodeEntry """{ "name": "open", "frames": [ "a" ] }, { "name": "stand", "layers": [ { "name": "body", "frames": [ "b" ] } ] }"""
+                        |> Result.andThen (\animations -> decode (Codec.encodeToString 0 Animation.codec animations))
+                        |> Result.map (List.map (.content >> layersOrFrames))
+                        |> Expect.equal (Ok [ "frames: a", "layers: body" ])
             ]
         ]
+
+
+layersOrFrames : Content -> String
+layersOrFrames content =
+    case content of
+        Frames frames ->
+            "frames: " ++ String.join "," frames
+
+        Layers layers ->
+            "layers: " ++ String.join "," (List.map .name layers)

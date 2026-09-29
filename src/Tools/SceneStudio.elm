@@ -133,6 +133,7 @@ import Browser
 import Browser.Dom as Dom
 import Codec
 import Color exposing (Color)
+import Engine.Animation exposing (Animation, Content(..))
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Geometry as Geometry exposing (Rect)
 import Engine.Helpers
@@ -2022,11 +2023,24 @@ actually have (both real, if rare, possibilities -- see
 -}
 renderableFrame : SpriteSheet -> ObjectEntry -> Maybe ( Int, FrameGeometry )
 renderableFrame sheet object =
-    case ( object.zOrder, List.head object.animations |> Maybe.andThen (.frames >> List.head) ) of
+    case ( object.zOrder, List.head object.animations |> Maybe.andThen firstFrame ) of
         ( Just zOrder, Just frameName ) ->
             SpriteSheet.frame frameName sheet |> Maybe.map (\geometry -> ( zOrder, geometry ))
 
         _ ->
+            Nothing
+
+
+{-| An object animation's first frame: a room object's animations are
+always `Frames`.
+-}
+firstFrame : Animation -> Maybe String
+firstFrame animation =
+    case animation.content of
+        Frames frames ->
+            List.head frames
+
+        Layers _ ->
             Nothing
 
 

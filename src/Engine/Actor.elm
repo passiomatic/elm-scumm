@@ -23,6 +23,7 @@ module Engine.Actor exposing
     , queryGlobal
     , refreshLiveState
     , renderBalloon
+    , renderScale
     , resolveAnimationName
     , restingAnimation
     , stampCurrentScene
@@ -71,7 +72,7 @@ import AltMath.Vector2.Extra as Vector2
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, CurrentAnimation, Motor(..), Playback(..), SceneId, VerbId, WorldChange(..))
-import Engine.Animation exposing (Animation, Layer)
+import Engine.Animation exposing (Animation, Content(..), Layer)
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Load as Load
 import Engine.Pathfinding as Pathfinding
@@ -1071,9 +1072,8 @@ defaultAnimationFps =
     8
 
 
-{-| Which frame of `frames` is current: the arithmetic shared by
-`rigEntities` (a costumed actor's rig layers) and `flatAnimationFrame` (an
-object's flat animation).
+{-| Which frame of `frames` is current: the arithmetic `toEntity` uses for
+a `Frames` animation and for each layer of a `Layers` one.
 
   - `Settled` is the last frame (DeloresDev's `INSTANT`).
   - `Playing` counts frames from `startTime`. Looping wraps (`modBy`),
@@ -1121,25 +1121,24 @@ frameNameAt time playback authoredLoop fps frames =
             frames |> List.drop index |> List.head
 
 
-{-| Which of a resolved animation's own real `.layers` should draw this
-frame, paired with each one's own original index (needed for z-order --
-`rigEntities` -- and stable regardless of how many layers end up
+{-| Which of a layered animation's own layers should draw this frame,
+paired with each one's own original index (needed for z-order --
+`toEntity` -- and stable regardless of how many layers end up
 filtered out here). A layer draws unless it's named in `actor.
 hiddenLayers` -- `Actor.hide_layer`/`Actor.show_layer`'s whole reason to
 exist -- with one surviving special case: `blinkLayerName` additionally
 needs its own existing timing gate (a real, scripted idle behavior in
 DeloresDev, `watchBlink` -- not something author-controlled visibility
-alone should govern), the same condition `rigEntities` already checked
-inline before this was factored out. Every other layer only ever depends
-on `hiddenLayers`.
+alone should govern). Every other layer only ever depends on
+`hiddenLayers`.
 
-Pure and `SpriteSheet`/WebGL-free on purpose, unlike `rigEntities`
-itself -- direct unit tests can hand this a hand-built `Animation`/
+Pure and `SpriteSheet`/WebGL-free on purpose, unlike `toEntity`
+itself -- direct unit tests can hand this hand-built layers and an
 `Actor` without needing a real texture/sprite sheet at all.
 -}
-visibleLayers : Posix -> Actor -> Animation -> List ( Int, Layer )
-visibleLayers time actor animation =
-    animation.layers
+visibleLayers : Posix -> Actor -> List Layer -> List ( Int, Layer )
+visibleLayers time actor layers =
+    layers
         |> List.indexedMap Tuple.pair
         |> List.filter
             (\( _, layer ) ->
@@ -1148,27 +1147,12 @@ visibleLayers time actor animation =
             )
 
 
-{-| A named *flat* animation's current frame: the object counterpart of a
-costumed actor's rig frames (`rigEntities`). The animation's own `frames`
-list is what gets cycled through (`frameNameAt`), and its authored `loop`
-flag (hot dogs, fireballs) is honoured on top of the playback's.
--}
-flatAnimationFrame : Posix -> Playback -> SpriteSheet -> String -> List Animation -> Maybe SpriteSheet.FrameGeometry
-flatAnimationFrame time playback sheet animationName_ animations =
-    animations
-        |> List.filter (\animation -> animation.name == animationName_)
-        |> List.head
-        |> Maybe.andThen (\animation -> frameNameAt time playback animation.loop animation.fps animation.frames)
-        |> Maybe.andThen (\frameName -> SpriteSheet.frame frameName sheet)
-
-
-{-| An actor's own costume bundle for this frame: the resolved animation
-list (rig-layered for a real costumed actor, flat for an object -- see
-`toEntity`'s own doc for how that's told apart), and the sprite
-sheet/texture its frames crop from. `Main.elm`'s job is resolving which
-of the two sources (a fetched `Animation/<Name>.json` costume, or a
-room's own `ObjectEntry.animations`) applies for a given actor; this
-type is deliberately source-agnostic, just "whatever ended up resolving."
+{-| An actor's own animation bundle for this frame: the animation list it
+draws from, and the sprite sheet/texture its frames crop from.
+`Main.elm`'s job is resolving which of the two sources (a character's
+costume, `Animation/<Name>.json`, or a room object's own
+`ObjectEntry.animations`) applies for a given actor; this type is
+deliberately source-agnostic, just "whatever ended up resolving."
 -}
 type alias CostumeAssets =
     { animations : List Animation
@@ -1177,57 +1161,42 @@ type alias CostumeAssets =
     }
 
 
-{-| Whether `animations` is a costumed actor's real rig (composited
-layers -- `body`/`head1`/`blink`) or an object's own flat animation list
-(a plain frame sequence, no named layers at all) -- confirmed true of
-every real per-object entry checked (`Engine.Animation`'s own doc).
-Structural, not a stored flag: an empty `animations` list (shouldn't
-happen -- `Main.elm`'s own resolution step only builds a `CostumeAssets`
-once it has at least one) falls through to the flat path, same as any
-other animation that happens to have no layers.
+{-| The scale an actor is drawn at, given the room's scale curve at its
+feet (`scale`, resolved by `Main.elm`'s `actorEntities`): only characters
+follow the curve, as in TWP, where the scaling belongs to the actor's own
+node (`ActorNode::getScale`, `engines/twp/scenegraph.cpp`). Room objects
+always draw at 1, whatever their animations look like.
 -}
-isRigCostume : List Animation -> Bool
-isRigCostume animations =
-    List.any (\animation -> not (List.isEmpty animation.layers)) animations
+renderScale : Float -> Actor -> Float
+renderScale scale actor =
+    if Engine.isCharacter actor.id then
+        scale
+
+    else
+        1
 
 
-{-| An actor's own entities for this frame -- `body`/`head1`, plus
-conditionally `blink` (0-3 total, a real costumed actor's rig), or a
-single flat frame (an object's own animation) -- whichever `costumeAssets`
-turns out to be. `[]` only if the resolved animation name itself doesn't
-resolve to a real frame (an unauthored name, or the sheet doesn't have
-it) -- `costumeAssets` itself is assumed already-resolved by the caller
-(`Main.elm`), the same "only called once something real is known to
-exist" contract `Engine.Sprite.toEntity` already follows.
+{-| An actor's own entities for this frame, one path for every actor:
 
-Called once per actor in the current room (`Main.elm`'s `sceneView`), so
-any actor with a real costume -- fetched (`default_costume`/
-`Actor.set_costume`) or its own room-embedded `ObjectEntry.animations`
--- gets full rendering "for free": this used to be `Main.elm`'s own
-`costumeEntity`, actor-only (an object always fell through to a
-completely separate, static-only path, `Engine.Scene.objectEntity`/
-`renderableFrame`, since deleted) -- see `design/Engine Implementation.md`'s
-"Costume" section for the full unification this closes.
+  - the animation named by `actor.animation` is looked up in
+    `costumeAssets.animations`, exact name first, else with the facing
+    suffix (`resolveAnimationName`);
+  - its `content` says which frames to draw: a `Frames` animation is one
+    sprite at `actor.zOrder`; a `Layers` one is a sprite per visible layer
+    (`visibleLayers`: `actor.hiddenLayers`, the blink), at
+    `actor.zOrder + index`;
+  - every sprite shares the same placement: flipped when the actor faces
+    left (`poseSuffix`; room objects always face right), and scaled by
+    `renderScale` around `pivot`.
 
-`scale` (1.0 = no change) is resolved by the caller (`Main.elm`'s
-`actorEntities`, from the current room's real `scaling:` Y-curve --
-`Engine.Scene.scaleAt`/`parseScaling`) and only actually reaches
-`rigEntities` -- `flatEntity` (static room objects) never scales,
-matching the real engine's own behavior: DeloresDev/`engines/twp`'s
-automatic room-driven scale curve is specific to real, moving actors
-(`ActorNode`), not static room geometry.
+`[]` for an actor with no render data (`actor.animation` is `Nothing`), or
+when the resolved name doesn't match a real animation or frame.
 
-`pivot` is the world-space point `scale` itself pivots around --
-`Main.elm`'s `actorEntities` already computes this as `Actor.absAnchor
-size actor` (the same anchor-adjusted "feet" point the scale curve's own
-Y lookup already uses), a *different* point from `actor.position` (the
-sprite's own geometric center) for any actor whose anchor ratio isn't
-literally `(0.5, 0.5)`. Confirmed live this session that passing
-`actor.position` here instead (the bug this parameter fixes) visibly
-detaches a scaled actor's feet from the ground/doorway she's standing
-on -- see `Engine.Sprite.toEntity`'s own doc for the exact math. Passed
-through to `rigEntities` only; irrelevant to `flatEntity`, which never
-scales.
+`scale` is the room's scale curve at the actor's feet (`Main.elm`'s
+`actorEntities`, `Engine.Scene.scaleAt`), and `pivot` the point it scales
+around: the anchor-adjusted "feet" (`Actor.absAnchor`), not
+`actor.position`, the sprite's own center, or a scaled actor's feet
+visibly detach from the ground (see `Engine.Sprite.toEntity`).
 -}
 toEntity : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> Float -> Vec2 -> Actor -> List ( Int, Entity )
 toEntity projectionMatrix camera ambientColor time costumeAssets scale pivot actor =
@@ -1237,67 +1206,39 @@ toEntity projectionMatrix camera ambientColor time costumeAssets scale pivot act
             []
 
         Just current ->
-            if isRigCostume costumeAssets.animations then
-                rigEntities projectionMatrix camera ambientColor time costumeAssets scale pivot current actor
+            let
+                ( _, flip ) =
+                    poseSuffix actor.direction
 
-            else
-                flatEntity projectionMatrix camera ambientColor time costumeAssets current actor
+                animationName_ =
+                    resolveAnimationName costumeAssets.animations actor.direction current.name
 
+                sprite zOrder fps frames authoredLoop =
+                    frameNameAt time current.playback authoredLoop fps frames
+                        |> Maybe.andThen (\frameName -> SpriteSheet.frame frameName costumeAssets.spriteSheet)
+                        |> Maybe.map
+                            (\geometry ->
+                                ( zOrder
+                                , Sprite.toEntity projectionMatrix camera ambientColor costumeAssets.texture actor.position pivot (renderScale scale actor) flip geometry
+                                )
+                            )
 
-{-| The composited rig -- every layer the resolved animation defines,
-minus whatever `actor.hiddenLayers` says to skip (`visibleLayers`) --
-the direct move of what used to be `Main.elm`'s own `costumeEntity`,
-generalized first in reading `actor.zOrder` directly (real and
-trustworthy again since `Main.elm`'s `playingUpdate` keeps it refreshed
-every frame from the actor's own current position -- `Engine.Scene.
-actorZOrder` -- rather than a fixed constant, the old `costumeZOrder`
-this replaced), then in drawing an actual, data-driven set of layers instead
-of three hardcoded names (`body`/`head1`/`blink`) -- see
-`Actor.hide_layer`/`Actor.show_layer` and `_base_actor.
-hide_default_layers` (`Engine.Natives`) for why a real costume rig needs
-this at all: every layer a costume defines (all 6 head visemes, both
-hats, both eyes, `splash`, `blink`) exists in the resolved `Animation`
-and would otherwise all draw at once. Now also the one costume-rendering
-path that actually applies `scale` (`Engine.Sprite.toEntity`'s own
-parameter) -- see `toEntity`'s own doc for why.
--}
-rigEntities : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> Float -> Vec2 -> CurrentAnimation -> Actor -> List ( Int, Entity )
-rigEntities projectionMatrix camera ambientColor time costumeAssets scale pivot current actor =
-    let
-        ( _, flip ) =
-            poseSuffix actor.direction
+                entities animation =
+                    case animation.content of
+                        Frames frames ->
+                            sprite actor.zOrder animation.fps frames animation.loop
+                                |> Maybe.map List.singleton
+                                |> Maybe.withDefault []
 
-        -- Exact name first, else direction-suffixed, so a bare "stand"/
-        -- "walk" follows the actor's facing (`resolveAnimationName`).
-        animationName_ =
-            resolveAnimationName costumeAssets.animations actor.direction current.name
-
-        buildEntity zOrder geometry =
-            ( zOrder, Sprite.toEntity projectionMatrix camera ambientColor costumeAssets.texture actor.position pivot scale flip geometry )
-
-        -- Rig JSON never carries an authored `loop`, so only the
-        -- playback's own counts.
-        layerEntity ( index, layer ) =
-            frameNameAt time current.playback False layer.fps layer.frames
-                |> Maybe.andThen (\frameName -> SpriteSheet.frame frameName costumeAssets.spriteSheet)
-                |> Maybe.map (buildEntity (actor.zOrder + index))
-    in
-    costumeAssets.animations
-        |> List.filter (\animation -> animation.name == animationName_)
-        |> List.head
-        |> Maybe.map (visibleLayers time actor >> List.filterMap layerEntity)
-        |> Maybe.withDefault []
-
-
-{-| A single flat frame: an object's own animation, no rig layers and no
-facing suffix.
--}
-flatEntity : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> CurrentAnimation -> Actor -> List ( Int, Entity )
-flatEntity projectionMatrix camera ambientColor time costumeAssets current actor =
-    flatAnimationFrame time current.playback costumeAssets.spriteSheet current.name costumeAssets.animations
-        |> Maybe.map (\geometry -> ( actor.zOrder, Sprite.toEntity projectionMatrix camera ambientColor costumeAssets.texture actor.position actor.position 1.0 False geometry ))
-        |> Maybe.map List.singleton
-        |> Maybe.withDefault []
+                        Layers layers ->
+                            visibleLayers time actor layers
+                                |> List.filterMap (\( index, layer ) -> sprite (actor.zOrder + index) layer.fps layer.frames animation.loop)
+            in
+            costumeAssets.animations
+                |> List.filter (\animation -> animation.name == animationName_)
+                |> List.head
+                |> Maybe.map entities
+                |> Maybe.withDefault []
 
 
 

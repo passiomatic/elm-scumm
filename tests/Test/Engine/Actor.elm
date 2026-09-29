@@ -4,7 +4,7 @@ import AltMath.Vector2 exposing (vec2)
 import Dict
 import Engine exposing (Playback(..))
 import Engine.Actor as Actor
-import Engine.Animation exposing (Animation, Layer)
+import Engine.Animation exposing (Animation, Content(..), Layer)
 import Engine.Direction exposing (Direction(..))
 import Engine.Natives as Natives
 import Engine.Scene as Scene
@@ -820,17 +820,17 @@ suite =
                         |> Set.member "pirate_hat"
                         |> Expect.equal False
             ]
-        , describe "Actor.visibleLayers (pure -- which of a resolved animation's own layers should draw, no SpriteSheet/WebGL involved)" <|
+        , describe "Actor.visibleLayers (pure -- which of a layered animation's own layers should draw, no SpriteSheet/WebGL involved)" <|
             [ test "a layer in hiddenLayers is excluded" <|
                 \_ ->
                     let
                         actor =
                             Actor.make 1000 "Taylor" |> Actor.setLayerVisible "pirate_hat" False
 
-                        animation =
-                            { sheet = "", name = "stand_front", fps = Nothing, flags = Nothing, frames = [], loop = False, layers = [ testLayer "body", testLayer "pirate_hat" ] }
+                        layers =
+                            [ testLayer "body", testLayer "pirate_hat" ]
                     in
-                    Actor.visibleLayers (Time.millisToPosix 0) actor animation
+                    Actor.visibleLayers (Time.millisToPosix 0) actor layers
                         |> List.map (\( _, layer ) -> layer.name)
                         |> Expect.equal [ "body" ]
             , test "every non-blink layer needs only the hiddenLayers check, no timing gate" <|
@@ -839,10 +839,10 @@ suite =
                         actor =
                             Actor.make 1000 "Taylor"
 
-                        animation =
-                            { sheet = "", name = "stand_front", fps = Nothing, flags = Nothing, frames = [], loop = False, layers = [ testLayer "body", testLayer "head1" ] }
+                        layers =
+                            [ testLayer "body", testLayer "head1" ]
                     in
-                    Actor.visibleLayers (Time.millisToPosix 0) actor animation
+                    Actor.visibleLayers (Time.millisToPosix 0) actor layers
                         |> List.map (\( _, layer ) -> layer.name)
                         |> Expect.equal [ "body", "head1" ]
             , test "blink is excluded even when not hidden, if its own timing gate says no (actor is walking)" <|
@@ -851,10 +851,10 @@ suite =
                         actor =
                             Actor.make 1000 "Taylor" |> Actor.walkTo (vec2 0 0) [] (vec2 10 10)
 
-                        animation =
-                            { sheet = "", name = "stand_front", fps = Nothing, flags = Nothing, frames = [], loop = False, layers = [ testLayer "body", testLayer "blink" ] }
+                        layers =
+                            [ testLayer "body", testLayer "blink" ]
                     in
-                    Actor.visibleLayers (Time.millisToPosix 0) actor animation
+                    Actor.visibleLayers (Time.millisToPosix 0) actor layers
                         |> List.map (\( _, layer ) -> layer.name)
                         |> Expect.equal [ "body" ]
             , test "blink is excluded while the actor shows anything but stand (a played gesture)" <|
@@ -863,10 +863,10 @@ suite =
                         actor =
                             Actor.make 1000 "Taylor" |> Actor.setAnimation "kick" Settled
 
-                        animation =
-                            { sheet = "", name = "kick_front", fps = Nothing, flags = Nothing, frames = [], loop = False, layers = [ testLayer "body", testLayer "blink" ] }
+                        layers =
+                            [ testLayer "body", testLayer "blink" ]
                     in
-                    Actor.visibleLayers (Time.millisToPosix 0) actor animation
+                    Actor.visibleLayers (Time.millisToPosix 0) actor layers
                         |> List.map (\( _, layer ) -> layer.name)
                         |> Expect.equal [ "body" ]
             , test "original list index is preserved through filtering, not the post-filter position" <|
@@ -875,12 +875,22 @@ suite =
                         actor =
                             Actor.make 1000 "Taylor" |> Actor.setLayerVisible "head1" False
 
-                        animation =
-                            { sheet = "", name = "stand_front", fps = Nothing, flags = Nothing, frames = [], loop = False, layers = [ testLayer "body", testLayer "head1", testLayer "pirate_hat" ] }
+                        layers =
+                            [ testLayer "body", testLayer "head1", testLayer "pirate_hat" ]
                     in
-                    Actor.visibleLayers (Time.millisToPosix 0) actor animation
+                    Actor.visibleLayers (Time.millisToPosix 0) actor layers
                         |> List.map Tuple.first
                         |> Expect.equal [ 0, 2 ]
+            ]
+        , describe "Actor.renderScale (the room's scale curve applies by kind, not by the animation's shape)"
+            [ test "a character follows the room's scale" <|
+                \_ ->
+                    Actor.renderScale 0.6 (Actor.make 1000 "Taylor")
+                        |> Expect.within (Expect.Absolute 0.0001) 0.6
+            , test "a room object always draws at 1" <|
+                \_ ->
+                    Actor.renderScale 0.6 (Actor.make 3000 "radio")
+                        |> Expect.within (Expect.Absolute 0.0001) 1
             ]
         , describe "Actor.actor_at(actor, room, position) -- actor-first, consistent with every other native above, matching real actorAt(actor, room, x, y)" <|
             [ test "queues an actor_at effect naming the actor's id, the room's id, and the position" <|
@@ -984,7 +994,7 @@ suite =
         , describe "the current animation (Actor.animation): always one, unless there's no render data" <|
             let
                 flat name loop =
-                    Animation "Test" name Nothing Nothing [] [] loop
+                    Animation "Test" name Nothing Nothing loop (Frames [])
 
                 currentName actor =
                     Maybe.map .name actor.animation
@@ -1102,8 +1112,8 @@ suite =
         , describe "Actor.resolveAnimationName (exact-match-then-direction-suffix, ported from the real engine's own Object::play/suffix())" <|
             let
                 animations =
-                    [ Animation "Test" "kick_back" Nothing Nothing [] [] False
-                    , Animation "Test" "stand_front" Nothing Nothing [] [] False
+                    [ Animation "Test" "kick_back" Nothing Nothing False (Frames [])
+                    , Animation "Test" "stand_front" Nothing Nothing False (Frames [])
                     ]
             in
             [ test "a literal exact match is used as-is, no suffix appended" <|

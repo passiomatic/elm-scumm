@@ -6,7 +6,7 @@ import Dict
 import Engine exposing (WorldChange(..))
 import List.Zipper as Zipper
 import Engine.Actor as EngineActor
-import Engine.Animation exposing (Animation)
+import Engine.Animation exposing (Animation, Content(..))
 import Engine.Direction exposing (Direction(..))
 import Engine.Helpers
 import Engine.Natives as Natives
@@ -217,8 +217,8 @@ suite =
                                         (Just (Rect -14 -12 27 25))
                                         (Just Back)
                                         (Just 142)
-                                        [ Animation "Bank" "closed" Nothing Nothing [ "bank_clock3", "bank_clock2", "bank_clock1" ] [] False
-                                        , Animation "Bank" "open" Nothing Nothing [ "bank_clock1", "bank_clock2", "bank_clock3" ] [] False
+                                        [ Animation "Bank" "closed" Nothing Nothing False (Frames [ "bank_clock3", "bank_clock2", "bank_clock1" ])
+                                        , Animation "Bank" "open" Nothing Nothing False (Frames [ "bank_clock1", "bank_clock2", "bank_clock3" ])
                                         ]
                                     )
                                 )
@@ -446,8 +446,8 @@ suite =
                                     (Just (Rect -14 -12 27 25))
                                     (Just Back)
                                     (Just 142)
-                                    [ Animation "Bank" "closed" Nothing Nothing [ "bank_clock3", "bank_clock2", "bank_clock1" ] [] False
-                                    , Animation "Bank" "open" Nothing Nothing [ "bank_clock1", "bank_clock2", "bank_clock3" ] [] False
+                                    [ Animation "Bank" "closed" Nothing Nothing False (Frames [ "bank_clock3", "bank_clock2", "bank_clock1" ])
+                                    , Animation "Bank" "open" Nothing Nothing False (Frames [ "bank_clock1", "bank_clock2", "bank_clock3" ])
                                     ]
                                 ]
                             )

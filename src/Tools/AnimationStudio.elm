@@ -52,7 +52,7 @@ oversight.
 import Browser
 import Browser.Events
 import Codec
-import Engine.Animation as Animation exposing (Animation, Layer)
+import Engine.Animation as Animation exposing (Animation, Content(..), Layer)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import File exposing (File)
 import Html exposing (Html, div, option, optgroup, select, text)
@@ -777,7 +777,7 @@ viewCharacter sheet animation frameIndex zoom =
     let
         layerGeometry : String -> Maybe FrameGeometry
         layerGeometry layerName =
-            animation.layers
+            layersOf animation
                 |> List.filter (\layer -> layer.name == layerName)
                 |> List.head
                 |> Maybe.andThen (currentFrameName frameIndex)
@@ -901,10 +901,25 @@ own handling of `looping`).
 -}
 longestLayerFrameCount : Animation -> Int
 longestLayerFrameCount animation =
-    animation.layers
+    layersOf animation
         |> List.map (.frames >> List.length)
         |> List.maximum
         |> Maybe.withDefault 0
+
+
+
+{-| The layers this studio shows: a `Layers` animation's own, none for a
+`Frames` one (a costume's few flat animations, e.g. in
+`DeloresDancingAnimation`) -- this studio only previews rigs.
+-}
+layersOf : Animation -> List Layer
+layersOf animation =
+    case animation.content of
+        Layers layers ->
+            layers
+
+        Frames _ ->
+            []
 
 
 
@@ -920,7 +935,7 @@ viewLayerListArea model =
         ]
         [ case ( model.spriteSheet, selectedAnimation model ) of
             ( Loaded sheet, Just animation ) ->
-                div [] (List.map (viewLayerRow sheet model.frameIndex) animation.layers)
+                div [] (List.map (viewLayerRow sheet model.frameIndex) (layersOf animation))
 
             _ ->
                 text ""

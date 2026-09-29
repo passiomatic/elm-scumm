@@ -1569,7 +1569,7 @@ standing" point `walkTo`/`isCloseTo`/`ChangeRoom` already use) is passed
 through to `Engine.Actor.toEntity` alongside `scale` itself, not just
 used for the scale-curve lookup above -- `scale` needs to pivot around
 this exact same point when it's actually applied to the sprite
-(`Engine.Actor.rigEntities`/`spriteEntity`), or a scaled actor's
+(`Engine.Sprite.toEntity`, via `Engine.Actor.toEntity`), or a scaled actor's
 feet visibly detach from wherever she's standing (confirmed live this
 session: shrinking Delores around her sprite's own geometric center,
 `actor.position`, instead of this anchor point, pulls her feet up off a

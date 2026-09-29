@@ -152,8 +152,8 @@ spriteRects atlasWidth atlasHeight center flip geometry =
 ratio). Scaling around `center` instead drags the feet up by
 `(sourceSize.y / 2) * (1 - scale)` pixels, visibly detaching a scaled
 actor from the floor/doorway she's standing on -- confirmed live.
-`Engine.Actor.flatEntity` (never scales) passes `actor.position` for both, a no-op at
-`scale = 1.0`. The transform itself runs in `spriteVertexShader`.
+A room object is always drawn at `scale = 1.0` (`Engine.Actor.renderScale`),
+where `pivot` makes no difference. The transform itself runs in `spriteVertexShader`.
 -}
 toEntity : Mat4 -> Vec2 -> Color -> Texture -> Vec2 -> Vec2 -> Float -> Bool -> FrameGeometry -> Entity
 toEntity projection camera ambientColor atlas center pivot scale flip geometry =

@@ -172,7 +172,7 @@ type alias Actor =
     {- Named layers this actor's own costume rig should *not* draw this
        frame, even though its resolved animation defines them -- every
        layer draws by default unless named here (`Engine.Actor.
-       rigEntities`/`visibleLayers`). Mirrors DeloresDev's real
+       visibleLayers`, read only for a `Layers` animation). Mirrors DeloresDev's real
        `actorHideLayer`/`actorShowLayer` pair directly: a costume rig
        always carries every layer it was authored with (all head visemes,
        hats, eyes, `blink`, ...), and nothing renders by default in the

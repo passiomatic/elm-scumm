@@ -1,4 +1,4 @@
-module Engine.Animation exposing (Animation, Layer, animationCodec, codec)
+module Engine.Animation exposing (Animation, Content(..), Layer, animationCodec, codec)
 
 {-| DeloresDev's real "Actor animation rig" format — `Animation/<Name>.json`
 (confirmed against the real, complete `Animation/DeloresAnimation.json`,
@@ -38,16 +38,19 @@ not `Maybe (List a)`** — checked against the same `engines/twp` struct:
 all are ordinary default-constructed arrays in the real C++ (`Common
 ::StringArray frames; Common::Array<ObjectAnimation> layers;`, no
 `Optional`/nullable wrapper there either), so "absent" and "empty" aren't
-meant to be distinguished. `Animation.layers` being optional (not just
-`frames`) is what lets a flat, non-layered animation and a layered rig
-animation share this one type at all: the real struct has `frames` and
-`layers` side by side on the very same node — a flat animation just
-populates `frames` and leaves `layers` empty, a rig animation the
-reverse — `Animation` mirrors that directly, no separate "flat" type
-needed. `fps`/`flags` stay `Maybe Int` though — those really are
+meant to be distinguished. `fps`/`flags` stay `Maybe Int` though — those really are
 sentinel-default primitives in the C++ (`float fps = 0.f; int flags =
 0;`), and inventing a specific default number in Elm without evidence of
 what it should mean would be guessing.
+
+**An animation is either frames or layers (`Content`), never both.** The
+real struct has `frames` and `layers` side by side on the same node, but
+the data never uses both: across DeloresDev's 18 costume files, 328
+animations are layers-only, 14 frames-only (`DeloresDancingAnimation`,
+`DeloresGetHitAnimation`, `DeloresVomitAnimation`: flat animations inside
+character costumes) and none both; room objects are always frames-only.
+So the shape is per animation, not per costume or per kind of actor, and
+decoding an entry with both fails rather than picking one.
 
 **Reused by `Engine.Scene` for `Bank.json`'s own `objects[].animations`**
 — those are always flat (`{"name": "closed", "frames": [...]}`, no
@@ -63,7 +66,7 @@ showed up in `Game/Diner.json` (the scene the game actually loads,
 not this design-only reference asset): `loop: 1` appears 11 times there,
 across `hotDog1`-`4` and `fireball`/`fireball1`-`6`, and drives real
 ambient/default-animation looping now that objects render through the
-same live pipeline actors do (see `Engine.Actor.flatAnimationFrame`).
+same live pipeline actors do (see `Engine.Actor.toEntity`).
 `layer` stays undecoded — still genuinely inexpressible without a field
 `Animation` doesn't otherwise need, and still only ever seen on debug
 pathfinding markers, not real rendered content.
@@ -139,10 +142,19 @@ type alias Animation =
     , name : String
     , fps : Maybe Int
     , flags : Maybe Int
-    , frames : List String
-    , layers : List Layer
     , loop : Bool
+    , content : Content
     }
+
+
+{-| What an animation draws: a plain frame sequence (every room object,
+and a costume's few flat animations), or a rig of named layers drawn on
+top of each other (`body`, `head1`, `blink`, ...). `Frames []` draws
+nothing (an object state like `off`).
+-}
+type Content
+    = Frames (List String)
+    | Layers (List Layer)
 
 
 type alias Layer =
@@ -159,10 +171,8 @@ type alias Layer =
 `Animation` (see this module's own doc for why). `animationCodec` (below)
 is parameterized by `sheet` rather than needing a second, `sheet`-less
 type to compose ordinarily: `Codec.object` accepts any function as its
-constructor, so partially applying `Animation sheet` (still missing its
-other 5 arguments) is itself a valid one — no intermediate type needed
-just to thread an external, non-per-entry value into an otherwise
-ordinary `Codec.object` composition.
+constructor, and `animationCodec` threads `sheet` into the `Animation`
+it builds from each entry.
 -}
 codec : Codec (List Animation)
 codec =
@@ -184,10 +194,31 @@ encodeAnimations animations =
         ]
 
 
+{-| One `animations[]` entry, with `sheet` copied onto it. The entry is
+read as it's authored (`RawAnimation`, both lists optional), then turned
+into its `Content`: non-empty `layers` is `Layers`, anything else is
+`Frames` (possibly `[]`), and both non-empty fails.
+-}
 animationCodec : String -> Codec Animation
 animationCodec sheet =
+    rawAnimationCodec
+        |> Codec.andThen (fromRaw sheet) toRaw
+
+
+type alias RawAnimation =
+    { name : String
+    , fps : Maybe Int
+    , flags : Maybe Int
+    , frames : List String
+    , layers : List Layer
+    , loop : Bool
+    }
+
+
+rawAnimationCodec : Codec RawAnimation
+rawAnimationCodec =
     Codec.object
-        (\name fps flags frames layers loop -> Animation sheet name fps flags (Maybe.withDefault [] frames) (Maybe.withDefault [] layers) (Maybe.withDefault False loop))
+        (\name fps flags frames layers loop -> RawAnimation name fps flags (Maybe.withDefault [] frames) (Maybe.withDefault [] layers) (Maybe.withDefault False loop))
         |> Codec.field "name" .name Codec.string
         |> Codec.optionalField "fps" .fps Codec.int
         |> Codec.optionalField "flags" .flags Codec.int
@@ -195,6 +226,37 @@ animationCodec sheet =
         |> Codec.optionalField "layers" (Engine.Helpers.nonEmpty .layers) (Codec.list layerCodec)
         |> Codec.optionalField "loop" (\a -> if a.loop then Just True else Nothing) loopCodec
         |> Codec.buildObject
+
+
+fromRaw : String -> RawAnimation -> Codec Animation
+fromRaw sheet raw =
+    let
+        animation content =
+            Codec.succeed (Animation sheet raw.name raw.fps raw.flags raw.loop content)
+    in
+    case ( raw.frames, raw.layers ) of
+        ( _ :: _, _ :: _ ) ->
+            Codec.fail ("animation \"" ++ raw.name ++ "\" has both frames and layers")
+
+        ( _, _ :: _ ) ->
+            animation (Layers raw.layers)
+
+        ( frames, [] ) ->
+            animation (Frames frames)
+
+
+toRaw : Animation -> RawAnimation
+toRaw animation =
+    let
+        ( frames, layers ) =
+            case animation.content of
+                Frames list ->
+                    ( list, [] )
+
+                Layers list ->
+                    ( [], list )
+    in
+    RawAnimation animation.name animation.fps animation.flags frames layers animation.loop
 
 
 {-| Real per-object animation JSON entries carry `loop` as the integer

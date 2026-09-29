@@ -30,7 +30,6 @@ import List.Zipper as Zipper exposing (Zipper)
 import Manifest
 import Math.Matrix4 as Mat4 exposing (Mat4)
 import Random
-import Set exposing (Set)
 import Svg
 import Svg.Attributes as SvgA
 import Task
@@ -106,8 +105,6 @@ type alias PlayingModel =
        already goes through.
     -}
     , currentActorId : Maybe ActorId
-
-    -- , signals : Set SignalId
     , pendingChanges : List WorldChange
     , lastFrameTime : Posix
     , viewport : Viewport
@@ -424,8 +421,6 @@ initPlaying startingScene scenes spriteSheetData textures costumeAnimations sour
     , rooms = buildScenes startingScene scenes
     , actors = Dict.empty
     , currentActorId = Nothing
-
-    -- , signals = Set.empty
     , pendingChanges = []
     , lastFrameTime = Time.millisToPosix 0
     , viewport = Viewport.init width height width height
@@ -890,7 +885,7 @@ startPlaying loading sourceTexts loadedScenes spriteSheetData textures costumes 
                             )
 
                 -- `dt = 0` is fine here -- nothing boot-time produces depends on
-                -- elapsed time (no `Wait`, no animation timing).
+                -- elapsed time (no animation timing).
                 afterBoot =
                     applyChangesHelp 0 changes bootedModel
 
@@ -1446,36 +1441,6 @@ applyChangesHelp dt changes model =
                     in
                     applyChangesHelp dt rest { model | actors = newActors }
 
-                ActorUpdate actorId fn ->
-                    let
-                        newActors =
-                            Engine.updateActor actorId fn model.actors
-                    in
-                    applyChangesHelp dt rest { model | actors = newActors }
-
-                Wait timeout ->
-                    -- Timeout expired?
-                    if timeout > 0 then
-                        let
-                            newChanges =
-                                Wait (timeout - dt) :: rest
-                        in
-                        { model | pendingChanges = newChanges }
-
-                    else
-                        applyChangesHelp dt rest model
-
-                -- WaitFor signalId ->
-                --     -- Signal broadcasted?
-                --     if Set.member signalId model.signals then
-                --         let
-                --             newSignals =
-                --                 Set.remove signalId model.signals
-                --         in
-                --         -- Consume mext change
-                --         applyChangesHelp dt rest { model | signals = newSignals }
-                --     else
-                --         model
                 ActorSetDirection actorId direction ->
                     let
                         newActors =

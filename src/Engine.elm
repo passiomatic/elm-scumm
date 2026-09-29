@@ -22,11 +22,11 @@ module Engine exposing
 See `Engine.Actor`/`Engine.Scene` for helper functions that work with these types.
 -}
 
-import AltMath.Vector2 as Vector2 exposing (Vec2)
+import AltMath.Vector2 exposing (Vec2)
 import Dict exposing (Dict)
-import Engine.Direction exposing (Direction(..))
+import Engine.Direction exposing (Direction)
 import Engine.SceneFx exposing (..)
-import Engine.Geometry as Geometry exposing (Rect)
+import Engine.Geometry exposing (Rect)
 import Set exposing (Set)
 import Time exposing (Posix)
 import Zak.Runtime exposing (ThreadId, Value)
@@ -311,7 +311,6 @@ type WorldChange
     | ActorSetDirection ActorId Direction
     | ActorPlayAnimation ActorId String Bool
     | ActorSetState ActorId String Bool
-    | ActorUpdate ActorId (Actor -> Actor)
     | ChangeRoom ActorId ActorId ThreadId
     | CreateActor ActorId String Value
     | SelectActor ActorId
@@ -325,10 +324,8 @@ type WorldChange
     | ActorSetIgnoresWalkboxes ActorId Bool
     | ActorSetInteractive ActorId Bool
     | ScriptError String
-    | Wait Float
     | StartFx SceneFx
     | SilenceAllActors
-
 
 
 

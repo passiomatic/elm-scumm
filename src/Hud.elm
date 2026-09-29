@@ -7,7 +7,7 @@ import Html.Attributes as A
 
 
 iconSize =
-    20
+    5
 
 
 padding =

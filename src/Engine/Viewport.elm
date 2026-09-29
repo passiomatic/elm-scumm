@@ -1,7 +1,6 @@
 module Engine.Viewport exposing
     ( Viewport
     , init
-    , resize
     , setFollowMode
     , translation
     , update
@@ -59,32 +58,14 @@ init width height maxWidth maxHeight =
     }
 
 
-{-| Updates the viewport's own window size (`width`/`height`, and the
-`maxDeltaX`/`maxDeltaY` pan bounds derived from it against the room's
-unchanged `maxWidth`/`maxHeight`) without resetting `offset`/`mode` --
-unlike `init`, which is for actually entering a room. Needed now that the
-window (and so the visible camera window) can resize while a room stays
-current -- see `Main.elm`'s `WindowResized` handling.
--}
-resize : Float -> Float -> Float -> Float -> Viewport -> Viewport
-resize width height maxWidth maxHeight viewport =
-    { viewport
-        | width = width
-        , height = height
-        , maxDeltaX = maxDelta maxWidth width
-        , maxDeltaY = maxDelta maxHeight height
-    }
-
-
 {-| The room's own dimension minus the camera window's -- clamped to a
 minimum of `0`, not left negative: a room that fits entirely within the
 window (the room-space dimension is *smaller* than the window's own)
 needs *no* panning at all on that axis, not a constant negative
 translation `translation`'s own clamping would otherwise produce (`min
 maxDelta (max 0 offset.x)` picks `maxDelta` itself whenever it's the
-smaller, negative number). This matters a lot more now that the window
-width driving the camera can genuinely exceed a narrow room's own width
-(a wide enough browser window), not just a theoretical edge case.
+smaller, negative number). The Alleyway, for one, is exactly as wide as
+the camera window (320 px at scale 4), so it doesn't pan.
 -}
 maxDelta : Float -> Float -> Float
 maxDelta roomDimension windowDimension =

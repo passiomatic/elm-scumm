@@ -43,8 +43,8 @@
 #  `mainStreetDoor` object (a plain walkto, no `to_door`) is the door back
 #  the other way. So this scene's real neighbor is MainStreet, not Diner.
 #
-#  `enter`/`exit` plus the street exit back to MainStreet
-#  (`mainStreetDoor`) are defined.
+#  `enter`/`exit`, the street exit back to MainStreet (`mainStreetDoor`)
+#  and the `bottle` Delores can pick up are defined.
 #
 #  Wired into the live game via Engine.Boot -- this file is fetched for
 #  real (Engine.Assets.fetchText, per Engine.Boot.sourceUrls), not a
@@ -74,6 +74,23 @@ let defineAStreet = function():
             default_verb = "verb_walk_to",
             verb_walk_to = function(self):
                 exit_room_from_door(self, MainStreet.AStreetDoor)
+                return nil
+            end
+        }),
+
+        # Real `bottle` (AStreet.dinky:268-285). Only the first line of its
+        # look-at is said: the second is a `ONCE(...)` line, not ported
+        # (as in `Alleyway.zak`).
+        bottle = define_object("bottle", {
+            name = "bottle",
+            reach = REACH_LOW,
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "I wish people would recycle.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                pickup_object(Inventory.bottle)
+                Actor.set_state(self, GONE)
                 return nil
             end
         })

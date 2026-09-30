@@ -7,9 +7,9 @@
 #  `Inventory.<item>` access every real script uses. Icons are frame names
 #  in `SpriteSheets/Inventory.json` (DeloresDev's own sheet, copied as is).
 #
-#  Only the two items Delores starts with are ported so far (real
-#  `StartScreen.dinky`: the assignment, plus the camera) -- see
-#  `design/Inventory.md` for the phases.
+#  Ported so far: the two items Delores starts with (real
+#  `StartScreen.dinky`: the assignment, plus the camera), and the bottle
+#  she can pick up in AStreet -- see `design/Inventory.md` for the phases.
 #
 # ----------------------------------------------------------------------------
 
@@ -47,6 +47,19 @@ const Inventory = {
                 Thread.wait_for(2.0)
                 Actor.say_line(actor, String.format("I have %d shots left.", [self.shots_left]))
             end)
+            return nil
+        end
+    }),
+
+    # Real `bottle` (`Inventory.dinky:358-386`) -- only `verb_look_at` so
+    # far; its `verb_give_to` (to Leonard, for the nickel deposit) needs
+    # two-noun verbs and Leonard himself.
+    bottle = define_inventory("bottle", {
+        icon = "bottle",
+        name = "bottle",
+
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "Smells like bum.")
             return nil
         end
     })

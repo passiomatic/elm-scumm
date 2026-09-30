@@ -153,6 +153,12 @@ helpersSource =
     const OPEN = "open"
     const CLOSED = "closed"
     const GONE = "gone"
+
+    const REACH_TIME = 0.25
+    const REACH_NONE = 0
+    const REACH_LOW = 1
+    const REACH_MED = 2
+    const REACH_HIGH = 3
     
 """
 
@@ -277,7 +283,58 @@ systemHelpersSource =
 
     const MIN_USE_DIST = 5
 
-    const VERB_NOT_CLOSE = ["verb_look_at"]
+    const verb_not_close = ["verb_look_at"]
+
+    const verb_no_reach = [
+        "verb_look_at_far", "verb_take_photo", "verb_instant", "verb_walk_to",
+        "verb_look_at", "verb_look_in", "verb_examine", "verb_dial", "verb_talk_to",
+        "verb_climb", "verb_smell", "verb_read", "verb_kick", "verb_dance", "verb_fill"
+    ]
+
+    let _actor_quick_reach = function(actor, reach):
+        if Actor.walking?(actor):
+            return nil
+        end
+        let animation = nil
+        if reach == REACH_LOW:
+            animation = "reach_low"
+        end
+        if reach == REACH_MED:
+            animation = "reach_med"
+        end
+        if reach == REACH_HIGH:
+            animation = "reach_high"
+        end
+        if animation == nil:
+            return nil
+        end
+        Thread.start(function():
+            Actor.play_animation(actor, animation)
+            Thread.wait_for(REACH_TIME)
+            if not Actor.walking?(actor):
+                Actor.play_animation(actor, "stand")
+            end
+        end)
+        return nil
+    end
+
+    let _reach_for = function(actor, verb, target, noun2):
+        if Array.contains(verb_no_reach, verb):
+            return nil
+        end
+        let noun = nil
+        if not in_inventory(target):
+            noun = target
+        else:
+            if noun2 != nil and not in_inventory(noun2):
+                noun = noun2
+            end
+        end
+        if noun != nil:
+            _actor_quick_reach(actor, Table.get_default(noun, "reach", REACH_MED))
+        end
+        return nil
+    end
 
     const COLOR_NONE = "#00000000"
     const COLOR_BLACK = "#000000ff"
@@ -477,7 +534,7 @@ systemHelpersSource =
 
     let exec_sentence = function(verb, target, noun2):
         if in_inventory(target) and (noun2 == nil or in_inventory(noun2)):
-            _call_verb(target, verb, noun2)
+            _call_verb(Actor.current(), target, verb, noun2)
             return nil
         end
         Actor.current()._exec = { verb = verb, target = target, noun2 = noun2 }
@@ -498,19 +555,20 @@ systemHelpersSource =
         let use = Actor.use_position(exec.target)
         let dx = actor._position.x - use.x
         let dy = actor._position.y - use.y
-        if not Array.contains(VERB_NOT_CLOSE, exec.verb) and Math.sqrt(dx * dx + dy * dy) > MIN_USE_DIST:
+        if not Array.contains(verb_not_close, exec.verb) and Math.sqrt(dx * dx + dy * dy) > MIN_USE_DIST:
             Actor.say_line(actor, "I can't reach that.")
             return nil
         end
         Actor.face(actor, use.direction)
-        _call_verb(exec.target, exec.verb, exec.noun2)
+        _call_verb(actor, exec.target, exec.verb, exec.noun2)
         return nil
     end
 
-    let _call_verb = function(target, verb, noun2):
+    let _call_verb = function(actor, target, verb, noun2):
+        _reach_for(actor, verb, target, noun2)
         let fn = Table.get_default(target, verb, nil)
         if fn == nil:
-            Actor.say_line(Actor.current(), "Nothing happens.")
+            Actor.say_line(actor, "Nothing happens.")
             return nil
         end
         if noun2 == nil:

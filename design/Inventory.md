@@ -4,7 +4,7 @@ How DeloresDev's inventory works, what this engine has decided to port, and wher
 
 **Sources:** DeloresDev's scripts in the local checkout (`~/Projects/DeloresDev/Scripts/`, with no engine source): mainly `Helpers/InventoryHelpers.dinky` (**IH**), `Helpers/UIHelpers.dinky` (**UI**), `Inventory.dinky`, `Helpers/SystemHelpers.dinky` (**SH**), plus `SpriteSheets/Inventory.*`. There's also a screenshot of the real game's inventory (shared in the session that started this work).
 
-## Current status (phase 1 done)
+## Current status (phases 1 and 2 done)
 
 | Piece | Where |
 |---|---|
@@ -56,10 +56,12 @@ Removed from Elm: the `$Inventory` pseudo-room (`Engine.inventoryId`/`Engine.inv
 ## Phases
 
 1. ~~**Store, start items, rendering, hover/click**, the dead-zone fix, and removal of the Elm leftovers.~~ **Done.**
-2. **Picking up room objects:**
-   - ~~The MainStreet ↔ AStreet doors~~ **done**, and ~~untouchable when gone~~ **done** (`Actor.set_state(obj, "gone")`).
-   - ~~The right-click verb pop-up~~ **done**: it's the only way to reach `verb_pick_up`, since the bottle's default verb is look at.
-   - Still to do: the reach animation (`actorQuickReach` in `_call_verb`), and AStreet's `bottle` (`verb_pick_up` → `pickup_object(Inventory.bottle)` plus its `"gone"` state; `AStreet.json` already has a `"gone"` animation).
+2. ~~**Picking up room objects**~~ **Done:**
+   - the MainStreet ↔ AStreet doors, and untouchable when gone (`Actor.set_state(obj, "gone")`);
+   - the right-click verb pop-up: it's the only way to reach `verb_pick_up`, since the bottle's default verb is look at;
+   - the reach animation (`_reach_for` in `_call_verb`, see `design/Verb System.md`);
+   - `Inventory.bottle` and AStreet's `bottle` (`reach = REACH_LOW`, `verb_pick_up` → `pickup_object(Inventory.bottle)` plus `"gone"`).
+   - Not yet played through end to end: Delores can't walk to the bottle's end of AStreet (see the known issue below).
 3. **Drag-and-drop:** mouse down/drag/up input and a port of `dragInventory` (without the bugs below), dropping onto an item or a room object/actor.
 
 Later: the `i` toggle and slide-in, and sounds.
@@ -74,6 +76,8 @@ Later: the `i` toggle and slide-in, and sounds.
 - The wrap check uses the item just placed, not the next one (UI:137). `Engine.Inventory.layout` checks the next icon's width.
 - Inventory left-click skips the OK check that room clicks apply (UI:159-162); see `design/Verb System.md`.
 
-## Known issue found along the way
+## Known issues found along the way
+
+- **AStreet: Delores can't get past room x ≈ 2090.** There the main walkbox polygon pinches to almost a point, (2084,168)/(2090,170), where the bookstore ramp branches off; right of it the walkway is only 4 px tall (y 170-174). Clicks beyond it leave her in place or walk her back left, so the bottle (x 2504) can't be reached in play yet. The data is DeloresDev's own, so it's a pathfinding/walkbox bug here, not a content one; found while checking phase 2, not caused by it.
 
 - **`Thread.wait_while_talking` right after `Actor.say_line` returns immediately.** The line is only an effect, applied on the next frame, so the stamped `_talking?` flag is still false and a second line replaces the first. The camera's `verb_check` uses a fixed `Thread.wait_for` instead, as Diner's `menu` already did. This affects every "say, wait, say" sequence and wants a real fix.

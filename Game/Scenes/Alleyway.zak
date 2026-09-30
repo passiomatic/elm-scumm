@@ -6,8 +6,7 @@
 #
 #  Not ported, and why:
 #    - photos and stories (`for_story`, `bad_story`, `photo_name`,
-#      `photo_reach`, `no_photo`), `article` and `reach`: no camera/story
-#      system, no reach animations on verbs yet.
+#      `photo_reach`, `no_photo`) and `article`: no camera/story system.
 #    - second lines of look-ats and `ONCE(...)` lines: only the first line
 #      is said, as elsewhere in the port.
 #    - sounds (`playSoundAt`, `breakwhilesound`), room lights
@@ -83,6 +82,7 @@ let defineAlleyway = function():
 
         trashCan = define_object("trashCan", {
             name = "trash can",
+            reach = REACH_NONE,
             looked_at = false,
             verb_look_at = function(self):
                 self.looked_at = true
@@ -136,6 +136,7 @@ let defineAlleyway = function():
 
         thimbleconPoster = define_object("thimbleconPoster", {
             name = "poster",
+            reach = REACH_HIGH,
             stuck = true,
             verb_look_at = function(self):
                 Actor.say_line(Delores, "Ooh, a ThimbleCon 88 poster!")

@@ -279,15 +279,12 @@ end
 #  Game/*.zak file) should lead with the same tag.
 #
 #  Scope, deliberately narrower than the real reference for now: no
-#  `okverb_*`/`preverb_*` gating, no `verb_no_walkto`/`verb_no_reach` lists,
-#  no reach-gesture animation, no two-noun ("use X with Y") priority beyond
+#  `okverb_*`/`preverb_*` gating in `_call_verb`, no `verb_no_walkto` list,
+#  no two-noun ("use X with Y") priority beyond
 #  this project's own existing `noun2` argument (always tried against
 #  `target`, never `target` tried against `noun2` the other way around).
-#  `verb_not_close` (below, as `VERB_NOT_CLOSE`) *is* ported -- real
-#  `_actorArrived` genuinely needs it even for a single flat distance
-#  constant (`verb_look_at` skips the gate entirely, not just a looser
-#  threshold), unlike `verb_no_walkto`/`verb_no_reach`, which no content
-#  ported so far has needed yet. One flat `MIN_USE_DIST`-style distance
+#  `verb_not_close` and `verb_no_reach` (below) *are* ported, along with
+#  the reach animation itself (`_actor_quick_reach`). One flat `MIN_USE_DIST`-style distance
 #  gate covers every verb still subject to it, not the real per-verb
 #  `min_use_dist`/`min_talk_dist` selection. A sentence about inventory
 #  items only (`InventoryHelpers.zak`) runs right away, no walking -- the
@@ -310,7 +307,7 @@ end
 #         actor.cantReach()
 #         ...
 #
-# `VERB_NOT_CLOSE`, below, ports that list -- so `menu`/`hotDog1` (and
+# `verb_not_close`, below, ports that list -- so `menu`/`hotDog1` (and
 # every other look-only object) now skip this gate entirely, the same as
 # the real game, and the 50-pixel `usePosition` gap never gets a chance to
 # matter for them. That's the actual fix; 60 was only ever compensating
@@ -339,7 +336,72 @@ const MIN_USE_DIST = 5
 # still-unported one for verbs that never walk at all, e.g.
 # `verb_look_at_far`/`verb_instant`), the verb just fires wherever the
 # walkbox actually let them stop, never "I can't reach that.".
-const VERB_NOT_CLOSE = ["verb_look_at"]
+const verb_not_close = ["verb_look_at"]
+
+# Real `ROOT(verb_no_reach)` (`VerbHelpers.dinky:171-187`), underscored
+# like the verb names: verbs `_call_verb` runs without the actor reaching
+# for the object first.
+const verb_no_reach = [
+    "verb_look_at_far", "verb_take_photo", "verb_instant", "verb_walk_to",
+    "verb_look_at", "verb_look_in", "verb_examine", "verb_dial", "verb_talk_to",
+    "verb_climb", "verb_smell", "verb_read", "verb_kick", "verb_dance", "verb_fill"
+]
+
+# Real `actorQuickReach` (`ActorHelpers.dinky:83-120`): the actor plays
+# `reach_low`/`reach_med`/`reach_high` (facing-suffixed by the engine) for
+# `REACH_TIME`, then stands again -- in its own thread, so the verb runs
+# meanwhile. Nothing while the actor is walking, or for `REACH_NONE`.
+#
+# Divergence, deliberate: no `reach_tid`/`actorStopReach` to cut a reach
+# short. A walk replaces the reach animation anyway, and the thread
+# doesn't play `stand` over one.
+let _actor_quick_reach = function(actor, reach):
+    if Actor.walking?(actor):
+        return nil
+    end
+    let animation = nil
+    if reach == REACH_LOW:
+        animation = "reach_low"
+    end
+    if reach == REACH_MED:
+        animation = "reach_med"
+    end
+    if reach == REACH_HIGH:
+        animation = "reach_high"
+    end
+    if animation == nil:
+        return nil
+    end
+    Thread.start(function():
+        Actor.play_animation(actor, animation)
+        Thread.wait_for(REACH_TIME)
+        if not Actor.walking?(actor):
+            Actor.play_animation(actor, "stand")
+        end
+    end)
+    return nil
+end
+
+# Real `_callVerb`'s reach (`SystemHelpers.dinky:777-793`): unless the verb
+# is in `verb_no_reach`, reach for the first noun that isn't an inventory
+# item, as high as its `reach` says (`REACH_MED` when it has none).
+let _reach_for = function(actor, verb, target, noun2):
+    if Array.contains(verb_no_reach, verb):
+        return nil
+    end
+    let noun = nil
+    if not in_inventory(target):
+        noun = target
+    else:
+        if noun2 != nil and not in_inventory(noun2):
+            noun = noun2
+        end
+    end
+    if noun != nil:
+        _actor_quick_reach(actor, Table.get_default(noun, "reach", REACH_MED))
+    end
+    return nil
+end
 
 # ----------------------------------------------------------------------------
 #
@@ -670,7 +732,7 @@ let exec_sentence = function(verb, target, noun2):
     # Real `execSentence`'s inventory branch (`SystemHelpers.dinky:686-708`):
     # a sentence about inventory items only runs right away, no walking.
     if in_inventory(target) and (noun2 == nil or in_inventory(noun2)):
-        _call_verb(target, verb, noun2)
+        _call_verb(Actor.current(), target, verb, noun2)
         return nil
     end
     Actor.current()._exec = { verb = verb, target = target, noun2 = noun2 }
@@ -710,18 +772,18 @@ let _on_actor_arrived = function(actor):
     let use = Actor.use_position(exec.target)
     let dx = actor._position.x - use.x
     let dy = actor._position.y - use.y
-    if not Array.contains(VERB_NOT_CLOSE, exec.verb) and Math.sqrt(dx * dx + dy * dy) > MIN_USE_DIST:
+    if not Array.contains(verb_not_close, exec.verb) and Math.sqrt(dx * dx + dy * dy) > MIN_USE_DIST:
         Actor.say_line(actor, "I can't reach that.")
         return nil
     end
     Actor.face(actor, use.direction)
-    _call_verb(exec.target, exec.verb, exec.noun2)
+    _call_verb(actor, exec.target, exec.verb, exec.noun2)
     return nil
 end
 
-# Real `_callVerb`'s own core dispatch, minus the okverb/preverb gating,
-# reach animation, and two-noun priority this file's own header already
-# flags as deferred. `self` in every verb body is the target object,
+# Real `_callVerb`'s own core dispatch (after its reach, `_reach_for`),
+# minus the okverb/preverb gating and two-noun priority this file's own
+# header already flags as deferred. `self` in every verb body is the target object,
 # never the acting actor -- matches this project's own already-shipped
 # convention (`verb_look_at = function(self): ...`, `self` = the clicked
 # object), itself a deliberate divergence from real Squirrel's own
@@ -731,10 +793,11 @@ end
 # dynamic-by-name dispatch here -- no bracket-indexing or native needed
 # (confirmed directly against `Zak.Interpreter`'s own `Call` handling,
 # which evaluates its callee as any expression, not just a bare name).
-let _call_verb = function(target, verb, noun2):
+let _call_verb = function(actor, target, verb, noun2):
+    _reach_for(actor, verb, target, noun2)
     let fn = Table.get_default(target, verb, nil)
     if fn == nil:
-        Actor.say_line(Actor.current(), "Nothing happens.")
+        Actor.say_line(actor, "Nothing happens.")
         return nil
     end
     if noun2 == nil:

@@ -19,3 +19,8 @@ Things to ponder to improve usability of the language.
 * Add += and other assign in place operators
 * Add modulo operator. Options and a recommendation (floored `%`, paired with the existing floored `//`) are in `design/Modulo.md`. Dinky has one: `Nickel.dinky:334`.
 * Add Math.power() function
+
+# Guide findings 
+* Debug.é only allows strings: no good
+* Unbounded recursion crashes the host. Do you want that limit added to the interpreter?
+* Duplicate parameter names are accepted

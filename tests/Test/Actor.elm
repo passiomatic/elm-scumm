@@ -153,7 +153,7 @@ pendingVerb zakState actor =
 
 suite : Test
 suite =
-    Test.concat [ runScriptSuite, motorsSuite, anchorSuite, queryStateSuite, walkboxPathfindingSuite, threadHelpersSuite ]
+    Test.concat [ runScriptSuite, reachSuite, motorsSuite, anchorSuite, queryStateSuite, walkboxPathfindingSuite, threadHelpersSuite ]
 
 
 runScriptSuite : Test
@@ -171,7 +171,7 @@ runScriptSuite =
                                     return nil
                                 end
                             })
-                            _call_verb(taylor, "verb_talk_to", nil)
+                            _call_verb(taylor, taylor, "verb_talk_to", nil)
                             return nil
                             """
 
@@ -182,7 +182,7 @@ runScriptSuite =
                     |> List.filter (\effect -> effect.name == "say_line")
                     |> List.map .args
                     |> Expect.equal [ [ VNumber 1000, VString "Hello!" ] ]
-        , test "_call_verb falls back to \"Nothing happens.\", said by the current actor, when the target defines no matching verb function" <|
+        , test "_call_verb falls back to \"Nothing happens.\", said by the acting actor, when the target defines no matching verb function" <|
             \_ ->
                 let
                     ( _, state ) =
@@ -193,7 +193,7 @@ runScriptSuite =
                             let taylor = define_actor("Taylor", {
                                 verb_talk_to = function(self): return nil end
                             })
-                            _call_verb(taylor, "verb_look_at", nil)
+                            _call_verb(hero, taylor, "verb_look_at", nil)
                             return nil
                             """
 
@@ -222,7 +222,7 @@ runScriptSuite =
                         Dict.singleton 1000 actor
 
                     ( changes, newZakState ) =
-                        Actor.callGlobal "_call_verb" [ value, VString "verb_talk_to", VNil ] (context state actors)
+                        Actor.callGlobal "_call_verb" [ value, value, VString "verb_talk_to", VNil ] (context state actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -268,7 +268,7 @@ runScriptSuite =
                         Actor.make 1000 "Taylor" |> Actor.setZakBehavior value
 
                     ( changes, _ ) =
-                        Actor.callGlobal "_call_verb" [ value, VString "verb_talk_to", VNil ] (context state (Dict.singleton 1000 actor))
+                        Actor.callGlobal "_call_verb" [ value, value, VString "verb_talk_to", VNil ] (context state (Dict.singleton 1000 actor))
                 in
                 case changes of
                     [ ScriptError message ] ->
@@ -445,7 +445,7 @@ runScriptSuite =
                     , \_ -> Load.readField newZakState heroValue "_exec" |> Expect.equal (Just VNil)
                     ]
                     ()
-        , test "_on_actor_arrived dispatches verb_look_at (VERB_NOT_CLOSE) even far from the target's own use_position, matching real DeloresDev's verb_not_close exemption" <|
+        , test "_on_actor_arrived dispatches verb_look_at (verb_not_close) even far from the target's own use_position, matching real DeloresDev's verb_not_close exemption" <|
             \_ ->
                 let
                     ( combined, state0 ) =
@@ -565,7 +565,7 @@ runScriptSuite =
 
                     ( _, newZakState ) =
                         Actor.callGlobal "_call_verb"
-                            [ value, VString "verb_look_at", VNil ]
+                            [ value, value, VString "verb_look_at", VNil ]
                             { actors = Dict.singleton 1000 actor
                             , zakState = state
                             , rooms = Zipper.singleton room
@@ -1041,7 +1041,7 @@ queryStateSuite =
                             |> Actor.setDirection Back
 
                     ( changes, _ ) =
-                        Actor.callGlobal "_call_verb" [ value, VString "verb_talk_to", VNil ] (context state (Dict.singleton 1000 actor))
+                        Actor.callGlobal "_call_verb" [ value, value, VString "verb_talk_to", VNil ] (context state (Dict.singleton 1000 actor))
                 in
                 List.filter (not << isDefineActorNoise) changes
                     |> Expect.equal
@@ -1088,10 +1088,156 @@ queryStateSuite =
                         Dict.fromList [ ( 1001, taylorActor ), ( 1000, coronerActor ) ]
 
                     ( changes, _ ) =
-                        Actor.callGlobal "_call_verb" [ taylorValue, VString "verb_talk_to", VNil ] (context state actors)
+                        Actor.callGlobal "_call_verb" [ coronerValue, taylorValue, VString "verb_talk_to", VNil ] (context state actors)
                 in
                 List.filter (not << isDefineActorNoise) changes
                     |> Expect.equal [ ActorSay 1001 "coroner walking" ]
+        ]
+
+
+{-| Delores, selected and standing, runs `verb` on a target through
+`_call_verb` (as `_on_actor_arrived` does once she has arrived). `setup`
+is Zak defining `target` (it can use `hero`). Returns the animations she
+plays: those queued by the call itself (a started thread runs at once, up
+to its first wait), then those `REACH_TIME` (0.25 s) later.
+-}
+reachAnimations : String -> String -> ( List String, List String )
+reachAnimations setup verb =
+    let
+        ( combined, state0 ) =
+            runWithState
+                ("let hero = define_actor(\"Delores\", {})\nActor.select(hero)\n"
+                    ++ setup
+                    ++ "\nreturn { hero = hero, target = target }"
+                )
+
+        heroValue =
+            Load.readField state0 combined "hero" |> Maybe.withDefault VNil
+
+        targetValue =
+            Load.readField state0 combined "target" |> Maybe.withDefault VNil
+
+        actors =
+            Dict.fromList
+                [ ( 1000, Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue ) ]
+
+        ( changes, dispatched ) =
+            Actor.callGlobal "_call_verb" [ heroValue, targetValue, VString verb, VNil ] (context state0 actors)
+
+        first =
+            List.filterMap
+                (\change ->
+                    case change of
+                        ActorPlayAnimation _ name _ ->
+                            Just name
+
+                        _ ->
+                            Nothing
+                )
+                changes
+
+        animations state =
+            I.drainEffects state
+                |> Tuple.mapFirst
+                    (List.filterMap
+                        (\effect ->
+                            case ( effect.name, effect.args ) of
+                                ( "play_animation", [ _, VString name, _ ] ) ->
+                                    Just name
+
+                                _ ->
+                                    Nothing
+                        )
+                    )
+
+        ( second, _ ) =
+            I.tick 0.25 (Actor.refreshLiveState actors dispatched) |> Tuple.first |> animations
+    in
+    ( first, second )
+
+
+object : String -> String
+object fields =
+    "let target = define_actor(\"CashRegister\", " ++ fields ++ ")"
+
+
+reachSuite : Test
+reachSuite =
+    describe "The reach before a verb (Game/SystemHelpers.zak: _reach_for / _actor_quick_reach, real _callVerb + actorQuickReach)"
+        [ test "a reach verb on an object with reach = REACH_LOW plays reach_low, then stand after REACH_TIME" <|
+            \_ ->
+                reachAnimations (object "{ reach = REACH_LOW, verb_pick_up = function(self): return nil end }") "verb_pick_up"
+                    |> Expect.equal ( [ "reach_low" ], [ "stand" ] )
+        , test "an object with no reach field gets REACH_MED" <|
+            \_ ->
+                reachAnimations (object "{ verb_open = function(self): return nil end }") "verb_open"
+                    |> Expect.equal ( [ "reach_med" ], [ "stand" ] )
+        , test "REACH_HIGH plays reach_high" <|
+            \_ ->
+                reachAnimations (object "{ reach = REACH_HIGH, verb_pull_down = function(self): return nil end }") "verb_pull_down"
+                    |> Tuple.first
+                    |> Expect.equal [ "reach_high" ]
+        , test "REACH_NONE: no reach at all" <|
+            \_ ->
+                reachAnimations (object "{ reach = REACH_NONE, verb_open = function(self): return nil end }") "verb_open"
+                    |> Expect.equal ( [], [] )
+        , test "a verb in verb_no_reach (verb_look_at): no reach" <|
+            \_ ->
+                reachAnimations (object "{ reach = REACH_LOW, verb_look_at = function(self): return nil end }") "verb_look_at"
+                    |> Expect.equal ( [], [] )
+        , test "an inventory item: no reach" <|
+            \_ ->
+                reachAnimations "let target = define_inventory(\"key\", { icon = \"jail_key\", verb_use = function(self): return nil end })\npickup_object(target, hero)" "verb_use"
+                    |> Expect.equal ( [], [] )
+        , test "picking up the AStreet bottle's way: the item goes into the inventory and the object is gone" <|
+            \_ ->
+                let
+                    ( combined, state0 ) =
+                        runWithState
+                            """
+                            let hero = define_actor("Delores", {})
+                            Actor.select(hero)
+                            let item = define_inventory("bottle", { icon = "bottle", name = "bottle" })
+                            let bottle = define_actor("Bottle", {
+                                reach = REACH_LOW,
+                                verb_pick_up = function(self):
+                                    pickup_object(item)
+                                    Actor.set_state(self, GONE)
+                                    return nil
+                                end
+                            })
+                            return { hero = hero, bottle = bottle, item = item }
+                            """
+
+                    field name =
+                        Load.readField state0 combined name |> Maybe.withDefault VNil
+
+                    actors =
+                        Dict.fromList [ ( 1000, Actor.make 1000 "Delores" |> Actor.setZakBehavior (field "hero") ) ]
+
+                    ( changes, pickedUp ) =
+                        Actor.callGlobal "_call_verb" [ field "hero", field "bottle", VString "verb_pick_up", VNil ] (context state0 actors)
+                in
+                Expect.all
+                    [ \_ ->
+                        changes
+                            |> List.filter (not << isDefineActorNoise)
+                            |> List.filterMap
+                                (\change ->
+                                    case change of
+                                        ActorSetState _ state _ ->
+                                            Just state
+
+                                        _ ->
+                                            Nothing
+                                )
+                            |> Expect.equal [ "gone" ]
+                    , \_ ->
+                        Actor.queryGlobal "in_inventory" [ field "item", field "hero" ] pickedUp
+                            |> Result.map Tuple.first
+                            |> Expect.equal (Ok (VBool True))
+                    ]
+                    ()
         ]
 
 

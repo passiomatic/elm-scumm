@@ -22,13 +22,13 @@ How DeloresDev's verb system works, where this engine's own verb pipeline stands
   - **Left-click** calls `_on_object_clicked(target)`, which runs `_default_verb(target)`, or does nothing at all when that's `nil`: no walk and no line (SH:992-1001).
   - **Right-click** opens the verb pop-up (`Engine.VerbMenu`). Its rows come from Zak's `_verbs_for(object)`, asked once when it opens: the object's verbs in `master_verb_list` order that pass `_verb_ok`, without `verb_use_with_list` verbs, labelled by `verb_X_text` or `master_verb_names` (real `openVerbsFor`, VH:300-376). No rows opens nothing. Clicking a row calls `_on_verb_chosen(target, verb)`. Any click while it's open closes it and goes nowhere else (SH:966-969).
   - The pop-up is an HTML overlay with no pointer events, hit-tested in Elm across a fixed width, in DeloresDev's own UI numbers (spacing 33, 25 px below the click, 10 px from the edges). Real rows fire on button release (press, drag, let go); ours fire on a click.
-  - Both go through Zak's `exec_sentence` → `_on_actor_arrived` → `_call_verb`. That chain covers the walk to the use position, `MIN_USE_DIST = 5`, `VERB_NOT_CLOSE = ["verb_look_at"]`, facing the use direction, and "Nothing happens." when the verb is missing.
+  - Both go through Zak's `exec_sentence` → `_on_actor_arrived` → `_call_verb`. That chain covers the walk to the use position, `MIN_USE_DIST = 5`, `verb_not_close = ["verb_look_at"]`, facing the use direction, and "Nothing happens." when the verb is missing.
+  - **Reach:** `_call_verb` plays a reach first (`_reach_for` → `_actor_quick_reach`, SH:777-793 and ActorHelpers:83-120): `reach_low/med/high` from the object's `reach` field (default `REACH_MED`), for `REACH_TIME = 0.25` in its own thread, then `stand`. Skipped for `verb_no_reach` verbs, inventory items, a walking actor and `REACH_NONE` (`0` here, since Zak can't tell a `nil` field from a missing one). `reach_tid`/`actorStopReach` aren't ported. `_call_verb` now takes the acting actor, like the real `_callVerb(actor, …)`.
   - JSON-only objects with no `define_object` reply "Nothing happens." to a left click without walking, and open no pop-up (`Main.clickedOutsideMenu`).
 - **Gaps in the current pipeline:**
   - Every verb walks first, even look_at; there's no `verb_no_walkto`.
   - `_call_verb` doesn't check `verb_ok_*` yet; left-click and hover do, through `_default_verb`. The name `verb_ok_<base>` was decided in `design/Engine Implementation.md`.
   - No `preverb`.
-  - No reach animation.
   - No per-actor `min_use_dist`/`min_talk_dist`, and no `cantReach` hook; the string "I can't reach that." is hard-coded.
   - Doors are ported as `is_door = true` (DeloresDev's `door_verbs`), see `design/Doors.md`. Street exits (`verb_walk_to`) aren't yet.
   - The hover text isn't cleared on a room change: the last sentence stays until the mouse moves again (DeloresDev clears it through `_cancleAllHovers`).
@@ -141,7 +141,6 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 | **Every verb runs in its own thread** (no more `Thread.start` boilerplate), and a new click cancels the previous verb | `Thread.stop(id)` now exists (it stops waiting threads only, a no-op on the running one); still missing is running each verb in a thread and stopping `actor._verb_tid` on the next click | Small |
 | **`objectTouchable`** ~~done~~ / **`objectHidden`** | `objectTouchable` is done as `Actor.set_interactive`/`Actor.is_interactive`, with `GONE` making an object non-interactive (`design/Doors.md`). `objectHidden` is still missing | Small |
 | ~~**`findActorObjectAt` semantics**~~ (never the selected actor) | **Done** in `Actor.findAt`, following TWP: the frontmost hit by z-sort, not "actors first" | |
-| **Reach animation** (`actorQuickReach`) | Probably `play_animation("reach_med")` plus a wait; first check that the costume has `reach_low/med/high` | Small, once the art is checked |
 | **A failing verb loses its logs and threads** | `Actor.callVerb` rolls back to the pre-call state on error | Needs a decision |
 
 ### 3. Blocked by a missing subsystem
@@ -168,7 +167,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 1. ~~**Hover text from Zak**~~ **Done:** `Actor.queryGlobal` + `_create_hover_name`, `master_verb_names`, `get_value`, `verb_X_desc`. "Look at MainStreetDoor" became "Leave the Diner".
 2. ~~**`registerVerbs` + `verb_ok_*`**~~ **Done** for the default verb: `_default_verb` drives hover and left-click, and Elm's `Actor.defaultVerb` is gone. The pop-up is done too. Still open: `verb_ok_*` in `_call_verb`.
 3. ~~**`door_verbs`/`to_door`/`exit_room_from_door`**~~ **Done** (`is_door`, `design/Doors.md`). Still open from this step: "every verb runs in its own thread" (`Thread.stop` is done).
-4. The rest of §1 (`verb_no_walkto`, per-actor distances, `cantReach`, reach animation). The `findAt` fix is done.
+4. The rest of §1 (`verb_no_walkto`, per-actor distances, `cantReach`). The `findAt` fix and the reach animation are done.
 
 ## Stale notes elsewhere
 

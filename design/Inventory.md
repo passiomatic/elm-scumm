@@ -15,7 +15,7 @@ How DeloresDev's inventory works, what this engine has decided to port, and wher
 | Layout / hit-test / drawing | `src/Engine/Inventory.elm` (`layout`, `hitTest`, `entities`), in **screen pixels** |
 | Sprite drawing | `src/Engine/Sprite.elm` (`toEntity`), shared with actors |
 | Art | `Game/SpriteSheets/Inventory.json`/`.png`, DeloresDev's own sheet copied as is |
-| Hover / click | Hover shows the same `_create_hover_name(object)` text as room objects. Left-click runs the default verb, right-click runs look_at. Inventory-only sentences run **immediately, with no walk** (`exec_sentence`'s inventory branch) |
+| Hover / click | Hover shows the same `_create_hover_name(object)` text as room objects. Left-click runs the default verb, right-click opens the verb pop-up (shared with room objects, `design/Verb System.md`). Inventory-only sentences run **immediately, with no walk** (`exec_sentence`'s inventory branch) |
 
 Removed from Elm: the `$Inventory` pseudo-room (`Engine.inventoryId`/`Engine.inventory`), `ActorPickUp`, `Hud.nextItemPosition`, and the `armedUseWith` click-to-arm "Use X with" path. The HUD-rect hit-test is also gone. It compared a screen-fixed rect against *room* coordinates, which silently blocked hover and clicks on room objects in a strip near the bottom of the screen.
 
@@ -56,10 +56,13 @@ Removed from Elm: the `$Inventory` pseudo-room (`Engine.inventoryId`/`Engine.inv
 ## Phases
 
 1. ~~**Store, start items, rendering, hover/click**, the dead-zone fix, and removal of the Elm leftovers.~~ **Done.**
-2. **Picking up room objects:** wire the MainStreet ↔ AStreet doors, then port AStreet's `bottle` (`verb_pick_up` → `pickup_object(Inventory.bottle)` plus its `"gone"` state; `AStreet.json` already has a `"gone"` animation). This also needs a way to make an object untouchable (a `set_touchable`-style native; see `design/Verb System.md`).
+2. **Picking up room objects:**
+   - ~~The MainStreet ↔ AStreet doors~~ **done**, and ~~untouchable when gone~~ **done** (`Actor.set_state(obj, "gone")`).
+   - ~~The right-click verb pop-up~~ **done**: it's the only way to reach `verb_pick_up`, since the bottle's default verb is look at.
+   - Still to do: the reach animation (`actorQuickReach` in `_call_verb`), and AStreet's `bottle` (`verb_pick_up` → `pickup_object(Inventory.bottle)` plus its `"gone"` state; `AStreet.json` already has a `"gone"` animation).
 3. **Drag-and-drop:** mouse down/drag/up input and a port of `dragInventory` (without the bugs below), dropping onto an item or a room object/actor.
 
-Later: the `i` toggle and slide-in, sounds, and the right-click verb pop-up (shared with room objects).
+Later: the `i` toggle and slide-in, and sounds.
 
 ## Don't port: likely DeloresDev bugs
 

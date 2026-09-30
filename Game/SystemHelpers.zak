@@ -259,10 +259,10 @@ end
 #  (`Main.elm`'s own `Actor.update`/`walkTo`), everything about what
 #  happens once clicked/arrived is Zak, same as the real source.
 #
-#  `_on_object_clicked`/`_on_actor_arrived` are the two genuinely
-#  engine-fired entry points -- `Main.elm`'s `MouseClicked` handler and its
-#  two arrival-detection sites call these directly (`Actor.callGlobal`),
-#  unprompted by any other Zak code, so both carry the `_on_` prefix this
+#  `_on_object_clicked`/`_on_verb_chosen`/`_on_actor_arrived` are the
+#  genuinely engine-fired entry points -- `Main.elm`'s `MouseClicked`
+#  handler and its two arrival-detection sites call these directly
+#  (`Actor.callGlobal`), unprompted by any other Zak code, so all carry the `_on_` prefix this
 #  project adds on top of the real reference's own naming (which doesn't
 #  consistently distinguish native-fired hooks from script-internal
 #  helpers by name alone) -- see `_on_object_clicked`'s own doc for the
@@ -402,10 +402,10 @@ const COLOR_DARKGRAY = "#404040ff"
 # The real engine's own `ROOT(master_verb_list)` (`VerbHelpers.dinky:12-70`),
 # ported verbatim -- same 57 entries, same order, just underscored per this
 # project's own naming convention (`verb_look_at`, not `verb_lookat`).
-# Pure data, no consumer yet: the real list is only ever read to order the
-# right-click popup menu (`openVerbsFor`), which this engine doesn't have
-# yet. Availability of a verb on an object is never gated by this list, in
-# either engine -- it's purely presence of a `verb_`-prefixed field.
+# Only read to order the right-click verb pop-up (`_verbs_for`), as in the
+# real one. Availability of a verb on an object is never gated by this
+# list, in either engine -- it's purely presence of a `verb_`-prefixed
+# field.
 const master_verb_list = [
     "verb_default", "verb_use", "verb_walk_to", "verb_look_at", "verb_look_in",
     "verb_look_at_far", "verb_examine", "verb_check", "verb_drop_in", "verb_leave",
@@ -419,6 +419,16 @@ const master_verb_list = [
     "verb_dissolve", "verb_loosen", "verb_tighten", "verb_show", "verb_take_from",
     "verb_scrape", "verb_toss", "verb_drink", "verb_lick", "verb_repair",
     "verb_eat", "verb_dance"
+]
+
+# The real `ROOT(verb_usewith_list)` (`VerbHelpers.dinky:140-159`),
+# underscored like the verb names: the two-noun verbs, which the pop-up
+# never offers (they only work by dropping one object on another).
+const verb_use_with_list = [
+    "verb_give_to", "verb_drop_in", "verb_take_photo", "verb_fill", "verb_empty",
+    "verb_put_on", "verb_burn_in", "verb_unlock_with", "verb_vandalize_with",
+    "verb_jab_with", "verb_dissolve", "verb_loosen", "verb_tighten", "verb_show",
+    "verb_take_from", "verb_scrape", "verb_toss", "verb_repair"
 ]
 
 # The real `ROOT(master_verb_names)` (`VerbHelpers.dinky:73-134`): verb id
@@ -517,12 +527,23 @@ const DEFAULT_VERB_CHAIN = [
     "verb_instant", "verb_walk_to"
 ]
 
+# Whether `object` can run `verb` on its own: it has the verb as a
+# function, and its `verb_ok_*` (if any) says yes. The check real
+# `_clickedDownAt` (`SystemHelpers.dinky:963`) applies before a left
+# click's `execSentence`, and `_checkVerbValid` (`VerbHelpers.dinky:269-279`)
+# before listing a verb in the pop-up.
+let _verb_ok = function(object, verb):
+    if not is_function(Table.get_default(object, verb, nil)):
+        return false
+    end
+    let ok = Table.get_default(object, String.format("verb_ok_%s", [String.slice(verb, 5)]), nil)
+    return ok == nil or ok(object, nil)
+end
+
 # The verb a left click on `object` runs, and the one its hover text
 # names -- or `nil` when there's none it can run. `default_verb` if set,
-# else the first of `DEFAULT_VERB_CHAIN` the object has; then the same
-# check real `_clickedDownAt` (`SystemHelpers.dinky:963`) applies before
-# `execSentence`: the object has that verb as a function, and its
-# `verb_ok_*` (if any) says yes.
+# else the first of `DEFAULT_VERB_CHAIN` the object has, as long as
+# `_verb_ok` says yes.
 #
 # Divergence, deliberate: resolved on every call, not stamped onto the
 # object at definition time as `registerVerbs` does -- so nothing has to
@@ -536,11 +557,7 @@ let _default_verb = function(object):
             end
         end
     end
-    if verb == nil or not is_function(Table.get_default(object, verb, nil)):
-        return nil
-    end
-    let ok = Table.get_default(object, String.format("verb_ok_%s", [String.slice(verb, 5)]), nil)
-    if ok != nil and not ok(object, nil):
+    if verb == nil or not _verb_ok(object, verb):
         return nil
     end
     return verb
@@ -590,22 +607,55 @@ end
 # file's own header for the `_on_` naming convention every such entry
 # point follows.
 #
-# Real `_clickedDownAt`'s object branch (`SystemHelpers.dinky:963`):
-#   - a left click runs `_default_verb(target)` through the still-bare,
-#     ordinary `exec_sentence`, or does nothing at all when there's no
-#     usable one -- no walk, no line, matching the empty hover text;
-#   - a right click opens the verb popup there (`openVerbsFor`), which
-#     doesn't exist yet: it runs `verb_look_at` instead, a stand-in.
-# `Main.elm` owns only the hit-testing: which object, which button.
-let _on_object_clicked = function(target, right_click):
-    if right_click:
-        exec_sentence("verb_look_at", target, nil)
-        return nil
-    end
+# Real `_clickedDownAt`'s left-click object branch
+# (`SystemHelpers.dinky:992-1001`): runs `_default_verb(target)` through
+# the ordinary `exec_sentence`, or does nothing at all when there's no
+# usable one -- no walk, no line, matching the empty hover text. A right
+# click opens the verb pop-up instead (`_verbs_for`, `_on_verb_chosen`).
+# `Main.elm` owns only the hit-testing.
+let _on_object_clicked = function(target):
     let verb = _default_verb(target)
     if verb != nil:
         exec_sentence(verb, target, nil)
     end
+    return nil
+end
+
+# ENGINE-CALLED -- Main.elm asks for this on a right click on a room object
+# or an inventory item (`Actor.queryGlobal "_verbs_for"`), and opens the
+# verb pop-up with the rows it returns; an empty array opens nothing.
+# Read-only, like `_create_hover_name`.
+#
+# Real `openVerbsFor` (`VerbHelpers.dinky:300-376`), minus the drawing:
+# one `{ verb, label }` per verb the object can run (`_verb_ok`), in
+# `master_verb_list` order, never a two-noun verb (`verb_use_with_list`,
+# real `_checkVerbValid`). The label is the object's `<verb>_text` if it
+# has one ("Enter"), else the verb's own name ("Pick up").
+#
+# Divergence, deliberate: real `_known_verbs` also lists `verb_*` fields
+# that aren't functions; one of those would only fail once chosen, so
+# it's left out here.
+let _verbs_for = function(object):
+    let rows = []
+    for verb in master_verb_list:
+        if not Array.contains(verb_use_with_list, verb) and _verb_ok(object, verb):
+            let text = Table.get_default(object, String.format("%s_text", [verb]), nil)
+            let label = Table.get_default(master_verb_names, verb, "")
+            if text != nil:
+                label = get_value(object, text)
+            end
+            Array.push(rows, { verb = verb, label = label })
+        end
+    end
+    return rows
+end
+
+# ENGINE-CALLED -- Main.elm invokes this (`Actor.callGlobal
+# "_on_verb_chosen" [...]`) when a row of the verb pop-up is clicked. Real
+# `openVerbsFor`'s button handler: `execSentence(null, user.verb,
+# user.object)`.
+let _on_verb_chosen = function(target, verb):
+    exec_sentence(verb, target, nil)
     return nil
 end
 

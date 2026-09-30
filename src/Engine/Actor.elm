@@ -153,10 +153,11 @@ setInteractive value actor =
 
 
 {-| Attaches the Zak table `define_actor`/`define_object` returned for
-this actor -- what a click hands to `_on_object_clicked`, and what hover
-text is built from. `Nothing` (every actor's default, see `make`) means no
-Zak behavior at all: no hover text, and a click just gets "Nothing
-happens." (`Main.clickObject`).
+this actor -- what a click hands to `_on_object_clicked` and the verb
+pop-up, and what hover text is built from. `Nothing` (every actor's
+default, see `make`) means no Zak behavior at all: no hover text, no
+pop-up, and a left click just gets "Nothing happens."
+(`Main.clickedOutsideMenu`).
 -}
 setZakBehavior : Value -> Actor -> Actor
 setZakBehavior value actor =

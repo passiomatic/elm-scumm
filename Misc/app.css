@@ -186,6 +186,30 @@ main{
     color: white;
 }
 
+/* The right-click verb pop-up (`Engine.VerbMenu`). No pointer events: the
+   scene wrapper hit-tests it, so `offsetPos` stays relative to the scene. */
+.verb-menu {
+    position: absolute;
+    z-index: 20;
+    background: rgba(0, 0, 0, 0.75);
+    pointer-events: none;
+}
+
+.verb-menu__row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    text-align: center;
+    white-space: nowrap;
+    font-family: Invasion, sans-serif;
+    font-size: 1.25rem;
+    color: white;
+}
+
+.verb-menu__row--hovered {
+    color: yellow;
+}
+
 .btn {
     background: var(--color-silver);   
     border: 0;

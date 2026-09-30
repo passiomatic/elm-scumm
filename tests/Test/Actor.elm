@@ -99,12 +99,14 @@ isDefineActorNoise change =
             False
 
 
-{-| Delores, selected, clicks a target defined with `fields` (a Zak table
-literal) through `_on_object_clicked` -- left or right. Returns her table,
-the changes the click queued, and the resulting state.
+{-| Delores, selected, acts on a target defined with `fields` (a Zak table
+literal) through the engine-called `entryPoint`, which gets the target
+followed by `extraArgs` (`_on_object_clicked` for a left click,
+`_on_verb_chosen` for a pop-up row). Returns her table, the changes the
+call queued, and the resulting state.
 -}
-clickTarget : String -> Bool -> ( Value, List WorldChange, State )
-clickTarget fields rightClick =
+clickTarget : String -> String -> List Value -> ( Value, List WorldChange, State )
+clickTarget fields entryPoint extraArgs =
     let
         ( combined, state0 ) =
             runWithState
@@ -126,7 +128,7 @@ clickTarget fields rightClick =
                 ]
 
         ( changes, zakState ) =
-            Actor.callGlobal "_on_object_clicked" [ targetValue, VBool rightClick ] (context state0 actors)
+            Actor.callGlobal entryPoint (targetValue :: extraArgs) (context state0 actors)
     in
     ( heroValue, changes, zakState )
 
@@ -323,7 +325,7 @@ runScriptSuite =
             \_ ->
                 let
                     ( heroValue, changes, zakState ) =
-                        clickTarget "{ verb_look_at = function(self): return nil end }" False
+                        clickTarget "{ verb_look_at = function(self): return nil end }" "_on_object_clicked" []
                 in
                 Expect.all
                     [ \_ -> pendingVerb zakState heroValue |> Expect.equal (Just (VString "verb_look_at"))
@@ -334,20 +336,24 @@ runScriptSuite =
             \_ ->
                 let
                     ( heroValue, changes, zakState ) =
-                        clickTarget "{ default_verb = \"verb_talk_to\" }" False
+                        clickTarget "{ default_verb = \"verb_talk_to\" }" "_on_object_clicked" []
                 in
                 Expect.all
                     [ \_ -> pendingVerb zakState heroValue |> Expect.equal Nothing
                     , \_ -> changes |> List.any isWalk |> Expect.equal False
                     ]
                     ()
-        , test "_on_object_clicked, right click: runs verb_look_at (a stand-in for the verb popup), whatever the default verb" <|
+        , test "_on_verb_chosen: runs the chosen verb through exec_sentence, whatever the default verb (a verb pop-up row)" <|
             \_ ->
                 let
-                    ( heroValue, _, zakState ) =
-                        clickTarget "{ default_verb = \"verb_use\", verb_use = function(self): return nil end }" True
+                    ( heroValue, changes, zakState ) =
+                        clickTarget "{ verb_look_at = function(self): return nil end, verb_pick_up = function(self): return nil end }" "_on_verb_chosen" [ VString "verb_pick_up" ]
                 in
-                pendingVerb zakState heroValue |> Expect.equal (Just (VString "verb_look_at"))
+                Expect.all
+                    [ \_ -> pendingVerb zakState heroValue |> Expect.equal (Just (VString "verb_pick_up"))
+                    , \_ -> changes |> List.member (ActorWalkTo 1000 (vec2 50 0)) |> Expect.equal True
+                    ]
+                    ()
         , test "_on_actor_arrived faces the target, dispatches the verb (self = target), and clears _exec, once the actor's live position is within reach of the target's own use_position" <|
             \_ ->
                 let

@@ -1312,6 +1312,42 @@ suite =
                     defaultVerb ("{ " ++ verb "verb_look_at" ++ ", verb_ok_look_at = function(self, noun2): return false end }")
                         |> Expect.equal (Ok VNil)
             ]
+        , describe "_verbs_for(object) (Game/SystemHelpers.zak -- the verb pop-up's rows, real openVerbsFor)" <|
+            let
+                -- Each row as "verb=label", joined with "|", so a whole
+                -- menu compares as one string.
+                rows fields =
+                    runWithState
+                        ("let text = \"\"\nfor row in _verbs_for("
+                            ++ fields
+                            ++ "):\n    text = String.format(\"%s|%s=%s\", [text, row.verb, row.label])\nend\nreturn text"
+                        )
+                        |> Result.map Tuple.first
+
+                verb name =
+                    name ++ " = function(self): return nil end"
+            in
+            [ test "rows follow master_verb_list order, not the table's" <|
+                \_ ->
+                    rows ("{ " ++ verb "verb_pick_up" ++ ", " ++ verb "verb_look_at" ++ ", " ++ verb "verb_walk_to" ++ " }")
+                        |> Expect.equal (Ok (VString "|verb_walk_to=Walk to|verb_look_at=Look at|verb_pick_up=Pick up"))
+            , test "a verb_ok_<verb> saying no leaves that verb out" <|
+                \_ ->
+                    rows ("{ " ++ verb "verb_open" ++ ", " ++ verb "verb_close" ++ ", verb_ok_open = function(self, noun2): return false end }")
+                        |> Expect.equal (Ok (VString "|verb_close=Close"))
+            , test "two-noun verbs (verb_use_with_list) are never listed" <|
+                \_ ->
+                    rows ("{ " ++ verb "verb_give_to" ++ ", " ++ verb "verb_look_at" ++ " }")
+                        |> Expect.equal (Ok (VString "|verb_look_at=Look at"))
+            , test "<verb>_text replaces the label, and may be a function" <|
+                \_ ->
+                    rows ("{ " ++ verb "verb_use" ++ ", verb_use_text = \"Enter\", " ++ verb "verb_open" ++ ", verb_open_text = function(self): return \"Pry\" end }")
+                        |> Expect.equal (Ok (VString "|verb_use=Enter|verb_open=Pry"))
+            , test "fields that aren't functions, and _desc/_text fields, aren't verbs" <|
+                \_ ->
+                    rows "{ name = \"thing\", verb_look_at = \"not a function\", verb_use_desc = \"Enter Diner\" }"
+                        |> Expect.equal (Ok (VString ""))
+            ]
         , describe "Inventory (Game/InventoryHelpers.zak, ported from InventoryHelpers.dinky -- items are plain Zak tables, owned per actor)" <|
             let
                 run body =
@@ -1385,7 +1421,7 @@ suite =
                                     end })
                                 Actor.select(hero)
                                 pickup_object(camera)
-                                _on_object_clicked(camera, false)
+                                _on_object_clicked(camera)
                                 return nil
                                 """
                             )

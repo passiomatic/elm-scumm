@@ -20,6 +20,7 @@ import Engine.Scene as Scene exposing (Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Camera as Camera exposing (Camera)
+import Engine.VerbMenu as VerbMenu exposing (VerbMenu)
 import Html as H exposing (Html)
 import Html.Attributes as A
 import Html.Events.Extra.Mouse as Mouse exposing (Button(..), Event, EventOptions)
@@ -92,6 +93,9 @@ type alias PlayingModel =
     -- The current actor's inventory row, laid out on screen -- re-read
     -- from Zak every frame (`refreshInventory`).
     , inventory : List Inventory.Slot
+
+    -- The right-click verb pop-up, while it's open (`openVerbMenu`).
+    , verbMenu : Maybe VerbMenu
     , rooms : Zipper Scene
     , actors : Dict ActorId Actor
 
@@ -417,6 +421,7 @@ initPlaying startingScene scenes spriteSheetData textures costumeAnimations sour
     in
     { hoverText = ""
     , inventory = []
+    , verbMenu = Nothing
     , rooms = buildScenes startingScene scenes
     , actors = Dict.empty
     , currentActorId = Nothing
@@ -1016,110 +1021,178 @@ playingUpdate msg model =
             ( { newModel | lastFrameTime = time }, Cmd.none )
 
         MouseMoved event ->
-            -- The hover text previews what a left-click would do -- built
-            -- in Zak (`createHoverText`), for an inventory item (checked
-            -- first: the row is drawn on top) or a room object alike.
-            ( createHoverText (hoveredTable event model) model
-            , Cmd.none
-            )
+            case model.verbMenu of
+                Just menu ->
+                    -- An open pop-up highlights the row under the mouse;
+                    -- the hover text stays hidden until it closes.
+                    ( { model | verbMenu = Just (VerbMenu.hover (screenPoint event) menu) }
+                    , Cmd.none
+                    )
+
+                Nothing ->
+                    -- The hover text previews what a left-click would do -- built
+                    -- in Zak (`createHoverText`), for an inventory item (checked
+                    -- first: the row is drawn on top) or a room object alike.
+                    ( createHoverText (hoveredTable event model) model
+                    , Cmd.none
+                    )
 
         MouseClicked event ->
-            let
-                room =
-                    Zipper.current model.rooms
+            case model.verbMenu of
+                Just menu ->
+                    -- Any click while the pop-up is open is the pop-up's,
+                    -- as real `_clickedDownAt` returns `HANDLED` once it
+                    -- has closed it: a row runs its verb, anywhere else
+                    -- only closes it.
+                    let
+                        closed =
+                            { model | verbMenu = Nothing }
+                    in
+                    case VerbMenu.hitTest (screenPoint event) menu of
+                        Just row ->
+                            let
+                                ( changes, newZakState ) =
+                                    Actor.callGlobal "_on_verb_chosen" [ menu.target, VString row.verb ] closed
+                            in
+                            ( { closed | pendingChanges = closed.pendingChanges ++ changes, zakState = newZakState }
+                            , Cmd.none
+                            )
 
-                roomPoint =
-                    toRoomPoint event.offsetPos (sceneScalingFor (loadedSceneAssets room.name model)) model.camera
-            in
-            -- Don't start another script if we still consuming
-            --    changes from previous run
-            if List.isEmpty model.pendingChanges then
-                case Inventory.hitTest (screenPoint event) model.inventory of
-                    Just slot ->
-                        -- An inventory item: `_on_object_clicked` picks
-                        -- the verb, and `exec_sentence` runs it right
-                        -- away, no walking (real `execSentence`'s
-                        -- inventory branch).
-                        let
-                            ( changes, newZakState ) =
-                                Actor.callGlobal "_on_object_clicked" [ slot.item, VBool (event.button == SecondButton) ] model
-                        in
-                        ( { model | pendingChanges = changes, zakState = newZakState }
-                        , Cmd.none
-                        )
+                        Nothing ->
+                            ( closed, Cmd.none )
 
-                    Nothing ->
-                        case Actor.findAt model.currentActorId roomPoint (Engine.actorsInRoom (Just room.id) model.actors) of
-                            Just target ->
-                                let
-                                    ( changes, newZakState ) =
-                                        clickObject (event.button == SecondButton) target model
-                                in
-                                ( { model | pendingChanges = changes, zakState = newZakState }
-                                , Cmd.none
-                                )
-
-                            Nothing ->
-                                -- Clicked on room instead
-                                let
-                                    changes =
-                                        case model.currentActorId |> Maybe.andThen (\id -> Actor.get id model.actors) of
-                                            Just hero ->
-                                                if Actor.isCloseTo (actorSize model hero) roomPoint hero then
-                                                    []
-
-                                                else
-                                                    [ ActorWalkTo hero.id roomPoint
-                                                    ]
-
-                                            Nothing ->
-                                                -- Nobody's selected yet -- no one to walk.
-                                                []
-                                in
-                                --
-                                ( { model
-                                    | pendingChanges = changes
-                                  }
-                                , Cmd.none
-                                )
-
-            else
-                ( model, Cmd.none )
+                Nothing ->
+                    clickedOutsideMenu event model
 
         _ ->
             ( model, Cmd.none )
 
 
-{-| A click on a room actor -- calls the Zak-side `_on_object_clicked`
-(`Game/SystemHelpers.zak`, via `Actor.callGlobal`) with the target and
-whether it was a right click. Zak picks the verb (`_default_verb`, or the
-right-click stand-in) and owns the whole "walk there first, then react"
-orchestration; Elm only hit-tests.
-
-`target.zakBehavior == Nothing` (a pure JSON-geometry object with no
-matching `define_object` call at all, e.g. Diner's own `counter`/
-`kitchen`) is a narrow, deliberate exception, handled directly in Elm
-rather than passed into `_on_object_clicked` as `nil` -- the Zak side
-assumes a real table (`target._room`, `Actor.use_position(target)`, ...),
-and there's nothing Zak-meaningful to walk-then-react about for an object
-that was never `define_object`d at all. Matches the old `elmDispatch`'s
-own exact reply for this case, just without a walk first (the old
-`runScript` never walked for one either, since dispatch was always
-immediate whenever `zakDispatch` had nothing to find).
+{-| A click with no verb pop-up open: an inventory item, a room object
+or the floor. A right click on an item or an object opens the pop-up
+(`openVerbMenu`), a left click hands it to `_on_object_clicked`.
 -}
-clickObject : Bool -> Actor -> PlayingModel -> ( List WorldChange, State )
-clickObject rightClick target model =
-    case target.zakBehavior of
-        Just targetValue ->
-            Actor.callGlobal "_on_object_clicked" [ targetValue, VBool rightClick ] model
+clickedOutsideMenu : Event -> PlayingModel -> ( PlayingModel, Cmd Msg )
+clickedOutsideMenu event model =
+    let
+        rightClick =
+            event.button == SecondButton
+
+        room =
+            Zipper.current model.rooms
+
+        roomPoint =
+            toRoomPoint event.offsetPos (sceneScalingFor (loadedSceneAssets room.name model)) model.camera
+
+        clickTable table =
+            if rightClick then
+                ( openVerbMenu table (screenPoint event) model, Cmd.none )
+
+            else
+                let
+                    ( changes, newZakState ) =
+                        Actor.callGlobal "_on_object_clicked" [ table ] model
+                in
+                ( { model | pendingChanges = changes, zakState = newZakState }, Cmd.none )
+    in
+    -- Don't start another script if we still consuming
+    --    changes from previous run
+    if List.isEmpty model.pendingChanges then
+        case Inventory.hitTest (screenPoint event) model.inventory of
+            Just slot ->
+                -- An inventory item: a left click's verb runs right away,
+                -- no walking (real `execSentence`'s inventory branch).
+                clickTable slot.item
+
+            Nothing ->
+                case Actor.findAt model.currentActorId roomPoint (Engine.actorsInRoom (Just room.id) model.actors) of
+                    Just target ->
+                        case target.zakBehavior of
+                            Just table ->
+                                clickTable table
+
+                            Nothing ->
+                                -- A pure JSON-geometry object with no
+                                -- `define_object` (Diner's `counter`): no
+                                -- verbs, so no pop-up, and a left click
+                                -- gets the old fixed reply. The Zak side
+                                -- assumes a real table, so it isn't asked.
+                                ( if rightClick then
+                                    model
+
+                                  else
+                                    { model | pendingChanges = nothingHappens model }
+                                , Cmd.none
+                                )
+
+                    Nothing ->
+                        -- Clicked on room instead
+                        let
+                            changes =
+                                case model.currentActorId |> Maybe.andThen (\id -> Actor.get id model.actors) of
+                                    Just hero ->
+                                        if Actor.isCloseTo (actorSize model hero) roomPoint hero then
+                                            []
+
+                                        else
+                                            [ ActorWalkTo hero.id roomPoint
+                                            ]
+
+                                    Nothing ->
+                                        -- Nobody's selected yet -- no one to walk.
+                                        []
+                        in
+                        ( { model | pendingChanges = changes }, Cmd.none )
+
+    else
+        ( model, Cmd.none )
+
+
+{-| The reply to a left click on a JSON-only object (no `define_object`,
+so no Zak table to hand `_on_object_clicked`).
+-}
+nothingHappens : PlayingModel -> List WorldChange
+nothingHappens model =
+    case model.currentActorId of
+        Just actorId ->
+            [ ActorSay actorId "Nothing happens." ]
 
         Nothing ->
-            case model.currentActorId of
-                Just actorId ->
-                    ( [ ActorSay actorId "Nothing happens." ], model.zakState )
+            []
 
-                Nothing ->
-                    ( [], model.zakState )
+
+{-| Opens the verb pop-up for `table` (a room object's or an inventory
+item's Zak table), right-clicked at `clickPoint` (screen pixels): asks
+Zak's `_verbs_for` for the rows (read-only, like the hover text) and lays
+them out (`VerbMenu.open`). No verbs opens nothing. The hover text is
+cleared, as real `openVerbsFor` deletes it.
+-}
+openVerbMenu : Value -> Vec2 -> PlayingModel -> PlayingModel
+openVerbMenu table clickPoint model =
+    case Actor.queryGlobal "_verbs_for" [ table ] model.zakState of
+        Ok ( value, state ) ->
+            let
+                entry row =
+                    case ( Load.readField state row "verb", Load.readField state row "label" ) of
+                        ( Just (VString verb), Just (VString label) ) ->
+                            Just { verb = verb, label = label }
+
+                        _ ->
+                            Nothing
+
+                entries =
+                    Load.readArray state value
+                        |> Maybe.withDefault []
+                        |> List.filterMap entry
+            in
+            { model
+                | verbMenu = VerbMenu.open screenWidth screenHeight table entries clickPoint
+                , hoverText = ""
+            }
+                |> keepLogs state
+
+        Err message ->
+            logError message model
 
 
 applyChanges : Float -> PlayingModel -> PlayingModel
@@ -1699,6 +1772,7 @@ sceneView model =
                 Nothing ->
                     []
             , [ Hud.view scaling model ]
+            , model.verbMenu |> Maybe.map VerbMenu.view |> Maybe.map List.singleton |> Maybe.withDefault []
             , renderBalloons model
             , renderHotspots model
             , renderWalkboxes model

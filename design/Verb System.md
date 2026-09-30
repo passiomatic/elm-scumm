@@ -18,11 +18,12 @@ How DeloresDev's verb system works, where this engine's own verb pipeline stands
   - Then it applies `_clickedDownAt`'s checks (SH:997): the object must have that verb as a function, and its `verb_ok_*` must say yes. Otherwise it returns `nil`.
   - It's resolved on every call, not stamped at definition time as `registerVerbs` does.
   - Elm names no verbs: `src/Verb.elm`, `Engine.VerbId` and `Actor.defaultVerb`/`defaultVerbOf` are gone.
-- **Clicks:** `Main` hit-tests, then calls `_on_object_clicked(target, right_click)`, for a room object or an inventory item alike.
-  - **Right-click** runs `verb_look_at`, a stand-in for the verb pop-up.
-  - **Left-click** runs `_default_verb(target)`, or does nothing at all when that's `nil`: no walk and no line (SH:992-1001).
+- **Clicks:** `Main` hit-tests, for a room object or an inventory item alike.
+  - **Left-click** calls `_on_object_clicked(target)`, which runs `_default_verb(target)`, or does nothing at all when that's `nil`: no walk and no line (SH:992-1001).
+  - **Right-click** opens the verb pop-up (`Engine.VerbMenu`). Its rows come from Zak's `_verbs_for(object)`, asked once when it opens: the object's verbs in `master_verb_list` order that pass `_verb_ok`, without `verb_use_with_list` verbs, labelled by `verb_X_text` or `master_verb_names` (real `openVerbsFor`, VH:300-376). No rows opens nothing. Clicking a row calls `_on_verb_chosen(target, verb)`. Any click while it's open closes it and goes nowhere else (SH:966-969).
+  - The pop-up is an HTML overlay with no pointer events, hit-tested in Elm across a fixed width, in DeloresDev's own UI numbers (spacing 33, 25 px below the click, 10 px from the edges). Real rows fire on button release (press, drag, let go); ours fire on a click.
   - Both go through Zak's `exec_sentence` → `_on_actor_arrived` → `_call_verb`. That chain covers the walk to the use position, `MIN_USE_DIST = 5`, `VERB_NOT_CLOSE = ["verb_look_at"]`, facing the use direction, and "Nothing happens." when the verb is missing.
-  - JSON-only objects with no `define_object` reply "Nothing happens." without walking (`Main.clickObject`).
+  - JSON-only objects with no `define_object` reply "Nothing happens." to a left click without walking, and open no pop-up (`Main.clickedOutsideMenu`).
 - **Gaps in the current pipeline:**
   - Every verb walks first, even look_at; there's no `verb_no_walkto`.
   - `_call_verb` doesn't check `verb_ok_*` yet; left-click and hover do, through `_default_verb`. The name `verb_ok_<base>` was decided in `design/Engine Implementation.md`.
@@ -124,13 +125,13 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 
 | Item | DeloresDev source | Notes |
 |---|---|---|
-| **`registerVerbs`**: `_known_verbs`, ~~the default-verb priority order~~, warnings | VH:219-267 | The priority order is **done** as `_default_verb`, resolved on every call. `_known_verbs` (for the pop-up) and the warnings are still missing. The "starts with `verb_`" check can use `String.slice` |
+| **`registerVerbs`**: `_known_verbs`, ~~the default-verb priority order~~, warnings | VH:219-267 | The priority order is **done** as `_default_verb`, and `_known_verbs` as `_verbs_for`'s scan of `master_verb_list` (functions only), both resolved on every call. The warnings are still missing. The "starts with `verb_`" check can use `String.slice` |
 | **`verb_ok_*` checks** in `_call_verb` (left-click is done, through `_default_verb`); a `preverb` equivalent | SH:769-824, SH:997 | `verb_ok_<base>` is already the decided name; `preverb` still needs a name |
 | **`verb_no_walkto`** (turn toward the object and act without walking) | SH:680-712 | Turning toward an object is simple maths plus `Actor.face` |
 | **Per-actor `min_use_dist`/`min_talk_dist`** and a **`cantReach()` hook** | `ActorHelpers.dinky:57-63`, SH:648-653 | Replaces the hard-coded string |
 | ~~**`door_verbs` + `to_door` + `exit_room_from_door`**, including `autoclose`, `walk_forward` and `entered_using`~~ | SH:132-223, SH:1143-1171 | **Done** as `is_door` / `_base_door` on top of the engine's `Actor.set_state` (`design/Doors.md`). Sounds skipped |
 | **`on_off_verbs`, `open_close_verbs`, `drawer_verbs`** | SH:225-335 | Same pattern |
-| ~~**`master_verb_names`**, `verb_X_desc`, a `get_value(name)` helper~~ | VH:73-134, SH:43-49 | **Done in phase 1.** `verb_X_text` (the pop-up label) waits for the pop-up |
+| ~~**`master_verb_names`**, `verb_X_desc`, a `get_value(name)` helper~~ | VH:73-134, SH:43-49 | **Done in phase 1**, and `verb_X_text` with the pop-up |
 
 ### 2. Needs a small engine change first
 
@@ -147,7 +148,6 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 
 | Item | Blocker |
 |---|---|
-| **Right-click verb pop-up** (`openVerbsFor`) | A pop-up UI in Elm. The list of valid verbs itself can be computed in Zak |
 | **Two-object verbs** (drag an item onto an object or actor, "$NOUN1$/$NOUN2$" templates, noun1-then-noun2 dispatch) | Drag-and-drop input; the inventory itself now exists (`design/Inventory.md`, phase 3) |
 | **talkto → dialogue** | Yack isn't implemented (`design/Yack.md`) |
 | **Localization** (`TEXT`/`TR`, `Translations_*.tsv`) | No TSV loading. Plain strings work for now, and `TR` could start as a no-op |
@@ -166,7 +166,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 ## Suggested order
 
 1. ~~**Hover text from Zak**~~ **Done:** `Actor.queryGlobal` + `_create_hover_name`, `master_verb_names`, `get_value`, `verb_X_desc`. "Look at MainStreetDoor" became "Leave the Diner".
-2. ~~**`registerVerbs` + `verb_ok_*`**~~ **Done** for the default verb: `_default_verb` drives hover and left-click, and Elm's `Actor.defaultVerb` is gone. Still open: `_known_verbs` and `verb_ok_*` in `_call_verb`.
+2. ~~**`registerVerbs` + `verb_ok_*`**~~ **Done** for the default verb: `_default_verb` drives hover and left-click, and Elm's `Actor.defaultVerb` is gone. The pop-up is done too. Still open: `verb_ok_*` in `_call_verb`.
 3. ~~**`door_verbs`/`to_door`/`exit_room_from_door`**~~ **Done** (`is_door`, `design/Doors.md`). Still open from this step: "every verb runs in its own thread" (`Thread.stop` is done).
 4. The rest of §1 (`verb_no_walkto`, per-actor distances, `cantReach`, reach animation). The `findAt` fix is done.
 

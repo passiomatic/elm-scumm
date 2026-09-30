@@ -314,6 +314,13 @@ systemHelpersSource =
         "verb_eat", "verb_dance"
     ]
 
+    const verb_use_with_list = [
+        "verb_give_to", "verb_drop_in", "verb_take_photo", "verb_fill", "verb_empty",
+        "verb_put_on", "verb_burn_in", "verb_unlock_with", "verb_vandalize_with",
+        "verb_jab_with", "verb_dissolve", "verb_loosen", "verb_tighten", "verb_show",
+        "verb_take_from", "verb_scrape", "verb_toss", "verb_repair"
+    ]
+
     const master_verb_names = {
         verb_default = "NEVER SEEN",
         verb_walk_to = "Walk to",
@@ -397,6 +404,14 @@ systemHelpersSource =
         "verb_instant", "verb_walk_to"
     ]
 
+    let _verb_ok = function(object, verb):
+        if not is_function(Table.get_default(object, verb, nil)):
+            return false
+        end
+        let ok = Table.get_default(object, String.format("verb_ok_%s", [String.slice(verb, 5)]), nil)
+        return ok == nil or ok(object, nil)
+    end
+
     let _default_verb = function(object):
         let verb = Table.get_default(object, "default_verb", nil)
         if verb == nil:
@@ -406,11 +421,7 @@ systemHelpersSource =
                 end
             end
         end
-        if verb == nil or not is_function(Table.get_default(object, verb, nil)):
-            return nil
-        end
-        let ok = Table.get_default(object, String.format("verb_ok_%s", [String.slice(verb, 5)]), nil)
-        if ok != nil and not ok(object, nil):
+        if verb == nil or not _verb_ok(object, verb):
             return nil
         end
         return verb
@@ -436,15 +447,31 @@ systemHelpersSource =
         return String.format("%s %s", [label, name])
     end
 
-    let _on_object_clicked = function(target, right_click):
-        if right_click:
-            exec_sentence("verb_look_at", target, nil)
-            return nil
-        end
+    let _on_object_clicked = function(target):
         let verb = _default_verb(target)
         if verb != nil:
             exec_sentence(verb, target, nil)
         end
+        return nil
+    end
+
+    let _verbs_for = function(object):
+        let rows = []
+        for verb in master_verb_list:
+            if not Array.contains(verb_use_with_list, verb) and _verb_ok(object, verb):
+                let text = Table.get_default(object, String.format("%s_text", [verb]), nil)
+                let label = Table.get_default(master_verb_names, verb, "")
+                if text != nil:
+                    label = get_value(object, text)
+                end
+                Array.push(rows, { verb = verb, label = label })
+            end
+        end
+        return rows
+    end
+
+    let _on_verb_chosen = function(target, verb):
+        exec_sentence(verb, target, nil)
         return nil
     end
 

@@ -198,7 +198,7 @@ anywhere this is used), so it doesn't matter which diagonal splits the
 quad or which order each triangle's three corners come in.
 
 No mirroring here: tiles never flip. Sprite flipping lives in
-`Engine.Actor.spriteRects`.
+`Engine.Sprite.spriteRects`.
 -}
 quad : Float -> Float -> Float -> Float -> FrameGeometry -> List ( Vertex, Vertex, Vertex )
 quad atlasWidth atlasHeight originX originY geometry =

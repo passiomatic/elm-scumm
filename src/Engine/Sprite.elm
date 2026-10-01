@@ -105,18 +105,24 @@ the packed (trimmed) `frame` sits at `offset` inside it -- see
 `uvRect`: an atlas pixel `(px, py)` (top-left origin, Y-down) becomes
 `(px / atlasWidth, 1 - py / atlasHeight)` -- the `1 -` matches
 `Engine.Assets.fetchTexture`'s own `flipY = True` (same math as
-`Shaders.quad`). `flip` swaps which edge's `u` the left and right corners
-sample, mirroring the pixels without moving the quad. **Known
-simplification**: `offset` itself isn't mirrored, so an asymmetrically
-trimmed frame mirrors with its trim on the "wrong" side too (see
-`Engine.Actor.poseSuffix`'s own doc for why flipping exists at all -- DeloresDev has
-no real `_left` art, only a runtime mirror of `_right`).
+`Shaders.quad`). `flip` mirrors the frame inside its `sourceSize` box:
+the packed `frame` moves to the mirrored offset (`sourceSize.x - offset.x -
+frame.width` from the box's left edge), and the left and right corners
+sample each other's `u`. Mirroring only the pixels would leave an
+asymmetrically trimmed frame on the wrong side of the box, off by a
+different amount each frame -- a walk cycle's body visibly shakes facing
+left (DeloresDev has no `_left` art, only a runtime mirror of `_right`:
+see `Engine.Actor.poseSuffix`).
 -}
 spriteRects : Float -> Float -> Vec2 -> Bool -> FrameGeometry -> { destRect : Vec4, uvRect : Vec4 }
 spriteRects atlasWidth atlasHeight center flip geometry =
     let
         left =
-            center.x - geometry.sourceSize.x / 2 + geometry.offset.x
+            if flip then
+                center.x + geometry.sourceSize.x / 2 - geometry.offset.x - geometry.frame.width
+
+            else
+                center.x - geometry.sourceSize.x / 2 + geometry.offset.x
 
         top =
             center.y - geometry.sourceSize.y / 2 + geometry.offset.y

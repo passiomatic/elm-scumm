@@ -42,6 +42,30 @@ suite =
                         [ .destRect >> expectVec4 (V4.vec4 80 55 40 50)
                         , .uvRect >> expectVec4 (V4.vec4 0.3 0.9 0.1 0.4)
                         ]
+        , test "flip mirrors a trimmed frame's offset inside its box: 5 px from the left becomes 5 px from the right" <|
+            -- Box 70..130 around x = 100; unflipped the frame spans 75..115,
+            -- flipped it spans 85..125.
+            \_ ->
+                Sprite.spriteRects 200 100 center True { frame = packed, offset = vec2 5 8, sourceSize = vec2 60 70 }
+                    |> Expect.all
+                        [ .destRect >> expectVec4 (V4.vec4 85 53 40 50)
+                        , .uvRect >> expectVec4 (V4.vec4 0.3 0.9 0.1 0.4)
+                        ]
+        , test "flip keeps every frame of a walk cycle in the same place relative to its box: Delores's rwalk_body1 and rwalk_body3" <|
+            -- Both 64-wide boxes; mirrored left edges are 64 - 20 - 21 = 23
+            -- and 64 - 16 - 31 = 17 px from the box's left (68..132 here).
+            \_ ->
+                Expect.all
+                    [ \_ ->
+                        Sprite.spriteRects 200 100 center True { frame = { x = 0, y = 0, width = 21, height = 49 }, offset = vec2 20 47, sourceSize = vec2 64 100 }
+                            |> .destRect
+                            |> expectVec4 (V4.vec4 91 77 21 49)
+                    , \_ ->
+                        Sprite.spriteRects 200 100 center True { frame = { x = 0, y = 0, width = 31, height = 47 }, offset = vec2 16 49, sourceSize = vec2 64 100 }
+                            |> .destRect
+                            |> expectVec4 (V4.vec4 85 79 31 47)
+                    ]
+                    ()
         ]
 
 

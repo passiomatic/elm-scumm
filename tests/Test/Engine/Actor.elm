@@ -52,6 +52,15 @@ runWithScene =
     runWithNatives (Dict.union Natives.natives (Dict.union Actor.natives Scene.natives))
 
 
+{-| The walk effects a script queued (`walk_to_position`/`walk_to_object`),
+leaving out the ones `define_actor`/`define_scene` queue themselves.
+-}
+walkToEffects : String -> Result Error (List Runtime.Effect)
+walkToEffects source =
+    runWithState source
+        |> Result.map (\( _, state ) -> List.filter (\e -> e.name == "walk_to_position" || e.name == "walk_to_object") state.pendingEffects)
+
+
 runWithNatives : Dict.Dict String NativeValue -> String -> Result Error ( Value, State )
 runWithNatives natives source =
     let
@@ -153,7 +162,7 @@ suite =
                             -- define_actor above also queues its own create_actor effect --
                             -- filtered out here, this test is only about walk_to's own effect.
                             List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
-                                |> Expect.equal [ { name = "walk_to", args = [ VNumber 1000, VNumber 10, VNumber 20 ] } ]
+                                |> Expect.equal [ { name = "walk_to_position", args = [ VNumber 1000, VNumber 10, VNumber 20 ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -167,7 +176,65 @@ suite =
                             """
                     of
                         Err (RuntimeError (TypeError { expected })) ->
-                            Expect.equal "an actor table and a { x, y } table" expected
+                            Expect.equal "a { x, y } position, or an object or actor table (a direction only goes with a position)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "a direction after a position goes into the walk_to_position effect" <|
+                \_ ->
+                    walkToEffects
+                        """
+                        let taylor = define_actor("Taylor", {})
+                        Actor.walk_to(taylor, { x = 10, y = 20 }, "Back")
+                        return nil
+                        """
+                        |> Expect.equal (Ok [ { name = "walk_to_position", args = [ VNumber 1000, VNumber 10, VNumber 20, VString "Back" ] } ])
+            , test "an object target queues walk_to_object with both ids -- resolved later, from the live actors" <|
+                \_ ->
+                    walkToEffects
+                        """
+                        let taylor = define_actor("Taylor", {})
+                        let diner = define_scene("Diner", { radio = define_object("radio", {}) })
+                        Actor.walk_to(taylor, diner.radio)
+                        return nil
+                        """
+                        |> Expect.equal (Ok [ { name = "walk_to_object", args = [ VNumber 1000, VNumber 3001 ] } ])
+            , test "an actor target queues walk_to_object too" <|
+                \_ ->
+                    walkToEffects
+                        """
+                        let taylor = define_actor("Taylor", {})
+                        let rob = define_actor("Rob", {})
+                        Actor.walk_to(taylor, rob)
+                        return nil
+                        """
+                        |> Expect.equal (Ok [ { name = "walk_to_object", args = [ VNumber 1000, VNumber 1001 ] } ])
+            , test "a direction with an object target is a TypeError: it only goes with a position" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let taylor = define_actor("Taylor", {})
+                            let rob = define_actor("Rob", {})
+                            return Actor.walk_to(taylor, rob, "Back")
+                            """
+                    of
+                        Err (RuntimeError (TypeError _)) ->
+                            Expect.pass
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "an unknown direction is a TypeError" <|
+                \_ ->
+                    case
+                        runWithState
+                            """
+                            let taylor = define_actor("Taylor", {})
+                            return Actor.walk_to(taylor, { x = 1, y = 2 }, "Up")
+                            """
+                    of
+                        Err (RuntimeError (TypeError { got })) ->
+                            Expect.equal (VString "Up") got
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
@@ -851,7 +918,7 @@ suite =
                 \_ ->
                     let
                         actor =
-                            Actor.make 1000 "Taylor" |> Actor.walkTo (vec2 0 0) [] (vec2 10 10)
+                            Actor.make 1000 "Taylor" |> Actor.walkTo (vec2 0 0) [] (vec2 10 10) Nothing
 
                         layers =
                             [ testLayer "body", testLayer "blink" ]
@@ -984,7 +1051,7 @@ suite =
                             |> Expect.equal
                                 ("create_actor"
                                     :: List.repeat 11 "set_layer_visible"
-                                    ++ [ "set_hotspot", "say_line", "walk_to", "shut_up" ]
+                                    ++ [ "set_hotspot", "say_line", "walk_to_position", "shut_up" ]
                                 )
 
                     Err err ->
@@ -1010,7 +1077,7 @@ suite =
                 \_ ->
                     let
                         walking =
-                            Actor.make 1000 "Taylor" |> Actor.walkTo (vec2 0 0) [] (vec2 10 0)
+                            Actor.make 1000 "Taylor" |> Actor.walkTo (vec2 0 0) [] (vec2 10 0) Nothing
 
                         ( _, arrived ) =
                             walking |> Actor.update 1.0 |> Tuple.second |> Actor.update 1.0
@@ -1020,7 +1087,7 @@ suite =
             , test "stop_walking mid-walk goes back to stand" <|
                 \_ ->
                     Actor.make 1000 "Taylor"
-                        |> Actor.walkTo (vec2 0 0) [] (vec2 10 0)
+                        |> Actor.walkTo (vec2 0 0) [] (vec2 10 0) Nothing
                         |> Actor.stopWalking
                         |> currentName
                         |> Expect.equal (Just "stand")
@@ -1430,7 +1497,7 @@ suite =
                         Ok ( _, state ) ->
                             state.pendingEffects
                                 |> List.map .name
-                                |> List.filter (\name -> name == "say_line" || name == "walk_to")
+                                |> List.filter (\name -> name == "say_line" || name == "walk_to_position")
                                 |> Expect.equal [ "say_line" ]
 
                         Err err ->

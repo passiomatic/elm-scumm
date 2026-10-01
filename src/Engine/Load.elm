@@ -195,7 +195,7 @@ interpreter for that, and draining `pendingEffects` itself is the
 caller's job (`Main.elm`'s own `tickZak`), the same division of labor it
 already has for `Zak.Interpreter.tick` itself.
 
-`ActorSay`/`ActorWalkTo` carry no blocking flag -- matches `Actor.say_line`/
+`ActorSay`/`ActorWalkToPosition`/`ActorWalkToObject` carry no blocking flag -- matches `Actor.say_line`/
 `walk_to` having no blocking argument in their Zak-level signature at all
 (see `design/Engine Implementation.md`'s own natives section): starting
 something is always fire-and-continue, confirmed directly against
@@ -211,8 +211,14 @@ toWorldChange effect =
         ( "say_line", [ VNumber id, VString text ] ) ->
             Just (ActorSay (round id) text)
 
-        ( "walk_to", [ VNumber id, VNumber x, VNumber y ] ) ->
-            Just (ActorWalkTo (round id) (Vector2.vec2 x y))
+        ( "walk_to_position", [ VNumber id, VNumber x, VNumber y ] ) ->
+            Just (ActorWalkToPosition (round id) (Vector2.vec2 x y) Nothing)
+
+        ( "walk_to_position", [ VNumber id, VNumber x, VNumber y, VString dirString ] ) ->
+            Direction.fromString dirString |> Maybe.map (Just >> ActorWalkToPosition (round id) (Vector2.vec2 x y))
+
+        ( "walk_to_object", [ VNumber id, VNumber targetId ] ) ->
+            Just (ActorWalkToObject (round id) (round targetId))
 
         ( "shut_up", [] ) ->
             Just SilenceAllActors

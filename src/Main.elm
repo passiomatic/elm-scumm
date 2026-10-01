@@ -1136,7 +1136,7 @@ clickedOutsideMenu event model =
                                             []
 
                                         else
-                                            [ ActorWalkTo hero.id roomPoint
+                                            [ ActorWalkToPosition hero.id roomPoint Nothing
                                             ]
 
                                     Nothing ->
@@ -1275,19 +1275,29 @@ applyChangesHelp dt changes model =
                     in
                     applyChangesHelp dt rest { model | actors = newActors }
 
-                ActorWalkTo actorId target ->
+                ActorWalkToPosition actorId target facing ->
                     let
-                        size =
+                        walker =
                             Actor.get actorId model.actors
+
+                        size =
+                            walker
                                 |> Maybe.map (actorSize model)
                                 |> Maybe.withDefault (Vector2.vec2 0 0)
 
+                        -- The walker's own scene's: an actor walking in a
+                        -- scene other than the one on screen (Dave in the
+                        -- Diner) paths through its own walkboxes.
                         walkboxes =
-                            (Zipper.current model.rooms).walkboxes
+                            walker
+                                |> Maybe.andThen .roomId
+                                |> Maybe.andThen (\roomId -> Zipper.toList model.rooms |> List.find (\room -> room.id == roomId))
+                                |> Maybe.withDefault (Zipper.current model.rooms)
+                                |> .walkboxes
 
                         newActors =
                             Engine.updateActor actorId
-                                (Actor.walkTo size walkboxes target)
+                                (Actor.walkTo size walkboxes target facing)
                                 model.actors
 
                         newModel =
@@ -1319,6 +1329,21 @@ applyChangesHelp dt changes model =
                         Nothing ->
                             applyChangesHelp dt rest newModel
 
+                ActorWalkToObject actorId targetId ->
+                    -- Resolved here, from the live actors, into an
+                    -- ordinary walk: the object's use position, or just
+                    -- short of a character (`Actor.approach`).
+                    case ( Actor.get actorId model.actors, Actor.get targetId model.actors ) of
+                        ( Just walker, Just target ) ->
+                            let
+                                destination =
+                                    Actor.approach (Actor.absAnchor (actorSize model walker) walker) (actorSize model target) target
+                            in
+                            applyChangesHelp dt (ActorWalkToPosition actorId destination.position destination.facing :: rest) model
+
+                        _ ->
+                            applyChangesHelp dt rest model
+
                 ActorStopWalking actorId ->
                     applyChangesHelp dt rest { model | actors = Engine.updateActor actorId Actor.stopWalking model.actors }
 
@@ -1333,7 +1358,7 @@ applyChangesHelp dt changes model =
                                     Vector2.add (Actor.absAnchor size actor)
                                         (Vector2.scale distance (Vector2.fromDirection actor.direction))
                             in
-                            applyChangesHelp dt (ActorWalkTo actorId target :: rest) model
+                            applyChangesHelp dt (ActorWalkToPosition actorId target Nothing :: rest) model
 
                         Nothing ->
                             applyChangesHelp dt rest model
@@ -1427,7 +1452,7 @@ applyChangesHelp dt changes model =
                         newActors =
                             Engine.updateActor actorId (Actor.setAnimation animationName (Engine.Playing { startTime = model.lastFrameTime, loop = loop })) model.actors
                     in
-                    -- Fire-and-continue, same as ActorSay/ActorWalkTo --
+                    -- Fire-and-continue, same as ActorSay/ActorWalkToPosition --
                     -- Actor.play_animation/loop_animation have no
                     -- blocking argument at the Zak level at all.
                     applyChangesHelp dt rest { model | actors = newActors }

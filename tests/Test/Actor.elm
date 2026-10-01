@@ -136,7 +136,7 @@ clickTarget fields entryPoint extraArgs =
 isWalk : WorldChange -> Bool
 isWalk change =
     case change of
-        ActorWalkTo _ _ ->
+        ActorWalkToPosition _ _ _ ->
             True
 
         _ ->
@@ -153,7 +153,7 @@ pendingVerb zakState actor =
 
 suite : Test
 suite =
-    Test.concat [ runScriptSuite, reachSuite, motorsSuite, anchorSuite, queryStateSuite, walkboxPathfindingSuite, threadHelpersSuite ]
+    Test.concat [ runScriptSuite, reachSuite, motorsSuite, walkFacingSuite, approachSuite, anchorSuite, queryStateSuite, walkboxPathfindingSuite, threadHelpersSuite ]
 
 
 runScriptSuite : Test
@@ -318,7 +318,7 @@ runScriptSuite =
                             |> Maybe.andThen (\execValue -> Load.readField newZakState execValue "target")
                             |> Expect.equal (Just targetValue)
                     , \_ ->
-                        changes |> List.member (ActorWalkTo 1000 (vec2 50 0)) |> Expect.equal True
+                        changes |> List.member (ActorWalkToPosition 1000 (vec2 50 0) Nothing) |> Expect.equal True
                     ]
                     ()
         , test "_on_object_clicked, left click: runs the target's default verb through exec_sentence (the pending _exec and the walk)" <|
@@ -329,7 +329,7 @@ runScriptSuite =
                 in
                 Expect.all
                     [ \_ -> pendingVerb zakState heroValue |> Expect.equal (Just (VString "verb_look_at"))
-                    , \_ -> changes |> List.member (ActorWalkTo 1000 (vec2 50 0)) |> Expect.equal True
+                    , \_ -> changes |> List.member (ActorWalkToPosition 1000 (vec2 50 0) Nothing) |> Expect.equal True
                     ]
                     ()
         , test "_on_object_clicked, left click with no usable default verb: does nothing at all -- no _exec, no walk (real _clickedDownAt)" <|
@@ -351,7 +351,7 @@ runScriptSuite =
                 in
                 Expect.all
                     [ \_ -> pendingVerb zakState heroValue |> Expect.equal (Just (VString "verb_pick_up"))
-                    , \_ -> changes |> List.member (ActorWalkTo 1000 (vec2 50 0)) |> Expect.equal True
+                    , \_ -> changes |> List.member (ActorWalkToPosition 1000 (vec2 50 0) Nothing) |> Expect.equal True
                     ]
                     ()
         , test "_on_actor_arrived faces the target, dispatches the verb (self = target), and clears _exec, once the actor's live position is within reach of the target's own use_position" <|
@@ -602,6 +602,77 @@ runScriptSuite =
         ]
 
 
+{-| A walk's facing on arrival (`Actor.walkTo`'s `Maybe Direction`, TWP's
+`WalkTo._facing`).
+-}
+walkFacingSuite : Test
+walkFacingSuite =
+    describe "Actor.walkTo's facing"
+        [ test "a walk with a facing turns the actor to it on arrival, not before" <|
+            \_ ->
+                let
+                    walking =
+                        Actor.make 1000 "Hero" |> Actor.walkTo (vec2 0 0) [] (vec2 10 0) (Just Back)
+
+                    ( _, arrived ) =
+                        Actor.update 1.0 walking
+                in
+                Expect.all
+                    [ \_ -> walking.direction |> Expect.equal Right
+                    , \_ -> arrived.direction |> Expect.equal Back
+                    ]
+                    ()
+        , test "a walk with a facing to where the actor already stands turns it right away" <|
+            \_ ->
+                Actor.make 1000 "Hero"
+                    |> Actor.walkTo (vec2 0 0) [] (vec2 0 0) (Just Left)
+                    |> Expect.all
+                        [ .direction >> Expect.equal Left
+                        , Actor.isWalking >> Expect.equal False
+                        ]
+        ]
+
+
+{-| Where `walk_to` goes for an object or actor target (TWP's
+`Object::walk`). Zero-size costumes, so `absAnchor` is the position.
+-}
+approachSuite : Test
+approachSuite =
+    let
+        spot =
+            Actor.make 3005 "spot" |> Actor.setPosition (vec2 100 50)
+
+        character =
+            Actor.make 1001 "Dave" |> Actor.setPosition (vec2 100 50)
+    in
+    describe "Actor.approach"
+        [ test "an object: its use position, facing its use direction" <|
+            \_ ->
+                Actor.approach (vec2 0 0) (vec2 0 0) { spot | usePosition = vec2 5 2, useDirection = Front }
+                    |> Expect.equal { position = vec2 105 52, facing = Just Front }
+        , test "a character approached from the left: 30 px short of its feet, facing right" <|
+            \_ ->
+                Actor.approach (vec2 20 50) (vec2 0 0) character
+                    |> Expect.equal { position = vec2 70 50, facing = Just Right }
+        , test "a character approached from the right: 30 px short, facing left" <|
+            \_ ->
+                Actor.approach (vec2 180 52) (vec2 0 0) character
+                    |> Expect.equal { position = vec2 130 50, facing = Just Left }
+        , test "a character approached from below: 15 px short, facing back" <|
+            \_ ->
+                Actor.approach (vec2 100 120) (vec2 0 0) character
+                    |> Expect.equal { position = vec2 100 65, facing = Just Back }
+        , test "a character approached from above: 15 px short, facing front" <|
+            \_ ->
+                Actor.approach (vec2 100 0) (vec2 0 0) character
+                    |> Expect.equal { position = vec2 100 35, facing = Just Front }
+        , test "already on top of a character: its feet, the walker's own facing kept" <|
+            \_ ->
+                Actor.approach (vec2 100.5 50) (vec2 0 0) character
+                    |> Expect.equal { position = vec2 100 50, facing = Nothing }
+        ]
+
+
 {-| Covers the `Actor.motors` unification: `walkTo`/`setBalloon` each start
 their own motor independently, and -- the actual point of the redesign --
 an actor can have both a `Walking` and a `Talking` motor active at once,
@@ -619,7 +690,7 @@ motorsSuite =
                 let
                     -- 10 px at 110 px/s: 5.5 px the first frame, the rest the second.
                     actor0 =
-                        Actor.make 1000 "Hero" |> Actor.walkTo (vec2 0 0) [] (vec2 10 0)
+                        Actor.make 1000 "Hero" |> Actor.walkTo (vec2 0 0) [] (vec2 10 0) Nothing
 
                     ( arrived1, actor1 ) =
                         Actor.update 0.05 actor0
@@ -640,7 +711,7 @@ motorsSuite =
                 let
                     ( arrived, actor ) =
                         Actor.make 1000 "Hero"
-                            |> Actor.walkTo (vec2 0 0) [] (vec2 10 3)
+                            |> Actor.walkTo (vec2 0 0) [] (vec2 10 3) Nothing
                             |> Actor.update 1.0
                 in
                 Expect.all
@@ -651,7 +722,7 @@ motorsSuite =
         , test "a frame that doesn't reach the target moves walkSpeed * dt toward it" <|
             \_ ->
                 Actor.make 1000 "Hero"
-                    |> Actor.walkTo (vec2 0 0) [] (vec2 100 0)
+                    |> Actor.walkTo (vec2 0 0) [] (vec2 100 0) Nothing
                     |> Actor.update 0.1
                     |> Tuple.second
                     |> .position
@@ -668,7 +739,7 @@ motorsSuite =
                         ]
 
                     walking =
-                        Actor.make 1000 "Hero" |> Actor.walkTo (vec2 0 0) walkboxes (vec2 15 35)
+                        Actor.make 1000 "Hero" |> Actor.walkTo (vec2 0 0) walkboxes (vec2 15 35) Nothing
 
                     run n ( done, current ) =
                         if done || n == 0 then
@@ -715,7 +786,7 @@ motorsSuite =
                     actor0 =
                         -- 50 px at 110 px/s: 33 px the first frame, the rest the second.
                         Actor.make 1000 "Hero"
-                            |> Actor.walkTo (vec2 0 0) [] (vec2 50 0)
+                            |> Actor.walkTo (vec2 0 0) [] (vec2 50 0) Nothing
                             |> Actor.setBalloon "Hi"
 
                     ( arrived1, actor1 ) =
@@ -783,7 +854,7 @@ walkboxPathfindingSuite =
                     actor0 =
                         Actor.make 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
-                            |> Actor.walkTo (vec2 0 0) frameWalkboxes (vec2 90 90)
+                            |> Actor.walkTo (vec2 0 0) frameWalkboxes (vec2 90 90) Nothing
                 in
                 Actor.getWalking actor0
                     |> Maybe.map (\data -> List.isEmpty data.remaining)
@@ -794,7 +865,7 @@ walkboxPathfindingSuite =
                     actor0 =
                         Actor.make 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
-                            |> Actor.walkTo (vec2 0 0) frameWalkboxes (vec2 90 90)
+                            |> Actor.walkTo (vec2 0 0) frameWalkboxes (vec2 90 90) Nothing
 
                     finalActor =
                         walkUntilStopped 2000 actor0
@@ -810,7 +881,7 @@ walkboxPathfindingSuite =
                     actor0 =
                         Actor.make 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
-                            |> Actor.walkTo (vec2 0 0) frameWalkboxes (vec2 90 10)
+                            |> Actor.walkTo (vec2 0 0) frameWalkboxes (vec2 90 10) Nothing
                 in
                 Actor.getWalking actor0
                     |> Maybe.map (\data -> data.remaining)
@@ -822,7 +893,7 @@ walkboxPathfindingSuite =
                         Actor.make 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
                             |> Actor.setIgnoresWalkboxes True
-                            |> Actor.walkTo (vec2 0 0) frameWalkboxes (vec2 90 90)
+                            |> Actor.walkTo (vec2 0 0) frameWalkboxes (vec2 90 90) Nothing
                 in
                 Actor.getWalking actor0
                     |> Maybe.map (\data -> ( data.remaining, data.target ))
@@ -854,7 +925,7 @@ anchorSuite =
             \_ ->
                 let
                     actor =
-                        Actor.make 1000 "Hero" |> Actor.walkTo (vec2 64 100) [] (vec2 100 200)
+                        Actor.make 1000 "Hero" |> Actor.walkTo (vec2 64 100) [] (vec2 100 200) Nothing
                 in
                 Actor.getWalking actor
                     |> Maybe.map .target
@@ -907,7 +978,7 @@ queryStateSuite =
                     actor =
                         Actor.make 1000 "Taylor"
                             |> Actor.setZakBehavior value
-                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 100)
+                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 100) Nothing
                             |> Actor.setBalloon "Hi"
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setRoom 3
@@ -1092,7 +1163,7 @@ queryStateSuite =
                     actor =
                         Actor.make 1000 "Taylor"
                             |> Actor.setZakBehavior value
-                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 100)
+                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 100) Nothing
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setDirection Back
 
@@ -1138,7 +1209,7 @@ queryStateSuite =
                     coronerActor =
                         Actor.make 1000 "Coroner"
                             |> Actor.setZakBehavior coronerValue
-                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 100)
+                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 100) Nothing
 
                     actors =
                         Dict.fromList [ ( 1001, taylorActor ), ( 1000, coronerActor ) ]
@@ -1331,7 +1402,7 @@ threadHelpersSuite =
                     walkingHero =
                         Actor.make 1000 "Delores"
                             |> Actor.setZakBehavior heroValue
-                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 100)
+                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 100) Nothing
 
                     ( _, dispatchState ) =
                         Actor.callGlobal "start_waiting" [ heroValue ] (context state0 (Dict.singleton 1000 walkingHero))

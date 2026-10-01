@@ -262,6 +262,12 @@ type alias WalkingData =
        see that function's own doc.
     -}
     , remaining : List Vec2
+
+    {- The direction the actor turns to once the walk ends, if any
+       (`Actor.walk_to`'s optional direction, or an object's use
+       direction) -- TWP's `WalkTo._facing`.
+    -}
+    , facing : Maybe Direction
     }
 
 
@@ -298,7 +304,8 @@ type alias Scale =
 -}
 type WorldChange
     = ActorSay ActorId String
-    | ActorWalkTo ActorId Vec2
+    | ActorWalkToPosition ActorId Vec2 (Maybe Direction)
+    | ActorWalkToObject ActorId ActorId
     | ActorSetDirection ActorId Direction
     | ActorPlayAnimation ActorId String Bool
     | ActorSetState ActorId String Bool

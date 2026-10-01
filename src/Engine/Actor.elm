@@ -1,6 +1,7 @@
 module Engine.Actor exposing
     ( CostumeAssets
     , absAnchor
+    , approach
     , absHotspot
     , absUsePosition
     , actorZOrder
@@ -1316,10 +1317,14 @@ this function always used).
 Already exactly at the (possibly walkbox-clamped) target -- `findPath`
 returns `[]` -- stops any in-progress walk rather than leaving a stale one
 running (a fresh `walkTo` call always asserts control over movement, even
-a degenerate one), and touches nothing else.
+a degenerate one), and touches nothing else but `facing`.
+
+`facing`, if any, is the direction the actor turns to once the walk ends
+(`updateWalking`) -- or right away, when there's no walk to make (TWP's
+`WalkTo` applies its `_facing` on arrival either way).
 -}
-walkTo : Vec2 -> List Walkbox -> Vec2 -> Actor -> Actor
-walkTo sourceSize walkboxes target actor =
+walkTo : Vec2 -> List Walkbox -> Vec2 -> Maybe Direction -> Actor -> Actor
+walkTo sourceSize walkboxes target facing actor =
     let
         usableWalkboxes =
             if actor.ignoresWalkboxes then
@@ -1334,14 +1339,142 @@ walkTo sourceSize walkboxes target actor =
         toPosition anchorPoint =
             Vector2.sub anchorPoint (anchorOffset sourceSize actor)
     in
-    case List.map toPosition anchorPath of
+    case List.map toPosition anchorPath |> dropReached actor.position of
         [] ->
-            stopWalking actor
+            stopWalking actor |> faceIfAny facing
 
         firstLeg :: remaining ->
             { actor | direction = Vector2.toDirection (Vector2.direction firstLeg actor.position) }
                 |> setAnimation "walk" looping
-                |> replaceMotor (Walking { target = firstLeg, remaining = remaining })
+                |> replaceMotor (Walking { target = firstLeg, remaining = remaining, facing = facing })
+
+
+{-| Where an actor whose feet are at `walkerFeet` walks to reach `target`
+(whose costume is `targetSize`), and which way it then faces -- TWP's
+`Object::walk(actor, obj)` (`engines/twp/object.cpp`):
+
+  - an object (or spot): its use position (`absAnchor` plus
+    `usePosition`, what `Actor.use_position` reads), facing its use
+    direction;
+  - a character: its feet, but stopped short of them on the side the
+    walker comes from -- 30 px sideways, 15 px above or below -- facing
+    it. The side comes from the angle between the two, in TWP's own
+    sectors (`angleToFacing`). Already on top of it (within 1 px), the
+    walker goes to its feet and keeps its own facing.
+
+One deliberate difference: TWP stops short sideways but, by the sign of
+its y offset, goes 15 px *past* the character when approaching from
+above or below. Here it stops short on both axes.
+-}
+approach : Vec2 -> Vec2 -> Actor -> { position : Vec2, facing : Maybe Direction }
+approach walkerFeet targetSize target =
+    let
+        feet =
+            absAnchor targetSize target
+    in
+    if Engine.isCharacter target.id then
+        let
+            dx =
+                feet.x - walkerFeet.x
+
+            -- TWP's y points up; ours points down.
+            dyUp =
+                walkerFeet.y - feet.y
+        in
+        if abs dx > 1 || abs dyUp > 1 then
+            let
+                degrees =
+                    atan2 dyUp dx * 180 / pi
+
+                side =
+                    angleToFacing
+                        (if degrees < 0 then
+                            degrees + 360
+
+                         else
+                            degrees
+                        )
+
+                stopShort =
+                    case side of
+                        Right ->
+                            vec2 -approachDistance.x 0
+
+                        Left ->
+                            vec2 approachDistance.x 0
+
+                        Back ->
+                            vec2 0 approachDistance.y
+
+                        Front ->
+                            vec2 0 -approachDistance.y
+            in
+            { position = Vector2.add feet stopShort, facing = Just side }
+
+        else
+            { position = feet, facing = Nothing }
+
+    else
+        { position = Vector2.add feet target.usePosition, facing = Just target.useDirection }
+
+
+{-| How far short of a character `approach` stops: TWP's `minDistX` and
+`minDistY`.
+-}
+approachDistance : Vec2
+approachDistance =
+    vec2 30 15
+
+
+{-| TWP's `angleToFacing`: the direction of travel for an angle in degrees
+(0 is right, counterclockwise, y up). Its sectors aren't quite even --
+left is 135..215, front 215..305 -- kept as they are.
+-}
+angleToFacing : Float -> Direction
+angleToFacing degrees =
+    if degrees < 45 then
+        Right
+
+    else if degrees < 135 then
+        Back
+
+    else if degrees < 215 then
+        Left
+
+    else if degrees < 305 then
+        Front
+
+    else
+        Right
+
+
+{-| The waypoints left once those the actor already stands on (closer
+than `arrivalDistance`) are dropped -- a walk to where it already is
+makes no walk at all, rather than a zero-length leg turning it toward
+nowhere for a frame.
+-}
+dropReached : Vec2 -> List Vec2 -> List Vec2
+dropReached position waypoints =
+    case waypoints of
+        next :: rest ->
+            if Vector2.distance next position < arrivalDistance then
+                dropReached position rest
+
+            else
+                waypoints
+
+        [] ->
+            []
+
+
+faceIfAny : Maybe Direction -> Actor -> Actor
+faceIfAny facing actor =
+    case facing of
+        Just direction ->
+            { actor | direction = direction }
+
+        Nothing ->
+            actor
 
 
 {-| Advances every time-based motor by `dt`. The returned `Bool` is `True`
@@ -1370,7 +1503,8 @@ motor.cpp`): the actor moves toward the leg's `target` at `walkSpeed`, but
 never past it -- a step that would reach it lands exactly on it instead.
 On the target, the next waypoint in `remaining` starts a new leg (the
 actor turning toward it, as `walkTo` does for the first one); with none
-left the walk ends and reports `True` (`update`'s own doc). So a walk
+left the walk ends, the actor turns to `facing` if there is one, and it
+reports `True` (`update`'s own doc). So a walk
 always ends exactly on its target, whatever the frame rate.
 -}
 updateWalking : Float -> Actor -> ( Bool, Actor )
@@ -1396,11 +1530,15 @@ updateWalking dt actor =
                     next :: rest ->
                         ( False
                         , { onTarget | direction = Vector2.toDirection (Vector2.direction next data.target) }
-                            |> replaceMotor (Walking { target = next, remaining = rest })
+                            |> replaceMotor (Walking { data | target = next, remaining = rest })
                         )
 
                     [] ->
-                        ( True, removeMotor (Walking data) onTarget |> setAnimation "stand" looping )
+                        ( True
+                        , removeMotor (Walking data) onTarget
+                            |> setAnimation "stand" looping
+                            |> faceIfAny data.facing
+                        )
 
             else
                 ( False, { actor | position = Vector2.add actor.position (Vector2.scale (step / distance) toTarget) } )
@@ -1644,33 +1782,70 @@ shutUp state args =
             Err (WrongArgCount { expected = 0, got = List.length args })
 
 
-{-| `Actor.walk_to(actor, target)` — queues a `"walk_to"` effect naming
-`actor`'s id and the `x`/`y` read off `target`. `target` is a position
-table (`{ x = ..., y = ... }`) only for now — `target` as an object or
-another actor is designed but not implemented yet (see
-`design/Engine Implementation.md`'s own open point on this).
+{-| `Actor.walk_to(actor, target[, direction])`, DeloresDev's
+`actorWalkTo(actor, pos|object|actor[, dir])`:
 
-Named `walkToNative`, not `walkTo` — this module's own public
-`walkTo : Vec2 -> Vec2 -> Actor -> Actor` (actor movement, above) already
-owns that name; the two used to live in separate, same-named-by-coincidence
-modules, and merging them into one surfaced the clash. This is the one
-rename it took to resolve it, rather than touching the public API's own
-name (used throughout the codebase) for an internal Zak-native handler
-referenced only once, right below.
+  - `target` an object or another actor (any table with an `_id`): queues
+    `"walk_to_object"` with both ids. Where that is -- the object's use
+    position, or just short of the actor -- is decided when it's applied,
+    from the live actors (`approach`), not here: this only sees the
+    scripts' copy of their state.
+  - `target` a position (`{ x, y }`): queues `"walk_to_position"`, with
+    `direction` (`"Front"`/`"Right"`/`"Back"`/`"Left"`, as `Actor.face`
+    takes) for the actor to turn to on arrival, if given.
+
+`direction` only goes with a position: walking to an object already ends
+facing the way the object says (as in TWP, whose `actorWalkTo` takes no
+direction with an object either).
+
+Named `walkToNative`, not `walkTo` -- this module's `walkTo` (actor
+movement, above) already owns that name.
 -}
 walkToNative : State -> List Value -> Result RuntimeError ( Value, State )
 walkToNative state args =
     case args of
         [ actorValue, targetValue ] ->
-            case ( Load.actorId state actorValue, Load.readField state targetValue "x", Load.readField state targetValue "y" ) of
-                ( Just actorId, Just (VNumber x), Just (VNumber y) ) ->
-                    Ok ( VNil, Load.pushEffect "walk_to" [ Load.idValue actorId, VNumber x, VNumber y ] state )
+            case Load.actorId state actorValue of
+                Just actorId ->
+                    case Load.actorId state targetValue of
+                        Just targetId ->
+                            Ok ( VNil, Load.pushEffect "walk_to_object" [ Load.idValue actorId, Load.idValue targetId ] state )
 
-                _ ->
-                    Err (TypeError { expected = "an actor table and a { x, y } table", got = targetValue })
+                        Nothing ->
+                            walkToPositionEffect state actorId targetValue []
+
+                Nothing ->
+                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
+
+        [ actorValue, targetValue, VString dirString ] ->
+            case ( Load.actorId state actorValue, Direction.fromString dirString ) of
+                ( Just actorId, Just _ ) ->
+                    walkToPositionEffect state actorId targetValue [ VString dirString ]
+
+                ( Nothing, _ ) ->
+                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
+
+                ( _, Nothing ) ->
+                    Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = VString dirString })
+
+        [ _, _, other ] ->
+            Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = other })
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `"walk_to_position"` for a `{ x, y }` `target`, with `extra` (the
+direction, if any) after the position.
+-}
+walkToPositionEffect : State -> ActorId -> Value -> List Value -> Result RuntimeError ( Value, State )
+walkToPositionEffect state actorId targetValue extra =
+    case ( Load.actorId state targetValue, Load.readField state targetValue "x", Load.readField state targetValue "y" ) of
+        ( Nothing, Just (VNumber x), Just (VNumber y) ) ->
+            Ok ( VNil, Load.pushEffect "walk_to_position" ([ Load.idValue actorId, VNumber x, VNumber y ] ++ extra) state )
+
+        _ ->
+            Err (TypeError { expected = "a { x, y } position, or an object or actor table (a direction only goes with a position)", got = targetValue })
 
 
 {-| `Actor.play_animation(actor, animation, loop=false)` — queues a
@@ -1963,7 +2138,7 @@ own doc on the query-state gap), so resolving *where* "forward" actually
 points only happens where live actor state genuinely is in scope:
 `Main.elm`'s own `ActorWalkForward` case, which reads the actor's current
 anchor position and direction, then delegates into the existing
-`ActorWalkTo` case to avoid duplicating any walk-start logic.
+`ActorWalkToPosition` case to avoid duplicating any walk-start logic.
 -}
 walkForwardNative : State -> List Value -> Result RuntimeError ( Value, State )
 walkForwardNative state args =

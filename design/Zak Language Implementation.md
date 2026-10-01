@@ -18,6 +18,18 @@ These goals dictate a few design decisions:
 * Avoid operators proliferation: non-obvious operators may save a few keystrokes while coding but they need to be documented accurately and kept in mind constantly.
 * Avoid to create a special syntax to cover an obscure corner case.
 
+# Other languages references 
+
+Squirrel
+https://github.com/albertodemichelis/squirrel
+
+Quirrell (a Squirrel fork)
+https://quirrel.io/doc/index.html
+https://quirrel.io/doc/coming-from/squirrel.html
+
+Lua
+https://www.lua.org/docs.html
+
 ## Statements vs expressions
 
 The language has an explicit split between **statements** and **expressions**.

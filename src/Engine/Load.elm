@@ -200,7 +200,7 @@ already has for `Zak.Interpreter.tick` itself.
 (see `design/Engine Implementation.md`'s own natives section): starting
 something is always fire-and-continue, confirmed directly against
 `engines/twp`'s own `actorWalkTo`/`sayLine` natives. Blocking, when a
-script wants it, is `Thread.wait_for` plus a `walking?`/`talking?` poll --
+script wants it, is `Thread.wait_for` plus a `is_walking`/`is_talking` poll --
 the real engine's own `breakwhile*` sugar (`design/Zak Built-in
 Functions.md`'s `Thread` doc) -- not something these two `WorldChange`s
 themselves need to express.

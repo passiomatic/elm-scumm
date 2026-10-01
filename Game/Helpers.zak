@@ -4,14 +4,11 @@
 #  own is_string/is_table/is_array/is_number/is_function/... convenience
 #  layer (HelpDocsHtml/built_in_functions.html), not a Squirrel language
 #  feature itself (real Squirrel has no is_* built-ins at all, only
-#  `typeof`, verified directly). Named with a trailing `?`, not DeloresDev's
-#  own `is_` prefix -- Zak's own predicate-naming convention (see
-#  "Identifiers and reserved words" in design/Zak Language Implementation.md),
-#  which is still valid grammar for a script's own functions like these,
-#  even though the stdlib itself (`Array.is_empty`, `Array.contains`,
-#  `Table.contains`) has since moved away from it.
+#  `typeof`, verified directly). Same `is_` names as DeloresDev, like the
+#  stdlib's own predicates (`Array.is_empty`) and the engine's
+#  (`Actor.is_walking`).
 #
-#  Pure sugar over Zak's own type(value) -- string?(x) is just
+#  Pure sugar over Zak's own type(value) -- is_string(x) is just
 #  type(x) == "string" -- kept here as plain Zak rather than added to
 #  Zak.Globals/the language stdlib: nothing here needs Elm, and this file
 #  only helps code that runs *after* it loads (every other Game .zak file,
@@ -21,21 +18,11 @@
 #  promoting to a real stdlib function later if something needs it from
 #  a native instead -- not needed yet, so not done yet.
 #
-#  No nil? here, deliberately -- unlike every other type, nil is a single,
+#  No is_nil here, deliberately -- unlike every other type, nil is a single,
 #  literal, directly-comparable value, so `value == nil` is already exactly
 #  as short and more idiomatic; wrapping it would add nothing the other six
 #  actually do (replace a type(value) == "..." string comparison with a
 #  name).
-#
-#  callable?, not function? -- named this way originally because
-#  `function?(x)` used to fail to parse as a call (the parser tried the
-#  `function` *keyword* first, and elm/parser's own keyword boundary check
-#  only guarded against a following letter/digit/underscore, not Zak's own
-#  `?`/`!` identifier characters, so it read as the bare keyword plus a
-#  stray `?`). Fixed now at the lexer level (`Zak.Lexer.keyword`) -- kept
-#  as `callable?` anyway, not renamed back: it's already shipped, tested,
-#  and documented under this name, and renaming it is an unrelated call
-#  nobody's asked to make.
 #
 #  DeloresDev also has is_int/is_float (Zak has one Number type, so
 #  those don't map) and is_point (a game-geometry type, not language --

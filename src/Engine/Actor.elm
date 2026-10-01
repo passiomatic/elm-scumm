@@ -610,14 +610,14 @@ direction state directly onto its `zakBehavior` table -- the "query
 gap" fix: a `NativeFunction` only ever receives `Zak.Runtime.State`
 (deliberately game-agnostic) and `args`, never this live `Dict ActorId
 Actor`, so this is the one moment that live data can reach a table a
-script can later just read with plain dot-access (`Actor.walking?`/
-`Actor.talking?`/`Actor.position`/`Actor.facing`/`Actor.in_room?`,
+script can later just read with plain dot-access (`Actor.is_walking`/
+`Actor.is_talking`/`Actor.position`/`Actor.facing`/`Actor.is_in_room`,
 `natives` below -- all pure Zak source once these fields exist, no new
 native code needed for them at all).
 
 Reserved, underscore-prefixed field names (`_position`/`_room`/
-`_walking?`/`_talking?`/`_direction`/`_use_position`/`_use_direction`/
-`_interactive?`), matching this module's own established "semi-private"
+`_is_walking`/`_is_talking`/`_direction`/`_use_position`/`_use_direction`/
+`_is_interactive`), matching this module's own established "semi-private"
 convention (`_id`, `Engine.Natives`'s `_create_actor`) -- an actor with
 no `zakBehavior` at all has no table to stamp, skipped.
 
@@ -653,7 +653,7 @@ SystemHelpers.zak`) can read a *target's* use point, not just an actor's
 own live position -- deliberately *not* run through the same `absAnchor`
 correction, since it's already a relative offset (added onto the
 now-corrected `_position` at the point of use), not a raw position
-needing the same anchor correction. `_interactive?` mirrors
+needing the same anchor correction. `_is_interactive` mirrors
 `Actor.interactive`, the nearest existing equivalent to real
 `objectTouchable` -- used by the same `_on_actor_arrived` to re-check a
 target didn't become untouchable mid-walk.
@@ -727,12 +727,12 @@ stampActor actor state =
                     fields
                         |> Dict.insert "_position" positionValue
                         |> Dict.insert "_room" (actor.roomId |> Maybe.map Load.idValue |> Maybe.withDefault VNil)
-                        |> Dict.insert "_walking?" (VBool (isWalking actor))
-                        |> Dict.insert "_talking?" (VBool (isTalking actor))
+                        |> Dict.insert "_is_walking" (VBool (isWalking actor))
+                        |> Dict.insert "_is_talking" (VBool (isTalking actor))
                         |> Dict.insert "_direction" (VString (Direction.name actor.direction))
                         |> Dict.insert "_use_position" useValue
                         |> Dict.insert "_use_direction" (VString (Direction.name actor.useDirection))
-                        |> Dict.insert "_interactive?" (VBool actor.interactive)
+                        |> Dict.insert "_is_interactive" (VBool actor.interactive)
                         |> Dict.insert "_state" (actor.state |> Maybe.map VString |> Maybe.withDefault VNil)
             in
             { state2 | heap = Dict.insert id stamped state2.heap }
@@ -756,7 +756,7 @@ fallback than `stampActor`'s own implicit "nothing to stamp" case).
 Leading-underscore name, not bare `current_scene` -- Zak code reads this
 through `Scene.current()` (this module's own `natives`), not by naming
 the reserved global directly, matching the same "semi-private" convention
-`_id`/`_x`/`_walking?`/`_current_actor` already use.
+`_id`/`_x`/`_is_walking`/`_current_actor` already use.
 
 Called from the same place `stampActor`/`refreshLiveState` already are
 (`dispatchVerb`'s own live-state refresh) for the same reason: `_current_
@@ -1363,7 +1363,7 @@ deferred until arriving (`self._exec`, entirely Zak-side state now --
 see that function's own doc). `Talking`'s own completion needs no
 equivalent signal -- nothing external depends on it; waiting on a
 balloon's own duration is a script's explicit choice (`Thread.wait_for`
-plus a `talking?` poll), not something this engine derives from actor
+plus a `is_talking` poll), not something this engine derives from actor
 motors itself.
 -}
 update : Float -> Actor -> ( Bool, Actor )
@@ -1594,12 +1594,12 @@ natives =
                     , ( "show_layer", NativeFunction showLayerNative )
                     , ( "use_walkbox_set", NativeFunction useWalkboxSetNative )
                     , ( "set_interactive", NativeFunction setInteractiveNative )
-                    , ( "is_interactive", NativeZakExpr "function(object): return object._interactive? end" )
-                    , ( "walking?", NativeZakExpr "function(actor): return actor._walking? end" )
-                    , ( "talking?", NativeZakExpr "function(actor): return actor._talking? end" )
+                    , ( "is_interactive", NativeZakExpr "function(object): return object._is_interactive end" )
+                    , ( "is_walking", NativeZakExpr "function(actor): return actor._is_walking end" )
+                    , ( "is_talking", NativeZakExpr "function(actor): return actor._is_talking end" )
                     , ( "position", NativeZakExpr "function(actor): return actor._position end" )
                     , ( "facing", NativeZakExpr "function(actor): return actor._direction end" )
-                    , ( "in_room?", NativeZakExpr "function(actor, room): return actor._room == room._id end" )
+                    , ( "is_in_room", NativeZakExpr "function(actor, room): return actor._room == room._id end" )
                     , ( "select", NativeFunction selectNative )
                     , ( "current", NativeZakExpr "function(): return _current_actor end" )
                     ]

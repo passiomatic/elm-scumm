@@ -228,23 +228,23 @@ end
 #  argument-wins `Dict.union` -- no two sources have ever shared one
 #  before) without new, unjustified merge machinery. Script content sidesteps
 #  that entirely: this runs after every native table already exists, so
-#  `Actor.walking?`/`Actor.talking?` are just ordinary global lookups here,
+#  `Actor.is_walking`/`Actor.is_talking` are just ordinary global lookups here,
 #  the same as in any other script.
 #
 #  `breakwhileanimating`/`breakwhileyacking` aren't ported -- no
 #  `_animating?` live-state field exists yet (`Engine.Actor.stampActor`
-#  only stamps `_walking?`/`_talking?`), and the Yack dialogue-tree system
+#  only stamps `_is_walking`/`_is_talking`), and the Yack dialogue-tree system
 #  doesn't exist at all. Both stay open.
 #
 # ----------------------------------------------------------------------------
 
 Thread.wait_while_walking = function(actor):
-    Thread.wait_while(function(): return Actor.walking?(actor) end)
+    Thread.wait_while(function(): return Actor.is_walking(actor) end)
     return nil
 end
 
 Thread.wait_while_talking = function(actor):
-    Thread.wait_while(function(): return Actor.talking?(actor) end)
+    Thread.wait_while(function(): return Actor.is_talking(actor) end)
     return nil
 end
 
@@ -356,7 +356,7 @@ const verb_no_reach = [
 # short. A walk replaces the reach animation anyway, and the thread
 # doesn't play `stand` over one.
 let _actor_quick_reach = function(actor, reach):
-    if Actor.walking?(actor):
+    if Actor.is_walking(actor):
         return nil
     end
     let animation = nil
@@ -375,7 +375,7 @@ let _actor_quick_reach = function(actor, reach):
     Thread.start(function():
         Actor.play_animation(actor, animation)
         Thread.wait_for(REACH_TIME)
-        if not Actor.walking?(actor):
+        if not Actor.is_walking(actor):
             Actor.play_animation(actor, "stand")
         end
     end)
@@ -764,7 +764,7 @@ let _on_actor_arrived = function(actor):
         return nil
     end
     actor._exec = nil
-    if not exec.target._interactive?:
+    if not exec.target._is_interactive:
         # Target became untouchable while the actor was walking there
         # (real `objectTouchable(actor._exec.noun1)`'s own re-check).
         return nil

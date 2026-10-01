@@ -272,12 +272,12 @@ systemHelpersSource =
     end
 
     Thread.wait_while_walking = function(actor):
-        Thread.wait_while(function(): return Actor.walking?(actor) end)
+        Thread.wait_while(function(): return Actor.is_walking(actor) end)
         return nil
     end
 
     Thread.wait_while_talking = function(actor):
-        Thread.wait_while(function(): return Actor.talking?(actor) end)
+        Thread.wait_while(function(): return Actor.is_talking(actor) end)
         return nil
     end
 
@@ -292,7 +292,7 @@ systemHelpersSource =
     ]
 
     let _actor_quick_reach = function(actor, reach):
-        if Actor.walking?(actor):
+        if Actor.is_walking(actor):
             return nil
         end
         let animation = nil
@@ -311,7 +311,7 @@ systemHelpersSource =
         Thread.start(function():
             Actor.play_animation(actor, animation)
             Thread.wait_for(REACH_TIME)
-            if not Actor.walking?(actor):
+            if not Actor.is_walking(actor):
                 Actor.play_animation(actor, "stand")
             end
         end)
@@ -549,7 +549,7 @@ systemHelpersSource =
             return nil
         end
         actor._exec = nil
-        if not exec.target._interactive?:
+        if not exec.target._is_interactive:
             return nil
         end
         let use = Actor.use_position(exec.target)

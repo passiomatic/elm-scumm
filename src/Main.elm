@@ -1221,10 +1221,10 @@ frame.
 **`Actor.refreshLiveState model.actors` runs first, every frame** — not
 just from `callGlobal` at click/arrival time the way it used to be the
 only call site for. A thread suspended on something like
-`while Actor.walking?(actor): Thread.wait_for(0) end` (the mechanism
+`while Actor.is_walking(actor): Thread.wait_for(0) end` (the mechanism
 `breakwhilewalking`/`breakwhiletalking`-equivalent Zak sugar would have to
 be built from — no such sugar exists yet) resumes here, every tick, and
-needs `_walking?`/`_talking?` to actually be fresh *this* frame, not
+needs `_is_walking`/`_is_talking` to actually be fresh *this* frame, not
 whatever they were at the last click. `model.actors` is already this
 frame's own updated state by the time `tickZak` runs (last in the
 per-frame pipe, after `Actor.update`/arrival-dispatch/`applyChanges`), so

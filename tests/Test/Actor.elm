@@ -833,8 +833,8 @@ anchorSuite =
 
 {-| The query-state gap fix: `Actor.refreshLiveState` stamps a live
 snapshot onto every actor's own `zakBehavior` table right before verb
-dispatch (`Engine.Actor.callGlobal`), and `Actor.walking?`/`talking?`/
-`position`/`facing`/`in_room?` (`Engine.Actor.natives`) are pure Zak
+dispatch (`Engine.Actor.callGlobal`), and `Actor.is_walking`/`is_talking`/
+`position`/`facing`/`is_in_room` (`Engine.Actor.natives`) are pure Zak
 source reading those reserved fields back -- no new `NativeFunction` at
 all for the queries themselves. See `design/Engine Implementation.md`'s
 own write-up of the mechanism.
@@ -842,7 +842,7 @@ own write-up of the mechanism.
 queryStateSuite : Test
 queryStateSuite =
     describe "Actor.refreshLiveState / the live-state query natives"
-        [ test "stamps _position/_room/_walking?/_talking?/_direction correctly for a walking, talking, room-placed actor" <|
+        [ test "stamps _position/_room/_is_walking/_is_talking/_direction correctly for a walking, talking, room-placed actor" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -870,8 +870,8 @@ queryStateSuite =
                             |> Maybe.andThen (\posValue -> Load.readField newState posValue "y")
                             |> Expect.equal (Just (VNumber 20))
                     , \_ -> Load.readField newState value "_room" |> Expect.equal (Just (VNumber 3))
-                    , \_ -> Load.readField newState value "_walking?" |> Expect.equal (Just (VBool True))
-                    , \_ -> Load.readField newState value "_talking?" |> Expect.equal (Just (VBool True))
+                    , \_ -> Load.readField newState value "_is_walking" |> Expect.equal (Just (VBool True))
+                    , \_ -> Load.readField newState value "_is_talking" |> Expect.equal (Just (VBool True))
                     , \_ -> Load.readField newState value "_direction" |> Expect.equal (Just (VString "Back"))
                     ]
                     ()
@@ -921,7 +921,7 @@ queryStateSuite =
                 in
                 ( stateField door, stateField (Actor.setState "open" Engine.Settled door) )
                     |> Expect.equal ( Just VNil, Just (VString "open") )
-        , test "stamps _interactive? from the object's interactive flag" <|
+        , test "stamps _is_interactive from the object's interactive flag" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -932,7 +932,7 @@ queryStateSuite =
 
                     stamped actor =
                         Actor.refreshLiveState (Dict.singleton 3005 actor) state
-                            |> (\newState -> Load.readField newState value "_interactive?")
+                            |> (\newState -> Load.readField newState value "_is_interactive")
                 in
                 ( stamped door, stamped (Actor.setInteractive False door) )
                     |> Expect.equal ( Just (VBool True), Just (VBool False) )
@@ -1007,7 +1007,7 @@ queryStateSuite =
                         Actor.refreshLiveState (Dict.singleton 1000 actor) state
                 in
                 Load.readField newState value "_room" |> Expect.equal (Just VNil)
-        , test "Actor.walking?/talking?/facing/position read the live snapshot end to end, through a real verb dispatch" <|
+        , test "Actor.is_walking/is_talking/facing/position read the live snapshot end to end, through a real verb dispatch" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -1015,12 +1015,12 @@ queryStateSuite =
                             """
                             return define_actor("Taylor", {
                                 verb_talk_to = function(self):
-                                    if Actor.walking?(self):
+                                    if Actor.is_walking(self):
                                         Actor.say_line(self, "walking")
                                     else:
                                         Actor.say_line(self, "not walking")
                                     end
-                                    if Actor.talking?(self):
+                                    if Actor.is_talking(self):
                                         Actor.say_line(self, "talking")
                                     else:
                                         Actor.say_line(self, "not talking")
@@ -1059,7 +1059,7 @@ queryStateSuite =
                             let coroner = define_actor("Coroner", { health = 100 })
                             let taylor = define_actor("Taylor", {
                                 verb_talk_to = function(self):
-                                    if Actor.walking?(coroner):
+                                    if Actor.is_walking(coroner):
                                         Actor.say_line(self, "coroner walking")
                                     else:
                                         Actor.say_line(self, "coroner not walking")
@@ -1252,7 +1252,7 @@ functions depend on to ever see a change.
 threadHelpersSuite : Test
 threadHelpersSuite =
     describe "Thread.wait_while_walking / Thread.wait_while_talking (Game/SystemHelpers.zak: content extending the real Thread table)"
-        [ test "wait_while_walking suspends while the actor's live _walking? snapshot is true, and resumes once a later refresh shows it stopped" <|
+        [ test "wait_while_walking suspends while the actor's live _is_walking snapshot is true, and resumes once a later refresh shows it stopped" <|
             \_ ->
                 let
                     ( combined, state0 ) =
@@ -1291,7 +1291,7 @@ threadHelpersSuite =
 
                     -- Next frame: the walk motor is gone (a fresh actor
                     -- record, never walked) -- refreshLiveState stamps
-                    -- _walking? = false before this tick runs.
+                    -- _is_walking = false before this tick runs.
                     stoppedHero =
                         Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue
 

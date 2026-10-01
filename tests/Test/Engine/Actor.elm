@@ -313,7 +313,7 @@ suite =
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
             , test "Actor.is_interactive reads the engine-stamped flag" <|
                 \_ ->
-                    runWithState "return Actor.is_interactive({ _interactive? = false })"
+                    runWithState "return Actor.is_interactive({ _is_interactive = false })"
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (VBool False))
             ]

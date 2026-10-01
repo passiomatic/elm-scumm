@@ -39,7 +39,7 @@ Zak counterpart column: illustrative only, same caveat `Actor Functions.md` alre
 | `findActorAt(pos)` | Returns a touchable actor at room coordinates. | 0 | `Scene.actor_at(x, y)` — see `findActorObjectAt`'s own note on likely collapsing these |
 | `roomLightPosition(id, pos\|object)` | Sets a room light's position. | 0 | `Scene.light_position(id, x, y)` |
 
-`currentRoom` (the global variable, not a function in the source doc): **41 uses**, more than every function above except `defineRoom` — see below. Zak counterpart: not a function at all, a bare global (`current_scene`), refreshed once per tick the same way `Actor.refreshLiveState` already stamps live `_x`/`_y`/`_walking?` fields onto every actor's own table — the same mechanism, generalized to one scene-level value instead of per-actor ones.
+`currentRoom` (the global variable, not a function in the source doc): **41 uses**, more than every function above except `defineRoom` — see below. Zak counterpart: not a function at all, a bare global (`current_scene`), refreshed once per tick the same way `Actor.refreshLiveState` already stamps live `_x`/`_y`/`_is_walking` fields onto every actor's own table — the same mechanism, generalized to one scene-level value instead of per-actor ones.
 
 ## Current engine status, function by function (checked directly against `src/`, not assumed)
 

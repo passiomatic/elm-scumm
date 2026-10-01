@@ -43,7 +43,7 @@ const Inventory = {
                 Actor.say_line(actor, "It's my trusting SnapTron3000™.")
                 # A fixed wait, like Diner's own `menu`: `wait_while_talking`
                 # right after `say_line` returns at once (the line only
-                # starts on the next frame, so `_talking?` is still false).
+                # starts on the next frame, so `_is_talking` is still false).
                 Thread.wait_for(2.0)
                 Actor.say_line(actor, String.format("I have %d shots left.", [self.shots_left]))
             end)

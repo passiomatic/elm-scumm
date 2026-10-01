@@ -505,35 +505,26 @@ suite =
                     decode BankFixture.json
                         |> Result.map (\scene -> ( scene.enter 1000, scene.zakBehavior ))
                         |> Expect.equal (Ok ( [], Nothing ))
-            , test "parseScaling: two \"<scale>@<y>\" strings become minScale/minY/maxScale/maxY, sorted by y regardless of source order -- no flip anymore, the JSON is expected to already be normalized top-down at conversion time (scripts/convert_wimpy.py)" <|
-                \_ ->
-                    Scene.parseScaling [ ".80@98", "1.304@166" ]
-                        |> Expect.equal { minScale = 0.8, minY = 98, maxScale = 1.304, maxY = 166 }
-            , test "parseScaling: more than two scaling points still resolves to the smallest/largest y, not the first two encountered" <|
+            , test "parseScaling keeps every point, sorted by y whatever the source order -- the JSON is already top-down (scripts/convert_wimpy.py)" <|
                 \_ ->
                     Scene.parseScaling [ "1.2@180", "1.0@122", ".85@102" ]
-                        |> Expect.equal { minScale = 0.85, minY = 102, maxScale = 1.2, maxY = 180 }
-            , test "parseScaling: no scaling data at all falls back to a flat 1.0 scale, not a crash" <|
+                        |> Expect.equal [ { y = 102, scale = 0.85 }, { y = 122, scale = 1.0 }, { y = 180, scale = 1.2 } ]
+            , test "parseScaling skips unparsable entries; no data at all is an empty curve" <|
                 \_ ->
-                    Scene.parseScaling []
-                        |> Expect.equal { minScale = 1, minY = 0, maxScale = 1, maxY = 0 }
-            , test "scaleAt: below the range clamps to minScale, not extrapolated" <|
+                    Expect.all
+                        [ \_ -> Scene.parseScaling [ "oops", ".80@98" ] |> Expect.equal [ { y = 98, scale = 0.8 } ]
+                        , \_ -> Scene.parseScaling [] |> Expect.equal []
+                        ]
+                        ()
+            , test "scaleAt: an empty curve is a flat 1.0" <|
                 \_ ->
-                    Scene.scaleAt { minScale = 1.304, minY = 14, maxScale = 0.8, maxY = 82 } 0
-                        |> Expect.within (Expect.Absolute 0.0001) 1.304
-            , test "scaleAt: above the range clamps to maxScale, not extrapolated" <|
-                \_ ->
-                    Scene.scaleAt { minScale = 1.304, minY = 14, maxScale = 0.8, maxY = 82 } 200
-                        |> Expect.within (Expect.Absolute 0.0001) 0.8
-            , test "scaleAt: the exact midpoint interpolates linearly" <|
-                \_ ->
-                    Scene.scaleAt { minScale = 1.304, minY = 14, maxScale = 0.8, maxY = 82 } 48
-                        |> Expect.within (Expect.Absolute 0.0001) ((1.304 + 0.8) / 2)
-            , test "scaleAt: minY == maxY (parseScaling's own no-data fallback) returns minScale, not a division by zero" <|
-                \_ ->
-                    Scene.scaleAt { minScale = 1, minY = 0, maxScale = 1, maxY = 0 } 42
+                    Scene.scaleAt [] 42
                         |> Expect.within (Expect.Absolute 0.0001) 1
-            , test "scaleAt fed Diner's own real parsed curve, at its two real calibration points (already top-down, as committed in Diner.json) -- a direct, evidenced regression check" <|
+            , test "scaleAt: a single point is that point's scale everywhere" <|
+                \_ ->
+                    Scene.scaleAt [ { y = 50, scale = 0.7 } ] 200
+                        |> Expect.within (Expect.Absolute 0.0001) 0.7
+            , test "scaleAt on Diner's two-point curve: exact at both points, linear between, clamped outside" <|
                 \_ ->
                     let
                         curve =
@@ -542,6 +533,33 @@ suite =
                     Expect.all
                         [ \_ -> Scene.scaleAt curve 166 |> Expect.within (Expect.Absolute 0.0001) 1.304
                         , \_ -> Scene.scaleAt curve 98 |> Expect.within (Expect.Absolute 0.0001) 0.8
+                        , \_ -> Scene.scaleAt curve 132 |> Expect.within (Expect.Absolute 0.0001) ((1.304 + 0.8) / 2)
+                        , \_ -> Scene.scaleAt curve 0 |> Expect.within (Expect.Absolute 0.0001) 0.8
+                        , \_ -> Scene.scaleAt curve 240 |> Expect.within (Expect.Absolute 0.0001) 1.304
+                        ]
+                        ()
+            , test "scaleAt on Bank's three-point curve interpolates within each segment, not straight from the first point to the last" <|
+                \_ ->
+                    let
+                        curve =
+                            Scene.parseScaling [ "1.2@180", "1.0@122", ".85@102" ]
+                    in
+                    Expect.all
+                        [ \_ -> Scene.scaleAt curve 122 |> Expect.within (Expect.Absolute 0.0001) 1.0
+                        , \_ -> Scene.scaleAt curve 112 |> Expect.within (Expect.Absolute 0.0001) 0.925
+                        , \_ -> Scene.scaleAt curve 151 |> Expect.within (Expect.Absolute 0.0001) 1.1
+                        ]
+                        ()
+            , test "scaleAt on MainStreet's base curve: the sidewalk (feet at y 154, below the last point) is full size" <|
+                \_ ->
+                    let
+                        curve =
+                            Scene.parseScaling [ "1.0@151", "0.8@140", "0.60@130" ]
+                    in
+                    Expect.all
+                        [ \_ -> Scene.scaleAt curve 154 |> Expect.within (Expect.Absolute 0.0001) 1.0
+                        , \_ -> Scene.scaleAt curve 140 |> Expect.within (Expect.Absolute 0.0001) 0.8
+                        , \_ -> Scene.scaleAt curve 135 |> Expect.within (Expect.Absolute 0.0001) 0.7
                         ]
                         ()
             ]

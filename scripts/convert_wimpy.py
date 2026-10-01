@@ -220,25 +220,22 @@ def flip_scaling_entry(entry, room_height):
 
 
 def convert_scaling(entries, room_height):
-    """Diner/Bank/AStreet's real `scaling` data is a flat list of
-    `"<scale>@<y>"` strings -- flipped via `flip_scaling_entry`, once,
-    here. MainStreet's own real data (confirmed directly against
-    `MainStreet.wimpy`) is a genuinely different, richer shape instead: a
-    list of *trigger-scoped* scaling zones (`[{trigger: "scalingBank",
-    scaling: [...]}...]`), each with its own nested `scaling` list --
-    `Engine.Scene`'s own codec (`Codec.list Codec.string`) doesn't
-    understand this shape at all today (would already fail to decode the
-    whole scene outright, a real, separate, pre-existing gap this
-    conversion step can't fix on its own -- multi-zone scaling support
-    is a genuinely different feature). Left completely untouched
-    (verbatim, unflipped) rather than guessing at a flip for a shape
-    nothing here understands yet, same "structural, no hard crash"
-    precedent this script already follows for `usepos2`/`lights`.
+    """Most rooms' `scaling` is a flat list of `"<scale>@<y>"` strings,
+    each flipped via `flip_scaling_entry`. MainStreet's is a list of
+    zones instead (`[{scaling: [...]}, {trigger: "scalingBank", scaling:
+    [...]}...]`): the first is the room's base curve, the others apply
+    while an actor is inside the named trigger object. Each zone keeps its
+    own keys; only its nested `scaling` strings are flipped, the same way.
     """
     if all(isinstance(entry, str) for entry in entries):
         return [flip_scaling_entry(entry, room_height) for entry in entries]
 
-    return list(entries)
+    def convert_zone(zone):
+        out = OrderedDict(zone)
+        out["scaling"] = [flip_scaling_entry(entry, room_height) for entry in zone["scaling"]]
+        return out
+
+    return [convert_zone(zone) for zone in entries]
 
 
 def coord_number(n):

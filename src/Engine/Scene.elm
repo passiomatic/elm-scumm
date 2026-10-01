@@ -92,16 +92,9 @@ over:**
     all (zero matches anywhere in that engine's source) — camera bounds
     come from `size` alone. Kept-around-just-in-case geometry that a
     real, related engine demonstrably never uses isn't worth the field.
-  - `scaling` is a JSON array of `"scale@y"` strings (e.g. `"1.2@0"`,
-    three breakpoints in `Bank.json`). `Engine.Scale` is
-    `{ minScale, minY, maxScale, maxY }`,
-    exactly **two** named breakpoints, not a list. `Bank.json`'s real
-    data has three, so `Engine.Scale` can't represent it faithfully
-    without dropping a point. Kept as a plain `List String` here,
-    unparsed, rather than silently picking two of the three and calling
-    it done — whether `Engine.Scale` should grow to hold an arbitrary
-    number of breakpoints (and every other place it's used adjusted
-    accordingly) is a real, separate decision.
+  - `scaling` is a JSON array of `"scale@y"` strings (e.g. `"1.2@180"`,
+    three breakpoints in `Bank.json`), kept unparsed here;
+    `parseScaling` turns it into an `Engine.Scale` with every point.
   - **Resolved:** `walkboxes[].polygon` is a single string of
     semicolon-separated `(x,y)` pairs (`"(266,75);(363,75);..."`),
     DeloresDev's own encoding for a polygon — not JSON structure at all,
@@ -440,17 +433,12 @@ encodeScene scene =
 
 
 {-| `scaling` is normally a flat JSON array of `"scale@y"` strings (see
-this module's own doc), decoded as-is. `MainStreet.json` is a real,
-confirmed exception: its own `scaling` is a list of *objects* instead
-(`[{"scaling": [...]}, {"trigger": "scalingBank", "scaling": [...]}, ...]`)
--- a richer, per-trigger-region curve format `Engine.Scale`/`scaleAt`
-don't support at all yet (no evidence of need beyond this one file).
-Rather than let that file fail to decode outright, this falls back to
-the **first** entry's own nested `scaling` list as the room's one global
-curve once the plain flat-list shape fails to match -- decode-compatible,
-not a real implementation of the per-trigger swapping itself, which stays
-deliberately unbuilt. Encodes back out as the plain flat shape always
-(round-tripping the richer, trigger-swapped structure isn't attempted).
+this module's own doc). `MainStreet.json` has a list of zones instead
+(`[{"scaling": [...]}, {"trigger": "scalingBank", "scaling": [...]}, ...]`):
+the first is the room's base curve, the others take over while an actor is
+inside the named trigger object. Only the base curve is used for now --
+it's decoded as the room's one curve, and the trigger zones are dropped.
+Encodes back out as the plain flat shape always.
 -}
 scalingCodec : Codec (List String)
 scalingCodec =
@@ -867,72 +855,65 @@ transitionNative state args =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| Parses `Scene.scaling`'s two `"<scale>@<y>"` strings (e.g. `"1.304@166"`,
-`".80@98"` -- confirmed against real `Diner.json`) into `Engine.Scale`,
-sorted so `minY < maxY` regardless of the source order, taking the
-smallest/largest `y` if there happen to be more than two calibration
-points (real `Diner.json` only ever has two; `Engine.Scale` itself only
-has room for a two-point linear interpolation either way). Falls back to
-a flat, always-1.0 scale if there's no usable point at all -- structural,
-no hard crash, same as this module's other decode fallbacks.
+{-| Parses `Scene.scaling`'s `"<scale>@<y>"` strings (e.g. `"1.304@166"`,
+`".80@98"`) into `Engine.Scale`: every point, sorted by `y` whatever the
+source order. Unparsable entries are skipped; none at all is an empty
+curve, which `scaleAt` reads as a flat 1.0.
 
-**No Y-flip happens here anymore.** It used to (`roomHeight - y`, the
-exact same floor-up-to-top-down flip every other position-like field in
-this codebase needed) -- `scripts/convert_wimpy.py` now bakes that flip
-in once, at conversion time, the same way it already does for
-`walkboxes[].polygon`/`objects[].position`/`.hotspot`/`.usePosition`, so
-`scaling`'s own `y`s are already top-down by the time this parses them.
-Doing this at runtime instead used to mean re-flipping on every single
-`scaleAt` lookup -- once per rendered actor, every frame, the worst
-offender of this whole inconsistency (see this feature's own plan doc,
-"Normalize Y-coordinates at the source for every remaining game entity").
+The `y`s are already top-down: `scripts/convert_wimpy.py` flips them once,
+at conversion time, as it does every other position in the room data.
 -}
 parseScaling : List String -> Scale
 parseScaling entries =
-    case entries |> List.filterMap parseScalePoint |> List.sortBy .y of
-        [] ->
-            { minScale = 1, minY = 0, maxScale = 1, maxY = 0 }
-
-        first :: rest ->
-            let
-                last =
-                    List.foldl (\point _ -> point) first rest
-            in
-            { minScale = first.scale, minY = first.y, maxScale = last.scale, maxY = last.y }
+    entries
+        |> List.filterMap parseScalePoint
+        |> List.sortBy .y
 
 
-parseScalePoint : String -> Maybe { scale : Float, y : Float }
+parseScalePoint : String -> Maybe { y : Float, scale : Float }
 parseScalePoint entry =
     case String.split "@" entry of
         [ scaleStr, yStr ] ->
-            Maybe.map2 (\scale y -> { scale = scale, y = y }) (String.toFloat scaleStr) (String.toFloat yStr)
+            Maybe.map2 (\scale y -> { y = y, scale = scale }) (String.toFloat scaleStr) (String.toFloat yStr)
 
         _ ->
             Nothing
 
 
-{-| The actual Y-position → scale lookup `parseScaling`'s own `Scale`
-exists for — real DeloresDev/`engines/twp` evidence (both checked
-directly): an actor's render scale is a piecewise-linear interpolation
-between a room's two calibration points, **clamped** outside the range
-(not extrapolated) -- `engines/twp`'s own `Scaling::getScaling` does the
-identical clamp-and-lerp. `minY == maxY` (`parseScaling`'s own fallback
-for no/unusable data, `{minScale=1,minY=0,maxScale=1,maxY=0}`) returns
-`minScale` rather than dividing by zero -- no real curve means no visual
-change, the same "structural, no hard crash" fallback this module's
-other decode helpers already follow.
+{-| An actor's render scale at room `y` (its feet): linear between the two
+calibration points around `y`, and clamped to the first/last point's
+scale outside them, as TWP's `Scaling::getScaling` (`room.cpp`). An empty
+curve is a flat 1.0.
 -}
 scaleAt : Scale -> Float -> Float
-scaleAt scale y =
-    if scale.maxY == scale.minY then
-        scale.minScale
+scaleAt points y =
+    case points of
+        [] ->
+            1
 
-    else
-        let
-            t =
-                (y - scale.minY) / (scale.maxY - scale.minY) |> clamp 0 1
-        in
-        scale.minScale + t * (scale.maxScale - scale.minScale)
+        first :: rest ->
+            if y <= first.y then
+                first.scale
+
+            else
+                scaleFrom first rest y
+
+
+{-| `scaleAt` past `previous`: interpolates toward the first point below
+`y`, or holds `previous.scale` past the last one.
+-}
+scaleFrom : { y : Float, scale : Float } -> Scale -> Float -> Float
+scaleFrom previous rest y =
+    case rest of
+        [] ->
+            previous.scale
+
+        next :: more ->
+            if y < next.y then
+                previous.scale + (y - previous.y) / (next.y - previous.y) * (next.scale - previous.scale)
+
+            else
+                scaleFrom next more y
 
 
 

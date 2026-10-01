@@ -283,12 +283,12 @@ type alias SceneId =
     Int
 
 
+{-| A room's scaling curve: its calibration points, sorted by `y` (room
+pixels, top-down). `Engine.Scene.parseScaling` builds it,
+`Engine.Scene.scaleAt` reads it.
+-}
 type alias Scale =
-    { minScale : Float
-    , minY : Float
-    , maxScale : Float
-    , maxY : Float
-    }
+    List { y : Float, scale : Float }
 
 
 

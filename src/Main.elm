@@ -1113,11 +1113,11 @@ clickedOutsideMenu event model =
                                 clickTable table
 
                             Nothing ->
-                                -- A pure JSON-geometry object with no
-                                -- `define_object` (Diner's `counter`): no
-                                -- verbs, so no pop-up, and a left click
-                                -- gets the old fixed reply. The Zak side
-                                -- assumes a real table, so it isn't asked.
+                                -- An actor with no Zak table. Every scene
+                                -- object gets one (`define_scene`), so
+                                -- only a scene no script defined leaves
+                                -- one here: no verbs, so no pop-up, and a
+                                -- left click gets the old fixed reply.
                                 ( if rightClick then
                                     model
 

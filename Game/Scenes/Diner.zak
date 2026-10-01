@@ -30,8 +30,8 @@
 #  in Diner.json's 49 objects (counter, kitchen, CashRegister,
 #  counterLights, doorLights, smoke, flies, every *Spot marker) has no
 #  DEFINE_OBJECT in the real game at all -- pure geometry/navigation
-#  markers there too, so they keep the generic `defaultScripts` fallback
-#  same as any other undefined actor.
+#  markers there too. `define_scene` still gives each one a table here
+#  (`Diner.daveSpot1`), not clickable, as the real engine does.
 #
 #  What's deliberately NOT ported, and why (all pre-existing engine gaps,
 #  not new ones this creates):

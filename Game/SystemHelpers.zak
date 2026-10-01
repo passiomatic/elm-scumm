@@ -86,9 +86,29 @@ let define_scene = function(name, table):
             end
             return nil
         end)
+        Table.each(scene.objects, function(key, id):
+            if key in table:
+                return nil
+            end
+            _add_undefined_object(table, key, id, scene.id)
+            return nil
+        end)
     end
     _register_global(name, table)
     return table
+end
+
+# Every object in the scene data that the script didn't define still gets
+# a table in its scene (`Diner.daveSpot1`), as TWP's `defineRoom` creates
+# one for each object the room table lacks: just its name and ids, since
+# the engine stamps the rest (`Actor.position`, `Actor.use_position`).
+# Like TWP, a plain object created this way can't be clicked until a
+# script defines it; props, spots and triggers never can.
+let _add_undefined_object = function(scene_table, key, id, scene_id):
+    let object = { _key = key, _id = id, _scene_id = scene_id }
+    Table.set(scene_table, key, object)
+    Actor.set_interactive(object, false)
+    return nil
 end
 
 # The object's `_id` is stamped by the scene it's defined in

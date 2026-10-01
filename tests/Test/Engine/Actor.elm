@@ -907,9 +907,10 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            -- define_actor above also queues its own create_actor effect --
+                            -- define_actor above also queues its own create_actor effect, and
+                            -- define_scene a set_interactive for each object it adds --
                             -- filtered out here, this test is only about place_at's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible" && e.name /= "set_interactive") state.pendingEffects
                                 |> Expect.equal [ { name = "place_at", args = [ VNumber 1000, VNumber 3, VNumber 10, VNumber 20 ] } ]
 
                         Err err ->

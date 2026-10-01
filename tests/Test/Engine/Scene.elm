@@ -614,7 +614,15 @@ suite =
                         ( changes, _ ) =
                             Scene.runEnter room 1000 state
                     in
-                    changes |> Expect.equal [ ActorSay 3 "Something smells delicious." ]
+                    -- The first three are define_scene's own, for the seeded Diner
+                    -- objects the script left out.
+                    changes
+                        |> Expect.equal
+                            [ ActorSetInteractive 3002 False
+                            , ActorSetInteractive 3000 False
+                            , ActorSetInteractive 3001 False
+                            , ActorSay 3 "Something smells delicious."
+                            ]
             , test "a zakBehavior that doesn't define exit falls back to the Elm closure too, not an error" <|
                 \_ ->
                     let

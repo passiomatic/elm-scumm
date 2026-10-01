@@ -157,7 +157,7 @@ suite =
                     in
                     Load.fields state value
                         |> Dict.keys
-                        |> Expect.equal [ "_id", "bank_teller", "music_pool", "wall_clock" ]
+                        |> Expect.equal [ "_id", "bank_teller", "music_pool", "radio", "wall_clock" ]
             , test "a nested object-shaped field reads back as its own VTable, ready for Dict.get by name" <|
                 \_ ->
                     let
@@ -466,6 +466,11 @@ suite =
                             I.drainEffects state
                     in
                     List.filterMap Load.toWorldChange effects
-                        |> Expect.equal (defineActorDefaults taylor ++ [ ActorPlaceAt 1000 3 (Vector2.vec2 10 20) ])
+                        |> Expect.equal
+                            (defineActorDefaults taylor
+                                -- define_scene adds the seeded Diner objects the script left out
+                                ++ [ ActorSetInteractive 3002 False, ActorSetInteractive 3000 False, ActorSetInteractive 3001 False ]
+                                ++ [ ActorPlaceAt 1000 3 (Vector2.vec2 10 20) ]
+                            )
             ]
         ]

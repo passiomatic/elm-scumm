@@ -50,7 +50,7 @@ seedRooms =
     Boot.seedRoomData
         [ { name = "AStreet", id = 1, objects = [] }
         , { name = "Bank", id = 2, objects = [ ( "radio", 3100 ) ] }
-        , { name = "Diner", id = 3, objects = [ ( "hotDog1", 3000 ), ( "radio", 3001 ) ] }
+        , { name = "Diner", id = 3, objects = [ ( "hotDog1", 3000 ), ( "radio", 3001 ), ( "daveSpot1", 3002 ) ] }
         , { name = "MainStreet", id = 4, objects = [] }
         , { name = "TestRoom", id = 5, objects = [] }
         ]
@@ -183,9 +183,23 @@ systemHelpersSource =
                 end
                 return nil
             end)
+            Table.each(scene.objects, function(key, id):
+                if key in table:
+                    return nil
+                end
+                _add_undefined_object(table, key, id, scene.id)
+                return nil
+            end)
         end
         _register_global(name, table)
         return table
+    end
+
+    let _add_undefined_object = function(scene_table, key, id, scene_id):
+        let object = { _key = key, _id = id, _scene_id = scene_id }
+        Table.set(scene_table, key, object)
+        Actor.set_interactive(object, false)
+        return nil
     end
 
     let define_object = function(name, table):

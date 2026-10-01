@@ -71,6 +71,9 @@ applyTestChange change actors =
         ActorSetIgnoresWalkboxes actorId ignoresWalkboxes ->
             Dict.update actorId (Maybe.map (Actor.setIgnoresWalkboxes ignoresWalkboxes)) actors
 
+        ActorSetInteractive actorId interactive ->
+            Dict.update actorId (Maybe.map (Actor.setInteractive interactive)) actors
+
         _ ->
             actors
 
@@ -393,6 +396,40 @@ suite =
 
                             Nothing ->
                                 Expect.fail "expected hotDog1 to survive attachBehaviors"
+
+                    Err err ->
+                        Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+        , test "an object in the scene data that the script didn't define still gets a table in its scene, with its name and ids, and can't be clicked" <|
+            \_ ->
+                let
+                    actors =
+                        Dict.fromList
+                            [ ( 1000, Actor.make 1000 "The hero" )
+                            , ( 1001, Actor.make 1001 "Sheriff" )
+                            , ( 3000, Actor.make 3000 "hotDog1" )
+                            , ( 3002, Actor.make 3002 "daveSpot1" )
+                            ]
+                in
+                case freshWorld actors of
+                    Ok result ->
+                        let
+                            newActors =
+                                applyTestChanges result.changes result.actors
+
+                            field name value =
+                                Load.readField result.state value name
+
+                            spotTable =
+                                Dict.get 3002 newActors |> Maybe.andThen .zakBehavior
+                        in
+                        Expect.all
+                            [ \_ -> spotTable |> Maybe.andThen (Load.actorId result.state) |> Expect.equal (Just 3002)
+                            , \_ -> spotTable |> Maybe.andThen (field "_key") |> Expect.equal (Just (VString "daveSpot1"))
+                            , \_ -> spotTable |> Maybe.andThen (field "_scene_id") |> Expect.equal (Just (VNumber 3))
+                            , \_ -> Dict.get 3002 newActors |> Maybe.map .interactive |> Expect.equal (Just False)
+                            , \_ -> Dict.get 3000 newActors |> Maybe.map .interactive |> Expect.equal (Just True)
+                            ]
+                            ()
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)

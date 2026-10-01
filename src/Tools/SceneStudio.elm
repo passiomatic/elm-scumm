@@ -228,6 +228,7 @@ type alias Model =
     , selectedObjectName : Maybe String
     , hiddenLayerZOrders : Set Int
     , ambientLightEnabled : Bool
+    , lightsVisible : Bool
     , objectFilter : String
     , isDraggingOver : Bool
     , selectedSceneFile : Maybe File
@@ -247,6 +248,7 @@ type Msg
     | ChangedZOrder String
     | ChangedAmbientLight String
     | ToggledAmbientLight Bool
+    | ToggledLights Bool
     | ChangedUseDirection String
     | ChangedUsePositionX String
     | ChangedUsePositionY String
@@ -294,6 +296,7 @@ init lastSceneFileName =
             , selectedObjectName = Nothing
             , hiddenLayerZOrders = Set.empty
             , ambientLightEnabled = False
+            , lightsVisible = False
             , objectFilter = ""
             , isDraggingOver = False
             , selectedSceneFile = Nothing
@@ -363,6 +366,7 @@ update msg model =
                         , selectedObjectName = Nothing
                         , hiddenLayerZOrders = Set.empty
                         , ambientLightEnabled = False
+                        , lightsVisible = False
                         , objectFilter = ""
                       }
                     , Cmd.batch [ fetchSpriteSheetCmd scene, saveLastSceneFileName fileName ]
@@ -475,6 +479,9 @@ update msg model =
 
         ToggledAmbientLight isEnabled ->
             ( { model | ambientLightEnabled = isEnabled }, Cmd.none )
+
+        ToggledLights isVisible ->
+            ( { model | lightsVisible = isVisible }, Cmd.none )
 
         ChangedObjectFilter filter ->
             ( { model | objectFilter = filter }, Cmd.none )
@@ -753,7 +760,7 @@ viewLoadedLayout model scene sheet =
                 , style "overflow" "auto"
                 , style "background" "#1e1e1e"
                 ]
-                [ viewScene model.zoom model.selectedObjectName model.hiddenLayerZOrders model.ambientLightEnabled scene sheet ]
+                [ viewScene model.zoom model.selectedObjectName model.hiddenLayerZOrders model.ambientLightEnabled model.lightsVisible scene sheet ]
             ]
         , viewInspector model
         ]
@@ -968,7 +975,7 @@ viewInspector model =
                     [ text "No object selected — pick one above, or click one in the scene." ]
         , case model.scene of
             Loaded scene ->
-                viewSceneSection model.ambientLightEnabled scene
+                viewSceneSection model.ambientLightEnabled model.lightsVisible scene
 
             _ ->
                 text ""
@@ -1123,15 +1130,15 @@ viewKindBadge label backgroundColor textColor =
 
 
 {-| Scene-level properties, alongside the per-object "Properties" table --
-today just `ambientLight`, structured like `viewLayersSection`'s own list
+`ambientLight` and the room's lights (`viewLightsRows`), structured like `viewLayersSection`'s own list
 of rows (a checkbox row per item, `viewLayerRow`) rather than the
 "Properties" table, since that's the layout the ambient light row itself
 now follows (see `viewAmbientLightRow`). Carries the `margin-top: auto`
 that pushes this and `viewLayersSection` (which follows it directly, no
 `auto` of its own) to the bottom of the inspector's flex column together.
 -}
-viewSceneSection : Bool -> Scene -> Html Msg
-viewSceneSection ambientLightEnabled scene =
+viewSceneSection : Bool -> Bool -> Scene -> Html Msg
+viewSceneSection ambientLightEnabled lightsVisible scene =
     div [ style "padding" "0.75rem", style "margin-top" "auto" ]
         [ Html.h2
             [ style "font-size" "var(--text-sm)"
@@ -1141,7 +1148,87 @@ viewSceneSection ambientLightEnabled scene =
             ]
             [ text "Scene" ]
         , viewAmbientLightRow ambientLightEnabled scene.ambientLight
+        , viewLightsRows lightsVisible scene.lights
         ]
+
+
+{-| A "Lights" checkbox, laid out like `viewAmbientLightRow`'s, toggling
+`viewLightsOverlay` on the stage -- then one read-only row per light: its
+`id` (what DeloresDev's `roomLightEnable(id, ...)` takes), a colour
+swatch, the inner/outer radii, and whether it's clipped or flickers.
+Disabled, with no rows, for a room with no lights.
+-}
+viewLightsRows : Bool -> List Scene.Light -> Html Msg
+viewLightsRows lightsVisible lights =
+    let
+        lightRow light =
+            div
+                [ style "display" "flex"
+                , style "align-items" "center"
+                , style "gap" "0.5rem"
+                , style "padding" "0.25rem 0.5rem 0.25rem 2rem"
+                , style "font-size" "var(--text-sm)"
+                ]
+                [ text ("#" ++ String.fromInt light.id)
+                , div
+                    [ style "width" "1rem"
+                    , style "height" "1rem"
+                    , style "flex-shrink" "0"
+                    , style "border" "1px solid #ccc"
+                    , style "border-radius" "0.25rem"
+                    , style "background-color" (lightColor light.color)
+                    ]
+                    []
+                , text
+                    (String.join " · "
+                        (("r " ++ String.fromFloat light.innerRadius ++ "–" ++ String.fromFloat light.outerRadius)
+                            :: List.filterMap identity
+                                [ Maybe.map (\_ -> "clipped") light.clipping
+                                , Maybe.map (\_ -> "flickers") light.flicker
+                                ]
+                        )
+                    )
+                ]
+    in
+    div []
+        (div
+            [ style "display" "flex"
+            , style "align-items" "center"
+            , style "gap" "0.5rem"
+            , style "padding" "0.5rem"
+            ]
+            [ Html.label
+                [ style "display" "flex"
+                , style "align-items" "center"
+                , style "gap" "0.5rem"
+                , style "cursor" "pointer"
+                , style "flex" "1"
+                ]
+                [ Html.input
+                    [ type_ "checkbox"
+                    , checked (lightsVisible && not (List.isEmpty lights))
+                    , Html.Attributes.disabled (List.isEmpty lights)
+                    , onCheck ToggledLights
+                    ]
+                    []
+                , text ("Lights (" ++ String.fromInt (List.length lights) ++ ")")
+                ]
+            ]
+            :: (if lightsVisible then
+                    List.map lightRow lights
+
+                else
+                    []
+               )
+        )
+
+
+{-| A light's colour as a CSS hex, without the alpha pair: lights have
+no transparency (DeloresDev's alpha is 0 on every one).
+-}
+lightColor : Color -> String
+lightColor color =
+    String.left 7 (Engine.Helpers.colorToString color)
 
 
 {-| Laid out like `viewLayerRow`: a checkbox immediately left of its own
@@ -1578,8 +1665,8 @@ technique `AnimationStudio`'s `viewCharacter` already uses, for the
 same reason: `transform` doesn't affect layout/box size, so the
 scrollable parent needs the true on-screen footprint given explicitly.
 -}
-viewScene : Float -> Maybe String -> Set Int -> Bool -> Scene -> SpriteSheet -> Html Msg
-viewScene zoom selectedObjectName hiddenLayerZOrders ambientLightEnabled scene sheet =
+viewScene : Float -> Maybe String -> Set Int -> Bool -> Bool -> Scene -> SpriteSheet -> Html Msg
+viewScene zoom selectedObjectName hiddenLayerZOrders ambientLightEnabled lightsVisible scene sheet =
     let
         imageUrl : String
         imageUrl =
@@ -1596,6 +1683,14 @@ viewScene zoom selectedObjectName hiddenLayerZOrders ambientLightEnabled scene s
         ambientLightOverlay =
             if ambientLightEnabled then
                 [ viewAmbientLightOverlay scene ]
+
+            else
+                []
+
+        lightsOverlay : List (Html msg)
+        lightsOverlay =
+            if lightsVisible then
+                [ viewLightsOverlay scene ]
 
             else
                 []
@@ -1631,6 +1726,7 @@ viewScene zoom selectedObjectName hiddenLayerZOrders ambientLightEnabled scene s
             (List.map (viewParallaxLayer imageUrl sheet) visibleLayers
                 ++ List.map (viewObject selectedObjectName imageUrl sheet) scene.objects
                 ++ ambientLightOverlay
+                ++ lightsOverlay
                 ++ selectedMarkers
             )
         ]
@@ -1665,6 +1761,113 @@ viewAmbientLightOverlay scene =
         , style "pointer-events" "none"
         ]
         []
+
+
+{-| Every room light as outlines, to check the data against the art before
+the game renders any light: the outer radius solid and the inner one
+dashed, in the light's own colour; a cross and its `id` at its
+position; its clipping rect, when it has one, dashed. Outlines only, no
+glow -- the falloff between the two radii isn't known yet (see
+`design/Lighting.md`), so a filled gradient would present a guess as
+data. Each shape is drawn twice, a dark wider stroke under the coloured
+one, so dark-coloured lights stay visible on dark art.
+
+Positions are the converted, top-down ones (`Engine.Scene.Light`), in
+room pixels like every other marker here; the clipping rect is relative
+to the light's position, like an object's hotspot to the object's. Sits
+above the ambient overlay (so it isn't tinted) and below the selected
+object's markers.
+-}
+viewLightsOverlay : Scene -> Html msg
+viewLightsOverlay scene =
+    let
+        f =
+            String.fromFloat
+
+        outlined attributes shape =
+            [ shape (SvgAttr.stroke "rgba(0, 0, 0, 0.7)" :: SvgAttr.strokeWidth "2" :: attributes) []
+            , shape (SvgAttr.strokeWidth "1" :: attributes) []
+            ]
+
+        viewLight light =
+            let
+                color =
+                    lightColor light.color
+
+                common =
+                    [ SvgAttr.fill "none", SvgAttr.stroke color ]
+
+                circle radius dashed =
+                    if radius > 0 then
+                        outlined
+                            (SvgAttr.cx (f light.position.x)
+                                :: SvgAttr.cy (f light.position.y)
+                                :: SvgAttr.r (f radius)
+                                :: (if dashed then
+                                        [ SvgAttr.strokeDasharray "3 2" ]
+
+                                    else
+                                        []
+                                   )
+                                ++ common
+                            )
+                            Svg.circle
+
+                    else
+                        []
+
+                clipping =
+                    case light.clipping of
+                        Just rect ->
+                            outlined
+                                ([ SvgAttr.x (f (light.position.x + rect.x))
+                                 , SvgAttr.y (f (light.position.y + rect.y))
+                                 , SvgAttr.width (f rect.width)
+                                 , SvgAttr.height (f rect.height)
+                                 , SvgAttr.strokeDasharray "1 2"
+                                 ]
+                                    ++ common
+                                )
+                                Svg.rect
+
+                        Nothing ->
+                            []
+
+                cross =
+                    outlined
+                        (SvgAttr.d
+                            ("M" ++ f (light.position.x - 3) ++ " " ++ f light.position.y ++ "h6M" ++ f light.position.x ++ " " ++ f (light.position.y - 3) ++ "v6")
+                            :: common
+                        )
+                        Svg.path
+
+                label =
+                    Svg.text_
+                        [ SvgAttr.x (f (light.position.x + 4))
+                        , SvgAttr.y (f (light.position.y - 4))
+                        , SvgAttr.fill color
+                        , SvgAttr.stroke "rgba(0, 0, 0, 0.7)"
+                        , SvgAttr.strokeWidth "2"
+                        , style "paint-order" "stroke"
+                        , SvgAttr.fontSize "8"
+                        , SvgAttr.fontFamily "sans-serif"
+                        ]
+                        [ Svg.text (String.fromInt light.id) ]
+            in
+            circle light.outerRadius False ++ circle light.innerRadius True ++ clipping ++ cross ++ [ label ]
+    in
+    Svg.svg
+        [ SvgAttr.width (f scene.size.x)
+        , SvgAttr.height (f scene.size.y)
+        , SvgAttr.viewBox ("0 0 " ++ f scene.size.x ++ " " ++ f scene.size.y)
+        , style "position" "absolute"
+        , style "left" "0"
+        , style "top" "0"
+        , style "z-index" "999998"
+        , style "pointer-events" "none"
+        , style "overflow" "visible"
+        ]
+        (List.concatMap viewLight scene.lights)
 
 
 {-| Every layer a scene renders, background included, in back-to-front

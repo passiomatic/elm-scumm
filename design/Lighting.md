@@ -7,7 +7,7 @@ What we know about room lighting in DeloresDev (and, for comparison, ScummVM's `
 | Piece | Status |
 |---|---|
 | Room `ambientLight` | **Decoded** (`Scene.ambientLight : Color`) but **not applied**: `Main.ambientLight` passes pure white to the shader for sprites and background tiles alike, with the room's value commented out. Ambient never tints the background (see "Decided" below), and nothing is lit yet. The shader still multiplies every pixel by `min(ambient, 1)`, so white leaves it unchanged. |
-| Room lights | **Decoded only** (`Scene.lights : List Light`, `Engine.Scene`). Nothing renders them yet. |
+| Room lights | **Decoded** (`Scene.lights : List Light`, `Engine.Scene`). The game doesn't render them yet. **SceneStudio shows them** as outlines (the "Lights" toggle in the Scene section): outer radius solid, inner dashed, a cross and the `id` at the position, the clipping rect dotted, plus a read-only list (id, colour, radii, clipped/flickers). No glow on purpose: the falloff curve is still unknown. |
 | Converter | `scripts/convert_wimpy.py` (`convert_light`) normalises lights into the engine's shape once, at conversion time. The 4 rooms in `Game/Scenes/` have been regenerated. |
 | On/off state | Not modelled. It will be runtime scene state, not data, since lights start on (see below). |
 | Script API | None yet: no `roomLightEnable`, `ambientLight`, `objectUseLighting` or `actorUseLighting`. |
@@ -47,6 +47,7 @@ The survey covered **61 lights in 13 of 22 rooms**. Rooms with none are Bathroom
 |---|---|---|
 | `roomLightEnable(id, YES/NO)` | AStreet 0/1, Alleyway 1, Bank 4, CoronersOffice 0, QuickiePalOutside 3 | Toggles a `.wimpy` light by `id` in the current room |
 | `ambientLight(room, 0xAARRGGBB)` / `ambientLight(0xAARRGGBB)` | Bathroom `adjustLights`, QuickiePal `exit` | Ambient is runtime state that scripts change, not a constant |
+| `roomLightPosition(id, pos\|object)` | documented ("Set the position of a light for a room"), never called | Not needed for the ported content |
 | `objectUseLighting(obj, YES)` | AStreet and Bank (`leatherChair`) | Room objects **opt in** to lighting |
 | `actorUseLighting(actor\|object, state)` | documented ("Sets an actor to be lit by room lighting"), never called | Suggests actors are **lit by default** (inferred) |
 
@@ -100,7 +101,7 @@ type alias Flicker = { color : Color, rate : Float }
 
 ## Open questions
 
-1. **Is `pos` floor-up?** This is inferred. Confirm visually against MainStreet's street lamps once lights render.
+1. **Is `pos` floor-up?** **Very likely**, from SceneStudio's overlay: MainStreet's five lamp lights (#0–#4) sit on the sidewalk at the foot of each lamp post, and the Diner's #3–#5 under the three counter lamps, their clipping rects reaching down to the floor. Read without the flip, MainStreet's would float halfway up the poles. Some rooms (the Diner's teal kitchen-window light, #2) can't tell the two readings apart, being near the room's vertical middle. Final confirmation is lights rendering in the game.
 2. **The falloff curve** between `innerRadius` and `outerRadius`: TWP's piecewise-linear curve, or something else?
 3. **The unit of `rate`**, and the exact fire-shimmer behaviour.
 4. **How `clipping` applies**: a hard cut at the rect's edge, or something softer?
@@ -108,6 +109,6 @@ type alias Flicker = { color : Color, rate : Float }
 
 ## Next steps (proposed, in order)
 
-1. Render lights for lit things only: actors by default, plus objects that opt in. Start from TWP's shader formula, with DeloresDev's omnidirectional lights and `clipping`. This is also where open question 1 gets confirmed visually.
+1. Render lights for lit things only: actors by default, plus objects that opt in. Start from TWP's shader formula, with DeloresDev's omnidirectional lights and `clipping`. This is also where open question 1 gets its final confirmation. (The SceneStudio overlay, done, was the check before it.)
 2. Runtime on/off state plus `Scene.light_enable(id, on)`-style natives (DeloresDev's `roomLightEnable`), then script-settable ambient.
 3. Fire flicker (`Flicker`), once `rate`'s behaviour is understood well enough.

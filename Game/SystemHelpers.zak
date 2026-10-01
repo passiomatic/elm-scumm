@@ -4,7 +4,7 @@
 #  mirror `Scripts/Helpers/SystemHelpers.dinky`'s own `_defineRoom`/
 #  `_defineObject` -- that file is a large, general "system" grab-bag in the
 #  real game (game-system commands/callbacks, `_main()`, `getValue`, and
-#  more), of which only the room/object-definition pair is ported here so
+#  more), of which only the scene/object-definition pair is ported here so
 #  far. More system-level helpers may land in this file later, matching the
 #  real file's own broader role -- not a promise to build more now.
 #
@@ -23,7 +23,7 @@
 #      see `design/Engine Implementation.md`'s own cross-check section).
 #    - Real `DEFINE_OBJECT({...})` (`_defineObject`, `SystemHelpers.dinky:78`)
 #      takes only ONE argument, no name at all -- object identity comes from
-#      being a keyed field in the room's own table, not a stamped `_id`.
+#      being a keyed field in the scene's own table, not a stamped `_id`.
 #      This project's `define_object(name, table)` takes two, stamping
 #      `_id = name` explicitly -- a deliberate, pre-existing divergence
 #      (matching the `Bank.zak` verb-underscore-naming divergence already
@@ -63,25 +63,25 @@
 #
 # ----------------------------------------------------------------------------
 
-# Ids are the engine's, numbers, as in TWP: a room's and each of its
-# objects' `_id` come from the room data the engine loaded (`_rooms`,
-# seeded by `Engine.Boot.seedRooms`), stamped here when the room is
+# Ids are the engine's, numbers, as in TWP: a scene's and each of its
+# objects' `_id` come from the scene data the engine loaded (`_scenes`,
+# seeded by `Engine.Boot.seedRooms`), stamped here when the scene is
 # defined -- TWP's `defineRoom`. A name is `_key`, and an object also gets
-# its room's id as `_room_id` (DeloresDev's `roomForID(_room_id)`).
-# Object names repeat across rooms (`star1`); their ids never do.
+# its scene's id as `_scene_id` (DeloresDev's `roomForID` looks it up).
+# Object names repeat across scenes (`star1`); their ids never do.
 let define_scene = function(name, table):
-    let room = Table.get_default(_rooms, name, nil)
-    if room == nil:
-        Debug.log_warning(String.format("%s has no room data", [name]))
+    let scene = Table.get_default(_scenes, name, nil)
+    if scene == nil:
+        Debug.log_warning(String.format("%s has no scene data", [name]))
     else:
-        table._id = room.id
+        table._id = scene.id
         Table.each(table, function(key, value):
             if type(value) == "table" and "_key" in value:
-                if value._key in room.objects:
-                    value._id = Table.get(room.objects, value._key)
-                    value._room_id = room.id
+                if value._key in scene.objects:
+                    value._id = Table.get(scene.objects, value._key)
+                    value._scene_id = scene.id
                 else:
-                    Debug.log_warning(String.format("%s.%s has no object in the room data", [name, value._key]))
+                    Debug.log_warning(String.format("%s.%s has no object in the scene data", [name, value._key]))
                 end
             end
             return nil
@@ -91,7 +91,7 @@ let define_scene = function(name, table):
     return table
 end
 
-# The object's `_id` is stamped by the room it's defined in
+# The object's `_id` is stamped by the scene it's defined in
 # (`define_scene`); here it only gets its name.
 let define_object = function(name, table):
     if Table.get_default(table, "is_door", false):
@@ -117,7 +117,7 @@ end
 #  checks.
 #
 #  `to_door` is the door on the other side, as a zero-argument function
-#  (`function(): return MainStreet.dinerDoor end`): the other room isn't
+#  (`function(): return MainStreet.dinerDoor end`): the other scene isn't
 #  defined yet when this one is, the reason the real one is a lazy `@`.
 #
 #  Opening or closing a door does the same to its `to_door`, and each one
@@ -161,7 +161,7 @@ let _base_door = {
     verb_use = function(self, noun2 = nil):
         let to = _to_door(self)
         if Actor.state(self) == OPEN and to != nil:
-            exit_room_from_door(self, to)
+            exit_scene_from_door(self, to)
         end
         return nil
     end,
@@ -181,14 +181,14 @@ let _to_door = function(door):
 end
 
 # Real `exitRoomFromDoor` (`SystemHelpers.dinky:1143-1171`): arrive through
-# `to` already open, stepping into the room, and let it close behind. An
+# `to` already open, stepping into the scene, and let it close behind. An
 # instant cut, no transition, as in the real game. `Scene.enter_from` is
 # the real `enterRoom` + `actorAt(to)` + `DIR_FLIP` + `cameraFollow`.
 #
 # Also the way through a street exit (MainStreet's `AStreetDoor`): `to` is
 # then a plain object with no door verbs, so there's nothing to open and
 # nothing to close behind.
-let exit_room_from_door = function(from, to):
+let exit_scene_from_door = function(from, to):
     if "verb_open" in to:
         Actor.set_state(to, OPEN, true)
     end
@@ -295,8 +295,8 @@ end
 
 # Real `Defines.dinky`'s own `MIN_USE_DIST` is 5 -- an earlier pass here
 # bumped it to 60 after a live build (Diner, clicking `menu`/`hotDog1` from
-# across the room) found Delores's walkbox-clipped resting spot landing
-# ~50 room-space pixels short of both objects' own `use_position` (the
+# across the scene) found Delores's walkbox-clipped resting spot landing
+# ~50 scene-space pixels short of both objects' own `use_position` (the
 # counter blocks direct floor access to the authored point). That
 # measurement was real, but the diagnosis was incomplete: **both objects
 # only have a `verb_look_at`, no `verb_use`** (`Diner.zak`) -- and real
@@ -314,7 +314,7 @@ end
 # for the missing exemption. Restored to the real 5 -- a verb that
 # genuinely needs `verb_not_close`'s exemption (e.g. a future `use`-able
 # object authored with a walkbox-unreachable `usePosition`) is a content
-# bug to fix in that room's own data, not a reason to loosen this global
+# bug to fix in that scene's own data, not a reason to loosen this global
 # gate again. Real `MIN_TALK_DIST = 60` (a separate, larger threshold
 # specifically for `verb_talk_to`) is still not ported -- one flat
 # constant for every other verb, per this file's own header.
@@ -626,7 +626,7 @@ let _default_verb = function(object):
 end
 
 # ENGINE-CALLED -- Main.elm's `createHoverText` calls this on every mouse
-# move (`Actor.queryGlobal`), for a room object or an inventory item alike,
+# move (`Actor.queryGlobal`), for a scene object or an inventory item alike,
 # and shows whatever string it returns; `nil`
 # means "show nothing". Keeps the real function's own name
 # (`_create_hover_name`, `SystemHelpers.dinky:831-858`) rather than this
@@ -664,7 +664,7 @@ end
 
 
 # ENGINE-CALLED -- Main.elm invokes this directly (`Actor.callGlobal
-# "_on_object_clicked" [...]`, from `MouseClicked`), for a room object or
+# "_on_object_clicked" [...]`, from `MouseClicked`), for a scene object or
 # an inventory item alike; nothing in Game/*.zak should call it. See this
 # file's own header for the `_on_` naming convention every such entry
 # point follows.
@@ -683,7 +683,7 @@ let _on_object_clicked = function(target):
     return nil
 end
 
-# ENGINE-CALLED -- Main.elm asks for this on a right click on a room object
+# ENGINE-CALLED -- Main.elm asks for this on a right click on a scene object
 # or an inventory item (`Actor.queryGlobal "_verbs_for"`), and opens the
 # verb pop-up with the rows it returns; an empty array opens nothing.
 # Read-only, like `_create_hover_name`.
@@ -755,7 +755,7 @@ end
 # (`self._exec`), not the caller's.
 let _on_actor_arrived = function(actor):
     # `Table.get_default`, not bare `actor._exec` -- an actor that has
-    # never had a verb queued (an ordinary bare-room walk, no click on
+    # never had a verb queued (an ordinary walk, no click on
     # anything) has no `_exec` field at all yet, and a plain field access
     # on a missing field is a real `UndefinedField` error here, unlike
     # real Squirrel's own null-safe `actor?._exec`.

@@ -9,7 +9,7 @@
 #      `photo_reach`, `no_photo`) and `article`: no camera/story system.
 #    - second lines of look-ats and `ONCE(...)` lines: only the first line
 #      is said, as elsewhere in the port.
-#    - sounds (`playSoundAt`, `breakwhilesound`), room lights
+#    - sounds (`playSoundAt`, `breakwhilesound`), scene lights
 #      (`roomLightEnable`) and `inputOff`: kept as commented lines where
 #      they belong.
 #    - verbs that need inventory items and two-object verbs (Inventory
@@ -26,7 +26,7 @@
 # ----------------------------------------------------------------------------
 
 # Deferred into a function, called from `Boot.zak`'s own `main()` -- same
-# reasoning as the other rooms: `define_scene` registers `Alleyway` as a
+# reasoning as the other scenes: `define_scene` registers `Alleyway` as a
 # global itself.
 let defineAlleyway = function():
     let Alleyway = define_scene("Alleyway", {
@@ -39,7 +39,7 @@ let defineAlleyway = function():
         end,
 
         # Real `flickerLight`: the blue neon sign blinks at random. Its
-        # thread is local, so it stops when Delores leaves the room.
+        # thread is local, so it stops when Delores leaves the scene.
         flicker_light = function(self):
             let neon = self.blueNeon
             Actor.set_state(neon, OFF)
@@ -47,11 +47,11 @@ let defineAlleyway = function():
                 while true:
                     Thread.wait_for(Random.number(0.01, 0.2))
                     Actor.set_state(neon, ON)
-                    # roomLightEnable(1, YES) -- not ported: room lights aren't rendered yet (design/Lighting.md)
+                    # roomLightEnable(1, YES) -- not ported: lights can't be switched on and off yet (design/Lighting.md)
                     # playSoundAt(SOUNDID(flicker_fluorescent), blueNeon) -- not ported: no audio yet
                     Thread.wait_for(Random.number(1.0, 4.0))
                     Actor.set_state(neon, OFF)
-                    # roomLightEnable(1, NO) -- not ported: room lights aren't rendered yet
+                    # roomLightEnable(1, NO) -- not ported: lights can't be switched on and off yet
                 end
                 return nil
             end)
@@ -112,7 +112,7 @@ let defineAlleyway = function():
             name = "Main Street",
             default_verb = "verb_walk_to",
             verb_walk_to = function(self):
-                exit_room_from_door(self, MainStreet.alleywayDoor)
+                exit_scene_from_door(self, MainStreet.alleywayDoor)
                 return nil
             end
         }),
@@ -131,7 +131,7 @@ let defineAlleyway = function():
         }),
 
         # A bare `{}` in the real game; here it needs `define_object` so the
-        # room stamps its id (`Actor.set_state` in `flicker_light`).
+        # scene stamps its id (`Actor.set_state` in `flicker_light`).
         blueNeon = define_object("blueNeon", {}),
 
         thimbleconPoster = define_object("thimbleconPoster", {

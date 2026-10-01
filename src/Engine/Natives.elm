@@ -68,7 +68,7 @@ natives =
         -- The room data `define_scene` reads its ids from. Empty by
         -- default (a world with no rooms loaded, as in the tests); the
         -- game seeds the real one over it (`Engine.Boot.seedRooms`).
-        , ( "_rooms", NativeZakExpr "{}" )
+        , ( "_scenes", NativeZakExpr "{}" )
         ]
 
 

@@ -3,11 +3,11 @@
 #  Tentative: same treatment `src/Game/Diner.zak`/`src/Game/AStreet.zak`
 #  already got -- a real scene's geometry (src/Game/MainStreet.json,
 #  converted from src/Game/MainStreet.wimpy via scripts/convert_wimpy.py,
-#  decoded by Engine.Scene) paired with Zak-defined room behavior (this
+#  decoded by Engine.Scene) paired with Zak-defined scene behavior (this
 #  file), attached the same way via Engine.Boot.attachBehaviors and
-#  Room.runEnter/runExit.
+#  Scene.runEnter/runExit.
 #
-#  MainStreet is the real connecting room between Diner and AStreet --
+#  MainStreet is the real connecting scene between Diner and AStreet --
 #  checked src/Game/Diner.dinky (its MainStreetDoor goes to
 #  `@MainStreet.dinerDoor`) and src/Game/MainStreet.dinky itself (its own
 #  `dinerDoor` goes to `@Diner.MainStreetDoor`, and its `AStreetDoor` goes
@@ -22,13 +22,13 @@
 #      objectState/playSoundAt/breaktime-in-a-loop -- none of which exist
 #      yet (Engine.Actor's natives are only say_line/shut_up/walk_to so
 #      far).
-#    - a cross-room read/call, `SheriffsOffice.resetSheriffCoronerPuzzle()`
-#      -- no cross-room Zak table access exists yet (every scene/actor
+#    - a cross-scene read/call, `SheriffsOffice.resetSheriffCoronerPuzzle()`
+#      -- no cross-scene Zak table access exists yet (every scene/actor
 #      table lives in the one shared boot-time frame, per Engine.Boot's
 #      own doc, but nothing here resolves `RoomName.field` lookups against
-#      another room's own zakBehavior table).
+#      another scene's own zakBehavior table).
 #    - a conditional read of `Alleyway.thimbleconPoster.state` -- same
-#      cross-room-access gap, plus Alleyway has no asset in this repo at
+#      cross-scene-access gap, plus Alleyway has no asset in this repo at
 #      all yet.
 #    - a 78-object (66 "star" + 12 "starB") objectOffset/twinkleStar
 #      lighting loop -- twinkleStar has no equivalent native here, same
@@ -101,7 +101,7 @@ let defineMainStreet = function():
                 return nil
             end,
             verb_walk_to = function(self):
-                exit_room_from_door(self, Alleyway.MainStreetDoor)
+                exit_scene_from_door(self, Alleyway.MainStreetDoor)
                 return nil
             end
         }),
@@ -110,7 +110,7 @@ let defineMainStreet = function():
             name = "A Street",
             default_verb = "verb_walk_to",
             verb_walk_to = function(self):
-                exit_room_from_door(self, AStreet.mainStreetDoor)
+                exit_scene_from_door(self, AStreet.mainStreetDoor)
                 return nil
             end
         }),

@@ -584,7 +584,7 @@ of the returned `State`; for hover, only its `pendingLogs`.
 Unlike `callGlobal`, no `refreshLiveState`/`stampCurrentScene` first:
 queries like hover run on every mouse move and only read script-owned
 fields (`name`, `verb_*`, `*_desc`), not the engine-stamped `_position`/
-`_room`/... ones, so the stamping would be pure cost.
+`_scene`/... ones, so the stamping would be pure cost.
 -}
 queryGlobal : String -> List Value -> State -> Result String ( Value, State )
 queryGlobal name args state =
@@ -611,11 +611,11 @@ gap" fix: a `NativeFunction` only ever receives `Zak.Runtime.State`
 (deliberately game-agnostic) and `args`, never this live `Dict ActorId
 Actor`, so this is the one moment that live data can reach a table a
 script can later just read with plain dot-access (`Actor.is_walking`/
-`Actor.is_talking`/`Actor.position`/`Actor.facing`/`Actor.is_in_room`,
+`Actor.is_talking`/`Actor.position`/`Actor.facing`/`Actor.is_in_scene`,
 `natives` below -- all pure Zak source once these fields exist, no new
 native code needed for them at all).
 
-Reserved, underscore-prefixed field names (`_position`/`_room`/
+Reserved, underscore-prefixed field names (`_position`/`_scene`/
 `_is_walking`/`_is_talking`/`_direction`/`_use_position`/`_use_direction`/
 `_is_interactive`), matching this module's own established "semi-private"
 convention (`_id`, `Engine.Natives`'s `_create_actor`) -- an actor with
@@ -726,7 +726,7 @@ stampActor actor state =
                 stamped =
                     fields
                         |> Dict.insert "_position" positionValue
-                        |> Dict.insert "_room" (actor.roomId |> Maybe.map Load.idValue |> Maybe.withDefault VNil)
+                        |> Dict.insert "_scene" (actor.roomId |> Maybe.map Load.idValue |> Maybe.withDefault VNil)
                         |> Dict.insert "_is_walking" (VBool (isWalking actor))
                         |> Dict.insert "_is_talking" (VBool (isTalking actor))
                         |> Dict.insert "_direction" (VString (Direction.name actor.direction))
@@ -1599,7 +1599,7 @@ natives =
                     , ( "is_talking", NativeZakExpr "function(actor): return actor._is_talking end" )
                     , ( "position", NativeZakExpr "function(actor): return actor._position end" )
                     , ( "facing", NativeZakExpr "function(actor): return actor._direction end" )
-                    , ( "is_in_room", NativeZakExpr "function(actor, room): return actor._room == room._id end" )
+                    , ( "is_in_scene", NativeZakExpr "function(actor, room): return actor._scene == room._id end" )
                     , ( "select", NativeFunction selectNative )
                     , ( "current", NativeZakExpr "function(): return _current_actor end" )
                     ]

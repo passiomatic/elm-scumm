@@ -266,13 +266,13 @@ suite =
                         |> Expect.equal (Err (RuntimeError (UndefinedName "define_actor")))
             ]
         , describe "define_scene (design/Engine Implementation.md's define_room, renamed to match Engine.Scene) -- currently a stub, exactly define_actor's shape" <|
-            [ test "stamps the room's engine id from the room data (_rooms) as _id" <|
+            [ test "stamps the room's engine id from the room data (_scenes) as _id" <|
                 \_ ->
                     run "let s = define_scene(\"Bank\", { music_pool = \"town\" })\nreturn s._id"
                         |> Expect.equal (Ok (VNumber 2))
             , test "stamps each nested object's id and its room's id from the room data, keeping its name as _key" <|
                 \_ ->
-                    run "let d = define_scene(\"Diner\", { radio = define_object(\"radio\", {}) })\nreturn String.format(\"%d %d %s\", [d.radio._id, d.radio._room_id, d.radio._key])"
+                    run "let d = define_scene(\"Diner\", { radio = define_object(\"radio\", {}) })\nreturn String.format(\"%d %d %s\", [d.radio._id, d.radio._scene_id, d.radio._key])"
                         |> Expect.equal (Ok (VString "3001 3 radio"))
             , test "the same object name in two rooms gets each room's own id" <|
                 \_ ->

@@ -1,14 +1,14 @@
 # ----------------------------------------------------------------------------
 #
-#  Tentative: Diner becomes the game's new startup room, wiring a real
+#  Tentative: Diner becomes the game's new startup scene, wiring a real
 #  scene's geometry (src/Game/Diner.json, decoded by Engine.Scene) together
-#  with Zak-defined room behavior (this file), via Engine.Boot.attachBehaviors
-#  and Room.runEnter/runExit.
+#  with Zak-defined scene behavior (this file), via Engine.Boot.attachBehaviors
+#  and Scene.runEnter/runExit.
 #
 #  This is NOT a faithful port of the real src/Game/Diner.dinky -- checked
 #  that file directly first: its real `enter` script depends entirely on
 #  subsystems this engine doesn't have yet (looping sound via playSoundAt,
-#  ambient background scripts via startthread, a cross-room global read of
+#  ambient background scripts via startthread, a cross-scene global read of
 #  Alleyway.valve.position, the same startYack dialogue-tree system found
 #  for Sheriff, and custom native helpers like twinkleStar/objectOffset).
 #  So, matching the same "tentative, prove the mechanism" precedent
@@ -65,11 +65,9 @@
 #      calls with no gap would just have the second instantly overwrite
 #      the first's balloon).
 #
-#  Only `enter`/`exit` are defined on the scene itself -- Room.runEnter/
-#  runExit try a Zak field first, falling back to the room's own Elm
-#  closure (Room.make's own no-ops, for a Scene-built Room) when it's
-#  missing, the exact same Zak-first/Elm-fallback shape Actor.runScript
-#  already uses.
+#  Only `enter`/`exit` are defined on the scene itself -- Scene.runEnter/
+#  runExit try a Zak field first, falling back to the scene's own Elm
+#  `enter`/`exit` (no-ops by default) when it's missing.
 #
 #  Wired into the live game via Engine.Boot -- this file is fetched for
 #  real (Engine.Assets.fetchText, per Engine.Boot.sourceUrls), not a
@@ -78,7 +76,7 @@
 # ----------------------------------------------------------------------------
 
 # Deferred into a function, called from `Boot.zak`'s own `main()` --
-# matching real `DefineRooms.dinky`'s general shape (a room's own
+# matching real `DefineRooms.dinky`'s general shape (a scene's own
 # definition wrapped so it can run at a deliberate point, not import
 # time) extended here to `Diner` specifically since it also needs
 # `Coroner` (defined in `Boot.zak`) to already exist as a global before
@@ -103,7 +101,7 @@ let Diner = define_scene("Diner", {
 
     # ------------------------------------------------------------------
     # Objects -- see this file's own header for exactly what's ported and
-    # why. Nested here, as direct sibling fields of the room's own table,
+    # why. Nested here, as direct sibling fields of the scene's own table,
     # matching Diner.dinky's real structure.
 
     hotDog1 = define_object("hotDog1", {
@@ -234,7 +232,7 @@ let Diner = define_scene("Diner", {
 
 # Dave's real spot, `daveSpot1` (`Wimpy/Diner.wimpy:1048-1055`,
 # `pos: (253,76)`) -- already carried over into this project's own
-# `Diner.json` (Y-flipped, room height 180: `{x: 253, y: 104}`), so no
+# `Diner.json` (Y-flipped, scene height 180: `{x: 253, y: 104}`), so no
 # re-conversion needed. See `Boot.zak`'s own comment next to
 # `let Dave = define_actor(...)` for what's ported vs. not (a static
 # placement only -- the real `daveCooking` wandering/cooking-animation
@@ -245,7 +243,7 @@ Actor.actor_at(Dave, Diner, { x = 253, y = 104 })
 
 # Coroner has no `default_costume`/door to walk through of his own -- unlike
 # Delores (placed via the boot ChangeRoom mechanism, World.elm's
-# startupScript), he just needs a fixed spot in his usual room. See
+# startupScript), he just needs a fixed spot in his usual scene. See
 # Boot.zak's own comment next to `let Coroner = define_actor(...)`.
 #
 # Commented out, matching `defineCoroner()`'s own commented-out call in

@@ -808,7 +808,7 @@ synchronous, so the old room's local threads stop before the script's
 next line; here the room change is deferred until Main applies the
 effect, so the mark tells `stopLocalThreads` which threads were started
 before the change (stopped) and which after it (kept: e.g.
-`exit_room_from_door`'s autoclose thread).
+`exit_scene_from_door`'s autoclose thread).
 -}
 enterFromNative : State -> List Value -> Result RuntimeError ( Value, State )
 enterFromNative state args =

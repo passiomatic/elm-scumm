@@ -3,7 +3,7 @@
 #  Inventory items -- ported from real DeloresDev's own
 #  `Scripts/Inventory.dinky`, which defines every item as a field of an
 #  "Inventory" pseudo-room. Here it's a plain `Inventory` table instead (no
-#  room needed: an item is never drawn in a scene), keeping the same
+#  scene needed: an item is never drawn in a scene), keeping the same
 #  `Inventory.<item>` access every real script uses. Icons are frame names
 #  in `SpriteSheets/Inventory.json` (DeloresDev's own sheet, copied as is).
 #
@@ -21,7 +21,7 @@ const Inventory = {
         # No `default_verb`, as in the real one: `_default_verb` picks
         # `verb_read`, the first of its chain this item has.
 
-        # Placeholder: the real one opens the `Note` room (the assignment
+        # Placeholder: the real one opens the `Note` scene (the assignment
         # sheet close-up), which doesn't exist here yet.
         verb_read = function(self):
             Actor.say_line(Actor.current(), "I know it by heart: find a good story, take a good photo.")

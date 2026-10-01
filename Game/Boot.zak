@@ -45,7 +45,7 @@ import("Helpers.zak")
 # entries) -- now real Zak source, loaded like everything else, matching
 # real `Boot.dinky`'s own convention of importing `ActorHelpers`/
 # `SystemHelpers` well before the generic `Helpers.dinky`. `defineHero`/
-# `defineCoroner` below call `define_actor`; every room file's own
+# `defineCoroner` below call `define_actor`; every scene file's own
 # `define_scene`/`define_object` calls need `SystemHelpers.zak` too --
 # both must be imported before `main()` runs (not necessarily before this
 # point specifically: names resolve at *call* time, not *definition*
@@ -124,8 +124,8 @@ end
 # fields already got.
 #
 # Placed in Diner via `Diner.zak`'s own `Actor.actor_at(Coroner, Diner, ...)`
-# call, once he's defined here (not the Coroner's real room --
-# `CoronersOffice` isn't a real, playable room in this engine yet) purely so
+# call, once he's defined here (not the Coroner's real scene --
+# `CoronersOffice` isn't a real, playable scene in this engine yet) purely so
 # there's a second, live, costumed actor to validate the
 # actor-costume-rendering generalization end to end -- `Boot.zak`'s own doc
 # above already calls Delores's presence here "tentative, proving the
@@ -160,8 +160,8 @@ end
 # already have -- none of it ports here either.
 #
 # Real `init()` places him at `actorAt(dave, Diner, Diner.daveSpot1)` --
-# `daveSpot1` is a real room marker, already carried over into this
-# project's own `Game/Diner.json` (Y-flipped, room height 180:
+# `daveSpot1` is a real scene marker, already carried over into this
+# project's own `Game/Diner.json` (Y-flipped, scene height 180:
 # `pos: (253,76)` -> `{x: 253, y: 104}`), so `Diner.zak`'s own
 # `Actor.actor_at(Dave, Diner, ...)` call (mirroring Coroner's own) can
 # use that real coordinate directly, no re-conversion needed. Real
@@ -197,7 +197,7 @@ end
 # unlike before, this doesn't need to come after `defineHero`/
 # `defineCoroner` above at all: nothing here actually runs until `main`,
 # below, decides the real order. Kept in this position anyway, matching
-# the file's own natural reading order (actors first, then the rooms
+# the file's own natural reading order (actors first, then the scenes
 # they show up in).
 import("Scenes/Diner.zak")
 import("Scenes/AStreet.zak")
@@ -218,7 +218,7 @@ import("Scenes/MainStreet.zak")
 # here is what matters now, not file-import order: `defineHero`/
 # `defineDave` first (so `Dave` already exists as a global by the time
 # `defineDiner`'s own `Actor.actor_at(Dave, Diner, ...)` call needs it),
-# rooms after. (`defineCoroner` stays commented out below, same as
+# scenes after. (`defineCoroner` stays commented out below, same as
 # before -- `defineDiner`'s own `Actor.actor_at(Coroner, ...)` call
 # still references it unconditionally and still errors as a result; a
 # real, pre-existing issue, flagged in `Diner.zak` itself, not fixed
@@ -232,10 +232,10 @@ import("Scenes/MainStreet.zak")
 # already proven for `Coroner`/`Diner` cross-function references above).
 # Without this call, no actor is ever selected -- `Main.elm`'s own
 # `tryStartPlaying` logs a warning and nobody gets placed in the starting
-# room, rather than crashing (see its own doc).
+# scene, rather than crashing (see its own doc).
 #
 # `Scene.enter_from(Diner.MainStreetDoor)`, last, places Delores into the
-# starting room for real -- real content, not an Elm-synthesized
+# starting scene for real -- real content, not an Elm-synthesized
 # `ChangeRoom`. Needs `defineDiner()` to have already run (so `Diner`,
 # and its own nested `MainStreetDoor` field, resolve) and `Actor.select`
 # to have already run (`Scene.enter_from` reads the live selection,
@@ -245,11 +245,11 @@ import("Scenes/MainStreet.zak")
 # constant; this is that replaced.
 #
 # Wrapped in `Scene.transition(FX_BLINDS_DOWN/FX_BLINDS_UP, ...)` +
-# `Thread.wait_for(...)`, the same idiom every other real room entry uses
+# `Thread.wait_for(...)`, the same idiom every other real scene entry uses
 # now (`Diner.zak`'s `MainStreetDoor.verb_use`, `MainStreet.zak`'s
 # `dinerDoor.verb_use`) -- real DeloresDev's own `overlayColorTo(...)`/
 # `breaktime(...)` and real `engines/twp`'s own `roomFade(...)`/
-# `breaktime(...)` both confirm a room entry is never silent, always
+# `breaktime(...)` both confirm a scene entry is never silent, always
 # script-triggered, never automatic (`Engine.SceneFx`'s own doc has the
 # fuller writeup of why this moved out of Elm entirely). Wrapped in
 # `Thread.start(...)`, not called bare -- `main()` itself runs the same

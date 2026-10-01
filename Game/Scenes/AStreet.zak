@@ -2,8 +2,8 @@
 #
 #  Tentative: same treatment `src/Game/Diner.zak` already got -- a real
 #  scene's geometry (src/Game/AStreet.json, decoded by Engine.Scene) paired
-#  with Zak-defined room behavior (this file), attached the same way via
-#  Engine.Boot.attachBehaviors and Room.runEnter/runExit.
+#  with Zak-defined scene behavior (this file), attached the same way via
+#  Engine.Boot.attachBehaviors and Scene.runEnter/runExit.
 #
 #  This is NOT a faithful port of the real src/Game/AStreet.dinky -- checked
 #  that file directly first, and its real `enter` depends entirely on
@@ -11,8 +11,8 @@
 #    - a localized "note headline" system (TEXT/SAY string-table macros,
 #      assignHeadline's random-per-playthrough text assignment to the 12
 #      nickelNoteN objects) driven from preEnter -- there's no `preEnter`
-#      hook at all here either (Room.runEnter/runExit only ever look for
-#      `enter`/`exit`, see Room.elm's own zakHook), so it's dropped, not
+#      hook at all here either (Scene.runEnter/runExit only ever look for
+#      `enter`/`exit`, see Scene.elm's own zakHook), so it's dropped, not
 #      just simplified.
 #    - two startthread'd loops (saleSign, flashPhone) built on
 #      objectState/roomLightEnable/breaktime-in-a-loop and the story-state
@@ -35,7 +35,7 @@
 #
 #  Correction: AStreet does NOT connect directly to Diner -- an earlier
 #  version of this comment claimed otherwise and was wrong. The real
-#  dinky content's own room graph is Diner <-> MainStreet <-> AStreet:
+#  dinky content's own scene graph is Diner <-> MainStreet <-> AStreet:
 #  Diner's front door (src/Game/Diner.dinky's MainStreetDoor) goes to
 #  `@MainStreet.dinerDoor`, and MainStreet's own `AStreetDoor` object is
 #  what goes to `@AStreet.mainStreetDoor` (`src/Game/MainStreet.dinky`,
@@ -73,7 +73,7 @@ let defineAStreet = function():
             name = "Main Street",
             default_verb = "verb_walk_to",
             verb_walk_to = function(self):
-                exit_room_from_door(self, MainStreet.AStreetDoor)
+                exit_scene_from_door(self, MainStreet.AStreetDoor)
                 return nil
             end
         }),

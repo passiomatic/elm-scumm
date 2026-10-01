@@ -129,7 +129,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 | **`verb_ok_*` checks** in `_call_verb` (left-click is done, through `_default_verb`); a `preverb` equivalent | SH:769-824, SH:997 | `verb_ok_<base>` is already the decided name; `preverb` still needs a name |
 | **`verb_no_walkto`** (turn toward the object and act without walking) | SH:680-712 | Turning toward an object is simple maths plus `Actor.face` |
 | **Per-actor `min_use_dist`/`min_talk_dist`** and a **`cantReach()` hook** | `ActorHelpers.dinky:57-63`, SH:648-653 | Replaces the hard-coded string |
-| ~~**`door_verbs` + `to_door` + `exit_room_from_door`**, including `autoclose`, `walk_forward` and `entered_using`~~ | SH:132-223, SH:1143-1171 | **Done** as `is_door` / `_base_door` on top of the engine's `Actor.set_state` (`design/Doors.md`). Sounds skipped |
+| ~~**`door_verbs` + `to_door` + `exit_scene_from_door`**, including `autoclose`, `walk_forward` and `entered_using`~~ | SH:132-223, SH:1143-1171 | **Done** as `is_door` / `_base_door` on top of the engine's `Actor.set_state` (`design/Doors.md`). Sounds skipped |
 | **`on_off_verbs`, `open_close_verbs`, `drawer_verbs`** | SH:225-335 | Same pattern |
 | ~~**`master_verb_names`**, `verb_X_desc`, a `get_value(name)` helper~~ | VH:73-134, SH:43-49 | **Done in phase 1**, and `verb_X_text` with the pop-up |
 
@@ -166,7 +166,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 
 1. ~~**Hover text from Zak**~~ **Done:** `Actor.queryGlobal` + `_create_hover_name`, `master_verb_names`, `get_value`, `verb_X_desc`. "Look at MainStreetDoor" became "Leave the Diner".
 2. ~~**`registerVerbs` + `verb_ok_*`**~~ **Done** for the default verb: `_default_verb` drives hover and left-click, and Elm's `Actor.defaultVerb` is gone. The pop-up is done too. Still open: `verb_ok_*` in `_call_verb`.
-3. ~~**`door_verbs`/`to_door`/`exit_room_from_door`**~~ **Done** (`is_door`, `design/Doors.md`). Still open from this step: "every verb runs in its own thread" (`Thread.stop` is done).
+3. ~~**`door_verbs`/`to_door`/`exit_scene_from_door`**~~ **Done** (`is_door`, `design/Doors.md`). Still open from this step: "every verb runs in its own thread" (`Thread.stop` is done).
 4. The rest of §1 (`verb_no_walkto`, per-actor distances, `cantReach`). The `findAt` fix and the reach animation are done.
 
 ## Stale notes elsewhere

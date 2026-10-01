@@ -834,7 +834,7 @@ anchorSuite =
 {-| The query-state gap fix: `Actor.refreshLiveState` stamps a live
 snapshot onto every actor's own `zakBehavior` table right before verb
 dispatch (`Engine.Actor.callGlobal`), and `Actor.is_walking`/`is_talking`/
-`position`/`facing`/`is_in_room` (`Engine.Actor.natives`) are pure Zak
+`position`/`facing`/`is_in_scene` (`Engine.Actor.natives`) are pure Zak
 source reading those reserved fields back -- no new `NativeFunction` at
 all for the queries themselves. See `design/Engine Implementation.md`'s
 own write-up of the mechanism.
@@ -842,7 +842,7 @@ own write-up of the mechanism.
 queryStateSuite : Test
 queryStateSuite =
     describe "Actor.refreshLiveState / the live-state query natives"
-        [ test "stamps _position/_room/_is_walking/_is_talking/_direction correctly for a walking, talking, room-placed actor" <|
+        [ test "stamps _position/_scene/_is_walking/_is_talking/_direction correctly for a walking, talking, room-placed actor" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -869,7 +869,7 @@ queryStateSuite =
                         Load.readField newState value "_position"
                             |> Maybe.andThen (\posValue -> Load.readField newState posValue "y")
                             |> Expect.equal (Just (VNumber 20))
-                    , \_ -> Load.readField newState value "_room" |> Expect.equal (Just (VNumber 3))
+                    , \_ -> Load.readField newState value "_scene" |> Expect.equal (Just (VNumber 3))
                     , \_ -> Load.readField newState value "_is_walking" |> Expect.equal (Just (VBool True))
                     , \_ -> Load.readField newState value "_is_talking" |> Expect.equal (Just (VBool True))
                     , \_ -> Load.readField newState value "_direction" |> Expect.equal (Just (VString "Back"))
@@ -994,7 +994,7 @@ queryStateSuite =
                         state2.nextId |> Expect.equal state1.nextId
                     ]
                     ()
-        , test "_room is VNil for an actor with no roomId (never placed)" <|
+        , test "_scene is VNil for an actor with no roomId (never placed)" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -1006,7 +1006,7 @@ queryStateSuite =
                     newState =
                         Actor.refreshLiveState (Dict.singleton 1000 actor) state
                 in
-                Load.readField newState value "_room" |> Expect.equal (Just VNil)
+                Load.readField newState value "_scene" |> Expect.equal (Just VNil)
         , test "Actor.is_walking/is_talking/facing/position read the live snapshot end to end, through a real verb dispatch" <|
             \_ ->
                 let

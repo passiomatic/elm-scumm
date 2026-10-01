@@ -3,8 +3,8 @@
 #  Inventory, ported from real DeloresDev's own
 #  `Scripts/Helpers/InventoryHelpers.dinky` -- same model, same names
 #  (underscored): an inventory item is a plain Zak table, defined with
-#  `define_inventory` and kept separate from any room object (picking up a
-#  room object means `pickup_object(Inventory.bottle)` *plus* the room
+#  `define_inventory` and kept separate from any scene object (picking up a
+#  scene object means `pickup_object(Inventory.bottle)` *plus* the scene
 #  object hiding itself -- the caller's job, exactly as in the real game).
 #  Items live in `Game/Inventory.zak`'s `Inventory` table.
 #

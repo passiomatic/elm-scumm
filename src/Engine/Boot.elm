@@ -286,11 +286,11 @@ attachAll env state actors rooms =
             ( newActors, newRooms, state )
 
 
-{-| Seeds the global `_rooms` table the scripts read their engine ids
+{-| Seeds the global `_scenes` table the scripts read their engine ids
 from: `{ Diner = { id = 3, objects = { star1 = 3000, ... } }, ... }`,
 one entry per room, from the rooms' ids and their object actors. Must run
 before `attachBehaviors`: `define_scene` (Game/SystemHelpers.zak) stamps
-the room's `_id`, and each of its objects' `_id`/`_room_id`, from it --
+the room's `_id`, and each of its objects' `_id`/`_scene_id`, from it --
 TWP's `defineRoom` does the same when a room is defined.
 -}
 seedRooms : Zipper Scene -> Dict ActorId Actor -> State -> State
@@ -308,7 +308,7 @@ seedRooms rooms actors =
         |> seedRoomData
 
 
-{-| `seedRooms`' plain-data half: the `_rooms` table from each room's name,
+{-| `seedRooms`' plain-data half: the `_scenes` table from each room's name,
 id and `(name, id)` objects. Tests seed rooms with it directly.
 -}
 seedRoomData : List { name : String, id : SceneId, objects : List ( String, ActorId ) } -> State -> State
@@ -332,7 +332,7 @@ seedRoomData rooms state =
         ( roomsValue, state2 ) =
             table roomEntries state1
     in
-    bindGlobal "_rooms" roomsValue state2
+    bindGlobal "_scenes" roomsValue state2
 
 
 table : List ( String, Value ) -> State -> ( Value, State )

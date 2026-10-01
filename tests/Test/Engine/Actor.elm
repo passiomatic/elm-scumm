@@ -45,7 +45,7 @@ runWithState =
 
 
 {-| `runWithState` plus the `Scene.*` natives, for the door tests
-(`exit_room_from_door` calls `Scene.enter_from`).
+(`exit_scene_from_door` calls `Scene.enter_from`).
 -}
 runWithScene : String -> Result Error ( Value, State )
 runWithScene =
@@ -415,7 +415,7 @@ suite =
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
             , test "a street exit arrives at the other exit with no state to open, and steps into the room" <|
                 \_ ->
-                    run "let exits = {}\nexits.a = define_object(\"a_exit\", { name = \"A Street\", default_verb = \"verb_walk_to\", verb_walk_to = function(self):\n    exit_room_from_door(self, exits.b)\n    return nil\nend })\nexits.b = define_object(\"b_exit\", { name = \"Main Street\" })\nexits.a._id = 3020\nexits.b._id = 3021\nexits.a.verb_walk_to(exits.a)\nreturn nil"
+                    run "let exits = {}\nexits.a = define_object(\"a_exit\", { name = \"A Street\", default_verb = \"verb_walk_to\", verb_walk_to = function(self):\n    exit_scene_from_door(self, exits.b)\n    return nil\nend })\nexits.b = define_object(\"b_exit\", { name = \"Main Street\" })\nexits.a._id = 3020\nexits.b._id = 3021\nexits.a.verb_walk_to(exits.a)\nreturn nil"
                         |> Result.map (Tuple.second >> doorEffects)
                         |> Expect.equal
                             (Ok

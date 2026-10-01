@@ -167,18 +167,18 @@ systemHelpersSource : String
 systemHelpersSource =
     """
     let define_scene = function(name, table):
-        let room = Table.get_default(_rooms, name, nil)
-        if room == nil:
-            Debug.log_warning(String.format("%s has no room data", [name]))
+        let scene = Table.get_default(_scenes, name, nil)
+        if scene == nil:
+            Debug.log_warning(String.format("%s has no scene data", [name]))
         else:
-            table._id = room.id
+            table._id = scene.id
             Table.each(table, function(key, value):
                 if type(value) == "table" and "_key" in value:
-                    if value._key in room.objects:
-                        value._id = Table.get(room.objects, value._key)
-                        value._room_id = room.id
+                    if value._key in scene.objects:
+                        value._id = Table.get(scene.objects, value._key)
+                        value._scene_id = scene.id
                     else:
-                        Debug.log_warning(String.format("%s.%s has no object in the room data", [name, value._key]))
+                        Debug.log_warning(String.format("%s.%s has no object in the scene data", [name, value._key]))
                     end
                 end
                 return nil
@@ -233,7 +233,7 @@ systemHelpersSource =
         verb_use = function(self, noun2 = nil):
             let to = _to_door(self)
             if Actor.state(self) == OPEN and to != nil:
-                exit_room_from_door(self, to)
+                exit_scene_from_door(self, to)
             end
             return nil
         end,
@@ -250,7 +250,7 @@ systemHelpersSource =
         return to
     end
 
-    let exit_room_from_door = function(from, to):
+    let exit_scene_from_door = function(from, to):
         if "verb_open" in to:
             Actor.set_state(to, OPEN, true)
         end

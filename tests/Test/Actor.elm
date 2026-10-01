@@ -617,14 +617,15 @@ motorsSuite =
         [ test "walkTo starts a Walking motor; arriving clears it and reports arrived = True" <|
             \_ ->
                 let
+                    -- 10 px at 110 px/s: 5.5 px the first frame, the rest the second.
                     actor0 =
                         Actor.make 1000 "Hero" |> Actor.walkTo (vec2 0 0) [] (vec2 10 0)
 
                     ( arrived1, actor1 ) =
-                        Actor.update 1.0 actor0
+                        Actor.update 0.05 actor0
 
                     ( arrived2, actor2 ) =
-                        Actor.update 1.0 actor1
+                        Actor.update 0.05 actor1
                 in
                 Expect.all
                     [ \_ -> Actor.isWalking actor0 |> Expect.equal True
@@ -632,6 +633,60 @@ motorsSuite =
                     , \_ -> Actor.isWalking actor1 |> Expect.equal True
                     , \_ -> arrived2 |> Expect.equal True
                     , \_ -> Actor.isWalking actor2 |> Expect.equal False
+                    ]
+                    ()
+        , test "a walk ends exactly on its target, never past it -- even with a frame long enough to overshoot (TWP's WalkTo)" <|
+            \_ ->
+                let
+                    ( arrived, actor ) =
+                        Actor.make 1000 "Hero"
+                            |> Actor.walkTo (vec2 0 0) [] (vec2 10 3)
+                            |> Actor.update 1.0
+                in
+                Expect.all
+                    [ \_ -> arrived |> Expect.equal True
+                    , \_ -> actor.position |> Expect.equal (vec2 10 3)
+                    ]
+                    ()
+        , test "a frame that doesn't reach the target moves walkSpeed * dt toward it" <|
+            \_ ->
+                Actor.make 1000 "Hero"
+                    |> Actor.walkTo (vec2 0 0) [] (vec2 100 0)
+                    |> Actor.update 0.1
+                    |> Tuple.second
+                    |> .position
+                    |> .x
+                    |> Expect.within (Expect.Absolute 1.0e-6) 11
+        , test "a multi-leg walk lands on every waypoint and turns toward the next one" <|
+            -- An L-shaped route through two walkboxes sharing an edge:
+            -- right along the first, then down into the second.
+            \_ ->
+                let
+                    walkboxes =
+                        [ { name = Nothing, polygon = [ vec2 0 0, vec2 20 0, vec2 20 10, vec2 0 10 ] }
+                        , { name = Nothing, polygon = [ vec2 10 10, vec2 20 10, vec2 20 40, vec2 10 40 ] }
+                        ]
+
+                    walking =
+                        Actor.make 1000 "Hero" |> Actor.walkTo (vec2 0 0) walkboxes (vec2 15 35)
+
+                    run n ( done, current ) =
+                        if done || n == 0 then
+                            ( done, current )
+
+                        else
+                            run (n - 1) (Actor.update 0.02 current)
+
+                    waypoints =
+                        Actor.getWalking walking |> Maybe.map (\data -> data.target :: data.remaining) |> Maybe.withDefault []
+
+                    ( arrived, final ) =
+                        run 200 ( False, walking )
+                in
+                Expect.all
+                    [ \_ -> List.length waypoints |> Expect.atLeast 2
+                    , \_ -> arrived |> Expect.equal True
+                    , \_ -> final.position |> Expect.equal (vec2 15 35)
                     ]
                     ()
         , test "setBalloon starts a Talking motor; the timeout expiring clears it, unreported since it's not the Walking motor" <|
@@ -658,8 +713,9 @@ motorsSuite =
             \_ ->
                 let
                     actor0 =
+                        -- 50 px at 110 px/s: 33 px the first frame, the rest the second.
                         Actor.make 1000 "Hero"
-                            |> Actor.walkTo (vec2 0 0) [] (vec2 10 0)
+                            |> Actor.walkTo (vec2 0 0) [] (vec2 50 0)
                             |> Actor.setBalloon "Hi"
 
                     ( arrived1, actor1 ) =

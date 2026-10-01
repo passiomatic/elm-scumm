@@ -252,15 +252,14 @@ type Motor
 
 
 type alias WalkingData =
-    { startingDir : Vec2
-    , target : Vec2
+    { target : Vec2
 
     {- The rest of a walkbox-pathfound route still left to walk after
        `target`, in order -- `[]` for an ordinary, single-leg walk (an open
        room, or `ignoresWalkboxes`). `Engine.Actor.updateWalking` pops the
        next waypoint here (starting a fresh leg towards it) instead of
-       stopping outright, once this leg's own overshoot-stop condition
-       fires -- see that function's own doc.
+       stopping outright, once the actor lands on this leg's `target` --
+       see that function's own doc.
     -}
     , remaining : List Vec2
     }

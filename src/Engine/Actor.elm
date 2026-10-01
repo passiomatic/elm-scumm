@@ -1339,19 +1339,9 @@ walkTo sourceSize walkboxes target actor =
             stopWalking actor
 
         firstLeg :: remaining ->
-            let
-                d =
-                    Vector2.direction firstLeg actor.position
-
-                data =
-                    { startingDir = d
-                    , target = firstLeg
-                    , remaining = remaining
-                    }
-            in
-            { actor | direction = Vector2.toDirection d }
+            { actor | direction = Vector2.toDirection (Vector2.direction firstLeg actor.position) }
                 |> setAnimation "walk" looping
-                |> replaceMotor (Walking data)
+                |> replaceMotor (Walking { target = firstLeg, remaining = remaining })
 
 
 {-| Advances every time-based motor by `dt`. The returned `Bool` is `True`
@@ -1375,45 +1365,56 @@ update dt actor =
     ( arrived, updateTalking dt actor1 )
 
 
-{-| This leg's own overshoot-stop condition (`Vector2.dot data.startingDir
-d <= 0`, unchanged from before multi-leg paths existed) no longer always
-stops the actor outright -- with a walkbox-pathfound `remaining` queue,
-arriving at this leg's own `target` instead starts the *next* leg
-(re-aiming `startingDir`/`target` at `remaining`'s head, actor's own
-`direction` turning to face it, same as `walkTo` itself does when a walk
-first starts). Only once `remaining` is genuinely empty does arriving
-actually stop the walk and report `True` -- `update`'s own doc.
+{-| One frame of a walk, as TWP's `WalkTo::onUpdate` (`engines/twp/
+motor.cpp`): the actor moves toward the leg's `target` at `walkSpeed`, but
+never past it -- a step that would reach it lands exactly on it instead.
+On the target, the next waypoint in `remaining` starts a new leg (the
+actor turning toward it, as `walkTo` does for the first one); with none
+left the walk ends and reports `True` (`update`'s own doc). So a walk
+always ends exactly on its target, whatever the frame rate.
 -}
 updateWalking : Float -> Actor -> ( Bool, Actor )
 updateWalking dt actor =
     case getWalking actor of
         Just data ->
             let
-                d =
-                    Vector2.direction data.target actor.position
-            in
-            if Vector2.dot data.startingDir d > 0 then
-                -- Keep moving
-                ( False, moveTo dt data.startingDir actor )
+                toTarget =
+                    Vector2.sub data.target actor.position
 
-            else
+                distance =
+                    Vector2.length toTarget
+
+                step =
+                    Vector2.length (Vector2.scale dt (Vector2.mul walkSpeed (Vector2.normalize toTarget)))
+            in
+            if distance <= step || distance < arrivalDistance then
+                let
+                    onTarget =
+                        { actor | position = data.target }
+                in
                 case data.remaining of
                     next :: rest ->
-                        let
-                            nextDir =
-                                Vector2.direction next actor.position
-                        in
                         ( False
-                        , { actor | direction = Vector2.toDirection nextDir }
-                            |> replaceMotor (Walking { startingDir = nextDir, target = next, remaining = rest })
+                        , { onTarget | direction = Vector2.toDirection (Vector2.direction next data.target) }
+                            |> replaceMotor (Walking { target = next, remaining = rest })
                         )
 
                     [] ->
-                        -- Arrived
-                        ( True, removeMotor (Walking data) actor |> setAnimation "stand" looping )
+                        ( True, removeMotor (Walking data) onTarget |> setAnimation "stand" looping )
+
+            else
+                ( False, { actor | position = Vector2.add actor.position (Vector2.scale (step / distance) toTarget) } )
 
         Nothing ->
             ( False, actor )
+
+
+{-| Closer than this (room pixels) counts as on the target: TWP's own
+`d < 1.0`.
+-}
+arrivalDistance : Float
+arrivalDistance =
+    1
 
 
 updateTalking : Float -> Actor -> Actor
@@ -1502,19 +1503,6 @@ isWalking actor =
 isTalking : Actor -> Bool
 isTalking actor =
     getTalking actor /= Nothing
-
-
-{-| Move actor along direction at walkSpeed
--}
-moveTo : Float -> Vec2 -> Actor -> Actor
-moveTo dt direction actor =
-    let
-        v =
-            Vector2.mul walkSpeed direction
-    in
-    { actor
-        | position = Vector2.add actor.position (Vector2.scale dt v)
-    }
 
 
 

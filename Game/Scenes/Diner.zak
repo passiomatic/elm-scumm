@@ -51,7 +51,7 @@
 #      one starts a whole cutscene this engine can't run yet) -- see the
 #      radio object's own comments, below.
 #    - `dave` himself is now a real, statically-placed Actor (see
-#      `Actor.actor_at(Dave, Diner, ...)`, below) -- only fireballsObject's
+#      `Actor.place_at(Dave, Diner, ...)`, below) -- only fireballsObject's
 #      connection to `animateFireball`/`daveCooking` stays unported: an
 #      infinite, `startthread`-driven loop wandering between `daveSpot1`/
 #      `2`/`3` and the grill's flame position, playing `cooking`/`stand`
@@ -80,7 +80,7 @@
 # definition wrapped so it can run at a deliberate point, not import
 # time) extended here to `Diner` specifically since it also needs
 # `Coroner` (defined in `Boot.zak`) to already exist as a global before
-# its own `Actor.actor_at(Coroner, Diner, ...)` call below can resolve
+# its own `Actor.place_at(Coroner, Diner, ...)` call below can resolve
 # it -- `main()`'s own order (`defineCoroner()` before `defineDiner()`)
 # guarantees that. `define_scene` registering its own result as a global
 # (`Engine.Natives`' own `bindGlobal`) is what makes `Diner` still
@@ -239,7 +239,7 @@ let Diner = define_scene("Diner", {
 # state machine stays out of scope, same as this file's own header
 # already flags).
 #
-Actor.actor_at(Dave, Diner, { x = 253, y = 104 })
+Actor.place_at(Dave, Diner, { x = 253, y = 104 })
 
 # Coroner has no `default_costume`/door to walk through of his own -- unlike
 # Delores (placed via the boot ChangeRoom mechanism, World.elm's
@@ -253,6 +253,6 @@ Actor.actor_at(Dave, Diner, { x = 253, y = 104 })
 # function (`defineAStreet()`/`defineMainStreet()` included -- the rest
 # of `main()`'s own statements). Not wanted in the Diner regardless, per
 # explicit direction -- disabled here rather than left to keep erroring.
-# Actor.actor_at(Coroner, Diner, { x = 330, y = 140 })
+# Actor.place_at(Coroner, Diner, { x = 330, y = 140 })
     return nil
 end

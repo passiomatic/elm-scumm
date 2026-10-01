@@ -222,9 +222,9 @@ suite =
                 \_ ->
                     Load.toWorldChange { name = "select_actor", args = [ VNumber 1000 ] }
                         |> Expect.equal (Just (SelectActor 1000))
-            , test "actor_at" <|
+            , test "place_at" <|
                 \_ ->
-                    Load.toWorldChange { name = "actor_at", args = [ VNumber 1000, VNumber 3, VNumber 10, VNumber 20 ] }
+                    Load.toWorldChange { name = "place_at", args = [ VNumber 1000, VNumber 3, VNumber 10, VNumber 20 ] }
                         |> Expect.equal (Just (ActorPlaceAt 1000 3 (Vector2.vec2 10 20)))
             , test "set_costume" <|
                 \_ ->
@@ -450,7 +450,7 @@ suite =
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal (defineActorDefaults taylor)
-            , test "Actor.actor_at drains into an ActorPlaceAt WorldChange, alongside the create_actor effect define_actor already queues" <|
+            , test "Actor.place_at drains into an ActorPlaceAt WorldChange, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let
                         ( taylor, state ) =
@@ -458,7 +458,7 @@ suite =
                                 """
                                 let taylor = define_actor("Taylor", { health = 100 })
                                 let diner = define_scene("Diner", {})
-                                Actor.actor_at(taylor, diner, { x = 10, y = 20 })
+                                Actor.place_at(taylor, diner, { x = 10, y = 20 })
                                 return taylor
                                 """
 

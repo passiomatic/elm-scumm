@@ -1582,7 +1582,7 @@ natives =
                     , ( "play_animation", NativeFunction playAnimation )
                     , ( "set_state", NativeFunction setStateNative )
                     , ( "state", NativeZakExpr "function(object): return Table.get_default(object, \"_state\", nil) end" )
-                    , ( "actor_at", NativeFunction actorAtNative )
+                    , ( "place_at", NativeFunction placeAtNative )
                     , ( "set_costume", NativeFunction setCostumeNative )
                     , ( "face", NativeFunction faceNative )
                     , ( "set_use_position", NativeFunction setUsePositionNative )
@@ -1819,7 +1819,7 @@ the real reference's own `actorUsePos(actor,pos[,facing])` (an optional
 trailing `facing`) -- every real call site checked is a 2-arg setter
 form, exclusively inside actor-*definition* blocks (`DefineActors.dinky`'s
 own `actorUsePos(willie, MainStreet.willieTalkSpot)`-style calls, the
-same definition-time-adjacent category `actor_at` already is), and
+same definition-time-adjacent category `place_at` already is), and
 `design/Actor Functions.md`'s own note settles requiring both: no real
 call site ever needed a position-without-a-direction update, and reading
 back "whatever direction the actor already has" to fill in an omitted
@@ -1995,7 +1995,7 @@ walkForwardNative state args =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| `Actor.actor_at(actor, room, position)` — queues an `"actor_at"`
+{-| `Actor.place_at(actor, room, position)` — queues an `"place_at"`
 effect placing `actor` into `room` at `position` (a `{ x = ..., y = ... }`
 table, same shape `walk_to`'s own target already uses). Actor-first,
 consistent with every other native in this section (`say_line`/
@@ -2011,8 +2011,8 @@ This is only what's needed to place a freshly-`create_actor`'d actor
 during boot (see `Engine.Boot.attachBehaviors`'s own new drain-and-apply
 step) -- the fuller version is separate, deferred work.
 -}
-actorAtNative : State -> List Value -> Result RuntimeError ( Value, State )
-actorAtNative state args =
+placeAtNative : State -> List Value -> Result RuntimeError ( Value, State )
+placeAtNative state args =
     case args of
         [ actorValue, roomValue, posValue ] ->
             let
@@ -2025,7 +2025,7 @@ actorAtNative state args =
             in
             case resolved of
                 Just { actorId, roomId, x, y } ->
-                    Ok ( VNil, Load.pushEffect "actor_at" [ Load.idValue actorId, Load.idValue roomId, VNumber x, VNumber y ] state )
+                    Ok ( VNil, Load.pushEffect "place_at" [ Load.idValue actorId, Load.idValue roomId, VNumber x, VNumber y ] state )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table, a room table, and a { x, y } position table", got = actorValue })

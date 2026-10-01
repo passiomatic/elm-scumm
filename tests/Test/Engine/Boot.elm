@@ -427,7 +427,7 @@ suite =
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
-        , test "create_actor + actor_at together: a freshly-defined actor with no pre-existing entry at all ends up placed in a real room, at a real position -- the real create_actor/actor_at boot flow, matching Coroner's own Diner.zak/Boot.zak setup" <|
+        , test "create_actor + place_at together: a freshly-defined actor with no pre-existing entry at all ends up placed in a real room, at a real position -- the real create_actor/place_at boot flow, matching Coroner's own Diner.zak/Boot.zak setup" <|
             \_ ->
                 let
                     sources =
@@ -463,7 +463,7 @@ suite =
                                    , ( "Extra.zak"
                               , """
                                 let placeCoroner = function():
-                                    Actor.actor_at(Coroner, Diner, { x = 330, y = 140 })
+                                    Actor.place_at(Coroner, Diner, { x = 330, y = 140 })
                                     return nil
                                 end
                                 """

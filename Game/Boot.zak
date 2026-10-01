@@ -123,7 +123,7 @@ end
 # none of it ports -- same treatment Delores's own untransferable real
 # fields already got.
 #
-# Placed in Diner via `Diner.zak`'s own `Actor.actor_at(Coroner, Diner, ...)`
+# Placed in Diner via `Diner.zak`'s own `Actor.place_at(Coroner, Diner, ...)`
 # call, once he's defined here (not the Coroner's real scene --
 # `CoronersOffice` isn't a real, playable scene in this engine yet) purely so
 # there's a second, live, costumed actor to validate the
@@ -163,7 +163,7 @@ end
 # `daveSpot1` is a real scene marker, already carried over into this
 # project's own `Game/Diner.json` (Y-flipped, scene height 180:
 # `pos: (253,76)` -> `{x: 253, y: 104}`), so `Diner.zak`'s own
-# `Actor.actor_at(Dave, Diner, ...)` call (mirroring Coroner's own) can
+# `Actor.place_at(Dave, Diner, ...)` call (mirroring Coroner's own) can
 # use that real coordinate directly, no re-conversion needed. Real
 # `daveCooking` -- an infinite, `startthread`-driven loop wandering
 # between `daveSpot1`/`2`/`3` and the grill's flame position, playing
@@ -217,9 +217,9 @@ import("Scenes/MainStreet.zak")
 # inside defineAllActors(), not at the top of the file" shape) -- order
 # here is what matters now, not file-import order: `defineHero`/
 # `defineDave` first (so `Dave` already exists as a global by the time
-# `defineDiner`'s own `Actor.actor_at(Dave, Diner, ...)` call needs it),
+# `defineDiner`'s own `Actor.place_at(Dave, Diner, ...)` call needs it),
 # scenes after. (`defineCoroner` stays commented out below, same as
-# before -- `defineDiner`'s own `Actor.actor_at(Coroner, ...)` call
+# before -- `defineDiner`'s own `Actor.place_at(Coroner, ...)` call
 # still references it unconditionally and still errors as a result; a
 # real, pre-existing issue, flagged in `Diner.zak` itself, not fixed
 # here.)

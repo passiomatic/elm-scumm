@@ -86,7 +86,7 @@ dropRuntimePosition error =
 
 suite : Test
 suite =
-    describe "Engine.Actor (say_line/shut_up/walk_to/play_animation/set_costume/actor_at -- queue an Effect, never touch the game directly; every native is actor-first, matching Array/Table's own \"structure first\" convention)"
+    describe "Engine.Actor (say_line/shut_up/walk_to/play_animation/set_costume/place_at -- queue an Effect, never touch the game directly; every native is actor-first, matching Array/Table's own \"structure first\" convention)"
         [ describe "Actor.say_line(actor, text)" <|
             [ test "queues a say_line effect naming the actor's id and the text" <|
                 \_ ->
@@ -894,23 +894,23 @@ suite =
                     Actor.renderScale 0.6 (Actor.make 3000 "radio")
                         |> Expect.within (Expect.Absolute 0.0001) 1
             ]
-        , describe "Actor.actor_at(actor, room, position) -- actor-first, consistent with every other native above, matching real actorAt(actor, room, x, y)" <|
-            [ test "queues an actor_at effect naming the actor's id, the room's id, and the position" <|
+        , describe "Actor.place_at(actor, room, position) -- actor-first, consistent with every other native above, matching real actorAt(actor, room, x, y)" <|
+            [ test "queues an place_at effect naming the actor's id, the room's id, and the position" <|
                 \_ ->
                     case
                         runWithState
                             """
                             let taylor = define_actor("Taylor", { health = 100 })
                             let diner = define_scene("Diner", {})
-                            Actor.actor_at(taylor, diner, { x = 10, y = 20 })
+                            Actor.place_at(taylor, diner, { x = 10, y = 20 })
                             return nil
                             """
                     of
                         Ok ( _, state ) ->
                             -- define_actor above also queues its own create_actor effect --
-                            -- filtered out here, this test is only about actor_at's own effect.
+                            -- filtered out here, this test is only about place_at's own effect.
                             List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
-                                |> Expect.equal [ { name = "actor_at", args = [ VNumber 1000, VNumber 3, VNumber 10, VNumber 20 ] } ]
+                                |> Expect.equal [ { name = "place_at", args = [ VNumber 1000, VNumber 3, VNumber 10, VNumber 20 ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -920,7 +920,7 @@ suite =
                         runWithState
                             """
                             let diner = define_scene("Diner", {})
-                            return Actor.actor_at({ health = 100 }, diner, { x = 10, y = 20 })
+                            return Actor.place_at({ health = 100 }, diner, { x = 10, y = 20 })
                             """
                     of
                         Err (RuntimeError (TypeError { expected })) ->
@@ -934,7 +934,7 @@ suite =
                         runWithState
                             """
                             let taylor = define_actor("Taylor", { health = 100 })
-                            return Actor.actor_at(taylor, { name = "nope" }, { x = 10, y = 20 })
+                            return Actor.place_at(taylor, { name = "nope" }, { x = 10, y = 20 })
                             """
                     of
                         Err (RuntimeError (TypeError { expected })) ->
@@ -949,7 +949,7 @@ suite =
                             """
                             let taylor = define_actor("Taylor", { health = 100 })
                             let diner = define_scene("Diner", {})
-                            return Actor.actor_at(taylor, diner, { nope = 1 })
+                            return Actor.place_at(taylor, diner, { nope = 1 })
                             """
                     of
                         Err (RuntimeError (TypeError { expected })) ->
@@ -959,7 +959,7 @@ suite =
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
             , test "wrong argument count" <|
                 \_ ->
-                    runWithState "return Actor.actor_at(1, 2)"
+                    runWithState "return Actor.place_at(1, 2)"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
             ]
         , test "multiple calls accumulate in call order, not reversed" <|

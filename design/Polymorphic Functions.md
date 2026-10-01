@@ -30,7 +30,7 @@ That leaves two holes:
 |---|---|
 | `Actor.walk_to(actor, target)` | a `{x, y}` point only (its doc marks the object/actor target as open) |
 | `Actor.face(actor, dir)` | a direction string only |
-| `Actor.actor_at(actor, room, pos)` | that one shape only |
+| `Actor.place_at(actor, room, pos)` | that one shape only |
 | `Scene.enter_from(door)` | a door only |
 
 Scripts also have no way to ask what kind a table is (no `is_actor`).
@@ -88,10 +88,10 @@ Scripts also have no way to ask what kind a table is (no `is_actor`).
 The id ranges make the first two steps cheap, and they fit a single `Actor.*` namespace better than DeloresDev's name prefixes would: the kind comes from the id, not the function name.
 
 1. **Reject the wrong kind at the boundary**, as `sqactor` does.
-   - A `Load.characterId` would wrap `Engine.isCharacter`, and the character-only natives would use it: `walk_to`, `face`, `walk_forward`, `stop_walking`, `say_line`, `select`, `set_costume`, `use_walkbox_set`, `actor_at`.
+   - A `Load.characterId` would wrap `Engine.isCharacter`, and the character-only natives would use it: `walk_to`, `face`, `walk_forward`, `stop_walking`, `say_line`, `select`, `set_costume`, `use_walkbox_set`, `place_at`.
    - The natives meant for either kind keep `Load.actorId`: `set_state` / `state`, `play_animation`, `set_interactive` / `is_interactive`, `use_position`, `hide_layer` / `show_layer`, `set_hotspot`.
    - This also closes the room-as-actor hole, since room ids 1..N fall in neither range.
-2. **One target decoder for `walk_to`, `face` and `actor_at`:**
+2. **One target decoder for `walk_to`, `face` and `place_at`:**
    - a table without `_id` is a point;
    - an object id means the object's use position and use direction;
    - a character id means the character's position.

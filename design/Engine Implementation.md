@@ -8,7 +8,7 @@ This is a working design log, not a finished spec — it records rationale and d
 
 * Keep the API between boundaries small enough
 * Try to model Elm types  to make imposible states impossible
-* Do not scatter Elm code around modules if there isn't a clear division of labour among them 
+* Do not scatter Elm code around modules if there isn't a clear division of labor among them 
 
 ## Where new code lives
 

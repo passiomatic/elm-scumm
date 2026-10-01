@@ -23,7 +23,7 @@ region (`regionOf`), and runs everything below on that region alone.
 **Not `krisajenkins/elm-astar` (tried first, then dropped -- a real bug
 found and root-caused, not a style preference)**: that package's own
 `AStar.Generalised.astar` computes a node's accumulated path cost as
-`reconstructPath cameFrom neighbour |> Array.length |> toFloat` --
+`reconstructPath cameFrom neighbor |> Array.length |> toFloat` --
 literally a hop *count*, never actually calling the real cost function it
 takes as a parameter for that purpose (only used once, as the heuristic,
 in `cheapestOpen`). Fine for its own advertised use case (a uniform-cost
@@ -45,7 +45,7 @@ clampToWalkable` first, if outside all of them) -- not just concave
 vertices, unlike `engines/twp`'s own `PathFinder::createGraph`. That
 optimization needs a real merged polygon to be meaningful (a vertex can
 be concave in one individual walkbox yet convex in the merged region);
-skipping it in favour of "every vertex" is exactly the tradeoff this
+skipping it in favor of "every vertex" is exactly the tradeoff this
 feature's plan doc names and accepts, for real room sizes small enough
 (a few dozen to ~100 nodes) that it's a non-issue for a once-per-walk-click
 search.
@@ -80,7 +80,7 @@ type in a public signature" rule.
 
 `[]` walkboxes (a room with none defined/authored yet) deliberately skips
 pathfinding entirely and returns `[ end ]` -- a direct line, exactly
-today's pre-pathfinding behaviour -- rather than treating "no data" as
+today's pre-pathfinding behavior -- rather than treating "no data" as
 "nothing is walkable."
 
 Otherwise only the start's own region counts (`regionOf`, see this
@@ -329,7 +329,7 @@ share a real boundary (confirmed against `Diner.json`: `walkbox1`'s own
 `(3,127)-(466,127)` edge is *also* `walkbox4`'s own top edge, the whole
 width of the room) still carry that shared edge as one of their own real
 edges each -- naively blocking on *any* crossing would treat crossing
-from one walkable box straight into its immediate walkable neighbour as
+from one walkable box straight into its immediate walkable neighbor as
 if it left the walkable region entirely. Confirmed as a real, live bug
 this way: a click routed all the way through a far corner vertex instead
 of cutting directly across that shared boundary, because every "tooth"
@@ -435,7 +435,7 @@ type alias SearchModel comparable =
 
 
 {-| Textbook A*: repeatedly expand the open node with the lowest `gScore +
-heuristic` (`cheapestOpen`), relaxing every neighbour's own `gScore`
+heuristic` (`cheapestOpen`), relaxing every neighbor's own `gScore`
 against the real edge cost to reach it (`relax`) -- not TWP's own, nor
 `elm-astar`'s, just the standard algorithm, since neither of those was the
 part that needed porting or replacing here. `costFn` doubles as both the
@@ -492,13 +492,13 @@ cheapestOpen heuristic model =
 
 
 relax : (comparable -> comparable -> Float) -> comparable -> Float -> comparable -> SearchModel comparable -> SearchModel comparable
-relax costFn current currentG neighbour model =
+relax costFn current currentG neighbor model =
     let
         tentativeG =
-            currentG + costFn current neighbour
+            currentG + costFn current neighbor
 
         isBetter =
-            case Dict.get neighbour model.gScore of
+            case Dict.get neighbor model.gScore of
                 Nothing ->
                     True
 
@@ -507,9 +507,9 @@ relax costFn current currentG neighbour model =
     in
     if isBetter then
         { model
-            | cameFrom = Dict.insert neighbour current model.cameFrom
-            , gScore = Dict.insert neighbour tentativeG model.gScore
-            , openSet = Set.insert neighbour model.openSet
+            | cameFrom = Dict.insert neighbor current model.cameFrom
+            , gScore = Dict.insert neighbor tentativeG model.gScore
+            , openSet = Set.insert neighbor model.openSet
         }
 
     else

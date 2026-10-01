@@ -527,6 +527,7 @@ make id name =
     , zOrder = objectZOrder 0
     , hiddenLayers = Set.empty
     , ignoresWalkboxes = False
+    , useLighting = Engine.isCharacter id
     }
 
 
@@ -1301,7 +1302,7 @@ walks directly, matching every real DeloresDev call to
 `actorUseWalkboxSet` (100% "disable"). `walkboxes` is empty for a room
 with none authored yet -- `Engine.Pathfinding.findPath`'s own "no
 data, no pathfinding" rule then degenerates to today's exact pre-
-pathfinding behaviour, a real regression risk this rule avoids.
+pathfinding behavior, a real regression risk this rule avoids.
 
 Plays `"walk"` once a real walk starts, replacing whatever was shown (a
 real walk always wins over a played gesture); arriving plays `"stand"`

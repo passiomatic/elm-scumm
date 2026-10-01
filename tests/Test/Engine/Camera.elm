@@ -41,7 +41,7 @@ suite : Test
 suite =
     describe "Engine.Camera"
         [ describe "at (cameraAt): parks the camera at a point, clamped to the room"
-            [ test "a point in the middle of the room is the camera's centre" <|
+            [ test "a point in the middle of the room is the camera's center" <|
                 \_ ->
                     wideRoom
                         |> Camera.at (vec2 1500 90)
@@ -73,7 +73,7 @@ suite =
                         |> Camera.translation
                         |> Expect.equal (vec2 0 0)
             ]
-        , describe "Follow: the actor may move within 1/6 of the camera around its centre"
+        , describe "Follow: the actor may move within 1/6 of the camera around its center"
             [ test "inside the margin, the camera doesn't move" <|
                 \_ ->
                     wideRoom
@@ -82,7 +82,7 @@ suite =
                         |> updateWith (vec2 1540 90)
                         |> Camera.translation
                         |> Expect.equal (vec2 1340 0)
-            , test "past the margin, the centre sits exactly one margin behind her" <|
+            , test "past the margin, the center sits exactly one margin behind her" <|
                 \_ ->
                     -- margin: 320 / 6
                     wideRoom

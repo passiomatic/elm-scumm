@@ -14,6 +14,7 @@ import Engine.Boot as Boot
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Geometry as Geometry exposing (Rect)
 import Engine.Inventory as Inventory
+import Engine.Lighting as Lighting
 import Engine.Load as Load
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Scene)
@@ -903,7 +904,7 @@ startPlaying loading sourceTexts loadedScenes spriteSheetData textures costumes 
                 -- itself: a broken boot script can still skip `Actor.select`
                 -- (in which case `Scene.enter_from`'s own effect would have
                 -- failed loudly too, via `UndefinedName "_current_actor"" --
-                -- this is a defence-in-depth check, not the only signal).
+                -- this is a defense-in-depth check, not the only signal).
                 newModel =
                     case afterBoot.currentActorId of
                         Just _ ->
@@ -1650,23 +1651,21 @@ actorEntities projectionMatrix camera model sceneAssets actor =
 
                 scale =
                     Scene.scaleAt (Scene.parseScaling sceneAssets.scene.scaling) pivot.y
+
+                -- One tint for the whole actor, taken at its feet, as
+                -- DeloresDev does (`Engine.Lighting`); white, which leaves
+                -- the art unchanged, for an actor that isn't lit.
+                tint =
+                    if actor.useLighting then
+                        Lighting.tintAt sceneAssets.scene pivot
+
+                    else
+                        Color.white
             in
-            Actor.toEntity projectionMatrix camera ambientLight model.lastFrameTime costumeAssets scale pivot actor
+            Actor.toEntity projectionMatrix camera tint model.lastFrameTime costumeAssets scale pivot actor
 
         Nothing ->
             []
-
-
-{-| The ambient tint sprites and background tiles are drawn with: pure
-white, which leaves them unchanged. The room's own value
-(`Scene.ambientLight`, from its JSON) isn't used for now: in TWP ambient
-never touches the background art, only lit objects, and nothing here is
-lit yet (see `design/Lighting.md`).
--}
-ambientLight : Color
-ambientLight =
-    -- sceneAssets.scene.ambientLight
-    Color.white
 
 
 sceneView : PlayingModel -> Html Msg
@@ -1759,9 +1758,13 @@ sceneView model =
                                 Nothing ->
                                     []
 
+                        -- Background tiles are never lit: their art is
+                        -- already painted with the room's lighting (see
+                        -- `design/Lighting.md`), so plain white. Actors pick
+                        -- their own (`actorEntities`, `Engine.Lighting`).
                         entities =
                             sortedEntities
-                                (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture ambientLight assets.layerMeshes
+                                (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture Color.white assets.layerMeshes
                                     ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (Engine.actorsInRoom (Just room.id) model.actors)
                                 )
                                 ++ inventoryEntities

@@ -7,7 +7,7 @@ Low priority tasks for the engine-related tools.
 1) Add auto-center object option: scroll scene to center the selected object whithin the viewport
 2) Use space bar to scroll: press the space bar then drag the mouse pointer.
 3) Add parallax scrolling mode: like 2) but it's on the layers have different scrolling speed based on their "parallax" value. 
-4) ~~Add support for ambient light (show, set color, lights on/off)~~ Done: the Ambient Light toggle and colour field, and the Lights toggle (outlines and a list, see `design/Lighting.md`). Lights can't be edited or switched one by one yet.
+4) ~~Add support for ambient light (show, set color, lights on/off)~~ Done: the Ambient Light toggle and color field, and the Lights toggle (outlines and a list, see `design/Lighting.md`). Lights can't be edited or switched one by one yet.
 
 # AnimationStudio
 

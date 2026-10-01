@@ -198,6 +198,15 @@ type alias Actor =
        real engine's own default.
     -}
     , ignoresWalkboxes : Bool
+
+    {- Whether the room's lights and ambient color light this actor
+       (`Engine.Lighting`), DeloresDev's `actorUseLighting`/
+       `objectUseLighting`. `Actor.make` turns it on for characters and
+       off for objects: `actorUseLighting` is never called in DeloresDev's
+       scripts while `objectUseLighting(obj, YES)` is, so characters
+       presumably start lit and objects opt in. No native sets it yet.
+    -}
+    , useLighting : Bool
     }
 
 

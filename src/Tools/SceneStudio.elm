@@ -1154,7 +1154,7 @@ viewSceneSection ambientLightEnabled lightsVisible scene =
 
 {-| A "Lights" checkbox, laid out like `viewAmbientLightRow`'s, toggling
 `viewLightsOverlay` on the stage -- then one read-only row per light: its
-`id` (what DeloresDev's `roomLightEnable(id, ...)` takes), a colour
+`id` (what DeloresDev's `roomLightEnable(id, ...)` takes), a color
 swatch, the inner/outer radii, and whether it's clipped or flickers.
 Disabled, with no rows, for a room with no lights.
 -}
@@ -1223,7 +1223,7 @@ viewLightsRows lightsVisible lights =
         )
 
 
-{-| A light's colour as a CSS hex, without the alpha pair: lights have
+{-| A light's color as a CSS hex, without the alpha pair: lights have
 no transparency (DeloresDev's alpha is 0 on every one).
 -}
 lightColor : Color -> String
@@ -1348,7 +1348,7 @@ viewLayerRow hiddenLayerZOrders index layer =
 
 {-| The synthetic background entry (see `allSceneLayers`) always has
 `zOrder = 0` and reuses the scene's own `background` frame names as
-its `name` -- labelled "Background" instead of joining those names,
+its `name` -- labeled "Background" instead of joining those names,
 which would otherwise duplicate what the stage already shows.
 -}
 layerLabel : LayerEntry -> String
@@ -1765,12 +1765,12 @@ viewAmbientLightOverlay scene =
 
 {-| Every room light as outlines, to check the data against the art before
 the game renders any light: the outer radius solid and the inner one
-dashed, in the light's own colour; a cross and its `id` at its
+dashed, in the light's own color; a cross and its `id` at its
 position; its clipping rect, when it has one, dashed. Outlines only, no
 glow -- the falloff between the two radii isn't known yet (see
 `design/Lighting.md`), so a filled gradient would present a guess as
-data. Each shape is drawn twice, a dark wider stroke under the coloured
-one, so dark-coloured lights stay visible on dark art.
+data. Each shape is drawn twice, a dark wider stroke under the colored
+one, so dark-colored lights stay visible on dark art.
 
 Positions are the converted, top-down ones (`Engine.Scene.Light`), in
 room pixels like every other marker here; the clipping rect is relative

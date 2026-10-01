@@ -5,7 +5,7 @@ This document covers how DeloresDev handles dialog trees, which its code calls *
 * **DeloresDev** (`~/Projects/DeloresDev`): the 11 real `.yack` files, the Dinky scripts that drive them, and the strings in the shipped engine binary. The engine itself is closed-source.
 * **ScummVM `engines/twp`**: the C++ Thimbleweed Park reimplementation (`yack.cpp`, `dialog.cpp`, `enginedialogtarget.cpp`, `genlib.cpp`), fetched via `gh api`.
 
-This is a research log, not a finished spec. It separates what is **verified** (read in source, files or binary strings) from what is **inferred**. The public Dinky API that Dinky sources use is what guides the port. TWP is a reference for runtime *semantics* only; it is not authoritative for DeloresDev-specific behaviour.
+This is a research log, not a finished spec. It separates what is **verified** (read in source, files or binary strings) from what is **inferred**. The public Dinky API that Dinky sources use is what guides the port. TWP is a reference for runtime *semantics* only; it is not authoritative for DeloresDev-specific behavior.
 
 Status: nothing is implemented yet. `Game/SystemHelpers.zak:98-101` notes that `breakwhileyacking` and the whole Yack system are not ported.
 
@@ -273,7 +273,7 @@ Each state is a record `{mode, actor, dialog, line}`. The key is the **source li
 
 The state goes back to None. No callback fires in TWP; scripts poll with `indialog()` or `breakwhiledialog()`. Delores has `_endYack` and `breakwhileyacking` for this.
 
-# 5. TWP behaviour not to copy
+# 5. TWP behavior not to copy
 
 * **`[once]` and the other markers only work on choices.** `run()` never records state, so `sandy: "..." [once]`, `-> x [once]` and `if [once]` always pass. Delores relies on all three.
 * **`pause` is truncated to an int.** `YPause::_time` is an `int`, so `pause 0.5` becomes 0. Delores uses fractional pauses.
@@ -300,7 +300,7 @@ TWP's dialect (`:label`, `!code`, `#`/`;` comments, bare `"strings"`, `@id` text
 # 7. Proposed shape (not decided)
 
 * **Parser:** line-based, with one matcher per row of the section 2 table. A small stack turns `if/else/endif` into generated labels plus conditional jumps, and reports mismatches the way the Delores binary does. Condition text and `{…}` code go to the Zak parser.
-* **Runtime:** modelled on TWP's loop (section 4), with the section 5 bugs fixed:
+* **Runtime:** modeled on TWP's loop (section 4), with the section 5 bugs fixed:
   * Once-tracking on every statement type.
   * Fractional pauses.
   * Code blocks run as awaited Zak threads.

@@ -6,12 +6,12 @@ What we know about room lighting in DeloresDev (and, for comparison, ScummVM's `
 
 | Piece | Status |
 |---|---|
-| Room `ambientLight` | **Decoded** (`Scene.ambientLight : Color`) but **not applied**: `Main.ambientLight` passes pure white to the shader for sprites and background tiles alike, with the room's value commented out. Ambient never tints the background (see "Decided" below), and nothing is lit yet. The shader still multiplies every pixel by `min(ambient, 1)`, so white leaves it unchanged. |
-| Room lights | **Decoded** (`Scene.lights : List Light`, `Engine.Scene`). The game doesn't render them yet. **SceneStudio shows them** as outlines (the "Lights" toggle in the Scene section): outer radius solid, inner dashed, a cross and the `id` at the position, the clipping rect dotted, plus a read-only list (id, colour, radii, clipped/flickers). No glow on purpose: the falloff curve is still unknown. |
-| Converter | `scripts/convert_wimpy.py` (`convert_light`) normalises lights into the engine's shape once, at conversion time. The 4 rooms in `Game/Scenes/` have been regenerated. |
-| On/off state | Not modelled. It will be runtime scene state, not data, since lights start on (see below). |
+| Room `ambientLight` | **Applied to lit actors** (`Engine.Lighting.tintAt`). Background tiles, objects that aren't lit, and inventory icons stay pure white. |
+| Room lights | **Applied to lit actors**: `Engine.Lighting.tintAt` computes one tint per actor at its feet (`Main.actorEntities`), and the existing shader multiplies every pixel by it (`min(tint, 1)`). The model is the measured one (see "Measured against DeloresDev screenshots"). No limit on the number of lights, since nothing is passed to the shader per light. **SceneStudio also shows them** as outlines (the "Lights" toggle in the Scene section): outer radius solid, inner dashed, a cross and the `id` at the position, the clipping rect dotted, plus a read-only list (id, color, radii, clipped/flickers). No glow there: in DeloresDev a light tints actors, not the room. |
+| Converter | `scripts/convert_wimpy.py` (`convert_light`) normalizes lights into the engine's shape once, at conversion time. The 4 rooms in `Game/Scenes/` have been regenerated. |
+| On/off state | Not modeled. It will be runtime scene state, not data, since lights start on (see below). |
 | Script API | None yet: no `roomLightEnable`, `ambientLight`, `objectUseLighting` or `actorUseLighting`. |
-| Which things get lit | Not modelled: no per-actor or per-object "lit" flag. |
+| Which things get lit | `Actor.useLighting`, set by `Actor.make`: on for characters, off for objects. No native switches it yet. |
 
 ## Sources
 
@@ -33,8 +33,8 @@ The survey covered **61 lights in 13 of 22 rooms**. Rooms with none are Bathroom
 | Field | What the data shows | Meaning | Confidence |
 |---|---|---|---|
 | `id` | contiguous `0..n-1` in every room | The handle used by `roomLightEnable(id, YES/NO)`. Every script call hits an existing id. | Confirmed |
-| `pos` | room pixels | Light centre, **floor-up** like every other `.wimpy` position | Inferred: MainStreet's 3 evenly spaced street-lamp lights (x = 832/1327/1752, y ≈ 84) land on the sidewalk under the lamps only when read floor-up. **To confirm visually** once lights render. |
-| `color1` | alpha is 0 on all 61 | Light colour; alpha unused | High (TWP reads rgb only too) |
+| `pos` | room pixels | Light center, **floor-up** like every other `.wimpy` position | **Confirmed** against DeloresDev's own dev build (see "DeloresDev's dev-build light panel"): MainStreet's street-lamp lights sit on the sidewalk at the foot of each lamp. |
+| `color1` | alpha is 0 on all 61 | Light color; alpha unused | High (TWP reads rgb only too) |
 | `iradius` / `oradius` | inner < outer always; ratio 0.0–0.95; 3 lights have `iradius = 0` | Radial falloff: inner radius to outer radius, reaching 0 at `oradius` | Medium: the exact curve is unknown |
 | `color2` + `rate` | non-zero on only 2 lights (AStreet 0, Bank 4), both `rate 0.0105` with the same orange; never one without the other | A fire's shimmer between `color1` and `color2`. Both are trashcan fires. | Medium-high on purpose; `rate`'s unit is **unknown** |
 | `clipping` | `((0,0),(0,0))` on 46; a rect on 15. Every rect contains the origin and has min < max; most extend well below the light and barely above | Rectangle relative to `pos` limiting where the light reaches; all zeros means "no clipping" | Medium: consistent in all 15, but undocumented |
@@ -55,11 +55,42 @@ There are two kinds of flicker:
 - **Neon flicker is scripted:** loops that toggle `roomLightEnable` with `breaktime`s (Alleyway and CoronersOffice `flickerLight`, QuickiePalOutside `flashOpenSign`, AStreet's sale sign).
 - **Fire shimmer is data-driven:** `color2`/`rate`. A fire's `stateChange` also switches its light on and off with the fire (`AStreet.dinky:217`, `Bank.dinky:182`).
 
+## DeloresDev's dev-build light panel
+
+A screenshot of DeloresDev's own engine (1.0.6, dev build) in MainStreet, with its "Room Lights" debug panel open and the light radii drawn over the room, shared during this work:
+
+- **The radii are drawn exactly where SceneStudio's overlay puts them.** The lamp light by the flower shop has its inner (23) and outer (100) circles centered on the foot of the lamp post, on the sidewalk. This confirms both that `pos` is floor-up and that the converter's flip is right.
+- **The lights don't brighten the background art** under the circles, which matches the "ambient doesn't tint background tiles" decision.
+- **The panel has 16 rows**: MainStreet's 9 lights, then 7 unused slots shown with outer 1, inner 0 and black colors. So the real engine apparently has a fixed **16-light table per room**. The most in any room surveyed is well under that.
+- **Its columns** are a checkbox (the on/off state `roomLightEnable` sets), Color1, Color2, Rate, Outer, Inner and Clip, plus an editable ambient swatch ("Click on color swatches or drag values to change them dynamically"), and a Save button. Lights are tuned live in the dev build, then saved back to the `.wimpy` file.
+- It doesn't settle the falloff curve: the circles are plain outlines there too.
+
+## Measured against DeloresDev screenshots
+
+Three dev-build screenshots shared during this work (two of the Diner, one of MainStreet), compared pixel by pixel against the raw costume art (our own unlit render). A pixel's ratio to the raw art is the tint DeloresDev applied there.
+
+| Case | Ratio to the raw art | Reading |
+|---|---|---|
+| Dave, Diner, behind the kitchen window: face *and* apron | (0.58, 0.95, 0.84) and (0.61, 0.96, 0.85) | light #2's color, (0.58, 0.96, 0.85), at 100%, with no ambient |
+| Delores, Diner, near the door (same in both Diner shots) | (0.94, 0.91, 0.69) on her hair | light #0's color, (0.97, 0.94, 0.73), at roughly 90% |
+| Delores, MainStreet, between two lamps | (0.66, 0.74, 0.62) on her hair | 63% of the way from the ambient, (0.38, 0.59, 0.70), to the lamp, (0.83, 0.83, 0.53) |
+
+What follows from it:
+
+- **A light replaces the ambient instead of adding to it**: `tint = mix(ambient, lightColor, f)`. TWP's `ambient + light` can't produce Dave (the warm ambient on top would push him to near white). On MainStreet, TWP's formula needs a different `f` per channel (0.35 red, 0.18 green), while the mix gives one (0.63 for both; the hair's blue is too dark to measure).
+- **One tint per actor, taken at the feet, not per pixel.** Dave's face and apron get the identical tint, though his face is outside light #2's radius and clipping rect; his feet, behind the counter, are inside both. On MainStreet, Delores's feet are 52 room px from the lamp light: `(outer − d) / (outer − inner)` = (100 − 52) / 77 = **0.63**, the measured value. Measured from her hair it would be 0.38, and TWP's curve would give 0.31.
+- **So `f` is 1 inside `innerRadius`, falling linearly to 0 at `outerRadius`.** That's the plain meaning of the names, not TWP's "half at the inner radius".
+- **The clipping rects are floor zones, tested at the feet.** The dev build draws them: lights #3–#5's cover the floor in front of the stools (room y 106–154), light #2's the strip behind the counter where Dave stands (y 73–105). A floor-only rect tested per pixel would light only actors' legs.
+- **Not settled:**
+  - Delores near the Diner door measures about 90% where the model predicts 100%. Her feet are right at light #0's inner radius (62), and my estimate of their position is rough.
+  - Overlapping lights: the second Diner shot has Dave under lights #2 and #4, but in a different pose, so his pixels can't be matched to the raw art reliably. The ratios I got exceed 1 in green and blue, which hints that overlapping lights add, but that's too weak to rely on.
+- **An aside, camera:** the dev build's Room Info panel shows the Diner's camera center at 170,90, with bounds 170–310 in a 480-px room: DeloresDev's camera stops 10 px short of each edge. Ours goes to 160–320.
+
 ## How `engines/twp` does it
 
 - **Different light model.** TWP never reads lights from the room file (`room.cpp` has no light parsing). Lights are created by script with `createLight(color, x, y)` and shaped with `lightBrightness`, `lightConeDirection`, `lightConeAngle`, `lightConeFalloff`, `lightCutOffRadius`, `lightHalfRadius` and `lightTurnOn`. That's a spotlight/cone model; DeloresDev's lights are omnidirectional. Ambient is set by script (`setAmbientLight`).
 - **What gets lit.** Only objects with `_lit = true` (default `false`, set via `objectLit`) are drawn with the lighting shader. Room tiles (`ParallaxNode`) use it **only in debug mode** (`scenegraph.cpp:303`, `434`). So in TWP, ambient and lights never touch the background art.
-- **The shader** (`lighting.cpp`) computes `final = texture × min(ambient + Σ lights, 1)` per pixel, rgb only, alpha untouched. Each light's falloff is piecewise-linear: 1 at the centre, 0.5 at `cutoff × halfRadius`, 0 at `cutoff`. Up to 50 lights.
+- **The shader** (`lighting.cpp`) computes `final = texture × min(ambient + Σ lights, 1)` per pixel, rgb only, alpha untouched. Each light's falloff is piecewise-linear: 1 at the center, 0.5 at `cutoff × halfRadius`, 0 at `cutoff`. Up to 50 lights.
 - **Mapping to DeloresDev fields.** `oradius` ≈ `cutOffRadius`; `iradius / oradius` ≈ `halfRadius`, which TWP clamps to `0.01..0.99`. There is no brightness field in DeloresDev (so presumably 1) and no cone (omnidirectional). `color2`/`rate`/`clipping` have **no TWP equivalent**.
 
 ## Engine data model
@@ -97,18 +128,23 @@ type alias Flicker = { color : Color, rate : Float }
 
 ## Decided
 
-- **Ambient doesn't tint background tiles.** As in TWP, where only lit objects use the lighting shader. DeloresDev's ambient values (e.g. Diner `#cc9c7e`) are meant to tint *actors* to match a background already painted with its lighting; applying them to the tiles darkened backgrounds by roughly 20–40%. Until lit actors are rendered, everything is drawn with pure white ambient.
+- **Lighting follows DeloresDev's measured behavior, not TWP's shader.** One tint per actor, at the feet: `tint = ambient + Σ fᵢ × (lightᵢ − ambient)`, clamped to `0..1`, where `fᵢ` is 1 inside the light's inner radius, linear to 0 at its outer radius, and 0 when the feet are outside its clipping rect. With one light that's exactly the measured `mix(ambient, light, f)`. How several lights combine is an assumption (open question 6). An earlier draft followed TWP's per-pixel additive shader with a 10-light limit; the screenshots ruled it out.
+- **Characters are lit, objects opt in** (`Actor.useLighting`).
+
+- **Ambient doesn't tint background tiles.** As in TWP, where only lit objects use the lighting shader, and as the DeloresDev screenshots show. DeloresDev's ambient values (e.g. Diner `#cc9c7e`) are meant to tint *actors* to match a background already painted with its lighting; applying them to the tiles darkened backgrounds by roughly 20–40%.
 
 ## Open questions
 
-1. **Is `pos` floor-up?** **Very likely**, from SceneStudio's overlay: MainStreet's five lamp lights (#0–#4) sit on the sidewalk at the foot of each lamp post, and the Diner's #3–#5 under the three counter lamps, their clipping rects reaching down to the floor. Read without the flip, MainStreet's would float halfway up the poles. Some rooms (the Diner's teal kitchen-window light, #2) can't tell the two readings apart, being near the room's vertical middle. Final confirmation is lights rendering in the game.
-2. **The falloff curve** between `innerRadius` and `outerRadius`: TWP's piecewise-linear curve, or something else?
-3. **The unit of `rate`**, and the exact fire-shimmer behaviour.
-4. **How `clipping` applies**: a hard cut at the rect's edge, or something softer?
-5. **Actors lit by default?** Inferred from `actorUseLighting` never being called.
+1. ~~**Is `pos` floor-up?**~~ **Yes, confirmed.** SceneStudio's overlay put MainStreet's lamp lights on the sidewalk at each lamp post's foot, and DeloresDev's own dev build draws them in the same place (see "DeloresDev's dev-build light panel").
+2. **The falloff curve** between `innerRadius` and `outerRadius`. **Measured:** 1 inside the inner radius, linear to 0 at the outer one, taken at the actor's feet (see "Measured against DeloresDev screenshots"). Not TWP's curve.
+3. **The unit of `rate`**, and the exact fire-shimmer behavior.
+4. **How `clipping` applies.** **Measured:** a floor zone that the actor's feet must be inside (implemented as a hard edge).
+5. **Actors lit by default?** Inferred from `actorUseLighting` never being called; Dave, Delores and Sandy are all visibly lit in the screenshots.
+6. **How overlapping lights combine.** No reliable measurement yet; summed pulls are assumed (see "Decided").
+7. **Delores by the Diner door** measures about 3% darker in DeloresDev than the model gives (our (156, 62, 9) against its (152, 60, 9) on her hair). Her feet are right at light #0's inner radius, so the exact anchor point may differ slightly.
 
 ## Next steps (proposed, in order)
 
-1. Render lights for lit things only: actors by default, plus objects that opt in. Start from TWP's shader formula, with DeloresDev's omnidirectional lights and `clipping`. This is also where open question 1 gets its final confirmation. (The SceneStudio overlay, done, was the check before it.)
-2. Runtime on/off state plus `Scene.light_enable(id, on)`-style natives (DeloresDev's `roomLightEnable`), then script-settable ambient.
-3. Fire flicker (`Flicker`), once `rate`'s behaviour is understood well enough.
+1. ~~Render lights for lit things only~~ **Done** (`Engine.Lighting`). Checked live: Dave behind the Diner's kitchen window gets the same green as in DeloresDev ((114, 122, 75) against its (113, 122, 75)).
+2. Runtime on/off state plus `Scene.light_enable(id, on)`-style natives (DeloresDev's `roomLightEnable`), script-settable ambient, and `objectUseLighting`/`actorUseLighting` setting `Actor.useLighting`.
+3. Fire flicker (`Flicker`), once `rate`'s behavior is understood well enough.

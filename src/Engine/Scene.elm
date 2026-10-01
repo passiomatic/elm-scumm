@@ -245,7 +245,7 @@ never read from the room file at all:
 
   - `id`: contiguous `0..n-1` per room -- the handle DeloresDev's own
     `roomLightEnable(id, YES/NO)` addresses.
-  - `position`: the light's centre, top-down room pixels (flipped from
+  - `position`: the light's center, top-down room pixels (flipped from
     `.wimpy`'s floor-up at conversion time, `scripts/convert_wimpy.py`).
     Floor-up is **inferred**, not documented: MainStreet's three evenly
     spaced street-lamp lights only land on the sidewalk read that way --

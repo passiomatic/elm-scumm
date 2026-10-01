@@ -91,7 +91,7 @@ menu then moved back inside the screen, `margin` from every edge (real
 opens nothing when an object has no verbs.
 
 One deliberate fix: the real clamp treats the first row as the menu's
-centre, so a long menu can still run off the bottom; this clamps the
+center, so a long menu can still run off the bottom; this clamps the
 rows' own box.
 -}
 open : Float -> Float -> Value -> List Entry -> Vec2 -> Maybe VerbMenu
@@ -143,8 +143,8 @@ rowRect row =
 
 
 {-| The menu as an HTML overlay: a 75% black backing (real `openVerbsFor`'s
-`verb_backing`) and one centred label per row, the hovered one yellow
-(its `BUTTON_EVENT_ENTER` colour). `pointer-events: none` throughout, so
+`verb_backing`) and one centered label per row, the hovered one yellow
+(its `BUTTON_EVENT_ENTER` color). `pointer-events: none` throughout, so
 the scene wrapper keeps receiving every mouse event with the same
 `offsetPos` -- `hitTest` does the rest.
 -}

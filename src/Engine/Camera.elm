@@ -9,7 +9,7 @@ module Engine.Camera exposing
 
 {-| The camera: a "window" into a scene, which scrolls within it.
 
-It stores where the camera is centred, always clamped to the room, like
+It stores where the camera is centered, always clamped to the room, like
 TWP's `Camera::_pos` (`engines/twp/camera.cpp`), and one of DeloresDev's two
 camera modes:
 
@@ -44,7 +44,7 @@ type Mode
 
 
 {-| A camera of `width`x`height` (room-space pixels) over a room of
-`roomWidth`x`roomHeight`, parked at the room's centre.
+`roomWidth`x`roomHeight`, parked at the room's center.
 -}
 init : Float -> Float -> Float -> Float -> Camera
 init width height roomWidth roomHeight =
@@ -92,7 +92,7 @@ follow actorId camera =
   - `WithPosition`: it stays at its point.
   - `Follow`: TWP's rule (`Camera::update`, `engines/twp/camera.cpp`). The
     actor's feet may move within a margin of 1/6 of the camera around its
-    centre; once they cross it, the centre moves so they sit exactly on the
+    center; once they cross it, the center moves so they sit exactly on the
     margin. So the camera keeps up without lagging behind, and where it
     comes to rest doesn't depend on frame timing.
 
@@ -118,7 +118,7 @@ update actorSize ({ camera, actors } as model) =
             model
 
 
-{-| The centre after following `target` (the actor's feet) for one frame --
+{-| The center after following `target` (the actor's feet) for one frame --
 see `update`.
 -}
 track : Vec2 -> Camera -> Camera
@@ -143,9 +143,9 @@ track target ({ center, width, height } as camera) =
     clampCenter { camera | center = vec2 (axis target.x center.x marginX) (axis target.y center.y marginY) }
 
 
-{-| Keeps the centre where the whole camera window stays inside the room:
+{-| Keeps the center where the whole camera window stays inside the room:
 between half the window and the room's size minus half the window, on
-each axis. A room no bigger than the window has only one such centre.
+each axis. A room no bigger than the window has only one such center.
 -}
 clampCenter : Camera -> Camera
 clampCenter ({ center, width, height, maxDeltaX, maxDeltaY } as camera) =
@@ -158,7 +158,7 @@ clampCenter ({ center, width, height, maxDeltaX, maxDeltaY } as camera) =
 
 
 {-| The room-space point at the camera window's top-left corner. It's
-always within `[0, maxDelta]`, since the centre is clamped.
+always within `[0, maxDelta]`, since the center is clamped.
 -}
 translation : Camera -> Vec2
 translation { center, width, height } =

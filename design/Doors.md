@@ -9,7 +9,7 @@ How DeloresDev's doors work, what this engine ports, and what's still open. This
 | Piece | Where |
 |---|---|
 | Object state (the engine side) | `Actor.set_state(object, state, instant = false)` / `Actor.state(object)`, `initial_state` in a definition. `Actor.animation` is `Maybe { name, playback }`, with `Playback = Playing { startTime, loop } \| Settled` (`src/Engine.elm`, `src/Engine/Actor.elm`) |
-| Door behaviour | `Game/SystemHelpers.zak`: `_base_door`, `define_object` (`is_door`), `_to_door`, `exit_room_from_door` |
+| Door behavior | `Game/SystemHelpers.zak`: `_base_door`, `define_object` (`is_door`), `_to_door`, `exit_room_from_door` |
 | Wired doors | Diner `MainStreetDoor` ↔ MainStreet `dinerDoor` |
 | Street exits | MainStreet `AStreetDoor` ↔ AStreet `mainStreetDoor`, MainStreet `alleywayDoor` ↔ Alleyway `MainStreetDoor` (`verb_walk_to` → `exit_room_from_door`) |
 | Room threads | Leaving a room stops its local threads (`Scene.stopLocalThreads`, from `ChangeRoom`), as TWP does; `Thread.start_global` threads keep running |

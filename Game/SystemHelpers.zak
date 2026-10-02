@@ -75,7 +75,7 @@ let define_scene = function(name, table):
         Debug.log_warning(String.format("%s has no scene data", [name]))
     else:
         table._id = scene.id
-        Table.each(table, function(key, value):
+        Table.each(table, function(_, value):
             if type(value) == "table" and "_key" in value:
                 if value._key in scene.objects:
                     value._id = Table.get(scene.objects, value._key)

@@ -1913,9 +1913,8 @@ renderBalloons model =
         translation =
             Camera.translation model.camera
     in
-    Dict.map (\_ actor -> Actor.renderBalloon scaling model.currentActorId actor translation)
-        model.actors
-        |> Dict.values
+    Engine.actorsInRoom (Just room.id) model.actors
+        |> List.map (\actor -> Actor.renderBalloon scaling model.currentActorId actor translation)
 
 
 {-| DEBUG: flip off to remove the hotspot-outline overlay below.

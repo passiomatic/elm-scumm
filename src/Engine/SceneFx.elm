@@ -24,9 +24,8 @@ Deliberately its own small shader pair, not a reuse of
 `Engine.Shaders`' textured one: an effect here is a flat color, no
 atlas/UV needed, and -- the actual point -- `Uniforms` here carries no
 `cameraOffset`/`parallax` at all, unlike `Engine.Shaders.Uniforms`. That
-absence is what makes this screen-fixed (matching `Hud.render`'s own
-screen-fixed Canvas transform) rather than scrolling with the room the
-way `Engine.Scene`'s own entities correctly do.
+absence is what makes this screen-fixed rather than scrolling with the
+room the way `Engine.Scene`'s own entities correctly do.
 -}
 
 import Color exposing (Color)

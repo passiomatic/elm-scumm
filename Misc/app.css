@@ -189,9 +189,16 @@ main{
     color: white;
 }
 
-.sentence {
+/* The text following the mouse over an object (`Engine.HoverText`), which
+   sets `left`/`top` to the point its center sits on. */
+.hover-text {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    text-shadow: 0 0 1px black, 0 0 2px black, 0 0 3px black, 0 0 4px black;
+    white-space: nowrap;
+    pointer-events: none;
     font-family: Savior1, sans-serif;
-    font-size: 2rem;
+    font-size: 3rem;
     color: white;
 }
 

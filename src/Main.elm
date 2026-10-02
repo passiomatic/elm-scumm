@@ -13,6 +13,7 @@ import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Geometry as Geometry exposing (Rect)
+import Engine.HoverText as HoverText exposing (HoverText)
 import Engine.Inventory as Inventory
 import Engine.Lighting as Lighting
 import Engine.Load as Load
@@ -26,7 +27,6 @@ import Html as H exposing (Html)
 import Html.Attributes as A
 import Html.Events.Extra.Mouse as Mouse exposing (Button(..), Event, EventOptions)
 import Http
-import Hud
 import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
 import Manifest
@@ -89,7 +89,8 @@ cameraSize scaling =
 
 
 type alias PlayingModel =
-    { hoverText : String
+    { -- The text following the mouse over an object, while there is one.
+      hoverText : Maybe HoverText
 
     -- The current actor's inventory row, laid out on screen -- re-read
     -- from Zak every frame (`refreshInventory`).
@@ -112,7 +113,6 @@ type alias PlayingModel =
     , pendingChanges : List WorldChange
     , lastFrameTime : Posix
     , camera : Camera
-    , hud : Rect
     , fx : SceneFx
     , zakEnv : Env
     , zakState : State
@@ -420,7 +420,7 @@ initPlaying startingScene scenes spriteSheetData textures costumeAnimations sour
         ( width, height ) =
             cameraSize (toFloat startingScene.roomScale)
     in
-    { hoverText = ""
+    { hoverText = Nothing
     , inventory = []
     , verbMenu = Nothing
     , rooms = buildScenes startingScene scenes
@@ -429,7 +429,6 @@ initPlaying startingScene scenes spriteSheetData textures costumeAnimations sour
     , pendingChanges = []
     , lastFrameTime = Time.millisToPosix 0
     , camera = Camera.init width height width height
-    , hud = Hud.init width height
     , fx = SceneFx.none
     , zakEnv = zakEnv
     , zakState = zakState
@@ -463,6 +462,7 @@ type Msg
     = AnimationFrame Posix
     | MouseClicked Event
     | MouseMoved Event
+    | MouseLeft
     | SourceReceived String (Result Http.Error String)
     | SceneReceived String (Result Http.Error Scene)
     | SpriteSheetDataReceived String (Result Http.Error SpriteSheet)
@@ -544,12 +544,16 @@ logError =
     logMessage LogError
 
 
-{-| Sets `hoverText` -- the "cursor sentence" under the mouse ("Look at hot
-dog", "Enter Diner") -- by asking Zak: `Game/SystemHelpers.zak`'s
-`_create_hover_name(object)`, a port of real DeloresDev's own function of
-that name, for the hovered object's Zak table (a room object's or an
-inventory item's alike). A string answer is shown; `nil` (no `name`, or
-no such default verb) shows nothing, as does nothing hovered at all.
+{-| Sets `hoverText` -- the text under the mouse ("Look at hot dog",
+"Enter Diner"), drawn at `position` (screen pixels) -- by asking Zak:
+`Game/SystemHelpers.zak`'s `_create_hover_name(object)`, a port of real
+DeloresDev's own function of that name, for the hovered object's Zak
+table (a room object's or an inventory item's alike). A string answer is
+shown; `nil` (no `name`, or no such default verb) shows nothing, as does
+nothing hovered at all.
+
+Asked again on every mouse move, where DeloresDev builds the text once on
+entering an object and only moves it after: same text, simpler state.
 
 Read-only by construction: the `State` the call returns is dropped, apart
 from its `pendingLogs` (it started out as `model.zakState`, so those are
@@ -558,11 +562,11 @@ console. An error is logged on *every* mouse move, deliberately not
 deduplicated -- a broken `_create_hover_name` is a bug to fix, not a
 state to live with quietly.
 -}
-createHoverText : Maybe Value -> PlayingModel -> PlayingModel
-createHoverText hovered model =
+createHoverText : Maybe Value -> Vec2 -> PlayingModel -> PlayingModel
+createHoverText hovered position model =
     case hovered of
         Nothing ->
-            { model | hoverText = "" }
+            { model | hoverText = Nothing }
 
         Just table ->
             case Actor.queryGlobal "_create_hover_name" [ table ] model.zakState of
@@ -571,15 +575,15 @@ createHoverText hovered model =
                         | hoverText =
                             case value of
                                 VString text ->
-                                    text
+                                    Just { text = text, position = position }
 
                                 _ ->
-                                    ""
+                                    Nothing
                     }
                         |> keepLogs state
 
                 Err message ->
-                    logError message { model | hoverText = "" }
+                    logError message { model | hoverText = Nothing }
 
 
 {-| Keeps only the `Debug.log*` output of a read-only Zak query (hover
@@ -1033,10 +1037,14 @@ playingUpdate msg model =
                 Nothing ->
                     -- The hover text previews what a left-click would do -- built
                     -- in Zak (`createHoverText`), for an inventory item (checked
-                    -- first: the row is drawn on top) or a room object alike.
-                    ( createHoverText (hoveredTable event model) model
+                    -- first: the row is drawn on top) or a room object alike --
+                    -- and follows the mouse while it's over one.
+                    ( createHoverText (hoveredTable event model) (screenPoint event) model
                     , Cmd.none
                     )
+
+        MouseLeft ->
+            ( { model | hoverText = Nothing }, Cmd.none )
 
         MouseClicked event ->
             case model.verbMenu of
@@ -1188,7 +1196,7 @@ openVerbMenu table clickPoint model =
             in
             { model
                 | verbMenu = VerbMenu.open screenWidth screenHeight table entries clickPoint
-                , hoverText = ""
+                , hoverText = Nothing
             }
                 |> keepLogs state
 
@@ -1437,6 +1445,9 @@ applyChangesHelp dt changes model =
                                                     , rooms = newRooms
                                                     , actors = newActors
                                                     , zakState = zakState2
+
+                                                    -- Whatever was under the mouse is in the old room.
+                                                    , hoverText = Nothing
                                                 }
 
                                         Nothing ->
@@ -1767,6 +1778,7 @@ sceneView model =
         , Mouse.onClick MouseClicked
         , Mouse.onWithOptions "contextmenu" mouseOptions MouseClicked
         , Mouse.onMove MouseMoved
+        , Mouse.onLeave (\_ -> MouseLeft)
         ]
         (List.concat
             [ case maybeSceneAssets of
@@ -1818,7 +1830,7 @@ sceneView model =
 
                 Nothing ->
                     []
-            , [ Hud.view scaling model ]
+            , model.hoverText |> Maybe.map HoverText.view |> Maybe.map List.singleton |> Maybe.withDefault []
             , model.verbMenu |> Maybe.map VerbMenu.view |> Maybe.map List.singleton |> Maybe.withDefault []
             , renderBalloons model
             , renderHotspots model

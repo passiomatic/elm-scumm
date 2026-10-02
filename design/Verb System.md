@@ -7,7 +7,7 @@ How DeloresDev's verb system works, where this engine's own verb pipeline stands
 ## Current engine status
 
 - **The hover text (cursor sentence) is built in Zak** (phase 1, done):
-  - On every `MouseMoved`, `Main.createHoverText` calls `_create_hover_name(object)` (DeloresDev's exact signature) in `Game/SystemHelpers.zak` through `Actor.queryGlobal`, for a room object or an inventory item alike, and shows the returned string in `hoverText` (rendered by `Hud.view`).
+  - On every `MouseMoved`, `Main.createHoverText` calls `_create_hover_name(object)` (DeloresDev's exact signature) in `Game/SystemHelpers.zak` through `Actor.queryGlobal`, for a room object or an inventory item alike, and shows the returned string in `hoverText`, drawn at the mouse by `Engine.HoverText.view` (DeloresDev's `createHoverText`/`positionHoverText`).
   - `_create_hover_name` follows DeloresDev's rule: no `name` → nothing; a default verb the object doesn't have, or whose `verb_ok_*` says no → nothing; `<verb>_desc` replaces the sentence; otherwise `master_verb_names[verb] + " " + name`. `name` can be a function (`get_value`).
   - `_replace_object_item` (the `$NOUN1$/$NOUN2$` template filler) is ported, waiting for drag-and-drop (`design/Inventory.md`, phase 3). The old click-to-arm "Use X with" path is gone.
   - Content now carries DeloresDev's names: "door" + `verb_use_desc` "Leave the Diner"/"Enter Diner", "hot dog", "radio", "menu", "fireballs". Dave has a placeholder `verb_talk_to` until Yack.

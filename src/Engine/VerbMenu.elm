@@ -77,7 +77,7 @@ margin =
 
 
 {-| Every row's hit-test (and backing) width -- wide enough for the
-longest single-noun label ("Push right") in the `.sentence` font.
+longest single-noun label ("Push right") in the `.hover-text` font.
 -}
 width : Float
 width =

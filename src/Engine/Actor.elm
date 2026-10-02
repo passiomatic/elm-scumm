@@ -851,7 +851,11 @@ callVerb state fnValue args =
 -- RENDERING
 
 
-{-| `sceneScaling` is the current room's own pixels-per-unit factor
+{-| The actor's speech balloon, centered just above its hotspot
+(`absHotspot`): this gives the middle of the hotspot's top edge, in screen
+pixels, and `.balloon`'s CSS sits the balloon on that point.
+
+`sceneScaling` is the current room's own pixels-per-unit factor
 (`Main.elm`'s `sceneScalingFor`, derived from `Engine.Scene.Scene.roomScale`)
 -- a parameter, not a hardcoded constant, since it varies per room
 (Diner's is `4`, MainStreet/AStreet's `3`) and this balloon has to land
@@ -876,9 +880,13 @@ renderBalloon sceneScaling selectedActorId actor translation =
                     else
                         actor.name ++ ": "
 
+                hotspot =
+                    absHotspot actor
+
+                -- The middle of the hotspot's top edge: `.balloon` sits
+                -- on it, centered.
                 position =
-                    -- Put balloon a bit higher than actor
-                    Vector2.add actor.position (vec2 (actor.hotspot.width / 2) -8)
+                    vec2 (hotspot.x + hotspot.width / 2) hotspot.y
 
                 p =
                     Vector2.sub position translation

@@ -255,12 +255,15 @@ main{
     background: white
 }
 
+/* A speech balloon. `left`/`top` (set by `Engine.Actor.renderBalloon`) are
+   the middle of the actor's hotspot top edge; the balloon sits on it,
+   centered. */
 .balloon {
     position: absolute;
     top: 0;
     left: 0;
     z-index: 10;
-    margin-left: calc(var(--balloon-width) / 2 * -1);
+    translate: -50% -100%;
     width: var(--balloon-width);
     display: flex;    
     justify-content: center;

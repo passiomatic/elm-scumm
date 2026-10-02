@@ -17,13 +17,16 @@ screen, which needs its width.
 import AltMath.Vector2 exposing (Vec2)
 import Html as H exposing (Html)
 import Html.Attributes as A
+import Html.Keyed
 
 
-{-| The text, and the mouse position it follows.
+{-| The text, the mouse position it follows, and which object it's about
+(`target`: any string unique to the hovered object).
 -}
 type alias HoverText =
     { text : String
     , position : Vec2
+    , target : String
     }
 
 
@@ -35,11 +38,21 @@ offset =
     20
 
 
+{-| Keyed by `target`, so a newly hovered object gets a new element, and
+`.hover-text`'s CSS animation (DeloresDev's `imageQuickPop`) plays again,
+as DeloresDev pops the text each time it's created. Moving over the same
+object keeps the element, so it doesn't.
+-}
 view : HoverText -> Html msg
-view { text, position } =
-    H.div
-        [ A.class "hover-text"
-        , A.style "left" (String.fromFloat position.x ++ "px")
-        , A.style "top" (String.fromFloat (position.y - offset) ++ "px")
+view { text, position, target } =
+    Html.Keyed.node "div"
+        [ A.style "display" "contents" ]
+        [ ( target
+          , H.div
+                [ A.class "hover-text"
+                , A.style "left" (String.fromFloat position.x ++ "px")
+                , A.style "top" (String.fromFloat (position.y - offset) ++ "px")
+                ]
+                [ H.text text ]
+          )
         ]
-        [ H.text text ]

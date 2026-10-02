@@ -575,7 +575,7 @@ createHoverText hovered position model =
                         | hoverText =
                             case value of
                                 VString text ->
-                                    Just { text = text, position = position }
+                                    Just { text = text, position = position, target = hoverTarget model.zakState table text }
 
                                 _ ->
                                     Nothing
@@ -584,6 +584,22 @@ createHoverText hovered position model =
 
                 Err message ->
                     logError message { model | hoverText = Nothing }
+
+
+{-| A string unique to a hovered object, keying its hover text: its engine
+id, or for an inventory item (which has none) its key, else the text.
+-}
+hoverTarget : State -> Value -> String -> String
+hoverTarget state table text =
+    case ( Load.readField state table "_id", Load.readField state table "_key" ) of
+        ( Just (VNumber id), _ ) ->
+            String.fromFloat id
+
+        ( _, Just (VString key) ) ->
+            key
+
+        _ ->
+            text
 
 
 {-| Keeps only the `Debug.log*` output of a read-only Zak query (hover

@@ -23,12 +23,7 @@
 # ----------------------------------------------------------------------------
 
 let _base_actor = {
-    talkColor = function(self):
-        if Table.contains(self, "talk_color"):
-            return self.talk_color
-        end
-        return "#ffffffff"
-    end,
+    talk_color = "#ffffff",
     enter = function(self): return nil end,
     exit = function(self): return nil end,
     hide_default_layers = function(self):
@@ -77,7 +72,7 @@ let define_actor = function(name, table):
     # would need its own override (same limitation the original,
     # unconditional-for-every-actor literal already had).
     Actor.set_hotspot(actor, { x = -18, y = -20 }, { x = 18, y = 50 })
-    if Table.contains(actor, "init") and type(actor.init) == "function":
+    if Table.contains(actor, "init") and is_function(actor.init):
         actor.init(actor)
     end
     return actor

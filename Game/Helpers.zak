@@ -103,3 +103,30 @@ const REACH_NONE = 0
 const REACH_LOW = 1
 const REACH_MED = 2
 const REACH_HIGH = 3
+
+# ----------------------------------------------------------------------------
+#
+#  Real `Defines.dinky`'s own COLOR_* block, ported as `"#rrggbbaa"` hex
+#  strings Chosen to match `Engine.Helpers.colorToString`/`stringToColor`'s 
+#
+# ----------------------------------------------------------------------------
+
+const COLOR_NONE = "#00000000"
+const COLOR_BLACK = "#000000ff"
+const COLOR_WHITE = "#ffffffff"
+const COLOR_RED = "#ff0000ff"
+const COLOR_BROWN = "#805000ff"
+const COLOR_GREEN = "#00ff00ff"
+const COLOR_BLUE = "#0000ffff"
+const COLOR_YELLOW = "#ffff00ff"
+const COLOR_CYAN = "#00ffffff"
+const COLOR_PURPLE = "#ff00ffff"
+const COLOR_LIGHTGRAY = "#b0b0b0ff"
+const COLOR_GRAY = "#808080ff"
+const COLOR_ORANGE = "#ff8000ff"
+const COLOR_LIGHTPURPLE = "#ff80ffff"
+const COLOR_DARKRED = "#040000ff"
+const COLOR_DARKGREEN = "#004000ff"
+const COLOR_LIGHTGREEN = "#80ff80ff"
+const COLOR_DARKBLUE = "#000040ff"
+const COLOR_DARKGRAY = "#404040ff"

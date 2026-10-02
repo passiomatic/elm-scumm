@@ -2,6 +2,7 @@ module Test.Actor exposing (suite)
 
 import AltMath.Vector2 as Vector2 exposing (vec2)
 import AltMath.Vector2.Extra as Vector2
+import Color
 import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, WorldChange(..))
 import Engine.Actor as Actor
@@ -772,7 +773,7 @@ motorsSuite =
             \_ ->
                 let
                     actor0 =
-                        Actor.make 1000 "Hero" |> Actor.say "Hi" []
+                        Actor.make 1000 "Hero" |> Actor.say Color.white "Hi" []
 
                     ( arrived1, actor1 ) =
                         Actor.update 2.5 actor0
@@ -792,7 +793,7 @@ motorsSuite =
             \_ ->
                 let
                     actor0 =
-                        Actor.make 1000 "Hero" |> Actor.say "One" [ "Two" ]
+                        Actor.make 1000 "Hero" |> Actor.say Color.white "One" [ "Two" ]
 
                     actors =
                         List.foldl
@@ -810,13 +811,39 @@ motorsSuite =
                 in
                 List.map talkingText actors
                     |> Expect.equal [ Just "One", Just "One", Just "Two", Just "Two", Nothing ]
+        , test "a queued line keeps the color its first line started with" <|
+            \_ ->
+                let
+                    red =
+                        Color.rgb 1 0 0
+
+                    ( _, actor1 ) =
+                        Actor.make 1000 "Hero" |> Actor.say red "One" [ "Two" ] |> Actor.update 2.5
+
+                    ( _, actor2 ) =
+                        Actor.update 2.5 actor1
+
+                    colorOf actor =
+                        actor.motors
+                            |> List.filterMap
+                                (\motor ->
+                                    case motor of
+                                        Engine.Talking data ->
+                                            Just ( data.text, data.color )
+
+                                        _ ->
+                                            Nothing
+                                )
+                in
+                colorOf actor2
+                    |> Expect.equal [ ( "Two", red ) ]
         , test "a new say replaces the line showing and drops the queued ones" <|
             \_ ->
                 let
                     actor0 =
                         Actor.make 1000 "Hero"
-                            |> Actor.say "One" [ "Two" ]
-                            |> Actor.say "New" []
+                            |> Actor.say Color.white "One" [ "Two" ]
+                            |> Actor.say Color.white "New" []
 
                     ( _, actor1 ) =
                         Actor.update 2.5 actor0
@@ -833,7 +860,7 @@ motorsSuite =
                         -- 50 px at 110 px/s: 33 px the first frame, the rest the second.
                         Actor.make 1000 "Hero"
                             |> Actor.walkTo (vec2 0 0) [] (vec2 50 0) Nothing
-                            |> Actor.say "Hi" []
+                            |> Actor.say Color.white "Hi" []
 
                     ( arrived1, actor1 ) =
                         Actor.update 0.3 actor0
@@ -1033,7 +1060,7 @@ queryStateSuite =
                         Actor.make 1000 "Taylor"
                             |> Actor.setZakBehavior value
                             |> Actor.walkTo (vec2 0 0) [] (vec2 100 100) Nothing
-                            |> Actor.say "Hi" []
+                            |> Actor.say Color.white "Hi" []
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setRoom 3
                             |> Actor.setDirection Back

@@ -30,6 +30,7 @@ module Engine.Actor exposing
     , restingAnimation
     , stampCurrentScene
     , say
+    , talkColor
     , lineDuration
     , setDirection
     , setHotspot
@@ -85,6 +86,7 @@ import Engine.Shaders as Shaders
 import Engine.Sprite as Sprite
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.Geometry as Geometry exposing (Rect)
+import Engine.Helpers as Helpers
 import Html as H exposing (..)
 import Html.Attributes as A
 import List.Extra
@@ -267,21 +269,37 @@ lineDuration text =
     max sayLineMinTime ((sayLineBaseTime + sayLineCharTime * toFloat (String.length text)) / (0.2 + sayLineSpeed))
 
 
-{-| Starts the actor saying `text`, then each of `queued` in turn,
-replacing whatever it was saying before, queued lines included (TWP's
-`Talking::disable` clears them too).
+{-| Starts the actor saying `text`, then each of `queued` in turn, in
+`color` (`talkColor`), replacing whatever it was saying before, queued
+lines included (TWP's `Talking::disable` clears them too).
 -}
-say : String -> List String -> Actor -> Actor
-say text queued actor =
-    replaceMotor (Talking (talkingData text queued)) actor
+say : Color -> String -> List String -> Actor -> Actor
+say color text queued actor =
+    replaceMotor (Talking (talkingData color text queued)) actor
 
 
-talkingData : String -> List String -> Engine.TalkingData
-talkingData text queued =
+talkingData : Color -> String -> List String -> Engine.TalkingData
+talkingData color text queued =
     { text = text
     , timeout = lineDuration text
     , queued = queued
+    , color = color
     }
+
+
+{-| The color an actor's lines are drawn in: its table's `talk_color`, a
+`"#rrggbb"` or `"#rrggbbaa"` string, or white without one -- DeloresDev's
+`base_actor.talkColor()` (`ActorHelpers.dinky`), which `_startSayline`
+asks each time a line starts.
+-}
+talkColor : State -> Actor -> Color
+talkColor state actor =
+    case actor.zakBehavior |> Maybe.andThen (\table -> Load.readField state table "talk_color") of
+        Just (VString color) ->
+            Helpers.stringToColor color
+
+        _ ->
+            Color.white
 
 
 {-| Removes any currently active `Talking` motor, leaving other motors (e.g.
@@ -897,7 +915,11 @@ renderBalloon sceneScaling selectedActorId actor translation =
                 , A.style "top" (String.fromFloat p.y ++ "px")
                 , A.style "left" (String.fromFloat p.x ++ "px")
                 ]
-                [ H.div [ A.class "balloon__content" ] [ H.text (actorName ++ data.text) ]
+                [ H.div
+                    [ A.class "balloon__content"
+                    , A.style "color" (Color.toCssString data.color)
+                    ]
+                    [ H.text (actorName ++ data.text) ]
                 ]
 
         Nothing ->
@@ -1623,7 +1645,7 @@ updateTalking dt actor =
             else
                 case data.queued of
                     next :: rest ->
-                        replaceMotor (Talking (talkingData next rest)) actor
+                        replaceMotor (Talking (talkingData data.color next rest)) actor
 
                     [] ->
                         removeMotor (Talking data) actor

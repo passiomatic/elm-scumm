@@ -22,6 +22,7 @@ See `Engine.Actor`/`Engine.Scene` for helper functions that work with these type
 -}
 
 import AltMath.Vector2 exposing (Vec2)
+import Color exposing (Color)
 import Dict exposing (Dict)
 import Engine.Direction exposing (Direction)
 import Engine.SceneFx exposing (..)
@@ -280,6 +281,11 @@ type alias TalkingData =
        `text` times out -- TWP's `Talking._texts`.
     -}
     , queued : List String
+
+    {- The balloon's text color, the actor's `talk_color` when the line
+       started (`Engine.Actor.talkColor`).
+    -}
+    , color : Color
     }
 
 

@@ -1,6 +1,7 @@
 module Test.Engine.Actor exposing (suite)
 
 import AltMath.Vector2 exposing (vec2)
+import Color
 import Dict
 import Engine exposing (Actor, Playback(..))
 import Engine.Geometry exposing (Rect)
@@ -146,6 +147,16 @@ suite =
                 \_ ->
                     runWithState "return Actor.say_line(\"Hi\")"
                         |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+            ]
+        , describe "talkColor (DeloresDev's base_actor.talkColor())" <|
+            [ test "the actor table's talk_color" <|
+                \_ ->
+                    talkColorOf "return define_actor(\"Taylor\", { talk_color = \"#ff000080\" })"
+                        |> Expect.equal (Ok (Color.rgba 1 0 0 (128 / 255)))
+            , test "white without one" <|
+                \_ ->
+                    talkColorOf "return { }"
+                        |> Expect.equal (Ok Color.white)
             ]
         , describe "Actor.shut_up()" <|
             [ test "queues a shut_up effect with no arguments" <|
@@ -1661,3 +1672,11 @@ isTypeError expected result =
 
         _ ->
             Expect.fail "expected a TypeError"
+
+
+{-| `Actor.talkColor` for an actor whose table the script returns.
+-}
+talkColorOf : String -> Result Error Color.Color
+talkColorOf source =
+    runWithState source
+        |> Result.map (\( table, state ) -> Actor.talkColor state (Actor.make 1000 "Taylor" |> Actor.setZakBehavior table))

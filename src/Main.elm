@@ -1295,7 +1295,7 @@ applyChangesHelp dt changes model =
                 ActorSay actorId text queued ->
                     let
                         newActors =
-                            Engine.updateActor actorId (Actor.say text queued) model.actors
+                            Engine.updateActor actorId (\actor -> Actor.say (Actor.talkColor model.zakState actor) text queued actor) model.actors
                     in
                     applyChangesHelp dt rest { model | actors = newActors }
 

@@ -124,11 +124,20 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
 
 /* From http://pizzadude.dk */
 @font-face {
-    font-family: "Invasion";
+    font-family: "Savior1";
     src:
-        local("Invasion"),
+        local("Savior1"),
         url("./invasion2000.woff2") format("woff2"),
         url("./invasion2000.woff") format("woff");
+}
+
+/* https://www.dafont.com/savior.font */
+@font-face {
+    font-family: "Savior1";
+    src:
+        local("Savior1"),
+        url("./savior1.woff2") format("woff2"),
+        url("./savior1.woff") format("woff");
 }
   
 html,
@@ -137,7 +146,7 @@ body {
 }
 
 body {
-    font: normal 100%/1.5rem var(--base-font);
+    font: normal 150%/1.5rem var(--base-font);
     color: white;
     background: #222;
 }
@@ -175,14 +184,14 @@ main{
 }
 
 .say-line {
-    font-family: Invasion, sans-serif;
-    font-size: 1.25rem;
+    font-family: Savior1, sans-serif;
+    font-size: 2rem;
     color: white;
 }
 
 .sentence {
-    font-family: Invasion, sans-serif;
-    font-size: 1.25rem;
+    font-family: Savior1, sans-serif;
+    font-size: 2rem;
     color: white;
 }
 
@@ -201,8 +210,8 @@ main{
     right: 0;
     text-align: center;
     white-space: nowrap;
-    font-family: Invasion, sans-serif;
-    font-size: 1.25rem;
+    font-family: Savior1, sans-serif;
+    font-size: 2rem;
     color: white;
 }
 
@@ -237,7 +246,8 @@ main{
 
 .balloon__content {
     background: rgba(0, 0, 0, 0.65);
-    font-family: Invasion, sans-serif;
+    font-family: Savior1, sans-serif;
+    font-size: 2rem;
     border-radius: .25rem;
     padding: .5rem;
     line-height: 1;

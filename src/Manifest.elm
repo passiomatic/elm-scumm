@@ -55,6 +55,7 @@ spriteSheetData =
     , ( "Diner", "SpriteSheets/Diner.json" )
     , ( "Inventory", "SpriteSheets/Inventory.json" )
     , ( "MainStreet", "SpriteSheets/MainStreet.json" )
+    , ( "Sandy", "SpriteSheets/Sandy.json" )
     ]
 
 
@@ -69,6 +70,7 @@ textures =
     , ( "Diner", "SpriteSheets/Diner.png" )
     , ( "Inventory", "SpriteSheets/Inventory.png" )
     , ( "MainStreet", "SpriteSheets/MainStreet.png" )
+    , ( "Sandy", "SpriteSheets/Sandy.png" )
     ]
 
 
@@ -77,9 +79,10 @@ costumes =
     [ ( "CoronerAnimation", "Animation/CoronerAnimation.json" )
     , ( "DaveAnimation", "Animation/DaveAnimation.json" )
     , ( "DeloresAnimation", "Animation/DeloresAnimation.json" )
+    , ( "SandyAnimation", "Animation/SandyAnimation.json" )
     ]
 
 
 totalFiles : Int
 totalFiles =
-    36
+    39

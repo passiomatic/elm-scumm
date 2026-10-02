@@ -192,6 +192,27 @@ let defineDave = function():
     return nil
 end
 
+# The Diner's cashier (`DEFINE_ACTOR("sandy", {...})`,
+# `Scripts/Defines/DefineActors.dinky`): `name`/`talk_color`/
+# `default_costume`/`default_verb` transfer, as for Dave. `jibber_sid`,
+# `article` and `VERB(talkto)` (a yack, `"Sandy:returning"`) don't port
+# yet. Her `init()` placement lives in `Diner.zak`, next to Dave's.
+let defineSandy = function():
+    let Sandy = define_actor("Sandy", {
+        name = "Sandy",
+        talk_color = "#fcfc54ff",
+        default_costume = "SandyAnimation",
+        default_verb = "verb_talk_to",
+
+        # Placeholder until Yack exists, as for Dave.
+        verb_talk_to = function(self):
+            Actor.say_line(Actor.current(), "I don't think she wants to chat right now.")
+            return nil
+        end
+    })
+    return nil
+end
+
 # Rooms -- each of these `import`s only *defines* `defineDiner`/
 # `defineAStreet`/`defineMainStreet` (functions, not yet called), so
 # unlike before, this doesn't need to come after `defineHero`/
@@ -264,6 +285,7 @@ let main = function():
     Actor.select(Delores)
     # defineCoroner()
     defineDave()
+    defineSandy()
     defineDiner()
     defineAStreet()
     defineAlleyway()

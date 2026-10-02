@@ -230,6 +230,16 @@ let Diner = define_scene("Diner", {
 #
 Actor.place_at(Dave, Diner, { x = 253, y = 104 })
 
+# Sandy's `init()`: `actorAt(sandy, Diner, Diner.sandyCashRegisterSpot)`
+# and `actorUsePos(sandy, Diner.spotPlayerSandyTalk)`. Neither native
+# takes a spot here yet, so the coordinates come from `Diner.json`:
+# `sandyCashRegisterSpot` is at (181, 107), facing Left;
+# `spotPlayerSandyTalk` is at (136, 106), facing Right, so her use
+# position is (136 - 181, 106 - 107) relative to her.
+Actor.place_at(Sandy, Diner, { x = 181, y = 107 })
+Actor.face(Sandy, "Left")
+Actor.set_use_position(Sandy, { x = -45, y = -1 }, "Right")
+
 # Coroner has no `default_costume`/door to walk through of his own -- unlike
 # Delores (placed via the boot ChangeRoom mechanism, World.elm's
 # startupScript), he just needs a fixed spot in his usual scene. See

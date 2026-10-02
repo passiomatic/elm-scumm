@@ -82,6 +82,20 @@ suite =
                 \_ ->
                     Walkbox.contains (Vec2 50 50) square
                         |> Expect.equal False
+            , test "a point on an edge, or within TWP's tolerance of it, is contained" <|
+                \_ ->
+                    [ Vec2 5 0, Vec2 5 -0.5, Vec2 10.3 5 ]
+                        |> List.map (\point -> Walkbox.contains point square)
+                        |> Expect.equal [ True, True, True ]
+            , test "a point just past that tolerance is not" <|
+                \_ ->
+                    [ Vec2 5 -1, Vec2 11 5 ]
+                        |> List.map (\point -> Walkbox.contains point square)
+                        |> Expect.equal [ False, False ]
+            , test "containsAnyStrictly has no tolerance outside the boundary" <|
+                \_ ->
+                    ( Walkbox.containsAnyStrictly (Vec2 5 -0.5) [ square ], Walkbox.containsAnyStrictly (Vec2 5 5) [ square ] )
+                        |> Expect.equal ( False, True )
             , test "a degenerate polygon (fewer than 3 points) contains nothing" <|
                 \_ ->
                     Walkbox.contains (Vec2 0 0) { name = Nothing, polygon = [ Vec2 0 0, Vec2 1 1 ] }

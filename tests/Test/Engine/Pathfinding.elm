@@ -201,6 +201,11 @@ suite =
                     Pathfinding.findPath diner (Vec2 280 100) (Vec2 100 140)
                         |> arrival (Vec2 280 100)
                         |> Expect.equal (Walkbox.clampToWalkable (Vec2 100 140) [ dinerKitchen ])
+            , test "a target just off the floor's edge (Sandy's talk spot, by the counter) is snapped onto the edge and still reached" <|
+                \_ ->
+                    Pathfinding.findPath diner (Vec2 104 98) (Vec2 136 106)
+                        |> arrival (Vec2 104 98)
+                        |> Expect.equal (Walkbox.clampToWalkable (Vec2 136 106) [ dinerFloor ])
             , test "a walk across the seam between the two main-floor walkboxes still goes straight there" <|
                 \_ ->
                     Pathfinding.findPath diner (Vec2 100 110) (Vec2 100 150)

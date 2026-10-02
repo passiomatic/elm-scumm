@@ -3,6 +3,7 @@ module Engine.Walkbox exposing
     , codec
     , contains
     , containsAny
+    , containsAnyStrictly
     , clampToWalkable
     , visible
     , edges
@@ -22,7 +23,7 @@ their y into this codebase's top-down convention, once, at conversion
 time, so nothing here parses or flips anything.
 
 **`elm-geometry` (`Polygon2d`/`Point2d`) is used internally here for
-`contains`, and nowhere else in this module or exposed to any caller** --
+`containsStrictly`, and nowhere else in this module or exposed to any caller** --
 every public signature stays plain `Vec2` (`AltMath.Vector2`), the same
 convention every other engine module already follows (`Engine.Scale`,
 `Engine.Geometry.Rect`, `Engine.Direction` are all plain records/floats
@@ -60,20 +61,61 @@ codec =
         |> Codec.buildObject
 
 
-{-| Is `point` inside this one walkbox -- the real point-in-polygon test,
-via `elm-geometry`'s own `Polygon2d.contains` rather than hand-rolled
-ray-casting/cross-product math. A degenerate polygon (fewer than 3 real
-points, structurally shouldn't happen with real data but not worth a
-crash over) contains nothing.
+{-| Is `point` inside this one walkbox, or on its boundary -- TWP's
+`Walkbox::contains`, whose `toleranceOnOutside` defaults to true
+(`room.cpp`, `graph.h`). A point on an edge counts as inside, so a target
+`clampToWalkable` snapped onto an edge stays walkable despite rounding.
+A degenerate polygon (fewer than 3 points) contains nothing.
 -}
 contains : Vec2 -> Walkbox -> Bool
 contains point walkbox =
+    containsStrictly point walkbox || isOnEdge point walkbox
+
+
+{-| Is `point` strictly inside this one walkbox, with no tolerance on the
+boundary -- `elm-geometry`'s own `Polygon2d.contains`. For checks that
+must not count a point hugging an edge as inside (`Engine.Pathfinding`'s
+`edgeBlocks`, stepping just past a wall).
+-}
+containsStrictly : Vec2 -> Walkbox -> Bool
+containsStrictly point walkbox =
     case toPolygon2d walkbox.polygon of
         Just polygon ->
             Polygon2d.contains (toPoint2d point) polygon
 
         Nothing ->
             False
+
+
+{-| TWP's boundary test, from `Walkbox::contains`: `point` is on an edge
+when the two distances from it to the edge's ends add up to barely more
+than the edge itself, `(d1 + d2)² - length² < 2`. That allows up to about
+0.7 px off the middle of an edge, less towards its ends.
+-}
+isOnEdge : Vec2 -> Walkbox -> Bool
+isOnEdge point walkbox =
+    List.length walkbox.polygon
+        >= 3
+        && List.any
+            (\( a, b ) ->
+                let
+                    d1 =
+                        Vector2.distance point a
+
+                    d2 =
+                        Vector2.distance point b
+
+                    length =
+                        Vector2.distance a b
+                in
+                (d1 + d2) ^ 2 - length ^ 2 < edgeEpsilon
+            )
+            (edges walkbox)
+
+
+edgeEpsilon : Float
+edgeEpsilon =
+    2
 
 
 {-| Is `point` inside *any* of the given walkboxes. `Engine.Pathfinding`
@@ -84,6 +126,13 @@ walkable for that actor.
 containsAny : Vec2 -> List Walkbox -> Bool
 containsAny point walkboxes =
     List.any (contains point) walkboxes
+
+
+{-| `containsAny` with `containsStrictly`: no tolerance on the boundary.
+-}
+containsAnyStrictly : Vec2 -> List Walkbox -> Bool
+containsAnyStrictly point walkboxes =
+    List.any (containsStrictly point) walkboxes
 
 
 {-| The closest walkable point to `point` -- `point` itself if it's

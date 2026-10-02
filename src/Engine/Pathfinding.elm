@@ -359,7 +359,9 @@ edgeBlocks walkboxes start to ( v1, v2 ) =
                     justPast =
                         Vector2.add intersection (Vector2.scale pastCrossingStep (Vector2.normalize (Vector2.sub to start)))
                 in
-                not (Walkbox.containsAny justPast walkboxes)
+                -- Strictly: a point this close past a wall can still be within
+                -- `contains`' own tolerance of it, and must not count as walkable.
+                not (Walkbox.containsAnyStrictly justPast walkboxes)
 
 
 {-| World units to step past a crossing, continuing in the segment's own

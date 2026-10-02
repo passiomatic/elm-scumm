@@ -975,8 +975,8 @@ suite =
                     Actor.renderScale 0.6 (Actor.make 3000 "radio")
                         |> Expect.within (Expect.Absolute 0.0001) 1
             ]
-        , describe "Actor.place_at(actor, room, position) -- actor-first, consistent with every other native above, matching real actorAt(actor, room, x, y)" <|
-            [ test "queues an place_at effect naming the actor's id, the room's id, and the position" <|
+        , describe "Actor.place_at(actor, room, target) -- DeloresDev's actorAt(actor, room, pos|object|actor)" <|
+            [ test "a position queues place_at_position, naming the actor's id, the room's id, and the position" <|
                 \_ ->
                     case
                         runWithState
@@ -992,7 +992,7 @@ suite =
                             -- define_scene a set_interactive for each object it adds --
                             -- filtered out here, this test is only about place_at's own effect.
                             List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible" && e.name /= "set_interactive") state.pendingEffects
-                                |> Expect.equal [ { name = "place_at", args = [ VNumber 1000, VNumber 3, VNumber 10, VNumber 20 ] } ]
+                                |> Expect.equal [ { name = "place_at_position", args = [ VNumber 1000, VNumber 3, VNumber 10, VNumber 20 ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -1006,7 +1006,7 @@ suite =
                             """
                     of
                         Err (RuntimeError (TypeError { expected })) ->
-                            Expect.equal "an actor table, a room table, and a { x, y } position table" expected
+                            Expect.equal "an actor table (with an id field)" expected
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
@@ -1020,7 +1020,7 @@ suite =
                             """
                     of
                         Err (RuntimeError (TypeError { expected })) ->
-                            Expect.equal "an actor table, a room table, and a { x, y } position table" expected
+                            Expect.equal "a scene table (with an id field)" expected
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
@@ -1035,10 +1035,22 @@ suite =
                             """
                     of
                         Err (RuntimeError (TypeError { expected })) ->
-                            Expect.equal "an actor table, a room table, and a { x, y } position table" expected
+                            Expect.equal "a { x, y } position, or an object, spot or actor table" expected
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "a spot of that scene queues place_at_object, naming the actor, the room and the spot" <|
+                \_ ->
+                    placeAtEffects "let diner = define_scene(\"Diner\", {})\nActor.place_at(taylor, diner, diner.daveSpot1)"
+                        |> Expect.equal (Ok [ { name = "place_at_object", args = [ VNumber 1000, VNumber 3, VNumber 3002 ] } ])
+            , test "another actor queues place_at_object too" <|
+                \_ ->
+                    placeAtEffects "let diner = define_scene(\"Diner\", {})\nlet bob = define_actor(\"Bob\", {})\nActor.place_at(taylor, diner, bob)"
+                        |> Expect.equal (Ok [ { name = "place_at_object", args = [ VNumber 1000, VNumber 3, VNumber 1001 ] } ])
+            , test "a spot of another scene is a TypeError" <|
+                \_ ->
+                    placeAtEffects "let diner = define_scene(\"Diner\", {})\nActor.place_at(taylor, diner, { _id = 3002, _scene_id = 99 })"
+                        |> isTypeError "an object or spot of that same scene"
             , test "wrong argument count" <|
                 \_ ->
                     runWithState "return Actor.place_at(1, 2)"
@@ -1630,3 +1642,22 @@ dinerCharacter feetY =
         |> Actor.setPosition (vec2 299 75.5)
         |> Actor.setHotspot { x = -10, y = -10, width = 20, height = 20 }
         |> (\actor -> { actor | zOrder = Actor.actorZOrder 180 feetY })
+
+
+{-| The `place_at_*` effects a script queues, after `let taylor =
+define_actor("Taylor", {})`.
+-}
+placeAtEffects : String -> Result Error (List Runtime.Effect)
+placeAtEffects source =
+    runWithState ("let taylor = define_actor(\"Taylor\", {})\n" ++ source ++ "\nreturn nil")
+        |> Result.map (Tuple.second >> .pendingEffects >> List.filter (\e -> String.startsWith "place_at" e.name))
+
+
+isTypeError : String -> Result Error a -> Expect.Expectation
+isTypeError expected result =
+    case result of
+        Err (RuntimeError (TypeError error)) ->
+            Expect.equal expected error.expected
+
+        _ ->
+            Expect.fail "expected a TypeError"

@@ -14,7 +14,7 @@ Side by side for direct comparison: the real Dinky function against whatever Zak
 |---|---|---|---|
 | `sayLine()` / `sayLine(text)` / `sayLine(actor,text)` | `Actor.say_line(actor, text, ...)` / `Actor.shut_up()` | Actor talks using `text`, then each further line in turn; no-arg form stops everyone talking, `null` text skips the line. | **336** |
 | `playAnimation(actor,animation[,loop])` | `Actor.play_animation(actor, animation, loop=false)` | Plays a named animation, looping if set. | **66** |
-| `actorAt(actor,[room,]pos\|object\|actor)` | `Actor.place_at(actor, room, position)` — `room` always required, position-only target | Places an actor at a position/object/another actor's spot. | **43** |
+| `actorAt(actor,[room,]pos\|object\|actor)` | `Actor.place_at(actor, room, target)` — `room` always required; `target` a position, object, spot or actor | Places an actor at a position/object/another actor's spot. | **43** |
 | `actorWalkTo(actor,pos\|object\|actor[,dir])` | `Actor.walk_to(actor, position\|object\|actor[, direction])` | Walks actor to a target, then faces `dir`. | **33** |
 | `isActorInRoom(actor[,room])` | `Actor.is_in_scene(actor, room)` — explicit args only, no ambient-actor/room fallback | True if actor is in `room` (or the current room if omitted). | 22 |
 | `actorTurnTo(actor,pos\|dir\|object\|actor)` | `Actor.face(actor, direction)` — folded with `actorFace` below, direction-only target | Turns to face a target over 2 frames. | 22 |

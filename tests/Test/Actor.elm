@@ -670,6 +670,14 @@ approachSuite =
             \_ ->
                 Actor.approach (vec2 100.5 50) (vec2 0 0) character
                     |> Expect.equal { position = vec2 100 50, facing = Nothing }
+        , test "usePlace (where place_at puts an actor): a spot's position plus its use position, facing its use direction" <|
+            \_ ->
+                Actor.usePlace (vec2 0 0) { spot | usePosition = vec2 5 2, useDirection = Left }
+                    |> Expect.equal { position = vec2 105 52, facing = Left }
+        , test "usePlace on a character: its feet, facing its use direction" <|
+            \_ ->
+                Actor.usePlace (vec2 0 0) character
+                    |> Expect.equal { position = vec2 100 50, facing = character.useDirection }
         ]
 
 

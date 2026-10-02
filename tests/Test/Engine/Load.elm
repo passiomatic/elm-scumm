@@ -238,10 +238,14 @@ suite =
                 \_ ->
                     Load.toWorldChange { name = "select_actor", args = [ VNumber 1000 ] }
                         |> Expect.equal (Just (SelectActor 1000))
-            , test "place_at" <|
+            , test "place_at_position" <|
                 \_ ->
-                    Load.toWorldChange { name = "place_at", args = [ VNumber 1000, VNumber 3, VNumber 10, VNumber 20 ] }
-                        |> Expect.equal (Just (ActorPlaceAt 1000 3 (Vector2.vec2 10 20)))
+                    Load.toWorldChange { name = "place_at_position", args = [ VNumber 1000, VNumber 3, VNumber 10, VNumber 20 ] }
+                        |> Expect.equal (Just (ActorPlaceAtPosition 1000 3 (Vector2.vec2 10 20) Nothing))
+            , test "place_at_object" <|
+                \_ ->
+                    Load.toWorldChange { name = "place_at_object", args = [ VNumber 1000, VNumber 3, VNumber 3002 ] }
+                        |> Expect.equal (Just (ActorPlaceAtObject 1000 3 3002))
             , test "set_costume" <|
                 \_ ->
                     Load.toWorldChange { name = "set_costume", args = [ VNumber 1000, VString "DeloresDancingAnimation" ] }
@@ -466,7 +470,7 @@ suite =
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal (defineActorDefaults taylor)
-            , test "Actor.place_at drains into an ActorPlaceAt WorldChange, alongside the create_actor effect define_actor already queues" <|
+            , test "Actor.place_at drains into an ActorPlaceAtPosition WorldChange, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let
                         ( taylor, state ) =
@@ -486,7 +490,7 @@ suite =
                             (defineActorDefaults taylor
                                 -- define_scene adds the seeded Diner objects the script left out
                                 ++ [ ActorSetInteractive 3002 False, ActorSetInteractive 3000 False, ActorSetInteractive 3001 False ]
-                                ++ [ ActorPlaceAt 1000 3 (Vector2.vec2 10 20) ]
+                                ++ [ ActorPlaceAtPosition 1000 3 (Vector2.vec2 10 20) Nothing ]
                             )
             ]
         ]

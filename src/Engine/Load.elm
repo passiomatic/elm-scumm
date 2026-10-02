@@ -238,8 +238,11 @@ toWorldChange effect =
         ( "select_actor", [ VNumber id ] ) ->
             Just (SelectActor (round id))
 
-        ( "place_at", [ VNumber subjectId, VNumber roomId, VNumber x, VNumber y ] ) ->
-            Just (ActorPlaceAt (round subjectId) (round roomId) (Vector2.vec2 x y))
+        ( "place_at_position", [ VNumber subjectId, VNumber roomId, VNumber x, VNumber y ] ) ->
+            Just (ActorPlaceAtPosition (round subjectId) (round roomId) (Vector2.vec2 x y) Nothing)
+
+        ( "place_at_object", [ VNumber subjectId, VNumber roomId, VNumber targetId ] ) ->
+            Just (ActorPlaceAtObject (round subjectId) (round roomId) (round targetId))
 
         ( "set_costume", [ VNumber id, VString name ] ) ->
             Just (ActorSetCostume (round id) name)

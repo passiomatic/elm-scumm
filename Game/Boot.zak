@@ -159,12 +159,9 @@ end
 # dialogue/yack/sound machinery gap Coroner's own untransferable fields
 # already have -- none of it ports here either.
 #
-# Real `init()` places him at `actorAt(dave, Diner, Diner.daveSpot1)` --
-# `daveSpot1` is a real scene marker, already carried over into this
-# project's own `Game/Diner.json` (Y-flipped, scene height 180:
-# `pos: (253,76)` -> `{x: 253, y: 104}`), so `Diner.zak`'s own
-# `Actor.place_at(Dave, Diner, ...)` call (mirroring Coroner's own) can
-# use that real coordinate directly, no re-conversion needed. Real
+# Real `init()` places him at `actorAt(dave, Diner, Diner.daveSpot1)`,
+# which `Diner.zak` ports as `Actor.place_at(Dave, Diner,
+# Diner.daveSpot1)`. Real
 # `daveCooking` -- an infinite, `startthread`-driven loop wandering
 # between `daveSpot1`/`2`/`3` and the grill's flame position, playing
 # `cooking`/`stand` animations on random timing (`Scripts/Rooms/

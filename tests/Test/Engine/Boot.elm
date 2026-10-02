@@ -19,7 +19,7 @@ import Zak.Runtime as Runtime exposing (RuntimeError(..), Value(..))
 
 
 {-| `Engine.Boot.attachBehaviors` no longer applies the `WorldChange`s a
-`.zak` boot chain queues (`CreateActor`/`ActorPlaceAt`/`ActorSetHotspot`/
+`.zak` boot chain queues (`CreateActor`/`ActorPlaceAtPosition`/`ActorSetHotspot`/
 `ActorSetLayerVisible`/`ActorSetIgnoresWalkboxes`) itself -- that's now
 `Main.elm`'s own `applyChangesHelp`'s job, the exact same function live
 gameplay already uses (see `Engine.Boot`'s own doc for why the module
@@ -59,8 +59,20 @@ applyTestChange change actors =
         CreateActor id name value ->
             Dict.insert id (Actor.make id name |> Actor.setZakBehavior value) actors
 
-        ActorPlaceAt actorId roomId pos ->
+        ActorPlaceAtPosition actorId roomId pos _ ->
             Dict.update actorId (Maybe.map (\a -> { a | roomId = Just roomId, position = pos })) actors
+
+        ActorPlaceAtObject actorId roomId targetId ->
+            case Dict.get targetId actors of
+                Just target ->
+                    let
+                        use =
+                            Actor.usePlace (Vector2.vec2 0 0) target
+                    in
+                    applyTestChange (ActorPlaceAtPosition actorId roomId use.position (Just use.facing)) actors
+
+                Nothing ->
+                    actors
 
         ActorSetHotspot actorId rect ->
             Dict.update actorId (Maybe.map (Actor.setHotspot rect)) actors

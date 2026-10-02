@@ -770,7 +770,7 @@ game once every one of `Manifest`'s files has landed `Loaded` in all
 five `loading` dicts; otherwise just keeps waiting, whichever ones
 arrived first. Unlike the old staged `Loading -> Booting -> Playing`
 flow, there's no second wait once this succeeds: every costume/texture
-`ActorPlaceAt` could ever need is already real by the time boot's Zak
+`ActorPlaceAtPosition` could ever need is already real by the time boot's Zak
 `main()` runs, so `startPlaying` applies its `changes` immediately.
 -}
 tryStartPlaying : LoadingModel -> ( Model, Cmd Msg )
@@ -796,7 +796,7 @@ tryStartPlaying loading =
 {-| Runs Zak's boot chain and applies its resulting `changes` -- the
 whole reason this can happen in one step, unlike the old
 `tryStartPlaying`/`finishBooting` split, is that every costume/texture
-`ActorPlaceAt`'s anchor math could need is already `Loaded` in `scenes`/
+`ActorPlaceAtPosition`'s anchor math could need is already `Loaded` in `scenes`/
 `spriteSheetData`/`textures`/`costumes` by the time this runs: nothing
 is ever placed against a costume size of `vec2 0 0` and corrected later.
 -}
@@ -1495,12 +1495,31 @@ applyChangesHelp dt changes model =
                     -- hardcoded `Engine.Actor.heroId` constant.
                     applyChangesHelp dt rest { model | currentActorId = Just actorId }
 
-                ActorPlaceAt actorId roomId pos ->
+                ActorPlaceAtPosition actorId roomId pos facing ->
                     let
+                        place a =
+                            Actor.stopWalking a
+                                |> Actor.placeIntoRoom (actorSize model a) pos (Maybe.withDefault a.direction facing) roomId
+
                         newActors =
-                            Engine.updateActor actorId (\a -> Actor.placeIntoRoom (actorSize model a) pos a.direction roomId a) model.actors
+                            Engine.updateActor actorId place model.actors
                     in
                     applyChangesHelp dt rest { model | actors = newActors }
+
+                ActorPlaceAtObject actorId roomId targetId ->
+                    -- Resolved here, from the live target, into an
+                    -- ordinary placement: its use position, facing its
+                    -- use direction (`Actor.usePlace`).
+                    case Actor.get targetId model.actors of
+                        Just target ->
+                            let
+                                use =
+                                    Actor.usePlace (actorSize model target) target
+                            in
+                            applyChangesHelp dt (ActorPlaceAtPosition actorId roomId use.position (Just use.facing) :: rest) model
+
+                        Nothing ->
+                            applyChangesHelp dt rest model
 
                 ActorSetCostume actorId name ->
                     let

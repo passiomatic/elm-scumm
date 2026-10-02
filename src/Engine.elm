@@ -318,7 +318,8 @@ type WorldChange
     | ChangeRoom ActorId ActorId ThreadId
     | CreateActor ActorId String Value
     | SelectActor ActorId
-    | ActorPlaceAt ActorId SceneId Vec2
+    | ActorPlaceAtPosition ActorId SceneId Vec2 (Maybe Direction)
+    | ActorPlaceAtObject ActorId SceneId ActorId
     | ActorSetCostume ActorId String
     | ActorSetUsePosition ActorId Vec2 Direction
     | ActorStopWalking ActorId

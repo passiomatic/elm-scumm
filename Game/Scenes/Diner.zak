@@ -219,25 +219,18 @@ let Diner = define_scene("Diner", {
     })
 })
 
-# Dave's real spot, `daveSpot1` (`Wimpy/Diner.wimpy:1048-1055`,
-# `pos: (253,76)`) -- already carried over into this project's own
-# `Diner.json` (Y-flipped, scene height 180: `{x: 253, y: 104}`), so no
-# re-conversion needed. See `Boot.zak`'s own comment next to
-# `let Dave = define_actor(...)` for what's ported vs. not (a static
-# placement only -- the real `daveCooking` wandering/cooking-animation
-# state machine stays out of scope, same as this file's own header
-# already flags).
-#
-Actor.place_at(Dave, Diner, { x = 253, y = 104 })
+# Dave's `init()`: `actorAt(dave, Diner, Diner.daveSpot1)`, so he stands
+# at the spot facing its use direction. The real `daveCooking` loop isn't
+# ported (see this file's header).
+Actor.place_at(Dave, Diner, Diner.daveSpot1)
 
 # Sandy's `init()`: `actorAt(sandy, Diner, Diner.sandyCashRegisterSpot)`
-# and `actorUsePos(sandy, Diner.spotPlayerSandyTalk)`. Neither native
-# takes a spot here yet, so the coordinates come from `Diner.json`:
-# `sandyCashRegisterSpot` is at (181, 107), facing Left;
-# `spotPlayerSandyTalk` is at (136, 106), facing Right, so her use
-# position is (136 - 181, 106 - 107) relative to her.
-Actor.place_at(Sandy, Diner, { x = 181, y = 107 })
-Actor.face(Sandy, "Left")
+# and `actorUsePos(sandy, Diner.spotPlayerSandyTalk)`.
+# `set_use_position` doesn't take a spot yet, so that one is copied from
+# `Diner.json`: `spotPlayerSandyTalk` is at (136, 106), facing Right, and
+# Sandy's spot at (181, 107), so her use position is (136 - 181,
+# 106 - 107) relative to her.
+Actor.place_at(Sandy, Diner, Diner.sandyCashRegisterSpot)
 Actor.set_use_position(Sandy, { x = -45, y = -1 }, "Right")
 
 # Coroner has no `default_costume`/door to walk through of his own -- unlike

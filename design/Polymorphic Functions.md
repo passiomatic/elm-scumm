@@ -24,14 +24,16 @@ That leaves two holes:
 - `set_interactive`: MainStreet's `bankDoor`;
 - `use_position`: the click-walk code, whose target can be of either kind.
 
-**No function takes a polymorphic target yet:**
+**Two functions take a polymorphic target so far:**
 
 | Function | Accepts |
 |---|---|
-| `Actor.walk_to(actor, target)` | a `{x, y}` point only (its doc marks the object/actor target as open) |
+| `Actor.walk_to(actor, target[, dir])` | a `{x, y}` point (with an optional direction), an object or spot (its use position), or a character (stopping just short of it) |
+| `Actor.place_at(actor, room, target)` | a `{x, y}` point, or an object, spot or character (its use position, facing its use direction; a scene object must belong to `room`) |
 | `Actor.face(actor, dir)` | a direction string only |
-| `Actor.place_at(actor, room, pos)` | that one shape only |
 | `Scene.enter_from(door)` | a door only |
+
+`place_at` always takes the room. DeloresDev's `actorAt(actor, spot)` form, which takes the room from the spot, isn't ported: of its 7 uses, two quietly move the actor to another room (`SheriffsOffice.dinky:227`, `Ending.dinky:95`), which the call doesn't show.
 
 Scripts also have no way to ask what kind a table is (no `is_actor`).
 
@@ -79,7 +81,7 @@ Scripts also have no way to ask what kind a table is (no `is_actor`).
 |---|---|---|
 | Which kind a function is for | name prefix (`actor*` / `object*`) | one `Actor.*` namespace |
 | Wrong kind passed | `actor*` rejects an object | accepted; a room id is dropped silently |
-| Target can be several kinds | point / object / actor / direction / room | point or direction only |
+| Target can be several kinds | point / object / actor / direction / room | point / object / actor for `walk_to` and `place_at`; direction only for `face` |
 | Kind check from scripts | `isActor` | none |
 | How the engine tells kinds apart | lookup (`sqobj` / `sqactor`), sometimes ranges | ranges (`Engine.isCharacter` / `isObject`), read in one place |
 
@@ -96,5 +98,5 @@ The id ranges make the first two steps cheap, and they fit a single `Actor.*` na
    - an object id means the object's use position and use direction;
    - a character id means the character's position.
 
-   One definition of what a target means, instead of each native growing its own.
+   One definition of what a target means, instead of each native growing its own. Partly there: an object target's place is `Actor.usePlace` for both `walk_to` and `place_at`, but each native still decodes its own arguments.
 3. **Leave `is_actor` for later.** Its only real use is the photo system, which isn't ported.

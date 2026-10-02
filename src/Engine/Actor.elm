@@ -2,6 +2,7 @@ module Engine.Actor exposing
     ( CostumeAssets
     , absAnchor
     , approach
+    , usePlace
     , absHotspot
     , absUsePosition
     , actorZOrder
@@ -1447,7 +1448,24 @@ approach walkerFeet targetSize target =
             { position = feet, facing = Nothing }
 
     else
-        { position = Vector2.add feet target.usePosition, facing = Just target.useDirection }
+        let
+            use =
+                usePlace targetSize target
+        in
+        { position = use.position, facing = Just use.facing }
+
+
+{-| Where an actor goes to use `target`, and which way it then faces: its
+anchor plus its use position, and its use direction. Where `walk_to`
+takes an actor to an object, and where `place_at` puts one at a spot
+(TWP's `actorAt(actor, spot)`: the spot's position plus its use position,
+facing its use direction).
+-}
+usePlace : Vec2 -> Actor -> { position : Vec2, facing : Direction }
+usePlace targetSize target =
+    { position = Vector2.add (absAnchor targetSize target) target.usePosition
+    , facing = target.useDirection
+    }
 
 
 {-| How far short of a character `approach` stops: TWP's `minDistX` and
@@ -2217,40 +2235,54 @@ walkForwardNative state args =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| `Actor.place_at(actor, room, position)` — queues an `"place_at"`
-effect placing `actor` into `room` at `position` (a `{ x = ..., y = ... }`
-table, same shape `walk_to`'s own target already uses). Actor-first,
-consistent with every other native in this section (`say_line`/
-`walk_to`/`play_animation`/`set_costume`) -- this mirrors real
-`actorAt(actor, room, x, y)` directly (DeloresDev/TWP both put the actor
-first here too), and is a definition-time-adjacent native like
-`define_actor`/`create_actor`, not a verb-execution one.
+{-| `Actor.place_at(actor, room, target)`, DeloresDev's
+`actorAt(actor, room, pos|object|actor)`: puts `actor` into `room`, and
+stops it walking.
 
-Deliberately just this one real shape -- not the full, polymorphic
-`actorAt` both reference engines have (spot lookups, a 2-arg
-"reposition within the current room" form, live in-game NPC placement).
-This is only what's needed to place a freshly-`create_actor`'d actor
-during boot (see `Engine.Boot.attachBehaviors`'s own new drain-and-apply
-step) -- the fuller version is separate, deferred work.
+  - `target` an object, a spot or another actor (any table with an
+    `_id`): queues `"place_at_object"` with the three ids. The actor goes
+    to the target's use position, facing its use direction (`usePlace`),
+    worked out when it's applied, from the live actors. A target that
+    belongs to a scene (`_scene_id`, stamped by `define_scene`) must
+    belong to `room`.
+  - `target` a position (`{ x, y }`): queues `"place_at_position"`.
+
+The room is always given. DeloresDev also has `actorAt(actor, spot)`,
+taking the room from the spot, which hides a room change in the call; it
+isn't ported.
 -}
 placeAtNative : State -> List Value -> Result RuntimeError ( Value, State )
 placeAtNative state args =
     case args of
-        [ actorValue, roomValue, posValue ] ->
-            let
-                resolved =
-                    Maybe.map4 (\actorId roomId x y -> { actorId = actorId, roomId = roomId, x = x, y = y })
-                        (Load.actorId state actorValue)
-                        (Load.sceneId state roomValue)
-                        (numberField state posValue "x")
-                        (numberField state posValue "y")
-            in
-            case resolved of
-                Just { actorId, roomId, x, y } ->
-                    Ok ( VNil, Load.pushEffect "place_at" [ Load.idValue actorId, Load.idValue roomId, VNumber x, VNumber y ] state )
+        [ actorValue, roomValue, targetValue ] ->
+            case ( Load.actorId state actorValue, Load.sceneId state roomValue ) of
+                ( Nothing, _ ) ->
+                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
 
-                Nothing ->
-                    Err (TypeError { expected = "an actor table, a room table, and a { x, y } position table", got = actorValue })
+                ( _, Nothing ) ->
+                    Err (TypeError { expected = "a scene table (with an id field)", got = roomValue })
+
+                ( Just actorId, Just roomId ) ->
+                    case Load.actorId state targetValue of
+                        Just targetId ->
+                            case numberField state targetValue "_scene_id" of
+                                Just targetRoomId ->
+                                    if round targetRoomId == roomId then
+                                        Ok ( VNil, Load.pushEffect "place_at_object" [ Load.idValue actorId, Load.idValue roomId, Load.idValue targetId ] state )
+
+                                    else
+                                        Err (TypeError { expected = "an object or spot of that same scene", got = targetValue })
+
+                                Nothing ->
+                                    Ok ( VNil, Load.pushEffect "place_at_object" [ Load.idValue actorId, Load.idValue roomId, Load.idValue targetId ] state )
+
+                        Nothing ->
+                            case ( numberField state targetValue "x", numberField state targetValue "y" ) of
+                                ( Just x, Just y ) ->
+                                    Ok ( VNil, Load.pushEffect "place_at_position" [ Load.idValue actorId, Load.idValue roomId, VNumber x, VNumber y ] state )
+
+                                _ ->
+                                    Err (TypeError { expected = "a { x, y } position, or an object, spot or actor table", got = targetValue })
 
         _ ->
             Err (WrongArgCount { expected = 3, got = List.length args })

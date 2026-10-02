@@ -28,7 +28,8 @@ module Engine.Actor exposing
     , resolveAnimationName
     , restingAnimation
     , stampCurrentScene
-    , setBalloon
+    , say
+    , lineDuration
     , setDirection
     , setHotspot
     , setInteractive
@@ -233,22 +234,53 @@ restingAnimation animations =
             )
 
 
-textSpeed =
-    0.075
+{-| How long a line stays up, in seconds: TWP's `TalkingBase::setDuration`,
 
+    (sayLineBaseTime + sayLineCharTime * characters) / (0.2 + sayLineSpeed)
 
-setBalloon : String -> Actor -> Actor
-setBalloon text actor =
+with its constants (1.5 s, 0.025 s, speed 0.5) and its 0.2 s minimum,
+which the base time alone already exceeds. So a line takes about 2.1 s
+plus 36 ms per character.
+
+TWP also scales time by ScummVM's own `talkspeed` setting, (60 + 1) / 60
+at its default, which is left out. It counts bytes, so a non-ASCII
+character counts as more than one there; here every character counts as
+one.
+
+-}
+lineDuration : String -> Float
+lineDuration text =
     let
-        timeout =
-            max 0.7 (toFloat (String.length text) * textSpeed)
+        sayLineBaseTime =
+            1.5
 
-        data =
-            { text = text
-            , timeout = timeout
-            }
+        sayLineCharTime =
+            0.025
+
+        sayLineMinTime =
+            0.2
+
+        sayLineSpeed =
+            0.5
     in
-    replaceMotor (Talking data) actor
+    max sayLineMinTime ((sayLineBaseTime + sayLineCharTime * toFloat (String.length text)) / (0.2 + sayLineSpeed))
+
+
+{-| Starts the actor saying `text`, then each of `queued` in turn,
+replacing whatever it was saying before, queued lines included (TWP's
+`Talking::disable` clears them too).
+-}
+say : String -> List String -> Actor -> Actor
+say text queued actor =
+    replaceMotor (Talking (talkingData text queued)) actor
+
+
+talkingData : String -> List String -> Engine.TalkingData
+talkingData text queued =
+    { text = text
+    , timeout = lineDuration text
+    , queued = queued
+    }
 
 
 {-| Removes any currently active `Talking` motor, leaving other motors (e.g.
@@ -1563,7 +1595,12 @@ updateTalking dt actor =
                 replaceMotor (Talking { data | timeout = data.timeout - dt }) actor
 
             else
-                removeMotor (Talking data) actor
+                case data.queued of
+                    next :: rest ->
+                        replaceMotor (Talking (talkingData next rest)) actor
+
+                    [] ->
+                        removeMotor (Talking data) actor
 
         Nothing ->
             actor
@@ -1734,34 +1771,56 @@ natives =
         ]
 
 
-{-| `Actor.say_line(actor, text)` — queues a `"say_line"` effect naming
-`actor`'s id and `text`. `actor` must already be a table with an `id`
-field (i.e. one `define_actor` produced) — `Engine.Load.actorId` is what
-actually checks this; nothing here inspects the table's shape beyond
-that one field. Actor first, matching `Array`/`Table`'s own "structure
-first" convention (`Array.get(array, index)`, `Table.set(table, key,
-value)`) — this used to cite `String.replace`'s own argument order as
-its precedent instead, back when that was `(pattern, replacement, str)`;
-`String.replace` itself has since moved to `(string, needle,
-replacement)`, so this follows the same, now-consistent reasoning rather
-than the string it originally borrowed.
+{-| `Actor.say_line(actor, line, ...)` — queues a `"say_line"` effect naming
+`actor`'s id and its lines, said one after the other (TWP's
+`sayLine(actor, text, ...)`). A `nil` line is skipped, as DeloresDev's
+`sayLine` does, and with no lines left nothing is queued. `actor` must
+already be a table with an `id` field (i.e. one `define_actor` produced) —
+`Engine.Load.actorId` is what actually checks this; nothing here inspects
+the table's shape beyond that one field. Actor first, matching
+`Array`/`Table`'s own "structure first" convention (`Array.get(array,
+index)`, `Table.set(table, key, value)`).
 -}
 sayLine : State -> List Value -> Result RuntimeError ( Value, State )
 sayLine state args =
     case args of
-        [ actorValue, VString text ] ->
-            case Load.actorId state actorValue of
-                Just actorId ->
-                    Ok ( VNil, Load.pushEffect "say_line" [ Load.idValue actorId, VString text ] state )
-
-                Nothing ->
+        actorValue :: ((_ :: _) as lineValues) ->
+            case ( Load.actorId state actorValue, sayLineTexts lineValues ) of
+                ( Nothing, _ ) ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
 
-        [ _, other ] ->
-            Err (TypeError { expected = "String", got = other })
+                ( Just _, Err other ) ->
+                    Err (TypeError { expected = "String or nil", got = other })
+
+                ( Just _, Ok [] ) ->
+                    Ok ( VNil, state )
+
+                ( Just actorId, Ok texts ) ->
+                    Ok ( VNil, Load.pushEffect "say_line" (Load.idValue actorId :: List.map VString texts) state )
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `say_line`'s lines with the `nil`s dropped, or the first value that is
+neither a string nor `nil`.
+-}
+sayLineTexts : List Value -> Result Value (List String)
+sayLineTexts values =
+    List.foldr
+        (\value result ->
+            case value of
+                VString text ->
+                    Result.map ((::) text) result
+
+                VNil ->
+                    result
+
+                other ->
+                    Err other
+        )
+        (Ok [])
+        values
 
 
 {-| `Actor.shut_up()` — queues a `"shut_up"` effect with no arguments;

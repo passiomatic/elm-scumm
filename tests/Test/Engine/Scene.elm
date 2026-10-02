@@ -572,12 +572,12 @@ suite =
 
                         room =
                             Scene.make "Diner"
-                                |> Scene.setEnterScript (\actorId -> [ ActorSay actorId "elm enter" ])
+                                |> Scene.setEnterScript (\actorId -> [ ActorSay actorId "elm enter" [] ])
 
                         ( changes, _ ) =
                             Scene.runEnter room 1000 state
                     in
-                    changes |> Expect.equal [ ActorSay 1000 "elm enter" ]
+                    changes |> Expect.equal [ ActorSay 1000 "elm enter" [] ]
             , test "no zakBehavior at all -- falls back to the room's own Elm exit closure" <|
                 \_ ->
                     let
@@ -586,12 +586,12 @@ suite =
 
                         room =
                             Scene.make "Diner"
-                                |> Scene.setExitScript (\actorId -> [ ActorSay actorId "elm exit" ])
+                                |> Scene.setExitScript (\actorId -> [ ActorSay actorId "elm exit" [] ])
 
                         ( changes, _ ) =
                             Scene.runExit room 1000 state
                     in
-                    changes |> Expect.equal [ ActorSay 1000 "elm exit" ]
+                    changes |> Expect.equal [ ActorSay 1000 "elm exit" [] ]
             , test "a zakBehavior with an enter field runs it instead of the Elm closure" <|
                 \_ ->
                     let
@@ -608,7 +608,7 @@ suite =
 
                         room =
                             Scene.make "Diner"
-                                |> Scene.setEnterScript (\actorId -> [ ActorSay actorId "elm enter" ])
+                                |> Scene.setEnterScript (\actorId -> [ ActorSay actorId "elm enter" [] ])
                                 |> Scene.setZakBehavior value
 
                         ( changes, _ ) =
@@ -621,7 +621,7 @@ suite =
                             [ ActorSetInteractive 3002 False
                             , ActorSetInteractive 3000 False
                             , ActorSetInteractive 3001 False
-                            , ActorSay 3 "Something smells delicious."
+                            , ActorSay 3 "Something smells delicious." []
                             ]
             , test "a zakBehavior that doesn't define exit falls back to the Elm closure too, not an error" <|
                 \_ ->
@@ -636,13 +636,13 @@ suite =
 
                         room =
                             Scene.make "Diner"
-                                |> Scene.setExitScript (\actorId -> [ ActorSay actorId "elm exit" ])
+                                |> Scene.setExitScript (\actorId -> [ ActorSay actorId "elm exit" [] ])
                                 |> Scene.setZakBehavior value
 
                         ( changes, _ ) =
                             Scene.runExit room 1000 state
                     in
-                    changes |> Expect.equal [ ActorSay 1000 "elm exit" ]
+                    changes |> Expect.equal [ ActorSay 1000 "elm exit" [] ]
             , test "an enter body raising a RuntimeError becomes a ScriptError, and state is left as it was before the call" <|
                 \_ ->
                     let

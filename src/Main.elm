@@ -1156,7 +1156,7 @@ nothingHappens : PlayingModel -> List WorldChange
 nothingHappens model =
     case model.currentActorId of
         Just actorId ->
-            [ ActorSay actorId "Nothing happens." ]
+            [ ActorSay actorId "Nothing happens." [] ]
 
         Nothing ->
             []
@@ -1268,10 +1268,10 @@ applyChangesHelp dt changes model =
     case changes of
         change :: rest ->
             case change of
-                ActorSay actorId text ->
+                ActorSay actorId text queued ->
                     let
                         newActors =
-                            Engine.updateActor actorId (Actor.setBalloon text) model.actors
+                            Engine.updateActor actorId (Actor.say text queued) model.actors
                     in
                     applyChangesHelp dt rest { model | actors = newActors }
 

@@ -38,15 +38,11 @@ const Inventory = {
         default_verb = "verb_check",
 
         verb_check = function(self):
-            Thread.start(function():
-                let actor = Actor.current()
-                Actor.say_line(actor, "It's my trusting SnapTron3000™.")
-                # A fixed wait, like Diner's own `menu`: `wait_while_talking`
-                # right after `say_line` returns at once (the line only
-                # starts on the next frame, so `_is_talking` is still false).
-                Thread.wait_for(2.0)
-                Actor.say_line(actor, String.format("I have %d shots left.", [self.shots_left]))
-            end)
+            # DeloresDev calls `sayLine` twice here, so the second line
+            # replaces the first at once; one call with both lines says
+            # both, as intended.
+            Actor.say_line(Actor.current(), "It's my trusting SnapTron3000™.",
+                String.format("I have %d shots left.", [self.shots_left]))
             return nil
         end
     }),

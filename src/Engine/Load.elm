@@ -195,6 +195,9 @@ interpreter for that, and draining `pendingEffects` itself is the
 caller's job (`Main.elm`'s own `tickZak`), the same division of labor it
 already has for `Zak.Interpreter.tick` itself.
 
+`ActorSay` carries the first line and the ones queued after it, all
+strings (`Actor.say_line` has already dropped any `nil` line).
+
 `ActorSay`/`ActorWalkToPosition`/`ActorWalkToObject` carry no blocking flag -- matches `Actor.say_line`/
 `walk_to` having no blocking argument in their Zak-level signature at all
 (see `design/Engine Implementation.md`'s own natives section): starting
@@ -208,8 +211,8 @@ themselves need to express.
 toWorldChange : Effect -> Maybe WorldChange
 toWorldChange effect =
     case ( effect.name, effect.args ) of
-        ( "say_line", [ VNumber id, VString text ] ) ->
-            Just (ActorSay (round id) text)
+        ( "say_line", (VNumber id) :: (VString text) :: queued ) ->
+            Maybe.map (ActorSay (round id) text) (strings queued)
 
         ( "walk_to_position", [ VNumber id, VNumber x, VNumber y ] ) ->
             Just (ActorWalkToPosition (round id) (Vector2.vec2 x y) Nothing)
@@ -273,3 +276,20 @@ toWorldChange effect =
 
         _ ->
             Nothing
+
+
+{-| `Just` the texts if every value is a string.
+-}
+strings : List Value -> Maybe (List String)
+strings values =
+    List.foldr
+        (\value result ->
+            case value of
+                VString text ->
+                    Maybe.map ((::) text) result
+
+                _ ->
+                    Nothing
+        )
+        (Just [])
+        values

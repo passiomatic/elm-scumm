@@ -116,10 +116,24 @@ suite =
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "wrong second argument type" <|
+            , test "several lines go into one effect, nil lines dropped" <|
+                \_ ->
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nActor.say_line(taylor, \"One\", nil, \"Two\", \"Three\")\nreturn nil"
+                        |> Result.map (Tuple.second >> .pendingEffects >> List.filter (\e -> e.name == "say_line"))
+                        |> Expect.equal (Ok [ { name = "say_line", args = [ VNumber 1000, VString "One", VString "Two", VString "Three" ] } ])
+            , test "only nil lines queue nothing" <|
+                \_ ->
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nActor.say_line(taylor, nil, nil)\nreturn nil"
+                        |> Result.map (Tuple.second >> .pendingEffects >> List.filter (\e -> e.name == "say_line"))
+                        |> Expect.equal (Ok [])
+            , test "wrong line type" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.say_line(taylor, 1)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String or nil", got = VNumber 1 })))
+            , test "a wrong type after a good line is still an error" <|
+                \_ ->
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.say_line(taylor, \"Hi\", true)"
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String or nil", got = VBool True })))
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "return Actor.say_line({ health = 100 }, \"Hi\")" of

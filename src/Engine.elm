@@ -274,6 +274,12 @@ type alias WalkingData =
 type alias TalkingData =
     { text : String
     , timeout : Float
+
+    {- The lines still to say after `text`, in order -- `[]` for a single
+       line. `Engine.Actor.updateTalking` starts the next one as soon as
+       `text` times out -- TWP's `Talking._texts`.
+    -}
+    , queued : List String
     }
 
 
@@ -303,7 +309,7 @@ type alias Scale =
 {-| A rendering or world change triggered by actor verb logic.
 -}
 type WorldChange
-    = ActorSay ActorId String
+    = ActorSay ActorId String (List String)
     | ActorWalkToPosition ActorId Vec2 (Maybe Direction)
     | ActorWalkToObject ActorId ActorId
     | ActorSetDirection ActorId Direction

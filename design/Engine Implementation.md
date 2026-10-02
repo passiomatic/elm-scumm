@@ -299,7 +299,7 @@ Still open, for whichever lands first:
 
 | Function | Description |
 |---|---|
-| `Actor.say_line(actor, text)` | Makes `actor` say `text`. |
+| `Actor.say_line(actor, text, ...)` | Makes `actor` say `text`, then each further line in turn (`nil` lines skipped). |
 | `Actor.shut_up()` | Stops every actor from talking. |
 | `Actor.walk_to(actor, target[, direction])` | Walks `actor` to `target` — see "What `target` is" below. |
 | `Actor.play_animation(actor, animation, loop=false)` | Plays `animation` on `actor`, once or looping. Unifies what used to be two separate functions (`play_animation`/`loop_animation`) now that Zak has real default-argument support — see the "Costume" section above. |

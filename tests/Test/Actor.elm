@@ -397,7 +397,7 @@ runScriptSuite =
                 Expect.all
                     [ \_ ->
                         List.filter (not << isDefineActorNoise) changes
-                            |> Expect.equal [ ActorSetDirection 1000 Back, ActorSay 1001 "A friendly face." ]
+                            |> Expect.equal [ ActorSetDirection 1000 Back, ActorSay 1001 "A friendly face." [] ]
                     , \_ ->
                         Load.readField newZakState heroValue "_exec" |> Expect.equal (Just VNil)
                     ]
@@ -441,7 +441,7 @@ runScriptSuite =
                 Expect.all
                     [ \_ ->
                         List.filter (not << isDefineActorNoise) changes
-                            |> Expect.equal [ ActorSay 1000 "I can't reach that." ]
+                            |> Expect.equal [ ActorSay 1000 "I can't reach that." [] ]
                     , \_ -> Load.readField newZakState heroValue "_exec" |> Expect.equal (Just VNil)
                     ]
                     ()
@@ -487,7 +487,7 @@ runScriptSuite =
                 Expect.all
                     [ \_ ->
                         List.filter (not << isDefineActorNoise) changes
-                            |> Expect.equal [ ActorSetDirection 1000 Right, ActorSay 1001 "Too far to tell, but it's something." ]
+                            |> Expect.equal [ ActorSetDirection 1000 Right, ActorSay 1001 "Too far to tell, but it's something." [] ]
                     , \_ -> Load.readField newZakState heroValue "_exec" |> Expect.equal (Just VNil)
                     ]
                     ()
@@ -673,7 +673,7 @@ approachSuite =
         ]
 
 
-{-| Covers the `Actor.motors` unification: `walkTo`/`setBalloon` each start
+{-| Covers the `Actor.motors` unification: `walkTo`/`say` each start
 their own motor independently, and -- the actual point of the redesign --
 an actor can have both a `Walking` and a `Talking` motor active at once,
 each completing on its own schedule. `update`'s own `Bool` return only
@@ -760,17 +760,17 @@ motorsSuite =
                     , \_ -> final.position |> Expect.equal (vec2 15 35)
                     ]
                     ()
-        , test "setBalloon starts a Talking motor; the timeout expiring clears it, unreported since it's not the Walking motor" <|
+        , test "say starts a Talking motor; the timeout expiring clears it, unreported since it's not the Walking motor" <|
             \_ ->
                 let
                     actor0 =
-                        Actor.make 1000 "Hero" |> Actor.setBalloon "Hi"
+                        Actor.make 1000 "Hero" |> Actor.say "Hi" []
 
                     ( arrived1, actor1 ) =
-                        Actor.update 1.0 actor0
+                        Actor.update 2.5 actor0
 
                     ( arrived2, actor2 ) =
-                        Actor.update 1.0 actor1
+                        Actor.update 2.5 actor1
                 in
                 Expect.all
                     [ \_ -> Actor.isTalking actor0 |> Expect.equal True
@@ -780,6 +780,44 @@ motorsSuite =
                     , \_ -> Actor.isTalking actor2 |> Expect.equal False
                     ]
                     ()
+        , test "say with queued lines says each in turn, talking throughout, until the last times out" <|
+            \_ ->
+                let
+                    actor0 =
+                        Actor.make 1000 "Hero" |> Actor.say "One" [ "Two" ]
+
+                    actors =
+                        List.foldl
+                            (\_ acc ->
+                                case acc of
+                                    latest :: _ ->
+                                        Tuple.second (Actor.update 2.5 latest) :: acc
+
+                                    [] ->
+                                        acc
+                            )
+                            [ actor0 ]
+                            (List.range 1 4)
+                            |> List.reverse
+                in
+                List.map talkingText actors
+                    |> Expect.equal [ Just "One", Just "One", Just "Two", Just "Two", Nothing ]
+        , test "a new say replaces the line showing and drops the queued ones" <|
+            \_ ->
+                let
+                    actor0 =
+                        Actor.make 1000 "Hero"
+                            |> Actor.say "One" [ "Two" ]
+                            |> Actor.say "New" []
+
+                    ( _, actor1 ) =
+                        Actor.update 2.5 actor0
+
+                    ( _, actor2 ) =
+                        Actor.update 2.5 actor1
+                in
+                List.map talkingText [ actor0, actor1, actor2 ]
+                    |> Expect.equal [ Just "New", Just "New", Nothing ]
         , test "walking and talking are tracked independently, and can be active at the same time" <|
             \_ ->
                 let
@@ -787,7 +825,7 @@ motorsSuite =
                         -- 50 px at 110 px/s: 33 px the first frame, the rest the second.
                         Actor.make 1000 "Hero"
                             |> Actor.walkTo (vec2 0 0) [] (vec2 50 0) Nothing
-                            |> Actor.setBalloon "Hi"
+                            |> Actor.say "Hi" []
 
                     ( arrived1, actor1 ) =
                         Actor.update 0.3 actor0
@@ -796,7 +834,9 @@ motorsSuite =
                         Actor.update 0.3 actor1
 
                     ( arrived3, actor3 ) =
-                        Actor.update 0.3 actor2
+                        -- "Hi" lasts about 2.2 s: this runs its timeout out,
+                        -- and the next update ends it.
+                        Actor.update 2.5 actor2
 
                     ( arrived4, actor4 ) =
                         Actor.update 0.3 actor3
@@ -813,6 +853,12 @@ motorsSuite =
                     , \_ -> ( Actor.isWalking actor4, Actor.isTalking actor4 ) |> Expect.equal ( False, False )
                     ]
                     ()
+        , test "a line lasts as long as TWP's setDuration says: (1.5 + 0.025 per character) / 0.7, at least 0.2 s" <|
+            \_ ->
+                [ "", "Hi", String.repeat 40 "x" ]
+                    |> List.map Actor.lineDuration
+                    |> List.map (\d -> round (d * 1000))
+                    |> Expect.equal [ 2143, 2214, 3571 ]
         ]
 
 
@@ -979,7 +1025,7 @@ queryStateSuite =
                         Actor.make 1000 "Taylor"
                             |> Actor.setZakBehavior value
                             |> Actor.walkTo (vec2 0 0) [] (vec2 100 100) Nothing
-                            |> Actor.setBalloon "Hi"
+                            |> Actor.say "Hi" []
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setRoom 3
                             |> Actor.setDirection Back
@@ -1172,10 +1218,10 @@ queryStateSuite =
                 in
                 List.filter (not << isDefineActorNoise) changes
                     |> Expect.equal
-                        [ ActorSay 1000 "walking"
-                        , ActorSay 1000 "not talking"
-                        , ActorSay 1000 "Back"
-                        , ActorSay 1000 "10,20"
+                        [ ActorSay 1000 "walking" []
+                        , ActorSay 1000 "not talking" []
+                        , ActorSay 1000 "Back" []
+                        , ActorSay 1000 "10,20" []
                         ]
         , test "querying another actor's own live state, by its own global binding rather than self/noun2, reflects that actor's real data -- proves the refresh covers the whole dict" <|
             \_ ->
@@ -1218,7 +1264,7 @@ queryStateSuite =
                         Actor.callGlobal "_call_verb" [ coronerValue, taylorValue, VString "verb_talk_to", VNil ] (context state actors)
                 in
                 List.filter (not << isDefineActorNoise) changes
-                    |> Expect.equal [ ActorSay 1001 "coroner walking" ]
+                    |> Expect.equal [ ActorSay 1001 "coroner walking" [] ]
         ]
 
 
@@ -1434,3 +1480,20 @@ threadHelpersSuite =
                     ]
                     ()
         ]
+
+
+{-| The line an actor is saying, if any.
+-}
+talkingText : Actor -> Maybe String
+talkingText actor =
+    actor.motors
+        |> List.filterMap
+            (\motor ->
+                case motor of
+                    Engine.Talking data ->
+                        Just data.text
+
+                    _ ->
+                        Nothing
+            )
+        |> List.head

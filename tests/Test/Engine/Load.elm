@@ -189,7 +189,15 @@ suite =
             [ test "say_line" <|
                 \_ ->
                     Load.toWorldChange { name = "say_line", args = [ VNumber 1000, VString "Hi" ] }
-                        |> Expect.equal (Just (ActorSay 1000 "Hi"))
+                        |> Expect.equal (Just (ActorSay 1000 "Hi" []))
+            , test "say_line with several lines" <|
+                \_ ->
+                    Load.toWorldChange { name = "say_line", args = [ VNumber 1000, VString "One", VString "Two", VString "Three" ] }
+                        |> Expect.equal (Just (ActorSay 1000 "One" [ "Two", "Three" ]))
+            , test "say_line with a non-string line" <|
+                \_ ->
+                    Load.toWorldChange { name = "say_line", args = [ VNumber 1000, VString "One", VNumber 2 ] }
+                        |> Expect.equal Nothing
             , test "walk_to_position" <|
                 \_ ->
                     Load.toWorldChange { name = "walk_to_position", args = [ VNumber 1000, VNumber 10, VNumber 20 ] }
@@ -291,7 +299,7 @@ suite =
                             I.drainEffects state
                     in
                     List.filterMap Load.toWorldChange effects
-                        |> Expect.equal (defineActorDefaults taylor ++ [ ActorSay 1000 "Hi there!" ])
+                        |> Expect.equal (defineActorDefaults taylor ++ [ ActorSay 1000 "Hi there!" [] ])
             , test "Actor.walk_to drains into an ActorWalkToPosition WorldChange, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let

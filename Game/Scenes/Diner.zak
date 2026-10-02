@@ -60,10 +60,7 @@
 #    - menu's/fireballsObject's real ONCE(...)-gated second line (shown
 #      only the first playthrough in the real game) -- this engine has no
 #      persisted "seen before" tracking, so both lines just always show,
-#      in sequence (via Thread.start/wait_for, the same shape Boot.zak's
-#      own Sheriff dialogue already uses -- two bare `Actor.say_line`
-#      calls with no gap would just have the second instantly overwrite
-#      the first's balloon).
+#      one after the other (one `Actor.say_line` call with both lines).
 #
 #  Only `enter`/`exit` are defined on the scene itself -- Scene.runEnter/
 #  runExit try a Zak field first, falling back to the scene's own Elm
@@ -208,11 +205,7 @@ let Diner = define_scene("Diner", {
     menu = define_object("menu", {
         name = "menu",
         verb_look_at = function(self):
-            Thread.start(function():
-                Actor.say_line(Delores, "Fancy stuff! All kinds of gourmet hot dogs.")
-                Thread.wait_for(1.6)
-                Actor.say_line(Delores, "Quality sure has gone up since Dave and Sandy won all those awards.")
-            end)
+            Actor.say_line(Delores, "Fancy stuff! All kinds of gourmet hot dogs.", "Quality sure has gone up since Dave and Sandy won all those awards.")
             return nil
         end
     }),
@@ -220,11 +213,7 @@ let Diner = define_scene("Diner", {
     fireballsObject = define_object("fireballsObject", {
         name = "fireballs",
         verb_look_at = function(self):
-            Thread.start(function():
-                Actor.say_line(Delores, "That's a lot of fire!")
-                Thread.wait_for(1.2)
-                Actor.say_line(Delores, "Looks dangerous! Anything for a story.")
-            end)
+            Actor.say_line(Delores, "That's a lot of fire!", "Looks dangerous! Anything for a story.")
             return nil
         end
     })

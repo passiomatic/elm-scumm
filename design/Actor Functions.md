@@ -12,7 +12,7 @@ Side by side for direct comparison: the real Dinky function against whatever Zak
 
 | Dinky function | Zak function | Description | Dinky uses |
 |---|---|---|---|
-| `sayLine()` / `sayLine(text)` / `sayLine(actor,text)` | `Actor.say_line(actor, text)` / `Actor.shut_up()` | Actor talks using `text`; no-arg form stops everyone talking, `null` text skips the line. | **336** |
+| `sayLine()` / `sayLine(text)` / `sayLine(actor,text)` | `Actor.say_line(actor, text, ...)` / `Actor.shut_up()` | Actor talks using `text`, then each further line in turn; no-arg form stops everyone talking, `null` text skips the line. | **336** |
 | `playAnimation(actor,animation[,loop])` | `Actor.play_animation(actor, animation, loop=false)` | Plays a named animation, looping if set. | **66** |
 | `actorAt(actor,[room,]pos\|object\|actor)` | `Actor.place_at(actor, room, position)` — `room` always required, position-only target | Places an actor at a position/object/another actor's spot. | **43** |
 | `actorWalkTo(actor,pos\|object\|actor[,dir])` | `Actor.walk_to(actor, position\|object\|actor[, direction])` | Walks actor to a target, then faces `dir`. | **33** |

@@ -30,10 +30,10 @@ worldWithDefineHelpers =
             (I.initialWorld (Dict.union Natives.natives Actor.natives) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
     in
     case
-        I.importSource "Helpers.zak" DefineHelpersFixture.helpersSource state0
-            |> Result.andThen (\( _, s ) -> I.importSource "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
-            |> Result.andThen (\( _, state1 ) -> I.importSource "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource state1)
-            |> Result.andThen (\( _, state1 ) -> I.importSource "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource state1)
+        I.include "Helpers.zak" DefineHelpersFixture.helpersSource state0
+            |> Result.andThen (\( _, s ) -> I.include "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
+            |> Result.andThen (\( _, state1 ) -> I.include "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource state1)
+            |> Result.andThen (\( _, state1 ) -> I.include "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource state1)
     of
         Ok ( _, state2 ) ->
             ( env, state2 )

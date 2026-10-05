@@ -5,7 +5,7 @@
 #  `_defineActor` -- the function every real `DEFINE_ACTOR(...)` call runs.
 #  Used to live hardcoded as Elm string literals in `src/Engine/Natives.elm`
 #  (a `NativeZakExpr`, the same mechanism `Zak.Math`'s own natives use) --
-#  moved here once this project had a real `import`/`Boot.zak` mechanism to
+#  moved here once this project had a real `include`/`Boot.zak` mechanism to
 #  load it through, matching how the real reference keeps this as ordinary
 #  script content rather than baking it into the engine.
 #

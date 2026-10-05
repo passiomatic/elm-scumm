@@ -10,7 +10,7 @@
 #
 #  Used to live hardcoded as Elm string literals in `src/Engine/Natives.elm`
 #  (a `NativeZakExpr`) -- moved here once this project had a real
-#  `import`/`Boot.zak` mechanism to load it through, same reasoning as
+#  `include`/`Boot.zak` mechanism to load it through, same reasoning as
 #  `ActorHelpers.zak`'s own header.
 #
 #  Two real, deliberate divergences from the reference source, not bugs:

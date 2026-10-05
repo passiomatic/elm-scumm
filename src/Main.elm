@@ -935,10 +935,10 @@ startPlaying loading sourceTexts loadedScenes spriteSheetData textures costumes 
                             -- `Boot.bootFile` is the one file `attachBehaviors` actually
                             -- runs directly, so that's the text looked up here. A
                             -- `RuntimeError` that actually originated inside a file
-                            -- `Boot.zak` merely `import`ed still renders against
+                            -- `Boot.zak` merely included still renders against
                             -- `Boot.zak`'s own text, so the row/col and message are
                             -- always right but the printed source line may not be --
-                            -- `RuntimeError`/`AtPosition` carries no file identity to
+                            -- `RuntimeError`/`WithPosition` carries no file identity to
                             -- fix that with.
                             let
                                 message =

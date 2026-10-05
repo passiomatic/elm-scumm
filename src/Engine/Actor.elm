@@ -602,7 +602,7 @@ stamp isn't just a plain `actor.position`. The one moment a Zak function
 might read live actor/room state a `NativeFunction` otherwise has no
 access to at all.
 Looks `name` up in `state.heap` at `state.globalFrameId` -- the frame
-ordinary top-level `let`s land in (`Zak.Interpreter.importSource`'s own
+ordinary top-level `let`s land in (`Zak.Interpreter.include`'s own
 doc), *not* frame `0` (`bindReservedGlobal`'s own target, reserved for
 things a `NativeZakExpr` getter needs to see) -- so this only ever
 resolves a real imported/defined global, matching exactly what

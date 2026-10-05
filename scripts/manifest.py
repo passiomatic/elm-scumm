@@ -15,10 +15,10 @@ data) must never collide into one bucket just because both are .json.
 Each entry is a (key, path) pair: `path` is relative to the game folder,
 used to build the real fetch URL; `key` is what Main.elm/Engine.Boot
 already look this asset up by elsewhere in the running game (a Zak
-`import("Scenes/Diner.zak")` call, a scene's own `sheet` field, an
+`include("Scenes/Diner.zak")` call, a scene's own `sheet` field, an
 actor's `default_costume`, ...) -- for `sources`, `key` equals `path`
 verbatim (the file's own path relative to the game folder, e.g.
-`"Scenes/Diner.zak"`), matching what a real `import(...)` call passes;
+`"Scenes/Diner.zak"`), matching what a real `include(...)` call passes;
 every other category keys by bare filename without extension (matches
 SceneId/sheet name/costume name, all of which are extension-less
 already).
@@ -119,7 +119,7 @@ module Manifest exposing (baseFolder, costumes, scenes, sources, spriteSheetData
 {{-| Every real game asset under `{game_folder}/`, as `( key, path )` pairs --
 `path` relative to `baseFolder`, used to build the real fetch URL; `key`
 is what the rest of the game already looks this asset up by (a Zak
-`import(...)` call, a scene's own `sheet` field, an actor's
+`include(...)` call, a scene's own `sheet` field, an actor's
 `default_costume`, ...). Loaded upfront, in full, before any Zak script
 runs -- see `Main.elm`'s `LoadingModel`.
 -}}

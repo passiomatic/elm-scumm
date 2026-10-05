@@ -42,7 +42,7 @@ applyTestChanges changes actors =
 calls them needs these two entries too (via `DefineHelpersFixture`'s own
 hand-synced mirror, since `elm-test` can't fetch the real files the way
 `Main.elm` does), and its own synthetic `"Boot.zak"` content needs to
-`import` them before `main()` runs, exactly like the real one does.
+`include` them before `main()` runs, exactly like the real one does.
 -}
 defineHelperFiles : List ( String, String )
 defineHelperFiles =
@@ -99,11 +99,11 @@ a `Diner` scene shaped the way the assertions below expect.
 
 Keyed by relative-to-`Game/` path, matching `Manifest.sources`' own
 convention -- `"Boot.zak"` is the one `attachBehaviors` actually runs;
-it `import`s `"Scenes/Diner.zak"` itself (proving both the same
+it `include`s `"Scenes/Diner.zak"` itself (proving both the same
 cross-file "later file sees an earlier file's globals" property the
 old, external `sourceUrls` list used to guarantee externally, *and*
-that a subfolder file's own import call names its real path, matching
-`Game/Boot.zak`'s own real `import("Scenes/Diner.zak")`), and defines
+that a subfolder file's own include call names its real path, matching
+`Game/Boot.zak`'s own real `include("Scenes/Diner.zak")`), and defines
 the now-required `main`.
 
 `define_actor`/`define_scene` bind their own result into the global frame
@@ -123,10 +123,10 @@ testSources =
         (defineHelperFiles
             ++ [ ( "Boot.zak"
                  , """
-            import("Helpers.zak")
-            import("ActorHelpers.zak")
-            import("SystemHelpers.zak")
-            import("InventoryHelpers.zak")
+            include("Helpers.zak")
+            include("ActorHelpers.zak")
+            include("SystemHelpers.zak")
+            include("InventoryHelpers.zak")
 
             let defineActors = function():
                 let Hero = define_actor("$Hero", {})
@@ -144,7 +144,7 @@ testSources =
                 return nil
             end
 
-            import("Scenes/Diner.zak")
+            include("Scenes/Diner.zak")
 
             let main = function():
                 defineActors()
@@ -484,10 +484,10 @@ suite =
                             (defineHelperFiles
                                 ++ [ ( "Boot.zak"
                               , """
-                                import("Helpers.zak")
-                                import("ActorHelpers.zak")
-                                import("SystemHelpers.zak")
-                                import("InventoryHelpers.zak")
+                                include("Helpers.zak")
+                                include("ActorHelpers.zak")
+                                include("SystemHelpers.zak")
+                                include("InventoryHelpers.zak")
 
                                 let defineCoroner = function():
                                     let Coroner = define_actor("Coroner", { name = "Coroner" })
@@ -499,7 +499,7 @@ suite =
                                     return nil
                                 end
 
-                                import("Extra.zak")
+                                include("Extra.zak")
 
                                 let main = function():
                                     defineCoroner()
@@ -549,7 +549,7 @@ suite =
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
-        , describe "import/main -- the load model that replaced the old, order-sensitive sourceUrls list" <|
+        , describe "include/main -- the load model that replaced the old, order-sensitive sourceUrls list" <|
             [ test "main() is required: a Boot.zak with no main fails the same way any undefined name would, not a silent no-op (matches the real reference architecture -- SystemHelpers.dinky's own _main() is just a bare main() call, no special-cased diagnostic)" <|
                 \_ ->
                     let
@@ -579,13 +579,13 @@ suite =
                     in
                     Boot.attachBehaviors Dict.empty env state Dict.empty rooms
                         |> Expect.equal (Err Boot.BootFileNotFound)
-            , test "importing a path with no matching entry in the fetched map is a real ImportNotFound, not a silent no-op" <|
+            , test "including a path with no matching entry in the fetched map is a real IncludeNotFound, not a silent no-op" <|
                 \_ ->
                     let
                         sources =
                             Dict.singleton "Boot.zak"
                                 """
-                                import("Nonexistent.zak")
+                                include("Nonexistent.zak")
                                 let main = function(): return nil end
                                 """
 
@@ -597,11 +597,11 @@ suite =
                     in
                     case Boot.attachBehaviors sources env state Dict.empty rooms of
                         Err (Boot.ScriptError (I.RuntimeError runtimeError)) ->
-                            Runtime.dropPosition runtimeError |> Expect.equal (ImportNotFound "Nonexistent.zak")
+                            Runtime.dropPosition runtimeError |> Expect.equal (IncludeNotFound "Nonexistent.zak")
 
                         other ->
-                            Expect.fail ("expected a ScriptError wrapping ImportNotFound, got: " ++ Debug.toString other)
-            , test "main() is really called, and its own effects are applied through the same boot pipeline as everything import(...)ed" <|
+                            Expect.fail ("expected a ScriptError wrapping IncludeNotFound, got: " ++ Debug.toString other)
+            , test "main() is really called, and its own effects are applied through the same boot pipeline as everything include(...)d" <|
                 \_ ->
                     let
                         sources =
@@ -609,10 +609,10 @@ suite =
                                 (defineHelperFiles
                                     ++ [ ( "Boot.zak"
                                          , """
-                                import("Helpers.zak")
-                                import("ActorHelpers.zak")
-                                import("SystemHelpers.zak")
-                                import("InventoryHelpers.zak")
+                                include("Helpers.zak")
+                                include("ActorHelpers.zak")
+                                include("SystemHelpers.zak")
+                                include("InventoryHelpers.zak")
 
                                 let main = function():
                                     let extra = define_actor("Extra", {})

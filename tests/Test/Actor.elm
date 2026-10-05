@@ -40,10 +40,10 @@ runWithState source =
 
         state1 =
             case
-                I.importSource "Helpers.zak" DefineHelpersFixture.helpersSource state0
-                    |> Result.andThen (\( _, s ) -> I.importSource "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
-                    |> Result.andThen (\( _, s ) -> I.importSource "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
-                    |> Result.andThen (\( _, s ) -> I.importSource "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource s)
+                I.include "Helpers.zak" DefineHelpersFixture.helpersSource state0
+                    |> Result.andThen (\( _, s ) -> I.include "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
+                    |> Result.andThen (\( _, s ) -> I.include "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
+                    |> Result.andThen (\( _, s ) -> I.include "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource s)
             of
                 Ok ( _, s ) ->
                     s

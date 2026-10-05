@@ -13,7 +13,7 @@ import Zak.Runtime as Runtime exposing (Env, RuntimeError(..), State, Value(..))
 
 {-| `define_actor`/`define_scene`/`define_object` are real Zak source now
 (`Game/ActorHelpers.zak`/`SystemHelpers.zak`), not natives -- seeded
-here via `Interpreter.importSource`, mirroring exactly how `Boot.zak`
+here via `Interpreter.include`, mirroring exactly how `Boot.zak`
 itself pulls them in for real, using `DefineHelpersFixture`'s own
 hand-synced mirror of that Zak source (`elm-test` can't fetch the real
 files the way `Main.elm` does). Still seeded with `Engine.Natives.natives`
@@ -29,10 +29,10 @@ worldWithDefineHelpers =
             (I.initialWorld (Dict.union Natives.natives Actor.natives) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
     in
     case
-        I.importSource "Helpers.zak" DefineHelpersFixture.helpersSource state0
-            |> Result.andThen (\( _, s ) -> I.importSource "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
-            |> Result.andThen (\( _, state1 ) -> I.importSource "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource state1)
-            |> Result.andThen (\( _, state1 ) -> I.importSource "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource state1)
+        I.include "Helpers.zak" DefineHelpersFixture.helpersSource state0
+            |> Result.andThen (\( _, s ) -> I.include "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
+            |> Result.andThen (\( _, state1 ) -> I.include "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource state1)
+            |> Result.andThen (\( _, state1 ) -> I.include "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource state1)
     of
         Ok ( _, state2 ) ->
             ( env, state2 )
@@ -260,7 +260,7 @@ suite =
                         })
                         """
                         |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "nope" })))
-            , test "define_actor is not part of the language's own stdlib -- absent unless imported (ActorHelpers.zak) or otherwise defined, unlike Math/String/print/type" <|
+            , test "define_actor is not part of the language's own stdlib -- absent unless included (ActorHelpers.zak) or otherwise defined, unlike Math/String/print/type" <|
                 \_ ->
                     I.run Dict.empty "return define_actor(\"Taylor\", { health = 100 })"
                         |> Result.mapError dropRuntimePosition

@@ -74,7 +74,7 @@
 
 # Deferred into a function, called from `Boot.zak`'s own `main()` --
 # matching real `DefineRooms.dinky`'s general shape (a scene's own
-# definition wrapped so it can run at a deliberate point, not import
+# definition wrapped so it can run at a deliberate point, not include
 # time) extended here to `Diner` specifically since it also needs
 # `Coroner` (defined in `Boot.zak`) to already exist as a global before
 # its own `Actor.place_at(Coroner, Diner, ...)` call below can resolve

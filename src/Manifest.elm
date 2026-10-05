@@ -8,7 +8,7 @@ module Manifest exposing (baseFolder, costumes, scenes, sources, spriteSheetData
 {-| Every real game asset under `Game/`, as `( key, path )` pairs --
 `path` relative to `baseFolder`, used to build the real fetch URL; `key`
 is what the rest of the game already looks this asset up by (a Zak
-`import(...)` call, a scene's own `sheet` field, an actor's
+`include(...)` call, a scene's own `sheet` field, an actor's
 `default_costume`, ...). Loaded upfront, in full, before any Zak script
 runs -- see `Main.elm`'s `LoadingModel`.
 -}

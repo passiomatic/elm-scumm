@@ -5,7 +5,7 @@ need, and can't get from Zak itself — everything else that used to live
 here (`_base_actor`, `define_actor`, `define_scene`, `define_object`, all
 `NativeZakExpr` string literals) has moved to real `.zak` files
 (`Game/ActorHelpers.zak`, `Game/SystemHelpers.zak`), loaded
-through the normal `import`/`Boot.zak` mechanism like any other game
+through the normal `include`/`Boot.zak` mechanism like any other game
 content — matching how real DeloresDev keeps `_defineActor`/`_defineRoom`/
 `_defineObject` in `Scripts/Helpers/ActorHelpers.dinky`/`SystemHelpers.dinky`
 rather than baking them into the engine. See those two files' own header

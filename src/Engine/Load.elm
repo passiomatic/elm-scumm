@@ -286,8 +286,8 @@ hostChange effectName args =
         ( "set_interactive", [ VNumber id, VBool interactive ] ) ->
             Just (ActorSetInteractive (round id) interactive)
 
-        ( "enter_scene", [ VNumber subjectId, VNumber doorId, VNumber threadMark ] ) ->
-            Just (ChangeRoom (round subjectId) (round doorId) (round threadMark))
+        ( "enter_scene", [ VNumber subjectId, VNumber doorId ] ) ->
+            Just (ChangeRoom (round subjectId) (round doorId))
 
         ( "start_fx", [ VString name, VNumber time ] ) ->
             SceneFx.fromName name time |> Maybe.map StartFx

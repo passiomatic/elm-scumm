@@ -15,7 +15,6 @@ module Engine.Scene exposing
     , parseScaling
     , runEnter
     , runExit
-    , stopLocalThreads
     , scaleAt
     , setEnterScript
     , setExitScript
@@ -186,7 +185,7 @@ import Math.Matrix4 as Mat4 exposing (Mat4)
 import WebGL exposing (Entity, Mesh)
 import WebGL.Texture as Texture exposing (Texture)
 import Zak.Interpreter as Interpreter
-import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Thread(..), ThreadId, Value(..))
+import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
 
 
 type alias Scene =
@@ -746,22 +745,6 @@ natives =
         ]
 
 
-{-| Leaving a room stops its local threads, as TWP's `exitRoom` does ("stop
-all local threads", `engines/twp/twp.cpp:1725`): every thread started
-with `Thread.start` before `mark` (the `ChangeRoom` thread mark, see
-`enterFromNative`) is dropped. Threads started with `Thread.start_global`,
-and threads started after the room change was asked for, keep running.
-The thread that asked for it finishes its current run either way; if it
-then waits, it's dropped too.
--}
-stopLocalThreads : ThreadId -> State -> State
-stopLocalThreads mark state =
-    { state
-        | threads =
-            Dict.filter (\id (Thread thread) -> thread.isGlobal || id >= mark) state.threads
-    }
-
-
 {-| `Scene.enter_from(door)` — queues an `"enter_scene"` effect naming the
 live selection (`Load.currentActorId state`, resolved from the reserved
 `_current_actor` global `Actor.select` maintains) and `door`'s own id,
@@ -790,13 +773,16 @@ rather than inventing a new `RuntimeError` case just for this, since
 that's exactly what's true: the reserved global genuinely isn't bound
 yet.
 
-The effect also carries a **thread mark**: `state.nextThreadId`, the id
-the next `Thread.start` will get. In DeloresDev `enterRoom` is
-synchronous, so the old room's local threads stop before the script's
-next line; here the room change is deferred until Main applies the
-effect, so the mark tells `stopLocalThreads` which threads were started
-before the change (stopped) and which after it (kept: e.g.
-`exit_scene_from_door`'s autoclose thread).
+Leaving a room stops its local threads, as TWP's `exitRoom` does ("stop
+all local threads", `engines/twp/twp.cpp:1725`), and this native does it
+right away (`Zak.Interpreter.stopLocalThreads`): in DeloresDev
+`enterRoom` is synchronous, so the old room's local threads stop before
+the script's next line. Threads started with `Thread.start_global`, and
+threads started after this call (e.g. `exit_scene_from_door`'s autoclose
+thread), keep running. So does the thread that called it, if it's still
+running: only a suspended thread can be stopped. The room change itself
+is still deferred until Main applies the effect, so the old room's exit
+hook runs after its threads have stopped.
 -}
 enterFromNative : State -> List Value -> Result RuntimeError ( Value, State )
 enterFromNative state args =
@@ -804,7 +790,7 @@ enterFromNative state args =
         [ doorValue ] ->
             case ( Load.currentActorId state, Load.actorId state doorValue ) of
                 ( Just actorId, Just doorId ) ->
-                    Ok ( VNil, Load.pushEffect "enter_scene" [ Load.idValue actorId, Load.idValue doorId, Load.idValue state.nextThreadId ] state )
+                    Ok ( VNil, Load.pushEffect "enter_scene" [ Load.idValue actorId, Load.idValue doorId ] (Interpreter.stopLocalThreads state) )
 
                 ( Nothing, _ ) ->
                     Err (UndefinedName "_current_actor")

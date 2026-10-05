@@ -29,7 +29,7 @@ import Engine.SceneFx exposing (..)
 import Engine.Geometry exposing (Rect)
 import Set exposing (Set)
 import Time exposing (Posix)
-import Zak.Runtime exposing (LogLevel, ThreadId, Value)
+import Zak.Runtime exposing (LogLevel, Value)
 
 
 
@@ -321,7 +321,7 @@ type WorldChange
     | ActorSetDirection ActorId Direction
     | ActorPlayAnimation ActorId String Bool
     | ActorSetState ActorId String Bool
-    | ChangeRoom ActorId ActorId ThreadId
+    | ChangeRoom ActorId ActorId
     | CreateActor ActorId String Value
     | SelectActor ActorId
     | ActorPlaceAtPosition ActorId SceneId Vec2 (Maybe Direction)

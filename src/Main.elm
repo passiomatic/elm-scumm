@@ -1446,7 +1446,7 @@ applyChangesHelp dt changes model =
                 ActorSetInteractive actorId interactive ->
                     applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setInteractive interactive) model.actors }
 
-                ChangeRoom actorId doorId threadMark ->
+                ChangeRoom actorId doorId ->
                     let
                         -- Captured before `room` below is reassigned to
                         -- the destination scene -- `runExit` needs to
@@ -1490,13 +1490,13 @@ applyChangesHelp dt changes model =
 
                                                 -- Queue changes found in room "exit" and "enter" scripts
                                                 -- (Zak-first, same fallback shape Actor.runScript uses).
-                                                -- TWP's order: the old room's exit hook, then its local
-                                                -- threads stop, then the new room's enter hook.
+                                                -- The old room's local threads already stopped when
+                                                -- `Scene.enter_from` asked for this change.
                                                 ( exitChanges, zakState1 ) =
                                                     Scene.runExit oldRoom actorId model.zakState
 
                                                 ( enterChanges, zakState2 ) =
-                                                    Scene.runEnter room actorId (Actor.stampCurrentScene room (Scene.stopLocalThreads threadMark zakState1))
+                                                    Scene.runEnter room actorId (Actor.stampCurrentScene room zakState1)
 
                                                 nextChanges =
                                                     List.concat [ rest, exitChanges, enterChanges ]

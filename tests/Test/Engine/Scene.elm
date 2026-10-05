@@ -707,11 +707,11 @@ suite =
                     of
                         Ok ( _, state ) ->
                             List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible" && e.name /= "select_actor") (hostEffects state.pendingEffects)
-                                |> Expect.equal [ { name = "enter_scene", args = [ VNumber 1001, VNumber 1000, VNumber 0 ] } ]
+                                |> Expect.equal [ { name = "enter_scene", args = [ VNumber 1001, VNumber 1000 ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "the effect carries a thread mark, and leaving the room stops only the local threads started before it" <|
+            , test "it stops the local threads started before it, right away, and keeps the global ones and those started after it" <|
                 \_ ->
                     case
                         runWithStateResult
@@ -736,17 +736,11 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            let
-                                mark =
-                                    (hostEffects state.pendingEffects)
-                                        |> List.filter (\e -> e.name == "enter_scene")
-                                        |> List.concatMap .args
-                                        |> List.drop 2
-                            in
-                            ( mark, Scene.stopLocalThreads 2 state |> .threads |> Dict.keys )
-                                -- threads 0 (local, before) and 1 (global) were started
-                                -- before the mark (2); 2 (local, after) was started after it.
-                                |> Expect.equal ( [ VNumber 2 ], [ 1, 2 ] )
+                            state.threads
+                                |> Dict.keys
+                                -- thread 0 (local) was started before enter_from, and
+                                -- stopped; 1 (global) and 2 (started after) keep running.
+                                |> Expect.equal [ 1, 2 ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)

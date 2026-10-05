@@ -216,8 +216,8 @@ suite =
                         |> Expect.equal (Just SilenceAllActors)
             , test "enter_scene" <|
                 \_ ->
-                    Load.toWorldChange (Effect "enter_scene" [ VNumber 1000, VNumber 3000, VNumber 7 ])
-                        |> Expect.equal (Just (ChangeRoom 1000 3000 7))
+                    Load.toWorldChange (Effect "enter_scene" [ VNumber 1000, VNumber 3000 ])
+                        |> Expect.equal (Just (ChangeRoom 1000 3000))
             , test "play_animation, loop = False" <|
                 \_ ->
                     Load.toWorldChange (Effect "play_animation" [ VNumber 1000, VString "kick_back", VBool False ])

@@ -550,7 +550,13 @@ suite =
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
         , describe "include/main -- the load model that replaced the old, order-sensitive sourceUrls list" <|
-            [ test "main() is required: a Boot.zak with no main fails the same way any undefined name would, not a silent no-op (matches the real reference architecture -- SystemHelpers.dinky's own _main() is just a bare main() call, no special-cased diagnostic)" <|
+            [ test "every game native resolves: a world built with the same natives as Main.initPlaying queues no log, so no native expression is broken" <|
+                \_ ->
+                    I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Dict.union Scene.natives (Boot.natives testSources))))
+                        |> Tuple.second
+                        |> .pendingEffects
+                        |> Expect.equal []
+            , test "main() is required: a Boot.zak with no main fails the same way any undefined name would, not a silent no-op (matches the real reference architecture -- SystemHelpers.dinky's own _main() is just a bare main() call, no special-cased diagnostic)" <|
                 \_ ->
                     let
                         sources =

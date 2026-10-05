@@ -16,8 +16,7 @@ import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Time
 import Test.Engine.HostEffects exposing (HostEffect, hostEffects)
-import Test.Engine.ZakError exposing (dropErrorPosition)
-import Zak exposing (Error(..), RuntimeError(..), Value(..), World)
+import Zak exposing (Error, Problem(..), Value(..), World)
 
 
 {-| A minimal `Layer` for `visibleLayers` tests -- only `name` varies per
@@ -41,7 +40,7 @@ hand-synced mirror (`elm-test` can't fetch the real file the way
 `Main.elm` does) -- needed to build a fake actor argument for
 `say_line`/`walk_to`.
 -}
-runWithState : String -> Result Error ( Value, World )
+runWithState : String -> Result Problem ( Value, World )
 runWithState =
     runWithNatives (Natives.natives ++ Actor.natives)
 
@@ -49,7 +48,7 @@ runWithState =
 {-| `runWithState` plus the `Scene.*` natives, for the door tests
 (`exit_scene_from_door` calls `Scene.enter_from`).
 -}
-runWithScene : String -> Result Error ( Value, World )
+runWithScene : String -> Result Problem ( Value, World )
 runWithScene =
     runWithNatives (Natives.natives ++ Actor.natives ++ Scene.natives)
 
@@ -57,32 +56,22 @@ runWithScene =
 {-| The walk effects a script queued (`walk_to_position`/`walk_to_object`),
 leaving out the ones `define_actor`/`define_scene` queue themselves.
 -}
-walkToEffects : String -> Result Error (List HostEffect)
+walkToEffects : String -> Result Problem (List HostEffect)
 walkToEffects source =
     runWithState source
         |> Result.map (\( _, state ) -> List.filter (\e -> e.name == "walk_to_position" || e.name == "walk_to_object") (hostEffects state))
 
 
-runWithNatives : List ( String, Zak.Native ) -> String -> Result Error ( Value, World )
+runWithNatives : List ( String, Zak.Native ) -> String -> Result Problem ( Value, World )
 runWithNatives natives source =
     let
         state0 =
             (Zak.init natives |> DefineHelpersFixture.seedRooms)
 
         state1 =
-            case
-                Zak.include "Helpers.zak" DefineHelpersFixture.helpersSource state0
-                    |> Result.andThen (\( _, s ) -> Zak.include "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
-                    |> Result.andThen (\( _, s ) -> Zak.include "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
-                    |> Result.andThen (\( _, s ) -> Zak.include "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource s)
-            of
-                Ok ( _, s ) ->
-                    s
-
-                Err err ->
-                    Debug.todo ("DefineHelpersFixture failed to import: " ++ Debug.toString err)
+            DefineHelpersFixture.loadHelpers state0
     in
-    Zak.run source state1 |> Result.mapError dropErrorPosition
+    Zak.run source state1 |> Result.mapError Zak.errorProblem
 
 
 
@@ -122,15 +111,15 @@ suite =
             , test "wrong line type" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.say_line(taylor, 1)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String or nil", got = Number 1 })))
+                        |> Expect.equal (Err (TypeError { expected = "String or nil", got = Number 1 }))
             , test "a wrong type after a good line is still an error" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.say_line(taylor, \"Hi\", true)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String or nil", got = Bool True })))
+                        |> Expect.equal (Err (TypeError { expected = "String or nil", got = Bool True }))
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "return Actor.say_line({ health = 100 }, \"Hi\")" of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "an actor table (with an id field)" expected
 
                         other ->
@@ -138,7 +127,7 @@ suite =
             , test "wrong argument count" <|
                 \_ ->
                     runWithState "return Actor.say_line(\"Hi\")"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
         , describe "talkColor (DeloresDev's base_actor.talkColor())" <|
             [ test "the actor table's talk_color" <|
@@ -162,7 +151,7 @@ suite =
             , test "wrong argument count" <|
                 \_ ->
                     runWithState "return Actor.shut_up(1)"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 0, got = 1 })))
+                        |> Expect.equal (Err (WrongArgCount { expected = 0, got = 1 }))
             ]
         , describe "Actor.walk_to(actor, target)" <|
             [ test "queues a walk_to effect naming the actor's id and the target's x/y" <|
@@ -192,7 +181,7 @@ suite =
                             return Actor.walk_to(taylor, { nope = 1 })
                             """
                     of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "a { x, y } position, or an object or actor table (a direction only goes with a position)" expected
 
                         other ->
@@ -236,7 +225,7 @@ suite =
                             return Actor.walk_to(taylor, rob, "Back")
                             """
                     of
-                        Err (RuntimeError (TypeError _)) ->
+                        Err (TypeError _) ->
                             Expect.pass
 
                         other ->
@@ -250,7 +239,7 @@ suite =
                             return Actor.walk_to(taylor, { x = 1, y = 2 }, "Up")
                             """
                     of
-                        Err (RuntimeError (TypeError { got })) ->
+                        Err (TypeError { got }) ->
                             Expect.equal (String "Up") got
 
                         other ->
@@ -258,7 +247,7 @@ suite =
             , test "wrong argument count" <|
                 \_ ->
                     runWithState "return Actor.walk_to({ x = 1, y = 2 })"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
         , describe "Actor.play_animation(actor, animation, loop=false) -- unifies what used to be play_animation/loop_animation, now that Zak has real default-argument support" <|
             [ test "queues a play_animation effect naming the actor's id and the animation name, loop defaulting to false" <|
@@ -298,15 +287,15 @@ suite =
             , test "wrong second argument type" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.play_animation(taylor, 1)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = Number 1 })))
+                        |> Expect.equal (Err (TypeError { expected = "String", got = Number 1 }))
             , test "wrong third argument type" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.play_animation(taylor, \"kick_back\", 1)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Bool", got = Number 1 })))
+                        |> Expect.equal (Err (TypeError { expected = "Bool", got = Number 1 }))
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "return Actor.play_animation({ health = 100 }, \"kick_back\")" of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "an actor table (with an id field)" expected
 
                         other ->
@@ -314,11 +303,11 @@ suite =
             , test "wrong argument count (too few)" <|
                 \_ ->
                     runWithState "return Actor.play_animation(\"kick_back\")"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 1 })))
+                        |> Expect.equal (Err (WrongArgCount { expected = 3, got = 1 }))
             , test "wrong argument count (too many)" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.play_animation(taylor, \"kick_back\", true, 1)"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 4 })))
+                        |> Expect.equal (Err (WrongArgCount { expected = 3, got = 4 }))
             ]
         , describe "Actor.set_state(object, state, instant=false) / Actor.state(object) -- DeloresDev's objectState" <|
             [ test "queues a set_state effect naming the object's id and the state, instant defaulting to false" <|
@@ -358,11 +347,11 @@ suite =
             , test "wrong third argument type" <|
                 \_ ->
                     runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn Actor.set_state(door, \"open\", 1)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Bool", got = Number 1 })))
+                        |> Expect.equal (Err (TypeError { expected = "Bool", got = Number 1 }))
             , test "an object argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "return Actor.set_state({ name = \"door\" }, \"open\")" of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "an actor table (with an id field)" expected
 
                         other ->
@@ -382,11 +371,11 @@ suite =
             , test "wrong second argument type" <|
                 \_ ->
                     runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn Actor.set_interactive(door, 1)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Bool", got = Number 1 })))
+                        |> Expect.equal (Err (TypeError { expected = "Bool", got = Number 1 }))
             , test "an object argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "return Actor.set_interactive({ name = \"door\" }, false)" of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "an actor table (with an id field)" expected
 
                         other ->
@@ -394,7 +383,7 @@ suite =
             , test "wrong argument count" <|
                 \_ ->
                     runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn Actor.set_interactive(door)"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             , test "Actor.is_interactive reads the engine-stamped flag" <|
                 \_ ->
                     runWithState "return Actor.is_interactive({ _is_interactive = false })"
@@ -538,11 +527,11 @@ suite =
             , test "wrong second argument type" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.set_costume(taylor, 1)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = Number 1 })))
+                        |> Expect.equal (Err (TypeError { expected = "String", got = Number 1 }))
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "return Actor.set_costume({ health = 100 }, \"DeloresDancingAnimation\")" of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "an actor table (with an id field)" expected
 
                         other ->
@@ -550,7 +539,7 @@ suite =
             , test "wrong argument count" <|
                 \_ ->
                     runWithState "return Actor.set_costume(\"DeloresDancingAnimation\")"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
         , describe "Actor.face(actor, direction) -- folds actorTurnTo/actorFace into one instant facing change (design/Actor Functions.md)" <|
             [ test "queues a face effect naming the actor's id and the direction name" <|
@@ -572,7 +561,7 @@ suite =
             , test "an unrecognized direction string is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.face(taylor, \"Sideways\")" of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"" expected
 
                         other ->
@@ -580,7 +569,7 @@ suite =
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "return Actor.face({ health = 100 }, \"Back\")" of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "an actor table (with an id field)" expected
 
                         other ->
@@ -588,7 +577,7 @@ suite =
             , test "wrong argument count" <|
                 \_ ->
                     runWithState "return Actor.face(\"Back\")"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
         , describe "Actor.set_use_position(actor, position, direction) -- both required, matching real actorUsePos's exclusively-setter, definition-time-adjacent usage" <|
             [ test "queues a use_position effect naming the actor's id, the position, and the direction" <|
@@ -616,7 +605,7 @@ suite =
                             return Actor.set_use_position(taylor, { x = 10, y = 20 }, "Sideways")
                             """
                     of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"" expected
 
                         other ->
@@ -630,7 +619,7 @@ suite =
                             return Actor.set_use_position(taylor, { nope = 1 }, "Front")
                             """
                     of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "an actor table and a { x, y } table" expected
 
                         other ->
@@ -638,7 +627,7 @@ suite =
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "return Actor.set_use_position({ health = 100 }, { x = 10, y = 20 }, \"Front\")" of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "an actor table and a { x, y } table" expected
 
                         other ->
@@ -646,7 +635,7 @@ suite =
             , test "wrong argument count" <|
                 \_ ->
                     runWithState "return Actor.set_use_position({ x = 1, y = 2 }, \"Front\")"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
+                        |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
             ]
         , describe "Actor.stop_walking(actor) -- mirrors silence's own \"remove a specific motor kind\" shape, against Walking instead of Talking" <|
             [ test "queues a stop_walking effect naming the actor's id" <|
@@ -668,7 +657,7 @@ suite =
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "return Actor.stop_walking({ health = 100 })" of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "an actor table (with an id field)" expected
 
                         other ->
@@ -676,7 +665,7 @@ suite =
             , test "wrong argument count" <|
                 \_ ->
                     runWithState "return Actor.stop_walking()"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 0 })))
+                        |> Expect.equal (Err (WrongArgCount { expected = 1, got = 0 }))
             ]
         , describe "Actor.walk_forward(actor, distance) -- carries only actor id + distance; live anchor/direction resolution happens at WorldChange-apply-time in Main.elm, not here (see the query-state gap this native deliberately sidesteps)" <|
             [ test "queues a walk_forward effect naming the actor's id and the distance" <|
@@ -704,7 +693,7 @@ suite =
                             return Actor.walk_forward(taylor, "far")
                             """
                     of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "Number" expected
 
                         other ->
@@ -712,7 +701,7 @@ suite =
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "return Actor.walk_forward({ health = 100 }, 50)" of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "an actor table (with an id field)" expected
 
                         other ->
@@ -720,7 +709,7 @@ suite =
             , test "wrong argument count" <|
                 \_ ->
                     runWithState "return Actor.walk_forward(50)"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
         , describe "Actor.set_hotspot(actor, top_left, bottom_right) -- closes a real gap: only JSON-driven objects got a real clickable hotspot before this, a define_actor'd actor was stuck at Geometry.rectZero forever" <|
             [ test "queues a set_hotspot effect naming the actor's id and the two corners -- on top of define_actor's own default one" <|
@@ -751,7 +740,7 @@ suite =
                             return Actor.set_hotspot(taylor, { nope = 1 }, { x = 18, y = 70 })
                             """
                     of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "an actor table and two { x, y } corner tables" expected
 
                         other ->
@@ -759,7 +748,7 @@ suite =
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "return Actor.set_hotspot({ health = 100 }, { x = -18, y = 0 }, { x = 18, y = 70 })" of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "an actor table and two { x, y } corner tables" expected
 
                         other ->
@@ -767,7 +756,7 @@ suite =
             , test "wrong argument count" <|
                 \_ ->
                     runWithState "return Actor.set_hotspot({ x = -18, y = 0 }, { x = 18, y = 70 })"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
+                        |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
             ]
         , describe "Actor.hide_layer(actor, layer, state=true) / Actor.show_layer(actor, layer, state=true) -- the same underlying \"set this layer's visibility\" primitive under two names, evidenced by IdleHelpers.dinky's actorEyesLook toggling eyes_left/eyes_right on the same call shape" <|
             [ test "hide_layer(actor, layer), 2-arg default, hides" <|
@@ -863,7 +852,7 @@ suite =
             , test "an actor argument with no id field is a TypeError, not a crash (hide_layer)" <|
                 \_ ->
                     case runWithState "return Actor.hide_layer({ health = 100 }, \"pirate_hat\")" of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "an actor table (with an id field)" expected
 
                         other ->
@@ -871,7 +860,7 @@ suite =
             , test "a non-Bool third argument is a TypeError (show_layer)" <|
                 \_ ->
                     case runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.show_layer(taylor, \"pirate_hat\", 1)" of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "Bool" expected
 
                         other ->
@@ -879,7 +868,7 @@ suite =
             , test "a non-String second argument is a TypeError (hide_layer)" <|
                 \_ ->
                     case runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.hide_layer(taylor, 1)" of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "String" expected
 
                         other ->
@@ -887,7 +876,7 @@ suite =
             , test "wrong argument count (show_layer)" <|
                 \_ ->
                     runWithState "return Actor.show_layer(\"pirate_hat\")"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 1 })))
+                        |> Expect.equal (Err (WrongArgCount { expected = 3, got = 1 }))
             ]
         , describe "Actor.setLayerVisible (backs hide_layer/show_layer)" <|
             [ test "visible = False adds the layer to hiddenLayers" <|
@@ -1008,7 +997,7 @@ suite =
                             return Actor.place_at({ health = 100 }, diner, { x = 10, y = 20 })
                             """
                     of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "an actor table (with an id field)" expected
 
                         other ->
@@ -1022,7 +1011,7 @@ suite =
                             return Actor.place_at(taylor, { name = "nope" }, { x = 10, y = 20 })
                             """
                     of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "a scene table (with an id field)" expected
 
                         other ->
@@ -1037,7 +1026,7 @@ suite =
                             return Actor.place_at(taylor, diner, { nope = 1 })
                             """
                     of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "a { x, y } position, or an object, spot or actor table" expected
 
                         other ->
@@ -1057,7 +1046,7 @@ suite =
             , test "wrong argument count" <|
                 \_ ->
                     runWithState "return Actor.place_at(1, 2)"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 3, got = 2 })))
+                        |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
             ]
         , test "multiple calls accumulate in call order, not reversed" <|
             \_ ->
@@ -1088,8 +1077,8 @@ suite =
         , test "the Actor namespace is not part of the language's own stdlib -- absent unless a caller wires Engine.Actor.natives in, unlike Math/String/print/type" <|
             \_ ->
                 (Zak.init [] |> Zak.run "return Actor.say_line(nil, \"Hi\")" |> Result.map Tuple.first)
-                    |> Result.mapError dropErrorPosition
-                    |> Expect.equal (Err (RuntimeError (UndefinedName "Actor")))
+                    |> Result.mapError Zak.errorProblem
+                    |> Expect.equal (Err (UndefinedName "Actor"))
         , describe "the current animation (Actor.animation): always one, unless there's no render data" <|
             let
                 flat name loop =
@@ -1480,11 +1469,11 @@ suite =
             , test "define_inventory without an icon is an error" <|
                 \_ ->
                     case run "return define_inventory(\"thing\", { name = \"thing\" })" of
-                        Err (RuntimeError (AssertionFailed _)) ->
+                        Err (Problem _) ->
                             Expect.pass
 
                         other ->
-                            Expect.fail ("expected an AssertionFailed error, got: " ++ Debug.toString other)
+                            Expect.fail ("expected a failed assertion, got: " ++ Debug.toString other)
             , test "_inventory_view lists the current actor's items with resolved icons -- a string, or a function of the item (real get_icon)" <|
                 \_ ->
                     run
@@ -1650,16 +1639,16 @@ dinerCharacter feetY =
 {-| The `place_at_*` effects a script queues, after `let taylor =
 define_actor("Taylor", {})`.
 -}
-placeAtEffects : String -> Result Error (List HostEffect)
+placeAtEffects : String -> Result Problem (List HostEffect)
 placeAtEffects source =
     runWithState ("let taylor = define_actor(\"Taylor\", {})\n" ++ source ++ "\nreturn nil")
         |> Result.map (Tuple.second >> hostEffects >> List.filter (\e -> String.startsWith "place_at" e.name))
 
 
-isTypeError : String -> Result Error a -> Expect.Expectation
+isTypeError : String -> Result Problem a -> Expect.Expectation
 isTypeError expected result =
     case result of
-        Err (RuntimeError (TypeError error)) ->
+        Err (TypeError error) ->
             Expect.equal expected error.expected
 
         _ ->
@@ -1668,7 +1657,7 @@ isTypeError expected result =
 
 {-| `Actor.talkColor` for an actor whose table the script returns.
 -}
-talkColorOf : String -> Result Error Color.Color
+talkColorOf : String -> Result Problem Color.Color
 talkColorOf source =
     runWithState source
         |> Result.map (\( table, state ) -> Actor.talkColor state (Actor.make 1000 "Taylor" |> Actor.setZakBehavior table))

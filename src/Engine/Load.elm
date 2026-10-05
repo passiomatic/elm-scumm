@@ -49,7 +49,7 @@ import Dict exposing (Dict)
 import Engine exposing (ActorId, SceneId, WorldChange(..))
 import Engine.Direction as Direction
 import Engine.SceneFx as SceneFx
-import Zak exposing (Effect(..), RuntimeError(..), Value(..), World)
+import Zak exposing (Effect(..), Problem(..), Value(..), World)
 
 
 {-| The field named `fieldName` on `value`, if `value` is a `Table` and
@@ -133,7 +133,7 @@ anything sets it, it fails with `UndefinedName`, like any other
 undefined name. An Elm native rather than a `Zak.nativeExpression`: a
 native expression only sees natives, not the globals the game sets.
 -}
-reservedGlobal : String -> List Value -> World -> Result RuntimeError ( Value, World )
+reservedGlobal : String -> List Value -> World -> Result Problem ( Value, World )
 reservedGlobal name args world =
     case args of
         [] ->
@@ -179,7 +179,7 @@ console in order with everything else the same script asked for.
 `Nothing` for an effect this game doesn't recognize (wrong `name`, wrong
 `args` shape), rather than a hard error: by the time an `Effect` reaches
 here it's already inert data taken out of the world, with no script left
-running to raise a `RuntimeError` against.
+running to raise a `Problem` against.
 
 Kept pure on purpose — taking the effects out of the world is the
 caller's job (`Main.elm`'s own `tickZak`), the same division of labor it

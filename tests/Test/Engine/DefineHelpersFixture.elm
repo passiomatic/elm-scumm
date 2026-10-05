@@ -1,4 +1,4 @@
-module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, inventoryHelpersSource, seedRooms, systemHelpersSource)
+module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, inventoryHelpersSource, loadHelpers, seedRooms, systemHelpersSource)
 
 {-| Hand-synced mirrors of `Game/ActorHelpers.zak`/`Game/SystemHelpers.zak`/
 `Game/Helpers.zak`'s own functional Zak code -- same shape as
@@ -18,9 +18,8 @@ constants) -- import it before `systemHelpersSource`, the same order
 Every test that used to get `define_actor`/`define_scene`/`define_object`
 "for free" via `Dict.union Engine.Natives.natives ...` (back when they
 were `Zak.nativeExpression` entries seeded unconditionally into frame `0`) now
-imports these sources explicitly instead, via
-`Zak.include`, mirroring exactly how `Boot.zak` itself
-pulls them in for real. `systemHelpersSource` also carries the click →
+runs these sources explicitly instead, via `loadHelpers`, mirroring
+exactly how `Boot.zak` itself pulls them in for real. `systemHelpersSource` also carries the click →
 walk → verb-dispatch orchestration (`exec_sentence`/`_on_actor_arrived`/
 `_call_verb`) that used to be Elm-side (`Engine.Actor.runScript`/
 `resolvePendingVerb`/`dispatchVerb`) before it moved into `Game/
@@ -38,6 +37,27 @@ Zak code (not their comments).
 
 import Engine.Boot as Boot
 import Zak exposing (World)
+
+
+{-| `world` with the four helper sources run into it, in `Boot.zak`'s
+order. A source that fails is a bug in this fixture, so it stops the
+test run.
+-}
+loadHelpers : World -> World
+loadHelpers world =
+    List.foldl
+        (\source result -> Result.andThen (Zak.run source >> Result.map Tuple.second) result)
+        (Ok world)
+        [ helpersSource, actorHelpersSource, systemHelpersSource, inventoryHelpersSource ]
+        |> Result.mapError (Zak.errorToString "")
+        |> (\result ->
+                case result of
+                    Ok loaded ->
+                        loaded
+
+                    Err message ->
+                        Debug.todo ("DefineHelpersFixture failed to load: " ++ message)
+           )
 
 
 {-| The room data the tests' scripts get their engine ids from, standing

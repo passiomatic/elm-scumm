@@ -14,8 +14,7 @@ import List.Zipper as Zipper
 import Set
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
-import Test.Engine.ZakError exposing (dropPosition)
-import Zak exposing (Error(..), RuntimeError(..), Value(..))
+import Zak exposing (Error, Problem(..), Value(..))
 
 
 {-| `Engine.Boot.attachBehaviors` no longer applies the `WorldChange`s a
@@ -569,8 +568,8 @@ suite =
                             Zipper.singleton (Scene.make "Diner")
                     in
                     case Boot.attachBehaviors sources state Dict.empty rooms of
-                        Err (Boot.ScriptError (RuntimeError runtimeError)) ->
-                            dropPosition runtimeError |> Expect.equal (UndefinedName "main")
+                        Err (Boot.ScriptError error) ->
+                            Zak.errorProblem error |> Expect.equal (UndefinedName "main")
 
                         other ->
                             Expect.fail ("expected a ScriptError wrapping UndefinedName \"main\", got: " ++ Debug.toString other)
@@ -602,8 +601,8 @@ suite =
                             Zipper.singleton (Scene.make "Diner")
                     in
                     case Boot.attachBehaviors sources state Dict.empty rooms of
-                        Err (Boot.ScriptError (RuntimeError runtimeError)) ->
-                            dropPosition runtimeError |> Expect.equal (IncludeNotFound "Nonexistent.zak")
+                        Err (Boot.ScriptError error) ->
+                            Zak.errorProblem error |> Expect.equal (IncludeNotFound "Nonexistent.zak")
 
                         other ->
                             Expect.fail ("expected a ScriptError wrapping IncludeNotFound, got: " ++ Debug.toString other)

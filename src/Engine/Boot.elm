@@ -32,7 +32,7 @@ contributes (`natives`, unioned into the same `initialWorld` call
 `Main.elm` already seeds `Engine.Natives`/`Engine.Actor`'s own natives
 through -- see that function's own doc). A file missing from the fetched
 map is never silent: an `include` that resolves against it produces a real
-`IncludeNotFound` `RuntimeError`, not a quiet gap.
+`IncludeNotFound` error, not a quiet gap.
 
 **A required `main()`, matching real `Boot.dinky`'s own convention.**
 Once `bootFile`'s own source (and everything it transitively imports)
@@ -66,7 +66,7 @@ import Engine exposing (Actor, ActorId, Playback(..), SceneId, WorldChange(..))
 import Engine.Load as Load
 import Engine.Scene as Scene exposing (Scene)
 import List.Zipper as Zipper exposing (Zipper)
-import Zak exposing (RuntimeError(..), Value(..), World)
+import Zak exposing (Value(..), World)
 
 
 {-| The one file `attachBehaviors` actually runs via `runIncremental` --
@@ -92,54 +92,23 @@ type BootError
 
 
 {-| The one native this module contributes to the world `Zak.init`
-builds -- `include`, wrapping `includeNative` with whatever
-`sourceTexts` map this game's own boot sequence already fetched. A plain
-list of natives, appended to the same natives argument
-`Main.elm` already passes `Natives.natives`/`Actor.natives` through
-(`initPlaying`) -- no different, mechanically, from how those two already
-get seeded; `include` just also needs a project-specific "resolve a path to
-its source text" map to close over, the exact same reason `Engine.Actor`'s
-own natives -- not Zak's -- are where `walk_to`/`say_line`
-live: anything needing something only the embedding game can supply
-belongs outside the interpreter, and "here's this game's own fetched
-`.zak` files" is exactly that kind of thing. `Zak.include`
-is where the actual splice/idempotency/cycle-safety logic lives -- the
-part that *is* generic enough to belong in the interpreter itself, and
-already does.
+builds: `include`, a `Zak.nativeInclude` that finds each path in the
+`sourceTexts` this game's boot sequence already fetched. `Zak` does the
+rest: it runs the file into the shared world, skips a path already
+included (which is also the whole cycle guard), and raises a loud
+`IncludeNotFound` for a path this map doesn't have, not a silent no-op --
+exactly the "forgot to add a file" mistake `sourceUrls`' own fixed list
+let happen invisibly before.
 
-Callable safely as soon as `initialWorld` runs, not later: `Main.elm`
-only ever calls `initialWorld` (via `initPlaying`) once every `.zak` file
-has *already* finished fetching (`tryStartPlaying`'s own guard), so
-`sourceTexts` is always real, complete data by the time this closes over
-it -- no chicken-and-egg gap to work around.
+Callable safely as soon as `Zak.init` runs, not later: `Main.elm` only
+ever calls it (via `initPlaying`) once every `.zak` file has *already*
+finished fetching (`tryStartPlaying`'s own guard), so `sourceTexts` is
+always real, complete data by the time this closes over it -- no
+chicken-and-egg gap to work around.
 -}
 natives : Dict String String -> List ( String, Zak.Native )
 natives sourceTexts =
-    [ ( "include", Zak.nativeFunction (includeNative sourceTexts) ) ]
-
-
-{-| `include(path)` -- looks `path` up in the pre-fetched `sourceTexts` map
-and, if found, splices it into the shared world via `Zak.include` (idempotent, and that's also the whole cycle guard -- see
-its own doc). A `path` this map doesn't have is a real, loud
-`IncludeNotFound`, not a silent no-op -- exactly the "forgot to add a file"
-mistake `sourceUrls`' own fixed list let happen invisibly before.
--}
-includeNative : Dict String String -> List Value -> World -> Result RuntimeError ( Value, World )
-includeNative sourceTexts args world =
-    case args of
-        [ String path ] ->
-            case Dict.get path sourceTexts of
-                Just source ->
-                    Zak.include path source world
-
-                Nothing ->
-                    Err (IncludeNotFound path)
-
-        [ other ] ->
-            Err (TypeError { expected = "String", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 1, got = List.length args })
+    [ ( "include", Zak.nativeInclude (\path -> Dict.get path sourceTexts) ) ]
 
 
 {-| Calls `main()` -- deliberately *not* a `Dict.get "main"` pre-check

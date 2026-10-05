@@ -184,7 +184,7 @@ import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 as Mat4 exposing (Mat4)
 import WebGL exposing (Entity, Mesh)
 import WebGL.Texture as Texture exposing (Texture)
-import Zak exposing (RuntimeError(..), Value(..), World)
+import Zak exposing (Problem(..), Value(..), World)
 
 
 type alias Scene =
@@ -693,7 +693,7 @@ zakHook fieldName extraArgs scene state =
 
 {-| Calls an already-resolved Zak `enter`/`exit` function and drains
 whatever effects it queued immediately, mirroring `Actor.callVerb` exactly
-(a `RuntimeError` becomes a `ScriptError`, leaving `state` as it was before
+(an error becomes a `ScriptError`, leaving `state` as it was before
 this call).
 -}
 callHook : World -> Value -> List Value -> ( List WorldChange, World )
@@ -707,7 +707,7 @@ callHook state fnValue args =
             ( List.filterMap Load.toWorldChange effects, state2 )
 
         Err error ->
-            ( [ ScriptError (Debug.toString error) ], state )
+            ( [ ScriptError (Zak.errorToString "" error) ], state )
 
 
 find : SceneId -> Zipper Scene -> Maybe (Zipper Scene)
@@ -763,9 +763,9 @@ handler already has real error paths (`ScriptError`, not a crash) for a
 door with no `roomId`, or a `roomId` that doesn't resolve to a real
 scene — duplicating those checks here would just be two places that can
 disagree. Nobody selected yet (`Load.currentActorId state == Nothing`)
-*is* validated here, though, with a real `RuntimeError` rather than a
+*is* validated here, though, with a real `Problem` rather than a
 silent no-op or a crash — reusing `UndefinedName "_current_actor"`
-rather than inventing a new `RuntimeError` case just for this, since
+rather than inventing a new `Problem` case just for this, since
 that's exactly what's true: the reserved global genuinely isn't bound
 yet.
 
@@ -780,7 +780,7 @@ running: only a suspended thread can be stopped. The room change itself
 is still deferred until Main applies the effect, so the old room's exit
 hook runs after its threads have stopped.
 -}
-enterFromNative : List Value -> World -> Result RuntimeError ( Value, World )
+enterFromNative : List Value -> World -> Result Problem ( Value, World )
 enterFromNative args world =
     case args of
         [ doorValue ] ->
@@ -816,7 +816,7 @@ list of valid names here) so this native and the actual `WorldChange`
 construction in `Engine.Load` can never disagree about which names are
 real.
 -}
-transitionNative : List Value -> World -> Result RuntimeError ( Value, World )
+transitionNative : List Value -> World -> Result Problem ( Value, World )
 transitionNative args world =
     case args of
         [ String name, Number time ] ->
@@ -825,7 +825,7 @@ transitionNative args world =
                     Ok ( Nil, Load.pushEffect "start_fx" [ String name, Number time ] world )
 
                 Nothing ->
-                    Err (DomainError ("Scene.transition: unknown effect name " ++ name))
+                    Err (Problem ("Scene.transition: unknown effect name " ++ name))
 
         [ String _, other ] ->
             Err (TypeError { expected = "a number (duration in seconds)", got = other })

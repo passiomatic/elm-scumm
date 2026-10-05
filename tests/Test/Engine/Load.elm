@@ -28,17 +28,7 @@ worldWithDefineHelpers =
         state0 =
             (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedRooms)
     in
-    case
-        Zak.include "Helpers.zak" DefineHelpersFixture.helpersSource state0
-            |> Result.andThen (\( _, s ) -> Zak.include "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
-            |> Result.andThen (\( _, state1 ) -> Zak.include "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource state1)
-            |> Result.andThen (\( _, state1 ) -> Zak.include "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource state1)
-    of
-        Ok ( _, state2 ) ->
-            state2
-
-        Err err ->
-            Debug.todo ("DefineHelpersFixture failed to import: " ++ Debug.toString err)
+    DefineHelpersFixture.loadHelpers state0
 
 
 {-| Runs `source` against `worldWithDefineHelpers`, returning the

@@ -51,7 +51,7 @@ anywhere** either — no `Zak.World` extension, no registry.
 
 import Engine exposing (ActorId)
 import Engine.Load as Load
-import Zak exposing (RuntimeError(..), Value(..), World)
+import Zak exposing (Problem(..), Value(..), World)
 
 
 natives : List ( String, Zak.Native )
@@ -92,7 +92,7 @@ Leading-underscore name matches this codebase's own documented
 `_soundid`") — callable directly, but not meant as a public
 `Actor.*`-style native; `define_actor` is the real entry point.
 -}
-createActor : List Value -> World -> Result RuntimeError ( Value, World )
+createActor : List Value -> World -> Result Problem ( Value, World )
 createActor args world =
     case args of
         [ String name, (Table _) as table ] ->
@@ -151,7 +151,7 @@ case a future `define_*`-style native needs the identical capability --
 `define_object` doesn't, and won't call it (see `Zak.setGlobal`'s
 own doc, where this pattern's full reasoning now lives).
 -}
-registerGlobal : List Value -> World -> Result RuntimeError ( Value, World )
+registerGlobal : List Value -> World -> Result Problem ( Value, World )
 registerGlobal args world =
     case args of
         [ String name, (Table _) as table ] ->

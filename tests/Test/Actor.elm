@@ -16,8 +16,7 @@ import List.Zipper as Zipper exposing (Zipper)
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (hostEffects)
-import Test.Engine.ZakError exposing (dropPosition)
-import Zak exposing (Effect(..), Error(..), RuntimeError(..), Value(..), World)
+import Zak exposing (Effect(..), Error, Problem(..), Value(..), World)
 
 
 {-| A fresh world seeded with both `Engine.Natives.natives` (`_create_actor`/
@@ -39,17 +38,7 @@ runWithState source =
             (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedRooms)
 
         state1 =
-            case
-                Zak.include "Helpers.zak" DefineHelpersFixture.helpersSource state0
-                    |> Result.andThen (\( _, s ) -> Zak.include "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
-                    |> Result.andThen (\( _, s ) -> Zak.include "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
-                    |> Result.andThen (\( _, s ) -> Zak.include "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource s)
-            of
-                Ok ( _, s ) ->
-                    s
-
-                Err err ->
-                    Debug.todo ("DefineHelpersFixture failed to import: " ++ Debug.toString err)
+            DefineHelpersFixture.loadHelpers state0
     in
     case Zak.run source state1 of
         Ok result ->
@@ -202,7 +191,7 @@ runScriptSuite =
                     |> List.filter (\effect -> effect.name == "say_line")
                     |> List.map .args
                     |> Expect.equal [ [ Number 1000, String "Nothing happens." ] ]
-        , test "a verb body raising a RuntimeError becomes a ScriptError when dispatched through Actor.callGlobal, and zakState is left as it was right before the call" <|
+        , test "a verb body raising an error becomes a ScriptError when dispatched through Actor.callGlobal, and zakState is left as it was right before the call" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -226,7 +215,7 @@ runScriptSuite =
                     [ \_ ->
                         case changes of
                             [ ScriptError message ] ->
-                                String.contains "UndefinedName" message |> Expect.equal True
+                                String.contains "is not defined" message |> Expect.equal True
 
                             other ->
                                 Expect.fail ("expected a single ScriptError, got: " ++ Debug.toString other)
@@ -237,8 +226,8 @@ runScriptSuite =
                         -- `context`'s own placeholder `rooms`) *before* attempting to
                         -- dispatch at all -- a real, deliberate part of the state a
                         -- script runs against, not "effects the failed verb itself
-                        -- queued" (which genuinely still don't survive a
-                        -- RuntimeError). So the guarantee is "unchanged from right
+                        -- queued" (which genuinely still don't survive an
+                        -- error). So the guarantee is "unchanged from right
                         -- before the call", not "unchanged from the caller's own
                         -- original state".
                         newZakState
@@ -248,7 +237,7 @@ runScriptSuite =
                                 )
                     ]
                     ()
-        , test "a verb body suspending directly (not inside Thread.start) becomes a ScriptError wrapping SuspendedNotAllowed" <|
+        , test "a verb body suspending directly (not inside Thread.start) becomes a ScriptError saying it can't wait there" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -270,7 +259,7 @@ runScriptSuite =
                 in
                 case changes of
                     [ ScriptError message ] ->
-                        String.contains "SuspendedNotAllowed" message |> Expect.equal True
+                        String.contains "a waiting call must be a statement on its own" message |> Expect.equal True
 
                     other ->
                         Expect.fail ("expected a single ScriptError, got: " ++ Debug.toString other)
@@ -594,11 +583,11 @@ runScriptSuite =
                         (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedRooms)
                 in
                 case Zak.run "return Actor.current()" state1 of
-                    Err (RuntimeError runtimeError) ->
-                        dropPosition runtimeError |> Expect.equal (UndefinedName "_current_actor")
+                    Err error ->
+                        Zak.errorProblem error |> Expect.equal (UndefinedName "_current_actor")
 
                     other ->
-                        Expect.fail ("expected a RuntimeError wrapping UndefinedName \"_current_actor\", got: " ++ Debug.toString other)
+                        Expect.fail ("expected UndefinedName \"_current_actor\", got: " ++ Debug.toString other)
         ]
 
 

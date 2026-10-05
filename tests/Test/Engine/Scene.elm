@@ -19,8 +19,7 @@ import Test exposing (Test, describe, test)
 import Test.Engine.BankFixture as BankFixture
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (hostEffects)
-import Test.Engine.ZakError exposing (dropErrorPosition)
-import Zak exposing (Error(..), RuntimeError(..), Value(..), World)
+import Zak exposing (Error, Problem(..), Value(..), World)
 
 
 decode : String -> Result String Scene
@@ -53,29 +52,19 @@ runWithState source =
 {-| Same seeded world as `runWithState`, but surfaces a failing script's
 own `Error` instead of crashing the test suite via `Debug.todo` -- needed
 by the `Scene.enter_from`/`Scene.transition` tests below, which assert
-on real `RuntimeError` cases (`UndefinedName`/`TypeError`/`DomainError`/
+on real `Problem` cases (`UndefinedName`/`TypeError`/`Problem`/
 `WrongArgCount`), not just the happy path `runWithState` itself covers.
 -}
-runWithStateResult : String -> Result Error ( Value, World )
+runWithStateResult : String -> Result Problem ( Value, World )
 runWithStateResult source =
     let
         state0 =
             (Zak.init (Natives.natives ++ EngineActor.natives ++ Scene.natives) |> DefineHelpersFixture.seedRooms)
 
         state1 =
-            case
-                Zak.include "Helpers.zak" DefineHelpersFixture.helpersSource state0
-                    |> Result.andThen (\( _, s ) -> Zak.include "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
-                    |> Result.andThen (\( _, s ) -> Zak.include "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
-                    |> Result.andThen (\( _, s ) -> Zak.include "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource s)
-            of
-                Ok ( _, s ) ->
-                    s
-
-                Err err ->
-                    Debug.todo ("DefineHelpersFixture failed to import: " ++ Debug.toString err)
+            DefineHelpersFixture.loadHelpers state0
     in
-    Zak.run source state1 |> Result.mapError dropErrorPosition
+    Zak.run source state1 |> Result.mapError Zak.errorProblem
 
 
 suite : Test
@@ -630,7 +619,7 @@ suite =
                             Scene.runExit room 1000 state
                     in
                     changes |> Expect.equal [ ActorSay 1000 "elm exit" [] ]
-            , test "an enter body raising a RuntimeError becomes a ScriptError, and state is left as it was before the call" <|
+            , test "an enter body raising an error becomes a ScriptError, and state is left as it was before the call" <|
                 \_ ->
                     let
                         ( value, state ) =
@@ -652,7 +641,7 @@ suite =
                         [ \_ ->
                             case changes of
                                 [ ScriptError message ] ->
-                                    String.contains "UndefinedName" message |> Expect.equal True
+                                    String.contains "is not defined" message |> Expect.equal True
 
                                 other ->
                                     Expect.fail ("expected a single ScriptError, got: " ++ Debug.toString other)
@@ -735,14 +724,14 @@ suite =
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "fails loudly if no actor has been selected yet -- a real RuntimeError, not a silent no-op" <|
+            , test "fails loudly if no actor has been selected yet -- a real error, not a silent no-op" <|
                 \_ ->
                     runWithStateResult
                         """
                         let door = define_actor("MainStreetDoor", {})
                         return Scene.enter_from(door)
                         """
-                        |> Expect.equal (Err (RuntimeError (UndefinedName "_current_actor")))
+                        |> Expect.equal (Err (UndefinedName "_current_actor"))
             , test "a door argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case
@@ -753,7 +742,7 @@ suite =
                             return Scene.enter_from({ name = "nope" })
                             """
                     of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "a door table (with an id field)" expected
 
                         other ->
@@ -761,7 +750,7 @@ suite =
             , test "wrong argument count" <|
                 \_ ->
                     runWithStateResult "return Scene.enter_from()"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 1, got = 0 })))
+                        |> Expect.equal (Err (WrongArgCount { expected = 1, got = 0 }))
             ]
         , describe "Scene.transition(name, time) -- queues a start_fx effect naming a whole-screen scene effect and its duration, bridged into Engine.WorldChange.StartFx by Main.elm's own handler; fire-and-continue, a script waits out the duration itself via Thread.wait_for" <|
             [ test "queues a start_fx effect for each real effect name" <|
@@ -787,18 +776,18 @@ suite =
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "an unknown effect name is a DomainError, not a crash" <|
+            , test "an unknown effect name is a Problem, not a crash" <|
                 \_ ->
                     case runWithStateResult "return Scene.transition(\"sparkle\", 0.4)" of
-                        Err (RuntimeError (DomainError message)) ->
+                        Err (Problem message) ->
                             String.contains "sparkle" message |> Expect.equal True
 
                         other ->
-                            Expect.fail ("expected DomainError, got: " ++ Debug.toString other)
+                            Expect.fail ("expected a Problem, got: " ++ Debug.toString other)
             , test "a non-number time argument is a TypeError, not a crash" <|
                 \_ ->
                     case runWithStateResult "return Scene.transition(\"blinds_down\", \"fast\")" of
-                        Err (RuntimeError (TypeError { expected })) ->
+                        Err (TypeError { expected }) ->
                             Expect.equal "a number (duration in seconds)" expected
 
                         other ->
@@ -806,6 +795,6 @@ suite =
             , test "wrong argument count" <|
                 \_ ->
                     runWithStateResult "return Scene.transition(\"blinds_down\")"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
         ]

@@ -7,13 +7,12 @@ import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (hostEffects)
-import Test.Engine.ZakError exposing (dropErrorPosition)
-import Zak exposing (Error(..), RuntimeError(..), Value(..), World)
+import Zak exposing (Error, Problem(..), Value(..), World)
 
 
 {-| `define_actor`/`define_scene`/`define_object` are real Zak source now
 (`Game/ActorHelpers.zak`/`SystemHelpers.zak`), not natives -- seeded
-here via `Zak.include`, mirroring exactly how `Boot.zak`
+here via `DefineHelpersFixture.loadHelpers`, mirroring exactly how `Boot.zak`
 itself pulls them in for real, using `DefineHelpersFixture`'s own
 hand-synced mirror of that Zak source (`elm-test` can't fetch the real
 files the way `Main.elm` does). Still seeded with `Engine.Natives.natives`
@@ -28,39 +27,29 @@ worldWithDefineHelpers =
         state0 =
             (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedRooms)
     in
-    case
-        Zak.include "Helpers.zak" DefineHelpersFixture.helpersSource state0
-            |> Result.andThen (\( _, s ) -> Zak.include "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
-            |> Result.andThen (\( _, state1 ) -> Zak.include "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource state1)
-            |> Result.andThen (\( _, state1 ) -> Zak.include "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource state1)
-    of
-        Ok ( _, state2 ) ->
-            state2
-
-        Err err ->
-            Debug.todo ("DefineHelpersFixture failed to import: " ++ Debug.toString err)
+    DefineHelpersFixture.loadHelpers state0
 
 
-run : String -> Result Error Value
+run : String -> Result Problem Value
 run source =
     let
         state =
             worldWithDefineHelpers
     in
-    Zak.run source state |> Result.map Tuple.first |> Result.mapError dropErrorPosition
+    Zak.run source state |> Result.map Tuple.first |> Result.mapError Zak.errorProblem
 
 
 {-| Unlike `run`, keeps the final `State` around -- needed to assert on
 the queued effects (`Zak.takeEffects`) after a `define_actor` call, the same reason
 `Test.Engine.Actor`/`Test.Engine.Scene` have their own `runWithState`.
 -}
-runWithState : String -> Result Error ( Value, World )
+runWithState : String -> Result Problem ( Value, World )
 runWithState source =
     let
         state =
             worldWithDefineHelpers
     in
-    Zak.run source state |> Result.mapError dropErrorPosition
+    Zak.run source state |> Result.mapError Zak.errorProblem
 
 
 
@@ -115,11 +104,11 @@ suite =
             , test "wrong argument count is an ordinary WrongArgCount, free from calling define_actor like any other function" <|
                 \_ ->
                     run "return define_actor(\"Taylor\")"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             , test "a non-table second argument is a TypeError -- define_actor is real Zak source now, Table.each raising it against the caller's own argument, not a bespoke Elm check" <|
                 \_ ->
                     run "return define_actor(\"Taylor\", 1)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Table", got = Number 1 })))
+                        |> Expect.equal (Err (TypeError { expected = "Table", got = Number 1 }))
             , test "queues create_actor, then hide_default_layers' 11 set_layer_visible effects, then set_hotspot, in that order -- Engine.Boot.attachBehaviors drains create_actor into a live Actor; set_hotspot gives every actor a real clickable region by default, matching the real _defineActor's own unconditional actorHotspot(...)/hideLayers() calls" <|
                 \_ ->
                     case runWithState "let a = define_actor(\"Taylor\", { health = 100 })\nreturn nil" of
@@ -241,7 +230,7 @@ suite =
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "a RuntimeError raised inside init() propagates out of the whole define_actor(...) call" <|
+            , test "an error raised inside init() propagates out of the whole define_actor(...) call" <|
                 \_ ->
                     run """
                         return define_actor("Taylor", {
@@ -250,12 +239,12 @@ suite =
                             end
                         })
                         """
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = String "nope" })))
+                        |> Expect.equal (Err (TypeError { expected = "Number", got = String "nope" }))
             , test "define_actor is not part of the language's own stdlib -- absent unless included (ActorHelpers.zak) or otherwise defined, unlike Math/String/print/type" <|
                 \_ ->
                     (Zak.init [] |> Zak.run "return define_actor(\"Taylor\", { health = 100 })" |> Result.map Tuple.first)
-                        |> Result.mapError dropErrorPosition
-                        |> Expect.equal (Err (RuntimeError (UndefinedName "define_actor")))
+                        |> Result.mapError Zak.errorProblem
+                        |> Expect.equal (Err (UndefinedName "define_actor"))
             ]
         , describe "define_scene (design/Engine Implementation.md's define_room, renamed to match Engine.Scene) -- currently a stub, exactly define_actor's shape" <|
             [ test "stamps the room's engine id from the room data (_scenes) as _id" <|
@@ -307,16 +296,16 @@ suite =
             , test "wrong argument count is an ordinary WrongArgCount, same as define_actor" <|
                 \_ ->
                     run "return define_scene(\"Bank\")"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             , test "a non-table second argument is a NotATable, same as define_actor -- nothing bespoke" <|
                 \_ ->
                     run "return define_scene(\"Bank\", 1)"
-                        |> Expect.equal (Err (RuntimeError (NotATable (Number 1) "_id")))
+                        |> Expect.equal (Err (NotATable (Number 1) "_id"))
             , test "define_scene is not part of the language's own stdlib either" <|
                 \_ ->
                     (Zak.init [] |> Zak.run "return define_scene(\"Bank\", { music_pool = \"town\" })" |> Result.map Tuple.first)
-                        |> Result.mapError dropErrorPosition
-                        |> Expect.equal (Err (RuntimeError (UndefinedName "define_scene")))
+                        |> Result.mapError Zak.errorProblem
+                        |> Expect.equal (Err (UndefinedName "define_scene"))
             ]
         , describe "define_object -- a real, distinct native (not an alias for define_actor), currently the same stub shape" <|
             [ test "stamps the given name onto the table as _key (its id comes from its room, define_scene)" <|
@@ -341,17 +330,17 @@ suite =
             , test "wrong argument count is an ordinary WrongArgCount, same as define_actor/define_scene" <|
                 \_ ->
                     run "return define_object(\"hotDog1\")"
-                        |> Expect.equal (Err (RuntimeError (WrongArgCount { expected = 2, got = 1 })))
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             , test "a non-table second argument is a NotATable, same as define_actor/define_scene -- nothing bespoke" <|
                 \_ ->
                     -- The first field define_object reads is `is_door` (doors
                     -- start from `_base_door`), before it stamps `_id`.
                     run "return define_object(\"hotDog1\", 1)"
-                        |> Expect.equal (Err (RuntimeError (NotATable (Number 1) "is_door")))
+                        |> Expect.equal (Err (NotATable (Number 1) "is_door"))
             , test "define_object is not part of the language's own stdlib either" <|
                 \_ ->
                     (Zak.init [] |> Zak.run "return define_object(\"hotDog1\", { name = \"hot dog\" })" |> Result.map Tuple.first)
-                        |> Result.mapError dropErrorPosition
-                        |> Expect.equal (Err (RuntimeError (UndefinedName "define_object")))
+                        |> Result.mapError Zak.errorProblem
+                        |> Expect.equal (Err (UndefinedName "define_object"))
             ]
         ]

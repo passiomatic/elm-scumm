@@ -38,7 +38,7 @@ import Task
 import Time exposing (Posix)
 import WebGL
 import WebGL.Texture as GLTexture
-import Zak exposing (Effect(..), LogLevel(..), RuntimeError(..), Value(..), World)
+import Zak exposing (Effect(..), LogLevel(..), Value(..), World)
 
 
 {-| Fallback pixel scaling factor, used only while a room's `SceneAssets`
@@ -749,12 +749,12 @@ refreshInventory model =
             { model | inventory = [] }
 
 
-{-| A thread's own `RuntimeError` (from `Zak.tick`). No source line
-snippet: a thread error carries no file identity to look one up with.
+{-| A thread's own error (from `Zak.tick`). No source line snippet: a
+thread error carries no file identity to look one up with.
 -}
-threadErrorMessage : RuntimeError -> String
+threadErrorMessage : Zak.Error -> String
 threadErrorMessage error =
-    "Zak thread error: " ++ Zak.errorToString "" (Zak.RuntimeError error)
+    "Zak thread error: " ++ Zak.errorToString "" error
 
 
 loadingUpdate : Msg -> LoadingModel -> ( Model, Cmd Msg )
@@ -930,11 +930,11 @@ startPlaying loading sourceTexts loadedScenes spriteSheetData textures costumes 
                             -- needs the failing source's own text for its line snippet --
                             -- `Boot.bootFile` is the one file `attachBehaviors` actually
                             -- runs directly, so that's the text looked up here. A
-                            -- `RuntimeError` that actually originated inside a file
+                            -- error that actually originated inside a file
                             -- `Boot.zak` merely included still renders against
                             -- `Boot.zak`'s own text, so the row/col and message are
                             -- always right but the printed source line may not be --
-                            -- `RuntimeError`/`WithPosition` carries no file identity to
+                            -- a `Zak.Error`'s position carries no file identity to
                             -- fix that with.
                             let
                                 message =

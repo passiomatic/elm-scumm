@@ -96,7 +96,7 @@ import Set exposing (Set)
 import Time exposing (Posix)
 import WebGL exposing (Entity)
 import WebGL.Texture exposing (Texture)
-import Zak exposing (Error(..), RuntimeError(..), Value(..), World)
+import Zak exposing (Error, Problem(..), Value(..), World)
 
 
 setPosition : Vec2 -> Actor -> Actor
@@ -816,9 +816,9 @@ bindReservedGlobal name value state =
 {-| Calls an already-resolved Zak verb function and drains whatever
 effects it queued immediately — not on the next `tickZak` frame, since
 the whole point of dispatching a verb is for its own visible effect to
-show up the same click it fires. A `RuntimeError` (including
-`SuspendedNotAllowed`, if the verb body tries to suspend directly instead
-of wrapping itself in `Thread.start(...)`) becomes a `ScriptError`,
+show up the same click it fires. An error (including a wait, if the verb
+body tries to suspend directly instead of wrapping itself in
+`Thread.start(...)`) becomes a `ScriptError`,
 leaving `zakState` as it was *before* this call — `Result Error ( Value,
 State )` carries no `State` at all on its `Err` arm, so any effects
 queued before the failure are lost the same way any other
@@ -836,7 +836,7 @@ callVerb state fnValue args =
             ( List.filterMap Load.toWorldChange effects, state2 )
 
         Err error ->
-            ( [ ScriptError (Debug.toString error) ], state )
+            ( [ ScriptError (Zak.errorToString "" error) ], state )
 
 
 -- RENDERING
@@ -1799,7 +1799,7 @@ the table's shape beyond that one field. Actor first, matching
 `Array`/`Table`'s own "structure first" convention (`Array.get(array,
 index)`, `Table.set(table, key, value)`).
 -}
-sayLine : List Value -> World -> Result RuntimeError ( Value, World )
+sayLine : List Value -> World -> Result Problem ( Value, World )
 sayLine args world =
     case args of
         actorValue :: ((_ :: _) as lineValues) ->
@@ -1849,7 +1849,7 @@ there's simply no "current actor" concept for a defaulted argument to
 resolve to (see `sayLine(text)`'s own gap, below), so this stays its own
 function regardless.
 -}
-shutUp : List Value -> World -> Result RuntimeError ( Value, World )
+shutUp : List Value -> World -> Result Problem ( Value, World )
 shutUp args world =
     case args of
         [] ->
@@ -1878,7 +1878,7 @@ direction with an object either).
 Named `walkToNative`, not `walkTo` -- this module's `walkTo` (actor
 movement, above) already owns that name.
 -}
-walkToNative : List Value -> World -> Result RuntimeError ( Value, World )
+walkToNative : List Value -> World -> Result Problem ( Value, World )
 walkToNative args world =
     case args of
         [ actorValue, targetValue ] ->
@@ -1915,7 +1915,7 @@ walkToNative args world =
 {-| `"walk_to_position"` for a `{ x, y }` `target`, with `extra` (the
 direction, if any) after the position.
 -}
-walkToPositionEffect : World -> ActorId -> Value -> List Value -> Result RuntimeError ( Value, World )
+walkToPositionEffect : World -> ActorId -> Value -> List Value -> Result Problem ( Value, World )
 walkToPositionEffect state actorId targetValue extra =
     case ( Load.actorId state targetValue, Load.readField state targetValue "x", Load.readField state targetValue "y" ) of
         ( Nothing, Just (Number x), Just (Number y) ) ->
@@ -1947,7 +1947,7 @@ exactly the arguments the script passed — so the *same calling convention* (om
 a sensible default) is implemented here by simply accepting both a
 2- and 3-element argument list directly, in Elm.
 -}
-playAnimation : List Value -> World -> Result RuntimeError ( Value, World )
+playAnimation : List Value -> World -> Result Problem ( Value, World )
 playAnimation args world =
     case args of
         [ actorValue, String name ] ->
@@ -1969,7 +1969,7 @@ playAnimation args world =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-playAnimationEffect : World -> Value -> String -> Bool -> Result RuntimeError ( Value, World )
+playAnimationEffect : World -> Value -> String -> Bool -> Result Problem ( Value, World )
 playAnimationEffect state actorValue name loop =
     case Load.actorId state actorValue of
         Just actorId ->
@@ -1988,7 +1988,7 @@ scripted sequence, swap back afterward, both via this same native).
 `actor.currentCostume`, the same "queue an effect, never touch the game
 directly" shape every other native in this section follows.
 -}
-setCostumeNative : List Value -> World -> Result RuntimeError ( Value, World )
+setCostumeNative : List Value -> World -> Result Problem ( Value, World )
 setCostumeNative args world =
     case args of
         [ actorValue, String name ] ->
@@ -2028,7 +2028,7 @@ is already fully wired, since `Engine.Actor.runScript`'s own "face the
 target before running a verb" logic already produces one today; this
 native is the first thing that lets a script produce one *directly*.
 -}
-faceNative : List Value -> World -> Result RuntimeError ( Value, World )
+faceNative : List Value -> World -> Result Problem ( Value, World )
 faceNative args world =
     case args of
         [ actorValue, String dirString ] ->
@@ -2077,7 +2077,7 @@ natives in this table, never a single one branching on arg count,
 matching `set_costume`/`set_hotspot`/`set_ignores_walkboxes`'s own
 already-established naming.
 -}
-setUsePositionNative : List Value -> World -> Result RuntimeError ( Value, World )
+setUsePositionNative : List Value -> World -> Result Problem ( Value, World )
 setUsePositionNative args world =
     case args of
         [ actorValue, posValue, String dirString ] ->
@@ -2119,7 +2119,7 @@ Read back with `Actor.state(object)`, a stamped field like
 `Actor.position`: it reflects the set from the next engine call on, not
 later in the same one.
 -}
-setStateNative : List Value -> World -> Result RuntimeError ( Value, World )
+setStateNative : List Value -> World -> Result Problem ( Value, World )
 setStateNative args world =
     case args of
         [ objectValue, String name ] ->
@@ -2141,7 +2141,7 @@ setStateNative args world =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-setStateEffect : World -> Value -> String -> Bool -> Result RuntimeError ( Value, World )
+setStateEffect : World -> Value -> String -> Bool -> Result Problem ( Value, World )
 setStateEffect state objectValue name instant =
     case Load.actorId state objectValue of
         Just actorId ->
@@ -2156,7 +2156,7 @@ setStateEffect state objectValue name instant =
 `Walking` motor (`stopWalking`, above), the exact mirror of how
 `SilenceAllActors` already stops talking via `silence`.
 -}
-stopWalkingNative : List Value -> World -> Result RuntimeError ( Value, World )
+stopWalkingNative : List Value -> World -> Result Problem ( Value, World )
 stopWalkingNative args world =
     case args of
         [ actorValue ] ->
@@ -2184,7 +2184,7 @@ resolve immediately, same "whole table, not just an id" convention), and
 `Main.elm`'s `applyChangesHelp` is what actually lands this onto
 `PlayingModel.currentActorId`.
 -}
-selectNative : List Value -> World -> Result RuntimeError ( Value, World )
+selectNative : List Value -> World -> Result Problem ( Value, World )
 selectNative args world =
     case args of
         [ actorValue ] ->
@@ -2214,7 +2214,7 @@ points only happens where live actor state genuinely is in scope:
 anchor position and direction, then delegates into the existing
 `ActorWalkToPosition` case to avoid duplicating any walk-start logic.
 -}
-walkForwardNative : List Value -> World -> Result RuntimeError ( Value, World )
+walkForwardNative : List Value -> World -> Result Problem ( Value, World )
 walkForwardNative args world =
     case args of
         [ actorValue, Number distance ] ->
@@ -2248,7 +2248,7 @@ The room is always given. DeloresDev also has `actorAt(actor, spot)`,
 taking the room from the spot, which hides a room change in the call; it
 isn't ported.
 -}
-placeAtNative : List Value -> World -> Result RuntimeError ( Value, World )
+placeAtNative : List Value -> World -> Result Problem ( Value, World )
 placeAtNative args world =
     case args of
         [ actorValue, roomValue, targetValue ] ->
@@ -2298,7 +2298,7 @@ the two corners into a `Rect`; this native just validates and forwards
 them, the same "decode, don't compute" shape `use_position` already
 follows for its own position argument.
 -}
-setHotspotNative : List Value -> World -> Result RuntimeError ( Value, World )
+setHotspotNative : List Value -> World -> Result Problem ( Value, World )
 setHotspotNative args world =
     case args of
         [ actorValue, topLeft, bottomRight ] ->
@@ -2346,7 +2346,7 @@ the *resolved* `visible` boolean -- `Engine.Load.toWorldChange` and
 everything downstream only ever needs the final outcome, not which name
 or which direction of `state` produced it.
 -}
-layerVisibilityNative : Bool -> List Value -> World -> Result RuntimeError ( Value, World )
+layerVisibilityNative : Bool -> List Value -> World -> Result Problem ( Value, World )
 layerVisibilityNative whenStateTrue args world =
     case args of
         [ actorValue, String layer ] ->
@@ -2368,7 +2368,7 @@ layerVisibilityNative whenStateTrue args world =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-layerVisibilityEffect : World -> Value -> String -> Bool -> Result RuntimeError ( Value, World )
+layerVisibilityEffect : World -> Value -> String -> Bool -> Result Problem ( Value, World )
 layerVisibilityEffect state actorValue layer visible =
     case Load.actorId state actorValue of
         Just actorId ->
@@ -2378,12 +2378,12 @@ layerVisibilityEffect state actorValue layer visible =
             Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
 
 
-hideLayerNative : List Value -> World -> Result RuntimeError ( Value, World )
+hideLayerNative : List Value -> World -> Result Problem ( Value, World )
 hideLayerNative =
     layerVisibilityNative False
 
 
-showLayerNative : List Value -> World -> Result RuntimeError ( Value, World )
+showLayerNative : List Value -> World -> Result Problem ( Value, World )
 showLayerNative =
     layerVisibilityNative True
 
@@ -2404,7 +2404,7 @@ Pushes the *resolved* `ignoresWalkboxes` boolean, not the raw argument --
 ever need the final outcome, same shape `layerVisibilityEffect` already
 establishes for `hide_layer`/`show_layer`.
 -}
-useWalkboxSetNative : List Value -> World -> Result RuntimeError ( Value, World )
+useWalkboxSetNative : List Value -> World -> Result Problem ( Value, World )
 useWalkboxSetNative args world =
     case args of
         [ actorValue, Bool useWalkboxes ] ->
@@ -2430,7 +2430,7 @@ the object (`findAt` skips a non-interactive one). Read back with
 Setting an object's state to `GONE` also makes it non-interactive
 (`setState`); this is how to make it interactive again.
 -}
-setInteractiveNative : List Value -> World -> Result RuntimeError ( Value, World )
+setInteractiveNative : List Value -> World -> Result Problem ( Value, World )
 setInteractiveNative args world =
     case args of
         [ objectValue, Bool interactive ] ->

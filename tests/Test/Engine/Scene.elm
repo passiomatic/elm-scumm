@@ -19,8 +19,8 @@ import Test exposing (Test, describe, test)
 import Test.Engine.BankFixture as BankFixture
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (hostEffects)
-import Zak.Internal.Interpreter as I exposing (Error(..))
-import Zak.Internal.Runtime as Runtime exposing (RuntimeError(..), State, Value(..))
+import Test.Engine.ZakError exposing (dropErrorPosition)
+import Zak exposing (Error(..), RuntimeError(..), Value(..), World)
 
 
 decode : String -> Result String Scene
@@ -40,7 +40,7 @@ are real Zak source now (`Game/SystemHelpers.zak`), imported here via
 `DefineHelpersFixture`'s hand-synced mirror (`elm-test` can't fetch the
 real file the way `Main.elm` does).
 -}
-runWithState : String -> ( Value, State )
+runWithState : String -> ( Value, World )
 runWithState source =
     case runWithStateResult source of
         Ok result ->
@@ -56,18 +56,18 @@ by the `Scene.enter_from`/`Scene.transition` tests below, which assert
 on real `RuntimeError` cases (`UndefinedName`/`TypeError`/`DomainError`/
 `WrongArgCount`), not just the happy path `runWithState` itself covers.
 -}
-runWithStateResult : String -> Result Error ( Value, State )
+runWithStateResult : String -> Result Error ( Value, World )
 runWithStateResult source =
     let
-        ( env, state0 ) =
-            (I.initialWorld (Dict.union Natives.natives (Dict.union EngineActor.natives Scene.natives)) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
+        state0 =
+            (Zak.init (Natives.natives ++ EngineActor.natives ++ Scene.natives) |> DefineHelpersFixture.seedRooms)
 
         state1 =
             case
-                I.include "Helpers.zak" DefineHelpersFixture.helpersSource state0
-                    |> Result.andThen (\( _, s ) -> I.include "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
-                    |> Result.andThen (\( _, s ) -> I.include "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
-                    |> Result.andThen (\( _, s ) -> I.include "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource s)
+                Zak.include "Helpers.zak" DefineHelpersFixture.helpersSource state0
+                    |> Result.andThen (\( _, s ) -> Zak.include "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
+                    |> Result.andThen (\( _, s ) -> Zak.include "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
+                    |> Result.andThen (\( _, s ) -> Zak.include "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource s)
             of
                 Ok ( _, s ) ->
                     s
@@ -75,21 +75,7 @@ runWithStateResult source =
                 Err err ->
                     Debug.todo ("DefineHelpersFixture failed to import: " ++ Debug.toString err)
     in
-    I.runIncremental env state1 source |> Result.mapError dropRuntimePosition
-
-
-{-| Strips the `WithPosition` wrapper a real runtime error carries (row/col
-of the failing call) -- irrelevant to what these tests assert on, same
-convention `Test.Engine.Actor`'s own `runWithState` already establishes.
--}
-dropRuntimePosition : Error -> Error
-dropRuntimePosition error =
-    case error of
-        RuntimeError e ->
-            RuntimeError (Runtime.dropPosition e)
-
-        SyntaxError _ ->
-            error
+    Zak.run source state1 |> Result.mapError dropErrorPosition
 
 
 suite : Test
@@ -677,21 +663,21 @@ suite =
         , test "Scene.current() returns whatever stampCurrentScene last stamped into _current_scene" <|
             \_ ->
                 let
-                    ( env, state1 ) =
-                        (I.initialWorld (Dict.union Natives.natives (Dict.union EngineActor.natives Scene.natives)) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
+                    state1 =
+                        (Zak.init (Natives.natives ++ EngineActor.natives ++ Scene.natives) |> DefineHelpersFixture.seedRooms)
+
+                    ( roomTable, state2 ) =
+                        Zak.newTable [] state1
 
                     room =
-                        Scene.make "Diner" |> Scene.setZakBehavior (VTable 999)
+                        Scene.make "Diner" |> Scene.setZakBehavior roomTable
 
                     stampedState =
-                        EngineActor.stampCurrentScene room state1
+                        EngineActor.stampCurrentScene room state2
                 in
-                case I.runIncremental env stampedState "return Scene.current()" of
-                    Ok ( VTable id, _ ) ->
-                        VTable id |> Expect.equal (VTable 999)
-
-                    other ->
-                        Expect.fail ("expected Ok (VTable 999, _), got: " ++ Debug.toString other)
+                Zak.run "return Scene.current()" stampedState
+                    |> Result.map Tuple.first
+                    |> Expect.equal (Ok roomTable)
         , describe "Scene.enter_from(door) -- queues an enter_scene effect naming the live Actor.select-ed actor and the door's own id, bridged into Engine.WorldChange.ChangeRoom by Main.elm's own handler (out of reach at this native-dispatch layer -- see that handler's own tests/doc)" <|
             [ test "queues an enter_scene effect naming the live selected actor and the door's own id" <|
                 \_ ->
@@ -706,8 +692,8 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible" && e.name /= "select_actor") (hostEffects state.pendingEffects)
-                                |> Expect.equal [ { name = "enter_scene", args = [ VNumber 1001, VNumber 1000 ] } ]
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible" && e.name /= "select_actor") (hostEffects state)
+                                |> Expect.equal [ { name = "enter_scene", args = [ Number 1001, Number 1000 ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -719,28 +705,33 @@ suite =
                             let door = define_actor("MainStreetDoor", {})
                             let hero = define_actor("Delores", {})
                             Actor.select(hero)
+                            let ran = { before = false, global = false, after = false }
                             Thread.start(function():
                                 Thread.wait_for(10)
-                                return nil
+                                ran.before = true
                             end)
                             Thread.start_global(function():
                                 Thread.wait_for(10)
-                                return nil
+                                ran.global = true
                             end)
                             Scene.enter_from(door)
                             Thread.start(function():
                                 Thread.wait_for(10)
-                                return nil
+                                ran.after = true
                             end)
-                            return nil
+                            return ran
                             """
                     of
-                        Ok ( _, state ) ->
-                            state.threads
-                                |> Dict.keys
-                                -- thread 0 (local) was started before enter_from, and
-                                -- stopped; 1 (global) and 2 (started after) keep running.
-                                |> Expect.equal [ 1, 2 ]
+                        Ok ( ran, state ) ->
+                            let
+                                ( _, finished ) =
+                                    Zak.tick 10 state
+                            in
+                            -- the local thread started before enter_from was
+                            -- stopped; the global one and the one started after
+                            -- it ran to the end.
+                            ( Zak.threadCount state, Zak.fields ran finished )
+                                |> Expect.equal ( 2, Just (Dict.fromList [ ( "before", Bool False ), ( "global", Bool True ), ( "after", Bool True ) ]) )
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -786,12 +777,12 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            (hostEffects state.pendingEffects)
+                            (hostEffects state)
                                 |> Expect.equal
-                                    [ { name = "start_fx", args = [ VString "blinds_down", VNumber 0.4 ] }
-                                    , { name = "start_fx", args = [ VString "blinds_up", VNumber 0.4 ] }
-                                    , { name = "start_fx", args = [ VString "fade_out", VNumber 1.0 ] }
-                                    , { name = "start_fx", args = [ VString "fade_in", VNumber 1.0 ] }
+                                    [ { name = "start_fx", args = [ String "blinds_down", Number 0.4 ] }
+                                    , { name = "start_fx", args = [ String "blinds_up", Number 0.4 ] }
+                                    , { name = "start_fx", args = [ String "fade_out", Number 1.0 ] }
+                                    , { name = "start_fx", args = [ String "fade_in", Number 1.0 ] }
                                     ]
 
                         Err err ->

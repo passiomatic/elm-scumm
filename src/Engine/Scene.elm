@@ -184,8 +184,7 @@ import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 as Mat4 exposing (Mat4)
 import WebGL exposing (Entity, Mesh)
 import WebGL.Texture as Texture exposing (Texture)
-import Zak.Internal.Interpreter as Interpreter
-import Zak.Internal.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
+import Zak exposing (RuntimeError(..), Value(..), World)
 
 
 type alias Scene =
@@ -653,14 +652,14 @@ setZakBehavior value scene =
 {-| Runs this scene's `enter` hook for `actorId` (the actor arriving) --
 Zak-first: if `scene.zakBehavior` is set and its table defines an `"enter"`
 field, that Zak function runs (as `enter(self, from_door)`, matching
-Dinky's own `enter(from_door=null)` shape; `from_door` is always `VNil` for
+Dinky's own `enter(from_door=null)` shape; `from_door` is always `Nil` for
 now -- no door carries its own Zak table yet), draining whatever effects it
 queues into `WorldChange`s the same way `Actor.callVerb` already does.
 Falls back to the scene's own Elm `enter` closure otherwise, unchanged.
 -}
-runEnter : Scene -> ActorId -> State -> ( List WorldChange, State )
+runEnter : Scene -> ActorId -> World -> ( List WorldChange, World )
 runEnter scene actorId state =
-    case zakHook "enter" [ VNil ] scene state of
+    case zakHook "enter" [ Nil ] scene state of
         Just result ->
             result
 
@@ -672,7 +671,7 @@ runEnter scene actorId state =
 `runEnter`, but calling `exit(self)` with no extra argument, matching
 Dinky's own `exit()` shape.
 -}
-runExit : Scene -> ActorId -> State -> ( List WorldChange, State )
+runExit : Scene -> ActorId -> World -> ( List WorldChange, World )
 runExit scene actorId state =
     case zakHook "exit" [] scene state of
         Just result ->
@@ -682,7 +681,7 @@ runExit scene actorId state =
             ( scene.exit actorId, state )
 
 
-zakHook : String -> List Value -> Scene -> State -> Maybe ( List WorldChange, State )
+zakHook : String -> List Value -> Scene -> World -> Maybe ( List WorldChange, World )
 zakHook fieldName extraArgs scene state =
     scene.zakBehavior
         |> Maybe.andThen
@@ -697,13 +696,13 @@ whatever effects it queued immediately, mirroring `Actor.callVerb` exactly
 (a `RuntimeError` becomes a `ScriptError`, leaving `state` as it was before
 this call).
 -}
-callHook : State -> Value -> List Value -> ( List WorldChange, State )
+callHook : World -> Value -> List Value -> ( List WorldChange, World )
 callHook state fnValue args =
-    case Interpreter.call state fnValue args of
+    case Zak.call fnValue args state of
         Ok ( _, state1 ) ->
             let
                 ( effects, state2 ) =
-                    Interpreter.drainEffects state1
+                    Zak.takeEffects state1
             in
             ( List.filterMap Load.toWorldChange effects, state2 )
 
@@ -723,26 +722,23 @@ find id scenes =
 {-| `Scene.*` -- `enter_from`/`current`/`transition`. Used to live inside
 `Engine.Actor`'s own `natives` (back when `pushEffect`/`currentActorId`
 were defined there) -- moved here once those two were generalized into
-`Engine.Load` (both are fully generic `Zak.Internal.Runtime.State` helpers, no
+`Engine.Load` (both are fully generic `Zak.World` helpers, no
 `Engine.Actor.Actor` type involved), the one module both `Engine.Actor`
 and this one already import without a cycle (`Engine.Actor` imports
 `Engine.Scene`, not the reverse, so this module importing anything from
 `Engine.Actor` directly isn't an option). Named to match `Engine.Actor`'s
-own `natives`/`Thread`↔`Zak.Internal.Library.Thread` precedent.
+own `natives` precedent: named after the Zak table they feed.
 -}
-natives : Dict String NativeValue
+natives : List ( String, Zak.Native )
 natives =
-    Dict.fromList
-        [ ( "Scene"
-          , NativeNamespace
-                (Dict.fromList
-                    [ ( "enter_from", NativeFunction enterFromNative )
-                    , ( "current", NativeZakExpr "function(): return _current_scene end" )
-                    , ( "transition", NativeFunction transitionNative )
-                    ]
-                )
-          )
-        ]
+    [ ( "Scene"
+      , Zak.nativeTable
+            [ ( "enter_from", Zak.nativeFunction enterFromNative )
+            , ( "current", Zak.nativeFunction (Load.reservedGlobal "_current_scene") )
+            , ( "transition", Zak.nativeFunction transitionNative )
+            ]
+      )
+    ]
 
 
 {-| `Scene.enter_from(door)` — queues an `"enter_scene"` effect naming the
@@ -775,7 +771,7 @@ yet.
 
 Leaving a room stops its local threads, as TWP's `exitRoom` does ("stop
 all local threads", `engines/twp/twp.cpp:1725`), and this native does it
-right away (`Zak.Internal.Interpreter.stopLocalThreads`): in DeloresDev
+right away (`Zak.stopLocalThreads`): in DeloresDev
 `enterRoom` is synchronous, so the old room's local threads stop before
 the script's next line. Threads started with `Thread.start_global`, and
 threads started after this call (e.g. `exit_scene_from_door`'s autoclose
@@ -784,13 +780,13 @@ running: only a suspended thread can be stopped. The room change itself
 is still deferred until Main applies the effect, so the old room's exit
 hook runs after its threads have stopped.
 -}
-enterFromNative : State -> List Value -> Result RuntimeError ( Value, State )
-enterFromNative state args =
+enterFromNative : List Value -> World -> Result RuntimeError ( Value, World )
+enterFromNative args world =
     case args of
         [ doorValue ] ->
-            case ( Load.currentActorId state, Load.actorId state doorValue ) of
+            case ( Load.currentActorId world, Load.actorId world doorValue ) of
                 ( Just actorId, Just doorId ) ->
-                    Ok ( VNil, Load.pushEffect "enter_scene" [ Load.idValue actorId, Load.idValue doorId ] (Interpreter.stopLocalThreads state) )
+                    Ok ( Nil, Load.pushEffect "enter_scene" [ Load.idValue actorId, Load.idValue doorId ] (Zak.stopLocalThreads world) )
 
                 ( Nothing, _ ) ->
                     Err (UndefinedName "_current_actor")
@@ -820,18 +816,18 @@ list of valid names here) so this native and the actual `WorldChange`
 construction in `Engine.Load` can never disagree about which names are
 real.
 -}
-transitionNative : State -> List Value -> Result RuntimeError ( Value, State )
-transitionNative state args =
+transitionNative : List Value -> World -> Result RuntimeError ( Value, World )
+transitionNative args world =
     case args of
-        [ VString name, VNumber time ] ->
+        [ String name, Number time ] ->
             case SceneFx.fromName name time of
                 Just _ ->
-                    Ok ( VNil, Load.pushEffect "start_fx" [ VString name, VNumber time ] state )
+                    Ok ( Nil, Load.pushEffect "start_fx" [ String name, Number time ] world )
 
                 Nothing ->
                     Err (DomainError ("Scene.transition: unknown effect name " ++ name))
 
-        [ VString _, other ] ->
+        [ String _, other ] ->
             Err (TypeError { expected = "a number (duration in seconds)", got = other })
 
         [ other, _ ] ->

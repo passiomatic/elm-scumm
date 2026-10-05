@@ -4,7 +4,7 @@ import AltMath.Vector2 exposing (vec2)
 import Engine.VerbMenu as VerbMenu
 import Expect
 import Test exposing (Test, describe, test)
-import Zak.Internal.Runtime exposing (Value(..))
+import Zak exposing (Value(..))
 
 
 entries : List VerbMenu.Entry
@@ -16,7 +16,7 @@ entries =
 
 open : Float -> Float -> Maybe VerbMenu.VerbMenu
 open x y =
-    VerbMenu.open 1280 720 (VTable 1) entries (vec2 x y)
+    VerbMenu.open 1280 720 (String "target") entries (vec2 x y)
 
 
 centers : Maybe VerbMenu.VerbMenu -> List ( Float, Float )
@@ -31,7 +31,7 @@ suite =
     describe "Engine.VerbMenu"
         [ test "no rows opens nothing" <|
             \_ ->
-                VerbMenu.open 1280 720 (VTable 1) [] (vec2 600 300)
+                VerbMenu.open 1280 720 (String "target") [] (vec2 600 300)
                     |> Expect.equal Nothing
         , test "the first row sits 25 px below the click, one row every 33 px" <|
             \_ ->

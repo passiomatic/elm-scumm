@@ -6,6 +6,7 @@ module Engine.Load exposing
     , pushEffect
     , readArray
     , readField
+    , reservedGlobal
     , sceneId
     , toWorldChange
     )
@@ -13,13 +14,13 @@ module Engine.Load exposing
 {-| Reads a Zak-defined value back out into plain Elm data, once a script
 has already finished running — the other half of `Engine.Natives`, and
 the piece `design/Engine Implementation.md`'s "World loading" section
-actually needs: the Elm-side loader driving `Zak.Internal.Interpreter.runIncremental`
-reads each script's own returned `Value` back out of the `State` it comes
-with (walking `state.heap` from a `VTable`'s id), the same way it already
+actually needs: the Elm-side loader driving `Zak.run`
+reads each script's own returned `Value` back out of the `World` it comes
+with (`Zak.getField`/`Zak.fields`/`Zak.items`), the same way it already
 reads `Boot.zak`'s own manifest.
 
-This needs nothing from `Zak.Internal.Interpreter` itself — only `Zak.Internal.Runtime`'s
-already-public `State`/`Value`/`Heap`. `define_actor` (see `Engine.Natives`)
+This runs no Zak code itself — it only reads a `World` something else
+already produced. `define_actor` (see `Engine.Natives`)
 does no accumulation of its own; a defined actor only ever exists as an
 ordinary returned `Value`, so reading it back is just ordinary table
 field access, done from Elm instead of from Zak.
@@ -38,48 +39,36 @@ Currently just enough to prove the round-trip `define_actor` promises —
 `readField` (generic) and `actorId` (the one field anything needs so
 far). More accessors (`String`/`Number`/`Bool`-typed reads, resolving a
 whole nested table) belong here too, added as something real actually
-needs them — matching how `Zak.Array`/`Zak.Internal.Library.String` themselves grew, one
+needs them — matching how Zak's own `Array`/`String` libraries grew, one
 evidenced case at a time, not speculatively.
 
 -}
 
 import AltMath.Vector2 as Vector2
-import Array
 import Dict exposing (Dict)
 import Engine exposing (ActorId, SceneId, WorldChange(..))
 import Engine.Direction as Direction
 import Engine.SceneFx as SceneFx
-import Zak.Internal.Runtime exposing (Effect(..), State, Value(..))
+import Zak exposing (Effect(..), RuntimeError(..), Value(..), World)
 
 
-{-| The field named `fieldName` on `value`, if `value` is a `VTable` and
+{-| The field named `fieldName` on `value`, if `value` is a `Table` and
 that field exists — `Nothing` for either failure, same as `Dict.get`'s
 own convention, since there's no equivalent of Zak's own hard
 `UndefinedField` error to raise from outside a running script.
 -}
-readField : State -> Value -> String -> Maybe Value
-readField state value fieldName =
-    case value of
-        VTable id ->
-            Dict.get id state.heap
-                |> Maybe.andThen (Dict.get fieldName)
-
-        _ ->
-            Nothing
+readField : World -> Value -> String -> Maybe Value
+readField world value fieldName =
+    Zak.getField fieldName value world
 
 
-{-| The elements of `value`, if it's a `VArray` -- `readField`'s
+{-| The elements of `value`, if it's an `Array` -- `readField`'s
 counterpart for arrays (e.g. the list `_inventory_view` returns).
 `Nothing` for anything else.
 -}
-readArray : State -> Value -> Maybe (List Value)
-readArray state value =
-    case value of
-        VArray id ->
-            Dict.get id state.arrayHeap |> Maybe.map Array.toList
-
-        _ ->
-            Nothing
+readArray : World -> Value -> Maybe (List Value)
+readArray world value =
+    Zak.items value world
 
 
 {-| The engine id stamped onto a table as `_id` -- an actor's or an
@@ -87,7 +76,7 @@ object's (`Engine.ActorId`, stamped by `_create_actor` and `define_scene`).
 Leading underscore so it doesn't collide with a game-authored `id` field.
 `Nothing` if `value` isn't a table, or has no numeric `_id`.
 -}
-actorId : State -> Value -> Maybe ActorId
+actorId : World -> Value -> Maybe ActorId
 actorId =
     numericId
 
@@ -95,15 +84,15 @@ actorId =
 {-| A room table's engine id (`Engine.SceneId`), stamped as `_id` by
 `define_scene` -- the same field as `actorId`, in the rooms' own namespace.
 -}
-sceneId : State -> Value -> Maybe SceneId
+sceneId : World -> Value -> Maybe SceneId
 sceneId =
     numericId
 
 
-numericId : State -> Value -> Maybe Int
-numericId state value =
-    case readField state value "_id" of
-        Just (VNumber id) ->
+numericId : World -> Value -> Maybe Int
+numericId world value =
+    case readField world value "_id" of
+        Just (Number id) ->
             Just (round id)
 
         _ ->
@@ -115,87 +104,86 @@ numericId state value =
 -}
 idValue : Int -> Value
 idValue id =
-    VNumber (toFloat id)
+    Number (toFloat id)
 
 
 {-| The live "who is the player controlling right now" selection, if
 any -- resolves `Actor.select`'s own reserved `_current_actor` global
 back into a plain `ActorId`. Moved here (from `Engine.Actor`, alongside
-`pushEffect` below) since it's a fully generic `Zak.Internal.Runtime.State`
+`pushEffect` below) since it's a fully generic `Zak.World`
 reader -- no `Engine.Actor.Actor` type involved at all -- and both
 `Engine.Actor`'s own natives and `Engine.Scene`'s (`Scene.enter_from`)
 need it; keeping it in `Engine.Actor` would have forced `Engine.Scene`
 to import `Engine.Actor` to reach it, a real cycle (`Engine.Actor`
 already imports `Engine.Scene`).
 
-Reads heap frame `0` directly, not `state.globalFrameId` -- deliberately
-the same frame `Engine.Actor.stampCurrentScene` already writes
-`_current_scene` into, and for the same reason: `Actor.current()`/
-`Scene.current()` are both `NativeZakExpr` functions, and a
-`NativeZakExpr`'s own closure environment is fixed to `globalEnv`
-(frame `0`) once, at boot (`Zak.Internal.Interpreter.execNative`'s own doc: "it
-only captures `globalEnv`"). `state.globalFrameId` is a *child* of frame
-`0` (where ordinary top-level `let`s/`define_actor` calls land, so
-*they* can see a `bindGlobal`-bound name like `Delores`) -- a parent
-frame's own natives can never see into a child frame, so binding
-`_current_actor` there instead would leave `Actor.current()` unable to
-find it at all. `Engine.Actor`'s own `selectNative` writes here to
-match.
+`Actor.select` sets it with `Zak.setGlobal`; until then it isn't
+defined, and this is `Nothing`.
 -}
-currentActorId : State -> Maybe ActorId
-currentActorId state =
-    Dict.get 0 state.heap
-        |> Maybe.andThen (Dict.get "_current_actor")
-        |> Maybe.andThen (actorId state)
+currentActorId : World -> Maybe ActorId
+currentActorId world =
+    Zak.getGlobal "_current_actor" world
+        |> Maybe.andThen (actorId world)
 
 
-{-| Appends one `Effect` to `state.pendingEffects` -- the one place every
-native across `Engine.Actor`/`Engine.Scene` actually touches `State`,
-matching `Zak.Internal.Library.Debug.logNative`'s own inline-append style (no dedicated
-push abstraction for a handful of call sites). Moved here alongside
-`currentActorId` for the same reason -- fully generic, needed by natives
-in both modules, and `Engine.Load` is the one place both already import
+
+{-| A native giving back the reserved global `name` (`_current_actor`,
+`_current_scene`), which the game sets with `Zak.setGlobal`. Before
+anything sets it, it fails with `UndefinedName`, like any other
+undefined name. An Elm native rather than a `Zak.nativeExpression`: a
+native expression only sees natives, not the globals the game sets.
+-}
+reservedGlobal : String -> List Value -> World -> Result RuntimeError ( Value, World )
+reservedGlobal name args world =
+    case args of
+        [] ->
+            case Zak.getGlobal name world of
+                Just value ->
+                    Ok ( value, world )
+
+                Nothing ->
+                    Err (UndefinedName name)
+
+        _ ->
+            Err (WrongArgCount { expected = 0, got = List.length args })
+
+{-| Queues one `Effect` for the game (`Zak.emitEffect`) -- the one way
+every native across `Engine.Actor`/`Engine.Scene` asks the game to do
+something. Kept here alongside `currentActorId` -- needed by natives in
+both modules, and `Engine.Load` is the one place both already import
 without creating a cycle.
 -}
-pushEffect : String -> List Value -> State -> State
-pushEffect name args state =
-    { state | pendingEffects = state.pendingEffects ++ [ Effect name args ] }
+pushEffect : String -> List Value -> World -> World
+pushEffect name args world =
+    Zak.emitEffect name args world
 
 
-{-| Every field on `value`, if `value` is a `VTable` — `state.heap` is
-already keyed by table id, so this is just the cell itself, not a new
-traversal. `Dict.empty` for anything that isn't a `VTable` (matching
+{-| Every field on `value`, if `value` is a `Table`. `Dict.empty` for
+anything that isn't a `Table` (matching
 `readField`'s own convention: no field ever "exists" on a non-table).
 Needed by scene assembly (`design/Engine Implementation.md`'s
 "scene assembly" work) to enumerate a `define_scene`-returned table's own
 nested object entries by name, something `readField` can't do since it
 only reads one already-known field name at a time.
 -}
-fields : State -> Value -> Dict String Value
-fields state value =
-    case value of
-        VTable id ->
-            Dict.get id state.heap
-                |> Maybe.withDefault Dict.empty
-
-        _ ->
-            Dict.empty
+fields : World -> Value -> Dict String Value
+fields world value =
+    Zak.fields value world
+        |> Maybe.withDefault Dict.empty
 
 
-{-| The `Engine.WorldChange` a drained `Effect` (`Engine.Actor`'s own
-natives, via `Zak.Internal.Interpreter.drainEffects`) actually describes —
+{-| The `Engine.WorldChange` a taken `Effect` (`Engine.Actor`'s own
+natives, via `Zak.takeEffects`) actually describes —
 A script's `Debug.log*` line becomes a `ScriptLog`, so it reaches the
 console in order with everything else the same script asked for.
 `Nothing` for an effect this game doesn't recognize (wrong `name`, wrong
 `args` shape), rather than a hard error: by the time an `Effect` reaches
-here it's already inert data sitting in `State`, with no script left
+here it's already inert data taken out of the world, with no script left
 running to raise a `RuntimeError` against.
 
-Kept pure and free of any `Zak.Internal.Interpreter` dependency on purpose — this
-module already reads `state.heap` directly rather than needing the
-interpreter for that, and draining `pendingEffects` itself is the
+Kept pure on purpose — taking the effects out of the world is the
 caller's job (`Main.elm`'s own `tickZak`), the same division of labor it
-already has for `Zak.Internal.Interpreter.tick` itself.
+already has for `Zak.tick` itself.
 
 `ActorSay` carries the first line and the ones queued after it, all
 strings (`Actor.say_line` has already dropped any `nil` line).
@@ -226,70 +214,70 @@ its name and `args`.
 hostChange : String -> List Value -> Maybe WorldChange
 hostChange effectName args =
     case ( effectName, args ) of
-        ( "say_line", (VNumber id) :: (VString text) :: queued ) ->
+        ( "say_line", (Number id) :: (String text) :: queued ) ->
             Maybe.map (ActorSay (round id) text) (strings queued)
 
-        ( "walk_to_position", [ VNumber id, VNumber x, VNumber y ] ) ->
+        ( "walk_to_position", [ Number id, Number x, Number y ] ) ->
             Just (ActorWalkToPosition (round id) (Vector2.vec2 x y) Nothing)
 
-        ( "walk_to_position", [ VNumber id, VNumber x, VNumber y, VString dirString ] ) ->
+        ( "walk_to_position", [ Number id, Number x, Number y, String dirString ] ) ->
             Direction.fromString dirString |> Maybe.map (Just >> ActorWalkToPosition (round id) (Vector2.vec2 x y))
 
-        ( "walk_to_object", [ VNumber id, VNumber targetId ] ) ->
+        ( "walk_to_object", [ Number id, Number targetId ] ) ->
             Just (ActorWalkToObject (round id) (round targetId))
 
         ( "shut_up", [] ) ->
             Just SilenceAllActors
 
-        ( "play_animation", [ VNumber id, VString name, VBool loop ] ) ->
+        ( "play_animation", [ Number id, String name, Bool loop ] ) ->
             Just (ActorPlayAnimation (round id) name loop)
 
-        ( "set_state", [ VNumber id, VString state, VBool instant ] ) ->
+        ( "set_state", [ Number id, String state, Bool instant ] ) ->
             Just (ActorSetState (round id) state instant)
 
-        ( "create_actor", [ VNumber id, VString name, table ] ) ->
+        ( "create_actor", [ Number id, String name, table ] ) ->
             Just (CreateActor (round id) name table)
 
-        ( "select_actor", [ VNumber id ] ) ->
+        ( "select_actor", [ Number id ] ) ->
             Just (SelectActor (round id))
 
-        ( "place_at_position", [ VNumber subjectId, VNumber roomId, VNumber x, VNumber y ] ) ->
+        ( "place_at_position", [ Number subjectId, Number roomId, Number x, Number y ] ) ->
             Just (ActorPlaceAtPosition (round subjectId) (round roomId) (Vector2.vec2 x y) Nothing)
 
-        ( "place_at_object", [ VNumber subjectId, VNumber roomId, VNumber targetId ] ) ->
+        ( "place_at_object", [ Number subjectId, Number roomId, Number targetId ] ) ->
             Just (ActorPlaceAtObject (round subjectId) (round roomId) (round targetId))
 
-        ( "set_costume", [ VNumber id, VString name ] ) ->
+        ( "set_costume", [ Number id, String name ] ) ->
             Just (ActorSetCostume (round id) name)
 
-        ( "face", [ VNumber id, VString dirString ] ) ->
+        ( "face", [ Number id, String dirString ] ) ->
             Direction.fromString dirString |> Maybe.map (ActorSetDirection (round id))
 
-        ( "use_position", [ VNumber id, VNumber x, VNumber y, VString dirString ] ) ->
+        ( "use_position", [ Number id, Number x, Number y, String dirString ] ) ->
             Direction.fromString dirString |> Maybe.map (ActorSetUsePosition (round id) (Vector2.vec2 x y))
 
-        ( "stop_walking", [ VNumber id ] ) ->
+        ( "stop_walking", [ Number id ] ) ->
             Just (ActorStopWalking (round id))
 
-        ( "walk_forward", [ VNumber id, VNumber distance ] ) ->
+        ( "walk_forward", [ Number id, Number distance ] ) ->
             Just (ActorWalkForward (round id) distance)
 
-        ( "set_hotspot", [ VNumber id, VNumber x1, VNumber y1, VNumber x2, VNumber y2 ] ) ->
+        ( "set_hotspot", [ Number id, Number x1, Number y1, Number x2, Number y2 ] ) ->
             Just (ActorSetHotspot (round id) { x = x1, y = y1, width = x2 - x1, height = y2 - y1 })
 
-        ( "set_layer_visible", [ VNumber id, VString layer, VBool visible ] ) ->
+        ( "set_layer_visible", [ Number id, String layer, Bool visible ] ) ->
             Just (ActorSetLayerVisible (round id) layer visible)
 
-        ( "set_ignores_walkboxes", [ VNumber id, VBool ignoresWalkboxes ] ) ->
+        ( "set_ignores_walkboxes", [ Number id, Bool ignoresWalkboxes ] ) ->
             Just (ActorSetIgnoresWalkboxes (round id) ignoresWalkboxes)
 
-        ( "set_interactive", [ VNumber id, VBool interactive ] ) ->
+        ( "set_interactive", [ Number id, Bool interactive ] ) ->
             Just (ActorSetInteractive (round id) interactive)
 
-        ( "enter_scene", [ VNumber subjectId, VNumber doorId ] ) ->
+        ( "enter_scene", [ Number subjectId, Number doorId ] ) ->
             Just (ChangeRoom (round subjectId) (round doorId))
 
-        ( "start_fx", [ VString name, VNumber time ] ) ->
+        ( "start_fx", [ String name, Number time ] ) ->
             SceneFx.fromName name time |> Maybe.map StartFx
 
         _ ->
@@ -303,7 +291,7 @@ strings values =
     List.foldr
         (\value result ->
             case value of
-                VString text ->
+                String text ->
                     Maybe.map ((::) text) result
 
                 _ ->

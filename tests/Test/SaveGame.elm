@@ -10,7 +10,7 @@ import Engine.Geometry as Geometry
 import List.Zipper as Zipper
 import SaveGame
 import Test exposing (Test, describe, test)
-import Zak.Internal.Runtime exposing (Value(..))
+import Zak exposing (Value(..))
 
 
 {-| An `ActorState`-shaped record literal. `SaveGame` doesn't expose the
@@ -49,7 +49,7 @@ suite =
                     let
                         template =
                             Actor.make 1003 "Bear"
-                                |> Actor.setZakBehavior VNil
+                                |> Actor.setZakBehavior Nil
                                 |> Actor.walkTo (vec2 0 0) [] (vec2 1 1) Nothing
 
                         state =

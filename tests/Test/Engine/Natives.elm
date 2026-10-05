@@ -7,13 +7,13 @@ import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (hostEffects)
-import Zak.Internal.Interpreter as I exposing (Error(..))
-import Zak.Internal.Runtime as Runtime exposing (Env, RuntimeError(..), State, Value(..))
+import Test.Engine.ZakError exposing (dropErrorPosition)
+import Zak exposing (Error(..), RuntimeError(..), Value(..), World)
 
 
 {-| `define_actor`/`define_scene`/`define_object` are real Zak source now
 (`Game/ActorHelpers.zak`/`SystemHelpers.zak`), not natives -- seeded
-here via `Interpreter.include`, mirroring exactly how `Boot.zak`
+here via `Zak.include`, mirroring exactly how `Boot.zak`
 itself pulls them in for real, using `DefineHelpersFixture`'s own
 hand-synced mirror of that Zak source (`elm-test` can't fetch the real
 files the way `Main.elm` does). Still seeded with `Engine.Natives.natives`
@@ -22,20 +22,20 @@ couldn't move) and `Engine.Actor.natives` -- `define_actor`'s own Zak body
 calls `Actor.set_hotspot`/`_create_actor`, so both must be in scope before
 the import even runs.
 -}
-worldWithDefineHelpers : ( Env, State )
+worldWithDefineHelpers : World
 worldWithDefineHelpers =
     let
-        ( env, state0 ) =
-            (I.initialWorld (Dict.union Natives.natives Actor.natives) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
+        state0 =
+            (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedRooms)
     in
     case
-        I.include "Helpers.zak" DefineHelpersFixture.helpersSource state0
-            |> Result.andThen (\( _, s ) -> I.include "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
-            |> Result.andThen (\( _, state1 ) -> I.include "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource state1)
-            |> Result.andThen (\( _, state1 ) -> I.include "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource state1)
+        Zak.include "Helpers.zak" DefineHelpersFixture.helpersSource state0
+            |> Result.andThen (\( _, s ) -> Zak.include "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
+            |> Result.andThen (\( _, state1 ) -> Zak.include "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource state1)
+            |> Result.andThen (\( _, state1 ) -> Zak.include "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource state1)
     of
         Ok ( _, state2 ) ->
-            ( env, state2 )
+            state2
 
         Err err ->
             Debug.todo ("DefineHelpersFixture failed to import: " ++ Debug.toString err)
@@ -44,33 +44,24 @@ worldWithDefineHelpers =
 run : String -> Result Error Value
 run source =
     let
-        ( env, state ) =
+        state =
             worldWithDefineHelpers
     in
-    I.runIncremental env state source |> Result.map Tuple.first |> Result.mapError dropRuntimePosition
+    Zak.run source state |> Result.map Tuple.first |> Result.mapError dropErrorPosition
 
 
 {-| Unlike `run`, keeps the final `State` around -- needed to assert on
-`state.pendingEffects` after a `define_actor` call, the same reason
+the queued effects (`Zak.takeEffects`) after a `define_actor` call, the same reason
 `Test.Engine.Actor`/`Test.Engine.Scene` have their own `runWithState`.
 -}
-runWithState : String -> Result Error ( Value, Runtime.State )
+runWithState : String -> Result Error ( Value, World )
 runWithState source =
     let
-        ( env, state ) =
+        state =
             worldWithDefineHelpers
     in
-    I.runIncremental env state source |> Result.mapError dropRuntimePosition
+    Zak.run source state |> Result.mapError dropErrorPosition
 
-
-dropRuntimePosition : Error -> Error
-dropRuntimePosition error =
-    case error of
-        RuntimeError e ->
-            RuntimeError (Runtime.dropPosition e)
-
-        SyntaxError _ ->
-            error
 
 
 suite : Test
@@ -80,15 +71,15 @@ suite =
             [ test "stamps an engine id (characters from 1000) as _id, and the name as _key" <|
                 \_ ->
                     run "let a = define_actor(\"Taylor\", { health = 100 })\nreturn String.format(\"%d %s\", [a._id, a._key])"
-                        |> Expect.equal (Ok (VString "1000 Taylor"))
+                        |> Expect.equal (Ok (String "1000 Taylor"))
             , test "each character gets the next id, in definition order" <|
                 \_ ->
                     run "let a = define_actor(\"Taylor\", {})\nlet b = define_actor(\"Coroner\", {})\nreturn b._id"
-                        |> Expect.equal (Ok (VNumber 1001))
+                        |> Expect.equal (Ok (Number 1001))
             , test "every other field on the table passes through untouched" <|
                 \_ ->
                     run "let a = define_actor(\"Taylor\", { health = 100 })\nreturn a.health"
-                        |> Expect.equal (Ok (VNumber 100))
+                        |> Expect.equal (Ok (Number 100))
             , test "a hook function on the table is preserved and callable, self-style, matching design/Overview.md's own example" <|
                 \_ ->
                     run """
@@ -100,7 +91,7 @@ suite =
                         })
                         return a.talk_to(a)
                         """
-                        |> Expect.equal (Ok (VNumber 100))
+                        |> Expect.equal (Ok (Number 100))
             , test "matches design/Bank.zak's own convention too: a verb_-prefixed hook works exactly the same way, since define_actor doesn't inspect field names at all" <|
                 \_ ->
                     run """
@@ -112,7 +103,7 @@ suite =
                         })
                         return clock.verb_lookat(clock)
                         """
-                        |> Expect.equal (Ok (VString "clock"))
+                        |> Expect.equal (Ok (String "clock"))
             , test "the returned table is a real, ordinary Zak table -- dot-assignment to add yet another field later still works, matching design/Overview.md's own point about this" <|
                 \_ ->
                     run """
@@ -120,7 +111,7 @@ suite =
                         a.mood = "grumpy"
                         return a.mood
                         """
-                        |> Expect.equal (Ok (VString "grumpy"))
+                        |> Expect.equal (Ok (String "grumpy"))
             , test "wrong argument count is an ordinary WrongArgCount, free from calling define_actor like any other function" <|
                 \_ ->
                     run "return define_actor(\"Taylor\")"
@@ -128,12 +119,12 @@ suite =
             , test "a non-table second argument is a TypeError -- define_actor is real Zak source now, Table.each raising it against the caller's own argument, not a bespoke Elm check" <|
                 \_ ->
                     run "return define_actor(\"Taylor\", 1)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Table", got = VNumber 1 })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Table", got = Number 1 })))
             , test "queues create_actor, then hide_default_layers' 11 set_layer_visible effects, then set_hotspot, in that order -- Engine.Boot.attachBehaviors drains create_actor into a live Actor; set_hotspot gives every actor a real clickable region by default, matching the real _defineActor's own unconditional actorHotspot(...)/hideLayers() calls" <|
                 \_ ->
                     case runWithState "let a = define_actor(\"Taylor\", { health = 100 })\nreturn nil" of
                         Ok ( _, state ) ->
-                            List.map .name (hostEffects state.pendingEffects)
+                            List.map .name (hostEffects state)
                                 |> Expect.equal ("create_actor" :: List.repeat 11 "set_layer_visible" ++ [ "set_hotspot" ])
 
                         Err err ->
@@ -144,21 +135,21 @@ suite =
                         let a = define_actor("Taylor", { health = 100 })
                         return a.talkColor(a)
                         """
-                        |> Expect.equal (Ok (VString "#ffffffff"))
+                        |> Expect.equal (Ok (String "#ffffffff"))
             , test "talkColor reads the actor's own talk_color when it set one" <|
                 \_ ->
                     run """
                         let a = define_actor("Taylor", { talk_color = "#bd8cbfff" })
                         return a.talkColor(a)
                         """
-                        |> Expect.equal (Ok (VString "#bd8cbfff"))
+                        |> Expect.equal (Ok (String "#bd8cbfff"))
             , test "the caller's own field of the same name as a _base_actor field wins -- Table.each runs after the clone, overwriting the template's copy" <|
                 \_ ->
                     run """
                         let a = define_actor("Taylor", { enter = function(self): return "mine" end })
                         return a.enter(a)
                         """
-                        |> Expect.equal (Ok (VString "mine"))
+                        |> Expect.equal (Ok (String "mine"))
             , test "hide_default_layers is real and callable, matching its own real hidden-layer list" <|
                 \_ ->
                     case
@@ -169,7 +160,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state.pendingEffects)
+                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state)
                                 |> List.map .args
                                 |> Expect.equal
                                     ([ ( "foil_hat", False )
@@ -184,7 +175,7 @@ suite =
                                      , ( "head5", False )
                                      , ( "head6", False )
                                      ]
-                                        |> List.map (\( layer, visible ) -> [ VNumber 1000, VString layer, VBool visible ])
+                                        |> List.map (\( layer, visible ) -> [ Number 1000, String layer, Bool visible ])
                                     )
 
                         Err err ->
@@ -204,8 +195,8 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state.pendingEffects)
-                                |> Expect.equal [ { name = "set_layer_visible", args = [ VNumber 1000, VString "only_this_one", VBool False ] } ]
+                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state)
+                                |> Expect.equal [ { name = "set_layer_visible", args = [ Number 1000, String "only_this_one", Bool False ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -221,15 +212,15 @@ suite =
                         })
                         return a.health
                         """
-                        |> Expect.equal (Ok (VNumber 101))
+                        |> Expect.equal (Ok (Number 101))
             , test "an actor with no init field defines cleanly, no extra call" <|
                 \_ ->
                     run "let a = define_actor(\"Taylor\", { health = 100 })\nreturn a.health"
-                        |> Expect.equal (Ok (VNumber 100))
+                        |> Expect.equal (Ok (Number 100))
             , test "an init field that isn't a function is not called -- matches the real is_function(actor?.init) guard" <|
                 \_ ->
                     run "let a = define_actor(\"Taylor\", { init = 100 })\nreturn a.init"
-                        |> Expect.equal (Ok (VNumber 100))
+                        |> Expect.equal (Ok (Number 100))
             , test "an effect init() itself queues (e.g. its own say_line) lands after create_actor/set_hotspot, in call order" <|
                 \_ ->
                     case
@@ -245,7 +236,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.map .name (hostEffects state.pendingEffects)
+                            List.map .name (hostEffects state)
                                 |> Expect.equal ("create_actor" :: List.repeat 11 "set_layer_visible" ++ [ "set_hotspot", "say_line" ])
 
                         Err err ->
@@ -259,34 +250,34 @@ suite =
                             end
                         })
                         """
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = VString "nope" })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Number", got = String "nope" })))
             , test "define_actor is not part of the language's own stdlib -- absent unless included (ActorHelpers.zak) or otherwise defined, unlike Math/String/print/type" <|
                 \_ ->
-                    I.run Dict.empty "return define_actor(\"Taylor\", { health = 100 })"
-                        |> Result.mapError dropRuntimePosition
+                    (Zak.init [] |> Zak.run "return define_actor(\"Taylor\", { health = 100 })" |> Result.map Tuple.first)
+                        |> Result.mapError dropErrorPosition
                         |> Expect.equal (Err (RuntimeError (UndefinedName "define_actor")))
             ]
         , describe "define_scene (design/Engine Implementation.md's define_room, renamed to match Engine.Scene) -- currently a stub, exactly define_actor's shape" <|
             [ test "stamps the room's engine id from the room data (_scenes) as _id" <|
                 \_ ->
                     run "let s = define_scene(\"Bank\", { music_pool = \"town\" })\nreturn s._id"
-                        |> Expect.equal (Ok (VNumber 2))
+                        |> Expect.equal (Ok (Number 2))
             , test "stamps each nested object's id and its room's id from the room data, keeping its name as _key" <|
                 \_ ->
                     run "let d = define_scene(\"Diner\", { radio = define_object(\"radio\", {}) })\nreturn String.format(\"%d %d %s\", [d.radio._id, d.radio._scene_id, d.radio._key])"
-                        |> Expect.equal (Ok (VString "3001 3 radio"))
+                        |> Expect.equal (Ok (String "3001 3 radio"))
             , test "the same object name in two rooms gets each room's own id" <|
                 \_ ->
                     run "let a = define_scene(\"Diner\", { radio = define_object(\"radio\", {}) })\nlet b = define_scene(\"Bank\", { radio = define_object(\"radio\", {}) })\nreturn String.format(\"%d %d\", [a.radio._id, b.radio._id])"
-                        |> Expect.equal (Ok (VString "3001 3100"))
+                        |> Expect.equal (Ok (String "3001 3100"))
             , test "an object the room data doesn't have gets no id (and a warning)" <|
                 \_ ->
                     run "let d = define_scene(\"Diner\", { ghost = define_object(\"ghost\", {}) })\nreturn Table.contains(d.ghost, \"_id\")"
-                        |> Expect.equal (Ok (VBool False))
+                        |> Expect.equal (Ok (Bool False))
             , test "every other field on the table passes through untouched" <|
                 \_ ->
                     run "let s = define_scene(\"Bank\", { music_pool = \"town\" })\nreturn s.music_pool"
-                        |> Expect.equal (Ok (VString "town"))
+                        |> Expect.equal (Ok (String "town"))
             , test "enter/exit hooks are preserved and callable, matching design/Bank.zak's own define_room(\"Bank\", { enter = function(self, from_door): ... end }) shape" <|
                 \_ ->
                     run """
@@ -298,7 +289,7 @@ suite =
                         })
                         return bank.enter(bank, nil)
                         """
-                        |> Expect.equal (Ok (VString "town"))
+                        |> Expect.equal (Ok (String "town"))
             , test "a nested define_object-shaped field is NOT flattened yet -- the stub does no object-flattening at all, it's still just a plain field on the returned table" <|
                 \_ ->
                     run """
@@ -312,7 +303,7 @@ suite =
                         })
                         return bank.wall_clock.verb_lookat(bank.wall_clock)
                         """
-                        |> Expect.equal (Ok (VString "clock"))
+                        |> Expect.equal (Ok (String "clock"))
             , test "wrong argument count is an ordinary WrongArgCount, same as define_actor" <|
                 \_ ->
                     run "return define_scene(\"Bank\")"
@@ -320,22 +311,22 @@ suite =
             , test "a non-table second argument is a NotATable, same as define_actor -- nothing bespoke" <|
                 \_ ->
                     run "return define_scene(\"Bank\", 1)"
-                        |> Expect.equal (Err (RuntimeError (NotATable (VNumber 1) "_id")))
+                        |> Expect.equal (Err (RuntimeError (NotATable (Number 1) "_id")))
             , test "define_scene is not part of the language's own stdlib either" <|
                 \_ ->
-                    I.run Dict.empty "return define_scene(\"Bank\", { music_pool = \"town\" })"
-                        |> Result.mapError dropRuntimePosition
+                    (Zak.init [] |> Zak.run "return define_scene(\"Bank\", { music_pool = \"town\" })" |> Result.map Tuple.first)
+                        |> Result.mapError dropErrorPosition
                         |> Expect.equal (Err (RuntimeError (UndefinedName "define_scene")))
             ]
         , describe "define_object -- a real, distinct native (not an alias for define_actor), currently the same stub shape" <|
             [ test "stamps the given name onto the table as _key (its id comes from its room, define_scene)" <|
                 \_ ->
                     run "let o = define_object(\"hotDog1\", { name = \"hot dog\" })\nreturn o._key"
-                        |> Expect.equal (Ok (VString "hotDog1"))
+                        |> Expect.equal (Ok (String "hotDog1"))
             , test "every other field on the table passes through untouched" <|
                 \_ ->
                     run "let o = define_object(\"hotDog1\", { name = \"hot dog\" })\nreturn o.name"
-                        |> Expect.equal (Ok (VString "hot dog"))
+                        |> Expect.equal (Ok (String "hot dog"))
             , test "a verb_-prefixed hook is preserved and callable, matching Diner.zak's own nested define_object(...) shape" <|
                 \_ ->
                     run """
@@ -346,7 +337,7 @@ suite =
                         })
                         return o.verb_lookat(o)
                         """
-                        |> Expect.equal (Ok (VString "It's a hot dog."))
+                        |> Expect.equal (Ok (String "It's a hot dog."))
             , test "wrong argument count is an ordinary WrongArgCount, same as define_actor/define_scene" <|
                 \_ ->
                     run "return define_object(\"hotDog1\")"
@@ -356,11 +347,11 @@ suite =
                     -- The first field define_object reads is `is_door` (doors
                     -- start from `_base_door`), before it stamps `_id`.
                     run "return define_object(\"hotDog1\", 1)"
-                        |> Expect.equal (Err (RuntimeError (NotATable (VNumber 1) "is_door")))
+                        |> Expect.equal (Err (RuntimeError (NotATable (Number 1) "is_door")))
             , test "define_object is not part of the language's own stdlib either" <|
                 \_ ->
-                    I.run Dict.empty "return define_object(\"hotDog1\", { name = \"hot dog\" })"
-                        |> Result.mapError dropRuntimePosition
+                    (Zak.init [] |> Zak.run "return define_object(\"hotDog1\", { name = \"hot dog\" })" |> Result.map Tuple.first)
+                        |> Result.mapError dropErrorPosition
                         |> Expect.equal (Err (RuntimeError (UndefinedName "define_object")))
             ]
         ]

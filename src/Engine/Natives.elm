@@ -3,7 +3,7 @@ module Engine.Natives exposing (natives)
 {-| The two genuinely irreducible primitives `define_actor`/`define_scene`
 need, and can't get from Zak itself — everything else that used to live
 here (`_base_actor`, `define_actor`, `define_scene`, `define_object`, all
-`NativeZakExpr` string literals) has moved to real `.zak` files
+`Zak.nativeExpression` string literals) has moved to real `.zak` files
 (`Game/ActorHelpers.zak`, `Game/SystemHelpers.zak`), loaded
 through the normal `include`/`Boot.zak` mechanism like any other game
 content — matching how real DeloresDev keeps `_defineActor`/`_defineRoom`/
@@ -17,8 +17,8 @@ specifically, so none of it lives here any more.
 **`_create_actor`**: stamps `_id` onto a table via a direct heap write,
 then pushes the `create_actor` effect `Main.elm`'s own `applyChangesHelp`
 later drains into a real `Engine.Actor` in `model.actors`, and registers
-`name` as a global (`Zak.Internal.Runtime.bindGlobal`) — three things no Zak-level
-function can do, all genuinely requiring raw `Zak.Internal.Runtime.State` access.
+`name` as a global (`Zak.setGlobal`) — three things no Zak-level
+function can do, all genuinely requiring raw `Zak.World` access.
 Real DeloresDev source settles that actor *definition* and *creation* are
 the same script-level act (`ActorHelpers.dinky`'s `_defineActor` calls a
 real engine native, `createActor(name, actor, actor?.default_costume)`,
@@ -34,7 +34,7 @@ loaded from JSON, before any Zak code ever runs; this only ever needs to
 make an already-existing table's own name resolvable as a global). Named
 generically, not `_register_scene`: kept reusable in case a future
 `define_*`-style native needs the identical capability — `define_object`
-doesn't, and won't call it (see `Zak.Internal.Runtime.bindGlobal`'s own doc).
+doesn't, and won't call it (see `Zak.setGlobal`'s own doc).
 
 Leading-underscore names match this codebase's own documented
 "semi-private" identifier convention (`Zak/Lexer.elm`'s identifier doc:
@@ -42,34 +42,32 @@ Leading-underscore names match this codebase's own documented
 `_soundid`") — callable directly, but not meant as public natives in
 their own right; `define_actor`/`define_scene` are the real entry points.
 
-Unlike `Zak.Internal.Library.Math`/`Zak.Internal.Library.String`/`Zak.Internal.Library.Debug`/`Zak.Internal.Library.Globals`, this dict is
-never unconditional: a caller wires it in explicitly (the same way any
-other game supplies its own natives), it's never merged in by
-`Zak.Internal.Interpreter` itself. Neither of these two **accumulates anything
-anywhere** either — no `Zak.Internal.Runtime.State` extension, no registry.
+Unlike Zak's own standard library (`Math`/`String`/`Debug`/`type`), this
+list is never unconditional: a caller wires it in explicitly
+(`Zak.init`, the same way any other game supplies its own natives), it's
+never merged in by Zak itself. Neither of these two **accumulates anything
+anywhere** either — no `Zak.World` extension, no registry.
 -}
 
-import Dict exposing (Dict)
 import Engine exposing (ActorId)
 import Engine.Load as Load
-import Zak.Internal.Runtime as Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
+import Zak exposing (RuntimeError(..), Value(..), World)
 
 
-natives : Dict String NativeValue
+natives : List ( String, Zak.Native )
 natives =
-    Dict.fromList
-        [ ( "_create_actor"
-          , NativeFunction createActor
-          )
-        , ( "_register_global"
-          , NativeFunction registerGlobal
-          )
+    [ ( "_create_actor"
+      , Zak.nativeFunction createActor
+      )
+    , ( "_register_global"
+      , Zak.nativeFunction registerGlobal
+      )
 
-        -- The room data `define_scene` reads its ids from. Empty by
-        -- default (a world with no rooms loaded, as in the tests); the
-        -- game seeds the real one over it (`Engine.Boot.seedRooms`).
-        , ( "_scenes", NativeZakExpr "{}" )
-        ]
+    -- The room data `define_scene` reads its ids from. Empty by
+    -- default (a world with no rooms loaded, as in the tests); the
+    -- game seeds the real one over it (`Engine.Boot.seedRooms`).
+    , ( "_scenes", Zak.nativeExpression "{}" )
+    ]
 
 
 {-| `_create_actor(name, table)` — the one piece of `define_actor`'s own
@@ -94,32 +92,25 @@ Leading-underscore name matches this codebase's own documented
 `_soundid`") — callable directly, but not meant as a public
 `Actor.*`-style native; `define_actor` is the real entry point.
 -}
-createActor : State -> List Value -> Result RuntimeError ( Value, State )
-createActor state args =
+createActor : List Value -> World -> Result RuntimeError ( Value, World )
+createActor args world =
     case args of
-        [ VString name, (VTable cell) as table ] ->
+        [ String name, (Table _) as table ] ->
             let
                 id =
-                    nextCharacterId state
-
-                fields =
-                    Dict.get cell state.heap |> Maybe.withDefault Dict.empty
-
-                stamped =
-                    fields
-                        |> Dict.insert "_id" (Load.idValue id)
-                        |> Dict.insert "_key" (VString name)
-
-                state1 =
-                    { state | heap = Dict.insert cell stamped state.heap }
-                        |> Runtime.bindGlobal nextCharacterIdName (Load.idValue (id + 1))
+                    nextCharacterId world
             in
             Ok
                 ( table
-                , Load.pushEffect "create_actor" [ Load.idValue id, VString name, table ] (Runtime.bindGlobal name table state1)
+                , world
+                    |> Zak.setField "_id" (Load.idValue id) table
+                    |> Zak.setField "_key" (String name) table
+                    |> Zak.setGlobal nextCharacterIdName (Load.idValue (id + 1))
+                    |> Zak.setGlobal name table
+                    |> Load.pushEffect "create_actor" [ Load.idValue id, String name, table ]
                 )
 
-        [ VString _, other ] ->
+        [ String _, other ] ->
             Err (TypeError { expected = "a table", got = other })
 
         [ other, _ ] ->
@@ -133,10 +124,10 @@ createActor state args =
 they're defined -- TWP's `newActorId`. The next free one is kept in a
 reserved global, the only place a native can keep a counter.
 -}
-nextCharacterId : State -> ActorId
-nextCharacterId state =
-    case Dict.get state.globalFrameId state.heap |> Maybe.andThen (Dict.get nextCharacterIdName) of
-        Just (VNumber n) ->
+nextCharacterId : World -> ActorId
+nextCharacterId world =
+    case Zak.getGlobal nextCharacterIdName world of
+        Just (Number n) ->
             round n
 
         _ ->
@@ -157,16 +148,16 @@ this way at all — `Diner`/`AStreet`/`MainStreet` already exist as real
 only ever needs to make an already-existing table's own name resolvable
 as a global). Named generically, not `_register_scene`: kept reusable in
 case a future `define_*`-style native needs the identical capability --
-`define_object` doesn't, and won't call it (see `Zak.Internal.Runtime.bindGlobal`'s
+`define_object` doesn't, and won't call it (see `Zak.setGlobal`'s
 own doc, where this pattern's full reasoning now lives).
 -}
-registerGlobal : State -> List Value -> Result RuntimeError ( Value, State )
-registerGlobal state args =
+registerGlobal : List Value -> World -> Result RuntimeError ( Value, World )
+registerGlobal args world =
     case args of
-        [ VString name, (VTable _) as table ] ->
-            Ok ( table, Runtime.bindGlobal name table state )
+        [ String name, (Table _) as table ] ->
+            Ok ( table, Zak.setGlobal name table world )
 
-        [ VString _, other ] ->
+        [ String _, other ] ->
             Err (TypeError { expected = "a table", got = other })
 
         [ other, _ ] ->

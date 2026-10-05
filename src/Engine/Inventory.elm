@@ -22,7 +22,7 @@ import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Math.Matrix4 exposing (Mat4)
 import WebGL exposing (Entity)
 import WebGL.Texture exposing (Texture)
-import Zak.Internal.Runtime exposing (Value)
+import Zak exposing (Value)
 
 
 {-| One item as Zak reports it: the item's own table, and its resolved

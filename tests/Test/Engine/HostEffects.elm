@@ -1,6 +1,6 @@
 module Test.Engine.HostEffects exposing (HostEffect, hostEffects)
 
-import Zak.Internal.Runtime exposing (Effect(..), Value)
+import Zak exposing (Effect(..), Value, World)
 
 
 {-| One effect a game native queued, as a record a test can compare or
@@ -12,17 +12,19 @@ type alias HostEffect =
     }
 
 
-{-| The effects the game's own natives queued, leaving out any `Log`.
+{-| The effects the game's own natives queued in `world`, leaving out any
+`Log`.
 -}
-hostEffects : List Effect -> List HostEffect
-hostEffects effects =
-    List.filterMap
-        (\effect ->
-            case effect of
-                Effect name args ->
-                    Just { name = name, args = args }
+hostEffects : World -> List HostEffect
+hostEffects world =
+    Zak.takeEffects world
+        |> Tuple.first
+        |> List.filterMap
+            (\effect ->
+                case effect of
+                    Effect name args ->
+                        Just { name = name, args = args }
 
-                Log _ _ ->
-                    Nothing
-        )
-        effects
+                    Log _ _ ->
+                        Nothing
+            )

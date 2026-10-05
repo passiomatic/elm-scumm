@@ -10,8 +10,7 @@ import Engine.Natives as Natives
 import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
-import Zak.Internal.Interpreter as I
-import Zak.Internal.Runtime exposing (Effect(..), Env, LogLevel(..), State, Value(..))
+import Zak exposing (Effect(..), LogLevel(..), Value(..), World)
 
 
 {-| A fresh world seeded with `Engine.Natives.natives` (`_create_actor`/
@@ -23,20 +22,20 @@ hand-synced mirror of `Game/ActorHelpers.zak`/`SystemHelpers.zak`
 (real Zak source now, not natives -- `elm-test` can't fetch the real
 files the way `Main.elm` does).
 -}
-worldWithDefineHelpers : ( Env, State )
+worldWithDefineHelpers : World
 worldWithDefineHelpers =
     let
-        ( env, state0 ) =
-            (I.initialWorld (Dict.union Natives.natives Actor.natives) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
+        state0 =
+            (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedRooms)
     in
     case
-        I.include "Helpers.zak" DefineHelpersFixture.helpersSource state0
-            |> Result.andThen (\( _, s ) -> I.include "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
-            |> Result.andThen (\( _, state1 ) -> I.include "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource state1)
-            |> Result.andThen (\( _, state1 ) -> I.include "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource state1)
+        Zak.include "Helpers.zak" DefineHelpersFixture.helpersSource state0
+            |> Result.andThen (\( _, s ) -> Zak.include "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
+            |> Result.andThen (\( _, state1 ) -> Zak.include "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource state1)
+            |> Result.andThen (\( _, state1 ) -> Zak.include "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource state1)
     of
         Ok ( _, state2 ) ->
-            ( env, state2 )
+            state2
 
         Err err ->
             Debug.todo ("DefineHelpersFixture failed to import: " ++ Debug.toString err)
@@ -48,13 +47,13 @@ on a parse/runtime failure is fine here: every case below is a fixed,
 known-good script, so a failure would be a bug in the test itself, not
 something a caller of `Engine.Load` needs to handle.
 -}
-runWorld : String -> ( Value, State )
+runWorld : String -> ( Value, World )
 runWorld source =
     let
-        ( env, state1 ) =
+        state1 =
             worldWithDefineHelpers
     in
-    case I.runIncremental env state1 source of
+    case Zak.run source state1 of
         Ok result ->
             result
 
@@ -67,7 +66,7 @@ end-to-end tests below (which call `Actor.say_line`/`walk_to`/`shut_up`,
 and, to build a fake actor argument for them, `define_actor`) already
 referenced it under this name.
 -}
-runWorldWithActor : String -> ( Value, State )
+runWorldWithActor : String -> ( Value, World )
 runWorldWithActor source =
     runWorld source
 
@@ -132,7 +131,7 @@ suite =
                         ( value, state ) =
                             runWorld "return define_actor(\"Taylor\", { health = 100 })"
                     in
-                    Load.readField state value "health" |> Expect.equal (Just (VNumber 100))
+                    Load.readField state value "health" |> Expect.equal (Just (Number 100))
             , test "Nothing for a field that was never set" <|
                 \_ ->
                     let
@@ -158,7 +157,7 @@ suite =
                     Load.fields state value
                         |> Dict.keys
                         |> Expect.equal [ "_id", "bank_teller", "music_pool", "radio", "wall_clock" ]
-            , test "a nested object-shaped field reads back as its own VTable, ready for Dict.get by name" <|
+            , test "a nested object-shaped field reads back as its own Table, ready for Dict.get by name" <|
                 \_ ->
                     let
                         ( value, state ) =
@@ -170,13 +169,13 @@ suite =
                                 """
                     in
                     case Dict.get "wall_clock" (Load.fields state value) of
-                        Just (VTable id) ->
-                            Load.fields state (VTable id)
+                        Just ((Table _) as table) ->
+                            Load.fields state table
                                 |> Dict.keys
                                 |> Expect.equal [ "verb_lookat" ]
 
                         other ->
-                            Expect.fail ("expected a VTable, got " ++ Debug.toString other)
+                            Expect.fail ("expected a Table, got " ++ Debug.toString other)
             , test "Dict.empty for a value that isn't a table at all" <|
                 \_ ->
                     let
@@ -188,27 +187,27 @@ suite =
         , describe "toWorldChange (pure -- a hand-built Effect, no script needed)" <|
             [ test "say_line" <|
                 \_ ->
-                    Load.toWorldChange (Effect "say_line" [ VNumber 1000, VString "Hi" ])
+                    Load.toWorldChange (Effect "say_line" [ Number 1000, String "Hi" ])
                         |> Expect.equal (Just (ActorSay 1000 "Hi" []))
             , test "say_line with several lines" <|
                 \_ ->
-                    Load.toWorldChange (Effect "say_line" [ VNumber 1000, VString "One", VString "Two", VString "Three" ])
+                    Load.toWorldChange (Effect "say_line" [ Number 1000, String "One", String "Two", String "Three" ])
                         |> Expect.equal (Just (ActorSay 1000 "One" [ "Two", "Three" ]))
             , test "say_line with a non-string line" <|
                 \_ ->
-                    Load.toWorldChange (Effect "say_line" [ VNumber 1000, VString "One", VNumber 2 ])
+                    Load.toWorldChange (Effect "say_line" [ Number 1000, String "One", Number 2 ])
                         |> Expect.equal Nothing
             , test "walk_to_position" <|
                 \_ ->
-                    Load.toWorldChange (Effect "walk_to_position" [ VNumber 1000, VNumber 10, VNumber 20 ])
+                    Load.toWorldChange (Effect "walk_to_position" [ Number 1000, Number 10, Number 20 ])
                         |> Expect.equal (Just (ActorWalkToPosition 1000 (Vector2.vec2 10 20) Nothing))
             , test "walk_to_position with a direction" <|
                 \_ ->
-                    Load.toWorldChange (Effect "walk_to_position" [ VNumber 1000, VNumber 10, VNumber 20, VString "Back" ])
+                    Load.toWorldChange (Effect "walk_to_position" [ Number 1000, Number 10, Number 20, String "Back" ])
                         |> Expect.equal (Just (ActorWalkToPosition 1000 (Vector2.vec2 10 20) (Just Back)))
             , test "walk_to_object" <|
                 \_ ->
-                    Load.toWorldChange (Effect "walk_to_object" [ VNumber 1000, VNumber 3001 ])
+                    Load.toWorldChange (Effect "walk_to_object" [ Number 1000, Number 3001 ])
                         |> Expect.equal (Just (ActorWalkToObject 1000 3001))
             , test "shut_up" <|
                 \_ ->
@@ -216,15 +215,15 @@ suite =
                         |> Expect.equal (Just SilenceAllActors)
             , test "enter_scene" <|
                 \_ ->
-                    Load.toWorldChange (Effect "enter_scene" [ VNumber 1000, VNumber 3000 ])
+                    Load.toWorldChange (Effect "enter_scene" [ Number 1000, Number 3000 ])
                         |> Expect.equal (Just (ChangeRoom 1000 3000))
             , test "play_animation, loop = False" <|
                 \_ ->
-                    Load.toWorldChange (Effect "play_animation" [ VNumber 1000, VString "kick_back", VBool False ])
+                    Load.toWorldChange (Effect "play_animation" [ Number 1000, String "kick_back", Bool False ])
                         |> Expect.equal (Just (ActorPlayAnimation 1000 "kick_back" False))
             , test "play_animation, loop = True" <|
                 \_ ->
-                    Load.toWorldChange (Effect "play_animation" [ VNumber 1000, VString "flip_coin_front", VBool True ])
+                    Load.toWorldChange (Effect "play_animation" [ Number 1000, String "flip_coin_front", Bool True ])
                         |> Expect.equal (Just (ActorPlayAnimation 1000 "flip_coin_front" True))
             , test "create_actor" <|
                 \_ ->
@@ -232,51 +231,51 @@ suite =
                         ( value, _ ) =
                             runWorld "return { health = 100 }"
                     in
-                    Load.toWorldChange (Effect "create_actor" [ VNumber 1000, VString "Taylor", value ])
+                    Load.toWorldChange (Effect "create_actor" [ Number 1000, String "Taylor", value ])
                         |> Expect.equal (Just (CreateActor 1000 "Taylor" value))
             , test "select_actor" <|
                 \_ ->
-                    Load.toWorldChange (Effect "select_actor" [ VNumber 1000 ])
+                    Load.toWorldChange (Effect "select_actor" [ Number 1000 ])
                         |> Expect.equal (Just (SelectActor 1000))
             , test "place_at_position" <|
                 \_ ->
-                    Load.toWorldChange (Effect "place_at_position" [ VNumber 1000, VNumber 3, VNumber 10, VNumber 20 ])
+                    Load.toWorldChange (Effect "place_at_position" [ Number 1000, Number 3, Number 10, Number 20 ])
                         |> Expect.equal (Just (ActorPlaceAtPosition 1000 3 (Vector2.vec2 10 20) Nothing))
             , test "place_at_object" <|
                 \_ ->
-                    Load.toWorldChange (Effect "place_at_object" [ VNumber 1000, VNumber 3, VNumber 3002 ])
+                    Load.toWorldChange (Effect "place_at_object" [ Number 1000, Number 3, Number 3002 ])
                         |> Expect.equal (Just (ActorPlaceAtObject 1000 3 3002))
             , test "set_costume" <|
                 \_ ->
-                    Load.toWorldChange (Effect "set_costume" [ VNumber 1000, VString "DeloresDancingAnimation" ])
+                    Load.toWorldChange (Effect "set_costume" [ Number 1000, String "DeloresDancingAnimation" ])
                         |> Expect.equal (Just (ActorSetCostume 1000 "DeloresDancingAnimation"))
             , test "face" <|
                 \_ ->
-                    Load.toWorldChange (Effect "face" [ VNumber 1000, VString "Back" ])
+                    Load.toWorldChange (Effect "face" [ Number 1000, String "Back" ])
                         |> Expect.equal (Just (ActorSetDirection 1000 Back))
             , test "face with an unrecognized direction string is Nothing, not a crash -- the native's own validation already means this doesn't happen in practice" <|
                 \_ ->
-                    Load.toWorldChange (Effect "face" [ VNumber 1000, VString "Sideways" ])
+                    Load.toWorldChange (Effect "face" [ Number 1000, String "Sideways" ])
                         |> Expect.equal Nothing
             , test "use_position" <|
                 \_ ->
-                    Load.toWorldChange (Effect "use_position" [ VNumber 1000, VNumber 10, VNumber 20, VString "Front" ])
+                    Load.toWorldChange (Effect "use_position" [ Number 1000, Number 10, Number 20, String "Front" ])
                         |> Expect.equal (Just (ActorSetUsePosition 1000 (Vector2.vec2 10 20) Front))
             , test "stop_walking" <|
                 \_ ->
-                    Load.toWorldChange (Effect "stop_walking" [ VNumber 1000 ])
+                    Load.toWorldChange (Effect "stop_walking" [ Number 1000 ])
                         |> Expect.equal (Just (ActorStopWalking 1000))
             , test "walk_forward" <|
                 \_ ->
-                    Load.toWorldChange (Effect "walk_forward" [ VNumber 1000, VNumber 50 ])
+                    Load.toWorldChange (Effect "walk_forward" [ Number 1000, Number 50 ])
                         |> Expect.equal (Just (ActorWalkForward 1000 50))
             , test "set_hotspot -- the two corners become a Rect, width/height computed from their difference" <|
                 \_ ->
-                    Load.toWorldChange (Effect "set_hotspot" [ VNumber 1000, VNumber -18, VNumber 0, VNumber 18, VNumber 70 ])
+                    Load.toWorldChange (Effect "set_hotspot" [ Number 1000, Number -18, Number 0, Number 18, Number 70 ])
                         |> Expect.equal (Just (ActorSetHotspot 1000 { x = -18, y = 0, width = 36, height = 70 }))
             , test "set_layer_visible" <|
                 \_ ->
-                    Load.toWorldChange (Effect "set_layer_visible" [ VNumber 1000, VString "pirate_hat", VBool False ])
+                    Load.toWorldChange (Effect "set_layer_visible" [ Number 1000, String "pirate_hat", Bool False ])
                         |> Expect.equal (Just (ActorSetLayerVisible 1000 "pirate_hat" False))
             , test "an unrecognized name is Nothing, not an error -- nothing left running to raise one against" <|
                 \_ ->
@@ -284,7 +283,7 @@ suite =
                         |> Expect.equal Nothing
             , test "a recognized name with the wrong argument shape is also Nothing, not a crash" <|
                 \_ ->
-                    Load.toWorldChange (Effect "say_line" [ VNumber 1000 ])
+                    Load.toWorldChange (Effect "say_line" [ Number 1000 ])
                         |> Expect.equal Nothing
             , test "a script's log line becomes a ScriptLog, keeping its level" <|
                 \_ ->
@@ -304,7 +303,7 @@ suite =
                                 """
 
                         ( effects, _ ) =
-                            I.drainEffects state
+                            Zak.takeEffects state
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal (defineActorDefaults taylor ++ [ ActorSay 1000 "Hi there!" [] ])
@@ -320,7 +319,7 @@ suite =
                                 """
 
                         ( effects, _ ) =
-                            I.drainEffects state
+                            Zak.takeEffects state
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal (defineActorDefaults taylor ++ [ ActorWalkToPosition 1000 (Vector2.vec2 10 20) Nothing ])
@@ -331,7 +330,7 @@ suite =
                             runWorldWithActor "Actor.shut_up()\nreturn nil"
 
                         ( effects, _ ) =
-                            I.drainEffects state
+                            Zak.takeEffects state
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal [ SilenceAllActors ]
@@ -347,7 +346,7 @@ suite =
                                 """
 
                         ( effects, _ ) =
-                            I.drainEffects state
+                            Zak.takeEffects state
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal (defineActorDefaults taylor ++ [ ActorPlayAnimation 1000 "kick_back" False ])
@@ -363,7 +362,7 @@ suite =
                                 """
 
                         ( effects, _ ) =
-                            I.drainEffects state
+                            Zak.takeEffects state
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal (defineActorDefaults taylor ++ [ ActorPlayAnimation 1000 "flip_coin_front" True ])
@@ -379,7 +378,7 @@ suite =
                                 """
 
                         ( effects, _ ) =
-                            I.drainEffects state
+                            Zak.takeEffects state
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal (defineActorDefaults taylor ++ [ ActorSetCostume 1000 "DeloresDancingAnimation" ])
@@ -395,7 +394,7 @@ suite =
                                 """
 
                         ( effects, _ ) =
-                            I.drainEffects state
+                            Zak.takeEffects state
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal (defineActorDefaults taylor ++ [ ActorSetDirection 1000 Back ])
@@ -411,7 +410,7 @@ suite =
                                 """
 
                         ( effects, _ ) =
-                            I.drainEffects state
+                            Zak.takeEffects state
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal (defineActorDefaults taylor ++ [ ActorSetUsePosition 1000 (Vector2.vec2 10 20) Front ])
@@ -427,7 +426,7 @@ suite =
                                 """
 
                         ( effects, _ ) =
-                            I.drainEffects state
+                            Zak.takeEffects state
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal (defineActorDefaults taylor ++ [ ActorStopWalking 1000 ])
@@ -443,7 +442,7 @@ suite =
                                 """
 
                         ( effects, _ ) =
-                            I.drainEffects state
+                            Zak.takeEffects state
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal (defineActorDefaults taylor ++ [ ActorWalkForward 1000 50 ])
@@ -459,7 +458,7 @@ suite =
                                 """
 
                         ( effects, _ ) =
-                            I.drainEffects state
+                            Zak.takeEffects state
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal (defineActorDefaults taylor ++ [ ActorSetLayerVisible 1000 "pirate_hat" False ])
@@ -470,7 +469,7 @@ suite =
                             runWorldWithActor "let taylor = define_actor(\"Taylor\", { health = 100 })\nreturn taylor"
 
                         ( effects, _ ) =
-                            I.drainEffects state
+                            Zak.takeEffects state
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal (defineActorDefaults taylor)
@@ -487,7 +486,7 @@ suite =
                                 """
 
                         ( effects, _ ) =
-                            I.drainEffects state
+                            Zak.takeEffects state
                     in
                     List.filterMap Load.toWorldChange effects
                         |> Expect.equal

@@ -38,9 +38,7 @@ import Task
 import Time exposing (Posix)
 import WebGL
 import WebGL.Texture as GLTexture
-import Zak.Helpers
-import Zak.Internal.Interpreter as Interpreter
-import Zak.Internal.Runtime exposing (Effect(..), Env, LogLevel(..), RuntimeError(..), State, Value(..))
+import Zak exposing (Effect(..), LogLevel(..), RuntimeError(..), Value(..), World)
 
 
 {-| Fallback pixel scaling factor, used only while a room's `SceneAssets`
@@ -119,8 +117,7 @@ type alias PlayingModel =
     , lastFrameTime : Posix
     , camera : Camera
     , fx : SceneFx
-    , zakEnv : Env
-    , zakState : State
+    , zakState : World
 
     -- Rendering assets for every room/costume in `Manifest`, all loaded
     -- upfront (see `LoadingModel`) before `Playing` is ever reached --
@@ -411,8 +408,8 @@ buildScenes startingScene scenes =
 initPlaying : Scene -> Dict String Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String (List Animation) -> Dict String String -> PlayingModel
 initPlaying startingScene scenes spriteSheetData textures costumeAnimations sourceTexts =
     let
-        ( zakEnv, zakState ) =
-            Interpreter.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Dict.union Scene.natives (Boot.natives sourceTexts))))
+        zakState =
+            Zak.init (Natives.natives ++ Actor.natives ++ Scene.natives ++ Boot.natives sourceTexts)
 
         -- A placeholder camera only -- the initial `ChangeRoom`
         -- `startPlaying` builds once boot picks a `currentActorId` (the
@@ -436,7 +433,6 @@ initPlaying startingScene scenes spriteSheetData textures costumeAnimations sour
     , lastFrameTime = Time.millisToPosix 0
     , camera = Camera.init width height width height
     , fx = SceneFx.none
-    , zakEnv = zakEnv
     , zakState = zakState
 
     -- Every room/costume, not just the starting one, is already `Loaded`
@@ -586,7 +582,7 @@ nothing hovered at all.
 Asked again on every mouse move, where DeloresDev builds the text once on
 entering an object and only moves it after: same text, simpler state.
 
-Read-only by construction: the `State` the call returns is dropped, apart
+Read-only by construction: the `World` the call returns is dropped, apart
 from the `Log`s it queued (`keepLogs`), so a `Debug.log` inside hover
 code still reaches the console. An error is logged on *every* mouse move, deliberately not
 deduplicated -- a broken `_create_hover_name` is a bug to fix, not a
@@ -604,7 +600,7 @@ createHoverText hovered position model =
                     { model
                         | hoverText =
                             case value of
-                                VString text ->
+                                String text ->
                                     Just { text = text, position = position, target = hoverTarget model.zakState table text }
 
                                 _ ->
@@ -619,13 +615,13 @@ createHoverText hovered position model =
 {-| A string unique to a hovered object, keying its hover text: its engine
 id, or for an inventory item (which has none) its key, else the text.
 -}
-hoverTarget : State -> Value -> String -> String
+hoverTarget : World -> Value -> String -> String
 hoverTarget state table text =
     case ( Load.readField state table "_id", Load.readField state table "_key" ) of
-        ( Just (VNumber id), _ ) ->
+        ( Just (Number id), _ ) ->
             String.fromFloat id
 
-        ( _, Just (VString key) ) ->
+        ( _, Just (String key) ) ->
             key
 
         _ ->
@@ -636,16 +632,16 @@ hoverTarget state table text =
 text, the inventory view, the verb menu): `state` began as
 `model.zakState`, so its queue is the model's own followed by whatever
 the query added. Only those new `Log`s reach `consoleLogs`; the query's
-other effects are dropped along with its `State`.
+other effects are dropped along with its `World`.
 -}
-keepLogs : State -> PlayingModel -> PlayingModel
+keepLogs : World -> PlayingModel -> PlayingModel
 keepLogs state model =
     let
         ( before, _ ) =
-            Interpreter.drainEffects model.zakState
+            Zak.takeEffects model.zakState
 
         ( after, _ ) =
-            Interpreter.drainEffects state
+            Zak.takeEffects state
 
         logs =
             List.filterMap
@@ -728,7 +724,7 @@ refreshInventory model =
                     let
                         entry itemView =
                             case ( Load.readField state itemView "item", Load.readField state itemView "icon" ) of
-                                ( Just item, Just (VString icon) ) ->
+                                ( Just item, Just (String icon) ) ->
                                     Just { item = item, icon = icon }
 
                                 _ ->
@@ -753,12 +749,12 @@ refreshInventory model =
             { model | inventory = [] }
 
 
-{-| A thread's own `RuntimeError` (from `Interpreter.tick`). No source line
+{-| A thread's own `RuntimeError` (from `Zak.tick`). No source line
 snippet: a thread error carries no file identity to look one up with.
 -}
 threadErrorMessage : RuntimeError -> String
 threadErrorMessage error =
-    "Zak thread error: " ++ Zak.Helpers.describeRuntimeErrorAt error
+    "Zak thread error: " ++ Zak.errorToString "" (Zak.RuntimeError error)
 
 
 loadingUpdate : Msg -> LoadingModel -> ( Model, Cmd Msg )
@@ -921,7 +917,7 @@ startPlaying loading sourceTexts loadedScenes spriteSheetData textures costumes 
                            )
 
                 ( bootedModel, changes ) =
-                    case Boot.attachBehaviors sourceTexts modelWithActors.zakEnv modelWithActors.zakState modelWithActors.actors modelWithActors.rooms of
+                    case Boot.attachBehaviors sourceTexts modelWithActors.zakState modelWithActors.actors modelWithActors.rooms of
                         Ok result ->
                             ( { modelWithActors | actors = result.actors, rooms = result.rooms, zakState = result.state }, result.changes )
 
@@ -930,7 +926,7 @@ startPlaying loading sourceTexts loadedScenes spriteSheetData textures costumes 
                             -- actor/room just keeps using `Actor.elmDispatch`'s generic
                             -- fallback replies, same as before this module existed.
                             -- Logged, not silent: a broken .zak file used to fail with
-                            -- zero diagnostic signal anywhere. `Zak.Helpers.formatError`
+                            -- zero diagnostic signal anywhere. `Zak.errorToString`
                             -- needs the failing source's own text for its line snippet --
                             -- `Boot.bootFile` is the one file `attachBehaviors` actually
                             -- runs directly, so that's the text looked up here. A
@@ -944,7 +940,7 @@ startPlaying loading sourceTexts loadedScenes spriteSheetData textures costumes 
                                 message =
                                     case error of
                                         Boot.ScriptError scriptError ->
-                                            Zak.Helpers.formatError
+                                            Zak.errorToString
                                                 (Dict.get Boot.bootFile sourceTexts |> Maybe.withDefault "")
                                                 scriptError
 
@@ -983,9 +979,8 @@ startPlaying loading sourceTexts loadedScenes spriteSheetData textures costumes 
             ( Playing newModel, Cmd.none )
 
 
-{-| `Zak.Internal.Interpreter.initialWorld` (called once, inside `initPlaying`) is
-pure, so `zakState.randomSeed` always starts from the same fixed default
-(`Zak.Internal.Interpreter.seedState`'s own `Random.initialSeed 0`) -- harmless
+{-| `Zak.init` (called once, inside `initPlaying`) is pure, so a new
+world's random seed always starts from the same fixed default -- harmless
 for loading itself (nothing in this game's boot-time `enter`/`exit`
 hooks calls a `Random.*` native), but real entropy for actual gameplay
 has to come from somewhere the interpreter itself can't reach. `millis`
@@ -995,9 +990,9 @@ is `loading.randomSeedMillis`, populated by `GotRandomSeed`/`Time.now`
 almost always overwrites the fixed default with real entropy before the
 player can do anything that would call a `Random.*` native itself.
 -}
-reseedZakState : Int -> State -> State
+reseedZakState : Int -> World -> World
 reseedZakState millis zakState =
-    { zakState | randomSeed = Random.initialSeed millis }
+    Zak.reseed millis zakState
 
 
 playingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
@@ -1124,7 +1119,7 @@ playingUpdate msg model =
                         Just row ->
                             let
                                 ( changes, newZakState ) =
-                                    Actor.callGlobal "_on_verb_chosen" [ menu.target, VString row.verb ] closed
+                                    Actor.callGlobal "_on_verb_chosen" [ menu.target, String row.verb ] closed
                             in
                             ( { closed | pendingChanges = closed.pendingChanges ++ changes, zakState = newZakState }
                             , Cmd.none
@@ -1246,7 +1241,7 @@ openVerbMenu table clickPoint model =
             let
                 entry row =
                     case ( Load.readField state row "verb", Load.readField state row "label" ) of
-                        ( Just (VString verb), Just (VString label) ) ->
+                        ( Just (String verb), Just (String label) ) ->
                             Just { verb = verb, label = label }
 
                         _ ->
@@ -1275,7 +1270,7 @@ applyChanges dt model =
 {-| Refreshes every actor's live-state snapshot, advances every
 currently-suspended Zak thread by one scheduler step, then drains and applies
 whatever `Engine.Actor`'s natives (`say_line`/`shut_up`/`walk_to`) queued
-this tick — the "point 3" effect bridge: `Interpreter.drainEffects` hands
+this tick — the "point 3" effect bridge: `Zak.takeEffects` hands
 back plain `Effect`s, `Engine.Load.toWorldChange` decodes each into a real
 `WorldChange` (silently dropping anything unrecognized — there's no
 script left running by this point to raise an error against), and the
@@ -1308,7 +1303,7 @@ mattered here (a real, otherwise-unbounded heap-growth bug, not a
 hypothetical one).
 
 Per-thread runtime errors from a bad resume (the thread itself is
-dropped by `Interpreter.tick`) go to the browser console, via
+dropped by `Zak.tick`) go to the browser console, via
 `logError`/`withConsoleLogs`.
 
 -}
@@ -1318,20 +1313,19 @@ tickZak dt model =
         freshState =
             Actor.refreshLiveState model.actors model.zakState
 
-        ( state1, threadErrors ) =
-            Interpreter.tick dt freshState
+        ( threadErrors, state1 ) =
+            Zak.tick dt freshState
 
         ( effects, state2 ) =
-            Interpreter.drainEffects state1
+            Zak.takeEffects state1
 
         changes =
             List.filterMap Load.toWorldChange effects
     in
-    -- `tick` accumulates errors newest-first; reversed to log them in the
-    -- order the threads actually failed.
+    -- `tick` gives the errors back in the order the threads failed.
     List.foldl (threadErrorMessage >> logError)
         { model | zakState = state2, pendingChanges = model.pendingChanges ++ changes }
-        (List.reverse threadErrors)
+        threadErrors
 
 
 applyChangesHelp : Float -> List WorldChange -> PlayingModel -> PlayingModel
@@ -1564,7 +1558,7 @@ applyChangesHelp dt changes model =
                     -- `Actor.select`'s own Elm-side half -- the
                     -- Zak-side half (`_current_actor`, readable via
                     -- `Actor.current()`) is already live by the time
-                    -- this drains, via `Zak.Internal.Runtime.bindGlobal` inside
+                    -- this drains, via `Zak.setGlobal` inside
                     -- the native itself. This is what replaces the old,
                     -- hardcoded `Engine.Actor.heroId` constant.
                     applyChangesHelp dt rest { model | currentActorId = Just actorId }

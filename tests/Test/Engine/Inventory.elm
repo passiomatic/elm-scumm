@@ -6,7 +6,7 @@ import Engine.Inventory as Inventory
 import Engine.SpriteSheet exposing (SpriteSheet)
 import Expect
 import Test exposing (Test, describe, test)
-import Zak.Internal.Runtime exposing (Value(..))
+import Zak exposing (Value(..))
 
 
 {-| A sheet with DeloresDev's real source sizes for `tasks` (29×22) and
@@ -31,7 +31,7 @@ sheet =
 
 entry : Int -> String -> Inventory.Entry
 entry id icon =
-    { item = VTable id, icon = icon }
+    { item = Number (toFloat id), icon = icon }
 
 
 centers : List Inventory.Slot -> List ( Float, Float )

@@ -14,8 +14,8 @@ import List.Zipper as Zipper
 import Set
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
-import Zak.Internal.Interpreter as I
-import Zak.Internal.Runtime as Runtime exposing (RuntimeError(..), Value(..))
+import Test.Engine.ZakError exposing (dropPosition)
+import Zak exposing (Error(..), RuntimeError(..), Value(..))
 
 
 {-| `Engine.Boot.attachBehaviors` no longer applies the `WorldChange`s a
@@ -185,13 +185,13 @@ testSources =
 -}
 freshWorld actors =
     let
-        ( env, state ) =
-            (I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives testSources))) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
+        state =
+            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives testSources) |> DefineHelpersFixture.seedRooms)
 
         rooms =
             Zipper.singleton (Scene.make "Diner")
     in
-    Boot.attachBehaviors testSources env state actors rooms
+    Boot.attachBehaviors testSources state actors rooms
 
 
 suite : Test
@@ -436,8 +436,8 @@ suite =
                         in
                         Expect.all
                             [ \_ -> spotTable |> Maybe.andThen (Load.actorId result.state) |> Expect.equal (Just 3002)
-                            , \_ -> spotTable |> Maybe.andThen (field "_key") |> Expect.equal (Just (VString "daveSpot1"))
-                            , \_ -> spotTable |> Maybe.andThen (field "_scene_id") |> Expect.equal (Just (VNumber 3))
+                            , \_ -> spotTable |> Maybe.andThen (field "_key") |> Expect.equal (Just (String "daveSpot1"))
+                            , \_ -> spotTable |> Maybe.andThen (field "_scene_id") |> Expect.equal (Just (Number 3))
                             , \_ -> Dict.get 3002 newActors |> Maybe.map .interactive |> Expect.equal (Just False)
                             , \_ -> Dict.get 3000 newActors |> Maybe.map .interactive |> Expect.equal (Just True)
                             ]
@@ -520,13 +520,13 @@ suite =
                                    ]
                             )
 
-                    ( env, state ) =
-                        (I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sources))) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
+                    state =
+                        (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedRooms)
 
                     rooms =
                         Zipper.singleton (Scene.make "Diner")
                 in
-                case Boot.attachBehaviors sources env state Dict.empty rooms of
+                case Boot.attachBehaviors sources state Dict.empty rooms of
                     Ok result ->
                         let
                             newActors =
@@ -552,9 +552,9 @@ suite =
         , describe "include/main -- the load model that replaced the old, order-sensitive sourceUrls list" <|
             [ test "every game native resolves: a world built with the same natives as Main.initPlaying queues no log, so no native expression is broken" <|
                 \_ ->
-                    I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Dict.union Scene.natives (Boot.natives testSources))))
-                        |> Tuple.second
-                        |> .pendingEffects
+                    Zak.init (Natives.natives ++ Actor.natives ++ Scene.natives ++ Boot.natives testSources)
+                        |> Zak.takeEffects
+                        |> Tuple.first
                         |> Expect.equal []
             , test "main() is required: a Boot.zak with no main fails the same way any undefined name would, not a silent no-op (matches the real reference architecture -- SystemHelpers.dinky's own _main() is just a bare main() call, no special-cased diagnostic)" <|
                 \_ ->
@@ -562,28 +562,28 @@ suite =
                         sources =
                             Dict.singleton "Boot.zak" "let x = 1"
 
-                        ( env, state ) =
-                            (I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sources))) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
+                        state =
+                            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedRooms)
 
                         rooms =
                             Zipper.singleton (Scene.make "Diner")
                     in
-                    case Boot.attachBehaviors sources env state Dict.empty rooms of
-                        Err (Boot.ScriptError (I.RuntimeError runtimeError)) ->
-                            Runtime.dropPosition runtimeError |> Expect.equal (UndefinedName "main")
+                    case Boot.attachBehaviors sources state Dict.empty rooms of
+                        Err (Boot.ScriptError (RuntimeError runtimeError)) ->
+                            dropPosition runtimeError |> Expect.equal (UndefinedName "main")
 
                         other ->
                             Expect.fail ("expected a ScriptError wrapping UndefinedName \"main\", got: " ++ Debug.toString other)
             , test "bootFile itself missing from the fetched map fails with BootFileNotFound, not a crash" <|
                 \_ ->
                     let
-                        ( env, state ) =
-                            (I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives Dict.empty))) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
+                        state =
+                            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives Dict.empty) |> DefineHelpersFixture.seedRooms)
 
                         rooms =
                             Zipper.singleton (Scene.make "Diner")
                     in
-                    Boot.attachBehaviors Dict.empty env state Dict.empty rooms
+                    Boot.attachBehaviors Dict.empty state Dict.empty rooms
                         |> Expect.equal (Err Boot.BootFileNotFound)
             , test "including a path with no matching entry in the fetched map is a real IncludeNotFound, not a silent no-op" <|
                 \_ ->
@@ -595,15 +595,15 @@ suite =
                                 let main = function(): return nil end
                                 """
 
-                        ( env, state ) =
-                            (I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sources))) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
+                        state =
+                            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedRooms)
 
                         rooms =
                             Zipper.singleton (Scene.make "Diner")
                     in
-                    case Boot.attachBehaviors sources env state Dict.empty rooms of
-                        Err (Boot.ScriptError (I.RuntimeError runtimeError)) ->
-                            Runtime.dropPosition runtimeError |> Expect.equal (IncludeNotFound "Nonexistent.zak")
+                    case Boot.attachBehaviors sources state Dict.empty rooms of
+                        Err (Boot.ScriptError (RuntimeError runtimeError)) ->
+                            dropPosition runtimeError |> Expect.equal (IncludeNotFound "Nonexistent.zak")
 
                         other ->
                             Expect.fail ("expected a ScriptError wrapping IncludeNotFound, got: " ++ Debug.toString other)
@@ -629,13 +629,13 @@ suite =
                                        ]
                                 )
 
-                        ( env, state ) =
-                            (I.initialWorld (Dict.union Natives.natives (Dict.union Actor.natives (Boot.natives sources))) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
+                        state =
+                            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedRooms)
 
                         rooms =
                             Zipper.singleton (Scene.make "Diner")
                     in
-                    case Boot.attachBehaviors sources env state Dict.empty rooms of
+                    case Boot.attachBehaviors sources state Dict.empty rooms of
                         Ok result ->
                             applyTestChanges result.changes result.actors
                                 |> Dict.get 1000

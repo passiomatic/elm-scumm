@@ -16,8 +16,8 @@ import List.Zipper as Zipper exposing (Zipper)
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (hostEffects)
-import Zak.Internal.Interpreter as I
-import Zak.Internal.Runtime as Runtime exposing (Effect(..), RuntimeError(..), State, Value(..))
+import Test.Engine.ZakError exposing (dropPosition)
+import Zak exposing (Effect(..), Error(..), RuntimeError(..), Value(..), World)
 
 
 {-| A fresh world seeded with both `Engine.Natives.natives` (`_create_actor`/
@@ -32,18 +32,18 @@ real Zak source now (`Game/ActorHelpers.zak`/`SystemHelpers.zak`,
 `DefineHelpersFixture`'s own hand-synced mirror (`elm-test` can't fetch
 the real files the way `Main.elm` does).
 -}
-runWithState : String -> ( Value, State )
+runWithState : String -> ( Value, World )
 runWithState source =
     let
-        ( env, state0 ) =
-            (I.initialWorld (Dict.union Natives.natives Actor.natives) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
+        state0 =
+            (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedRooms)
 
         state1 =
             case
-                I.include "Helpers.zak" DefineHelpersFixture.helpersSource state0
-                    |> Result.andThen (\( _, s ) -> I.include "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
-                    |> Result.andThen (\( _, s ) -> I.include "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
-                    |> Result.andThen (\( _, s ) -> I.include "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource s)
+                Zak.include "Helpers.zak" DefineHelpersFixture.helpersSource state0
+                    |> Result.andThen (\( _, s ) -> Zak.include "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
+                    |> Result.andThen (\( _, s ) -> Zak.include "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
+                    |> Result.andThen (\( _, s ) -> Zak.include "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource s)
             of
                 Ok ( _, s ) ->
                     s
@@ -51,7 +51,7 @@ runWithState source =
                 Err err ->
                     Debug.todo ("DefineHelpersFixture failed to import: " ++ Debug.toString err)
     in
-    case I.runIncremental env state1 source of
+    case Zak.run source state1 of
         Ok result ->
             result
 
@@ -73,7 +73,7 @@ stampCurrentScene`) has *some* real `Zipper Scene` to read via
 every one of these tests implicitly assumed back when `Actor.heroId` was
 a hardcoded Elm constant, now made explicit instead.
 -}
-context : State -> Dict ActorId Actor -> { actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene, currentActorId : Maybe ActorId }
+context : World -> Dict ActorId Actor -> { actors : Dict ActorId Actor, zakState : World, rooms : Zipper Scene, currentActorId : Maybe ActorId }
 context zakState actors =
     { actors = actors, zakState = zakState, rooms = Zipper.singleton (Scene.make "TestRoom"), currentActorId = Just 1000 }
 
@@ -107,7 +107,7 @@ followed by `extraArgs` (`_on_object_clicked` for a left click,
 `_on_verb_chosen` for a pop-up row). Returns her table, the changes the
 call queued, and the resulting state.
 -}
-clickTarget : String -> String -> List Value -> ( Value, List WorldChange, State )
+clickTarget : String -> String -> List Value -> ( Value, List WorldChange, World )
 clickTarget fields entryPoint extraArgs =
     let
         ( combined, state0 ) =
@@ -118,10 +118,10 @@ clickTarget fields entryPoint extraArgs =
                 )
 
         heroValue =
-            Load.readField state0 combined "hero" |> Maybe.withDefault VNil
+            Load.readField state0 combined "hero" |> Maybe.withDefault Nil
 
         targetValue =
-            Load.readField state0 combined "target" |> Maybe.withDefault VNil
+            Load.readField state0 combined "target" |> Maybe.withDefault Nil
 
         actors =
             Dict.fromList
@@ -147,7 +147,7 @@ isWalk change =
 
 {-| The verb of `actor`'s pending sentence (`_exec.verb`), if any.
 -}
-pendingVerb : State -> Value -> Maybe Value
+pendingVerb : World -> Value -> Maybe Value
 pendingVerb zakState actor =
     Load.readField zakState actor "_exec"
         |> Maybe.andThen (\execValue -> Load.readField zakState execValue "verb")
@@ -177,13 +177,11 @@ runScriptSuite =
                             return nil
                             """
 
-                    ( effects, _ ) =
-                        I.drainEffects state
                 in
-                hostEffects effects
+                hostEffects state
                     |> List.filter (\effect -> effect.name == "say_line")
                     |> List.map .args
-                    |> Expect.equal [ [ VNumber 1000, VString "Hello!" ] ]
+                    |> Expect.equal [ [ Number 1000, String "Hello!" ] ]
         , test "_call_verb falls back to \"Nothing happens.\", said by the acting actor, when the target defines no matching verb function" <|
             \_ ->
                 let
@@ -199,13 +197,11 @@ runScriptSuite =
                             return nil
                             """
 
-                    ( effects, _ ) =
-                        I.drainEffects state
                 in
-                hostEffects effects
+                hostEffects state
                     |> List.filter (\effect -> effect.name == "say_line")
                     |> List.map .args
-                    |> Expect.equal [ [ VNumber 1000, VString "Nothing happens." ] ]
+                    |> Expect.equal [ [ Number 1000, String "Nothing happens." ] ]
         , test "a verb body raising a RuntimeError becomes a ScriptError when dispatched through Actor.callGlobal, and zakState is left as it was right before the call" <|
             \_ ->
                 let
@@ -224,7 +220,7 @@ runScriptSuite =
                         Dict.singleton 1000 actor
 
                     ( changes, newZakState ) =
-                        Actor.callGlobal "_call_verb" [ value, value, VString "verb_talk_to", VNil ] (context state actors)
+                        Actor.callGlobal "_call_verb" [ value, value, String "verb_talk_to", Nil ] (context state actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -270,7 +266,7 @@ runScriptSuite =
                         Actor.make 1000 "Taylor" |> Actor.setZakBehavior value
 
                     ( changes, _ ) =
-                        Actor.callGlobal "_call_verb" [ value, value, VString "verb_talk_to", VNil ] (context state (Dict.singleton 1000 actor))
+                        Actor.callGlobal "_call_verb" [ value, value, String "verb_talk_to", Nil ] (context state (Dict.singleton 1000 actor))
                 in
                 case changes of
                     [ ScriptError message ] ->
@@ -291,10 +287,10 @@ runScriptSuite =
                             """
 
                     heroValue =
-                        Load.readField state0 combined "hero" |> Maybe.withDefault VNil
+                        Load.readField state0 combined "hero" |> Maybe.withDefault Nil
 
                     targetValue =
-                        Load.readField state0 combined "target" |> Maybe.withDefault VNil
+                        Load.readField state0 combined "target" |> Maybe.withDefault Nil
 
                     hero =
                         Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue
@@ -308,13 +304,13 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 3006, target ) ]
 
                     ( changes, newZakState ) =
-                        Actor.callGlobal "exec_sentence" [ VString "verb_look_at", targetValue, VNil ] (context state0 actors)
+                        Actor.callGlobal "exec_sentence" [ String "verb_look_at", targetValue, Nil ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
                         Load.readField newZakState heroValue "_exec"
                             |> Maybe.andThen (\execValue -> Load.readField newZakState execValue "verb")
-                            |> Expect.equal (Just (VString "verb_look_at"))
+                            |> Expect.equal (Just (String "verb_look_at"))
                     , \_ ->
                         Load.readField newZakState heroValue "_exec"
                             |> Maybe.andThen (\execValue -> Load.readField newZakState execValue "target")
@@ -330,7 +326,7 @@ runScriptSuite =
                         clickTarget "{ verb_look_at = function(self): return nil end }" "_on_object_clicked" []
                 in
                 Expect.all
-                    [ \_ -> pendingVerb zakState heroValue |> Expect.equal (Just (VString "verb_look_at"))
+                    [ \_ -> pendingVerb zakState heroValue |> Expect.equal (Just (String "verb_look_at"))
                     , \_ -> changes |> List.member (ActorWalkToPosition 1000 (vec2 50 0) Nothing) |> Expect.equal True
                     ]
                     ()
@@ -349,10 +345,10 @@ runScriptSuite =
             \_ ->
                 let
                     ( heroValue, changes, zakState ) =
-                        clickTarget "{ verb_look_at = function(self): return nil end, verb_pick_up = function(self): return nil end }" "_on_verb_chosen" [ VString "verb_pick_up" ]
+                        clickTarget "{ verb_look_at = function(self): return nil end, verb_pick_up = function(self): return nil end }" "_on_verb_chosen" [ String "verb_pick_up" ]
                 in
                 Expect.all
-                    [ \_ -> pendingVerb zakState heroValue |> Expect.equal (Just (VString "verb_pick_up"))
+                    [ \_ -> pendingVerb zakState heroValue |> Expect.equal (Just (String "verb_pick_up"))
                     , \_ -> changes |> List.member (ActorWalkToPosition 1000 (vec2 50 0) Nothing) |> Expect.equal True
                     ]
                     ()
@@ -374,10 +370,10 @@ runScriptSuite =
                             """
 
                     heroValue =
-                        Load.readField state0 combined "hero" |> Maybe.withDefault VNil
+                        Load.readField state0 combined "hero" |> Maybe.withDefault Nil
 
                     taylorValue =
-                        Load.readField state0 combined "taylor" |> Maybe.withDefault VNil
+                        Load.readField state0 combined "taylor" |> Maybe.withDefault Nil
 
                     hero =
                         Actor.make 1000 "Delores"
@@ -401,7 +397,7 @@ runScriptSuite =
                         List.filter (not << isDefineActorNoise) changes
                             |> Expect.equal [ ActorSetDirection 1000 Back, ActorSay 1001 "A friendly face." [] ]
                     , \_ ->
-                        Load.readField newZakState heroValue "_exec" |> Expect.equal (Just VNil)
+                        Load.readField newZakState heroValue "_exec" |> Expect.equal (Just Nil)
                     ]
                     ()
         , test "_on_actor_arrived says \"I can't reach that.\" and doesn't dispatch the verb when still too far from the target's own use_position" <|
@@ -419,10 +415,10 @@ runScriptSuite =
                             """
 
                     heroValue =
-                        Load.readField state0 combined "hero" |> Maybe.withDefault VNil
+                        Load.readField state0 combined "hero" |> Maybe.withDefault Nil
 
                     taylorValue =
-                        Load.readField state0 combined "taylor" |> Maybe.withDefault VNil
+                        Load.readField state0 combined "taylor" |> Maybe.withDefault Nil
 
                     hero =
                         Actor.make 1000 "Delores"
@@ -444,7 +440,7 @@ runScriptSuite =
                     [ \_ ->
                         List.filter (not << isDefineActorNoise) changes
                             |> Expect.equal [ ActorSay 1000 "I can't reach that." [] ]
-                    , \_ -> Load.readField newZakState heroValue "_exec" |> Expect.equal (Just VNil)
+                    , \_ -> Load.readField newZakState heroValue "_exec" |> Expect.equal (Just Nil)
                     ]
                     ()
         , test "_on_actor_arrived dispatches verb_look_at (verb_not_close) even far from the target's own use_position, matching real DeloresDev's verb_not_close exemption" <|
@@ -465,10 +461,10 @@ runScriptSuite =
                             """
 
                     heroValue =
-                        Load.readField state0 combined "hero" |> Maybe.withDefault VNil
+                        Load.readField state0 combined "hero" |> Maybe.withDefault Nil
 
                     taylorValue =
-                        Load.readField state0 combined "taylor" |> Maybe.withDefault VNil
+                        Load.readField state0 combined "taylor" |> Maybe.withDefault Nil
 
                     hero =
                         Actor.make 1000 "Delores"
@@ -490,7 +486,7 @@ runScriptSuite =
                     [ \_ ->
                         List.filter (not << isDefineActorNoise) changes
                             |> Expect.equal [ ActorSetDirection 1000 Right, ActorSay 1001 "Too far to tell, but it's something." [] ]
-                    , \_ -> Load.readField newZakState heroValue "_exec" |> Expect.equal (Just VNil)
+                    , \_ -> Load.readField newZakState heroValue "_exec" |> Expect.equal (Just Nil)
                     ]
                     ()
         , test "_on_actor_arrived skips dispatch entirely (no ScriptError, no say_line) when the target became untouchable while the actor was walking there" <|
@@ -508,10 +504,10 @@ runScriptSuite =
                             """
 
                     heroValue =
-                        Load.readField state0 combined "hero" |> Maybe.withDefault VNil
+                        Load.readField state0 combined "hero" |> Maybe.withDefault Nil
 
                     taylorValue =
-                        Load.readField state0 combined "taylor" |> Maybe.withDefault VNil
+                        Load.readField state0 combined "taylor" |> Maybe.withDefault Nil
 
                     hero =
                         Actor.make 1000 "Delores"
@@ -532,7 +528,7 @@ runScriptSuite =
                 in
                 Expect.all
                     [ \_ -> List.filter (not << isDefineActorNoise) changes |> Expect.equal []
-                    , \_ -> Load.readField newZakState heroValue "_exec" |> Expect.equal (Just VNil)
+                    , \_ -> Load.readField newZakState heroValue "_exec" |> Expect.equal (Just Nil)
                     ]
                     ()
         , test "_on_actor_arrived is a no-op when the actor has no pending _exec at all (arriving from an ordinary bare-room walk, no verb queued)" <|
@@ -559,24 +555,26 @@ runScriptSuite =
                             })
                             """
 
+                    ( roomTable, state1 ) =
+                        Zak.newTable [] state
+
                     room =
-                        Scene.make "Diner" |> Scene.setZakBehavior (VTable 999)
+                        Scene.make "Diner" |> Scene.setZakBehavior roomTable
 
                     actor =
                         Actor.make 1000 "Taylor" |> Actor.setZakBehavior value
 
                     ( _, newZakState ) =
                         Actor.callGlobal "_call_verb"
-                            [ value, value, VString "verb_look_at", VNil ]
+                            [ value, value, String "verb_look_at", Nil ]
                             { actors = Dict.singleton 1000 actor
-                            , zakState = state
+                            , zakState = state1
                             , rooms = Zipper.singleton room
                             , currentActorId = Just 1000
                             }
                 in
-                Dict.get 0 newZakState.heap
-                    |> Maybe.andThen (Dict.get "_current_scene")
-                    |> Expect.equal (Just (VTable 999))
+                Zak.getGlobal "_current_scene" newZakState
+                    |> Expect.equal (Just roomTable)
         , test "Actor.select(actor) makes Actor.current() resolve to that same actor's own table afterward" <|
             \_ ->
                 let
@@ -588,16 +586,16 @@ runScriptSuite =
                             return Actor.current()
                             """
                 in
-                result |> Expect.notEqual VNil
+                result |> Expect.notEqual Nil
         , test "Actor.current() before anything has ever called Actor.select is a real UndefinedName error, not nil or a crash" <|
             \_ ->
                 let
-                    ( env, state1 ) =
-                        (I.initialWorld (Dict.union Natives.natives Actor.natives) |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
+                    state1 =
+                        (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedRooms)
                 in
-                case I.runIncremental env state1 "return Actor.current()" of
-                    Err (I.RuntimeError runtimeError) ->
-                        Runtime.dropPosition runtimeError |> Expect.equal (UndefinedName "_current_actor")
+                case Zak.run "return Actor.current()" state1 of
+                    Err (RuntimeError runtimeError) ->
+                        dropPosition runtimeError |> Expect.equal (UndefinedName "_current_actor")
 
                     other ->
                         Expect.fail ("expected a RuntimeError wrapping UndefinedName \"_current_actor\", got: " ++ Debug.toString other)
@@ -1044,7 +1042,7 @@ anchorSuite =
 snapshot onto every actor's own `zakBehavior` table right before verb
 dispatch (`Engine.Actor.callGlobal`), and `Actor.is_walking`/`is_talking`/
 `position`/`facing`/`is_in_scene` (`Engine.Actor.natives`) are pure Zak
-source reading those reserved fields back -- no new `NativeFunction` at
+source reading those reserved fields back -- no new `Zak.nativeFunction` at
 all for the queries themselves. See `design/Engine Implementation.md`'s
 own write-up of the mechanism.
 -}
@@ -1073,15 +1071,15 @@ queryStateSuite =
                     [ \_ ->
                         Load.readField newState value "_position"
                             |> Maybe.andThen (\posValue -> Load.readField newState posValue "x")
-                            |> Expect.equal (Just (VNumber 10))
+                            |> Expect.equal (Just (Number 10))
                     , \_ ->
                         Load.readField newState value "_position"
                             |> Maybe.andThen (\posValue -> Load.readField newState posValue "y")
-                            |> Expect.equal (Just (VNumber 20))
-                    , \_ -> Load.readField newState value "_scene" |> Expect.equal (Just (VNumber 3))
-                    , \_ -> Load.readField newState value "_is_walking" |> Expect.equal (Just (VBool True))
-                    , \_ -> Load.readField newState value "_is_talking" |> Expect.equal (Just (VBool True))
-                    , \_ -> Load.readField newState value "_direction" |> Expect.equal (Just (VString "Back"))
+                            |> Expect.equal (Just (Number 20))
+                    , \_ -> Load.readField newState value "_scene" |> Expect.equal (Just (Number 3))
+                    , \_ -> Load.readField newState value "_is_walking" |> Expect.equal (Just (Bool True))
+                    , \_ -> Load.readField newState value "_is_talking" |> Expect.equal (Just (Bool True))
+                    , \_ -> Load.readField newState value "_direction" |> Expect.equal (Just (String "Back"))
                     ]
                     ()
         , test "_position reflects the actor's own costumeSize, anchor-adjusted, not raw actor.position -- confirms stampActor genuinely composes absAnchor with costumeSize, not just passing actor.position through (real bug this closes: Main.elm's actor.position is a sprite's center, not its feet, so a plain pass-through made every proximity check off by roughly half a costume's height)" <|
@@ -1108,11 +1106,11 @@ queryStateSuite =
                     [ \_ ->
                         Load.readField newState value "_position"
                             |> Maybe.andThen (\posValue -> Load.readField newState posValue "x")
-                            |> Expect.equal (Just (VNumber 10))
+                            |> Expect.equal (Just (Number 10))
                     , \_ ->
                         Load.readField newState value "_position"
                             |> Maybe.andThen (\posValue -> Load.readField newState posValue "y")
-                            |> Expect.equal (Just (VNumber 70))
+                            |> Expect.equal (Just (Number 70))
                     ]
                     ()
         , test "stamps _state from the object's state label, nil when it has none" <|
@@ -1129,7 +1127,7 @@ queryStateSuite =
                             |> (\newState -> Load.readField newState value "_state")
                 in
                 ( stateField door, stateField (Actor.setState "open" Engine.Settled door) )
-                    |> Expect.equal ( Just VNil, Just (VString "open") )
+                    |> Expect.equal ( Just Nil, Just (String "open") )
         , test "stamps _is_interactive from the object's interactive flag" <|
             \_ ->
                 let
@@ -1144,7 +1142,7 @@ queryStateSuite =
                             |> (\newState -> Load.readField newState value "_is_interactive")
                 in
                 ( stamped door, stamped (Actor.setInteractive False door) )
-                    |> Expect.equal ( Just (VBool True), Just (VBool False) )
+                    |> Expect.equal ( Just (Bool True), Just (Bool False) )
         , test "an actor with no zakBehavior at all is skipped -- no crash, state genuinely unchanged" <|
             \_ ->
                 let
@@ -1184,26 +1182,23 @@ queryStateSuite =
                 in
                 Expect.all
                     [ \_ ->
-                        -- Same VTable id both times -- the second stamp
-                        -- overwrote the first cell in place rather than
-                        -- allocating a new one.
+                        -- The same table both times (two table references
+                        -- are `==` exactly when they're the same table) --
+                        -- the second stamp updated the first table in
+                        -- place rather than making a new one per frame,
+                        -- the concrete regression this test guards against.
                         firstPositionValue |> Expect.equal secondPositionValue
                     , \_ ->
                         secondPositionValue
                             |> Maybe.andThen (\posValue -> Load.readField state2 posValue "x")
-                            |> Expect.equal (Just (VNumber 99))
+                            |> Expect.equal (Just (Number 99))
                     , \_ ->
                         secondPositionValue
                             |> Maybe.andThen (\posValue -> Load.readField state2 posValue "y")
-                            |> Expect.equal (Just (VNumber 88))
-                    , \_ ->
-                        -- No new heap cells allocated on the second
-                        -- stamp -- the concrete regression this test
-                        -- guards against.
-                        state2.nextId |> Expect.equal state1.nextId
+                            |> Expect.equal (Just (Number 88))
                     ]
                     ()
-        , test "_scene is VNil for an actor with no roomId (never placed)" <|
+        , test "_scene is Nil for an actor with no roomId (never placed)" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -1215,7 +1210,7 @@ queryStateSuite =
                     newState =
                         Actor.refreshLiveState (Dict.singleton 1000 actor) state
                 in
-                Load.readField newState value "_scene" |> Expect.equal (Just VNil)
+                Load.readField newState value "_scene" |> Expect.equal (Just Nil)
         , test "Actor.is_walking/is_talking/facing/position read the live snapshot end to end, through a real verb dispatch" <|
             \_ ->
                 let
@@ -1250,7 +1245,7 @@ queryStateSuite =
                             |> Actor.setDirection Back
 
                     ( changes, _ ) =
-                        Actor.callGlobal "_call_verb" [ value, value, VString "verb_talk_to", VNil ] (context state (Dict.singleton 1000 actor))
+                        Actor.callGlobal "_call_verb" [ value, value, String "verb_talk_to", Nil ] (context state (Dict.singleton 1000 actor))
                 in
                 List.filter (not << isDefineActorNoise) changes
                     |> Expect.equal
@@ -1280,10 +1275,10 @@ queryStateSuite =
                             """
 
                     taylorValue =
-                        Load.readField state combined "taylor" |> Maybe.withDefault VNil
+                        Load.readField state combined "taylor" |> Maybe.withDefault Nil
 
                     coronerValue =
-                        Load.readField state combined "coroner" |> Maybe.withDefault VNil
+                        Load.readField state combined "coroner" |> Maybe.withDefault Nil
 
                     taylorActor =
                         Actor.make 1001 "Taylor" |> Actor.setZakBehavior taylorValue
@@ -1297,7 +1292,7 @@ queryStateSuite =
                         Dict.fromList [ ( 1001, taylorActor ), ( 1000, coronerActor ) ]
 
                     ( changes, _ ) =
-                        Actor.callGlobal "_call_verb" [ coronerValue, taylorValue, VString "verb_talk_to", VNil ] (context state actors)
+                        Actor.callGlobal "_call_verb" [ coronerValue, taylorValue, String "verb_talk_to", Nil ] (context state actors)
                 in
                 List.filter (not << isDefineActorNoise) changes
                     |> Expect.equal [ ActorSay 1001 "coroner walking" [] ]
@@ -1321,17 +1316,17 @@ reachAnimations setup verb =
                 )
 
         heroValue =
-            Load.readField state0 combined "hero" |> Maybe.withDefault VNil
+            Load.readField state0 combined "hero" |> Maybe.withDefault Nil
 
         targetValue =
-            Load.readField state0 combined "target" |> Maybe.withDefault VNil
+            Load.readField state0 combined "target" |> Maybe.withDefault Nil
 
         actors =
             Dict.fromList
                 [ ( 1000, Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue ) ]
 
         ( changes, dispatched ) =
-            Actor.callGlobal "_call_verb" [ heroValue, targetValue, VString verb, VNil ] (context state0 actors)
+            Actor.callGlobal "_call_verb" [ heroValue, targetValue, String verb, Nil ] (context state0 actors)
 
         first =
             List.filterMap
@@ -1346,12 +1341,12 @@ reachAnimations setup verb =
                 changes
 
         animations state =
-            I.drainEffects state
+            Zak.takeEffects state
                 |> Tuple.mapFirst
                     (List.filterMap
                         (\effect ->
                             case effect of
-                                Effect "play_animation" [ _, VString name, _ ] ->
+                                Effect "play_animation" [ _, String name, _ ] ->
                                     Just name
 
                                 _ ->
@@ -1360,7 +1355,7 @@ reachAnimations setup verb =
                     )
 
         ( second, _ ) =
-            I.tick 0.25 (Actor.refreshLiveState actors dispatched) |> Tuple.first |> animations
+            Zak.tick 0.25 (Actor.refreshLiveState actors dispatched) |> Tuple.second |> animations
     in
     ( first, second )
 
@@ -1419,13 +1414,13 @@ reachSuite =
                             """
 
                     field name =
-                        Load.readField state0 combined name |> Maybe.withDefault VNil
+                        Load.readField state0 combined name |> Maybe.withDefault Nil
 
                     actors =
                         Dict.fromList [ ( 1000, Actor.make 1000 "Delores" |> Actor.setZakBehavior (field "hero") ) ]
 
                     ( changes, pickedUp ) =
-                        Actor.callGlobal "_call_verb" [ field "hero", field "bottle", VString "verb_pick_up", VNil ] (context state0 actors)
+                        Actor.callGlobal "_call_verb" [ field "hero", field "bottle", String "verb_pick_up", Nil ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -1444,7 +1439,7 @@ reachSuite =
                     , \_ ->
                         Actor.queryGlobal "in_inventory" [ field "item", field "hero" ] pickedUp
                             |> Result.map Tuple.first
-                            |> Expect.equal (Ok (VBool True))
+                            |> Expect.equal (Ok (Bool True))
                     ]
                     ()
         ]
@@ -1455,7 +1450,7 @@ in `Game/SystemHelpers.zak` extending the real, heap-backed `Thread`
 table with two new fields (not native Elm code -- see that file's own
 header). Drives the actual `refreshLiveState`-then-`tick` order
 `Main.elm`'s own `tickZak` now uses every frame, rather than calling
-`Interpreter.tick` alone, since that's the real mechanism these two
+`Zak.tick` alone, since that's the real mechanism these two
 functions depend on to ever see a change.
 -}
 threadHelpersSuite : Test
@@ -1479,7 +1474,7 @@ threadHelpersSuite =
                             """
 
                     heroValue =
-                        Load.readField state0 combined "hero" |> Maybe.withDefault VNil
+                        Load.readField state0 combined "hero" |> Maybe.withDefault Nil
 
                     walkingHero =
                         Actor.make 1000 "Delores"
@@ -1492,8 +1487,8 @@ threadHelpersSuite =
                     -- One frame later, still walking -- refreshLiveState (as
                     -- tickZak now does every frame) then tick: the loop must
                     -- re-suspend, not finish.
-                    ( stillWaitingState, _ ) =
-                        I.tick 1.0 (Actor.refreshLiveState (Dict.singleton 1000 walkingHero) dispatchState)
+                    ( _, stillWaitingState ) =
+                        Zak.tick 1.0 (Actor.refreshLiveState (Dict.singleton 1000 walkingHero) dispatchState)
 
                     stillWaiting =
                         Load.readField stillWaitingState heroValue "done"
@@ -1504,15 +1499,15 @@ threadHelpersSuite =
                     stoppedHero =
                         Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue
 
-                    ( resumedState, _ ) =
-                        I.tick 1.0 (Actor.refreshLiveState (Dict.singleton 1000 stoppedHero) stillWaitingState)
+                    ( _, resumedState ) =
+                        Zak.tick 1.0 (Actor.refreshLiveState (Dict.singleton 1000 stoppedHero) stillWaitingState)
 
                     afterStopped =
                         Load.readField resumedState heroValue "done"
                 in
                 Expect.all
                     [ \_ -> Expect.equal Nothing stillWaiting
-                    , \_ -> Expect.equal (Just (VBool True)) afterStopped
+                    , \_ -> Expect.equal (Just (Bool True)) afterStopped
                     ]
                     ()
         ]

@@ -16,8 +16,8 @@ import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Time
 import Test.Engine.HostEffects exposing (HostEffect, hostEffects)
-import Zak.Internal.Interpreter as I exposing (Error(..))
-import Zak.Internal.Runtime as Runtime exposing (NativeValue, RuntimeError(..), State, Value(..))
+import Test.Engine.ZakError exposing (dropErrorPosition)
+import Zak exposing (Error(..), RuntimeError(..), Value(..), World)
 
 
 {-| A minimal `Layer` for `visibleLayers` tests -- only `name` varies per
@@ -34,24 +34,24 @@ testLayer name =
 under test) and `Engine.Natives.natives` (`_create_actor`/
 `_register_global`, needed by `define_actor`'s own Zak body) -- via
 `initialWorld`/`runIncremental`, not `run`, since these tests need to
-inspect `state.pendingEffects` afterward, not just a script's own return
+inspect the queued effects (`Zak.takeEffects`) afterward, not just a script's own return
 value. `define_actor` itself is real Zak source now
 (`Game/ActorHelpers.zak`), imported here via `DefineHelpersFixture`'s
 hand-synced mirror (`elm-test` can't fetch the real file the way
 `Main.elm` does) -- needed to build a fake actor argument for
 `say_line`/`walk_to`.
 -}
-runWithState : String -> Result Error ( Value, State )
+runWithState : String -> Result Error ( Value, World )
 runWithState =
-    runWithNatives (Dict.union Natives.natives Actor.natives)
+    runWithNatives (Natives.natives ++ Actor.natives)
 
 
 {-| `runWithState` plus the `Scene.*` natives, for the door tests
 (`exit_scene_from_door` calls `Scene.enter_from`).
 -}
-runWithScene : String -> Result Error ( Value, State )
+runWithScene : String -> Result Error ( Value, World )
 runWithScene =
-    runWithNatives (Dict.union Natives.natives (Dict.union Actor.natives Scene.natives))
+    runWithNatives (Natives.natives ++ Actor.natives ++ Scene.natives)
 
 
 {-| The walk effects a script queued (`walk_to_position`/`walk_to_object`),
@@ -60,21 +60,21 @@ leaving out the ones `define_actor`/`define_scene` queue themselves.
 walkToEffects : String -> Result Error (List HostEffect)
 walkToEffects source =
     runWithState source
-        |> Result.map (\( _, state ) -> List.filter (\e -> e.name == "walk_to_position" || e.name == "walk_to_object") (hostEffects state.pendingEffects))
+        |> Result.map (\( _, state ) -> List.filter (\e -> e.name == "walk_to_position" || e.name == "walk_to_object") (hostEffects state))
 
 
-runWithNatives : Dict.Dict String NativeValue -> String -> Result Error ( Value, State )
+runWithNatives : List ( String, Zak.Native ) -> String -> Result Error ( Value, World )
 runWithNatives natives source =
     let
-        ( env, state0 ) =
-            (I.initialWorld natives |> Tuple.mapSecond DefineHelpersFixture.seedRooms)
+        state0 =
+            (Zak.init natives |> DefineHelpersFixture.seedRooms)
 
         state1 =
             case
-                I.include "Helpers.zak" DefineHelpersFixture.helpersSource state0
-                    |> Result.andThen (\( _, s ) -> I.include "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
-                    |> Result.andThen (\( _, s ) -> I.include "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
-                    |> Result.andThen (\( _, s ) -> I.include "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource s)
+                Zak.include "Helpers.zak" DefineHelpersFixture.helpersSource state0
+                    |> Result.andThen (\( _, s ) -> Zak.include "ActorHelpers.zak" DefineHelpersFixture.actorHelpersSource s)
+                    |> Result.andThen (\( _, s ) -> Zak.include "SystemHelpers.zak" DefineHelpersFixture.systemHelpersSource s)
+                    |> Result.andThen (\( _, s ) -> Zak.include "InventoryHelpers.zak" DefineHelpersFixture.inventoryHelpersSource s)
             of
                 Ok ( _, s ) ->
                     s
@@ -82,17 +82,8 @@ runWithNatives natives source =
                 Err err ->
                     Debug.todo ("DefineHelpersFixture failed to import: " ++ Debug.toString err)
     in
-    I.runIncremental env state1 source |> Result.mapError dropRuntimePosition
+    Zak.run source state1 |> Result.mapError dropErrorPosition
 
-
-dropRuntimePosition : Error -> Error
-dropRuntimePosition error =
-    case error of
-        RuntimeError e ->
-            RuntimeError (Runtime.dropPosition e)
-
-        SyntaxError _ ->
-            error
 
 
 suite : Test
@@ -113,29 +104,29 @@ suite =
                             -- define_actor above also queues its own create_actor effect
                             -- (Engine.Natives.defineActor) -- filtered out here since this
                             -- test is only about say_line's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state.pendingEffects)
-                                |> Expect.equal [ { name = "say_line", args = [ VNumber 1000, VString "Hi there!" ] } ]
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
+                                |> Expect.equal [ { name = "say_line", args = [ Number 1000, String "Hi there!" ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
             , test "several lines go into one effect, nil lines dropped" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nActor.say_line(taylor, \"One\", nil, \"Two\", \"Three\")\nreturn nil"
-                        |> Result.map (Tuple.second >> .pendingEffects >> hostEffects >> List.filter (\e -> e.name == "say_line"))
-                        |> Expect.equal (Ok [ { name = "say_line", args = [ VNumber 1000, VString "One", VString "Two", VString "Three" ] } ])
+                        |> Result.map (Tuple.second >> hostEffects >> List.filter (\e -> e.name == "say_line"))
+                        |> Expect.equal (Ok [ { name = "say_line", args = [ Number 1000, String "One", String "Two", String "Three" ] } ])
             , test "only nil lines queue nothing" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nActor.say_line(taylor, nil, nil)\nreturn nil"
-                        |> Result.map (Tuple.second >> .pendingEffects >> hostEffects >> List.filter (\e -> e.name == "say_line"))
+                        |> Result.map (Tuple.second >> hostEffects >> List.filter (\e -> e.name == "say_line"))
                         |> Expect.equal (Ok [])
             , test "wrong line type" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.say_line(taylor, 1)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String or nil", got = VNumber 1 })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String or nil", got = Number 1 })))
             , test "a wrong type after a good line is still an error" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.say_line(taylor, \"Hi\", true)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String or nil", got = VBool True })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String or nil", got = Bool True })))
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "return Actor.say_line({ health = 100 }, \"Hi\")" of
@@ -164,7 +155,7 @@ suite =
                 \_ ->
                     case runWithState "Actor.shut_up()\nreturn nil" of
                         Ok ( _, state ) ->
-                            (hostEffects state.pendingEffects) |> Expect.equal [ { name = "shut_up", args = [] } ]
+                            (hostEffects state) |> Expect.equal [ { name = "shut_up", args = [] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -187,8 +178,8 @@ suite =
                         Ok ( _, state ) ->
                             -- define_actor above also queues its own create_actor effect --
                             -- filtered out here, this test is only about walk_to's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state.pendingEffects)
-                                |> Expect.equal [ { name = "walk_to_position", args = [ VNumber 1000, VNumber 10, VNumber 20 ] } ]
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
+                                |> Expect.equal [ { name = "walk_to_position", args = [ Number 1000, Number 10, Number 20 ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -214,7 +205,7 @@ suite =
                         Actor.walk_to(taylor, { x = 10, y = 20 }, "Back")
                         return nil
                         """
-                        |> Expect.equal (Ok [ { name = "walk_to_position", args = [ VNumber 1000, VNumber 10, VNumber 20, VString "Back" ] } ])
+                        |> Expect.equal (Ok [ { name = "walk_to_position", args = [ Number 1000, Number 10, Number 20, String "Back" ] } ])
             , test "an object target queues walk_to_object with both ids -- resolved later, from the live actors" <|
                 \_ ->
                     walkToEffects
@@ -224,7 +215,7 @@ suite =
                         Actor.walk_to(taylor, diner.radio)
                         return nil
                         """
-                        |> Expect.equal (Ok [ { name = "walk_to_object", args = [ VNumber 1000, VNumber 3001 ] } ])
+                        |> Expect.equal (Ok [ { name = "walk_to_object", args = [ Number 1000, Number 3001 ] } ])
             , test "an actor target queues walk_to_object too" <|
                 \_ ->
                     walkToEffects
@@ -234,7 +225,7 @@ suite =
                         Actor.walk_to(taylor, rob)
                         return nil
                         """
-                        |> Expect.equal (Ok [ { name = "walk_to_object", args = [ VNumber 1000, VNumber 1001 ] } ])
+                        |> Expect.equal (Ok [ { name = "walk_to_object", args = [ Number 1000, Number 1001 ] } ])
             , test "a direction with an object target is a TypeError: it only goes with a position" <|
                 \_ ->
                     case
@@ -260,7 +251,7 @@ suite =
                             """
                     of
                         Err (RuntimeError (TypeError { got })) ->
-                            Expect.equal (VString "Up") got
+                            Expect.equal (String "Up") got
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
@@ -283,8 +274,8 @@ suite =
                         Ok ( _, state ) ->
                             -- define_actor above also queues its own create_actor effect --
                             -- filtered out here, this test is only about play_animation's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state.pendingEffects)
-                                |> Expect.equal [ { name = "play_animation", args = [ VNumber 1000, VString "kick_back", VBool False ] } ]
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
+                                |> Expect.equal [ { name = "play_animation", args = [ Number 1000, String "kick_back", Bool False ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -299,19 +290,19 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state.pendingEffects)
-                                |> Expect.equal [ { name = "play_animation", args = [ VNumber 1000, VString "flip_coin_front", VBool True ] } ]
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
+                                |> Expect.equal [ { name = "play_animation", args = [ Number 1000, String "flip_coin_front", Bool True ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
             , test "wrong second argument type" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.play_animation(taylor, 1)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = Number 1 })))
             , test "wrong third argument type" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.play_animation(taylor, \"kick_back\", 1)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Bool", got = VNumber 1 })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Bool", got = Number 1 })))
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "return Actor.play_animation({ health = 100 }, \"kick_back\")" of
@@ -342,8 +333,8 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            (hostEffects state.pendingEffects)
-                                |> Expect.equal [ { name = "set_state", args = [ VNumber 3002, VString "open", VBool False ] } ]
+                            (hostEffects state)
+                                |> Expect.equal [ { name = "set_state", args = [ Number 3002, String "open", Bool False ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -359,15 +350,15 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            (hostEffects state.pendingEffects)
-                                |> Expect.equal [ { name = "set_state", args = [ VNumber 3002, VString "open", VBool True ] } ]
+                            (hostEffects state)
+                                |> Expect.equal [ { name = "set_state", args = [ Number 3002, String "open", Bool True ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
             , test "wrong third argument type" <|
                 \_ ->
                     runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn Actor.set_state(door, \"open\", 1)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Bool", got = VNumber 1 })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Bool", got = Number 1 })))
             , test "an object argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "return Actor.set_state({ name = \"door\" }, \"open\")" of
@@ -380,18 +371,18 @@ suite =
                 \_ ->
                     runWithState "return Actor.state({ _state = \"open\" })"
                         |> Result.map Tuple.first
-                        |> Expect.equal (Ok (VString "open"))
+                        |> Expect.equal (Ok (String "open"))
             ]
         , describe "Actor.set_interactive(object, interactive) / Actor.is_interactive(object) -- DeloresDev's objectTouchable" <|
             [ test "queues a set_interactive effect naming the object's id" <|
                 \_ ->
                     runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nActor.set_interactive(door, false)\nreturn nil"
-                        |> Result.map (Tuple.second >> .pendingEffects >> hostEffects)
-                        |> Expect.equal (Ok [ { name = "set_interactive", args = [ VNumber 3002, VBool False ] } ])
+                        |> Result.map (Tuple.second >> hostEffects)
+                        |> Expect.equal (Ok [ { name = "set_interactive", args = [ Number 3002, Bool False ] } ])
             , test "wrong second argument type" <|
                 \_ ->
                     runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn Actor.set_interactive(door, 1)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Bool", got = VNumber 1 })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "Bool", got = Number 1 })))
             , test "an object argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "return Actor.set_interactive({ name = \"door\" }, false)" of
@@ -408,7 +399,7 @@ suite =
                 \_ ->
                     runWithState "return Actor.is_interactive({ _is_interactive = false })"
                         |> Result.map Tuple.first
-                        |> Expect.equal (Ok (VBool False))
+                        |> Expect.equal (Ok (Bool False))
             ]
         , describe "Doors: define_object with is_door = true (Game/SystemHelpers.zak's _base_door, ported from _initObject's door_verbs and exitRoomFromDoor)" <|
             let
@@ -430,7 +421,7 @@ suite =
                     runWithScene (setup ++ body)
 
                 doorEffects state =
-                    List.filter (\e -> List.member e.name [ "set_state", "enter_scene", "walk_forward" ]) (hostEffects state.pendingEffects)
+                    List.filter (\e -> List.member e.name [ "set_state", "enter_scene", "walk_forward" ]) (hostEffects state)
 
                 returns body =
                     run body |> Result.map Tuple.first
@@ -438,26 +429,26 @@ suite =
             [ test "a door starts closed, opened by default, and closes behind itself" <|
                 \_ ->
                     returns "return String.format(\"%s %s %s\", [doors.street.initial_state, doors.street.default_verb, String.from(doors.street.autoclose)])"
-                        |> Expect.equal (Ok (VString "closed verb_open true"))
+                        |> Expect.equal (Ok (String "closed verb_open true"))
             , test "what a door sets itself wins over the base, verbs included" <|
                 \_ ->
                     runWithScene "let d = define_object(\"d\", { is_door = true, autoclose = false, verb_open = function(self, noun2 = nil): return \"mine\" end })\nreturn String.format(\"%s %s\", [String.from(d.autoclose), d.verb_open(d)])"
                         |> Result.map Tuple.first
-                        |> Expect.equal (Ok (VString "false mine"))
+                        |> Expect.equal (Ok (String "false mine"))
             , test "an object that isn't a door is left as it was" <|
                 \_ ->
                     runWithScene "let o = define_object(\"o\", { name = \"menu\" })\nreturn Table.contains(o, \"verb_open\")"
                         |> Result.map Tuple.first
-                        |> Expect.equal (Ok (VBool False))
+                        |> Expect.equal (Ok (Bool False))
             , test "opening a closed door opens its pair too, and both default to use" <|
                 \_ ->
                     case run "doors.street.verb_open(doors.street)\nreturn String.format(\"%s %s\", [doors.street.default_verb, doors.diner.default_verb])" of
                         Ok ( value, state ) ->
                             ( value, doorEffects state )
                                 |> Expect.equal
-                                    ( VString "verb_use verb_use"
-                                    , [ { name = "set_state", args = [ VNumber 3010, VString "open", VBool False ] }
-                                      , { name = "set_state", args = [ VNumber 3011, VString "open", VBool False ] }
+                                    ( String "verb_use verb_use"
+                                    , [ { name = "set_state", args = [ Number 3010, String "open", Bool False ] }
+                                      , { name = "set_state", args = [ Number 3011, String "open", Bool False ] }
                                       ]
                                     )
 
@@ -474,9 +465,9 @@ suite =
                         Ok ( value, state ) ->
                             ( value, doorEffects state )
                                 |> Expect.equal
-                                    ( VString "verb_open verb_open"
-                                    , [ { name = "set_state", args = [ VNumber 3010, VString "closed", VBool False ] }
-                                      , { name = "set_state", args = [ VNumber 3011, VString "closed", VBool False ] }
+                                    ( String "verb_open verb_open"
+                                    , [ { name = "set_state", args = [ Number 3010, String "closed", Bool False ] }
+                                      , { name = "set_state", args = [ Number 3011, String "closed", Bool False ] }
                                       ]
                                     )
 
@@ -485,7 +476,7 @@ suite =
             , test "the verb_ok checks follow the door's state" <|
                 \_ ->
                     returns "let d = doors.street\nlet closed = String.format(\"%s %s %s\", [String.from(d.verb_ok_open(d)), String.from(d.verb_ok_close(d)), String.from(d.verb_ok_use(d))])\nd._state = \"open\"\nreturn String.format(\"%s / %s %s %s\", [closed, String.from(d.verb_ok_open(d)), String.from(d.verb_ok_close(d)), String.from(d.verb_ok_use(d))])"
-                        |> Expect.equal (Ok (VString "true false false / false true true"))
+                        |> Expect.equal (Ok (String "true false false / false true true"))
             , test "using a closed door does nothing" <|
                 \_ ->
                     run "doors.street.verb_use(doors.street)\nreturn nil"
@@ -497,10 +488,10 @@ suite =
                         Ok ( value, state ) ->
                             ( value, doorEffects state )
                                 |> Expect.equal
-                                    ( VString "verb_open"
-                                    , [ { name = "set_state", args = [ VNumber 3011, VString "open", VBool True ] }
-                                      , { name = "enter_scene", args = [ VNumber 1000, VNumber 3011 ] }
-                                      , { name = "walk_forward", args = [ VNumber 1000, VNumber 4 ] }
+                                    ( String "verb_open"
+                                    , [ { name = "set_state", args = [ Number 3011, String "open", Bool True ] }
+                                      , { name = "enter_scene", args = [ Number 1000, Number 3011 ] }
+                                      , { name = "walk_forward", args = [ Number 1000, Number 4 ] }
                                       ]
                                     )
 
@@ -512,18 +503,18 @@ suite =
                         |> Result.map (Tuple.second >> doorEffects)
                         |> Expect.equal
                             (Ok
-                                [ { name = "enter_scene", args = [ VNumber 1000, VNumber 3021 ] }
-                                , { name = "walk_forward", args = [ VNumber 1000, VNumber 4 ] }
+                                [ { name = "enter_scene", args = [ Number 1000, Number 3021 ] }
+                                , { name = "walk_forward", args = [ Number 1000, Number 4 ] }
                                 ]
                             )
             , test "hover: a street exit offers to walk there" <|
                 \_ ->
                     returns "let exit = define_object(\"a_exit\", { name = \"A Street\", default_verb = \"verb_walk_to\", verb_walk_to = function(self): return nil end })\nreturn _create_hover_name(exit)"
-                        |> Expect.equal (Ok (VString "Walk to A Street"))
+                        |> Expect.equal (Ok (String "Walk to A Street"))
             , test "hover: a closed door offers to open it, an open one says where it leads" <|
                 \_ ->
                     returns "let closed = _create_hover_name(doors.street)\ndoors.street.default_verb = \"verb_use\"\ndoors.street._state = \"open\"\nreturn String.format(\"%s / %s\", [closed, _create_hover_name(doors.street)])"
-                        |> Expect.equal (Ok (VString "Open door / Leave the Diner"))
+                        |> Expect.equal (Ok (String "Open door / Leave the Diner"))
             ]
         , describe "Actor.set_costume(actor, costume)" <|
             [ test "queues a set_costume effect naming the actor's id and the new costume name" <|
@@ -539,15 +530,15 @@ suite =
                         Ok ( _, state ) ->
                             -- define_actor above also queues its own create_actor effect --
                             -- filtered out here, this test is only about set_costume's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state.pendingEffects)
-                                |> Expect.equal [ { name = "set_costume", args = [ VNumber 1000, VString "DeloresDancingAnimation" ] } ]
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
+                                |> Expect.equal [ { name = "set_costume", args = [ Number 1000, String "DeloresDancingAnimation" ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
             , test "wrong second argument type" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.set_costume(taylor, 1)"
-                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = VNumber 1 })))
+                        |> Expect.equal (Err (RuntimeError (TypeError { expected = "String", got = Number 1 })))
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "return Actor.set_costume({ health = 100 }, \"DeloresDancingAnimation\")" of
@@ -573,8 +564,8 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state.pendingEffects)
-                                |> Expect.equal [ { name = "face", args = [ VNumber 1000, VString "Back" ] } ]
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
+                                |> Expect.equal [ { name = "face", args = [ Number 1000, String "Back" ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -611,8 +602,8 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state.pendingEffects)
-                                |> Expect.equal [ { name = "use_position", args = [ VNumber 1000, VNumber 10, VNumber 20, VString "Front" ] } ]
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
+                                |> Expect.equal [ { name = "use_position", args = [ Number 1000, Number 10, Number 20, String "Front" ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -669,8 +660,8 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state.pendingEffects)
-                                |> Expect.equal [ { name = "stop_walking", args = [ VNumber 1000 ] } ]
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
+                                |> Expect.equal [ { name = "stop_walking", args = [ Number 1000 ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -699,8 +690,8 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state.pendingEffects)
-                                |> Expect.equal [ { name = "walk_forward", args = [ VNumber 1000, VNumber 50 ] } ]
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
+                                |> Expect.equal [ { name = "walk_forward", args = [ Number 1000, Number 50 ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -743,10 +734,10 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_hotspot") (hostEffects state.pendingEffects)
+                            List.filter (\e -> e.name == "set_hotspot") (hostEffects state)
                                 |> Expect.equal
-                                    [ { name = "set_hotspot", args = [ VNumber 1000, VNumber -18, VNumber -20, VNumber 18, VNumber 50 ] }
-                                    , { name = "set_hotspot", args = [ VNumber 1000, VNumber -10, VNumber -5, VNumber 10, VNumber 40 ] }
+                                    [ { name = "set_hotspot", args = [ Number 1000, Number -18, Number -20, Number 18, Number 50 ] }
+                                    , { name = "set_hotspot", args = [ Number 1000, Number -10, Number -5, Number 10, Number 40 ] }
                                     ]
 
                         Err err ->
@@ -790,10 +781,10 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state.pendingEffects)
+                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state)
                                 |> List.reverse
                                 |> List.head
-                                |> Expect.equal (Just { name = "set_layer_visible", args = [ VNumber 1000, VString "pirate_hat", VBool False ] })
+                                |> Expect.equal (Just { name = "set_layer_visible", args = [ Number 1000, String "pirate_hat", Bool False ] })
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -808,10 +799,10 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state.pendingEffects)
+                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state)
                                 |> List.reverse
                                 |> List.head
-                                |> Expect.equal (Just { name = "set_layer_visible", args = [ VNumber 1000, VString "pirate_hat", VBool True ] })
+                                |> Expect.equal (Just { name = "set_layer_visible", args = [ Number 1000, String "pirate_hat", Bool True ] })
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -826,10 +817,10 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state.pendingEffects)
+                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state)
                                 |> List.reverse
                                 |> List.head
-                                |> Expect.equal (Just { name = "set_layer_visible", args = [ VNumber 1000, VString "pirate_hat", VBool False ] })
+                                |> Expect.equal (Just { name = "set_layer_visible", args = [ Number 1000, String "pirate_hat", Bool False ] })
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -844,10 +835,10 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state.pendingEffects)
+                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state)
                                 |> List.reverse
                                 |> List.head
-                                |> Expect.equal (Just { name = "set_layer_visible", args = [ VNumber 1000, VString "pirate_hat", VBool True ] })
+                                |> Expect.equal (Just { name = "set_layer_visible", args = [ Number 1000, String "pirate_hat", Bool True ] })
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -862,10 +853,10 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state.pendingEffects)
+                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state)
                                 |> List.reverse
                                 |> List.head
-                                |> Expect.equal (Just { name = "set_layer_visible", args = [ VNumber 1000, VString "pirate_hat", VBool False ] })
+                                |> Expect.equal (Just { name = "set_layer_visible", args = [ Number 1000, String "pirate_hat", Bool False ] })
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -1003,8 +994,8 @@ suite =
                             -- define_actor above also queues its own create_actor effect, and
                             -- define_scene a set_interactive for each object it adds --
                             -- filtered out here, this test is only about place_at's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible" && e.name /= "set_interactive") (hostEffects state.pendingEffects)
-                                |> Expect.equal [ { name = "place_at_position", args = [ VNumber 1000, VNumber 3, VNumber 10, VNumber 20 ] } ]
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible" && e.name /= "set_interactive") (hostEffects state)
+                                |> Expect.equal [ { name = "place_at_position", args = [ Number 1000, Number 3, Number 10, Number 20 ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -1054,11 +1045,11 @@ suite =
             , test "a spot of that scene queues place_at_object, naming the actor, the room and the spot" <|
                 \_ ->
                     placeAtEffects "let diner = define_scene(\"Diner\", {})\nActor.place_at(taylor, diner, diner.daveSpot1)"
-                        |> Expect.equal (Ok [ { name = "place_at_object", args = [ VNumber 1000, VNumber 3, VNumber 3002 ] } ])
+                        |> Expect.equal (Ok [ { name = "place_at_object", args = [ Number 1000, Number 3, Number 3002 ] } ])
             , test "another actor queues place_at_object too" <|
                 \_ ->
                     placeAtEffects "let diner = define_scene(\"Diner\", {})\nlet bob = define_actor(\"Bob\", {})\nActor.place_at(taylor, diner, bob)"
-                        |> Expect.equal (Ok [ { name = "place_at_object", args = [ VNumber 1000, VNumber 3, VNumber 1001 ] } ])
+                        |> Expect.equal (Ok [ { name = "place_at_object", args = [ Number 1000, Number 3, Number 1001 ] } ])
             , test "a spot of another scene is a TypeError" <|
                 \_ ->
                     placeAtEffects "let diner = define_scene(\"Diner\", {})\nActor.place_at(taylor, diner, { _id = 3002, _scene_id = 99 })"
@@ -1085,7 +1076,7 @@ suite =
                         -- (11 set_layer_visible calls)/set_hotspot effects land
                         -- first, matching real push order -- still proves
                         -- accumulation isn't reversed.
-                        List.map .name (hostEffects state.pendingEffects)
+                        List.map .name (hostEffects state)
                             |> Expect.equal
                                 ("create_actor"
                                     :: List.repeat 11 "set_layer_visible"
@@ -1096,8 +1087,8 @@ suite =
                         Expect.fail ("expected success, got: " ++ Debug.toString err)
         , test "the Actor namespace is not part of the language's own stdlib -- absent unless a caller wires Engine.Actor.natives in, unlike Math/String/print/type" <|
             \_ ->
-                I.run Dict.empty "return Actor.say_line(nil, \"Hi\")"
-                    |> Result.mapError dropRuntimePosition
+                (Zak.init [] |> Zak.run "return Actor.say_line(nil, \"Hi\")" |> Result.map Tuple.first)
+                    |> Result.mapError dropErrorPosition
                     |> Expect.equal (Err (RuntimeError (UndefinedName "Actor")))
         , describe "the current animation (Actor.animation): always one, unless there's no render data" <|
             let
@@ -1310,35 +1301,35 @@ suite =
                         let hotDog = { name = "hot dog", verb_look_at = function(self): return nil end }
                         return _create_hover_name(hotDog)
                         """
-                        |> Expect.equal (Ok (VString "Look at hot dog"))
+                        |> Expect.equal (Ok (String "Look at hot dog"))
             , test "an explicit default_verb picks its own label" <|
                 \_ ->
                     hover """
                         let radio = { name = "radio", default_verb = "verb_use", verb_use = function(self): return nil end }
                         return _create_hover_name(radio)
                         """
-                        |> Expect.equal (Ok (VString "Use radio"))
+                        |> Expect.equal (Ok (String "Use radio"))
             , test "<verb>_desc replaces the whole sentence" <|
                 \_ ->
                     hover """
                         let door = { name = "door", default_verb = "verb_use", verb_use_desc = "Enter Diner", verb_use = function(self): return nil end }
                         return _create_hover_name(door)
                         """
-                        |> Expect.equal (Ok (VString "Enter Diner"))
+                        |> Expect.equal (Ok (String "Enter Diner"))
             , test "no name -> nil (nothing shown)" <|
                 \_ ->
                     hover """
                         let thing = { verb_look_at = function(self): return nil end }
                         return _create_hover_name(thing)
                         """
-                        |> Expect.equal (Ok VNil)
+                        |> Expect.equal (Ok Nil)
             , test "a default verb the object doesn't have -> nil" <|
                 \_ ->
                     hover """
                         let dave = { name = "Dave", default_verb = "verb_talk_to" }
                         return _create_hover_name(dave)
                         """
-                        |> Expect.equal (Ok VNil)
+                        |> Expect.equal (Ok Nil)
             , test "verb_ok_<verb> saying no -> nil" <|
                 \_ ->
                     hover """
@@ -1347,7 +1338,7 @@ suite =
                             verb_ok_use = function(self, noun2): return false end }
                         return _create_hover_name(radio)
                         """
-                        |> Expect.equal (Ok VNil)
+                        |> Expect.equal (Ok Nil)
             , test "name can be a function of its object (real getValue)" <|
                 \_ ->
                     hover """
@@ -1360,21 +1351,21 @@ suite =
                             end }
                         return _create_hover_name(glass)
                         """
-                        |> Expect.equal (Ok (VString "Look at glass of water"))
+                        |> Expect.equal (Ok (String "Look at glass of water"))
             , test "an object whose only verb is verb_walk_to hovers with it (registerVerbs' chain)" <|
                 \_ ->
                     hover """
                         let exit = { name = "Main Street", verb_walk_to = function(self): return nil end }
                         return _create_hover_name(exit)
                         """
-                        |> Expect.equal (Ok (VString "Walk to Main Street"))
+                        |> Expect.equal (Ok (String "Walk to Main Street"))
             , test "a verb with no label (verb_instant's empty one) -> just the name, no leading space" <|
                 \_ ->
                     hover """
                         let sign = { name = "sign", default_verb = "verb_instant", verb_instant = function(self): return nil end }
                         return _create_hover_name(sign)
                         """
-                        |> Expect.equal (Ok (VString "sign"))
+                        |> Expect.equal (Ok (String "sign"))
             ]
         , describe "_default_verb(object) (Game/SystemHelpers.zak -- registerVerbs' fallback chain, then _clickedDownAt's checks)" <|
             let
@@ -1387,36 +1378,36 @@ suite =
             [ test "an explicit default_verb wins over the chain" <|
                 \_ ->
                     defaultVerb ("{ default_verb = \"verb_use\", " ++ verb "verb_use" ++ ", " ++ verb "verb_look_at" ++ " }")
-                        |> Expect.equal (Ok (VString "verb_use"))
+                        |> Expect.equal (Ok (String "verb_use"))
             , test "no default_verb: verb_look_at comes before verb_walk_to" <|
                 \_ ->
                     defaultVerb ("{ " ++ verb "verb_walk_to" ++ ", " ++ verb "verb_look_at" ++ " }")
-                        |> Expect.equal (Ok (VString "verb_look_at"))
+                        |> Expect.equal (Ok (String "verb_look_at"))
             , test "no default_verb: verb_examine, verb_read, verb_look_at_far and verb_instant are each picked on their own" <|
                 \_ ->
                     [ "verb_examine", "verb_read", "verb_look_at_far", "verb_instant" ]
                         |> List.map (\name -> defaultVerb ("{ " ++ verb name ++ " }"))
-                        |> Expect.equal [ Ok (VString "verb_examine"), Ok (VString "verb_read"), Ok (VString "verb_look_at_far"), Ok (VString "verb_instant") ]
+                        |> Expect.equal [ Ok (String "verb_examine"), Ok (String "verb_read"), Ok (String "verb_look_at_far"), Ok (String "verb_instant") ]
             , test "no default_verb: verb_walk_to alone is picked" <|
                 \_ ->
                     defaultVerb ("{ " ++ verb "verb_walk_to" ++ " }")
-                        |> Expect.equal (Ok (VString "verb_walk_to"))
+                        |> Expect.equal (Ok (String "verb_walk_to"))
             , test "a verb outside the chain is never picked without default_verb" <|
                 \_ ->
                     defaultVerb ("{ " ++ verb "verb_use" ++ " }")
-                        |> Expect.equal (Ok VNil)
+                        |> Expect.equal (Ok Nil)
             , test "no verbs at all -> nil" <|
                 \_ ->
                     defaultVerb "{ name = \"thing\" }"
-                        |> Expect.equal (Ok VNil)
+                        |> Expect.equal (Ok Nil)
             , test "an explicit default_verb the object doesn't have -> nil" <|
                 \_ ->
                     defaultVerb "{ default_verb = \"verb_talk_to\" }"
-                        |> Expect.equal (Ok VNil)
+                        |> Expect.equal (Ok Nil)
             , test "verb_ok_<verb> saying no -> nil" <|
                 \_ ->
                     defaultVerb ("{ " ++ verb "verb_look_at" ++ ", verb_ok_look_at = function(self, noun2): return false end }")
-                        |> Expect.equal (Ok VNil)
+                        |> Expect.equal (Ok Nil)
             ]
         , describe "_verbs_for(object) (Game/SystemHelpers.zak -- the verb pop-up's rows, real openVerbsFor)" <|
             let
@@ -1436,23 +1427,23 @@ suite =
             [ test "rows follow master_verb_list order, not the table's" <|
                 \_ ->
                     rows ("{ " ++ verb "verb_pick_up" ++ ", " ++ verb "verb_look_at" ++ ", " ++ verb "verb_walk_to" ++ " }")
-                        |> Expect.equal (Ok (VString "|verb_walk_to=Walk to|verb_look_at=Look at|verb_pick_up=Pick up"))
+                        |> Expect.equal (Ok (String "|verb_walk_to=Walk to|verb_look_at=Look at|verb_pick_up=Pick up"))
             , test "a verb_ok_<verb> saying no leaves that verb out" <|
                 \_ ->
                     rows ("{ " ++ verb "verb_open" ++ ", " ++ verb "verb_close" ++ ", verb_ok_open = function(self, noun2): return false end }")
-                        |> Expect.equal (Ok (VString "|verb_close=Close"))
+                        |> Expect.equal (Ok (String "|verb_close=Close"))
             , test "two-noun verbs (verb_use_with_list) are never listed" <|
                 \_ ->
                     rows ("{ " ++ verb "verb_give_to" ++ ", " ++ verb "verb_look_at" ++ " }")
-                        |> Expect.equal (Ok (VString "|verb_look_at=Look at"))
+                        |> Expect.equal (Ok (String "|verb_look_at=Look at"))
             , test "<verb>_text replaces the label, and may be a function" <|
                 \_ ->
                     rows ("{ " ++ verb "verb_use" ++ ", verb_use_text = \"Enter\", " ++ verb "verb_open" ++ ", verb_open_text = function(self): return \"Pry\" end }")
-                        |> Expect.equal (Ok (VString "|verb_use=Enter|verb_open=Pry"))
+                        |> Expect.equal (Ok (String "|verb_use=Enter|verb_open=Pry"))
             , test "fields that aren't functions, and _desc/_text fields, aren't verbs" <|
                 \_ ->
                     rows "{ name = \"thing\", verb_look_at = \"not a function\", verb_use_desc = \"Enter Diner\" }"
-                        |> Expect.equal (Ok (VString ""))
+                        |> Expect.equal (Ok (String ""))
             ]
         , describe "Inventory (Game/InventoryHelpers.zak, ported from InventoryHelpers.dinky -- items are plain Zak tables, owned per actor)" <|
             let
@@ -1469,23 +1460,23 @@ suite =
             [ test "pickup_object adds the item to that actor's inventory" <|
                 \_ ->
                     run (setup ++ "pickup_object(key, hero)\nreturn Array.length(get_inventory(hero))")
-                        |> Expect.equal (Ok (VNumber 1))
+                        |> Expect.equal (Ok (Number 1))
             , test "picking up the same item twice keeps one (the real pickupObject would duplicate it)" <|
                 \_ ->
                     run (setup ++ "pickup_object(key, hero)\npickup_object(key, hero)\nreturn Array.length(get_inventory(hero))")
-                        |> Expect.equal (Ok (VNumber 1))
+                        |> Expect.equal (Ok (Number 1))
             , test "inventories are per actor" <|
                 \_ ->
                     run (setup ++ "pickup_object(key, hero)\nreturn String.format(\"%s %s\", [String.from(in_inventory(key, hero)), String.from(in_inventory(key, sidekick))])")
-                        |> Expect.equal (Ok (VString "true false"))
+                        |> Expect.equal (Ok (String "true false"))
             , test "in_inventory defaults to the current actor" <|
                 \_ ->
                     run (setup ++ "Actor.select(hero)\npickup_object(key)\nreturn in_inventory(key)")
-                        |> Expect.equal (Ok (VBool True))
+                        |> Expect.equal (Ok (Bool True))
             , test "remove_inventory takes it out again" <|
                 \_ ->
                     run (setup ++ "pickup_object(key, hero)\nremove_inventory(key, hero)\nreturn String.format(\"%d %s\", [Array.length(get_inventory(hero)), String.from(in_inventory(key, hero))])")
-                        |> Expect.equal (Ok (VString "0 false"))
+                        |> Expect.equal (Ok (String "0 false"))
             , test "define_inventory without an icon is an error" <|
                 \_ ->
                     case run "return define_inventory(\"thing\", { name = \"thing\" })" of
@@ -1513,7 +1504,7 @@ suite =
                             return String.format("%s %s", [view[0].icon, view[1].icon])
                             """
                         )
-                        |> Expect.equal (Ok (VString "jail_key glass_with_water"))
+                        |> Expect.equal (Ok (String "jail_key glass_with_water"))
             , test "a sentence about an inventory item runs its verb right away, without walking" <|
                 \_ ->
                     case
@@ -1533,7 +1524,7 @@ suite =
                             )
                     of
                         Ok ( _, state ) ->
-                            (hostEffects state.pendingEffects)
+                            (hostEffects state)
                                 |> List.map .name
                                 |> List.filter (\name -> name == "say_line" || name == "walk_to_position")
                                 |> Expect.equal [ "say_line" ]
@@ -1662,7 +1653,7 @@ define_actor("Taylor", {})`.
 placeAtEffects : String -> Result Error (List HostEffect)
 placeAtEffects source =
     runWithState ("let taylor = define_actor(\"Taylor\", {})\n" ++ source ++ "\nreturn nil")
-        |> Result.map (Tuple.second >> .pendingEffects >> hostEffects >> List.filter (\e -> String.startsWith "place_at" e.name))
+        |> Result.map (Tuple.second >> hostEffects >> List.filter (\e -> String.startsWith "place_at" e.name))
 
 
 isTypeError : String -> Result Error a -> Expect.Expectation

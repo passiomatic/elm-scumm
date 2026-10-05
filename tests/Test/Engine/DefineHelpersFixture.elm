@@ -17,9 +17,9 @@ constants) -- import it before `systemHelpersSource`, the same order
 
 Every test that used to get `define_actor`/`define_scene`/`define_object`
 "for free" via `Dict.union Engine.Natives.natives ...` (back when they
-were `NativeZakExpr` entries seeded unconditionally into frame `0`) now
+were `Zak.nativeExpression` entries seeded unconditionally into frame `0`) now
 imports these sources explicitly instead, via
-`Zak.Internal.Interpreter.include`, mirroring exactly how `Boot.zak` itself
+`Zak.include`, mirroring exactly how `Boot.zak` itself
 pulls them in for real. `systemHelpersSource` also carries the click →
 walk → verb-dispatch orchestration (`exec_sentence`/`_on_actor_arrived`/
 `_call_verb`) that used to be Elm-side (`Engine.Actor.runScript`/
@@ -37,7 +37,7 @@ Zak code (not their comments).
 
 
 import Engine.Boot as Boot
-import Zak.Internal.Runtime exposing (State)
+import Zak exposing (World)
 
 
 {-| The room data the tests' scripts get their engine ids from, standing
@@ -45,7 +45,7 @@ in for the rooms the game loads (`Engine.Boot.seedRooms`): room ids in
 name order, object ids from 3000. Only the rooms and objects the tests
 actually define are listed.
 -}
-seedRooms : State -> State
+seedRooms : World -> World
 seedRooms =
     Boot.seedRoomData
         [ { name = "AStreet", id = 1, objects = [] }

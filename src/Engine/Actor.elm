@@ -96,9 +96,7 @@ import Set exposing (Set)
 import Time exposing (Posix)
 import WebGL exposing (Entity)
 import WebGL.Texture exposing (Texture)
-import Zak.Helpers
-import Zak.Internal.Interpreter as Interpreter
-import Zak.Internal.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
+import Zak exposing (Error(..), RuntimeError(..), Value(..), World)
 
 
 setPosition : Vec2 -> Actor -> Actor
@@ -292,10 +290,10 @@ talkingData color text queued =
 `base_actor.talkColor()` (`ActorHelpers.dinky`), which `_startSayline`
 asks each time a line starts.
 -}
-talkColor : State -> Actor -> Color
+talkColor : World -> Actor -> Color
 talkColor state actor =
     case actor.zakBehavior |> Maybe.andThen (\table -> Load.readField state table "talk_color") of
-        Just (VString color) ->
+        Just (String color) ->
             Helpers.stringToColor color
 
         _ ->
@@ -599,27 +597,24 @@ Refreshes every actor's own live-state snapshot first (`refreshLiveState`/
 `stampCurrentScene`, exactly what the old `dispatchVerb` already did
 before any Zak call) -- see `stampActor`'s own doc for why its `_position`
 stamp isn't just a plain `actor.position`. The one moment a Zak function
-might read live actor/room state a `NativeFunction` otherwise has no
+might read live actor/room state a `Zak.nativeFunction` otherwise has no
 access to at all.
-Looks `name` up in `state.heap` at `state.globalFrameId` -- the frame
-ordinary top-level `let`s land in (`Zak.Internal.Interpreter.include`'s own
-doc), *not* frame `0` (`bindReservedGlobal`'s own target, reserved for
-things a `NativeZakExpr` getter needs to see) -- so this only ever
-resolves a real imported/defined global, matching exactly what
+Looks `name` up as a global (`Zak.getGlobal`) -- a top-level definition
+of an included file, matching exactly what
 `_on_object_clicked`/`_on_actor_arrived` are. A missing name (e.g.
 `Game/SystemHelpers.zak` not wired into `Boot.zak`'s own imports)
 surfaces as an ordinary `ScriptError` `WorldChange`, the same
 loud-not-silent precedent every other boot/import gap in this project
 already follows, rather than a crash.
 -}
-callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, zakState : State, rooms : Zipper Scene } -> ( List WorldChange, State )
+callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, zakState : World, rooms : Zipper Scene } -> ( List WorldChange, World )
 callGlobal name args model =
     let
         freshState =
             refreshLiveState model.actors model.zakState
                 |> stampCurrentScene (Zipper.current model.rooms)
     in
-    case Dict.get freshState.globalFrameId freshState.heap |> Maybe.andThen (Dict.get name) of
+    case Zak.getGlobal name freshState of
         Just fnValue ->
             callVerb freshState fnValue args
 
@@ -638,20 +633,12 @@ queries like hover run on every mouse move and only read script-owned
 fields (`name`, `verb_*`, `*_desc`), not the engine-stamped `_position`/
 `_scene`/... ones, so the stamping would be pure cost.
 -}
-queryGlobal : String -> List Value -> State -> Result String ( Value, State )
+queryGlobal : String -> List Value -> World -> Result String ( Value, World )
 queryGlobal name args state =
-    case Dict.get state.globalFrameId state.heap |> Maybe.andThen (Dict.get name) of
+    case Zak.getGlobal name state of
         Just fnValue ->
-            Interpreter.call state fnValue args
-                |> Result.mapError
-                    (\error ->
-                        case error of
-                            Interpreter.RuntimeError runtimeError ->
-                                "Zak error in " ++ name ++ ": " ++ Zak.Helpers.describeRuntimeErrorAt runtimeError
-
-                            Interpreter.SyntaxError _ ->
-                                "Zak error in " ++ name ++ ": " ++ Zak.Helpers.formatError "" error
-                    )
+            Zak.call fnValue args state
+                |> Result.mapError (\error -> "Zak error in " ++ name ++ ": " ++ Zak.errorToString "" error)
 
         Nothing ->
             Err ("Undefined Zak global: " ++ name)
@@ -659,7 +646,7 @@ queryGlobal name args state =
 
 {-| Stamps a live snapshot of every actor's own position/room/motor/
 direction state directly onto its `zakBehavior` table -- the "query
-gap" fix: a `NativeFunction` only ever receives `Zak.Internal.Runtime.State`
+gap" fix: a `Zak.nativeFunction` only ever receives `Zak.World`
 (deliberately game-agnostic) and `args`, never this live `Dict ActorId
 Actor`, so this is the one moment that live data can reach a table a
 script can later just read with plain dot-access (`Actor.is_walking`/
@@ -673,7 +660,7 @@ Reserved, underscore-prefixed field names (`_position`/`_scene`/
 convention (`_id`, `Engine.Natives`'s `_create_actor`) -- an actor with
 no `zakBehavior` at all has no table to stamp, skipped.
 
-`_position`/`_use_position` are real `{x=,y=}` `VTable`s, not a pair of
+`_position`/`_use_position` are real `{x=,y=}` tables, not a pair of
 separate scalar fields -- a coordinate is never meaningfully partial, so
 storage matches that directly (`buildPointTable`, below) rather than
 reconstructing a table at every read site the way `Actor.position`'s own
@@ -710,13 +697,13 @@ needing the same anchor correction. `_is_interactive` mirrors
 `objectTouchable` -- used by the same `_on_actor_arrived` to re-check a
 target didn't become untouchable mid-walk.
 -}
-refreshLiveState : Dict ActorId Actor -> State -> State
+refreshLiveState : Dict ActorId Actor -> World -> World
 refreshLiveState actors state =
     Dict.foldl (\_ actor state_ -> stampActor actor state_) state actors
 
 
-{-| Writes a `{x=,y=}` point into `state.heap`, reusing `existing`'s own
-cell in place if it's already a `VTable` (this field's value from the
+{-| Writes a `{x=,y=}` point, reusing `existing`'s own table in place if
+it's already a `Table` (this field's value from the
 *previous* stamp) rather than always allocating a fresh one -- shared by
 `stampActor`'s own `_position`/`_use_position` fields, so a live-state
 refresh doesn't duplicate the same two-field-table construction twice.
@@ -725,8 +712,8 @@ refresh doesn't duplicate the same two-field-table construction twice.
 called every animation frame (`Main.elm`'s `tickZak`), not just at
 click/arrival-dispatch time -- always allocating a fresh cell here (the
 original behavior) would mean two new, never-reclaimed heap entries per
-actor per *frame*, forever, since neither `Zak.Internal.Runtime` nor
-`Zak.Internal.Interpreter` has any heap garbage collection at all. Reusing the
+actor per *frame*, forever, since Zak has no garbage collection at all.
+Reusing the
 existing cell in place makes repeated stamping of the same actor
 heap-neutral after its first stamp.
 
@@ -738,70 +725,60 @@ reference just kept pointing at stale, never-updated values) -- now `p`
 sees the *same* table mutate under it on every later stamp, live-updating
 rather than a snapshot. Checked this doesn't affect anything today:
 `Actor.position(actor)` (this module's own `natives`) already builds an
-independent fresh `{x,y}` table from `_position.x`/`.y`'s plain `VNumber`
+independent fresh `{x,y}` table from `_position.x`/`.y`'s plain `Number`
 values on every call, so it's unaffected either way -- numbers have no
 identity to alias. Nothing else in `Game/*.zak` or the test suite holds a
 `_position`/`_use_position` reference across more than one statement.
 -}
-buildPointTable : Value -> Vec2 -> State -> ( Value, State )
+buildPointTable : Value -> Vec2 -> World -> ( Value, World )
 buildPointTable existing point state =
     case existing of
-        VTable id ->
-            ( VTable id
-            , { state | heap = Dict.insert id (Dict.fromList [ ( "x", VNumber point.x ), ( "y", VNumber point.y ) ]) state.heap }
+        Table _ ->
+            ( existing
+            , state
+                |> Zak.setField "x" (Number point.x) existing
+                |> Zak.setField "y" (Number point.y) existing
             )
 
         _ ->
-            let
-                ( id, state1 ) =
-                    Interpreter.allocCell state
-            in
-            ( VTable id
-            , { state1 | heap = Dict.insert id (Dict.fromList [ ( "x", VNumber point.x ), ( "y", VNumber point.y ) ]) state1.heap }
-            )
+            Zak.newTable [ ( "x", Number point.x ), ( "y", Number point.y ) ] state
 
 
-stampActor : Actor -> State -> State
+stampActor : Actor -> World -> World
 stampActor actor state =
     case actor.zakBehavior of
-        Just (VTable id) ->
+        Just ((Table _) as table) ->
             let
-                fields =
-                    Dict.get id state.heap |> Maybe.withDefault Dict.empty
+                field name =
+                    Zak.getField name table state |> Maybe.withDefault Nil
 
                 ( positionValue, state1 ) =
-                    buildPointTable (Dict.get "_position" fields |> Maybe.withDefault VNil) (absAnchor (Maybe.withDefault (vec2 0 0) actor.costumeSize) actor) state
+                    buildPointTable (field "_position") (absAnchor (Maybe.withDefault (vec2 0 0) actor.costumeSize) actor) state
 
                 ( useValue, state2 ) =
-                    buildPointTable (Dict.get "_use_position" fields |> Maybe.withDefault VNil) actor.usePosition state1
-
-                stamped =
-                    fields
-                        |> Dict.insert "_position" positionValue
-                        |> Dict.insert "_scene" (actor.roomId |> Maybe.map Load.idValue |> Maybe.withDefault VNil)
-                        |> Dict.insert "_is_walking" (VBool (isWalking actor))
-                        |> Dict.insert "_is_talking" (VBool (isTalking actor))
-                        |> Dict.insert "_direction" (VString (Direction.name actor.direction))
-                        |> Dict.insert "_use_position" useValue
-                        |> Dict.insert "_use_direction" (VString (Direction.name actor.useDirection))
-                        |> Dict.insert "_is_interactive" (VBool actor.interactive)
-                        |> Dict.insert "_state" (actor.state |> Maybe.map VString |> Maybe.withDefault VNil)
+                    buildPointTable (field "_use_position") actor.usePosition state1
             in
-            { state2 | heap = Dict.insert id stamped state2.heap }
+            state2
+                |> Zak.setField "_position" positionValue table
+                |> Zak.setField "_scene" (actor.roomId |> Maybe.map Load.idValue |> Maybe.withDefault Nil) table
+                |> Zak.setField "_is_walking" (Bool (isWalking actor)) table
+                |> Zak.setField "_is_talking" (Bool (isTalking actor)) table
+                |> Zak.setField "_direction" (String (Direction.name actor.direction)) table
+                |> Zak.setField "_use_position" useValue table
+                |> Zak.setField "_use_direction" (String (Direction.name actor.useDirection)) table
+                |> Zak.setField "_is_interactive" (Bool actor.interactive) table
+                |> Zak.setField "_state" (actor.state |> Maybe.map String |> Maybe.withDefault Nil) table
 
         _ ->
             state
 
 
 {-| Stamps `scene`'s own `zakBehavior` value onto a reserved global name,
-`_current_scene` -- the same "live snapshot a `NativeFunction` otherwise
+`_current_scene` -- the same "live snapshot a `Zak.nativeFunction` otherwise
 has no access to" fix `stampActor`/`refreshLiveState` already are, one
 level up: a scene isn't an actor's own table, it's the *current room
-itself*, so this writes into the global scope frame directly (heap id
-`0` -- confirmed via `Zak.Internal.Runtime.Env`/`Heap`: a scope frame's own heap
-id doubles as its key in `Heap = Dict Int (Dict String Value)`, and the
-outermost/global scope is always frame `0`) rather than some specific
-table's own cell. `VNil` for a scene with no `zakBehavior` at all
+itself*, so this writes a global (`bindReservedGlobal`) rather than a
+field of some specific table. `Nil` for a scene with no `zakBehavior` at all
 (shouldn't happen for any real, `define_scene`d room, but no different a
 fallback than `stampActor`'s own implicit "nothing to stamp" case).
 
@@ -819,25 +796,21 @@ room's own `enter` script, since that's the one moment this value
 actually *changes* and the enter script itself should see the room it's
 entering, not the one being left.
 -}
-stampCurrentScene : Scene -> State -> State
+stampCurrentScene : Scene -> World -> World
 stampCurrentScene scene state =
-    bindReservedGlobal "_current_scene" (Maybe.withDefault VNil scene.zakBehavior) state
+    bindReservedGlobal "_current_scene" (Maybe.withDefault Nil scene.zakBehavior) state
 
 
-{-| Binds `name -> value` directly into heap frame `0` (`globalEnv`,
-`Zak.Internal.Interpreter.initialWorld`'s own fixed root scope) -- shared by
-`stampCurrentScene` and `selectNative`, the two reserved-global writers
-that specifically need a `NativeZakExpr` getter (`Scene.current()`/
-`Actor.current()`) to be able to read them back. Frame `0` specifically,
-not `state.globalFrameId` (the *child* frame `Zak.Internal.Runtime.bindGlobal`
-targets for `Delores`/`Diner`-style ordinary globals) -- see
-`currentActorId`'s own doc for why a parent frame's own natives can never
-see into a child frame, which is exactly why this can't reuse
-`Zak.Internal.Runtime.bindGlobal` as-is.
+{-| Sets a reserved global (`Zak.setGlobal`) -- shared by
+`stampCurrentScene` and `selectNative`, the two reserved-global writers.
+`Scene.current()`/`Actor.current()` read them back through
+`Engine.Load.reservedGlobal`, an Elm native: a `Zak.nativeExpression`
+getter couldn't, since a native expression only sees natives, not the
+globals the game sets.
 -}
-bindReservedGlobal : String -> Value -> State -> State
+bindReservedGlobal : String -> Value -> World -> World
 bindReservedGlobal name value state =
-    { state | heap = Dict.update 0 (Maybe.map (Dict.insert name value)) state.heap }
+    Zak.setGlobal name value state
 
 
 {-| Calls an already-resolved Zak verb function and drains whatever
@@ -849,16 +822,16 @@ of wrapping itself in `Thread.start(...)`) becomes a `ScriptError`,
 leaving `zakState` as it was *before* this call — `Result Error ( Value,
 State )` carries no `State` at all on its `Err` arm, so any effects
 queued before the failure are lost the same way any other
-`Zak.Internal.Interpreter.runIncremental` caller already loses them; not a new
+`Zak.run` caller already loses them; not a new
 gap this introduces.
 -}
-callVerb : State -> Value -> List Value -> ( List WorldChange, State )
+callVerb : World -> Value -> List Value -> ( List WorldChange, World )
 callVerb state fnValue args =
-    case Interpreter.call state fnValue args of
+    case Zak.call fnValue args state of
         Ok ( _, state1 ) ->
             let
                 ( effects, state2 ) =
-                    Interpreter.drainEffects state1
+                    Zak.takeEffects state1
             in
             ( List.filterMap Load.toWorldChange effects, state2 )
 
@@ -938,7 +911,7 @@ its own real `default_costume` field plus a real costume JSON asset --
 see `Main.elm`'s `costumeEntity`/`tryStartPlaying`, which both consume
 this generically.
 -}
-costumeName : State -> Actor -> Maybe String
+costumeName : World -> Actor -> Maybe String
 costumeName zakState actor =
     case actor.currentCostume of
         Just name ->
@@ -956,14 +929,14 @@ scene-object actor, e.g. `MainStreetDoor`) -- same as "no costume" today.
 What `costumeName` (above) falls back to once `currentCostume` has
 nothing to say.
 -}
-defaultCostumeName : State -> Actor -> Maybe String
+defaultCostumeName : World -> Actor -> Maybe String
 defaultCostumeName zakState actor =
     actor.zakBehavior
         |> Maybe.andThen (\value -> Load.readField zakState value "default_costume")
         |> Maybe.andThen
             (\value ->
                 case value of
-                    VString name ->
+                    String name ->
                         Just name
 
                     _ ->
@@ -1741,8 +1714,8 @@ ActorHelpers.zak`/`SystemHelpers.zak`) purely for organizational reasons,
 not an enforced access boundary — there isn't one. Traced directly:
 verb dispatch (`runScript`/`dispatchVerb`/`zakDispatch` above) runs
 against the same live, shared `zakState` boot already populated, via
-`Zak.Internal.Interpreter.call`, which takes no natives argument at all — it just
-resolves names against whatever's already in `state.heap`, and every
+`Zak.call`, which takes no natives argument at all — it just
+resolves names against whatever's already in the world, and every
 `Main.elm`-wired game already unions `Engine.Natives.natives`/
 `Engine.Actor.natives`/`Engine.Boot.natives` into the very same
 `initialWorld` call (`Main.elm`'s `initPlaying`). So `define_actor` is
@@ -1753,14 +1726,14 @@ script in this project's own content, but nothing prevents it either.
 enforcement mechanism; checked against the actual call path and that
 wasn't true even before `define_actor`/`define_scene` moved out of this
 module into real `.zak` files — corrected here rather than repeated.)
-Named to match the `Thread` ↔ `Zak.Internal.Library.Thread` naming precedent: `natives`
-mirrors the Zak-visible namespaces it feeds, 1:1 — this used to be its
+Named after the Zak table it feeds: `natives`
+mirrors the Zak-visible tables it feeds, 1:1 — this used to be its
 own separate Elm module (`Engine.Actor`, before this file absorbed the
 actor-record helpers above) for exactly that reason; kept as its own
 clearly separate section now instead, same reasoning, one file. `Scene.*`
 (`enter_from`/`current`/`transition`) used to live here too — moved out
 to `Engine.Scene` once `pushEffect`/`currentActorId` (the only things
-those natives actually needed, both fully generic `Zak.Internal.Runtime.State`
+those natives actually needed, both fully generic `Zak.World`
 helpers with no `Actor` type involved) were generalized into
 `Engine.Load`, the one module both `Engine.Actor` and `Engine.Scene`
 already import without a cycle (`Engine.Actor` imports `Engine.Scene`,
@@ -1769,10 +1742,10 @@ not the reverse) — see `Engine.Scene`'s own `natives` doc.
 Unlike `define_actor`/`define_scene`, these *do* need a channel to an
 already-running game — a verb calling `say_line` has to make an actor
 really talk, not just build and return a table. That channel is
-`Zak.Internal.Runtime.State.pendingEffects` (see that module's own `Effect` doc):
-each native's entire job is appending one `Effect` and returning, still
-fully pure, the same queue `Zak.Internal.Library.Debug`'s logging natives append their
-`Log`s to. Turning a queued `Effect` into a real `Engine.WorldChange`
+the world's effect queue (`Zak.emitEffect`, through `Engine.Load.pushEffect`):
+each native's entire job is queuing one `Effect` and returning, still
+fully pure, the same queue Zak's own `Debug.log*` natives queue their
+`Log`s in. Turning a queued `Effect` into a real `Engine.WorldChange`
 is `Engine.Load.toWorldChange`'s job, and applying it to a live game is
 `Main.elm`'s — never this module's.
 
@@ -1781,42 +1754,39 @@ Zak tables a script passes in, rather than reinventing that decode step —
 that module's own doc explicitly invites this ("added as something real
 needs them").
 -}
-natives : Dict String NativeValue
+natives : List ( String, Zak.Native )
 natives =
-    Dict.fromList
-        [ ( "Actor"
-          , NativeNamespace
-                (Dict.fromList
-                    [ ( "say_line", NativeFunction sayLine )
-                    , ( "shut_up", NativeFunction shutUp )
-                    , ( "walk_to", NativeFunction walkToNative )
-                    , ( "play_animation", NativeFunction playAnimation )
-                    , ( "set_state", NativeFunction setStateNative )
-                    , ( "state", NativeZakExpr "function(object): return Table.get_default(object, \"_state\", nil) end" )
-                    , ( "place_at", NativeFunction placeAtNative )
-                    , ( "set_costume", NativeFunction setCostumeNative )
-                    , ( "face", NativeFunction faceNative )
-                    , ( "set_use_position", NativeFunction setUsePositionNative )
-                    , ( "use_position", NativeZakExpr "function(actor): return { x = actor._position.x + actor._use_position.x, y = actor._position.y + actor._use_position.y, direction = actor._use_direction } end" )
-                    , ( "stop_walking", NativeFunction stopWalkingNative )
-                    , ( "walk_forward", NativeFunction walkForwardNative )
-                    , ( "set_hotspot", NativeFunction setHotspotNative )
-                    , ( "hide_layer", NativeFunction hideLayerNative )
-                    , ( "show_layer", NativeFunction showLayerNative )
-                    , ( "use_walkbox_set", NativeFunction useWalkboxSetNative )
-                    , ( "set_interactive", NativeFunction setInteractiveNative )
-                    , ( "is_interactive", NativeZakExpr "function(object): return object._is_interactive end" )
-                    , ( "is_walking", NativeZakExpr "function(actor): return actor._is_walking end" )
-                    , ( "is_talking", NativeZakExpr "function(actor): return actor._is_talking end" )
-                    , ( "position", NativeZakExpr "function(actor): return actor._position end" )
-                    , ( "facing", NativeZakExpr "function(actor): return actor._direction end" )
-                    , ( "is_in_scene", NativeZakExpr "function(actor, room): return actor._scene == room._id end" )
-                    , ( "select", NativeFunction selectNative )
-                    , ( "current", NativeZakExpr "function(): return _current_actor end" )
-                    ]
-                )
-          )
-        ]
+    [ ( "Actor"
+      , Zak.nativeTable
+            [ ( "say_line", Zak.nativeFunction sayLine )
+            , ( "shut_up", Zak.nativeFunction shutUp )
+            , ( "walk_to", Zak.nativeFunction walkToNative )
+            , ( "play_animation", Zak.nativeFunction playAnimation )
+            , ( "set_state", Zak.nativeFunction setStateNative )
+            , ( "state", Zak.nativeExpression "function(object): return Table.get_default(object, \"_state\", nil) end" )
+            , ( "place_at", Zak.nativeFunction placeAtNative )
+            , ( "set_costume", Zak.nativeFunction setCostumeNative )
+            , ( "face", Zak.nativeFunction faceNative )
+            , ( "set_use_position", Zak.nativeFunction setUsePositionNative )
+            , ( "use_position", Zak.nativeExpression "function(actor): return { x = actor._position.x + actor._use_position.x, y = actor._position.y + actor._use_position.y, direction = actor._use_direction } end" )
+            , ( "stop_walking", Zak.nativeFunction stopWalkingNative )
+            , ( "walk_forward", Zak.nativeFunction walkForwardNative )
+            , ( "set_hotspot", Zak.nativeFunction setHotspotNative )
+            , ( "hide_layer", Zak.nativeFunction hideLayerNative )
+            , ( "show_layer", Zak.nativeFunction showLayerNative )
+            , ( "use_walkbox_set", Zak.nativeFunction useWalkboxSetNative )
+            , ( "set_interactive", Zak.nativeFunction setInteractiveNative )
+            , ( "is_interactive", Zak.nativeExpression "function(object): return object._is_interactive end" )
+            , ( "is_walking", Zak.nativeExpression "function(actor): return actor._is_walking end" )
+            , ( "is_talking", Zak.nativeExpression "function(actor): return actor._is_talking end" )
+            , ( "position", Zak.nativeExpression "function(actor): return actor._position end" )
+            , ( "facing", Zak.nativeExpression "function(actor): return actor._direction end" )
+            , ( "is_in_scene", Zak.nativeExpression "function(actor, room): return actor._scene == room._id end" )
+            , ( "select", Zak.nativeFunction selectNative )
+            , ( "current", Zak.nativeFunction (Load.reservedGlobal "_current_actor") )
+            ]
+      )
+    ]
 
 
 {-| `Actor.say_line(actor, line, ...)` — queues a `"say_line"` effect naming
@@ -1829,11 +1799,11 @@ the table's shape beyond that one field. Actor first, matching
 `Array`/`Table`'s own "structure first" convention (`Array.get(array,
 index)`, `Table.set(table, key, value)`).
 -}
-sayLine : State -> List Value -> Result RuntimeError ( Value, State )
-sayLine state args =
+sayLine : List Value -> World -> Result RuntimeError ( Value, World )
+sayLine args world =
     case args of
         actorValue :: ((_ :: _) as lineValues) ->
-            case ( Load.actorId state actorValue, sayLineTexts lineValues ) of
+            case ( Load.actorId world actorValue, sayLineTexts lineValues ) of
                 ( Nothing, _ ) ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
 
@@ -1841,10 +1811,10 @@ sayLine state args =
                     Err (TypeError { expected = "String or nil", got = other })
 
                 ( Just _, Ok [] ) ->
-                    Ok ( VNil, state )
+                    Ok ( Nil, world )
 
                 ( Just actorId, Ok texts ) ->
-                    Ok ( VNil, Load.pushEffect "say_line" (Load.idValue actorId :: List.map VString texts) state )
+                    Ok ( Nil, Load.pushEffect "say_line" (Load.idValue actorId :: List.map String texts) world )
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
@@ -1858,10 +1828,10 @@ sayLineTexts values =
     List.foldr
         (\value result ->
             case value of
-                VString text ->
+                String text ->
                     Result.map ((::) text) result
 
-                VNil ->
+                Nil ->
                     result
 
                 other ->
@@ -1879,11 +1849,11 @@ there's simply no "current actor" concept for a defaulted argument to
 resolve to (see `sayLine(text)`'s own gap, below), so this stays its own
 function regardless.
 -}
-shutUp : State -> List Value -> Result RuntimeError ( Value, State )
-shutUp state args =
+shutUp : List Value -> World -> Result RuntimeError ( Value, World )
+shutUp args world =
     case args of
         [] ->
-            Ok ( VNil, Load.pushEffect "shut_up" [] state )
+            Ok ( Nil, Load.pushEffect "shut_up" [] world )
 
         _ ->
             Err (WrongArgCount { expected = 0, got = List.length args })
@@ -1908,32 +1878,32 @@ direction with an object either).
 Named `walkToNative`, not `walkTo` -- this module's `walkTo` (actor
 movement, above) already owns that name.
 -}
-walkToNative : State -> List Value -> Result RuntimeError ( Value, State )
-walkToNative state args =
+walkToNative : List Value -> World -> Result RuntimeError ( Value, World )
+walkToNative args world =
     case args of
         [ actorValue, targetValue ] ->
-            case Load.actorId state actorValue of
+            case Load.actorId world actorValue of
                 Just actorId ->
-                    case Load.actorId state targetValue of
+                    case Load.actorId world targetValue of
                         Just targetId ->
-                            Ok ( VNil, Load.pushEffect "walk_to_object" [ Load.idValue actorId, Load.idValue targetId ] state )
+                            Ok ( Nil, Load.pushEffect "walk_to_object" [ Load.idValue actorId, Load.idValue targetId ] world )
 
                         Nothing ->
-                            walkToPositionEffect state actorId targetValue []
+                            walkToPositionEffect world actorId targetValue []
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
 
-        [ actorValue, targetValue, VString dirString ] ->
-            case ( Load.actorId state actorValue, Direction.fromString dirString ) of
+        [ actorValue, targetValue, String dirString ] ->
+            case ( Load.actorId world actorValue, Direction.fromString dirString ) of
                 ( Just actorId, Just _ ) ->
-                    walkToPositionEffect state actorId targetValue [ VString dirString ]
+                    walkToPositionEffect world actorId targetValue [ String dirString ]
 
                 ( Nothing, _ ) ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
 
                 ( _, Nothing ) ->
-                    Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = VString dirString })
+                    Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = String dirString })
 
         [ _, _, other ] ->
             Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = other })
@@ -1945,11 +1915,11 @@ walkToNative state args =
 {-| `"walk_to_position"` for a `{ x, y }` `target`, with `extra` (the
 direction, if any) after the position.
 -}
-walkToPositionEffect : State -> ActorId -> Value -> List Value -> Result RuntimeError ( Value, State )
+walkToPositionEffect : World -> ActorId -> Value -> List Value -> Result RuntimeError ( Value, World )
 walkToPositionEffect state actorId targetValue extra =
     case ( Load.actorId state targetValue, Load.readField state targetValue "x", Load.readField state targetValue "y" ) of
-        ( Nothing, Just (VNumber x), Just (VNumber y) ) ->
-            Ok ( VNil, Load.pushEffect "walk_to_position" ([ Load.idValue actorId, VNumber x, VNumber y ] ++ extra) state )
+        ( Nothing, Just (Number x), Just (Number y) ) ->
+            Ok ( Nil, Load.pushEffect "walk_to_position" ([ Load.idValue actorId, Number x, Number y ] ++ extra) state )
 
         _ ->
             Err (TypeError { expected = "a { x, y } position, or an object or actor table (a direction only goes with a position)", got = targetValue })
@@ -1966,30 +1936,27 @@ the costume's own animation list is in scope.
 **Unifies what used to be two separate functions**, `play_animation`/
 `loop_animation` — `loop` used to have no way to default, since Zak had
 no default-argument mechanism at all when this was first split; now
-that it does (`function(a, b=1): ... end`, `Zak.Internal.Interpreter.
-evalDefaultArgs`), one function with an omittable trailing argument is
+that it does (`function(a, b=1): ... end`), one function with an
+omittable trailing argument is
 the natural shape, matching the real reference signature directly
 (`playAnimation(actor,animation[,loop])`, `design/Actor Functions.md`).
 That said, `loop=false` here isn't literally Zak's own default-argument
-syntax — that mechanism only applies to `function(...)` closures
-(`VFunction`), evaluated via `evalDefaultArgs` against the closure's own
-captured scope. A `NativeFunction` like this one gets no such help from
-the interpreter (`Zak.Internal.Interpreter.resolveNative`'s `NativeFunction fn ->
-( VNative fn, state )` does no arity handling at all before calling
-`fn`) — so the *same calling convention* (omit the trailing argument, get
+syntax — that mechanism only applies to functions written in Zak. A
+`Zak.nativeFunction` like this one gets no such help: it receives
+exactly the arguments the script passed — so the *same calling convention* (omit the trailing argument, get
 a sensible default) is implemented here by simply accepting both a
 2- and 3-element argument list directly, in Elm.
 -}
-playAnimation : State -> List Value -> Result RuntimeError ( Value, State )
-playAnimation state args =
+playAnimation : List Value -> World -> Result RuntimeError ( Value, World )
+playAnimation args world =
     case args of
-        [ actorValue, VString name ] ->
-            playAnimationEffect state actorValue name False
+        [ actorValue, String name ] ->
+            playAnimationEffect world actorValue name False
 
-        [ actorValue, VString name, VBool loop ] ->
-            playAnimationEffect state actorValue name loop
+        [ actorValue, String name, Bool loop ] ->
+            playAnimationEffect world actorValue name loop
 
-        [ _, VString _, other ] ->
+        [ _, String _, other ] ->
             Err (TypeError { expected = "Bool", got = other })
 
         [ _, other ] ->
@@ -2002,11 +1969,11 @@ playAnimation state args =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-playAnimationEffect : State -> Value -> String -> Bool -> Result RuntimeError ( Value, State )
+playAnimationEffect : World -> Value -> String -> Bool -> Result RuntimeError ( Value, World )
 playAnimationEffect state actorValue name loop =
     case Load.actorId state actorValue of
         Just actorId ->
-            Ok ( VNil, Load.pushEffect "play_animation" [ Load.idValue actorId, VString name, VBool loop ] state )
+            Ok ( Nil, Load.pushEffect "play_animation" [ Load.idValue actorId, String name, Bool loop ] state )
 
         Nothing ->
             Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2021,13 +1988,13 @@ scripted sequence, swap back afterward, both via this same native).
 `actor.currentCostume`, the same "queue an effect, never touch the game
 directly" shape every other native in this section follows.
 -}
-setCostumeNative : State -> List Value -> Result RuntimeError ( Value, State )
-setCostumeNative state args =
+setCostumeNative : List Value -> World -> Result RuntimeError ( Value, World )
+setCostumeNative args world =
     case args of
-        [ actorValue, VString name ] ->
-            case Load.actorId state actorValue of
+        [ actorValue, String name ] ->
+            case Load.actorId world actorValue of
                 Just actorId ->
-                    Ok ( VNil, Load.pushEffect "set_costume" [ Load.idValue actorId, VString name ] state )
+                    Ok ( Nil, Load.pushEffect "set_costume" [ Load.idValue actorId, String name ] world )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2061,19 +2028,19 @@ is already fully wired, since `Engine.Actor.runScript`'s own "face the
 target before running a verb" logic already produces one today; this
 native is the first thing that lets a script produce one *directly*.
 -}
-faceNative : State -> List Value -> Result RuntimeError ( Value, State )
-faceNative state args =
+faceNative : List Value -> World -> Result RuntimeError ( Value, World )
+faceNative args world =
     case args of
-        [ actorValue, VString dirString ] ->
-            case ( Load.actorId state actorValue, Direction.fromString dirString ) of
+        [ actorValue, String dirString ] ->
+            case ( Load.actorId world actorValue, Direction.fromString dirString ) of
                 ( Just actorId, Just _ ) ->
-                    Ok ( VNil, Load.pushEffect "face" [ Load.idValue actorId, VString dirString ] state )
+                    Ok ( Nil, Load.pushEffect "face" [ Load.idValue actorId, String dirString ] world )
 
                 ( Nothing, _ ) ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
 
                 ( _, Nothing ) ->
-                    Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = VString dirString })
+                    Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = String dirString })
 
         [ _, other ] ->
             Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = other })
@@ -2110,26 +2077,26 @@ natives in this table, never a single one branching on arg count,
 matching `set_costume`/`set_hotspot`/`set_ignores_walkboxes`'s own
 already-established naming.
 -}
-setUsePositionNative : State -> List Value -> Result RuntimeError ( Value, State )
-setUsePositionNative state args =
+setUsePositionNative : List Value -> World -> Result RuntimeError ( Value, World )
+setUsePositionNative args world =
     case args of
-        [ actorValue, posValue, VString dirString ] ->
+        [ actorValue, posValue, String dirString ] ->
             let
                 resolved =
                     Maybe.map3 (\actorId x y -> { actorId = actorId, x = x, y = y })
-                        (Load.actorId state actorValue)
-                        (numberField state posValue "x")
-                        (numberField state posValue "y")
+                        (Load.actorId world actorValue)
+                        (numberField world posValue "x")
+                        (numberField world posValue "y")
             in
             case ( resolved, Direction.fromString dirString ) of
                 ( Just { actorId, x, y }, Just _ ) ->
-                    Ok ( VNil, Load.pushEffect "use_position" [ Load.idValue actorId, VNumber x, VNumber y, VString dirString ] state )
+                    Ok ( Nil, Load.pushEffect "use_position" [ Load.idValue actorId, Number x, Number y, String dirString ] world )
 
                 ( Nothing, _ ) ->
                     Err (TypeError { expected = "an actor table and a { x, y } table", got = posValue })
 
                 ( _, Nothing ) ->
-                    Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = VString dirString })
+                    Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = String dirString })
 
         [ _, _, other ] ->
             Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = other })
@@ -2152,16 +2119,16 @@ Read back with `Actor.state(object)`, a stamped field like
 `Actor.position`: it reflects the set from the next engine call on, not
 later in the same one.
 -}
-setStateNative : State -> List Value -> Result RuntimeError ( Value, State )
-setStateNative state args =
+setStateNative : List Value -> World -> Result RuntimeError ( Value, World )
+setStateNative args world =
     case args of
-        [ objectValue, VString name ] ->
-            setStateEffect state objectValue name False
+        [ objectValue, String name ] ->
+            setStateEffect world objectValue name False
 
-        [ objectValue, VString name, VBool instant ] ->
-            setStateEffect state objectValue name instant
+        [ objectValue, String name, Bool instant ] ->
+            setStateEffect world objectValue name instant
 
-        [ _, VString _, other ] ->
+        [ _, String _, other ] ->
             Err (TypeError { expected = "Bool", got = other })
 
         [ _, other ] ->
@@ -2174,11 +2141,11 @@ setStateNative state args =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-setStateEffect : State -> Value -> String -> Bool -> Result RuntimeError ( Value, State )
+setStateEffect : World -> Value -> String -> Bool -> Result RuntimeError ( Value, World )
 setStateEffect state objectValue name instant =
     case Load.actorId state objectValue of
         Just actorId ->
-            Ok ( VNil, Load.pushEffect "set_state" [ Load.idValue actorId, VString name, VBool instant ] state )
+            Ok ( Nil, Load.pushEffect "set_state" [ Load.idValue actorId, String name, Bool instant ] state )
 
         Nothing ->
             Err (TypeError { expected = "an actor table (with an id field)", got = objectValue })
@@ -2189,13 +2156,13 @@ setStateEffect state objectValue name instant =
 `Walking` motor (`stopWalking`, above), the exact mirror of how
 `SilenceAllActors` already stops talking via `silence`.
 -}
-stopWalkingNative : State -> List Value -> Result RuntimeError ( Value, State )
-stopWalkingNative state args =
+stopWalkingNative : List Value -> World -> Result RuntimeError ( Value, World )
+stopWalkingNative args world =
     case args of
         [ actorValue ] ->
-            case Load.actorId state actorValue of
+            case Load.actorId world actorValue of
                 Just actorId ->
-                    Ok ( VNil, Load.pushEffect "stop_walking" [ Load.idValue actorId ] state )
+                    Ok ( Nil, Load.pushEffect "stop_walking" [ Load.idValue actorId ] world )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2217,15 +2184,15 @@ resolve immediately, same "whole table, not just an id" convention), and
 `Main.elm`'s `applyChangesHelp` is what actually lands this onto
 `PlayingModel.currentActorId`.
 -}
-selectNative : State -> List Value -> Result RuntimeError ( Value, State )
-selectNative state args =
+selectNative : List Value -> World -> Result RuntimeError ( Value, World )
+selectNative args world =
     case args of
         [ actorValue ] ->
-            case Load.actorId state actorValue of
+            case Load.actorId world actorValue of
                 Just actorId ->
                     Ok
-                        ( VNil
-                        , state
+                        ( Nil
+                        , world
                             |> bindReservedGlobal "_current_actor" actorValue
                             |> Load.pushEffect "select_actor" [ Load.idValue actorId ]
                         )
@@ -2247,13 +2214,13 @@ points only happens where live actor state genuinely is in scope:
 anchor position and direction, then delegates into the existing
 `ActorWalkToPosition` case to avoid duplicating any walk-start logic.
 -}
-walkForwardNative : State -> List Value -> Result RuntimeError ( Value, State )
-walkForwardNative state args =
+walkForwardNative : List Value -> World -> Result RuntimeError ( Value, World )
+walkForwardNative args world =
     case args of
-        [ actorValue, VNumber distance ] ->
-            case Load.actorId state actorValue of
+        [ actorValue, Number distance ] ->
+            case Load.actorId world actorValue of
                 Just actorId ->
-                    Ok ( VNil, Load.pushEffect "walk_forward" [ Load.idValue actorId, VNumber distance ] state )
+                    Ok ( Nil, Load.pushEffect "walk_forward" [ Load.idValue actorId, Number distance ] world )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2281,11 +2248,11 @@ The room is always given. DeloresDev also has `actorAt(actor, spot)`,
 taking the room from the spot, which hides a room change in the call; it
 isn't ported.
 -}
-placeAtNative : State -> List Value -> Result RuntimeError ( Value, State )
-placeAtNative state args =
+placeAtNative : List Value -> World -> Result RuntimeError ( Value, World )
+placeAtNative args world =
     case args of
         [ actorValue, roomValue, targetValue ] ->
-            case ( Load.actorId state actorValue, Load.sceneId state roomValue ) of
+            case ( Load.actorId world actorValue, Load.sceneId world roomValue ) of
                 ( Nothing, _ ) ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
 
@@ -2293,23 +2260,23 @@ placeAtNative state args =
                     Err (TypeError { expected = "a scene table (with an id field)", got = roomValue })
 
                 ( Just actorId, Just roomId ) ->
-                    case Load.actorId state targetValue of
+                    case Load.actorId world targetValue of
                         Just targetId ->
-                            case numberField state targetValue "_scene_id" of
+                            case numberField world targetValue "_scene_id" of
                                 Just targetRoomId ->
                                     if round targetRoomId == roomId then
-                                        Ok ( VNil, Load.pushEffect "place_at_object" [ Load.idValue actorId, Load.idValue roomId, Load.idValue targetId ] state )
+                                        Ok ( Nil, Load.pushEffect "place_at_object" [ Load.idValue actorId, Load.idValue roomId, Load.idValue targetId ] world )
 
                                     else
                                         Err (TypeError { expected = "an object or spot of that same scene", got = targetValue })
 
                                 Nothing ->
-                                    Ok ( VNil, Load.pushEffect "place_at_object" [ Load.idValue actorId, Load.idValue roomId, Load.idValue targetId ] state )
+                                    Ok ( Nil, Load.pushEffect "place_at_object" [ Load.idValue actorId, Load.idValue roomId, Load.idValue targetId ] world )
 
                         Nothing ->
-                            case ( numberField state targetValue "x", numberField state targetValue "y" ) of
+                            case ( numberField world targetValue "x", numberField world targetValue "y" ) of
                                 ( Just x, Just y ) ->
-                                    Ok ( VNil, Load.pushEffect "place_at_position" [ Load.idValue actorId, Load.idValue roomId, VNumber x, VNumber y ] state )
+                                    Ok ( Nil, Load.pushEffect "place_at_position" [ Load.idValue actorId, Load.idValue roomId, Number x, Number y ] world )
 
                                 _ ->
                                     Err (TypeError { expected = "a { x, y } position, or an object, spot or actor table", got = targetValue })
@@ -2331,22 +2298,22 @@ the two corners into a `Rect`; this native just validates and forwards
 them, the same "decode, don't compute" shape `use_position` already
 follows for its own position argument.
 -}
-setHotspotNative : State -> List Value -> Result RuntimeError ( Value, State )
-setHotspotNative state args =
+setHotspotNative : List Value -> World -> Result RuntimeError ( Value, World )
+setHotspotNative args world =
     case args of
         [ actorValue, topLeft, bottomRight ] ->
             let
                 resolved =
                     Maybe.map5 (\actorId x1 y1 x2 y2 -> { actorId = actorId, x1 = x1, y1 = y1, x2 = x2, y2 = y2 })
-                        (Load.actorId state actorValue)
-                        (numberField state topLeft "x")
-                        (numberField state topLeft "y")
-                        (numberField state bottomRight "x")
-                        (numberField state bottomRight "y")
+                        (Load.actorId world actorValue)
+                        (numberField world topLeft "x")
+                        (numberField world topLeft "y")
+                        (numberField world bottomRight "x")
+                        (numberField world bottomRight "y")
             in
             case resolved of
                 Just { actorId, x1, y1, x2, y2 } ->
-                    Ok ( VNil, Load.pushEffect "set_hotspot" [ Load.idValue actorId, VNumber x1, VNumber y1, VNumber x2, VNumber y2 ] state )
+                    Ok ( Nil, Load.pushEffect "set_hotspot" [ Load.idValue actorId, Number x1, Number y1, Number x2, Number y2 ] world )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table and two { x, y } corner tables", got = topLeft })
@@ -2371,7 +2338,7 @@ duplicating the 2-vs-3-argument dispatch twice; `hideLayerNative`/
 Same `[actor, layer]` / `[actor, layer, state]` dispatch shape
 `Actor.play_animation` already established, including its exact
 `WrongArgCount { expected = 3, ... }` fallback (the max arity) --
-`playAnimation`'s own doc explains why a `NativeFunction` needs this
+`playAnimation`'s own doc explains why a `Zak.nativeFunction` needs this
 Elm-side arity handling instead of literal Zak default-argument syntax.
 
 Pushes a `"set_layer_visible"` effect naming `actor`'s id, `layer`, and
@@ -2379,19 +2346,19 @@ the *resolved* `visible` boolean -- `Engine.Load.toWorldChange` and
 everything downstream only ever needs the final outcome, not which name
 or which direction of `state` produced it.
 -}
-layerVisibilityNative : Bool -> State -> List Value -> Result RuntimeError ( Value, State )
-layerVisibilityNative whenStateTrue state args =
+layerVisibilityNative : Bool -> List Value -> World -> Result RuntimeError ( Value, World )
+layerVisibilityNative whenStateTrue args world =
     case args of
-        [ actorValue, VString layer ] ->
-            layerVisibilityEffect state actorValue layer whenStateTrue
+        [ actorValue, String layer ] ->
+            layerVisibilityEffect world actorValue layer whenStateTrue
 
-        [ actorValue, VString layer, VBool stateArg ] ->
-            layerVisibilityEffect state actorValue layer (stateArg == whenStateTrue)
+        [ actorValue, String layer, Bool stateArg ] ->
+            layerVisibilityEffect world actorValue layer (stateArg == whenStateTrue)
 
         [ _, other ] ->
             Err (TypeError { expected = "String", got = other })
 
-        [ _, VString _, other ] ->
+        [ _, String _, other ] ->
             Err (TypeError { expected = "Bool", got = other })
 
         [ _, other, _ ] ->
@@ -2401,22 +2368,22 @@ layerVisibilityNative whenStateTrue state args =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-layerVisibilityEffect : State -> Value -> String -> Bool -> Result RuntimeError ( Value, State )
+layerVisibilityEffect : World -> Value -> String -> Bool -> Result RuntimeError ( Value, World )
 layerVisibilityEffect state actorValue layer visible =
     case Load.actorId state actorValue of
         Just actorId ->
-            Ok ( VNil, Load.pushEffect "set_layer_visible" [ Load.idValue actorId, VString layer, VBool visible ] state )
+            Ok ( Nil, Load.pushEffect "set_layer_visible" [ Load.idValue actorId, String layer, Bool visible ] state )
 
         Nothing ->
             Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
 
 
-hideLayerNative : State -> List Value -> Result RuntimeError ( Value, State )
+hideLayerNative : List Value -> World -> Result RuntimeError ( Value, World )
 hideLayerNative =
     layerVisibilityNative False
 
 
-showLayerNative : State -> List Value -> Result RuntimeError ( Value, State )
+showLayerNative : List Value -> World -> Result RuntimeError ( Value, World )
 showLayerNative =
     layerVisibilityNative True
 
@@ -2437,13 +2404,13 @@ Pushes the *resolved* `ignoresWalkboxes` boolean, not the raw argument --
 ever need the final outcome, same shape `layerVisibilityEffect` already
 establishes for `hide_layer`/`show_layer`.
 -}
-useWalkboxSetNative : State -> List Value -> Result RuntimeError ( Value, State )
-useWalkboxSetNative state args =
+useWalkboxSetNative : List Value -> World -> Result RuntimeError ( Value, World )
+useWalkboxSetNative args world =
     case args of
-        [ actorValue, VBool useWalkboxes ] ->
-            case Load.actorId state actorValue of
+        [ actorValue, Bool useWalkboxes ] ->
+            case Load.actorId world actorValue of
                 Just actorId ->
-                    Ok ( VNil, Load.pushEffect "set_ignores_walkboxes" [ Load.idValue actorId, VBool (not useWalkboxes) ] state )
+                    Ok ( Nil, Load.pushEffect "set_ignores_walkboxes" [ Load.idValue actorId, Bool (not useWalkboxes) ] world )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2463,13 +2430,13 @@ the object (`findAt` skips a non-interactive one). Read back with
 Setting an object's state to `GONE` also makes it non-interactive
 (`setState`); this is how to make it interactive again.
 -}
-setInteractiveNative : State -> List Value -> Result RuntimeError ( Value, State )
-setInteractiveNative state args =
+setInteractiveNative : List Value -> World -> Result RuntimeError ( Value, World )
+setInteractiveNative args world =
     case args of
-        [ objectValue, VBool interactive ] ->
-            case Load.actorId state objectValue of
+        [ objectValue, Bool interactive ] ->
+            case Load.actorId world objectValue of
                 Just actorId ->
-                    Ok ( VNil, Load.pushEffect "set_interactive" [ Load.idValue actorId, VBool interactive ] state )
+                    Ok ( Nil, Load.pushEffect "set_interactive" [ Load.idValue actorId, Bool interactive ] world )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = objectValue })
@@ -2481,10 +2448,10 @@ setInteractiveNative state args =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-numberField : State -> Value -> String -> Maybe Float
+numberField : World -> Value -> String -> Maybe Float
 numberField state value fieldName =
     case Load.readField state value fieldName of
-        Just (VNumber n) ->
+        Just (Number n) ->
             Just n
 
         _ ->

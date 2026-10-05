@@ -40,7 +40,7 @@ import WebGL
 import WebGL.Texture as GLTexture
 import Zak.Helpers
 import Zak.Interpreter as Interpreter
-import Zak.Runtime exposing (Env, LogLevel(..), RuntimeError(..), State, Value(..))
+import Zak.Runtime exposing (Effect(..), Env, LogLevel(..), RuntimeError(..), State, Value(..))
 
 
 {-| Fallback pixel scaling factor, used only while a room's `SceneAssets`
@@ -111,6 +111,11 @@ type alias PlayingModel =
     -}
     , currentActorId : Maybe ActorId
     , pendingChanges : List WorldChange
+
+    -- Console lines waiting for `withConsoleLogs`, oldest first: a
+    -- script's own `Debug.log*` (through `ScriptLog`) and the engine's
+    -- own messages (`logMessage`).
+    , consoleLogs : List ( LogLevel, String )
     , lastFrameTime : Posix
     , camera : Camera
     , fx : SceneFx
@@ -427,6 +432,7 @@ initPlaying startingScene scenes spriteSheetData textures costumeAnimations sour
     , actors = Dict.empty
     , currentActorId = Nothing
     , pendingChanges = []
+    , consoleLogs = []
     , lastFrameTime = Time.millisToPosix 0
     , camera = Camera.init width height width height
     , fx = SceneFx.none
@@ -471,7 +477,7 @@ type Msg
     | GotRandomSeed Posix
 
 
-{-| Every drained `LogEntry` goes out as *one* ordered list per call, not
+{-| Every console line goes out as *one* ordered list per call, not
 one call per entry: `Cmd.batch` doesn't promise same-order dispatch for
 independently-mapped port calls, and in a real browser one-call-per-entry
 came back in reverse order. `game.html` subscribes and iterates the list
@@ -501,42 +507,67 @@ update msg model =
             ( model, Cmd.none )
 
 
-{-| The game's one log drain: after every `update`, whatever the Zak side
-queued in `zakState.pendingLogs` (a script's own `Debug.log*`, plus the
-engine's own `logError`s) goes to the browser console, and the queue is
-emptied -- without this, logs were silently lost *and* `pendingLogs`
-grew for the whole session. Draining here, once, rather than next to
-each of the many places `zakState` changes (clicks, ticks, `ChangeRoom`,
-`callGlobal`, ...), means a new one can't forget to.
+{-| The game's one log drain: after every `update`, whatever is waiting in
+`consoleLogs` (a script's own `Debug.log*`, plus the engine's own
+`logError`s) goes to the browser console, and the buffer is emptied.
+Draining here, once, rather than next to each of the many places a line
+can be added (clicks, ticks, `ChangeRoom`, `callGlobal`, ...), means a
+new one can't forget to.
 -}
 withConsoleLogs : ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
 withConsoleLogs ( model, cmd ) =
     case model of
         Playing playing ->
-            case Interpreter.drainLogs playing.zakState of
-                ( [], _ ) ->
+            case playing.consoleLogs of
+                [] ->
                     ( model, cmd )
 
-                ( entries, zakState ) ->
-                    ( Playing { playing | zakState = zakState }
-                    , Cmd.batch [ cmd, logToConsole (List.map Zak.Helpers.toConsoleEntry entries) ]
+                entries ->
+                    ( Playing { playing | consoleLogs = [] }
+                    , Cmd.batch [ cmd, logToConsole (List.map consoleEntry entries) ]
                     )
 
         _ ->
             ( model, cmd )
 
 
-{-| Queues an engine-side message into the same log queue a script's own
-`Debug.log*` uses, so it reaches the console through `withConsoleLogs`,
-in order with the script's own output.
+{-| One line as the record `logToConsole` sends: `game.html` calls
+`console[entry.level](entry.message)`.
+-}
+consoleEntry : ( LogLevel, String ) -> { level : String, message : String }
+consoleEntry ( level, message ) =
+    { level = consoleMethod level, message = message }
+
+
+{-| The browser `console` method for each `LogLevel`. Only `LogWarning`
+differs from its Zak name: `console.warn`, not `console.warning`.
+-}
+consoleMethod : LogLevel -> String
+consoleMethod level =
+    case level of
+        LogPrint ->
+            "log"
+
+        LogDebug ->
+            "debug"
+
+        LogInfo ->
+            "info"
+
+        LogWarning ->
+            "warn"
+
+        LogError ->
+            "error"
+
+
+{-| Adds a line to `consoleLogs`, the same buffer a script's own
+`Debug.log*` lines reach through `ScriptLog`, so it reaches the console
+through `withConsoleLogs`, in order with the script's own output.
 -}
 logMessage : LogLevel -> String -> PlayingModel -> PlayingModel
 logMessage level message model =
-    let
-        zakState =
-            model.zakState
-    in
-    { model | zakState = { zakState | pendingLogs = zakState.pendingLogs ++ [ { level = level, message = message } ] } }
+    { model | consoleLogs = model.consoleLogs ++ [ ( level, message ) ] }
 
 
 logError : String -> PlayingModel -> PlayingModel
@@ -556,9 +587,8 @@ Asked again on every mouse move, where DeloresDev builds the text once on
 entering an object and only moves it after: same text, simpler state.
 
 Read-only by construction: the `State` the call returns is dropped, apart
-from its `pendingLogs` (it started out as `model.zakState`, so those are
-a superset), so a `Debug.log` inside hover code still reaches the
-console. An error is logged on *every* mouse move, deliberately not
+from the `Log`s it queued (`keepLogs`), so a `Debug.log` inside hover
+code still reaches the console. An error is logged on *every* mouse move, deliberately not
 deduplicated -- a broken `_create_hover_name` is a bug to fix, not a
 state to live with quietly.
 -}
@@ -603,16 +633,33 @@ hoverTarget state table text =
 
 
 {-| Keeps only the `Debug.log*` output of a read-only Zak query (hover
-text, the inventory view): `state` began as `model.zakState`, so its
-`pendingLogs` are a superset of the model's own.
+text, the inventory view, the verb menu): `state` began as
+`model.zakState`, so its queue is the model's own followed by whatever
+the query added. Only those new `Log`s reach `consoleLogs`; the query's
+other effects are dropped along with its `State`.
 -}
 keepLogs : State -> PlayingModel -> PlayingModel
 keepLogs state model =
     let
-        zakState =
-            model.zakState
+        ( before, _ ) =
+            Interpreter.drainEffects model.zakState
+
+        ( after, _ ) =
+            Interpreter.drainEffects state
+
+        logs =
+            List.filterMap
+                (\effect ->
+                    case effect of
+                        Log level message ->
+                            Just ( level, message )
+
+                        Effect _ _ ->
+                            Nothing
+                )
+                (List.drop (List.length before) after)
     in
-    { model | zakState = { zakState | pendingLogs = state.pendingLogs } }
+    { model | consoleLogs = model.consoleLogs ++ logs }
 
 
 {-| A mouse event's position in screen pixels -- the scene wrapper's own
@@ -1577,6 +1624,9 @@ applyChangesHelp dt changes model =
 
                 ScriptError message ->
                     applyChangesHelp dt rest (logError message model)
+
+                ScriptLog level message ->
+                    applyChangesHelp dt rest (logMessage level message model)
 
                 SilenceAllActors ->
                     applyChangesHelp dt

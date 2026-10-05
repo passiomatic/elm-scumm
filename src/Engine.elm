@@ -29,7 +29,7 @@ import Engine.SceneFx exposing (..)
 import Engine.Geometry exposing (Rect)
 import Set exposing (Set)
 import Time exposing (Posix)
-import Zak.Runtime exposing (ThreadId, Value)
+import Zak.Runtime exposing (LogLevel, ThreadId, Value)
 
 
 
@@ -335,6 +335,7 @@ type WorldChange
     | ActorSetIgnoresWalkboxes ActorId Bool
     | ActorSetInteractive ActorId Bool
     | ScriptError String
+    | ScriptLog LogLevel String
     | StartFx SceneFx
     | SilenceAllActors
 

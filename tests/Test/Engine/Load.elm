@@ -11,7 +11,7 @@ import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Zak.Interpreter as I
-import Zak.Runtime exposing (Env, State, Value(..))
+import Zak.Runtime exposing (Effect(..), Env, LogLevel(..), State, Value(..))
 
 
 {-| A fresh world seeded with `Engine.Natives.natives` (`_create_actor`/
@@ -188,43 +188,43 @@ suite =
         , describe "toWorldChange (pure -- a hand-built Effect, no script needed)" <|
             [ test "say_line" <|
                 \_ ->
-                    Load.toWorldChange { name = "say_line", args = [ VNumber 1000, VString "Hi" ] }
+                    Load.toWorldChange (Effect "say_line" [ VNumber 1000, VString "Hi" ])
                         |> Expect.equal (Just (ActorSay 1000 "Hi" []))
             , test "say_line with several lines" <|
                 \_ ->
-                    Load.toWorldChange { name = "say_line", args = [ VNumber 1000, VString "One", VString "Two", VString "Three" ] }
+                    Load.toWorldChange (Effect "say_line" [ VNumber 1000, VString "One", VString "Two", VString "Three" ])
                         |> Expect.equal (Just (ActorSay 1000 "One" [ "Two", "Three" ]))
             , test "say_line with a non-string line" <|
                 \_ ->
-                    Load.toWorldChange { name = "say_line", args = [ VNumber 1000, VString "One", VNumber 2 ] }
+                    Load.toWorldChange (Effect "say_line" [ VNumber 1000, VString "One", VNumber 2 ])
                         |> Expect.equal Nothing
             , test "walk_to_position" <|
                 \_ ->
-                    Load.toWorldChange { name = "walk_to_position", args = [ VNumber 1000, VNumber 10, VNumber 20 ] }
+                    Load.toWorldChange (Effect "walk_to_position" [ VNumber 1000, VNumber 10, VNumber 20 ])
                         |> Expect.equal (Just (ActorWalkToPosition 1000 (Vector2.vec2 10 20) Nothing))
             , test "walk_to_position with a direction" <|
                 \_ ->
-                    Load.toWorldChange { name = "walk_to_position", args = [ VNumber 1000, VNumber 10, VNumber 20, VString "Back" ] }
+                    Load.toWorldChange (Effect "walk_to_position" [ VNumber 1000, VNumber 10, VNumber 20, VString "Back" ])
                         |> Expect.equal (Just (ActorWalkToPosition 1000 (Vector2.vec2 10 20) (Just Back)))
             , test "walk_to_object" <|
                 \_ ->
-                    Load.toWorldChange { name = "walk_to_object", args = [ VNumber 1000, VNumber 3001 ] }
+                    Load.toWorldChange (Effect "walk_to_object" [ VNumber 1000, VNumber 3001 ])
                         |> Expect.equal (Just (ActorWalkToObject 1000 3001))
             , test "shut_up" <|
                 \_ ->
-                    Load.toWorldChange { name = "shut_up", args = [] }
+                    Load.toWorldChange (Effect "shut_up" [])
                         |> Expect.equal (Just SilenceAllActors)
             , test "enter_scene" <|
                 \_ ->
-                    Load.toWorldChange { name = "enter_scene", args = [ VNumber 1000, VNumber 3000, VNumber 7 ] }
+                    Load.toWorldChange (Effect "enter_scene" [ VNumber 1000, VNumber 3000, VNumber 7 ])
                         |> Expect.equal (Just (ChangeRoom 1000 3000 7))
             , test "play_animation, loop = False" <|
                 \_ ->
-                    Load.toWorldChange { name = "play_animation", args = [ VNumber 1000, VString "kick_back", VBool False ] }
+                    Load.toWorldChange (Effect "play_animation" [ VNumber 1000, VString "kick_back", VBool False ])
                         |> Expect.equal (Just (ActorPlayAnimation 1000 "kick_back" False))
             , test "play_animation, loop = True" <|
                 \_ ->
-                    Load.toWorldChange { name = "play_animation", args = [ VNumber 1000, VString "flip_coin_front", VBool True ] }
+                    Load.toWorldChange (Effect "play_animation" [ VNumber 1000, VString "flip_coin_front", VBool True ])
                         |> Expect.equal (Just (ActorPlayAnimation 1000 "flip_coin_front" True))
             , test "create_actor" <|
                 \_ ->
@@ -232,60 +232,64 @@ suite =
                         ( value, _ ) =
                             runWorld "return { health = 100 }"
                     in
-                    Load.toWorldChange { name = "create_actor", args = [ VNumber 1000, VString "Taylor", value ] }
+                    Load.toWorldChange (Effect "create_actor" [ VNumber 1000, VString "Taylor", value ])
                         |> Expect.equal (Just (CreateActor 1000 "Taylor" value))
             , test "select_actor" <|
                 \_ ->
-                    Load.toWorldChange { name = "select_actor", args = [ VNumber 1000 ] }
+                    Load.toWorldChange (Effect "select_actor" [ VNumber 1000 ])
                         |> Expect.equal (Just (SelectActor 1000))
             , test "place_at_position" <|
                 \_ ->
-                    Load.toWorldChange { name = "place_at_position", args = [ VNumber 1000, VNumber 3, VNumber 10, VNumber 20 ] }
+                    Load.toWorldChange (Effect "place_at_position" [ VNumber 1000, VNumber 3, VNumber 10, VNumber 20 ])
                         |> Expect.equal (Just (ActorPlaceAtPosition 1000 3 (Vector2.vec2 10 20) Nothing))
             , test "place_at_object" <|
                 \_ ->
-                    Load.toWorldChange { name = "place_at_object", args = [ VNumber 1000, VNumber 3, VNumber 3002 ] }
+                    Load.toWorldChange (Effect "place_at_object" [ VNumber 1000, VNumber 3, VNumber 3002 ])
                         |> Expect.equal (Just (ActorPlaceAtObject 1000 3 3002))
             , test "set_costume" <|
                 \_ ->
-                    Load.toWorldChange { name = "set_costume", args = [ VNumber 1000, VString "DeloresDancingAnimation" ] }
+                    Load.toWorldChange (Effect "set_costume" [ VNumber 1000, VString "DeloresDancingAnimation" ])
                         |> Expect.equal (Just (ActorSetCostume 1000 "DeloresDancingAnimation"))
             , test "face" <|
                 \_ ->
-                    Load.toWorldChange { name = "face", args = [ VNumber 1000, VString "Back" ] }
+                    Load.toWorldChange (Effect "face" [ VNumber 1000, VString "Back" ])
                         |> Expect.equal (Just (ActorSetDirection 1000 Back))
             , test "face with an unrecognized direction string is Nothing, not a crash -- the native's own validation already means this doesn't happen in practice" <|
                 \_ ->
-                    Load.toWorldChange { name = "face", args = [ VNumber 1000, VString "Sideways" ] }
+                    Load.toWorldChange (Effect "face" [ VNumber 1000, VString "Sideways" ])
                         |> Expect.equal Nothing
             , test "use_position" <|
                 \_ ->
-                    Load.toWorldChange { name = "use_position", args = [ VNumber 1000, VNumber 10, VNumber 20, VString "Front" ] }
+                    Load.toWorldChange (Effect "use_position" [ VNumber 1000, VNumber 10, VNumber 20, VString "Front" ])
                         |> Expect.equal (Just (ActorSetUsePosition 1000 (Vector2.vec2 10 20) Front))
             , test "stop_walking" <|
                 \_ ->
-                    Load.toWorldChange { name = "stop_walking", args = [ VNumber 1000 ] }
+                    Load.toWorldChange (Effect "stop_walking" [ VNumber 1000 ])
                         |> Expect.equal (Just (ActorStopWalking 1000))
             , test "walk_forward" <|
                 \_ ->
-                    Load.toWorldChange { name = "walk_forward", args = [ VNumber 1000, VNumber 50 ] }
+                    Load.toWorldChange (Effect "walk_forward" [ VNumber 1000, VNumber 50 ])
                         |> Expect.equal (Just (ActorWalkForward 1000 50))
             , test "set_hotspot -- the two corners become a Rect, width/height computed from their difference" <|
                 \_ ->
-                    Load.toWorldChange { name = "set_hotspot", args = [ VNumber 1000, VNumber -18, VNumber 0, VNumber 18, VNumber 70 ] }
+                    Load.toWorldChange (Effect "set_hotspot" [ VNumber 1000, VNumber -18, VNumber 0, VNumber 18, VNumber 70 ])
                         |> Expect.equal (Just (ActorSetHotspot 1000 { x = -18, y = 0, width = 36, height = 70 }))
             , test "set_layer_visible" <|
                 \_ ->
-                    Load.toWorldChange { name = "set_layer_visible", args = [ VNumber 1000, VString "pirate_hat", VBool False ] }
+                    Load.toWorldChange (Effect "set_layer_visible" [ VNumber 1000, VString "pirate_hat", VBool False ])
                         |> Expect.equal (Just (ActorSetLayerVisible 1000 "pirate_hat" False))
             , test "an unrecognized name is Nothing, not an error -- nothing left running to raise one against" <|
                 \_ ->
-                    Load.toWorldChange { name = "fly_to_the_moon", args = [] }
+                    Load.toWorldChange (Effect "fly_to_the_moon" [])
                         |> Expect.equal Nothing
             , test "a recognized name with the wrong argument shape is also Nothing, not a crash" <|
                 \_ ->
-                    Load.toWorldChange { name = "say_line", args = [ VNumber 1000 ] }
+                    Load.toWorldChange (Effect "say_line" [ VNumber 1000 ])
                         |> Expect.equal Nothing
+            , test "a script's log line becomes a ScriptLog, keeping its level" <|
+                \_ ->
+                    Load.toWorldChange (Log LogWarning "careful")
+                        |> Expect.equal (Just (ScriptLog LogWarning "careful"))
             ]
         , describe "toWorldChange, end to end -- the one test that proves the whole bridge, not just its two halves in isolation" <|
             [ test "Actor.say_line drains into an ActorSay WorldChange, alongside the create_actor effect define_actor already queues" <|

@@ -15,8 +15,9 @@ import Expect
 import List.Zipper as Zipper exposing (Zipper)
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
+import Test.Engine.HostEffects exposing (hostEffects)
 import Zak.Interpreter as I
-import Zak.Runtime as Runtime exposing (RuntimeError(..), State, Value(..))
+import Zak.Runtime as Runtime exposing (Effect(..), RuntimeError(..), State, Value(..))
 
 
 {-| A fresh world seeded with both `Engine.Natives.natives` (`_create_actor`/
@@ -179,7 +180,7 @@ runScriptSuite =
                     ( effects, _ ) =
                         I.drainEffects state
                 in
-                effects
+                hostEffects effects
                     |> List.filter (\effect -> effect.name == "say_line")
                     |> List.map .args
                     |> Expect.equal [ [ VNumber 1000, VString "Hello!" ] ]
@@ -201,7 +202,7 @@ runScriptSuite =
                     ( effects, _ ) =
                         I.drainEffects state
                 in
-                effects
+                hostEffects effects
                     |> List.filter (\effect -> effect.name == "say_line")
                     |> List.map .args
                     |> Expect.equal [ [ VNumber 1000, VString "Nothing happens." ] ]
@@ -1349,8 +1350,8 @@ reachAnimations setup verb =
                 |> Tuple.mapFirst
                     (List.filterMap
                         (\effect ->
-                            case ( effect.name, effect.args ) of
-                                ( "play_animation", [ _, VString name, _ ] ) ->
+                            case effect of
+                                Effect "play_animation" [ _, VString name, _ ] ->
                                     Just name
 
                                 _ ->

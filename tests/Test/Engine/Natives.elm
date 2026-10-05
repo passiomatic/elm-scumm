@@ -6,6 +6,7 @@ import Engine.Natives as Natives
 import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
+import Test.Engine.HostEffects exposing (hostEffects)
 import Zak.Interpreter as I exposing (Error(..))
 import Zak.Runtime as Runtime exposing (Env, RuntimeError(..), State, Value(..))
 
@@ -132,7 +133,7 @@ suite =
                 \_ ->
                     case runWithState "let a = define_actor(\"Taylor\", { health = 100 })\nreturn nil" of
                         Ok ( _, state ) ->
-                            List.map .name state.pendingEffects
+                            List.map .name (hostEffects state.pendingEffects)
                                 |> Expect.equal ("create_actor" :: List.repeat 11 "set_layer_visible" ++ [ "set_hotspot" ])
 
                         Err err ->
@@ -168,7 +169,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") state.pendingEffects
+                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state.pendingEffects)
                                 |> List.map .args
                                 |> Expect.equal
                                     ([ ( "foil_hat", False )
@@ -203,7 +204,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") state.pendingEffects
+                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state.pendingEffects)
                                 |> Expect.equal [ { name = "set_layer_visible", args = [ VNumber 1000, VString "only_this_one", VBool False ] } ]
 
                         Err err ->
@@ -244,7 +245,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.map .name state.pendingEffects
+                            List.map .name (hostEffects state.pendingEffects)
                                 |> Expect.equal ("create_actor" :: List.repeat 11 "set_layer_visible" ++ [ "set_hotspot", "say_line" ])
 
                         Err err ->

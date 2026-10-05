@@ -15,6 +15,7 @@ import Set
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Time
+import Test.Engine.HostEffects exposing (HostEffect, hostEffects)
 import Zak.Interpreter as I exposing (Error(..))
 import Zak.Runtime as Runtime exposing (NativeValue, RuntimeError(..), State, Value(..))
 
@@ -56,10 +57,10 @@ runWithScene =
 {-| The walk effects a script queued (`walk_to_position`/`walk_to_object`),
 leaving out the ones `define_actor`/`define_scene` queue themselves.
 -}
-walkToEffects : String -> Result Error (List Runtime.Effect)
+walkToEffects : String -> Result Error (List HostEffect)
 walkToEffects source =
     runWithState source
-        |> Result.map (\( _, state ) -> List.filter (\e -> e.name == "walk_to_position" || e.name == "walk_to_object") state.pendingEffects)
+        |> Result.map (\( _, state ) -> List.filter (\e -> e.name == "walk_to_position" || e.name == "walk_to_object") (hostEffects state.pendingEffects))
 
 
 runWithNatives : Dict.Dict String NativeValue -> String -> Result Error ( Value, State )
@@ -112,7 +113,7 @@ suite =
                             -- define_actor above also queues its own create_actor effect
                             -- (Engine.Natives.defineActor) -- filtered out here since this
                             -- test is only about say_line's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state.pendingEffects)
                                 |> Expect.equal [ { name = "say_line", args = [ VNumber 1000, VString "Hi there!" ] } ]
 
                         Err err ->
@@ -120,12 +121,12 @@ suite =
             , test "several lines go into one effect, nil lines dropped" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nActor.say_line(taylor, \"One\", nil, \"Two\", \"Three\")\nreturn nil"
-                        |> Result.map (Tuple.second >> .pendingEffects >> List.filter (\e -> e.name == "say_line"))
+                        |> Result.map (Tuple.second >> .pendingEffects >> hostEffects >> List.filter (\e -> e.name == "say_line"))
                         |> Expect.equal (Ok [ { name = "say_line", args = [ VNumber 1000, VString "One", VString "Two", VString "Three" ] } ])
             , test "only nil lines queue nothing" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nActor.say_line(taylor, nil, nil)\nreturn nil"
-                        |> Result.map (Tuple.second >> .pendingEffects >> List.filter (\e -> e.name == "say_line"))
+                        |> Result.map (Tuple.second >> .pendingEffects >> hostEffects >> List.filter (\e -> e.name == "say_line"))
                         |> Expect.equal (Ok [])
             , test "wrong line type" <|
                 \_ ->
@@ -163,7 +164,7 @@ suite =
                 \_ ->
                     case runWithState "Actor.shut_up()\nreturn nil" of
                         Ok ( _, state ) ->
-                            state.pendingEffects |> Expect.equal [ { name = "shut_up", args = [] } ]
+                            (hostEffects state.pendingEffects) |> Expect.equal [ { name = "shut_up", args = [] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -186,7 +187,7 @@ suite =
                         Ok ( _, state ) ->
                             -- define_actor above also queues its own create_actor effect --
                             -- filtered out here, this test is only about walk_to's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state.pendingEffects)
                                 |> Expect.equal [ { name = "walk_to_position", args = [ VNumber 1000, VNumber 10, VNumber 20 ] } ]
 
                         Err err ->
@@ -282,7 +283,7 @@ suite =
                         Ok ( _, state ) ->
                             -- define_actor above also queues its own create_actor effect --
                             -- filtered out here, this test is only about play_animation's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state.pendingEffects)
                                 |> Expect.equal [ { name = "play_animation", args = [ VNumber 1000, VString "kick_back", VBool False ] } ]
 
                         Err err ->
@@ -298,7 +299,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state.pendingEffects)
                                 |> Expect.equal [ { name = "play_animation", args = [ VNumber 1000, VString "flip_coin_front", VBool True ] } ]
 
                         Err err ->
@@ -341,7 +342,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            state.pendingEffects
+                            (hostEffects state.pendingEffects)
                                 |> Expect.equal [ { name = "set_state", args = [ VNumber 3002, VString "open", VBool False ] } ]
 
                         Err err ->
@@ -358,7 +359,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            state.pendingEffects
+                            (hostEffects state.pendingEffects)
                                 |> Expect.equal [ { name = "set_state", args = [ VNumber 3002, VString "open", VBool True ] } ]
 
                         Err err ->
@@ -385,7 +386,7 @@ suite =
             [ test "queues a set_interactive effect naming the object's id" <|
                 \_ ->
                     runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nActor.set_interactive(door, false)\nreturn nil"
-                        |> Result.map (Tuple.second >> .pendingEffects)
+                        |> Result.map (Tuple.second >> .pendingEffects >> hostEffects)
                         |> Expect.equal (Ok [ { name = "set_interactive", args = [ VNumber 3002, VBool False ] } ])
             , test "wrong second argument type" <|
                 \_ ->
@@ -429,7 +430,7 @@ suite =
                     runWithScene (setup ++ body)
 
                 doorEffects state =
-                    List.filter (\e -> List.member e.name [ "set_state", "enter_scene", "walk_forward" ]) state.pendingEffects
+                    List.filter (\e -> List.member e.name [ "set_state", "enter_scene", "walk_forward" ]) (hostEffects state.pendingEffects)
 
                 returns body =
                     run body |> Result.map Tuple.first
@@ -538,7 +539,7 @@ suite =
                         Ok ( _, state ) ->
                             -- define_actor above also queues its own create_actor effect --
                             -- filtered out here, this test is only about set_costume's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state.pendingEffects)
                                 |> Expect.equal [ { name = "set_costume", args = [ VNumber 1000, VString "DeloresDancingAnimation" ] } ]
 
                         Err err ->
@@ -572,7 +573,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state.pendingEffects)
                                 |> Expect.equal [ { name = "face", args = [ VNumber 1000, VString "Back" ] } ]
 
                         Err err ->
@@ -610,7 +611,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state.pendingEffects)
                                 |> Expect.equal [ { name = "use_position", args = [ VNumber 1000, VNumber 10, VNumber 20, VString "Front" ] } ]
 
                         Err err ->
@@ -668,7 +669,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state.pendingEffects)
                                 |> Expect.equal [ { name = "stop_walking", args = [ VNumber 1000 ] } ]
 
                         Err err ->
@@ -698,7 +699,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state.pendingEffects)
                                 |> Expect.equal [ { name = "walk_forward", args = [ VNumber 1000, VNumber 50 ] } ]
 
                         Err err ->
@@ -742,7 +743,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_hotspot") state.pendingEffects
+                            List.filter (\e -> e.name == "set_hotspot") (hostEffects state.pendingEffects)
                                 |> Expect.equal
                                     [ { name = "set_hotspot", args = [ VNumber 1000, VNumber -18, VNumber -20, VNumber 18, VNumber 50 ] }
                                     , { name = "set_hotspot", args = [ VNumber 1000, VNumber -10, VNumber -5, VNumber 10, VNumber 40 ] }
@@ -789,7 +790,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") state.pendingEffects
+                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state.pendingEffects)
                                 |> List.reverse
                                 |> List.head
                                 |> Expect.equal (Just { name = "set_layer_visible", args = [ VNumber 1000, VString "pirate_hat", VBool False ] })
@@ -807,7 +808,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") state.pendingEffects
+                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state.pendingEffects)
                                 |> List.reverse
                                 |> List.head
                                 |> Expect.equal (Just { name = "set_layer_visible", args = [ VNumber 1000, VString "pirate_hat", VBool True ] })
@@ -825,7 +826,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") state.pendingEffects
+                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state.pendingEffects)
                                 |> List.reverse
                                 |> List.head
                                 |> Expect.equal (Just { name = "set_layer_visible", args = [ VNumber 1000, VString "pirate_hat", VBool False ] })
@@ -843,7 +844,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") state.pendingEffects
+                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state.pendingEffects)
                                 |> List.reverse
                                 |> List.head
                                 |> Expect.equal (Just { name = "set_layer_visible", args = [ VNumber 1000, VString "pirate_hat", VBool True ] })
@@ -861,7 +862,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") state.pendingEffects
+                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state.pendingEffects)
                                 |> List.reverse
                                 |> List.head
                                 |> Expect.equal (Just { name = "set_layer_visible", args = [ VNumber 1000, VString "pirate_hat", VBool False ] })
@@ -1002,7 +1003,7 @@ suite =
                             -- define_actor above also queues its own create_actor effect, and
                             -- define_scene a set_interactive for each object it adds --
                             -- filtered out here, this test is only about place_at's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible" && e.name /= "set_interactive") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible" && e.name /= "set_interactive") (hostEffects state.pendingEffects)
                                 |> Expect.equal [ { name = "place_at_position", args = [ VNumber 1000, VNumber 3, VNumber 10, VNumber 20 ] } ]
 
                         Err err ->
@@ -1084,7 +1085,7 @@ suite =
                         -- (11 set_layer_visible calls)/set_hotspot effects land
                         -- first, matching real push order -- still proves
                         -- accumulation isn't reversed.
-                        List.map .name state.pendingEffects
+                        List.map .name (hostEffects state.pendingEffects)
                             |> Expect.equal
                                 ("create_actor"
                                     :: List.repeat 11 "set_layer_visible"
@@ -1532,7 +1533,7 @@ suite =
                             )
                     of
                         Ok ( _, state ) ->
-                            state.pendingEffects
+                            (hostEffects state.pendingEffects)
                                 |> List.map .name
                                 |> List.filter (\name -> name == "say_line" || name == "walk_to_position")
                                 |> Expect.equal [ "say_line" ]
@@ -1658,10 +1659,10 @@ dinerCharacter feetY =
 {-| The `place_at_*` effects a script queues, after `let taylor =
 define_actor("Taylor", {})`.
 -}
-placeAtEffects : String -> Result Error (List Runtime.Effect)
+placeAtEffects : String -> Result Error (List HostEffect)
 placeAtEffects source =
     runWithState ("let taylor = define_actor(\"Taylor\", {})\n" ++ source ++ "\nreturn nil")
-        |> Result.map (Tuple.second >> .pendingEffects >> List.filter (\e -> String.startsWith "place_at" e.name))
+        |> Result.map (Tuple.second >> .pendingEffects >> hostEffects >> List.filter (\e -> String.startsWith "place_at" e.name))
 
 
 isTypeError : String -> Result Error a -> Expect.Expectation

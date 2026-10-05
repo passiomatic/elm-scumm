@@ -49,7 +49,7 @@ import Dict exposing (Dict)
 import Engine exposing (ActorId, SceneId, WorldChange(..))
 import Engine.Direction as Direction
 import Engine.SceneFx as SceneFx
-import Zak.Runtime exposing (Effect, State, Value(..))
+import Zak.Runtime exposing (Effect(..), State, Value(..))
 
 
 {-| The field named `fieldName` on `value`, if `value` is a `VTable` and
@@ -159,7 +159,7 @@ without creating a cycle.
 -}
 pushEffect : String -> List Value -> State -> State
 pushEffect name args state =
-    { state | pendingEffects = state.pendingEffects ++ [ { name = name, args = args } ] }
+    { state | pendingEffects = state.pendingEffects ++ [ Effect name args ] }
 
 
 {-| Every field on `value`, if `value` is a `VTable` — `state.heap` is
@@ -184,6 +184,8 @@ fields state value =
 
 {-| The `Engine.WorldChange` a drained `Effect` (`Engine.Actor`'s own
 natives, via `Zak.Interpreter.drainEffects`) actually describes —
+A script's `Debug.log*` line becomes a `ScriptLog`, so it reaches the
+console in order with everything else the same script asked for.
 `Nothing` for an effect this game doesn't recognize (wrong `name`, wrong
 `args` shape), rather than a hard error: by the time an `Effect` reaches
 here it's already inert data sitting in `State`, with no script left
@@ -210,7 +212,20 @@ themselves need to express.
 -}
 toWorldChange : Effect -> Maybe WorldChange
 toWorldChange effect =
-    case ( effect.name, effect.args ) of
+    case effect of
+        Log level message ->
+            Just (ScriptLog level message)
+
+        Effect effectName args ->
+            hostChange effectName args
+
+
+{-| `toWorldChange` for an effect one of this game's own natives queued:
+its name and `args`.
+-}
+hostChange : String -> List Value -> Maybe WorldChange
+hostChange effectName args =
+    case ( effectName, args ) of
         ( "say_line", (VNumber id) :: (VString text) :: queued ) ->
             Maybe.map (ActorSay (round id) text) (strings queued)
 

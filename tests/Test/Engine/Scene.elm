@@ -18,6 +18,7 @@ import Json.Decode
 import Test exposing (Test, describe, test)
 import Test.Engine.BankFixture as BankFixture
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
+import Test.Engine.HostEffects exposing (hostEffects)
 import Zak.Interpreter as I exposing (Error(..))
 import Zak.Runtime as Runtime exposing (RuntimeError(..), State, Value(..))
 
@@ -705,7 +706,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible" && e.name /= "select_actor") state.pendingEffects
+                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible" && e.name /= "select_actor") (hostEffects state.pendingEffects)
                                 |> Expect.equal [ { name = "enter_scene", args = [ VNumber 1001, VNumber 1000, VNumber 0 ] } ]
 
                         Err err ->
@@ -737,7 +738,7 @@ suite =
                         Ok ( _, state ) ->
                             let
                                 mark =
-                                    state.pendingEffects
+                                    (hostEffects state.pendingEffects)
                                         |> List.filter (\e -> e.name == "enter_scene")
                                         |> List.concatMap .args
                                         |> List.drop 2
@@ -791,7 +792,7 @@ suite =
                             """
                     of
                         Ok ( _, state ) ->
-                            state.pendingEffects
+                            (hostEffects state.pendingEffects)
                                 |> Expect.equal
                                     [ { name = "start_fx", args = [ VString "blinds_down", VNumber 0.4 ] }
                                     , { name = "start_fx", args = [ VString "blinds_up", VNumber 0.4 ] }

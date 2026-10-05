@@ -631,7 +631,7 @@ callGlobal name args model =
 **return value** (which `callGlobal`/`callVerb` throw away), for queries
 like `Game/SystemHelpers.zak`'s `_create_hover_name` -- whose answer is a
 string, not a batch of `WorldChange`s. The caller decides what to keep
-of the returned `State`; for hover, only its `pendingLogs`.
+of the returned `State`; for hover, only the `Log`s it queued.
 
 Unlike `callGlobal`, no `refreshLiveState`/`stampCurrentScene` first:
 queries like hover run on every mouse move and only read script-owned
@@ -1771,8 +1771,8 @@ already-running game — a verb calling `say_line` has to make an actor
 really talk, not just build and return a table. That channel is
 `Zak.Runtime.State.pendingEffects` (see that module's own `Effect` doc):
 each native's entire job is appending one `Effect` and returning, still
-fully pure, the same shape `Zak.Debug`'s logging natives already use for
-`pendingLogs`. Turning a queued `Effect` into a real `Engine.WorldChange`
+fully pure, the same queue `Zak.Debug`'s logging natives append their
+`Log`s to. Turning a queued `Effect` into a real `Engine.WorldChange`
 is `Engine.Load.toWorldChange`'s job, and applying it to a live game is
 `Main.elm`'s — never this module's.
 

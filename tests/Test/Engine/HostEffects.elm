@@ -1,6 +1,6 @@
 module Test.Engine.HostEffects exposing (HostEffect, hostEffects)
 
-import Zak.Runtime exposing (Effect(..), Value)
+import Zak.Internal.Runtime exposing (Effect(..), Value)
 
 
 {-| One effect a game native queued, as a record a test can compare or

@@ -10,7 +10,7 @@ import Engine.Geometry as Geometry
 import List.Zipper as Zipper
 import SaveGame
 import Test exposing (Test, describe, test)
-import Zak.Runtime exposing (Value(..))
+import Zak.Internal.Runtime exposing (Value(..))
 
 
 {-| An `ActorState`-shaped record literal. `SaveGame` doesn't expose the

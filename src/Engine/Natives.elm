@@ -17,8 +17,8 @@ specifically, so none of it lives here any more.
 **`_create_actor`**: stamps `_id` onto a table via a direct heap write,
 then pushes the `create_actor` effect `Main.elm`'s own `applyChangesHelp`
 later drains into a real `Engine.Actor` in `model.actors`, and registers
-`name` as a global (`Zak.Runtime.bindGlobal`) — three things no Zak-level
-function can do, all genuinely requiring raw `Zak.Runtime.State` access.
+`name` as a global (`Zak.Internal.Runtime.bindGlobal`) — three things no Zak-level
+function can do, all genuinely requiring raw `Zak.Internal.Runtime.State` access.
 Real DeloresDev source settles that actor *definition* and *creation* are
 the same script-level act (`ActorHelpers.dinky`'s `_defineActor` calls a
 real engine native, `createActor(name, actor, actor?.default_costume)`,
@@ -34,7 +34,7 @@ loaded from JSON, before any Zak code ever runs; this only ever needs to
 make an already-existing table's own name resolvable as a global). Named
 generically, not `_register_scene`: kept reusable in case a future
 `define_*`-style native needs the identical capability — `define_object`
-doesn't, and won't call it (see `Zak.Runtime.bindGlobal`'s own doc).
+doesn't, and won't call it (see `Zak.Internal.Runtime.bindGlobal`'s own doc).
 
 Leading-underscore names match this codebase's own documented
 "semi-private" identifier convention (`Zak/Lexer.elm`'s identifier doc:
@@ -42,17 +42,17 @@ Leading-underscore names match this codebase's own documented
 `_soundid`") — callable directly, but not meant as public natives in
 their own right; `define_actor`/`define_scene` are the real entry points.
 
-Unlike `Zak.Math`/`Zak.String`/`Zak.Debug`/`Zak.Globals`, this dict is
+Unlike `Zak.Internal.Library.Math`/`Zak.Internal.Library.String`/`Zak.Internal.Library.Debug`/`Zak.Internal.Library.Globals`, this dict is
 never unconditional: a caller wires it in explicitly (the same way any
 other game supplies its own natives), it's never merged in by
-`Zak.Interpreter` itself. Neither of these two **accumulates anything
-anywhere** either — no `Zak.Runtime.State` extension, no registry.
+`Zak.Internal.Interpreter` itself. Neither of these two **accumulates anything
+anywhere** either — no `Zak.Internal.Runtime.State` extension, no registry.
 -}
 
 import Dict exposing (Dict)
 import Engine exposing (ActorId)
 import Engine.Load as Load
-import Zak.Runtime as Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
+import Zak.Internal.Runtime as Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
 
 
 natives : Dict String NativeValue
@@ -157,7 +157,7 @@ this way at all — `Diner`/`AStreet`/`MainStreet` already exist as real
 only ever needs to make an already-existing table's own name resolvable
 as a global). Named generically, not `_register_scene`: kept reusable in
 case a future `define_*`-style native needs the identical capability --
-`define_object` doesn't, and won't call it (see `Zak.Runtime.bindGlobal`'s
+`define_object` doesn't, and won't call it (see `Zak.Internal.Runtime.bindGlobal`'s
 own doc, where this pattern's full reasoning now lives).
 -}
 registerGlobal : State -> List Value -> Result RuntimeError ( Value, State )

@@ -16,8 +16,8 @@ import List.Zipper as Zipper exposing (Zipper)
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (hostEffects)
-import Zak.Interpreter as I
-import Zak.Runtime as Runtime exposing (Effect(..), RuntimeError(..), State, Value(..))
+import Zak.Internal.Interpreter as I
+import Zak.Internal.Runtime as Runtime exposing (Effect(..), RuntimeError(..), State, Value(..))
 
 
 {-| A fresh world seeded with both `Engine.Natives.natives` (`_create_actor`/

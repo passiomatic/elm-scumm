@@ -16,8 +16,8 @@ import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Time
 import Test.Engine.HostEffects exposing (HostEffect, hostEffects)
-import Zak.Interpreter as I exposing (Error(..))
-import Zak.Runtime as Runtime exposing (NativeValue, RuntimeError(..), State, Value(..))
+import Zak.Internal.Interpreter as I exposing (Error(..))
+import Zak.Internal.Runtime as Runtime exposing (NativeValue, RuntimeError(..), State, Value(..))
 
 
 {-| A minimal `Layer` for `visibleLayers` tests -- only `name` varies per

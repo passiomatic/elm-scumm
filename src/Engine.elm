@@ -29,7 +29,7 @@ import Engine.SceneFx exposing (..)
 import Engine.Geometry exposing (Rect)
 import Set exposing (Set)
 import Time exposing (Posix)
-import Zak.Runtime exposing (LogLevel, Value)
+import Zak.Internal.Runtime exposing (LogLevel, Value)
 
 
 

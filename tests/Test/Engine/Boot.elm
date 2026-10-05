@@ -14,8 +14,8 @@ import List.Zipper as Zipper
 import Set
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
-import Zak.Interpreter as I
-import Zak.Runtime as Runtime exposing (RuntimeError(..), Value(..))
+import Zak.Internal.Interpreter as I
+import Zak.Internal.Runtime as Runtime exposing (RuntimeError(..), Value(..))
 
 
 {-| `Engine.Boot.attachBehaviors` no longer applies the `WorldChange`s a

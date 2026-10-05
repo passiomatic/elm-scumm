@@ -13,12 +13,12 @@ module Engine.Load exposing
 {-| Reads a Zak-defined value back out into plain Elm data, once a script
 has already finished running — the other half of `Engine.Natives`, and
 the piece `design/Engine Implementation.md`'s "World loading" section
-actually needs: the Elm-side loader driving `Zak.Interpreter.runIncremental`
+actually needs: the Elm-side loader driving `Zak.Internal.Interpreter.runIncremental`
 reads each script's own returned `Value` back out of the `State` it comes
 with (walking `state.heap` from a `VTable`'s id), the same way it already
 reads `Boot.zak`'s own manifest.
 
-This needs nothing from `Zak.Interpreter` itself — only `Zak.Runtime`'s
+This needs nothing from `Zak.Internal.Interpreter` itself — only `Zak.Internal.Runtime`'s
 already-public `State`/`Value`/`Heap`. `define_actor` (see `Engine.Natives`)
 does no accumulation of its own; a defined actor only ever exists as an
 ordinary returned `Value`, so reading it back is just ordinary table
@@ -38,7 +38,7 @@ Currently just enough to prove the round-trip `define_actor` promises —
 `readField` (generic) and `actorId` (the one field anything needs so
 far). More accessors (`String`/`Number`/`Bool`-typed reads, resolving a
 whole nested table) belong here too, added as something real actually
-needs them — matching how `Zak.Array`/`Zak.String` themselves grew, one
+needs them — matching how `Zak.Array`/`Zak.Internal.Library.String` themselves grew, one
 evidenced case at a time, not speculatively.
 
 -}
@@ -49,7 +49,7 @@ import Dict exposing (Dict)
 import Engine exposing (ActorId, SceneId, WorldChange(..))
 import Engine.Direction as Direction
 import Engine.SceneFx as SceneFx
-import Zak.Runtime exposing (Effect(..), State, Value(..))
+import Zak.Internal.Runtime exposing (Effect(..), State, Value(..))
 
 
 {-| The field named `fieldName` on `value`, if `value` is a `VTable` and
@@ -121,7 +121,7 @@ idValue id =
 {-| The live "who is the player controlling right now" selection, if
 any -- resolves `Actor.select`'s own reserved `_current_actor` global
 back into a plain `ActorId`. Moved here (from `Engine.Actor`, alongside
-`pushEffect` below) since it's a fully generic `Zak.Runtime.State`
+`pushEffect` below) since it's a fully generic `Zak.Internal.Runtime.State`
 reader -- no `Engine.Actor.Actor` type involved at all -- and both
 `Engine.Actor`'s own natives and `Engine.Scene`'s (`Scene.enter_from`)
 need it; keeping it in `Engine.Actor` would have forced `Engine.Scene`
@@ -133,7 +133,7 @@ the same frame `Engine.Actor.stampCurrentScene` already writes
 `_current_scene` into, and for the same reason: `Actor.current()`/
 `Scene.current()` are both `NativeZakExpr` functions, and a
 `NativeZakExpr`'s own closure environment is fixed to `globalEnv`
-(frame `0`) once, at boot (`Zak.Interpreter.execNative`'s own doc: "it
+(frame `0`) once, at boot (`Zak.Internal.Interpreter.execNative`'s own doc: "it
 only captures `globalEnv`"). `state.globalFrameId` is a *child* of frame
 `0` (where ordinary top-level `let`s/`define_actor` calls land, so
 *they* can see a `bindGlobal`-bound name like `Delores`) -- a parent
@@ -151,7 +151,7 @@ currentActorId state =
 
 {-| Appends one `Effect` to `state.pendingEffects` -- the one place every
 native across `Engine.Actor`/`Engine.Scene` actually touches `State`,
-matching `Zak.Debug.logNative`'s own inline-append style (no dedicated
+matching `Zak.Internal.Library.Debug.logNative`'s own inline-append style (no dedicated
 push abstraction for a handful of call sites). Moved here alongside
 `currentActorId` for the same reason -- fully generic, needed by natives
 in both modules, and `Engine.Load` is the one place both already import
@@ -183,7 +183,7 @@ fields state value =
 
 
 {-| The `Engine.WorldChange` a drained `Effect` (`Engine.Actor`'s own
-natives, via `Zak.Interpreter.drainEffects`) actually describes —
+natives, via `Zak.Internal.Interpreter.drainEffects`) actually describes —
 A script's `Debug.log*` line becomes a `ScriptLog`, so it reaches the
 console in order with everything else the same script asked for.
 `Nothing` for an effect this game doesn't recognize (wrong `name`, wrong
@@ -191,11 +191,11 @@ console in order with everything else the same script asked for.
 here it's already inert data sitting in `State`, with no script left
 running to raise a `RuntimeError` against.
 
-Kept pure and free of any `Zak.Interpreter` dependency on purpose — this
+Kept pure and free of any `Zak.Internal.Interpreter` dependency on purpose — this
 module already reads `state.heap` directly rather than needing the
 interpreter for that, and draining `pendingEffects` itself is the
 caller's job (`Main.elm`'s own `tickZak`), the same division of labor it
-already has for `Zak.Interpreter.tick` itself.
+already has for `Zak.Internal.Interpreter.tick` itself.
 
 `ActorSay` carries the first line and the ones queued after it, all
 strings (`Actor.say_line` has already dropped any `nil` line).

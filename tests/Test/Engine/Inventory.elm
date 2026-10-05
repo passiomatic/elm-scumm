@@ -6,7 +6,7 @@ import Engine.Inventory as Inventory
 import Engine.SpriteSheet exposing (SpriteSheet)
 import Expect
 import Test exposing (Test, describe, test)
-import Zak.Runtime exposing (Value(..))
+import Zak.Internal.Runtime exposing (Value(..))
 
 
 {-| A sheet with DeloresDev's real source sizes for `tasks` (29×22) and

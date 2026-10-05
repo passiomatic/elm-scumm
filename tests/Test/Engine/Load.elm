@@ -10,8 +10,8 @@ import Engine.Natives as Natives
 import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
-import Zak.Interpreter as I
-import Zak.Runtime exposing (Effect(..), Env, LogLevel(..), State, Value(..))
+import Zak.Internal.Interpreter as I
+import Zak.Internal.Runtime exposing (Effect(..), Env, LogLevel(..), State, Value(..))
 
 
 {-| A fresh world seeded with `Engine.Natives.natives` (`_create_actor`/

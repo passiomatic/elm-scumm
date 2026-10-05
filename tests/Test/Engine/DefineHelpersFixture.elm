@@ -19,7 +19,7 @@ Every test that used to get `define_actor`/`define_scene`/`define_object`
 "for free" via `Dict.union Engine.Natives.natives ...` (back when they
 were `NativeZakExpr` entries seeded unconditionally into frame `0`) now
 imports these sources explicitly instead, via
-`Zak.Interpreter.include`, mirroring exactly how `Boot.zak` itself
+`Zak.Internal.Interpreter.include`, mirroring exactly how `Boot.zak` itself
 pulls them in for real. `systemHelpersSource` also carries the click →
 walk → verb-dispatch orchestration (`exec_sentence`/`_on_actor_arrived`/
 `_call_verb`) that used to be Elm-side (`Engine.Actor.runScript`/
@@ -37,7 +37,7 @@ Zak code (not their comments).
 
 
 import Engine.Boot as Boot
-import Zak.Runtime exposing (State)
+import Zak.Internal.Runtime exposing (State)
 
 
 {-| The room data the tests' scripts get their engine ids from, standing

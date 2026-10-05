@@ -7,8 +7,8 @@ import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (hostEffects)
-import Zak.Interpreter as I exposing (Error(..))
-import Zak.Runtime as Runtime exposing (Env, RuntimeError(..), State, Value(..))
+import Zak.Internal.Interpreter as I exposing (Error(..))
+import Zak.Internal.Runtime as Runtime exposing (Env, RuntimeError(..), State, Value(..))
 
 
 {-| `define_actor`/`define_scene`/`define_object` are real Zak source now

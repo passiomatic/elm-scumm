@@ -39,8 +39,8 @@ import Time exposing (Posix)
 import WebGL
 import WebGL.Texture as GLTexture
 import Zak.Helpers
-import Zak.Interpreter as Interpreter
-import Zak.Runtime exposing (Effect(..), Env, LogLevel(..), RuntimeError(..), State, Value(..))
+import Zak.Internal.Interpreter as Interpreter
+import Zak.Internal.Runtime exposing (Effect(..), Env, LogLevel(..), RuntimeError(..), State, Value(..))
 
 
 {-| Fallback pixel scaling factor, used only while a room's `SceneAssets`
@@ -983,9 +983,9 @@ startPlaying loading sourceTexts loadedScenes spriteSheetData textures costumes 
             ( Playing newModel, Cmd.none )
 
 
-{-| `Zak.Interpreter.initialWorld` (called once, inside `initPlaying`) is
+{-| `Zak.Internal.Interpreter.initialWorld` (called once, inside `initPlaying`) is
 pure, so `zakState.randomSeed` always starts from the same fixed default
-(`Zak.Interpreter.seedState`'s own `Random.initialSeed 0`) -- harmless
+(`Zak.Internal.Interpreter.seedState`'s own `Random.initialSeed 0`) -- harmless
 for loading itself (nothing in this game's boot-time `enter`/`exit`
 hooks calls a `Random.*` native), but real entropy for actual gameplay
 has to come from somewhere the interpreter itself can't reach. `millis`
@@ -1564,7 +1564,7 @@ applyChangesHelp dt changes model =
                     -- `Actor.select`'s own Elm-side half -- the
                     -- Zak-side half (`_current_actor`, readable via
                     -- `Actor.current()`) is already live by the time
-                    -- this drains, via `Zak.Runtime.bindGlobal` inside
+                    -- this drains, via `Zak.Internal.Runtime.bindGlobal` inside
                     -- the native itself. This is what replaces the old,
                     -- hardcoded `Engine.Actor.heroId` constant.
                     applyChangesHelp dt rest { model | currentActorId = Just actorId }

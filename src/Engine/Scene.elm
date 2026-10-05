@@ -184,8 +184,8 @@ import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 as Mat4 exposing (Mat4)
 import WebGL exposing (Entity, Mesh)
 import WebGL.Texture as Texture exposing (Texture)
-import Zak.Interpreter as Interpreter
-import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
+import Zak.Internal.Interpreter as Interpreter
+import Zak.Internal.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
 
 
 type alias Scene =
@@ -723,12 +723,12 @@ find id scenes =
 {-| `Scene.*` -- `enter_from`/`current`/`transition`. Used to live inside
 `Engine.Actor`'s own `natives` (back when `pushEffect`/`currentActorId`
 were defined there) -- moved here once those two were generalized into
-`Engine.Load` (both are fully generic `Zak.Runtime.State` helpers, no
+`Engine.Load` (both are fully generic `Zak.Internal.Runtime.State` helpers, no
 `Engine.Actor.Actor` type involved), the one module both `Engine.Actor`
 and this one already import without a cycle (`Engine.Actor` imports
 `Engine.Scene`, not the reverse, so this module importing anything from
 `Engine.Actor` directly isn't an option). Named to match `Engine.Actor`'s
-own `natives`/`Thread`↔`Zak.Thread` precedent.
+own `natives`/`Thread`↔`Zak.Internal.Library.Thread` precedent.
 -}
 natives : Dict String NativeValue
 natives =
@@ -775,7 +775,7 @@ yet.
 
 Leaving a room stops its local threads, as TWP's `exitRoom` does ("stop
 all local threads", `engines/twp/twp.cpp:1725`), and this native does it
-right away (`Zak.Interpreter.stopLocalThreads`): in DeloresDev
+right away (`Zak.Internal.Interpreter.stopLocalThreads`): in DeloresDev
 `enterRoom` is synchronous, so the old room's local threads stop before
 the script's next line. Threads started with `Thread.start_global`, and
 threads started after this call (e.g. `exit_scene_from_door`'s autoclose

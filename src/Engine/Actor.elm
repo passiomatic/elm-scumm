@@ -97,8 +97,8 @@ import Time exposing (Posix)
 import WebGL exposing (Entity)
 import WebGL.Texture exposing (Texture)
 import Zak.Helpers
-import Zak.Interpreter as Interpreter
-import Zak.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
+import Zak.Internal.Interpreter as Interpreter
+import Zak.Internal.Runtime exposing (NativeValue(..), RuntimeError(..), State, Value(..))
 
 
 setPosition : Vec2 -> Actor -> Actor
@@ -602,7 +602,7 @@ stamp isn't just a plain `actor.position`. The one moment a Zak function
 might read live actor/room state a `NativeFunction` otherwise has no
 access to at all.
 Looks `name` up in `state.heap` at `state.globalFrameId` -- the frame
-ordinary top-level `let`s land in (`Zak.Interpreter.include`'s own
+ordinary top-level `let`s land in (`Zak.Internal.Interpreter.include`'s own
 doc), *not* frame `0` (`bindReservedGlobal`'s own target, reserved for
 things a `NativeZakExpr` getter needs to see) -- so this only ever
 resolves a real imported/defined global, matching exactly what
@@ -659,7 +659,7 @@ queryGlobal name args state =
 
 {-| Stamps a live snapshot of every actor's own position/room/motor/
 direction state directly onto its `zakBehavior` table -- the "query
-gap" fix: a `NativeFunction` only ever receives `Zak.Runtime.State`
+gap" fix: a `NativeFunction` only ever receives `Zak.Internal.Runtime.State`
 (deliberately game-agnostic) and `args`, never this live `Dict ActorId
 Actor`, so this is the one moment that live data can reach a table a
 script can later just read with plain dot-access (`Actor.is_walking`/
@@ -725,8 +725,8 @@ refresh doesn't duplicate the same two-field-table construction twice.
 called every animation frame (`Main.elm`'s `tickZak`), not just at
 click/arrival-dispatch time -- always allocating a fresh cell here (the
 original behavior) would mean two new, never-reclaimed heap entries per
-actor per *frame*, forever, since neither `Zak.Runtime` nor
-`Zak.Interpreter` has any heap garbage collection at all. Reusing the
+actor per *frame*, forever, since neither `Zak.Internal.Runtime` nor
+`Zak.Internal.Interpreter` has any heap garbage collection at all. Reusing the
 existing cell in place makes repeated stamping of the same actor
 heap-neutral after its first stamp.
 
@@ -798,7 +798,7 @@ stampActor actor state =
 has no access to" fix `stampActor`/`refreshLiveState` already are, one
 level up: a scene isn't an actor's own table, it's the *current room
 itself*, so this writes into the global scope frame directly (heap id
-`0` -- confirmed via `Zak.Runtime.Env`/`Heap`: a scope frame's own heap
+`0` -- confirmed via `Zak.Internal.Runtime.Env`/`Heap`: a scope frame's own heap
 id doubles as its key in `Heap = Dict Int (Dict String Value)`, and the
 outermost/global scope is always frame `0`) rather than some specific
 table's own cell. `VNil` for a scene with no `zakBehavior` at all
@@ -825,15 +825,15 @@ stampCurrentScene scene state =
 
 
 {-| Binds `name -> value` directly into heap frame `0` (`globalEnv`,
-`Zak.Interpreter.initialWorld`'s own fixed root scope) -- shared by
+`Zak.Internal.Interpreter.initialWorld`'s own fixed root scope) -- shared by
 `stampCurrentScene` and `selectNative`, the two reserved-global writers
 that specifically need a `NativeZakExpr` getter (`Scene.current()`/
 `Actor.current()`) to be able to read them back. Frame `0` specifically,
-not `state.globalFrameId` (the *child* frame `Zak.Runtime.bindGlobal`
+not `state.globalFrameId` (the *child* frame `Zak.Internal.Runtime.bindGlobal`
 targets for `Delores`/`Diner`-style ordinary globals) -- see
 `currentActorId`'s own doc for why a parent frame's own natives can never
 see into a child frame, which is exactly why this can't reuse
-`Zak.Runtime.bindGlobal` as-is.
+`Zak.Internal.Runtime.bindGlobal` as-is.
 -}
 bindReservedGlobal : String -> Value -> State -> State
 bindReservedGlobal name value state =
@@ -849,7 +849,7 @@ of wrapping itself in `Thread.start(...)`) becomes a `ScriptError`,
 leaving `zakState` as it was *before* this call — `Result Error ( Value,
 State )` carries no `State` at all on its `Err` arm, so any effects
 queued before the failure are lost the same way any other
-`Zak.Interpreter.runIncremental` caller already loses them; not a new
+`Zak.Internal.Interpreter.runIncremental` caller already loses them; not a new
 gap this introduces.
 -}
 callVerb : State -> Value -> List Value -> ( List WorldChange, State )
@@ -1741,7 +1741,7 @@ ActorHelpers.zak`/`SystemHelpers.zak`) purely for organizational reasons,
 not an enforced access boundary — there isn't one. Traced directly:
 verb dispatch (`runScript`/`dispatchVerb`/`zakDispatch` above) runs
 against the same live, shared `zakState` boot already populated, via
-`Zak.Interpreter.call`, which takes no natives argument at all — it just
+`Zak.Internal.Interpreter.call`, which takes no natives argument at all — it just
 resolves names against whatever's already in `state.heap`, and every
 `Main.elm`-wired game already unions `Engine.Natives.natives`/
 `Engine.Actor.natives`/`Engine.Boot.natives` into the very same
@@ -1753,14 +1753,14 @@ script in this project's own content, but nothing prevents it either.
 enforcement mechanism; checked against the actual call path and that
 wasn't true even before `define_actor`/`define_scene` moved out of this
 module into real `.zak` files — corrected here rather than repeated.)
-Named to match the `Thread` ↔ `Zak.Thread` naming precedent: `natives`
+Named to match the `Thread` ↔ `Zak.Internal.Library.Thread` naming precedent: `natives`
 mirrors the Zak-visible namespaces it feeds, 1:1 — this used to be its
 own separate Elm module (`Engine.Actor`, before this file absorbed the
 actor-record helpers above) for exactly that reason; kept as its own
 clearly separate section now instead, same reasoning, one file. `Scene.*`
 (`enter_from`/`current`/`transition`) used to live here too — moved out
 to `Engine.Scene` once `pushEffect`/`currentActorId` (the only things
-those natives actually needed, both fully generic `Zak.Runtime.State`
+those natives actually needed, both fully generic `Zak.Internal.Runtime.State`
 helpers with no `Actor` type involved) were generalized into
 `Engine.Load`, the one module both `Engine.Actor` and `Engine.Scene`
 already import without a cycle (`Engine.Actor` imports `Engine.Scene`,
@@ -1769,9 +1769,9 @@ not the reverse) — see `Engine.Scene`'s own `natives` doc.
 Unlike `define_actor`/`define_scene`, these *do* need a channel to an
 already-running game — a verb calling `say_line` has to make an actor
 really talk, not just build and return a table. That channel is
-`Zak.Runtime.State.pendingEffects` (see that module's own `Effect` doc):
+`Zak.Internal.Runtime.State.pendingEffects` (see that module's own `Effect` doc):
 each native's entire job is appending one `Effect` and returning, still
-fully pure, the same queue `Zak.Debug`'s logging natives append their
+fully pure, the same queue `Zak.Internal.Library.Debug`'s logging natives append their
 `Log`s to. Turning a queued `Effect` into a real `Engine.WorldChange`
 is `Engine.Load.toWorldChange`'s job, and applying it to a live game is
 `Main.elm`'s — never this module's.
@@ -1966,7 +1966,7 @@ the costume's own animation list is in scope.
 **Unifies what used to be two separate functions**, `play_animation`/
 `loop_animation` — `loop` used to have no way to default, since Zak had
 no default-argument mechanism at all when this was first split; now
-that it does (`function(a, b=1): ... end`, `Zak.Interpreter.
+that it does (`function(a, b=1): ... end`, `Zak.Internal.Interpreter.
 evalDefaultArgs`), one function with an omittable trailing argument is
 the natural shape, matching the real reference signature directly
 (`playAnimation(actor,animation[,loop])`, `design/Actor Functions.md`).
@@ -1974,7 +1974,7 @@ That said, `loop=false` here isn't literally Zak's own default-argument
 syntax — that mechanism only applies to `function(...)` closures
 (`VFunction`), evaluated via `evalDefaultArgs` against the closure's own
 captured scope. A `NativeFunction` like this one gets no such help from
-the interpreter (`Zak.Interpreter.resolveNative`'s `NativeFunction fn ->
+the interpreter (`Zak.Internal.Interpreter.resolveNative`'s `NativeFunction fn ->
 ( VNative fn, state )` does no arity handling at all before calling
 `fn`) — so the *same calling convention* (omit the trailing argument, get
 a sensible default) is implemented here by simply accepting both a

@@ -54,9 +54,9 @@ properly lexically scoped and couldn't do this alone.
 
 Deliberately a separate module from `Engine.Load` rather than an addition
 to it: `Engine.Load`'s own doc is explicit that it "needs nothing from
-`Zak.Interpreter` itself" -- it only ever reads state something else
+`Zak.Internal.Interpreter` itself" -- it only ever reads state something else
 already produced. This module *runs* scripts
-(`Zak.Interpreter.runIncremental`), a different, one-time boot-time
+(`Zak.Internal.Interpreter.runIncremental`), a different, one-time boot-time
 responsibility; keeping it separate preserves `Engine.Load`'s existing
 purity boundary instead of blurring it.
 -}
@@ -68,8 +68,8 @@ import Engine.Load as Load
 import Engine.Scene as Scene exposing (Scene)
 import List.Zipper as Zipper exposing (Zipper)
 import Set exposing (Set)
-import Zak.Interpreter as Interpreter
-import Zak.Runtime exposing (Env(..), NativeValue(..), RuntimeError(..), State, Value(..), bindGlobal)
+import Zak.Internal.Interpreter as Interpreter
+import Zak.Internal.Runtime exposing (Env(..), NativeValue(..), RuntimeError(..), State, Value(..), bindGlobal)
 
 
 {-| The one file `attachBehaviors` actually runs via `runIncremental` --
@@ -82,7 +82,7 @@ bootFile =
 
 
 {-| Everything that can go wrong running the boot chain, beyond an
-ordinary `Zak.Interpreter.Error` (a `.zak` file, including a missing
+ordinary `Zak.Internal.Interpreter.Error` (a `.zak` file, including a missing
 `main()`, failing to parse/run -- see `callMain`'s own doc for why a
 missing `main` deliberately isn't its own case here). `BootFileNotFound`
 (`bootFile` itself wasn't in the fetched map, a `Main.elm`-side wiring
@@ -102,10 +102,10 @@ initialWorld` builds -- `include`, wrapping `includeNative` with whatever
 (`initPlaying`) -- no different, mechanically, from how those two already
 get seeded; `include` just also needs a project-specific "resolve a path to
 its source text" map to close over, the exact same reason `Engine.Actor`'s
-own natives -- not `Zak.Interpreter`'s -- are where `walk_to`/`say_line`
+own natives -- not `Zak.Internal.Interpreter`'s -- are where `walk_to`/`say_line`
 live: anything needing something only the embedding game can supply
 belongs outside the interpreter, and "here's this game's own fetched
-`.zak` files" is exactly that kind of thing. `Zak.Interpreter.include`
+`.zak` files" is exactly that kind of thing. `Zak.Internal.Interpreter.include`
 is where the actual splice/idempotency/cycle-safety logic lives -- the
 part that *is* generic enough to belong in the interpreter itself, and
 already does.

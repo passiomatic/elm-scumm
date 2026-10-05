@@ -22,7 +22,7 @@ import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Engine.Geometry as Geometry exposing (Rect)
 import Html as H exposing (Html)
 import Html.Attributes as A
-import Zak.Runtime exposing (Value)
+import Zak.Internal.Runtime exposing (Value)
 
 
 {-| One row as Zak reports it: the verb id `_on_verb_chosen` receives, and

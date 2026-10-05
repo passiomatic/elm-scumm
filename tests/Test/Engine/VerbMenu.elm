@@ -4,7 +4,7 @@ import AltMath.Vector2 exposing (vec2)
 import Engine.VerbMenu as VerbMenu
 import Expect
 import Test exposing (Test, describe, test)
-import Zak.Runtime exposing (Value(..))
+import Zak.Internal.Runtime exposing (Value(..))
 
 
 entries : List VerbMenu.Entry

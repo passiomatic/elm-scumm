@@ -19,8 +19,8 @@ import Test exposing (Test, describe, test)
 import Test.Engine.BankFixture as BankFixture
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (hostEffects)
-import Zak.Interpreter as I exposing (Error(..))
-import Zak.Runtime as Runtime exposing (RuntimeError(..), State, Value(..))
+import Zak.Internal.Interpreter as I exposing (Error(..))
+import Zak.Internal.Runtime as Runtime exposing (RuntimeError(..), State, Value(..))
 
 
 decode : String -> Result String Scene

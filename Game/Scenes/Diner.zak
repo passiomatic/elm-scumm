@@ -50,11 +50,9 @@
 #      self-contained), the verb itself as a minimal stand-in (the real
 #      one starts a whole cutscene this engine can't run yet) -- see the
 #      radio object's own comments, below.
-#    - `daveCooking` is ported (`dave_cooking`), but of `animateFireball`
-#      only the flame position it picks (`move_flame`): the fireballs
-#      aren't moved (`Actor.set_offset` exists now), flared or hidden, the "valve opened" branch (crazy
-#      fireballs, Dave shouting) isn't there, and neither is
-#      fireballsObject's touchable switch.
+#    - `daveCooking` and `animateFireball` are ported (`dave_cooking`,
+#      `animate_fireball`), the latter without its "valve cranked" branch
+#      (crazy fireballs, Dave shouting) -- see `animate_fireball`.
 #    - menu's/fireballsObject's real ONCE(...)-gated second line (shown
 #      only the first playthrough in the real game) -- this engine has no
 #      persisted "seen before" tracking, so both lines just always show,
@@ -88,7 +86,7 @@ let defineDiner = function():
 let Diner = define_scene("Diner", {
     enter = function(self, from_door):
         Thread.start(function(): self.dave_cooking(self) end)
-        Thread.start(function(): self.move_flame(self) end)
+        Thread.start(function(): self.animate_fireball(self) end)
         Actor.say_line(Delores, "Something smells delicious.")
         return nil
     end,
@@ -97,7 +95,7 @@ let Diner = define_scene("Diner", {
     end,
 
     # DeloresDev's `flameSpot`: where the grill's flame is, so where Dave
-    # goes to cook. `move_flame` moves it.
+    # goes to cook. `animate_fireball` moves it.
     flame_spot = { x = 0, y = 0 },
 
     # DeloresDev's `daveCooking`: Dave, always shown facing front, goes
@@ -123,18 +121,39 @@ let Diner = define_scene("Diner", {
         return nil
     end,
 
-    # The part of DeloresDev's `animateFireball` that picks `flameSpot`:
-    # somewhere between `flameMinSpot` and `flameMaxSpot`, again every 3
-    # to 6 seconds. Only its "valve normal" branch, and the flame itself
-    # isn't moved or flared yet (`objectOffset`, the fireballs' states).
-    move_flame = function(self):
+    # DeloresDev's `animateFireball`, its "valve normal" branch: every 3 to
+    # 6 seconds the grill's flame flares up somewhere new between
+    # `flameMinSpot` and `flameMaxSpot`, and Dave goes there to cook
+    # (`dave_cooking`). Not ported: the sizzle sound, Dave's photo fields
+    # (`for_story`/`photo_name`), and the "valve cranked" branch (crazy
+    # fireballs, Dave shouting), whose `breakwhiletalking()` waits while
+    # anyone talks, which Zak can't see. The Alleyway valve can't be
+    # turned yet anyway.
+    animate_fireball = function(self):
+        let fireballs = [self.fireball, self.fireball1, self.fireball2, self.fireball3,
+                         self.fireball4, self.fireball5, self.fireball6]
+        for fireball in fireballs:
+            Actor.set_state(fireball, GONE)
+        end
+        Actor.set_interactive(self.fireballsObject, false)
+        # DeloresDev's `point(-15,20), point(15,63)`, from the feet with y
+        # up, for Dave's 64x100 costume (see `ActorHelpers.zak`).
+        Actor.set_hotspot(Dave, { x = -15, y = -13 }, { x = 15, y = 30 })
         let min = Actor.position(self.flameMinSpot)
         let max = Actor.position(self.flameMaxSpot)
+        self.flame_spot.x = Math.round(Random.number(min.x, max.x))
         self.flame_spot.y = min.y
-        self.flame_spot.x = Random.number(min.x, max.x)
-        while true:
-            Thread.wait_for(Random.number(3, 6))
-            self.flame_spot.x = Random.number(min.x, max.x)
+        if Alleyway.valve.position == "normal":
+            # The flame is drawn at the fireball's own position plus its
+            # offset; the position itself never moves.
+            let base_x = Actor.position(self.fireball).x
+            while true:
+                Thread.wait_for(Random.number(3, 6))
+                self.flame_spot.x = Math.round(Random.number(min.x, max.x))
+                Actor.set_offset(self.fireball, { x = self.flame_spot.x - base_x, y = 0 })
+                Actor.set_state(self.fireball, "flare_up_down")
+                Thread.wait_while_animating(self.fireball)
+            end
         end
         return nil
     end,

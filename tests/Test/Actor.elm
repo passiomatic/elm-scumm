@@ -1230,12 +1230,16 @@ queryStateSuite =
                             """
                             return define_actor("Taylor", {
                                 verb_talk_to = function(self):
-                                    if Actor.is_walking(self):
+                                    # Read before saying anything: say_line
+                                    # sets is_talking at once.
+                                    let walking = Actor.is_walking(self)
+                                    let talking = Actor.is_talking(self)
+                                    if walking:
                                         Actor.say_line(self, "walking")
                                     else:
                                         Actor.say_line(self, "not walking")
                                     end
-                                    if Actor.is_talking(self):
+                                    if talking:
                                         Actor.say_line(self, "talking")
                                     else:
                                         Actor.say_line(self, "not talking")
@@ -1521,6 +1525,126 @@ threadHelpersSuite =
                     , \_ -> Expect.equal (Just (Bool True)) afterStopped
                     ]
                     ()
+        , test "walk_to then wait_while_walking waits, though the walk is only applied next frame" <|
+            \_ ->
+                let
+                    ( combined, state0 ) =
+                        runWithState
+                            """
+                            let hero = define_actor("Delores", {})
+                            let walk_and_wait = function(self):
+                                Thread.start(function():
+                                    Actor.walk_to(self, { x = 10, y = 20 })
+                                    Thread.wait_while_walking(self)
+                                    self.done = true
+                                end)
+                                return nil
+                            end
+                            return { hero = hero, walk_and_wait = walk_and_wait }
+                            """
+
+                    heroValue =
+                        Zak.getField "hero" combined state0 |> Maybe.withDefault Nil
+
+                    -- Never walked: the snapshot says not walking.
+                    standingHero =
+                        Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue
+
+                    standingState =
+                        Actor.refreshLiveState (Dict.singleton 1000 standingHero) state0
+
+                    ( _, dispatchState ) =
+                        Actor.callGlobal "walk_and_wait" [ heroValue ] (context standingState (Dict.singleton 1000 standingHero))
+
+                    -- The next refresh corrects the guess: still not
+                    -- walking, so the wait ends.
+                    ( _, resumedState ) =
+                        Zak.tick 1.0 (Actor.refreshLiveState (Dict.singleton 1000 standingHero) dispatchState)
+                in
+                Expect.all
+                    [ \_ -> Expect.equal Nothing (Zak.getField "done" heroValue dispatchState)
+                    , \_ -> Expect.equal (Just (Bool True)) (Zak.getField "done" heroValue resumedState)
+                    ]
+                    ()
+        , test "say_line then wait_while_talking waits, though the line is only applied next frame" <|
+            \_ ->
+                let
+                    ( combined, state0 ) =
+                        runWithState
+                            """
+                            let hero = define_actor("Delores", {})
+                            let say_and_wait = function(self):
+                                Thread.start(function():
+                                    Actor.say_line(self, "Hi.")
+                                    Thread.wait_while_talking(self)
+                                    self.done = true
+                                end)
+                                return nil
+                            end
+                            return { hero = hero, say_and_wait = say_and_wait }
+                            """
+
+                    heroValue =
+                        Zak.getField "hero" combined state0 |> Maybe.withDefault Nil
+
+                    silentHero =
+                        Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue
+
+                    silentState =
+                        Actor.refreshLiveState (Dict.singleton 1000 silentHero) state0
+
+                    ( _, dispatchState ) =
+                        Actor.callGlobal "say_and_wait" [ heroValue ] (context silentState (Dict.singleton 1000 silentHero))
+                in
+                Expect.equal Nothing (Zak.getField "done" heroValue dispatchState)
+        , test "the walking and talking natives set is_walking/is_talking at once" <|
+            \_ ->
+                let
+                    ( combined, state0 ) =
+                        runWithState
+                            """
+                            let hero = define_actor("Delores", {})
+                            let other = define_actor("Sandy", {})
+                            let probe = function(self, other):
+                                Actor.walk_to(self, { x = 1, y = 2 })
+                                self.a = Actor.is_walking(self)
+                                Actor.stop_walking(self)
+                                self.b = Actor.is_walking(self)
+                                Actor.walk_to(self, { x = 1, y = 2 }, "Left")
+                                self.c = Actor.is_walking(self)
+                                Actor.stop_walking(self)
+                                Actor.walk_to(self, other)
+                                self.d = Actor.is_walking(self)
+                                Actor.stop_walking(self)
+                                Actor.walk_forward(self, 10)
+                                self.e = Actor.is_walking(self)
+                                Actor.say_line(self, nil)
+                                self.f = Actor.is_talking(self)
+                                Actor.say_line(self, "Hi.")
+                                self.g = Actor.is_talking(self)
+                                return nil
+                            end
+                            return { hero = hero, other = other, probe = probe }
+                            """
+
+                    heroValue =
+                        Zak.getField "hero" combined state0 |> Maybe.withDefault Nil
+
+                    otherValue =
+                        Zak.getField "other" combined state0 |> Maybe.withDefault Nil
+
+                    actors =
+                        Dict.fromList
+                            [ ( 1000, Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue )
+                            , ( 1001, Actor.make 1001 "Sandy" |> Actor.setZakBehavior otherValue )
+                            ]
+
+                    ( _, probedState ) =
+                        Actor.callGlobal "probe" [ heroValue, otherValue ] (context (Actor.refreshLiveState actors state0) actors)
+                in
+                [ "a", "b", "c", "d", "e", "f", "g" ]
+                    |> List.map (\name -> Zak.getField name heroValue probedState)
+                    |> Expect.equal (List.map Just [ Bool True, Bool False, Bool True, Bool True, Bool True, Bool False, Bool True ])
         ]
 
 

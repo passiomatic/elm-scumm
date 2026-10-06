@@ -679,6 +679,11 @@ Reserved, underscore-prefixed field names (`_position`/`_scene`/
 convention (`_id`, `Engine.Natives`'s `_create_actor`) -- an actor with
 no `zakBehavior` at all has no table to stamp, skipped.
 
+`_is_walking`/`_is_talking` are also set between refreshes by the natives
+that start or stop a walk or a line (`expectLiveState`), so a script sees
+them change in the same tick it asked for it; this overwrites that guess
+with the real value.
+
 `_position`/`_use_position` are real `{x=,y=}` tables, not a pair of
 separate scalar fields -- a coordinate is never meaningfully partial, so
 storage matches that directly (`buildPointTable`, below) rather than
@@ -719,6 +724,24 @@ target didn't become untouchable mid-walk.
 refreshLiveState : Dict ActorId Actor -> World -> World
 refreshLiveState actors state =
     Dict.foldl (\_ actor state_ -> stampActor actor state_) state actors
+
+
+{-| Sets one of `stampActor`'s flags (`_is_walking`, `_is_talking`) on
+`actorValue` right away, to what the effect a native just queued will
+make it.
+
+Effects are applied at the start of the next frame, and the flags are
+only refreshed after that, so without this a script reading
+`Actor.is_walking(actor)` right after `Actor.walk_to(actor, ...)` would
+still see `false`, and `Thread.wait_while_walking(actor)` would return
+at once. The next `refreshLiveState` overwrites the guess with the real
+value: a walk that turns out not to happen (no path, already there)
+reads `true` for that one frame.
+
+-}
+expectLiveState : String -> Bool -> Value -> World -> World
+expectLiveState field flag actorValue state =
+    Zak.setField field (Bool flag) actorValue state
 
 
 {-| Writes a `{x=,y=}` point, reusing `existing`'s own table in place if
@@ -1806,7 +1829,9 @@ natives =
 {-| `Actor.say_line(actor, line, ...)` — queues a `"say_line"` effect naming
 `actor`'s id and its lines, said one after the other (TWP's
 `sayLine(actor, text, ...)`). A `nil` line is skipped, as DeloresDev's
-`sayLine` does, and with no lines left nothing is queued. `actor` must
+`sayLine` does, and with no lines left nothing is queued. When something
+is queued, `actor._is_talking` turns `true` at once (`expectLiveState`).
+`actor` must
 already be a table with an `id` field (i.e. one `define_actor` produced) —
 `Engine.actorId` is what actually checks this; nothing here inspects
 the table's shape beyond that one field. Actor first, matching
@@ -1828,7 +1853,12 @@ sayLine args world =
                     Ok ( Nil, world )
 
                 ( Just actorId, Ok texts ) ->
-                    Ok ( Nil, Zak.emitEffect "say_line" (Engine.idValue actorId :: List.map String texts) world )
+                    Ok
+                        ( Nil
+                        , world
+                            |> Zak.emitEffect "say_line" (Engine.idValue actorId :: List.map String texts)
+                            |> expectLiveState "_is_talking" True actorValue
+                        )
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
@@ -1889,6 +1919,8 @@ shutUp args world =
 facing the way the object says (as in TWP, whose `actorWalkTo` takes no
 direction with an object either).
 
+Either way, `actor._is_walking` turns `true` at once (`expectLiveState`).
+
 Named `walkToNative`, not `walkTo` -- this module's `walkTo` (actor
 movement, above) already owns that name.
 -}
@@ -1900,10 +1932,15 @@ walkToNative args world =
                 Just actorId ->
                     case Engine.actorId world targetValue of
                         Just targetId ->
-                            Ok ( Nil, Zak.emitEffect "walk_to_object" [ Engine.idValue actorId, Engine.idValue targetId ] world )
+                            Ok
+                                ( Nil
+                                , world
+                                    |> Zak.emitEffect "walk_to_object" [ Engine.idValue actorId, Engine.idValue targetId ]
+                                    |> expectLiveState "_is_walking" True actorValue
+                                )
 
                         Nothing ->
-                            walkToPositionEffect world actorId targetValue []
+                            walkToPositionEffect world actorValue actorId targetValue []
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -1911,7 +1948,7 @@ walkToNative args world =
         [ actorValue, targetValue, String dirString ] ->
             case ( Engine.actorId world actorValue, Direction.fromString dirString ) of
                 ( Just actorId, Just _ ) ->
-                    walkToPositionEffect world actorId targetValue [ String dirString ]
+                    walkToPositionEffect world actorValue actorId targetValue [ String dirString ]
 
                 ( Nothing, _ ) ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -1929,11 +1966,16 @@ walkToNative args world =
 {-| `"walk_to_position"` for a `{ x, y }` `target`, with `extra` (the
 direction, if any) after the position.
 -}
-walkToPositionEffect : World -> ActorId -> Value -> List Value -> Result Problem ( Value, World )
-walkToPositionEffect state actorId targetValue extra =
+walkToPositionEffect : World -> Value -> ActorId -> Value -> List Value -> Result Problem ( Value, World )
+walkToPositionEffect state actorValue actorId targetValue extra =
     case ( Engine.actorId state targetValue, Zak.getField "x" targetValue state, Zak.getField "y" targetValue state ) of
         ( Nothing, Just (Number x), Just (Number y) ) ->
-            Ok ( Nil, Zak.emitEffect "walk_to_position" ([ Engine.idValue actorId, Number x, Number y ] ++ extra) state )
+            Ok
+                ( Nil
+                , state
+                    |> Zak.emitEffect "walk_to_position" ([ Engine.idValue actorId, Number x, Number y ] ++ extra)
+                    |> expectLiveState "_is_walking" True actorValue
+                )
 
         _ ->
             Err (TypeError { expected = "a { x, y } position, or an object or actor table (a direction only goes with a position)", got = targetValue })
@@ -2215,6 +2257,7 @@ setStateEffect state objectValue name instant =
 `actor`'s id. `Main.elm`'s own handler just removes the actor's current
 `Walking` motor (`stopWalking`, above), the exact mirror of how
 `SilenceAllActors` already stops talking via `silence`.
+`actor._is_walking` turns `false` at once (`expectLiveState`).
 -}
 stopWalkingNative : List Value -> World -> Result Problem ( Value, World )
 stopWalkingNative args world =
@@ -2222,7 +2265,12 @@ stopWalkingNative args world =
         [ actorValue ] ->
             case Engine.actorId world actorValue of
                 Just actorId ->
-                    Ok ( Nil, Zak.emitEffect "stop_walking" [ Engine.idValue actorId ] world )
+                    Ok
+                        ( Nil
+                        , world
+                            |> Zak.emitEffect "stop_walking" [ Engine.idValue actorId ]
+                            |> expectLiveState "_is_walking" False actorValue
+                        )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2273,6 +2321,7 @@ points only happens where live actor state genuinely is in scope:
 `Main.elm`'s own `ActorWalkForward` case, which reads the actor's current
 anchor position and direction, then delegates into the existing
 `ActorWalkToPosition` case to avoid duplicating any walk-start logic.
+`actor._is_walking` turns `true` at once (`expectLiveState`).
 -}
 walkForwardNative : List Value -> World -> Result Problem ( Value, World )
 walkForwardNative args world =
@@ -2280,7 +2329,12 @@ walkForwardNative args world =
         [ actorValue, Number distance ] ->
             case Engine.actorId world actorValue of
                 Just actorId ->
-                    Ok ( Nil, Zak.emitEffect "walk_forward" [ Engine.idValue actorId, Number distance ] world )
+                    Ok
+                        ( Nil
+                        , world
+                            |> Zak.emitEffect "walk_forward" [ Engine.idValue actorId, Number distance ]
+                            |> expectLiveState "_is_walking" True actorValue
+                        )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })

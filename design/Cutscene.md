@@ -228,7 +228,7 @@ One phase at a time, with a review after each.
 **Only a thread can wait.** Top-level code, verb bodies and `main()` raise `SuspendedNotAllowed` if they try, so they have to wrap the wait in `Thread.start`.
 
 **Game helpers:** `Thread.wait_while_walking(actor)` and `Thread.wait_while_talking(actor)` (`Game/SystemHelpers.zak:261-269`).
-- **Known bug:** `wait_while_talking` right after `say_line` returns at once. The line only starts when the effect is applied, so `_is_talking` is still false (`design/Inventory.md`). The same delay affects `walk_to` followed by `wait_while_walking`.
+- They work right after `say_line` or `walk_to`: those natives set `_is_talking`/`_is_walking` themselves, before the effect is applied next frame (`expectLiveState` in `src/Engine/Actor.elm`). `_position` and `_direction` still lag one frame behind a queued change.
 
 **Room change:** `Scene.enter_from(door)` calls `Zak.stopLocalThreads` before queuing the room change (`src/Engine/Scene.elm:765-782`).
 - **Survivors:** the calling thread is running, not suspended, so it survives, as DeloresDev's `exitRoomFromDoor` needs. Threads started after the call survive too (the door autoclose, `SystemHelpers.zak:225-228`).

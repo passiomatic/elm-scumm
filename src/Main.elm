@@ -1488,8 +1488,15 @@ applyChangesHelp dt changes model =
                                                 ( exitChanges, zakState1 ) =
                                                     Scene.runExit oldRoom actorId model.zakState
 
+                                                -- Fresh live state first, with her already in the new
+                                                -- room: at boot this runs before any `tickZak` has
+                                                -- stamped anything (the Diner's `move_flame` reads its
+                                                -- spots' `_position`).
                                                 ( enterChanges, zakState2 ) =
-                                                    Scene.runEnter room actorId (Actor.stampCurrentScene room zakState1)
+                                                    zakState1
+                                                        |> Actor.stampCurrentScene room
+                                                        |> Actor.refreshLiveState newActors
+                                                        |> Scene.runEnter room actorId
 
                                                 nextChanges =
                                                     List.concat [ rest, exitChanges, enterChanges ]

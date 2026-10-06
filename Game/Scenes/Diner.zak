@@ -8,7 +8,7 @@
 #  This is NOT a faithful port of the real src/Game/Diner.dinky -- checked
 #  that file directly first: its real `enter` script depends entirely on
 #  subsystems this engine doesn't have yet (looping sound via playSoundAt,
-#  ambient background scripts via startthread, a cross-scene global read of
+#  most of the fireball animation, a cross-scene global read of
 #  Alleyway.valve.position, the same startYack dialogue-tree system found
 #  for Sheriff, and custom native helpers like twinkleStar/objectOffset).
 #  So, matching the same "tentative, prove the mechanism" precedent
@@ -50,13 +50,11 @@
 #      self-contained), the verb itself as a minimal stand-in (the real
 #      one starts a whole cutscene this engine can't run yet) -- see the
 #      radio object's own comments, below.
-#    - `dave` himself is now a real, statically-placed Actor (see
-#      `Actor.place_at(Dave, Diner, ...)`, below) -- only fireballsObject's
-#      connection to `animateFireball`/`daveCooking` stays unported: an
-#      infinite, `startthread`-driven loop wandering between `daveSpot1`/
-#      `2`/`3` and the grill's flame position, playing `cooking`/`stand`
-#      animations on random timing (`Scripts/Rooms/Diner.dinky:17-46`) --
-#      a large, separate feature, not attempted here.
+#    - `daveCooking` is ported (`dave_cooking`), but of `animateFireball`
+#      only the flame position it picks (`move_flame`): the fireballs
+#      aren't moved, flared or hidden, the "valve opened" branch (crazy
+#      fireballs, Dave shouting) isn't there, and neither is
+#      fireballsObject's touchable switch.
 #    - menu's/fireballsObject's real ONCE(...)-gated second line (shown
 #      only the first playthrough in the real game) -- this engine has no
 #      persisted "seen before" tracking, so both lines just always show,
@@ -89,10 +87,55 @@
 let defineDiner = function():
 let Diner = define_scene("Diner", {
     enter = function(self, from_door):
+        Thread.start(function(): self.dave_cooking(self) end)
+        Thread.start(function(): self.move_flame(self) end)
         Actor.say_line(Delores, "Something smells delicious.")
         return nil
     end,
     exit = function(self):
+        return nil
+    end,
+
+    # DeloresDev's `flameSpot`: where the grill's flame is, so where Dave
+    # goes to cook. `move_flame` moves it.
+    flame_spot = { x = 0, y = 0 },
+
+    # DeloresDev's `daveCooking`: Dave, always shown facing front, goes
+    # back and forth between the flame and one of his three spots, cooking
+    # for a while at each.
+    dave_cooking = function(self):
+        let spots = [self.daveSpot1, self.daveSpot2, self.daveSpot3]
+        Actor.lock_facing(Dave, FRONT)
+        Actor.walk_to(Dave, self.daveSpot1)
+        Thread.wait_while_walking(Dave)
+        while true:
+            Actor.walk_to(Dave, self.flame_spot)
+            Thread.wait_while_walking(Dave)
+            Actor.play_animation(Dave, "cooking", Random.odds(0.75))
+            Thread.wait_for(Random.number(1, 2))
+            Actor.play_animation(Dave, "stand")
+            Actor.walk_to(Dave, Random.pick(spots))
+            Thread.wait_while_walking(Dave)
+            Actor.play_animation(Dave, "cooking", Random.odds(0.25))
+            Thread.wait_for(Random.number(1, 2))
+            Actor.play_animation(Dave, "stand")
+        end
+        return nil
+    end,
+
+    # The part of DeloresDev's `animateFireball` that picks `flameSpot`:
+    # somewhere between `flameMinSpot` and `flameMaxSpot`, again every 3
+    # to 6 seconds. Only its "valve normal" branch, and the flame itself
+    # isn't moved or flared yet (`objectOffset`, the fireballs' states).
+    move_flame = function(self):
+        let min = Actor.position(self.flameMinSpot)
+        let max = Actor.position(self.flameMaxSpot)
+        self.flame_spot.y = min.y
+        self.flame_spot.x = Random.number(min.x, max.x)
+        while true:
+            Thread.wait_for(Random.number(3, 6))
+            self.flame_spot.x = Random.number(min.x, max.x)
+        end
         return nil
     end,
 
@@ -220,8 +263,7 @@ let Diner = define_scene("Diner", {
 })
 
 # Dave's `init()`: `actorAt(dave, Diner, Diner.daveSpot1)`, so he stands
-# at the spot facing its use direction. The real `daveCooking` loop isn't
-# ported (see this file's header).
+# at the spot facing its use direction. `enter` starts him cooking.
 Actor.place_at(Dave, Diner, Diner.daveSpot1)
 
 # Sandy's `init()`: `actorAt(sandy, Diner, Diner.sandyCashRegisterSpot)`
@@ -231,7 +273,7 @@ Actor.place_at(Dave, Diner, Diner.daveSpot1)
 # Sandy's spot at (181, 107), so her use position is (136 - 181,
 # 106 - 107) relative to her.
 Actor.place_at(Sandy, Diner, Diner.sandyCashRegisterSpot)
-Actor.set_use_position(Sandy, { x = -45, y = -1 }, "Right")
+Actor.set_use_position(Sandy, { x = -45, y = -1 }, RIGHT)
 
 # Coroner has no `default_costume`/door to walk through of his own -- unlike
 # Delores (placed via the boot ChangeRoom mechanism, World.elm's

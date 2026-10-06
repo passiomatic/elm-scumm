@@ -209,6 +209,14 @@ type alias Actor =
     -}
     , ignoresWalkboxes : Bool
 
+    {- A direction the actor is always shown facing, whatever it does
+       (`Actor.lock_facing`), DeloresDev's `actorLockFacing`. `direction`
+       keeps changing underneath as the actor walks or turns, so unlocking
+       shows the latest one, as TWP's `Object::getFacing` does. Read through
+       `Engine.Actor.shownDirection`.
+    -}
+    , facingLock : Maybe Direction
+
     {- Whether the room's lights and ambient color light this actor
        (`Engine.Lighting`), DeloresDev's `actorUseLighting`/
        `objectUseLighting`. `Actor.make` turns it on for characters and
@@ -397,6 +405,7 @@ type WorldChange
     | ActorWalkToPosition ActorId Vec2 (Maybe Direction)
     | ActorWalkToObject ActorId ActorId
     | ActorSetDirection ActorId Direction
+    | ActorLockFacing ActorId (Maybe Direction)
     | ActorPlayAnimation ActorId String Bool
     | ActorSetState ActorId String Bool
     | ChangeRoom ActorId ActorId
@@ -483,6 +492,12 @@ hostChange effectName args =
 
         ( "set_costume", [ Number id, String name ] ) ->
             Just (ActorSetCostume (round id) name)
+
+        ( "lock_facing", [ Number id, String dirString ] ) ->
+            Direction.fromString dirString |> Maybe.map (Just >> ActorLockFacing (round id))
+
+        ( "unlock_facing", [ Number id ] ) ->
+            Just (ActorLockFacing (round id) Nothing)
 
         ( "face", [ Number id, String dirString ] ) ->
             Direction.fromString dirString |> Maybe.map (ActorSetDirection (round id))

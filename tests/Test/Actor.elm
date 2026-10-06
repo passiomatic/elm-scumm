@@ -1037,7 +1037,30 @@ own write-up of the mechanism.
 queryStateSuite : Test
 queryStateSuite =
     describe "Actor.refreshLiveState / the live-state query natives"
-        [ test "stamps _position/_scene/_is_walking/_is_talking/_direction correctly for a walking, talking, room-placed actor" <|
+        [ test "a facing lock: walking still changes the real direction underneath, the shown one (and _direction) stays locked, and unlocking shows the real one" <|
+            \_ ->
+                let
+                    ( value, state ) =
+                        runWithState "return define_actor(\"Dave\", {})"
+
+                    locked =
+                        Actor.make 1000 "Dave"
+                            |> Actor.setZakBehavior value
+                            |> Actor.setPosition (vec2 100 0)
+                            |> Actor.setFacingLock (Just Front)
+                            |> Actor.walkTo (vec2 100 0) [] (vec2 0 0) Nothing
+
+                    stamped =
+                        Actor.refreshLiveState (Dict.singleton 1000 locked) state
+                in
+                Expect.all
+                    [ \_ -> locked.direction |> Expect.equal Left
+                    , \_ -> Actor.shownDirection locked |> Expect.equal Front
+                    , \_ -> Zak.getField "_direction" value stamped |> Expect.equal (Just (String "Front"))
+                    , \_ -> Actor.shownDirection (Actor.setFacingLock Nothing locked) |> Expect.equal Left
+                    ]
+                    ()
+        , test "stamps _position/_scene/_is_walking/_is_talking/_direction correctly for a walking, talking, room-placed actor" <|
             \_ ->
                 let
                     ( value, state ) =

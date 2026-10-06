@@ -1420,7 +1420,7 @@ applyChangesHelp dt changes model =
 
                                 target =
                                     Vector2.add (Actor.absAnchor size actor)
-                                        (Vector2.scale distance (Vector2.fromDirection actor.direction))
+                                        (Vector2.scale distance (Vector2.fromDirection (Actor.shownDirection actor)))
                             in
                             applyChangesHelp dt (ActorWalkToPosition actorId target Nothing :: rest) model
 
@@ -1607,6 +1607,9 @@ applyChangesHelp dt changes model =
                             Engine.updateActor actorId (Actor.setUsePosition pos >> Actor.setUseDirection dir) model.actors
                     in
                     applyChangesHelp dt rest { model | actors = newActors }
+
+                ActorLockFacing actorId lock ->
+                    applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setFacingLock lock) model.actors }
 
                 ActorSetDirection actorId direction ->
                     let

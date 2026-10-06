@@ -25,7 +25,7 @@ Side by side for direct comparison: the real Dinky function against whatever Zak
 | `actorShowLayer(actor,layer[,state=true])` | `Actor.show_layer(actor, layer[, state])` | TBD in the source doc — counterpart to `actorHideLayer`. | 8 |
 | `isActorWalking(actor)` | `Actor.is_walking(actor)` | True if the actor is currently walking. | 6 |
 | `isActorTalking(actor)` | `Actor.is_talking(actor)` — explicit-arg calls only, no ambient-actor fallback | True if the actor is currently talking. | 6 |
-| `actorLockFacing(actor,ok_dirs)` | — | Restricts facing to a set of allowed directions. | 6 |
+| `actorLockFacing(actor,ok_dirs)` | `Actor.lock_facing(actor, direction)` / `Actor.unlock_facing(actor)` | Restricts facing to a set of allowed directions. Ported for one direction, as every call uses: the actor is shown facing it while its real direction keeps changing underneath (TWP's `getFacing`). | 6 |
 | `isActorInTrigger(actor,trigger)` | — | True if the actor is inside a trigger volume. | 5 |
 | `actorWalkForward(actor,dist)` | `Actor.walk_forward(actor, distance)` | Walks forward `dist` px — mainly used when entering rooms. | 5 |
 | `actorUseWalkboxSet(actor,set)` | `Actor.use_walkbox_set(actor, use_walkboxes)` | Assigns which walkbox set an actor uses; `0` disables walkboxes. | 4 |

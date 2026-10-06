@@ -541,6 +541,45 @@ suite =
                     runWithState "return Actor.set_costume(\"DeloresDancingAnimation\")"
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
+        , describe "Actor.lock_facing(actor, direction) / Actor.unlock_facing(actor) -- DeloresDev's actorLockFacing" <|
+            [ test "lock_facing queues a lock_facing effect naming the actor's id and the direction" <|
+                \_ ->
+                    lockFacingEffects "Actor.lock_facing(taylor, \"Front\")"
+                        |> Expect.equal (Ok [ { name = "lock_facing", args = [ Number 1000, String "Front" ] } ])
+            , test "unlock_facing queues an unlock_facing effect naming the actor's id" <|
+                \_ ->
+                    lockFacingEffects "Actor.unlock_facing(taylor)"
+                        |> Expect.equal (Ok [ { name = "unlock_facing", args = [ Number 1000 ] } ])
+            , test "an unrecognized direction is a TypeError" <|
+                \_ ->
+                    case runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.lock_facing(taylor, \"Sideways\")" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "an actor argument with no id field is a TypeError, for both" <|
+                \_ ->
+                    [ runWithState "return Actor.lock_facing({ health = 100 }, \"Front\")"
+                    , runWithState "return Actor.unlock_facing({ health = 100 })"
+                    ]
+                        |> List.map
+                            (\result ->
+                                case result of
+                                    Err (TypeError { expected }) ->
+                                        expected
+
+                                    _ ->
+                                        "no TypeError"
+                            )
+                        |> Expect.equal [ "an actor table (with an id field)", "an actor table (with an id field)" ]
+            , test "wrong argument counts" <|
+                \_ ->
+                    ( runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.lock_facing(taylor)"
+                    , runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.unlock_facing(taylor, \"Front\")"
+                    )
+                        |> Expect.equal ( Err (WrongArgCount { expected = 2, got = 1 }), Err (WrongArgCount { expected = 1, got = 2 }) )
+            ]
         , describe "Actor.face(actor, direction) -- folds actorTurnTo/actorFace into one instant facing change (design/Actor Functions.md)" <|
             [ test "queues a face effect naming the actor's id and the direction name" <|
                 \_ ->
@@ -1661,3 +1700,12 @@ talkColorOf : String -> Result Problem Color.Color
 talkColorOf source =
     runWithState source
         |> Result.map (\( table, state ) -> Actor.talkColor state (Actor.make 1000 "Taylor" |> Actor.setZakBehavior table))
+
+
+{-| The `lock_facing`/`unlock_facing` effects a script queues, after `let
+taylor = define_actor("Taylor", {})`.
+-}
+lockFacingEffects : String -> Result Problem (List HostEffect)
+lockFacingEffects source =
+    runWithState ("let taylor = define_actor(\"Taylor\", {})\n" ++ source ++ "\nreturn nil")
+        |> Result.map (\( _, state ) -> List.filter (\e -> e.name == "lock_facing" || e.name == "unlock_facing") (hostEffects state))

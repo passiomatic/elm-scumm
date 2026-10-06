@@ -33,6 +33,7 @@ module Engine.Actor exposing
     , talkColor
     , lineDuration
     , setDirection
+    , setFacingLock
     , setHotspot
     , setInteractive
     , setLayerVisible
@@ -46,6 +47,7 @@ module Engine.Actor exposing
     , setUsePosition
     , setZakBehavior
     , silence
+    , shownDirection
     , stopWalking
     , toEntity
     , update
@@ -576,8 +578,26 @@ make id name =
     , zOrder = objectZOrder 0
     , hiddenLayers = Set.empty
     , ignoresWalkboxes = False
+    , facingLock = Nothing
     , useLighting = Engine.isCharacter id
     }
+
+
+{-| Locks the direction the actor is shown facing (`Just`), or unlocks it
+(`Nothing`). See the `facingLock` field of `Engine.Actor`.
+-}
+setFacingLock : Maybe Direction -> Actor -> Actor
+setFacingLock lock actor =
+    { actor | facingLock = lock }
+
+
+{-| The direction the actor is shown facing: its lock if it has one
+(`Actor.lock_facing`), else its real `direction` -- TWP's
+`Object::getFacing`. What it's drawn with, and what `Actor.facing` reads.
+-}
+shownDirection : Actor -> Direction
+shownDirection actor =
+    Maybe.withDefault actor.direction actor.facingLock
 
 
 
@@ -762,7 +782,7 @@ stampActor actor state =
                 |> Zak.setField "_scene" (actor.roomId |> Maybe.map Engine.idValue |> Maybe.withDefault Nil) table
                 |> Zak.setField "_is_walking" (Bool (isWalking actor)) table
                 |> Zak.setField "_is_talking" (Bool (isTalking actor)) table
-                |> Zak.setField "_direction" (String (Direction.name actor.direction)) table
+                |> Zak.setField "_direction" (String (Direction.name (shownDirection actor))) table
                 |> Zak.setField "_use_position" useValue table
                 |> Zak.setField "_use_direction" (String (Direction.name actor.useDirection)) table
                 |> Zak.setField "_is_interactive" (Bool actor.interactive) table
@@ -1233,10 +1253,10 @@ toEntity projectionMatrix camera ambientColor time costumeAssets scale pivot act
         Just current ->
             let
                 ( _, flip ) =
-                    poseSuffix actor.direction
+                    poseSuffix (shownDirection actor)
 
                 animationName_ =
-                    resolveAnimationName costumeAssets.animations actor.direction current.name
+                    resolveAnimationName costumeAssets.animations (shownDirection actor) current.name
 
                 sprite zOrder position frameName =
                     SpriteSheet.frame frameName costumeAssets.spriteSheet
@@ -1759,6 +1779,8 @@ natives =
             , ( "place_at", Zak.nativeFunction placeAtNative )
             , ( "set_costume", Zak.nativeFunction setCostumeNative )
             , ( "face", Zak.nativeFunction faceNative )
+            , ( "lock_facing", Zak.nativeFunction lockFacingNative )
+            , ( "unlock_facing", Zak.nativeFunction unlockFacingNative )
             , ( "set_use_position", Zak.nativeFunction setUsePositionNative )
             , ( "use_position", Zak.nativeExpression "function(actor): return { x = actor._position.x + actor._use_position.x, y = actor._position.y + actor._use_position.y, direction = actor._use_direction } end" )
             , ( "stop_walking", Zak.nativeFunction stopWalkingNative )
@@ -2039,6 +2061,52 @@ faceNative args world =
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.lock_facing(actor, direction)`, DeloresDev's
+`actorLockFacing(actor, dir)`: from now on the actor is shown facing
+`direction` (`"Front"`/`"Right"`/`"Back"`/`"Left"`, as `Actor.face`
+takes), whatever it does, until `Actor.unlock_facing`. Its real direction
+keeps changing underneath (`shownDirection`). DeloresDev's set of
+directions (`ok_dirs` bits) isn't ported: every script locks to one.
+-}
+lockFacingNative : List Value -> World -> Result Problem ( Value, World )
+lockFacingNative args world =
+    case args of
+        [ actorValue, String dirString ] ->
+            case ( Engine.actorId world actorValue, Direction.fromString dirString ) of
+                ( Just actorId, Just _ ) ->
+                    Ok ( Nil, Zak.emitEffect "lock_facing" [ Engine.idValue actorId, String dirString ] world )
+
+                ( Nothing, _ ) ->
+                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
+
+                ( _, Nothing ) ->
+                    Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = String dirString })
+
+        [ _, other ] ->
+            Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.unlock_facing(actor)`, DeloresDev's `actorLockFacing(actor, NO)`:
+the actor is shown facing its real direction again.
+-}
+unlockFacingNative : List Value -> World -> Result Problem ( Value, World )
+unlockFacingNative args world =
+    case args of
+        [ actorValue ] ->
+            case Engine.actorId world actorValue of
+                Just actorId ->
+                    Ok ( Nil, Zak.emitEffect "unlock_facing" [ Engine.idValue actorId ] world )
+
+                Nothing ->
+                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
 
 
 {-| `Actor.set_use_position(actor, position, direction)` — queues a

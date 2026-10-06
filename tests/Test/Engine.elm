@@ -184,6 +184,13 @@ suite =
                 \_ ->
                     Engine.toWorldChange (Effect "face" [ Number 1000, String "Sideways" ])
                         |> Expect.equal Nothing
+            , test "lock_facing and unlock_facing" <|
+                \_ ->
+                    [ Engine.toWorldChange (Effect "lock_facing" [ Number 1000, String "Front" ])
+                    , Engine.toWorldChange (Effect "unlock_facing" [ Number 1000 ])
+                    , Engine.toWorldChange (Effect "lock_facing" [ Number 1000, String "Sideways" ])
+                    ]
+                        |> Expect.equal [ Just (ActorLockFacing 1000 (Just Front)), Just (ActorLockFacing 1000 Nothing), Nothing ]
             , test "use_position" <|
                 \_ ->
                     Engine.toWorldChange (Effect "use_position" [ Number 1000, Number 10, Number 20, String "Front" ])

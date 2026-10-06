@@ -225,6 +225,18 @@ type alias Actor =
        presumably start lit and objects opt in. No native sets it yet.
     -}
     , useLighting : Bool
+
+    {- How far the actor is shifted from `position` (`Actor.set_offset`),
+       DeloresDev's `objectOffset`, TWP's `Node::_offset`. It moves what's
+       drawn, the hotspot and the use position (`Engine.Actor.toEntity`/
+       `absHotspot`/`usePlace`), but not `position` itself: scripts still
+       read the unshifted position (`Actor.position`), and the shift is
+       worked out from it (the Diner's fireball). Nor z-order or
+       pathfinding. Not `anchor` either, which is where on the costume
+       `position` sits. Back to zero when the actor changes room
+       (`Engine.Actor.placeIntoRoom`), as TWP's `Object::setRoom` does.
+    -}
+    , offset : Vec2
     }
 
 
@@ -421,6 +433,7 @@ type WorldChange
     | ActorSetLayerVisible ActorId String Bool
     | ActorSetIgnoresWalkboxes ActorId Bool
     | ActorSetInteractive ActorId Bool
+    | ActorSetOffset ActorId Vec2
     | ScriptError String
     | ScriptLog LogLevel String
     | StartFx SceneFx
@@ -522,6 +535,9 @@ hostChange effectName args =
 
         ( "set_interactive", [ Number id, Bool interactive ] ) ->
             Just (ActorSetInteractive (round id) interactive)
+
+        ( "set_offset", [ Number id, Number x, Number y ] ) ->
+            Just (ActorSetOffset (round id) (Vector2.vec2 x y))
 
         ( "enter_scene", [ Number subjectId, Number doorId ] ) ->
             Just (ChangeRoom (round subjectId) (round doorId))

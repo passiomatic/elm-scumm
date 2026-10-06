@@ -52,7 +52,7 @@
 #      radio object's own comments, below.
 #    - `daveCooking` is ported (`dave_cooking`), but of `animateFireball`
 #      only the flame position it picks (`move_flame`): the fireballs
-#      aren't moved, flared or hidden, the "valve opened" branch (crazy
+#      aren't moved (`Actor.set_offset` exists now), flared or hidden, the "valve opened" branch (crazy
 #      fireballs, Dave shouting) isn't there, and neither is
 #      fireballsObject's touchable switch.
 #    - menu's/fireballsObject's real ONCE(...)-gated second line (shown

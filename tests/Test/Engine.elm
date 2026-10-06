@@ -207,6 +207,10 @@ suite =
                 \_ ->
                     Engine.toWorldChange (Effect "set_hotspot" [ Number 1000, Number -18, Number 0, Number 18, Number 70 ])
                         |> Expect.equal (Just (ActorSetHotspot 1000 { x = -18, y = 0, width = 36, height = 70 }))
+            , test "set_offset" <|
+                \_ ->
+                    Engine.toWorldChange (Effect "set_offset" [ Number 3005, Number 20, Number -3 ])
+                        |> Expect.equal (Just (ActorSetOffset 3005 (Vector2.vec2 20 -3)))
             , test "set_layer_visible" <|
                 \_ ->
                     Engine.toWorldChange (Effect "set_layer_visible" [ Number 1000, String "pirate_hat", Bool False ])

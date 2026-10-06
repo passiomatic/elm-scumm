@@ -390,6 +390,33 @@ suite =
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (Bool False))
             ]
+        , describe "Actor.set_offset(object, { x, y }) -- DeloresDev's objectOffset" <|
+            [ test "queues a set_offset effect naming the object's id" <|
+                \_ ->
+                    runWithState "let fireball = define_object(\"fireball\", {})\nfireball._id = 3002\nActor.set_offset(fireball, { x = 20, y = -3 })\nreturn nil"
+                        |> Result.map (Tuple.second >> hostEffects)
+                        |> Expect.equal (Ok [ { name = "set_offset", args = [ Number 3002, Number 20, Number -3 ] } ])
+            , test "an offset without x and y is a TypeError" <|
+                \_ ->
+                    case runWithState "let fireball = define_object(\"fireball\", {})\nfireball._id = 3002\nreturn Actor.set_offset(fireball, { x = 20 })" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "an { x, y } offset" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "an object argument with no id field is a TypeError" <|
+                \_ ->
+                    case runWithState "return Actor.set_offset({ name = \"fireball\" }, { x = 1, y = 2 })" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "an actor table (with an id field)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithState "let fireball = define_object(\"fireball\", {})\nfireball._id = 3002\nreturn Actor.set_offset(fireball)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
+            ]
         , describe "Doors: define_object with is_door = true (Game/SystemHelpers.zak's _base_door, ported from _initObject's door_verbs and exitRoomFromDoor)" <|
             let
                 -- Two paired doors and a selected actor. `street`'s

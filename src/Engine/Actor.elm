@@ -38,6 +38,7 @@ module Engine.Actor exposing
     , setInteractive
     , setLayerVisible
     , setIgnoresWalkboxes
+    , setOffset
     , setCostume
     , setAnimation
     , setPosition
@@ -154,6 +155,13 @@ setRoom roomId actor =
 setInteractive : Bool -> Actor -> Actor
 setInteractive value actor =
     { actor | interactive = value }
+
+
+{-| Replaces the actor's `offset` (not added to it), `Actor.set_offset`.
+-}
+setOffset : Vec2 -> Actor -> Actor
+setOffset offset actor =
+    { actor | offset = offset }
 
 
 {-| Attaches the Zak table `define_actor`/`define_object` returned for
@@ -356,12 +364,21 @@ removeWalking actor =
 resolve `actor.anchor`'s normalized ratio -- see `anchorOffset`'s own doc.
 `vec2 0 0` for an actor with no costume, a no-op (matches this function's
 own pre-anchor behavior).
+
+Going into a different room clears `offset`, as TWP's `Object::setRoom`
+does (`stopObjectMotors`); placing it again in the same room keeps it.
 -}
 placeIntoRoom : Vec2 -> Vec2 -> Direction -> SceneId -> Actor -> Actor
 placeIntoRoom sourceSize position direction roomId actor =
     { actor
         | roomId = Just roomId
         , direction = direction
+        , offset =
+            if actor.roomId == Just roomId then
+                actor.offset
+
+            else
+                Vector2.zero
     }
         |> setPosition (Vector2.sub position (anchorOffset sourceSize actor))
 
@@ -520,7 +537,7 @@ absHotspot actor =
         rect =
             actor.hotspot
     in
-    { rect | x = actor.position.x + rect.x, y = actor.position.y + rect.y }
+    { rect | x = actor.position.x + actor.offset.x + rect.x, y = actor.position.y + actor.offset.y + rect.y }
 
 
 {-| `actor.anchor` is a normalized 0..1 ratio, not a pixel offset -- see
@@ -548,13 +565,12 @@ absAnchor sourceSize actor =
     Vector2.add actor.position (anchorOffset sourceSize actor)
 
 
+{-| A door's use position in the room: its position plus its offset and
+use position, as `usePlace`.
+-}
 absUsePosition : Actor -> Vec2
 absUsePosition actor =
-    let
-        p =
-            actor.usePosition
-    in
-    vec2 (actor.position.x + p.x) (actor.position.y + p.y)
+    Vector2.add actor.position (Vector2.add actor.offset actor.usePosition)
 
 
 make : ActorId -> String -> Actor
@@ -580,6 +596,7 @@ make id name =
     , ignoresWalkboxes = False
     , facingLock = Nothing
     , useLighting = Engine.isCharacter id
+    , offset = Vector2.zero
     }
 
 
@@ -1281,12 +1298,14 @@ toEntity projectionMatrix camera ambientColor time costumeAssets scale pivot act
                 animationName_ =
                     resolveAnimationName costumeAssets.animations (shownDirection actor) current.name
 
+                -- `offset` moves the whole sprite, the pivot it scales
+                -- around included.
                 sprite zOrder position frameName =
                     SpriteSheet.frame frameName costumeAssets.spriteSheet
                         |> Maybe.map
                             (\geometry ->
                                 ( zOrder
-                                , Sprite.toEntity projectionMatrix camera ambientColor costumeAssets.texture position pivot (renderScale scale actor) flip geometry
+                                , Sprite.toEntity projectionMatrix camera ambientColor costumeAssets.texture (Vector2.add position actor.offset) (Vector2.add pivot actor.offset) (renderScale scale actor) flip geometry
                                 )
                             )
 
@@ -1501,14 +1520,15 @@ approach walkerFeet targetSize target =
 
 
 {-| Where an actor goes to use `target`, and which way it then faces: its
-anchor plus its use position, and its use direction. Where `walk_to`
+anchor plus its offset and use position, and its use direction (TWP's
+`Object::getUsePos`). Where `walk_to`
 takes an actor to an object, and where `place_at` puts one at a spot
 (TWP's `actorAt(actor, spot)`: the spot's position plus its use position,
 facing its use direction).
 -}
 usePlace : Vec2 -> Actor -> { position : Vec2, facing : Direction }
 usePlace targetSize target =
-    { position = Vector2.add (absAnchor targetSize target) target.usePosition
+    { position = Vector2.add (absAnchor targetSize target) (Vector2.add target.offset target.usePosition)
     , facing = target.useDirection
     }
 
@@ -1813,6 +1833,7 @@ natives =
             , ( "show_layer", Zak.nativeFunction showLayerNative )
             , ( "use_walkbox_set", Zak.nativeFunction useWalkboxSetNative )
             , ( "set_interactive", Zak.nativeFunction setInteractiveNative )
+            , ( "set_offset", Zak.nativeFunction setOffsetNative )
             , ( "is_interactive", Zak.nativeExpression "function(object): return object._is_interactive end" )
             , ( "is_walking", Zak.nativeExpression "function(actor): return actor._is_walking end" )
             , ( "is_talking", Zak.nativeExpression "function(actor): return actor._is_talking end" )
@@ -2557,6 +2578,30 @@ setInteractiveNative args world =
 
         [ _, other ] ->
             Err (TypeError { expected = "Bool", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.set_offset(object, { x, y })`, DeloresDev's `objectOffset(object,
+point)`: shifts what's drawn of the object, its hotspot and its use
+position by `{ x, y }` from its position, which itself stays put (the
+`offset` field of `Engine.Actor`). Replaces any earlier offset; `{ x = 0,
+y = 0 }` puts it back. Works on characters too, as in TWP.
+-}
+setOffsetNative : List Value -> World -> Result Problem ( Value, World )
+setOffsetNative args world =
+    case args of
+        [ objectValue, pointValue ] ->
+            case ( Engine.actorId world objectValue, numberField world pointValue "x", numberField world pointValue "y" ) of
+                ( Nothing, _, _ ) ->
+                    Err (TypeError { expected = "an actor table (with an id field)", got = objectValue })
+
+                ( Just actorId, Just x, Just y ) ->
+                    Ok ( Nil, Zak.emitEffect "set_offset" [ Engine.idValue actorId, Number x, Number y ] world )
+
+                _ ->
+                    Err (TypeError { expected = "an { x, y } offset", got = pointValue })
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })

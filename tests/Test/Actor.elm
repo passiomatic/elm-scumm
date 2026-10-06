@@ -143,7 +143,7 @@ pendingVerb zakState actor =
 
 suite : Test
 suite =
-    Test.concat [ runScriptSuite, reachSuite, motorsSuite, walkFacingSuite, approachSuite, anchorSuite, queryStateSuite, walkboxPathfindingSuite, threadHelpersSuite ]
+    Test.concat [ runScriptSuite, reachSuite, motorsSuite, walkFacingSuite, approachSuite, offsetSuite, anchorSuite, queryStateSuite, walkboxPathfindingSuite, threadHelpersSuite ]
 
 
 runScriptSuite : Test
@@ -666,6 +666,67 @@ approachSuite =
             \_ ->
                 Actor.usePlace (vec2 0 0) character
                     |> Expect.equal { position = vec2 100 50, facing = character.useDirection }
+        ]
+
+
+{-| `offset` (`Actor.set_offset`, DeloresDev's `objectOffset`): shifts
+the hotspot and the use position, not the position scripts read, and is
+cleared by a room change (TWP's `Object::setRoom`). Zero-size costumes,
+so `absAnchor` is the position.
+-}
+offsetSuite : Test
+offsetSuite =
+    let
+        fireball =
+            Actor.make 3005 "fireball"
+                |> Actor.setPosition (vec2 100 50)
+                |> Actor.setHotspot { x = -5, y = -10, width = 10, height = 10 }
+                |> Actor.setOffset (vec2 20 -3)
+    in
+    describe "Actor offset"
+        [ test "moves the hotspot" <|
+            \_ ->
+                Actor.absHotspot fireball
+                    |> Expect.equal { x = 115, y = 37, width = 10, height = 10 }
+        , test "moves the use position (usePlace, absUsePosition)" <|
+            \_ ->
+                let
+                    withUse =
+                        { fireball | usePosition = vec2 5 2 }
+                in
+                ( (Actor.usePlace (vec2 0 0) withUse).position, Actor.absUsePosition withUse )
+                    |> Expect.equal ( vec2 125 49, vec2 125 49 )
+        , test "doesn't move the position, nor its anchor" <|
+            \_ ->
+                ( fireball.position, Actor.absAnchor (vec2 0 0) fireball )
+                    |> Expect.equal ( vec2 100 50, vec2 100 50 )
+        , test "a second offset replaces the first" <|
+            \_ ->
+                Actor.setOffset (vec2 -7 0) fireball
+                    |> .offset
+                    |> Expect.equal (vec2 -7 0)
+        , test "placing into another room clears it; into the same room keeps it" <|
+            \_ ->
+                let
+                    inRoom3 =
+                        Actor.setRoom 3 fireball
+                in
+                ( (Actor.placeIntoRoom (vec2 0 0) (vec2 10 10) Front 4 inRoom3).offset
+                , (Actor.placeIntoRoom (vec2 0 0) (vec2 10 10) Front 3 inRoom3).offset
+                )
+                    |> Expect.equal ( vec2 0 0, vec2 20 -3 )
+        , test "the stamped _position is the unshifted one" <|
+            \_ ->
+                let
+                    ( value, state ) =
+                        runWithState "return define_object(\"fireball\", {})"
+
+                    stamped =
+                        Actor.refreshLiveState (Dict.singleton 3005 (Actor.setZakBehavior value fireball)) state
+                in
+                Zak.getField "_position" value stamped
+                    |> Maybe.andThen (\position -> Zak.getField "x" position stamped)
+                    |> Expect.equal (Just (Number 100))
         ]
 
 

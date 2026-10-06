@@ -1439,6 +1439,9 @@ applyChangesHelp dt changes model =
                 ActorSetInteractive actorId interactive ->
                     applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setInteractive interactive) model.actors }
 
+                ActorSetOffset actorId offset ->
+                    applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setOffset offset) model.actors }
+
                 ChangeRoom actorId doorId ->
                     let
                         -- Captured before `room` below is reassigned to

@@ -91,7 +91,7 @@ The id ranges make the first two steps cheap, and they fit a single `Actor.*` na
 
 1. **Reject the wrong kind at the boundary**, as `sqactor` does.
    - A `Engine.characterId` would wrap `Engine.isCharacter`, and the character-only natives would use it: `walk_to`, `face`, `walk_forward`, `stop_walking`, `say_line`, `select`, `set_costume`, `use_walkbox_set`, `place_at`.
-   - The natives meant for either kind keep `Engine.actorId`: `set_state` / `state`, `play_animation`, `set_interactive` / `is_interactive`, `use_position`, `hide_layer` / `show_layer`, `set_hotspot`.
+   - The natives meant for either kind keep `Engine.actorId`: `set_state` / `state`, `play_animation`, `set_interactive` / `is_interactive`, `use_position`, `hide_layer` / `show_layer`, `set_hotspot`, `set_offset`.
    - This also closes the room-as-actor hole, since room ids 1..N fall in neither range.
 2. **One target decoder for `walk_to`, `face` and `place_at`:**
    - a table without `_id` is a point;

@@ -1076,6 +1076,7 @@ playingUpdate msg model =
                         actors
                         |> SceneFx.update dt
                         |> applyChanges dt
+                        |> settleAnimations time
                         |> Camera.update (actorSize model)
                         |> tickZak dt
                         |> refreshInventory
@@ -1264,6 +1265,33 @@ openVerbMenu table clickPoint model =
 applyChanges : Float -> PlayingModel -> PlayingModel
 applyChanges dt model =
     applyChangesHelp dt model.pendingChanges model
+
+
+{-| Settles every actor's finished animation (`Actor.settleIfFinished`),
+in any room, with its own assets: its costume's, or its room's for an
+object. Runs after `applyChanges`, so an animation a script just started
+is already there, and before `tickZak`, so the scripts see it end
+(`Actor.is_animating`, `Thread.wait_while_animating`) on the frame it
+does. An actor in no room, or whose assets aren't loaded, is left as it
+is.
+-}
+settleAnimations : Posix -> PlayingModel -> PlayingModel
+settleAnimations time model =
+    let
+        roomNames =
+            Zipper.toList model.rooms
+                |> List.map (\room -> ( room.id, room.name ))
+                |> Dict.fromList
+
+        settle _ actor =
+            actor.roomId
+                |> Maybe.andThen (\roomId -> Dict.get roomId roomNames)
+                |> Maybe.andThen (\roomName -> loadedSceneAssets roomName model)
+                |> Maybe.andThen (\sceneAssets -> resolveCostumeAssets model sceneAssets actor)
+                |> Maybe.map (\assets -> Actor.settleIfFinished time assets.animations actor)
+                |> Maybe.withDefault actor
+    in
+    { model | actors = Dict.map settle model.actors }
 
 
 {-| Refreshes every actor's live-state snapshot, advances every

@@ -15,6 +15,7 @@ import List.Zipper as Zipper exposing (Zipper)
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (hostEffects)
+import Time
 import Zak exposing (Effect(..), Error, Problem(..), Value(..), World)
 
 
@@ -1151,6 +1152,7 @@ queryStateSuite =
                     , \_ -> Zak.getField "_scene" value newState |> Expect.equal (Just (Number 3))
                     , \_ -> Zak.getField "_is_walking" value newState |> Expect.equal (Just (Bool True))
                     , \_ -> Zak.getField "_is_talking" value newState |> Expect.equal (Just (Bool True))
+                    , \_ -> Zak.getField "_is_animating" value newState |> Expect.equal (Just (Bool True))
                     , \_ -> Zak.getField "_direction" value newState |> Expect.equal (Just (String "Back"))
                     ]
                     ()
@@ -1658,6 +1660,55 @@ threadHelpersSuite =
                         Actor.callGlobal "say_and_wait" [ heroValue ] (context silentState (Dict.singleton 1000 silentHero))
                 in
                 Expect.equal Nothing (Zak.getField "done" heroValue dispatchState)
+        , test "set_state then wait_while_animating waits until the animation settles" <|
+            \_ ->
+                let
+                    ( combined, state0 ) =
+                        runWithState
+                            """
+                            let fireball = define_object("fireball", {})
+                            fireball._id = 3005
+                            let flare_and_wait = function(self):
+                                Thread.start(function():
+                                    Actor.set_state(self, "flare_up_down")
+                                    Thread.wait_while_animating(self)
+                                    self.done = true
+                                end)
+                                return nil
+                            end
+                            return { fireball = fireball, flare_and_wait = flare_and_wait }
+                            """
+
+                    fireballValue =
+                        Zak.getField "fireball" combined state0 |> Maybe.withDefault Nil
+
+                    -- Resting: settled, not animating.
+                    resting =
+                        Actor.make 3005 "fireball"
+                            |> Actor.setZakBehavior fireballValue
+                            |> Actor.setAnimation "gone" Engine.Settled
+
+                    flaring =
+                        Actor.setAnimation "flare_up_down" (Engine.Playing { startTime = Time.millisToPosix 0, loop = False }) resting
+
+                    settled =
+                        Actor.setAnimation "flare_up_down" Engine.Settled resting
+
+                    ( _, dispatchState ) =
+                        Actor.callGlobal "flare_and_wait" [ fireballValue ] (context (Actor.refreshLiveState (Dict.singleton 3005 resting) state0) (Dict.singleton 3005 resting))
+
+                    ( _, stillFlaringState ) =
+                        Zak.tick 1.0 (Actor.refreshLiveState (Dict.singleton 3005 flaring) dispatchState)
+
+                    ( _, settledState ) =
+                        Zak.tick 1.0 (Actor.refreshLiveState (Dict.singleton 3005 settled) stillFlaringState)
+                in
+                Expect.all
+                    [ \_ -> Expect.equal Nothing (Zak.getField "done" fireballValue dispatchState)
+                    , \_ -> Expect.equal Nothing (Zak.getField "done" fireballValue stillFlaringState)
+                    , \_ -> Expect.equal (Just (Bool True)) (Zak.getField "done" fireballValue settledState)
+                    ]
+                    ()
         , test "the walking and talking natives set is_walking/is_talking at once" <|
             \_ ->
                 let

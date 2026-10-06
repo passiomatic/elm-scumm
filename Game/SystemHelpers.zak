@@ -251,10 +251,9 @@ end
 #  `Actor.is_walking`/`Actor.is_talking` are just ordinary global lookups here,
 #  the same as in any other script.
 #
-#  `breakwhileanimating`/`breakwhileyacking` aren't ported -- no
-#  `_animating?` live-state field exists yet (`Engine.Actor.stampActor`
-#  only stamps `_is_walking`/`_is_talking`), and the Yack dialogue-tree system
-#  doesn't exist at all. Both stay open.
+#  `breakwhileanimating` is `Thread.wait_while_animating`, on the stamped
+#  `_is_animating`. `breakwhileyacking` isn't ported: the Yack
+#  dialogue-tree system doesn't exist at all.
 #
 # ----------------------------------------------------------------------------
 
@@ -265,6 +264,11 @@ end
 
 Thread.wait_while_talking = function(actor):
     Thread.wait_while(function(): return Actor.is_talking(actor) end)
+    return nil
+end
+
+Thread.wait_while_animating = function(actor):
+    Thread.wait_while(function(): return Actor.is_animating(actor) end)
     return nil
 end
 

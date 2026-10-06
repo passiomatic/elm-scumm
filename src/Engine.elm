@@ -257,13 +257,17 @@ type alias CurrentAnimation =
 
 {-| How a `CurrentAnimation` plays.
 
-  - `Playing` runs from `startTime`. With `loop = False` it stops on the
-    last frame once played through, no revert to idle. Looping idles
+  - `Playing` runs from `startTime`. With `loop = False` it holds the
+    last frame once played through, no revert to idle, until `Main`
+    settles it (`Engine.Actor.settleIfFinished`). Looping idles
     (`"stand"`/`"walk"`) start at the epoch (`Engine.Actor.sharedClock`),
     so every actor's cycle runs on the same wall clock, as before.
-  - `Settled` shows the last frame right away: DeloresDev's `INSTANT`,
-    used for an object's resting state (`Actor.set_state(obj, s, true)`,
-    `initial_state`, and objects at load).
+  - `Settled` shows the last frame, and is done: nothing plays any more
+    (`Engine.Actor.isAnimating`). Where a non-looping animation ends up
+    once played through (TWP's `Anim::disable()`), and where
+    DeloresDev's `INSTANT` starts one: an object's resting state
+    (`Actor.set_state(obj, s, true)`, `initial_state`, and objects at
+    load).
 
 -}
 type Playback

@@ -315,6 +315,11 @@ systemHelpersSource =
         return nil
     end
 
+    Thread.wait_while_animating = function(actor):
+        Thread.wait_while(function(): return Actor.is_animating(actor) end)
+        return nil
+    end
+
     const MIN_USE_DIST = 5
 
     const verb_not_close = ["verb_look_at"]

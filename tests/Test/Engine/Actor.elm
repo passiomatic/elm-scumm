@@ -1270,6 +1270,95 @@ suite =
                     )
                         |> Expect.equal ( Just 1, Just 2, Nothing )
             ]
+        , describe "Actor.settleIfFinished / Actor.isAnimating (TWP's Anim::disable and isAnimating)" <|
+            let
+                at ms =
+                    Time.millisToPosix ms
+
+                -- 3 frames at the 8 fps default: 375 ms to play through.
+                flare loop =
+                    Animation "Test" "flare" Nothing Nothing loop (Frames [ "a", "b", "c" ])
+
+                layer fps frameCount =
+                    Layer "layer" Nothing fps (List.repeat frameCount "f") [] []
+
+                -- One frame at 8 fps (125 ms) and three at 4 fps (750 ms).
+                layered =
+                    Animation "Test" "layered" Nothing Nothing False (Layers [ layer Nothing 1, layer (Just 4) 3 ])
+
+                gone =
+                    Animation "Test" "gone" Nothing Nothing False (Frames [])
+
+                showing name loop =
+                    Actor.make 3005 "fireball"
+                        |> Actor.setAnimation name (Playing { startTime = at 1000, loop = loop })
+
+                playback actor =
+                    Maybe.map .playback actor.animation
+            in
+            [ test "a non-looping animation keeps playing until played through, then settles" <|
+                \_ ->
+                    ( showing "flare" False |> Actor.settleIfFinished (at 1374) [ flare False ] |> playback
+                    , showing "flare" False |> Actor.settleIfFinished (at 1375) [ flare False ] |> playback
+                    )
+                        |> Expect.equal ( Just (Playing { startTime = at 1000, loop = False }), Just Settled )
+            , test "a looping one never settles, asked to loop or authored to" <|
+                \_ ->
+                    ( showing "flare" True |> Actor.settleIfFinished (at 9000) [ flare False ] |> playback
+                    , showing "flare" False |> Actor.settleIfFinished (at 9000) [ flare True ] |> playback
+                    )
+                        |> Expect.equal ( Just (Playing { startTime = at 1000, loop = True }), Just (Playing { startTime = at 1000, loop = False }) )
+            , test "a layered one settles once its slowest layer is done" <|
+                \_ ->
+                    ( showing "layered" False |> Actor.settleIfFinished (at 1500) [ layered ] |> playback
+                    , showing "layered" False |> Actor.settleIfFinished (at 1750) [ layered ] |> playback
+                    )
+                        |> Expect.equal ( Just (Playing { startTime = at 1000, loop = False }), Just Settled )
+            , test "one with no frames, or a name the actor doesn't have, settles at once" <|
+                \_ ->
+                    ( showing "gone" False |> Actor.settleIfFinished (at 1000) [ gone ] |> playback
+                    , showing "missing" False |> Actor.settleIfFinished (at 1000) [ flare False ] |> playback
+                    )
+                        |> Expect.equal ( Just Settled, Just Settled )
+            , test "the name resolves with the facing suffix, as when drawing" <|
+                \_ ->
+                    Actor.make 1000 "Dave"
+                        |> Actor.setDirection Front
+                        |> Actor.setAnimation "cooking" (Playing { startTime = at 1000, loop = False })
+                        |> Actor.settleIfFinished (at 1200) [ { gone | name = "cooking_front", content = Frames [ "a", "b", "c" ] } ]
+                        |> playback
+                        |> Expect.equal (Just (Playing { startTime = at 1000, loop = False }))
+            , test "isAnimating: playing is animating, settled isn't, nor stand, nor nothing" <|
+                \_ ->
+                    [ showing "flare" False
+                    , showing "walk" True
+                    , showing "flare" False |> Actor.setAnimation "flare" Settled
+                    , showing "stand" True
+                    , showing "flare" False |> (\a -> { a | animation = Nothing })
+                    ]
+                        |> List.map Actor.isAnimating
+                        |> Expect.equal [ True, True, False, False, False ]
+            , test "Actor.is_animating is true at once after set_state and play_animation, false after an instant state or stand" <|
+                \_ ->
+                    runWithState
+                        """
+                        let fireball = define_object("fireball", {})
+                        fireball._id = 3002
+                        fireball._is_animating = false
+                        let seen = {}
+                        Actor.set_state(fireball, "flare_up_down")
+                        seen.a = Actor.is_animating(fireball)
+                        Actor.set_state(fireball, "gone", true)
+                        seen.b = Actor.is_animating(fireball)
+                        Actor.play_animation(fireball, "flare_loop", true)
+                        seen.c = Actor.is_animating(fireball)
+                        Actor.play_animation(fireball, "stand")
+                        seen.d = Actor.is_animating(fireball)
+                        return String.format("%s %s %s %s", [String.from(seen.a), String.from(seen.b), String.from(seen.c), String.from(seen.d)])
+                        """
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (String "true false true false"))
+            ]
         , describe "Actor.layerOffset (a layer's per-frame offset, TWP's Anim::update)" <|
             let
                 -- `reach_low_right`'s head, as converted: y already points

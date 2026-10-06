@@ -39,6 +39,8 @@ module Engine.Actor exposing
     , setLayerVisible
     , setIgnoresWalkboxes
     , setOffset
+    , settleIfFinished
+    , isAnimating
     , setCostume
     , setAnimation
     , setPosition
@@ -696,8 +698,9 @@ Reserved, underscore-prefixed field names (`_position`/`_scene`/
 convention (`_id`, `Engine.Natives`'s `_create_actor`) -- an actor with
 no `zakBehavior` at all has no table to stamp, skipped.
 
-`_is_walking`/`_is_talking` are also set between refreshes by the natives
-that start or stop a walk or a line (`expectLiveState`), so a script sees
+`_is_walking`/`_is_talking`/`_is_animating` are also set between
+refreshes by the natives that start or stop a walk, a line or an
+animation (`expectLiveState`), so a script sees
 them change in the same tick it asked for it; this overwrites that guess
 with the real value.
 
@@ -743,7 +746,8 @@ refreshLiveState actors state =
     Dict.foldl (\_ actor state_ -> stampActor actor state_) state actors
 
 
-{-| Sets one of `stampActor`'s flags (`_is_walking`, `_is_talking`) on
+{-| Sets one of `stampActor`'s flags (`_is_walking`, `_is_talking`,
+`_is_animating`) on
 `actorValue` right away, to what the effect a native just queued will
 make it.
 
@@ -822,6 +826,7 @@ stampActor actor state =
                 |> Zak.setField "_scene" (actor.roomId |> Maybe.map Engine.idValue |> Maybe.withDefault Nil) table
                 |> Zak.setField "_is_walking" (Bool (isWalking actor)) table
                 |> Zak.setField "_is_talking" (Bool (isTalking actor)) table
+                |> Zak.setField "_is_animating" (Bool (isAnimating actor)) table
                 |> Zak.setField "_direction" (String (Direction.name (shownDirection actor))) table
                 |> Zak.setField "_use_position" useValue table
                 |> Zak.setField "_use_direction" (String (Direction.name actor.useDirection)) table
@@ -1138,6 +1143,91 @@ frameNameAt time playback authoredLoop fps frames =
         |> Maybe.andThen (\index -> frames |> List.drop index |> List.head)
 
 
+{-| How long one frame stays up, in milliseconds, at `fps` (or
+`defaultAnimationFps` when it's not set).
+-}
+frameDurationMs : Maybe Int -> Int
+frameDurationMs fps =
+    round (1000 / (fps |> Maybe.map toFloat |> Maybe.withDefault defaultAnimationFps))
+
+
+{-| How long `animation` takes to play through once, in milliseconds: its
+frames, or its slowest layer, each at its own fps.
+-}
+playDurationMs : Animation -> Int
+playDurationMs animation =
+    case animation.content of
+        Frames frames ->
+            List.length frames * frameDurationMs animation.fps
+
+        Layers layers ->
+            layers
+                |> List.map (\layer -> List.length layer.frames * frameDurationMs layer.fps)
+                |> List.maximum
+                |> Maybe.withDefault 0
+
+
+{-| Turns a non-looping animation that has played through into `Settled`,
+TWP's `Anim::disable()` (`engines/twp/scenegraph.cpp`). What's drawn
+doesn't change, the last frame either way; what changes is that the actor
+is no longer animating (`isAnimating`). `animations` are the actor's own
+(its costume's, or its room object's); a name that isn't one of them
+settles too, as TWP has no animation to play then.
+
+Looping ones (asked to, or authored to) never settle.
+-}
+settleIfFinished : Posix -> List Animation -> Actor -> Actor
+settleIfFinished time animations actor =
+    case actor.animation of
+        Just ({ playback } as current) ->
+            case playback of
+                Playing { startTime, loop } ->
+                    let
+                        name =
+                            resolveAnimationName animations (shownDirection actor) current.name
+
+                        finished =
+                            case List.filter (\animation -> animation.name == name) animations of
+                                animation :: _ ->
+                                    not (loop || animation.loop)
+                                        && (Time.posixToMillis time - Time.posixToMillis startTime >= playDurationMs animation)
+
+                                [] ->
+                                    True
+                    in
+                    if finished then
+                        { actor | animation = Just { current | playback = Settled } }
+
+                    else
+                        actor
+
+                Settled ->
+                    actor
+
+        Nothing ->
+            actor
+
+
+{-| Whether the actor is playing an animation, TWP's `isAnimating`
+(`engines/twp/syslib.cpp`, what `breakwhileanimating` waits on): one
+that hasn't settled (`settleIfFinished`), other than `"stand"`. A looping
+one, `"walk"` included, plays until replaced.
+-}
+isAnimating : Actor -> Bool
+isAnimating actor =
+    case actor.animation of
+        Just { name, playback } ->
+            case playback of
+                Playing _ ->
+                    name /= "stand"
+
+                Settled ->
+                    False
+
+        Nothing ->
+            False
+
+
 {-| The index of the current frame, out of `frameCount` (`Nothing` when
 there are none). The index, not just the name, since a layer's per-frame
 `offsets` line up with it (`layerOffset`).
@@ -1157,13 +1247,8 @@ frameIndexAt time playback authoredLoop fps frameCount =
 
     else
         let
-            fpsValue =
-                fps
-                    |> Maybe.map toFloat
-                    |> Maybe.withDefault defaultAnimationFps
-
             frameDuration =
-                round (1000 / fpsValue)
+                frameDurationMs fps
         in
         Just
             (case playback of
@@ -1837,6 +1922,7 @@ natives =
             , ( "is_interactive", Zak.nativeExpression "function(object): return object._is_interactive end" )
             , ( "is_walking", Zak.nativeExpression "function(actor): return actor._is_walking end" )
             , ( "is_talking", Zak.nativeExpression "function(actor): return actor._is_talking end" )
+            , ( "is_animating", Zak.nativeExpression "function(actor): return actor._is_animating end" )
             , ( "position", Zak.nativeExpression "function(actor): return actor._position end" )
             , ( "facing", Zak.nativeExpression "function(actor): return actor._direction end" )
             , ( "is_in_scene", Zak.nativeExpression "function(actor, room): return actor._scene == room._id end" )
@@ -2050,7 +2136,12 @@ playAnimationEffect : World -> Value -> String -> Bool -> Result Problem ( Value
 playAnimationEffect state actorValue name loop =
     case Engine.actorId state actorValue of
         Just actorId ->
-            Ok ( Nil, Zak.emitEffect "play_animation" [ Engine.idValue actorId, String name, Bool loop ] state )
+            Ok
+                ( Nil
+                , state
+                    |> Zak.emitEffect "play_animation" [ Engine.idValue actorId, String name, Bool loop ]
+                    |> expectLiveState "_is_animating" (name /= "stand") actorValue
+                )
 
         Nothing ->
             Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2268,7 +2359,12 @@ setStateEffect : World -> Value -> String -> Bool -> Result Problem ( Value, Wor
 setStateEffect state objectValue name instant =
     case Engine.actorId state objectValue of
         Just actorId ->
-            Ok ( Nil, Zak.emitEffect "set_state" [ Engine.idValue actorId, String name, Bool instant ] state )
+            Ok
+                ( Nil
+                , state
+                    |> Zak.emitEffect "set_state" [ Engine.idValue actorId, String name, Bool instant ]
+                    |> expectLiveState "_is_animating" (not instant) objectValue
+                )
 
         Nothing ->
             Err (TypeError { expected = "an actor table (with an id field)", got = objectValue })

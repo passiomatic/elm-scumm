@@ -1,6 +1,6 @@
 # Threads, Cutscenes and Input
 
-How DeloresDev and TWP handle local and global threads, cutscenes and blocking input, what this engine does today, and a proposed order of work. It's a working design log, like the other `design/` docs. Nothing here is implemented yet beyond what "This engine today" describes.
+How script threads, cutscenes and blocking input should work in this engine. The first part is the proposed model, **ownership**. The second part is the background it came from: how DeloresDev and TWP handle the same things, and what this engine does today. It's a working design log, like the other `design/` docs. Nothing in the proposed model is implemented yet.
 
 **Sources:**
 - DeloresDev, local checkout `~/Projects/DeloresDev`:
@@ -13,19 +13,124 @@ How DeloresDev and TWP handle local and global threads, cutscenes and blocking i
 
 Points marked *(inferred)* are readings of the code or scripts, not something stated in them.
 
-## Summary
+## Proposed model: every thread has an owner
 
-- **Local vs global threads:** we already match both references. A local thread dies when its room is left; a global one survives. `Thread.start` and `Thread.start_global` exist, and `Scene.enter_from` stops the local ones.
-- **What's missing:**
-  - verbs that can wait: every DeloresDev verb runs as its own thread;
-  - an input on/off switch;
-  - pausing threads.
-- **With those three in place,** `inputOff(code)` and `cutscene(body, override)` can be written in Zak, as DeloresDev writes them in its own scripts.
-- **Global state** needs nothing: Zak globals and long-lived tables already work like DeloresDev's root-table slots.
+**In one sentence:** every running script belongs to something, and dies with it.
 
-## Threads
+### Why not copy DeloresDev and TWP
 
-### DeloresDev
+Their model (see "Background" below) works, but each rule patches the one before:
+- **Every thread is "local" or "global",** decided when it starts. Local threads die on a room change, except the thread that *caused* the change, which has to be spared or `exitRoomFromDoor` breaks.
+- **When they die is subtle:** after the old room's `exit()`, before the new room's `enter()`.
+- **Cutscenes pause global threads but not local ones,** and there's a per-thread exemption flag on top of that.
+- **Input is a push/pop stack** that scripts must balance by hand.
+- **A cutscene is a special thread in a single slot,** with three script hooks.
+- **Verbs run as threads only through a helper,** which stops the previous verb's thread by hand.
+
+### Owners
+
+| Owner | Lives until |
+|---|---|
+| **the game** | the end (`main()`, the intro) |
+| **a scene** | that scene is left |
+| **an actor's current action** (a verb) | the actor gets a new action |
+| **a cutscene**, or an `inputOff` block | it ends, or is skipped |
+
+### The two rules
+
+1. **Every entry point runs as a thread with an obvious owner.**
+   - `main()` belongs to the game, a scene's `enter` to that scene, and a verb to the acting actor's action.
+   - So any of them can simply wait. `Thread.start` is only for real parallel work, and the new thread **inherits** the owner of the code that starts it.
+2. **When an owner goes away, its threads stop**, every thread it started included.
+
+### What falls out, with no special cases
+
+- **Room ambience:** a loop started in `enter` (the Alleyway neon, Dave's cooking) belongs to the scene and stops when the scene is left. A thread started in `exit()` belongs to the old scene too, so the "before or after `exit()`" question disappears.
+- **Walking through a door:** the door's verb belongs to Delores's action, not to the room, so it survives the room change it causes. That's DeloresDev's "spare the caller" rule, for free.
+- **A new click cancels the old verb,** because the actor's action is replaced. That's DeloresDev's `_verb_tid` handling.
+- **Cross-room flows** (the intro, the credits) belong to the game. That's the only real use of `startglobalthread`.
+- **`breakwhilerunning(startthread(f))`** becomes just `f()`, since the caller can already wait.
+
+### Cutscenes and blocking input are the same idea
+
+**A cutscene is an owner that blocks the player while it's alive.**
+- **The input lock is derived, not a stack:** input is off whenever a blocking owner exists, and comes back when it ends, even if a script errors.
+- **Skipping (ESC)** stops the cutscene's threads, everything it started included, then runs its `on_skip` cleanup if it has one.
+- **`inputOff(code)`** is the same mechanism, except it can't be skipped and the UI stays visible.
+
+**Thread pausing goes away.** DeloresDev pauses global threads during a cutscene, but its only global threads are the intro, the credits and an inventory slide, and its idle loops check `inCutscene()` themselves.
+
+### Porting DeloresDev scripts
+
+| DeloresDev | Here |
+|---|---|
+| `startthread(f)` | `Thread.start(f)`, inheriting the owner |
+| `startglobalthread(f)` | start under the game (rare) |
+| `breakwhilerunning(startthread(f))` | `f()` |
+| `cutscene(body, override)` | a cutscene owner, with `override` as `on_skip` |
+| `inputOff(@{ ... })` | an `inputOff` owner |
+| `threadpause*`, `threadpausable` | dropped |
+| `inputState(INPUT_PUSH/POP)` around a sequence | dropped: the owner's lifetime does it |
+
+### What it costs
+
+- **In elm-zak:** each thread carries an owner, replacing `isGlobal`. This is the "named thread groups" idea already recorded in `../elm-zak/design/Zak Public API.md`, with its open question settled: a new thread inherits its group. The host needs to:
+  - start a thread under a given owner;
+  - stop an owner's threads;
+  - ask whether an owner still has threads.
+
+  No pausing to add.
+- **In the engine:**
+  - `main`, `enter` and verbs run as owned threads;
+  - leaving a scene stops that scene's owner;
+  - a new sentence replaces the actor's action;
+  - the input lock is "a cutscene or `inputOff` is running": hide the hover text, ignore clicks.
+
+### What we give up
+
+- **Behavior relying on global threads being paused during a cutscene.** No ported script needs it so far.
+- **Frame-by-frame matching with TWP's scheduler.** We don't match it today either.
+
+Dropping threads altogether (timelines, callbacks) was considered and rejected: adventure scripts read best as "do this, wait, do that", which is what coroutines give.
+
+### Proposed order of work
+
+One phase at a time, with a review after each.
+
+1. **Owners in elm-zak:** replace `isGlobal` with an owner on every thread, inherited by `Thread.start`. Host API to start under an owner, stop an owner, and ask whether an owner has threads.
+2. **Owned entry points in the engine:**
+   - `main` under the game, `enter` under its scene, verbs under the acting actor's action;
+   - a new sentence replaces the action;
+   - leaving a scene stops it;
+   - remove the manual `Thread.start` wrappers in `Game/`.
+
+   This phase also needs the one-frame delay on `_is_talking`/`_is_walking` fixed, since "say, then wait while talking" becomes the common pattern.
+3. **Cutscenes and `inputOff`:**
+   - the two owner kinds, the derived input lock (`Main` hides the hover text and ignores clicks);
+   - ESC forwarded to Zak to skip, with `on_skip`;
+   - an `in_cutscene()` query.
+
+   First real uses: Diner's `verb_dance` (a cutscene) and the Alleyway valve (`inputOff`).
+4. **Doc cleanup:**
+   - `design/Doors.md:15,63-69` still describes the dropped "thread mark" design;
+   - `design/Zak Built-in Functions.md:371` says nothing reads `isGlobal`;
+   - `Boot.zak:266-279` describes scene-entry transitions that Diner and MainStreet no longer use.
+
+### Open decisions
+
+- **How scripts name an owner** when they need a different one from the caller's: `Thread.start_global(fn)` kept as "under the game", or a general `Thread.start_in(owner, fn)` taking the game, a scene table or an actor.
+- **The door autoclose** (`SystemHelpers.zak:225-228`) is started from the door's verb, so it would belong to Delores's action and be cancelled by a quick click elsewhere. It probably belongs to the new scene instead.
+- **Can `exit` wait?** Its scene is about to stop, so probably not: keep `exit` a plain call.
+- **What owns a background character's routine** that isn't tied to a room, if one ever appears. The game, for now.
+- **Starting a cutscene while one is running:** an error, or wait for the first. TWP doesn't support nesting either.
+- **Names** for the cutscene and `inputOff` natives on the Zak side.
+- **Saving:** neither reference saves threads. If this engine adds savegames, restart room loops on load rather than serialize threads.
+
+## Background
+
+### Threads
+
+#### DeloresDev
 
 **The API** (`debug_functions.html`, `threads.html`):
 - `startthread([this_table,] fn, [args...])` and `startglobalthread(...)` both return a thread id.
@@ -72,7 +177,7 @@ Points marked *(inferred)* are readings of the code or scripts, not something st
 - Almost every room's `exit()` is empty, and none calls `stopthread`. The scripts rely on the engine killing local threads.
 - **A thread can survive its own room change:** `exitRoomFromDoor` runs in a local verb thread, calls `enterRoom(room, to_door)`, and then carries on with `actorAt`, `actorFace` and `cameraFollow` (`SystemHelpers.dinky:1143-1158`). *(Inferred:* the thread that triggers the change is spared.)
 
-### TWP
+#### TWP
 
 **Classes** (`thread.h`):
 - `ThreadBase` holds the wait counters (`_waitTime`, `_numFrames`), `_paused`, `_pauseable`, `_stopRequest` and the id.
@@ -110,7 +215,7 @@ Points marked *(inferred)* are readings of the code or scripts, not something st
 
 **Savegames don't store threads** (`savegame.cpp`). `addCallback(duration, fn, args...)` is the saved alternative (`syslib.cpp:112-119`). After a load, the room is re-entered by force, which stops the local threads; *(inferred)* scripts restart their loops from `postLoad`.
 
-### This engine today
+#### This engine today
 
 **Thread API in elm-zak:**
 - `Thread.start(fn)` and `Thread.start_global(fn)` (`Interpreter.elm:455-463`) return an id.
@@ -137,7 +242,7 @@ Points marked *(inferred)* are readings of the code or scripts, not something st
 
 No game code uses `Thread.start_global`.
 
-## Blocking input: `inputOff(code)`
+### Blocking input: `inputOff(code)`
 
 **DeloresDev** (`gamesystem_callbacks.html`, implemented in `SystemHelpers.dinky:738-748`): "Turns the input off, runs the code, and then back on ... for short sequences you don't want the player to interrupt."
 ```
@@ -169,9 +274,9 @@ inputState(INPUT_POP)
 
 **This engine:** no input lock. The Alleyway valve has a `# inputOff(...) -- not ported` placeholder (`Alleyway.zak:177`).
 
-## Cutscenes
+### Cutscenes
 
-### DeloresDev
+#### DeloresDev
 
 **The API** (`cutscenes.html`, which mirrors the doc comments in `CutsceneHelpers.dinky:9-55`):
 - `cutscene(body[, override])` and `inCutscene()`.
@@ -195,7 +300,7 @@ inputState(INPUT_POP)
 
 Only 3 have an override block (`StartScreen.dinky:31`, `Diner.dinky:169`, `BookStore.dinky:418`). Diner's `deloresDance` (`Diner.dinky:136-174`) ends its body with `cutsceneDoOverride()`, so its cleanup block always runs. Cutscenes are started from verb threads, or from global threads for the intro and the ending.
 
-### TWP
+#### TWP
 
 **`cutscene(fn[, override])`** (`syslib.cpp:446-484`) puts a new `Cutscene` in the single `_cutscene` slot and runs its body synchronously until the first break. Then it suspends the calling thread until the cutscene is over.
 
@@ -219,11 +324,11 @@ Only 3 have an override block (`StartScreen.dinky:31`, `Diner.dinky:169`, `BookS
 - **Saving:** saving and loading are blocked during a cutscene (`twp.h:122-124`).
 - **Skipping:** ESC calls `skipCutscene()` (`twp.cpp:2092-2100`). Without an override it only shows a "can't skip" cue *(inferred from the name)*.
 
-### This engine
+#### This engine
 
 **No cutscene support yet.** Diner's `verb_dance` is a stand-in for DeloresDev's `deloresDance` cutscene (`Diner.zak:188-198`).
 
-## Global and room-scoped state
+### Global and room-scoped state
 
 **DeloresDev:**
 - **Root-table slots:** its macros expand to prefixed root-table slots (`Defines.dinky:22-32`):
@@ -235,42 +340,3 @@ Only 3 have an override block (`StartScreen.dinky:31`, `Diner.dinky:169`, `BookS
 **TWP:** globals live in the root `g` table and are saved; room, object and actor tables persist and are saved with their fields (`savegame.cpp`).
 
 **This engine:** Zak globals (`define_scene`, `define_actor`, `const`) and long-lived heap tables already give the same behavior. Thread closures capture variables by reference, so a loop sees live scene state. Nothing to do here for now.
-
-## Proposed order of work
-
-One phase at a time, with a review after each.
-
-1. **Verbs as threads.**
-   - `_call_verb` runs the verb body in a local thread, and stops the actor's previous verb thread when a new sentence starts, as DeloresDev's `_verb_tid` does. That removes the manual `Thread.start` wrappers in verbs.
-   - It also needs the one-frame delay on `_is_talking`/`_is_walking` fixed first, since "say, then wait while talking" becomes the common pattern.
-2. **Input state.**
-   - A host-side input on/off stack that `Main` honors: ignore clicks, hide the hover text and cursor.
-   - A Zak native to push and pop it, and `cancel_all_interactions`.
-   - Then port `inputOff(code)` into `SystemHelpers.zak`. The Alleyway valve gets its real version.
-3. **Thread pausing, in elm-zak.**
-   - Pause and resume all global threads.
-   - A per-thread "can't be paused" flag (`threadpausable`).
-   - `Thread.current()` (`threadid`) and `Thread.is_running(id)` (`threadrunning`).
-   - Maybe `Thread.wait_for(min, max)`, the random form of `breaktime`.
-4. **`cutscene(body, override)` in Zak,** built on 1-3:
-   - start and end hooks like `CutsceneHelpers.dinky`;
-   - ESC forwarded to a Zak `_key_down` to trigger the override;
-   - `in_cutscene()` and `cutscene_can_override(state)`.
-
-   Diner's `verb_dance` becomes the first real use.
-5. **Doc cleanup:**
-   - `design/Doors.md:15,63-69` still describes the dropped "thread mark" design;
-   - `design/Zak Built-in Functions.md:371` says nothing reads `isGlobal`;
-   - `Boot.zak:266-279` describes scene-entry transitions that Diner and MainStreet no longer use.
-
-## Open decisions
-
-- **Thread groups vs two kinds plus pausing.** elm-zak's design notes (`../elm-zak/design/Zak Public API.md:17-51`) favor replacing local/global with named thread groups (`Thread.start(fn, "dialog")`, `Zak.stopThreads`). The evidence above needs less:
-  - two kinds of thread;
-  - "pause the global ones" for cutscenes;
-  - an exemption flag.
-
-  The proposal is to keep the two kinds, add pausing, and park groups until a real need shows up. That changes a recorded elm-zak direction.
-- **Stopping local threads after `exit()`,** as TWP does, or before it, as we do now. Matching TWP would mean stopping again after `runExit` without touching threads started after `enter_from` (the door autoclose), which is roughly the old thread-mark design. Not needed until a room starts a thread in `exit()`.
-- **Nested cutscenes:** TWP doesn't support them. Do the same unless a ported script needs one.
-- **Saving:** neither reference saves threads. If this engine adds savegames, it should restart room loops on load rather than serialize threads.

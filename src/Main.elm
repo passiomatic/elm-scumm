@@ -16,7 +16,6 @@ import Engine.Geometry as Geometry exposing (Rect)
 import Engine.HoverText as HoverText exposing (HoverText)
 import Engine.Inventory as Inventory
 import Engine.Lighting as Lighting
-import Engine.Load as Load
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
@@ -617,7 +616,7 @@ id, or for an inventory item (which has none) its key, else the text.
 -}
 hoverTarget : World -> Value -> String -> String
 hoverTarget state table text =
-    case ( Load.readField state table "_id", Load.readField state table "_key" ) of
+    case ( Zak.getField "_id" table state, Zak.getField "_key" table state ) of
         ( Just (Number id), _ ) ->
             String.fromFloat id
 
@@ -723,7 +722,7 @@ refreshInventory model =
                 Ok ( value, state ) ->
                     let
                         entry itemView =
-                            case ( Load.readField state itemView "item", Load.readField state itemView "icon" ) of
+                            case ( Zak.getField "item" itemView state, Zak.getField "icon" itemView state ) of
                                 ( Just item, Just (String icon) ) ->
                                     Just { item = item, icon = icon }
 
@@ -731,7 +730,7 @@ refreshInventory model =
                                     Nothing
 
                         entries =
-                            Load.readArray state value
+                            Zak.items value state
                                 |> Maybe.withDefault []
                                 |> List.filterMap entry
 
@@ -1240,7 +1239,7 @@ openVerbMenu table clickPoint model =
         Ok ( value, state ) ->
             let
                 entry row =
-                    case ( Load.readField state row "verb", Load.readField state row "label" ) of
+                    case ( Zak.getField "verb" row state, Zak.getField "label" row state ) of
                         ( Just (String verb), Just (String label) ) ->
                             Just { verb = verb, label = label }
 
@@ -1248,7 +1247,7 @@ openVerbMenu table clickPoint model =
                             Nothing
 
                 entries =
-                    Load.readArray state value
+                    Zak.items value state
                         |> Maybe.withDefault []
                         |> List.filterMap entry
             in
@@ -1271,7 +1270,7 @@ applyChanges dt model =
 currently-suspended Zak thread by one scheduler step, then drains and applies
 whatever `Engine.Actor`'s natives (`say_line`/`shut_up`/`walk_to`) queued
 this tick — the "point 3" effect bridge: `Zak.takeEffects` hands
-back plain `Effect`s, `Engine.Load.toWorldChange` decodes each into a real
+back plain `Effect`s, `Engine.toWorldChange` decodes each into a real
 `WorldChange` (silently dropping anything unrecognized — there's no
 script left running by this point to raise an error against), and the
 result joins `pendingChanges` the same way a click-driven verb script's
@@ -1320,7 +1319,7 @@ tickZak dt model =
             Zak.takeEffects state1
 
         changes =
-            List.filterMap Load.toWorldChange effects
+            List.filterMap Engine.toWorldChange effects
     in
     -- `tick` gives the errors back in the order the threads failed.
     List.foldl (threadErrorMessage >> logError)

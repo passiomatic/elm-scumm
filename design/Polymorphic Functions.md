@@ -11,11 +11,11 @@ How engine functions deal with the different kinds of things a script can pass t
 **One type, one namespace, no kind checks.**
 - Characters and room objects are the same Elm `Actor` record, kept in one `model.actors` dict.
 - Scripts reach both through the `Actor.*` namespace.
-- Every native finds its subject with `Load.actorId`, which accepts any table with a numeric `_id` (`src/Engine/Load.elm`).
+- Every native finds its subject with `Engine.actorId`, which accepts any table with a numeric `_id` (`src/Engine.elm`).
 
 That leaves two holes:
 - **An object passed where a character is expected goes through.** `Actor.walk_to(Diner.radio, …)` and `Actor.select(Diner.radio)` are queued like any other call.
-- **So does a room.** Rooms carry `_id` too (1..N), and `Load.sceneId` reads the same field. The effect then names an id no actor has, and `Engine.updateActor` (a `Dict.update`) drops it silently.
+- **So does a room.** Rooms carry `_id` too (1..N), and `Engine.sceneId` reads the same field. The effect then names an id no actor has, and `Engine.updateActor` (a `Dict.update`) drops it silently.
 
 **The id ranges** (characters from `Engine.firstCharacterId` = 1000, objects from `Engine.firstObjectId` = 3000) **are read in one place only:** `Main.resolveCostumeAssets`. An object draws its animations from its room's JSON, and a character draws its costume. Id allocation is the only other code that knows the ranges: `_create_actor` for characters, `Actor.objectActors` for objects.
 
@@ -90,8 +90,8 @@ Scripts also have no way to ask what kind a table is (no `is_actor`).
 The id ranges make the first two steps cheap, and they fit a single `Actor.*` namespace better than DeloresDev's name prefixes would: the kind comes from the id, not the function name.
 
 1. **Reject the wrong kind at the boundary**, as `sqactor` does.
-   - A `Load.characterId` would wrap `Engine.isCharacter`, and the character-only natives would use it: `walk_to`, `face`, `walk_forward`, `stop_walking`, `say_line`, `select`, `set_costume`, `use_walkbox_set`, `place_at`.
-   - The natives meant for either kind keep `Load.actorId`: `set_state` / `state`, `play_animation`, `set_interactive` / `is_interactive`, `use_position`, `hide_layer` / `show_layer`, `set_hotspot`.
+   - A `Engine.characterId` would wrap `Engine.isCharacter`, and the character-only natives would use it: `walk_to`, `face`, `walk_forward`, `stop_walking`, `say_line`, `select`, `set_costume`, `use_walkbox_set`, `place_at`.
+   - The natives meant for either kind keep `Engine.actorId`: `set_state` / `state`, `play_animation`, `set_interactive` / `is_interactive`, `use_position`, `hide_layer` / `show_layer`, `set_hotspot`.
    - This also closes the room-as-actor hole, since room ids 1..N fall in neither range.
 2. **One target decoder for `walk_to`, `face` and `place_at`:**
    - a table without `_id` is a point;

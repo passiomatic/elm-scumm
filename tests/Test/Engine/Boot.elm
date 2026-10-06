@@ -6,7 +6,6 @@ import Engine exposing (Actor, ActorId, Playback(..), WorldChange(..))
 import Engine.Actor as Actor
 import Engine.Boot as Boot exposing (BootError)
 import Engine.Geometry as Geometry
-import Engine.Load as Load
 import Engine.Natives as Natives
 import Engine.Scene as Scene
 import Expect
@@ -217,11 +216,11 @@ suite =
                         case ( Dict.get 1000 newActors, Dict.get 1001 newActors ) of
                             ( Just hero, Just sheriff ) ->
                                 Expect.all
-                                    [ \_ -> hero.zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just 1000)
-                                    , \_ -> sheriff.zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just 1001)
+                                    [ \_ -> hero.zakBehavior |> Maybe.andThen (Engine.actorId newState) |> Expect.equal (Just 1000)
+                                    , \_ -> sheriff.zakBehavior |> Maybe.andThen (Engine.actorId newState) |> Expect.equal (Just 1001)
                                     , \_ ->
                                         sheriff.zakBehavior
-                                            |> Maybe.andThen (\v -> Load.readField newState v "verb_talkto")
+                                            |> Maybe.andThen (\v -> Zak.getField "verb_talkto" v newState)
                                             |> Expect.notEqual Nothing
                                     ]
                                     ()
@@ -274,8 +273,8 @@ suite =
                         Expect.all
                             [ \_ -> Dict.size newActors |> Expect.equal 3
                             , \_ -> Dict.get 1004 newActors |> Maybe.map .zakBehavior |> Expect.equal (Just Nothing)
-                            , \_ -> Dict.get 1000 newActors |> Maybe.andThen .zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just 1000)
-                            , \_ -> Dict.get 1001 newActors |> Maybe.andThen .zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just 1001)
+                            , \_ -> Dict.get 1000 newActors |> Maybe.andThen .zakBehavior |> Maybe.andThen (Engine.actorId newState) |> Expect.equal (Just 1000)
+                            , \_ -> Dict.get 1001 newActors |> Maybe.andThen .zakBehavior |> Maybe.andThen (Engine.actorId newState) |> Expect.equal (Just 1001)
                             ]
                             ()
 
@@ -343,8 +342,8 @@ suite =
                         case diner.zakBehavior of
                             Just dinerValue ->
                                 Expect.all
-                                    [ \_ -> Load.sceneId newState dinerValue |> Expect.equal (Just 3)
-                                    , \_ -> Load.readField newState dinerValue "enter" |> Expect.notEqual Nothing
+                                    [ \_ -> Engine.sceneId newState dinerValue |> Expect.equal (Just 3)
+                                    , \_ -> Zak.getField "enter" dinerValue newState |> Expect.notEqual Nothing
                                     ]
                                     ()
 
@@ -397,10 +396,10 @@ suite =
                         case Dict.get 3000 newActors of
                             Just hotDog1 ->
                                 Expect.all
-                                    [ \_ -> hotDog1.zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just 3000)
+                                    [ \_ -> hotDog1.zakBehavior |> Maybe.andThen (Engine.actorId newState) |> Expect.equal (Just 3000)
                                     , \_ ->
                                         hotDog1.zakBehavior
-                                            |> Maybe.andThen (\v -> Load.readField newState v "verb_lookat")
+                                            |> Maybe.andThen (\v -> Zak.getField "verb_lookat" v newState)
                                             |> Expect.notEqual Nothing
                                     ]
                                     ()
@@ -428,13 +427,13 @@ suite =
                                 applyTestChanges result.changes result.actors
 
                             field name value =
-                                Load.readField result.state value name
+                                Zak.getField name value result.state
 
                             spotTable =
                                 Dict.get 3002 newActors |> Maybe.andThen .zakBehavior
                         in
                         Expect.all
-                            [ \_ -> spotTable |> Maybe.andThen (Load.actorId result.state) |> Expect.equal (Just 3002)
+                            [ \_ -> spotTable |> Maybe.andThen (Engine.actorId result.state) |> Expect.equal (Just 3002)
                             , \_ -> spotTable |> Maybe.andThen (field "_key") |> Expect.equal (Just (String "daveSpot1"))
                             , \_ -> spotTable |> Maybe.andThen (field "_scene_id") |> Expect.equal (Just (Number 3))
                             , \_ -> Dict.get 3002 newActors |> Maybe.map .interactive |> Expect.equal (Just False)
@@ -537,7 +536,7 @@ suite =
                         case Dict.get 1000 newActors of
                             Just coroner ->
                                 Expect.all
-                                    [ \_ -> coroner.zakBehavior |> Maybe.andThen (Load.actorId newState) |> Expect.equal (Just 1000)
+                                    [ \_ -> coroner.zakBehavior |> Maybe.andThen (Engine.actorId newState) |> Expect.equal (Just 1000)
                                     , \_ -> coroner.roomId |> Expect.equal (Just 3)
                                     , \_ -> coroner.position |> Expect.equal (Vector2.vec2 330 140)
                                     ]
@@ -639,7 +638,7 @@ suite =
                             applyTestChanges result.changes result.actors
                                 |> Dict.get 1000
                                 |> Maybe.andThen .zakBehavior
-                                |> Maybe.andThen (Load.actorId result.state)
+                                |> Maybe.andThen (Engine.actorId result.state)
                                 |> Expect.equal (Just 1000)
 
                         Err err ->

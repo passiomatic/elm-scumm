@@ -61,7 +61,7 @@ same base name (`Actor` vs `Engine.Actor`) for no real reason beyond
 where each happened to be created, which was its own source of
 confusion. Unified here, keeping this file's own name/location, since
 that's the one the rest of `Engine.*` (`Engine.Scene`, `Engine.Animation`,
-`Engine.Load`, ...) already follows.
+...) already follows.
 
 Still two clearly separate *sections* internally, not blended together:
 the actor-record helpers below have nothing to do with the Zak native
@@ -78,7 +78,6 @@ import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, CurrentAnimation, Motor(..), Playback(..), SceneId, WorldChange(..))
 import Engine.Animation exposing (Animation, Content(..), Layer)
 import Engine.Direction as Direction exposing (Direction(..))
-import Engine.Load as Load
 import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
 import Engine.Walkbox as Walkbox exposing (Walkbox)
@@ -292,7 +291,7 @@ asks each time a line starts.
 -}
 talkColor : World -> Actor -> Color
 talkColor state actor =
-    case actor.zakBehavior |> Maybe.andThen (\table -> Load.readField state table "talk_color") of
+    case actor.zakBehavior |> Maybe.andThen (\table -> Zak.getField "talk_color" table state) of
         Just (String color) ->
             Helpers.stringToColor color
 
@@ -760,7 +759,7 @@ stampActor actor state =
             in
             state2
                 |> Zak.setField "_position" positionValue table
-                |> Zak.setField "_scene" (actor.roomId |> Maybe.map Load.idValue |> Maybe.withDefault Nil) table
+                |> Zak.setField "_scene" (actor.roomId |> Maybe.map Engine.idValue |> Maybe.withDefault Nil) table
                 |> Zak.setField "_is_walking" (Bool (isWalking actor)) table
                 |> Zak.setField "_is_talking" (Bool (isTalking actor)) table
                 |> Zak.setField "_direction" (String (Direction.name actor.direction)) table
@@ -804,7 +803,7 @@ stampCurrentScene scene state =
 {-| Sets a reserved global (`Zak.setGlobal`) -- shared by
 `stampCurrentScene` and `selectNative`, the two reserved-global writers.
 `Scene.current()`/`Actor.current()` read them back through
-`Engine.Load.reservedGlobal`, an Elm native: a `Zak.nativeExpression`
+`Engine.reservedGlobal`, an Elm native: a `Zak.nativeExpression`
 getter couldn't, since a native expression only sees natives, not the
 globals the game sets.
 -}
@@ -833,7 +832,7 @@ callVerb state fnValue args =
                 ( effects, state2 ) =
                     Zak.takeEffects state1
             in
-            ( List.filterMap Load.toWorldChange effects, state2 )
+            ( List.filterMap Engine.toWorldChange effects, state2 )
 
         Err error ->
             ( [ ScriptError (Zak.errorToString "" error) ], state )
@@ -932,7 +931,7 @@ nothing to say.
 defaultCostumeName : World -> Actor -> Maybe String
 defaultCostumeName zakState actor =
     actor.zakBehavior
-        |> Maybe.andThen (\value -> Load.readField zakState value "default_costume")
+        |> Maybe.andThen (\value -> Zak.getField "default_costume" value zakState)
         |> Maybe.andThen
             (\value ->
                 case value of
@@ -1731,28 +1730,21 @@ mirrors the Zak-visible tables it feeds, 1:1 — this used to be its
 own separate Elm module (`Engine.Actor`, before this file absorbed the
 actor-record helpers above) for exactly that reason; kept as its own
 clearly separate section now instead, same reasoning, one file. `Scene.*`
-(`enter_from`/`current`/`transition`) used to live here too — moved out
-to `Engine.Scene` once `pushEffect`/`currentActorId` (the only things
-those natives actually needed, both fully generic `Zak.World`
-helpers with no `Actor` type involved) were generalized into
-`Engine.Load`, the one module both `Engine.Actor` and `Engine.Scene`
-already import without a cycle (`Engine.Actor` imports `Engine.Scene`,
-not the reverse) — see `Engine.Scene`'s own `natives` doc.
+(`enter_from`/`current`/`transition`) live in `Engine.Scene` — see its
+own `natives` doc.
 
 Unlike `define_actor`/`define_scene`, these *do* need a channel to an
 already-running game — a verb calling `say_line` has to make an actor
 really talk, not just build and return a table. That channel is
-the world's effect queue (`Zak.emitEffect`, through `Engine.Load.pushEffect`):
+the world's effect queue (`Zak.emitEffect`):
 each native's entire job is queuing one `Effect` and returning, still
 fully pure, the same queue Zak's own `Debug.log*` natives queue their
 `Log`s in. Turning a queued `Effect` into a real `Engine.WorldChange`
-is `Engine.Load.toWorldChange`'s job, and applying it to a live game is
+is `Engine.toWorldChange`'s job, and applying it to a live game is
 `Main.elm`'s — never this module's.
 
-Reuses `Engine.Load.readField`/`actorId` to pull plain data out of the
-Zak tables a script passes in, rather than reinventing that decode step —
-that module's own doc explicitly invites this ("added as something real
-needs them").
+The tables a script passes in are read with `Zak.getField` and
+`Engine.actorId`.
 -}
 natives : List ( String, Zak.Native )
 natives =
@@ -1783,7 +1775,7 @@ natives =
             , ( "facing", Zak.nativeExpression "function(actor): return actor._direction end" )
             , ( "is_in_scene", Zak.nativeExpression "function(actor, room): return actor._scene == room._id end" )
             , ( "select", Zak.nativeFunction selectNative )
-            , ( "current", Zak.nativeFunction (Load.reservedGlobal "_current_actor") )
+            , ( "current", Zak.nativeFunction (Engine.reservedGlobal "_current_actor") )
             ]
       )
     ]
@@ -1794,7 +1786,7 @@ natives =
 `sayLine(actor, text, ...)`). A `nil` line is skipped, as DeloresDev's
 `sayLine` does, and with no lines left nothing is queued. `actor` must
 already be a table with an `id` field (i.e. one `define_actor` produced) —
-`Engine.Load.actorId` is what actually checks this; nothing here inspects
+`Engine.actorId` is what actually checks this; nothing here inspects
 the table's shape beyond that one field. Actor first, matching
 `Array`/`Table`'s own "structure first" convention (`Array.get(array,
 index)`, `Table.set(table, key, value)`).
@@ -1803,7 +1795,7 @@ sayLine : List Value -> World -> Result Problem ( Value, World )
 sayLine args world =
     case args of
         actorValue :: ((_ :: _) as lineValues) ->
-            case ( Load.actorId world actorValue, sayLineTexts lineValues ) of
+            case ( Engine.actorId world actorValue, sayLineTexts lineValues ) of
                 ( Nothing, _ ) ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
 
@@ -1814,7 +1806,7 @@ sayLine args world =
                     Ok ( Nil, world )
 
                 ( Just actorId, Ok texts ) ->
-                    Ok ( Nil, Load.pushEffect "say_line" (Load.idValue actorId :: List.map String texts) world )
+                    Ok ( Nil, Zak.emitEffect "say_line" (Engine.idValue actorId :: List.map String texts) world )
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
@@ -1853,7 +1845,7 @@ shutUp : List Value -> World -> Result Problem ( Value, World )
 shutUp args world =
     case args of
         [] ->
-            Ok ( Nil, Load.pushEffect "shut_up" [] world )
+            Ok ( Nil, Zak.emitEffect "shut_up" [] world )
 
         _ ->
             Err (WrongArgCount { expected = 0, got = List.length args })
@@ -1882,11 +1874,11 @@ walkToNative : List Value -> World -> Result Problem ( Value, World )
 walkToNative args world =
     case args of
         [ actorValue, targetValue ] ->
-            case Load.actorId world actorValue of
+            case Engine.actorId world actorValue of
                 Just actorId ->
-                    case Load.actorId world targetValue of
+                    case Engine.actorId world targetValue of
                         Just targetId ->
-                            Ok ( Nil, Load.pushEffect "walk_to_object" [ Load.idValue actorId, Load.idValue targetId ] world )
+                            Ok ( Nil, Zak.emitEffect "walk_to_object" [ Engine.idValue actorId, Engine.idValue targetId ] world )
 
                         Nothing ->
                             walkToPositionEffect world actorId targetValue []
@@ -1895,7 +1887,7 @@ walkToNative args world =
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
 
         [ actorValue, targetValue, String dirString ] ->
-            case ( Load.actorId world actorValue, Direction.fromString dirString ) of
+            case ( Engine.actorId world actorValue, Direction.fromString dirString ) of
                 ( Just actorId, Just _ ) ->
                     walkToPositionEffect world actorId targetValue [ String dirString ]
 
@@ -1917,9 +1909,9 @@ direction, if any) after the position.
 -}
 walkToPositionEffect : World -> ActorId -> Value -> List Value -> Result Problem ( Value, World )
 walkToPositionEffect state actorId targetValue extra =
-    case ( Load.actorId state targetValue, Load.readField state targetValue "x", Load.readField state targetValue "y" ) of
+    case ( Engine.actorId state targetValue, Zak.getField "x" targetValue state, Zak.getField "y" targetValue state ) of
         ( Nothing, Just (Number x), Just (Number y) ) ->
-            Ok ( Nil, Load.pushEffect "walk_to_position" ([ Load.idValue actorId, Number x, Number y ] ++ extra) state )
+            Ok ( Nil, Zak.emitEffect "walk_to_position" ([ Engine.idValue actorId, Number x, Number y ] ++ extra) state )
 
         _ ->
             Err (TypeError { expected = "a { x, y } position, or an object or actor table (a direction only goes with a position)", got = targetValue })
@@ -1971,9 +1963,9 @@ playAnimation args world =
 
 playAnimationEffect : World -> Value -> String -> Bool -> Result Problem ( Value, World )
 playAnimationEffect state actorValue name loop =
-    case Load.actorId state actorValue of
+    case Engine.actorId state actorValue of
         Just actorId ->
-            Ok ( Nil, Load.pushEffect "play_animation" [ Load.idValue actorId, String name, Bool loop ] state )
+            Ok ( Nil, Zak.emitEffect "play_animation" [ Engine.idValue actorId, String name, Bool loop ] state )
 
         Nothing ->
             Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -1992,9 +1984,9 @@ setCostumeNative : List Value -> World -> Result Problem ( Value, World )
 setCostumeNative args world =
     case args of
         [ actorValue, String name ] ->
-            case Load.actorId world actorValue of
+            case Engine.actorId world actorValue of
                 Just actorId ->
-                    Ok ( Nil, Load.pushEffect "set_costume" [ Load.idValue actorId, String name ] world )
+                    Ok ( Nil, Zak.emitEffect "set_costume" [ Engine.idValue actorId, String name ] world )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2032,9 +2024,9 @@ faceNative : List Value -> World -> Result Problem ( Value, World )
 faceNative args world =
     case args of
         [ actorValue, String dirString ] ->
-            case ( Load.actorId world actorValue, Direction.fromString dirString ) of
+            case ( Engine.actorId world actorValue, Direction.fromString dirString ) of
                 ( Just actorId, Just _ ) ->
-                    Ok ( Nil, Load.pushEffect "face" [ Load.idValue actorId, String dirString ] world )
+                    Ok ( Nil, Zak.emitEffect "face" [ Engine.idValue actorId, String dirString ] world )
 
                 ( Nothing, _ ) ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2084,13 +2076,13 @@ setUsePositionNative args world =
             let
                 resolved =
                     Maybe.map3 (\actorId x y -> { actorId = actorId, x = x, y = y })
-                        (Load.actorId world actorValue)
+                        (Engine.actorId world actorValue)
                         (numberField world posValue "x")
                         (numberField world posValue "y")
             in
             case ( resolved, Direction.fromString dirString ) of
                 ( Just { actorId, x, y }, Just _ ) ->
-                    Ok ( Nil, Load.pushEffect "use_position" [ Load.idValue actorId, Number x, Number y, String dirString ] world )
+                    Ok ( Nil, Zak.emitEffect "use_position" [ Engine.idValue actorId, Number x, Number y, String dirString ] world )
 
                 ( Nothing, _ ) ->
                     Err (TypeError { expected = "an actor table and a { x, y } table", got = posValue })
@@ -2143,9 +2135,9 @@ setStateNative args world =
 
 setStateEffect : World -> Value -> String -> Bool -> Result Problem ( Value, World )
 setStateEffect state objectValue name instant =
-    case Load.actorId state objectValue of
+    case Engine.actorId state objectValue of
         Just actorId ->
-            Ok ( Nil, Load.pushEffect "set_state" [ Load.idValue actorId, String name, Bool instant ] state )
+            Ok ( Nil, Zak.emitEffect "set_state" [ Engine.idValue actorId, String name, Bool instant ] state )
 
         Nothing ->
             Err (TypeError { expected = "an actor table (with an id field)", got = objectValue })
@@ -2160,9 +2152,9 @@ stopWalkingNative : List Value -> World -> Result Problem ( Value, World )
 stopWalkingNative args world =
     case args of
         [ actorValue ] ->
-            case Load.actorId world actorValue of
+            case Engine.actorId world actorValue of
                 Just actorId ->
-                    Ok ( Nil, Load.pushEffect "stop_walking" [ Load.idValue actorId ] world )
+                    Ok ( Nil, Zak.emitEffect "stop_walking" [ Engine.idValue actorId ] world )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2180,7 +2172,7 @@ the same heap-frame-`0` write `stampCurrentScene` already does for
 `_current_scene` -- so `Actor.current()`/`Actor.current().name`/etc.
 resolve immediately, same "whole table, not just an id" convention), and
 (b) pushes a `"select_actor"` effect, decoded by
-`Engine.Load.toWorldChange` into a `SelectActor` `WorldChange` --
+`Engine.toWorldChange` into a `SelectActor` `WorldChange` --
 `Main.elm`'s `applyChangesHelp` is what actually lands this onto
 `PlayingModel.currentActorId`.
 -}
@@ -2188,13 +2180,13 @@ selectNative : List Value -> World -> Result Problem ( Value, World )
 selectNative args world =
     case args of
         [ actorValue ] ->
-            case Load.actorId world actorValue of
+            case Engine.actorId world actorValue of
                 Just actorId ->
                     Ok
                         ( Nil
                         , world
                             |> bindReservedGlobal "_current_actor" actorValue
-                            |> Load.pushEffect "select_actor" [ Load.idValue actorId ]
+                            |> Zak.emitEffect "select_actor" [ Engine.idValue actorId ]
                         )
 
                 Nothing ->
@@ -2218,9 +2210,9 @@ walkForwardNative : List Value -> World -> Result Problem ( Value, World )
 walkForwardNative args world =
     case args of
         [ actorValue, Number distance ] ->
-            case Load.actorId world actorValue of
+            case Engine.actorId world actorValue of
                 Just actorId ->
-                    Ok ( Nil, Load.pushEffect "walk_forward" [ Load.idValue actorId, Number distance ] world )
+                    Ok ( Nil, Zak.emitEffect "walk_forward" [ Engine.idValue actorId, Number distance ] world )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2252,7 +2244,7 @@ placeAtNative : List Value -> World -> Result Problem ( Value, World )
 placeAtNative args world =
     case args of
         [ actorValue, roomValue, targetValue ] ->
-            case ( Load.actorId world actorValue, Load.sceneId world roomValue ) of
+            case ( Engine.actorId world actorValue, Engine.sceneId world roomValue ) of
                 ( Nothing, _ ) ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
 
@@ -2260,23 +2252,23 @@ placeAtNative args world =
                     Err (TypeError { expected = "a scene table (with an id field)", got = roomValue })
 
                 ( Just actorId, Just roomId ) ->
-                    case Load.actorId world targetValue of
+                    case Engine.actorId world targetValue of
                         Just targetId ->
                             case numberField world targetValue "_scene_id" of
                                 Just targetRoomId ->
                                     if round targetRoomId == roomId then
-                                        Ok ( Nil, Load.pushEffect "place_at_object" [ Load.idValue actorId, Load.idValue roomId, Load.idValue targetId ] world )
+                                        Ok ( Nil, Zak.emitEffect "place_at_object" [ Engine.idValue actorId, Engine.idValue roomId, Engine.idValue targetId ] world )
 
                                     else
                                         Err (TypeError { expected = "an object or spot of that same scene", got = targetValue })
 
                                 Nothing ->
-                                    Ok ( Nil, Load.pushEffect "place_at_object" [ Load.idValue actorId, Load.idValue roomId, Load.idValue targetId ] world )
+                                    Ok ( Nil, Zak.emitEffect "place_at_object" [ Engine.idValue actorId, Engine.idValue roomId, Engine.idValue targetId ] world )
 
                         Nothing ->
                             case ( numberField world targetValue "x", numberField world targetValue "y" ) of
                                 ( Just x, Just y ) ->
-                                    Ok ( Nil, Load.pushEffect "place_at_position" [ Load.idValue actorId, Load.idValue roomId, Number x, Number y ] world )
+                                    Ok ( Nil, Zak.emitEffect "place_at_position" [ Engine.idValue actorId, Engine.idValue roomId, Number x, Number y ] world )
 
                                 _ ->
                                     Err (TypeError { expected = "a { x, y } position, or an object, spot or actor table", got = targetValue })
@@ -2293,7 +2285,7 @@ point(-18,0), point(18,70))`). Closes a real, live gap: `Actor.hotspot`/
 detection, but only JSON-driven objects (`objectActor`'s own promotion)
 ever get a real hotspot stamped -- a Zak-`define_actor`'d actor is stuck
 at `Actor.make`'s `hotspot = Geometry.rectZero` (i.e. unclickable)
-forever without this. `Engine.Load.toWorldChange` is what actually turns
+forever without this. `Engine.toWorldChange` is what actually turns
 the two corners into a `Rect`; this native just validates and forwards
 them, the same "decode, don't compute" shape `use_position` already
 follows for its own position argument.
@@ -2305,7 +2297,7 @@ setHotspotNative args world =
             let
                 resolved =
                     Maybe.map5 (\actorId x1 y1 x2 y2 -> { actorId = actorId, x1 = x1, y1 = y1, x2 = x2, y2 = y2 })
-                        (Load.actorId world actorValue)
+                        (Engine.actorId world actorValue)
                         (numberField world topLeft "x")
                         (numberField world topLeft "y")
                         (numberField world bottomRight "x")
@@ -2313,7 +2305,7 @@ setHotspotNative args world =
             in
             case resolved of
                 Just { actorId, x1, y1, x2, y2 } ->
-                    Ok ( Nil, Load.pushEffect "set_hotspot" [ Load.idValue actorId, Number x1, Number y1, Number x2, Number y2 ] world )
+                    Ok ( Nil, Zak.emitEffect "set_hotspot" [ Engine.idValue actorId, Number x1, Number y1, Number x2, Number y2 ] world )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table and two { x, y } corner tables", got = topLeft })
@@ -2342,7 +2334,7 @@ Same `[actor, layer]` / `[actor, layer, state]` dispatch shape
 Elm-side arity handling instead of literal Zak default-argument syntax.
 
 Pushes a `"set_layer_visible"` effect naming `actor`'s id, `layer`, and
-the *resolved* `visible` boolean -- `Engine.Load.toWorldChange` and
+the *resolved* `visible` boolean -- `Engine.toWorldChange` and
 everything downstream only ever needs the final outcome, not which name
 or which direction of `state` produced it.
 -}
@@ -2370,9 +2362,9 @@ layerVisibilityNative whenStateTrue args world =
 
 layerVisibilityEffect : World -> Value -> String -> Bool -> Result Problem ( Value, World )
 layerVisibilityEffect state actorValue layer visible =
-    case Load.actorId state actorValue of
+    case Engine.actorId state actorValue of
         Just actorId ->
-            Ok ( Nil, Load.pushEffect "set_layer_visible" [ Load.idValue actorId, String layer, Bool visible ] state )
+            Ok ( Nil, Zak.emitEffect "set_layer_visible" [ Engine.idValue actorId, String layer, Bool visible ] state )
 
         Nothing ->
             Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2400,7 +2392,7 @@ ranking table's own signature implies" precedent every other native this
 session shipped already follows.
 
 Pushes the *resolved* `ignoresWalkboxes` boolean, not the raw argument --
-`Engine.Load.toWorldChange`/`Engine.Boot.applyBootChange`/`Main.elm` only
+`Engine.toWorldChange`/`Engine.Boot.applyBootChange`/`Main.elm` only
 ever need the final outcome, same shape `layerVisibilityEffect` already
 establishes for `hide_layer`/`show_layer`.
 -}
@@ -2408,9 +2400,9 @@ useWalkboxSetNative : List Value -> World -> Result Problem ( Value, World )
 useWalkboxSetNative args world =
     case args of
         [ actorValue, Bool useWalkboxes ] ->
-            case Load.actorId world actorValue of
+            case Engine.actorId world actorValue of
                 Just actorId ->
-                    Ok ( Nil, Load.pushEffect "set_ignores_walkboxes" [ Load.idValue actorId, Bool (not useWalkboxes) ] world )
+                    Ok ( Nil, Zak.emitEffect "set_ignores_walkboxes" [ Engine.idValue actorId, Bool (not useWalkboxes) ] world )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -2434,9 +2426,9 @@ setInteractiveNative : List Value -> World -> Result Problem ( Value, World )
 setInteractiveNative args world =
     case args of
         [ objectValue, Bool interactive ] ->
-            case Load.actorId world objectValue of
+            case Engine.actorId world objectValue of
                 Just actorId ->
-                    Ok ( Nil, Load.pushEffect "set_interactive" [ Load.idValue actorId, Bool interactive ] world )
+                    Ok ( Nil, Zak.emitEffect "set_interactive" [ Engine.idValue actorId, Bool interactive ] world )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = objectValue })
@@ -2450,7 +2442,7 @@ setInteractiveNative args world =
 
 numberField : World -> Value -> String -> Maybe Float
 numberField state value fieldName =
-    case Load.readField state value fieldName of
+    case Zak.getField fieldName value state of
         Just (Number n) ->
             Just n
 

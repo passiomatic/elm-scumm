@@ -50,7 +50,6 @@ anywhere** either — no `Zak.World` extension, no registry.
 -}
 
 import Engine exposing (ActorId)
-import Engine.Load as Load
 import Zak exposing (Problem(..), Value(..), World)
 
 
@@ -103,11 +102,11 @@ createActor args world =
             Ok
                 ( table
                 , world
-                    |> Zak.setField "_id" (Load.idValue id) table
+                    |> Zak.setField "_id" (Engine.idValue id) table
                     |> Zak.setField "_key" (String name) table
-                    |> Zak.setGlobal nextCharacterIdName (Load.idValue (id + 1))
+                    |> Zak.setGlobal nextCharacterIdName (Engine.idValue (id + 1))
                     |> Zak.setGlobal name table
-                    |> Load.pushEffect "create_actor" [ Load.idValue id, String name, table ]
+                    |> Zak.emitEffect "create_actor" [ Engine.idValue id, String name, table ]
                 )
 
         [ String _, other ] ->

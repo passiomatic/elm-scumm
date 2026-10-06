@@ -9,27 +9,36 @@ module Engine exposing
     , TalkingData
     , WalkingData
     , WorldChange(..)
+    , actorId
     , actorsInRoom
+    , currentActorId
     , firstCharacterId
     , firstObjectId
+    , idValue
     , isCharacter
     , isObject
+    , reservedGlobal
+    , sceneId
+    , toWorldChange
     , updateActor
     )
 
-{-| Core game engine types. We put everything here to avoid circular imports.
-See `Engine.Actor`/`Engine.Scene` for helper functions that work with these types.
+{-| Core game engine types, and how they meet Zak: the ids stamped on
+Zak tables, the reserved globals, and the effects natives queue
+(`toWorldChange`). Everything here so every other engine module can
+import it without circular imports. See `Engine.Actor`/`Engine.Scene` for
+helper functions that work with these types.
 -}
 
-import AltMath.Vector2 exposing (Vec2)
+import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Engine.Direction exposing (Direction)
-import Engine.SceneFx exposing (..)
+import Engine.Direction as Direction exposing (Direction)
+import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Geometry exposing (Rect)
 import Set exposing (Set)
 import Time exposing (Posix)
-import Zak exposing (LogLevel, Value)
+import Zak exposing (Effect(..), LogLevel, Problem(..), Value(..), World)
 
 
 
@@ -308,6 +317,75 @@ type alias Scale =
     List { y : Float, scale : Float }
 
 
+-- IDS IN ZAK
+
+
+{-| The engine id stamped onto a table as `_id` -- an actor's or an
+object's (stamped by `_create_actor` and `define_scene`). Leading
+underscore so it doesn't collide with a game-authored `id` field.
+`Nothing` if `value` isn't a table, or has no numeric `_id`.
+-}
+actorId : World -> Value -> Maybe ActorId
+actorId =
+    numericId
+
+
+{-| A room table's engine id, stamped as `_id` by `define_scene` -- the
+same field as `actorId`, in the rooms' own namespace.
+-}
+sceneId : World -> Value -> Maybe SceneId
+sceneId =
+    numericId
+
+
+numericId : World -> Value -> Maybe Int
+numericId world value =
+    case Zak.getField "_id" value world of
+        Just (Number id) ->
+            Just (round id)
+
+        _ ->
+            Nothing
+
+
+{-| An engine id as the value an effect carries it in (Zak numbers are
+`Float`s).
+-}
+idValue : Int -> Value
+idValue id =
+    Number (toFloat id)
+
+
+{-| The selected actor (`_current_actor`, set by `Actor.select` with
+`Zak.setGlobal`), or `Nothing` before anything is selected.
+-}
+currentActorId : World -> Maybe ActorId
+currentActorId world =
+    Zak.getGlobal "_current_actor" world
+        |> Maybe.andThen (actorId world)
+
+
+{-| A native giving back the reserved global `name` (`_current_actor`,
+`_current_scene`), which the game sets with `Zak.setGlobal`. Before
+anything sets it, it fails with `UndefinedName`, like any other
+undefined name. An Elm native rather than a `Zak.nativeExpression`: a
+native expression only sees natives, not the globals the game sets.
+-}
+reservedGlobal : String -> List Value -> World -> Result Problem ( Value, World )
+reservedGlobal name args world =
+    case args of
+        [] ->
+            case Zak.getGlobal name world of
+                Just value ->
+                    Ok ( value, world )
+
+                Nothing ->
+                    Err (UndefinedName name)
+
+        _ ->
+            Err (WrongArgCount { expected = 0, got = List.length args })
+
+
 
 -- WORLD
 
@@ -340,6 +418,122 @@ type WorldChange
     | SilenceAllActors
 
 
+{-| The `WorldChange` an `Effect` describes, once taken out of the world
+(`Zak.takeEffects`): a native's effect (`Zak.emitEffect`, from
+`Engine.Actor`/`Engine.Scene`/`Engine.Natives`) by its name and
+arguments, or a script's `Debug.log*` line as a `ScriptLog`, so it reaches
+the console in order with everything else the script asked for.
+
+`Nothing` for an effect this game doesn't recognize (wrong name or
+argument shape) rather than an error: by now it's inert data, with no
+script left running to raise a `Problem` against.
+
+Nothing here blocks: starting a walk or a line is fire-and-continue, as
+in TWP's own natives. A script that wants to wait uses `Thread.wait_for`
+with an `is_walking`/`is_talking` poll.
+-}
+toWorldChange : Effect -> Maybe WorldChange
+toWorldChange effect =
+    case effect of
+        Log level message ->
+            Just (ScriptLog level message)
+
+        Effect effectName args ->
+            hostChange effectName args
+
+
+{-| `toWorldChange` for an effect one of this game's own natives queued:
+its name and `args`.
+-}
+hostChange : String -> List Value -> Maybe WorldChange
+hostChange effectName args =
+    case ( effectName, args ) of
+        ( "say_line", (Number id) :: (String text) :: queued ) ->
+            Maybe.map (ActorSay (round id) text) (strings queued)
+
+        ( "walk_to_position", [ Number id, Number x, Number y ] ) ->
+            Just (ActorWalkToPosition (round id) (Vector2.vec2 x y) Nothing)
+
+        ( "walk_to_position", [ Number id, Number x, Number y, String dirString ] ) ->
+            Direction.fromString dirString |> Maybe.map (Just >> ActorWalkToPosition (round id) (Vector2.vec2 x y))
+
+        ( "walk_to_object", [ Number id, Number targetId ] ) ->
+            Just (ActorWalkToObject (round id) (round targetId))
+
+        ( "shut_up", [] ) ->
+            Just SilenceAllActors
+
+        ( "play_animation", [ Number id, String name, Bool loop ] ) ->
+            Just (ActorPlayAnimation (round id) name loop)
+
+        ( "set_state", [ Number id, String state, Bool instant ] ) ->
+            Just (ActorSetState (round id) state instant)
+
+        ( "create_actor", [ Number id, String name, table ] ) ->
+            Just (CreateActor (round id) name table)
+
+        ( "select_actor", [ Number id ] ) ->
+            Just (SelectActor (round id))
+
+        ( "place_at_position", [ Number subjectId, Number roomId, Number x, Number y ] ) ->
+            Just (ActorPlaceAtPosition (round subjectId) (round roomId) (Vector2.vec2 x y) Nothing)
+
+        ( "place_at_object", [ Number subjectId, Number roomId, Number targetId ] ) ->
+            Just (ActorPlaceAtObject (round subjectId) (round roomId) (round targetId))
+
+        ( "set_costume", [ Number id, String name ] ) ->
+            Just (ActorSetCostume (round id) name)
+
+        ( "face", [ Number id, String dirString ] ) ->
+            Direction.fromString dirString |> Maybe.map (ActorSetDirection (round id))
+
+        ( "use_position", [ Number id, Number x, Number y, String dirString ] ) ->
+            Direction.fromString dirString |> Maybe.map (ActorSetUsePosition (round id) (Vector2.vec2 x y))
+
+        ( "stop_walking", [ Number id ] ) ->
+            Just (ActorStopWalking (round id))
+
+        ( "walk_forward", [ Number id, Number distance ] ) ->
+            Just (ActorWalkForward (round id) distance)
+
+        ( "set_hotspot", [ Number id, Number x1, Number y1, Number x2, Number y2 ] ) ->
+            Just (ActorSetHotspot (round id) { x = x1, y = y1, width = x2 - x1, height = y2 - y1 })
+
+        ( "set_layer_visible", [ Number id, String layer, Bool visible ] ) ->
+            Just (ActorSetLayerVisible (round id) layer visible)
+
+        ( "set_ignores_walkboxes", [ Number id, Bool ignoresWalkboxes ] ) ->
+            Just (ActorSetIgnoresWalkboxes (round id) ignoresWalkboxes)
+
+        ( "set_interactive", [ Number id, Bool interactive ] ) ->
+            Just (ActorSetInteractive (round id) interactive)
+
+        ( "enter_scene", [ Number subjectId, Number doorId ] ) ->
+            Just (ChangeRoom (round subjectId) (round doorId))
+
+        ( "start_fx", [ String name, Number time ] ) ->
+            SceneFx.fromName name time |> Maybe.map StartFx
+
+        _ ->
+            Nothing
+
+
+{-| `Just` the texts if every value is a string.
+-}
+strings : List Value -> Maybe (List String)
+strings values =
+    List.foldr
+        (\value result ->
+            case value of
+                String text ->
+                    Maybe.map ((::) text) result
+
+                _ ->
+                    Nothing
+        )
+        (Just [])
+        values
+
 
 -- HELPERS
 
@@ -355,8 +549,8 @@ actorsInRoom maybeId actors =
 
 
 updateActor : ActorId -> (Actor -> Actor) -> Dict ActorId Actor -> Dict ActorId Actor
-updateActor actorId fn actors =
-    Dict.update actorId
+updateActor id fn actors =
+    Dict.update id
         (\maybeActor -> Maybe.map fn maybeActor)
         actors
 

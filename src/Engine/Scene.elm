@@ -172,7 +172,6 @@ import Engine.Animation as Animation exposing (Animation)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Helpers
 import Engine exposing (ActorId, Scale, SceneId, WorldChange(..))
-import Engine.Load as Load
 import Engine.SceneFx as SceneFx
 import Engine.Walkbox exposing (Walkbox)
 import Engine.Shaders as Shaders
@@ -686,7 +685,7 @@ zakHook fieldName extraArgs scene state =
     scene.zakBehavior
         |> Maybe.andThen
             (\selfValue ->
-                Load.readField state selfValue fieldName
+                Zak.getField fieldName selfValue state
                     |> Maybe.map (\fnValue -> callHook state fnValue (selfValue :: extraArgs))
             )
 
@@ -704,7 +703,7 @@ callHook state fnValue args =
                 ( effects, state2 ) =
                     Zak.takeEffects state1
             in
-            ( List.filterMap Load.toWorldChange effects, state2 )
+            ( List.filterMap Engine.toWorldChange effects, state2 )
 
         Err error ->
             ( [ ScriptError (Zak.errorToString "" error) ], state )
@@ -719,22 +718,17 @@ find id scenes =
 -- ZAK NATIVES ("Scene.*")
 
 
-{-| `Scene.*` -- `enter_from`/`current`/`transition`. Used to live inside
-`Engine.Actor`'s own `natives` (back when `pushEffect`/`currentActorId`
-were defined there) -- moved here once those two were generalized into
-`Engine.Load` (both are fully generic `Zak.World` helpers, no
-`Engine.Actor.Actor` type involved), the one module both `Engine.Actor`
-and this one already import without a cycle (`Engine.Actor` imports
-`Engine.Scene`, not the reverse, so this module importing anything from
-`Engine.Actor` directly isn't an option). Named to match `Engine.Actor`'s
-own `natives` precedent: named after the Zak table they feed.
+{-| `Scene.*` -- `enter_from`/`current`/`transition`. Named after the Zak
+table they feed, as `Engine.Actor`'s own `natives`. What they share with
+those (`Engine.currentActorId`, `Engine.idValue`) lives in `Engine`,
+since `Engine.Actor` imports this module and not the reverse.
 -}
 natives : List ( String, Zak.Native )
 natives =
     [ ( "Scene"
       , Zak.nativeTable
             [ ( "enter_from", Zak.nativeFunction enterFromNative )
-            , ( "current", Zak.nativeFunction (Load.reservedGlobal "_current_scene") )
+            , ( "current", Zak.nativeFunction (Engine.reservedGlobal "_current_scene") )
             , ( "transition", Zak.nativeFunction transitionNative )
             ]
       )
@@ -742,9 +736,9 @@ natives =
 
 
 {-| `Scene.enter_from(door)` — queues an `"enter_scene"` effect naming the
-live selection (`Load.currentActorId state`, resolved from the reserved
+live selection (`Engine.currentActorId state`, resolved from the reserved
 `_current_actor` global `Actor.select` maintains) and `door`'s own id,
-bridged into `Engine.WorldChange.ChangeRoom` by `Engine.Load.toWorldChange`
+bridged into `Engine.WorldChange.ChangeRoom` by `Engine.toWorldChange`
 (the existing, real mechanism `Main.elm`'s `ChangeRoom` handler already
 implements in full: finds the destination scene off `door`'s own
 `roomId`, positions/faces the entering actor at `door`'s own
@@ -753,16 +747,15 @@ room's `enter` scripts). One argument only, not the real API's broader
 `enterRoom(room|object[,door])` — this engine has no way to enter a room
 by name/object alone, without a door supplying both the destination *and*
 where to place the arriving actor, so this native doesn't pretend
-otherwise. The selected actor's id travels inside the effect's own args
-(not read back out of `Engine.Load` some other way) so `Engine.Load`
-stays exactly as actor-agnostic as it already is for every other effect
-— it doesn't import this module (or `Engine.Actor`) at all.
+otherwise. The selected actor's id travels inside the effect's own args,
+like every other effect's subject, so `Engine.toWorldChange` needs
+nothing but the effect itself.
 
 No validation here beyond resolving `door` to an id: `ChangeRoom`'s own
 handler already has real error paths (`ScriptError`, not a crash) for a
 door with no `roomId`, or a `roomId` that doesn't resolve to a real
 scene — duplicating those checks here would just be two places that can
-disagree. Nobody selected yet (`Load.currentActorId state == Nothing`)
+disagree. Nobody selected yet (`Engine.currentActorId state == Nothing`)
 *is* validated here, though, with a real `Problem` rather than a
 silent no-op or a crash — reusing `UndefinedName "_current_actor"`
 rather than inventing a new `Problem` case just for this, since
@@ -784,9 +777,9 @@ enterFromNative : List Value -> World -> Result Problem ( Value, World )
 enterFromNative args world =
     case args of
         [ doorValue ] ->
-            case ( Load.currentActorId world, Load.actorId world doorValue ) of
+            case ( Engine.currentActorId world, Engine.actorId world doorValue ) of
                 ( Just actorId, Just doorId ) ->
-                    Ok ( Nil, Load.pushEffect "enter_scene" [ Load.idValue actorId, Load.idValue doorId ] (Zak.stopLocalThreads world) )
+                    Ok ( Nil, Zak.emitEffect "enter_scene" [ Engine.idValue actorId, Engine.idValue doorId ] (Zak.stopLocalThreads world) )
 
                 ( Nothing, _ ) ->
                     Err (UndefinedName "_current_actor")
@@ -802,7 +795,7 @@ enterFromNative args world =
 whole-screen scene effect (`"blinds_up"`/`"blinds_down"`/`"fade_in"`/
 `"fade_out"`, `Engine.SceneFx.fromName`'s own vocabulary) and its
 duration in seconds, bridged into `Engine.WorldChange.StartFx` by
-`Engine.Load.toWorldChange`. Fire-and-continue, like every other native
+`Engine.toWorldChange`. Fire-and-continue, like every other native
 here and in `Engine.Actor` — does **not** block room changes or anything
 else queued after it; a script waits out the effect's own duration
 itself, explicitly, via `Thread.wait_for(time)`, matching both real
@@ -813,7 +806,7 @@ reference engine fires a room-transition effect automatically — see
 
 Validated against `SceneFx.fromName` itself (not a separately-maintained
 list of valid names here) so this native and the actual `WorldChange`
-construction in `Engine.Load` can never disagree about which names are
+construction in `Engine.toWorldChange` can never disagree about which names are
 real.
 -}
 transitionNative : List Value -> World -> Result Problem ( Value, World )
@@ -822,7 +815,7 @@ transitionNative args world =
         [ String name, Number time ] ->
             case SceneFx.fromName name time of
                 Just _ ->
-                    Ok ( Nil, Load.pushEffect "start_fx" [ String name, Number time ] world )
+                    Ok ( Nil, Zak.emitEffect "start_fx" [ String name, Number time ] world )
 
                 Nothing ->
                     Err (Problem ("Scene.transition: unknown effect name " ++ name))

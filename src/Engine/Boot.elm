@@ -51,19 +51,11 @@ the shared world frame themselves (`Engine.Natives`' own `bindGlobal`) --
 the only reason a name defined *inside* one of these functions is still
 resolvable everywhere else once the function returns; plain Zak `let` is
 properly lexically scoped and couldn't do this alone.
-
-Deliberately a separate module from `Engine.Load` rather than an addition
-to it: `Engine.Load`'s own doc is explicit that it runs no Zak code
-itself -- it only ever reads a world something else already produced. This module *runs* scripts
-(`Zak.run`), a different, one-time boot-time
-responsibility; keeping it separate preserves `Engine.Load`'s existing
-purity boundary instead of blurring it.
 -}
 
 import Engine.Actor as Actor
 import Dict exposing (Dict)
 import Engine exposing (Actor, ActorId, Playback(..), SceneId, WorldChange(..))
-import Engine.Load as Load
 import Engine.Scene as Scene exposing (Scene)
 import List.Zipper as Zipper exposing (Zipper)
 import Zak exposing (Value(..), World)
@@ -169,7 +161,7 @@ for further `_id`-stamped tables sitting as *its own* fields -- e.g. a
 real Dinky's own nesting convention (`Diner.dinky`'s `hotDog1 =
 DEFINE_OBJECT({...})` sitting inside `DEFINE_ROOM("Diner", {...})`) --
 not just top-level `let`s themselves. Every candidate found, at any
-depth, with a numeric `_id` (`Engine.Load.actorId`: stamped by
+depth, with a numeric `_id` (`Engine.actorId`: stamped by
 `_create_actor` for characters, by `define_scene` for room objects)
 attaches to the actor with that id. Rooms are a separate id namespace and
 attach separately, by the global their `define_scene` registers under the
@@ -178,7 +170,7 @@ room's name.
 An id anything defines with no matching Elm actor or room, or an
 actor/room with no matching Zak definition, is left exactly as it was --
 same "structural presence, no hard error" precedent
-`Engine.Load.toWorldChange` already follows for effects.
+`Engine.toWorldChange` already follows for effects.
 
 Returns a record, not a plain tuple -- Elm's own tuples cap out at three
 items, and this needs four (`changes`/`actors`/`rooms`/`state`).
@@ -200,7 +192,7 @@ attachBehaviors sourceTexts state actors rooms =
                                 Zak.takeEffects finalState
 
                             bootChanges =
-                                List.filterMap Load.toWorldChange effects
+                                List.filterMap Engine.toWorldChange effects
 
                             ( newActors, newRooms, attachedState ) =
                                 attachAll drainedState actors rooms
@@ -236,7 +228,7 @@ attachAll state actors rooms =
                 |> List.concatMap (collectNested state [])
                 |> List.foldl
                     (\value accActors ->
-                        case Load.actorId state value of
+                        case Engine.actorId state value of
                             Just id ->
                                 Dict.update id (Maybe.map (Actor.setZakBehavior value >> applyInitialState state value)) accActors
 
@@ -281,10 +273,10 @@ seedRoomData rooms state =
                 (\room ( entries, st ) ->
                     let
                         ( objectsValue, st1 ) =
-                            table (List.map (Tuple.mapSecond Load.idValue) room.objects) st
+                            table (List.map (Tuple.mapSecond Engine.idValue) room.objects) st
 
                         ( roomValue, st2 ) =
-                            table [ ( "id", Load.idValue room.id ), ( "objects", objectsValue ) ] st1
+                            table [ ( "id", Engine.idValue room.id ), ( "objects", objectsValue ) ] st1
                     in
                     ( ( room.name, roomValue ) :: entries, st2 )
                 )
@@ -308,7 +300,7 @@ instead of on its default animation (`Engine.Actor.restingAnimation`).
 -}
 applyInitialState : World -> Value -> Actor -> Actor
 applyInitialState state value actor =
-    case Load.readField state value "initial_state" of
+    case Zak.getField "initial_state" value state of
         Just (String initialState) ->
             Actor.setState initialState Settled actor
 
@@ -317,7 +309,7 @@ applyInitialState state value actor =
 
 
 {-| `value` itself, plus every `Table` reachable by recursively walking
-its own fields (`Engine.Load.fields`) -- so `attachAll` can discover a
+its own fields (`Zak.fields`) -- so `attachAll` can discover a
 `define_object(...)` sitting as a field *inside* a `define_scene`'s own
 table (a real, top-level-bound value already), not just top-level `let`
 bindings themselves. `visited` guards against an accidental table cycle
@@ -325,7 +317,7 @@ bindings themselves. `visited` guards against an accidental table cycle
 structurally impossible for any real `DEFINE_ROOM`-shaped content, but
 cheap to guard regardless, matching this module's own "structural
 presence, no hard error" precedent elsewhere. Harmless for every actor
-with no such nested fields (Delores, Sheriff, ...): `Load.fields` just
+with no such nested fields (Delores, Sheriff, ...): `Zak.fields` just
 returns their ordinary verb/data fields, none of which are themselves
 `_id`-stamped tables, so nothing extra gets attached for them.
 -}
@@ -340,7 +332,7 @@ collectNested state visited value =
 
             else
                 value
-                    :: (Load.fields state value
+                    :: ((Zak.fields value state |> Maybe.withDefault Dict.empty)
                             |> Dict.values
                             |> List.concatMap (collectNested state (value :: visited))
                        )

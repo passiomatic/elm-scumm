@@ -12,7 +12,7 @@ How DeloresDev's inventory works, what this engine has decided to port, and wher
 | Items | `Game/Inventory.zak`: `const Inventory = { assignment, camera }`, with DeloresDev's names and icons |
 | Start items | `Game/Boot.zak` `main()`: picks up the assignment and the camera (DeloresDev's `StartScreen.dinky` start) |
 | Engine view of the inventory | Main.elm `refreshInventory`: calls the ENGINE-CALLED `_inventory_view()` **every frame** (read-only, like the hover text) |
-| Layout / hit-test / drawing | `src/Engine/Inventory.elm` (`layout`, `hitTest`, `entities`), in **screen pixels** |
+| Layout / hit-test / drawing | `src/Engine/Ui/Inventory.elm` (`layout`, `hitTest`, `entities`), in **screen pixels** |
 | Sprite drawing | `src/Engine/Sprite.elm` (`toEntity`), shared with actors |
 | Art | `Game/SpriteSheets/Inventory.json`/`.png`, DeloresDev's own sheet copied as is |
 | Hover / click | Hover shows the same `_create_hover_name(object)` text as room objects. Left-click runs the default verb, right-click opens the verb pop-up (shared with room objects, `design/Verb System.md`). Inventory-only sentences run **immediately, with no walk** (`exec_sentence`'s inventory branch) |
@@ -73,7 +73,7 @@ Later: the `i` toggle and slide-in, and sounds.
 - A **stale drop target**: moving straight from a valid target onto an adjacent invalid one and dropping runs the sentence against the first, because the drag state is only reset when there's no target at all (UI:261-268).
 - Drag requires a `verb_ok`, while click dispatch doesn't (UI:231,240 vs SH:801).
 - Emptying the inventory leaves stale icons on screen (UI:95-99).
-- The wrap check uses the item just placed, not the next one (UI:137). `Engine.Inventory.layout` checks the next icon's width.
+- The wrap check uses the item just placed, not the next one (UI:137). `Engine.Ui.Inventory.layout` checks the next icon's width.
 - Inventory left-click skips the OK check that room clicks apply (UI:159-162); see `design/Verb System.md`.
 
 ## Known issues found along the way

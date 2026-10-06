@@ -13,15 +13,15 @@ import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Geometry as Geometry exposing (Rect)
-import Engine.HoverText as HoverText exposing (HoverText)
-import Engine.Inventory as Inventory
 import Engine.Lighting as Lighting
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Camera as Camera exposing (Camera)
-import Engine.VerbMenu as VerbMenu exposing (VerbMenu)
+import Engine.Ui.HoverText as HoverText exposing (HoverText)
+import Engine.Ui.Inventory as Inventory
+import Engine.Ui.VerbMenu as VerbMenu exposing (VerbMenu)
 import Html as H exposing (Html)
 import Html.Attributes as A
 import Html.Events.Extra.Mouse as Mouse exposing (Button(..), Event, EventOptions)
@@ -658,7 +658,7 @@ keepLogs state model =
 
 
 {-| A mouse event's position in screen pixels -- the scene wrapper's own
-physical pixels, the space the inventory row (`Engine.Inventory`) lives
+physical pixels, the space the inventory row (`Engine.Ui.Inventory`) lives
 in.
 -}
 screenPoint : Event -> Vec2
@@ -708,7 +708,7 @@ inventoryAssets model =
 
 {-| Re-reads what the current actor carries -- `Game/InventoryHelpers.zak`'s
 `_inventory_view()`, asked once per frame (read-only, like hover text)
--- and lays it out on screen (`Engine.Inventory.layout`). Asking every
+-- and lays it out on screen (`Engine.Ui.Inventory.layout`). Asking every
 frame, instead of DeloresDev's own hand-called `refreshInventory()`,
 means a pickup, a removal or an item's icon changing can't leave the row
 stale. An error is logged every frame, deliberately (see
@@ -1899,7 +1899,7 @@ sceneView model =
                         -- sort key -- then `SceneFx`'s own full-screen
                         -- overlay entities, always drawn last.
                         --
-                        -- The inventory row (`Engine.Inventory`) goes
+                        -- The inventory row (`Engine.Ui.Inventory`) goes
                         -- between the two: on top of the room, under the
                         -- screen transitions. It's in screen pixels, not
                         -- room units, hence its own projection.

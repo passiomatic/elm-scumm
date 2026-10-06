@@ -1,4 +1,4 @@
-module Engine.VerbMenu exposing (Entry, Row, VerbMenu, hitTest, hover, open, view)
+module Engine.Ui.VerbMenu exposing (Entry, Row, VerbMenu, hitTest, hover, open, view)
 
 {-| The right-click verb pop-up: where its rows go (`open`), which one is
 under the mouse (`hitTest`), and how to draw it (`view`).
@@ -11,7 +11,7 @@ two together.
 
 Everything here is in **screen pixels** (the scene wrapper's own physical
 pixels, the space `Mouse.Event.offsetPos` reports), like
-`Engine.Inventory`. The physical canvas is 1280 × 720, DeloresDev's own UI
+`Engine.Ui.Inventory`. The physical canvas is 1280 × 720, DeloresDev's own UI
 space, so its menu settings (`Settings.dinky:41-52`) apply as they are.
 
 The rows are HTML text, which Elm can't measure, so every row is hit-tested

@@ -8,7 +8,7 @@ uploads it to the GPU once: its buffer cache is keyed by mesh *identity*
 misses that cache every time and re-uploads.
 
 Shared by `Engine.Actor` (every actor/object frame, in room space) and
-`Engine.Inventory` (inventory icons, in screen space) -- neither owns it.
+`Engine.Ui.Inventory` (inventory icons, in screen space) -- neither owns it.
 `Engine.Shaders` keeps the tile/quad plumbing `Engine.Scene`'s static
 layer meshes use, plus the fragment shader both share.
 -}

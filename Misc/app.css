@@ -189,7 +189,7 @@ main{
     color: white;
 }
 
-/* The text following the mouse over an object (`Engine.HoverText`), which
+/* The text following the mouse over an object (`Engine.Ui.HoverText`), which
    sets `left`/`top` to the point its center sits on. */
 .hover-text {
     position: absolute;
@@ -217,7 +217,7 @@ main{
     }
 }
 
-/* The right-click verb pop-up (`Engine.VerbMenu`). No pointer events: the
+/* The right-click verb pop-up (`Engine.Ui.VerbMenu`). No pointer events: the
    scene wrapper hit-tests it, so `offsetPos` stays relative to the scene. */
 .verb-menu {
     position: absolute;

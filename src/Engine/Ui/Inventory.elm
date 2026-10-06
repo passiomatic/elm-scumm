@@ -1,4 +1,4 @@
-module Engine.Inventory exposing (Entry, Slot, entities, hitTest, layout)
+module Engine.Ui.Inventory exposing (Entry, Slot, entities, hitTest, layout)
 
 {-| The on-screen inventory row: where each icon goes (`layout`), which
 one is under the mouse (`hitTest`), and how to draw them (`entities`).

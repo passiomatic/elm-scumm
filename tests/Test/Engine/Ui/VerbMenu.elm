@@ -1,7 +1,7 @@
-module Test.Engine.VerbMenu exposing (suite)
+module Test.Engine.Ui.VerbMenu exposing (suite)
 
 import AltMath.Vector2 exposing (vec2)
-import Engine.VerbMenu as VerbMenu
+import Engine.Ui.VerbMenu as VerbMenu
 import Expect
 import Test exposing (Test, describe, test)
 import Zak exposing (Value(..))
@@ -28,7 +28,7 @@ centers menu =
 
 suite : Test
 suite =
-    describe "Engine.VerbMenu"
+    describe "Engine.Ui.VerbMenu"
         [ test "no rows opens nothing" <|
             \_ ->
                 VerbMenu.open 1280 720 (String "target") [] (vec2 600 300)

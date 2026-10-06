@@ -1,8 +1,8 @@
-module Test.Engine.Inventory exposing (suite)
+module Test.Engine.Ui.Inventory exposing (suite)
 
 import AltMath.Vector2 exposing (vec2)
 import Dict
-import Engine.Inventory as Inventory
+import Engine.Ui.Inventory as Inventory
 import Engine.SpriteSheet exposing (SpriteSheet)
 import Expect
 import Test exposing (Test, describe, test)
@@ -41,7 +41,7 @@ centers =
 
 suite : Test
 suite =
-    describe "Engine.Inventory (the on-screen row -- a port of DeloresDev's expandInventory, in screen pixels)"
+    describe "Engine.Ui.Inventory (the on-screen row -- a port of DeloresDev's expandInventory, in screen pixels)"
         [ describe "layout"
             [ test "first item rightmost, 10 px from the right edge, 50 px above the bottom; the next one to its left -- DeloresDev's screenshot positions (~1226 and ~1131 on a 1280x720 screen)" <|
                 \_ ->

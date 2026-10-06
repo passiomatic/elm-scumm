@@ -1004,7 +1004,7 @@ playingUpdate msg model =
                 -- `initPlaying.lastFrameTime` starts at the Unix epoch, so
                 -- the very first tick would otherwise compute a dt of
                 -- literally billions of seconds (discovered live: it
-                -- froze SceneFx.blindsUp fully "closed" forever, since its own
+                -- froze the "blinds_up" fx fully "closed" forever, since its own
                 -- 0.4s duration is instantly blown through in one huge
                 -- step -- see SceneFx.update -- and sent every dt-driven actor
                 -- update just as far out); a backgrounded tab resuming

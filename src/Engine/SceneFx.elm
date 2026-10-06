@@ -1,6 +1,12 @@
-module Engine.SceneFx exposing (SceneFx, blindsDown, blindsUp, entitiesWithZOrder, fadeIn, fadeOut, fromName, none, update)
+module Engine.SceneFx exposing
+    ( SceneFx
+    , entitiesWithZOrder
+    , fromName
+    , none
+    , update
+    )
 
-{-| Whole-*scene* screen effects ("blinds" wipe, black-overlay fade),
+{-| Whole-_scene_ screen effects ("blinds" wipe, black-overlay fade),
 rendered as real WebGL `Entity` values -- `entitiesWithZOrder` slots
 straight into the same combined, sorted entity list `Main.elm`'s
 `sceneView` already builds from `Engine.Scene.entitiesWithZOrder`/
@@ -14,8 +20,8 @@ rather than some more general effects concept.
 
 Script-triggered only, via `Scene.transition(name, time)` (`Engine.Scene`'s
 own natives) -- nothing here fires automatically any more (see
-`Main.elm`'s `ChangeRoom` handler, which used to append `StartFx
-blindsUp` to every room change unconditionally; real DeloresDev/`engines/
+`Main.elm`'s `ChangeRoom` handler, which used to start a blinds-up
+effect on every room change unconditionally; real DeloresDev/`engines/
 twp` both confirm ordinary room travel has no automatic transition at
 all, it's the calling script's own choice, paired with an explicit
 `Thread.wait_for` to wait out the effect's own duration).
@@ -26,6 +32,7 @@ atlas/UV needed, and -- the actual point -- `Uniforms` here carries no
 `cameraOffset`/`parallax` at all, unlike `Engine.Shaders.Uniforms`. That
 absence is what makes this screen-fixed rather than scrolling with the
 room the way `Engine.Scene`'s own entities correctly do.
+
 -}
 
 import Color exposing (Color)
@@ -49,7 +56,7 @@ blindCount =
 {-| `direction`/`duration`/`timeout` shared by every timed variant below
 -- `direction` picks which end of the animation a variant lerps from/to
 (sign convention: positive = covering the screen, negative = revealing
-it, matching `blindsDown`/`blindsUp`'s own existing sign). `duration` is
+it, as `fromName` sets it). `duration` is
 the caller-supplied total length (`Scene.transition`'s own `time`
 argument, no longer a fixed constant) -- kept alongside the
 ticking-down `timeout` so the animation's own progress fraction
@@ -57,8 +64,8 @@ ticking-down `timeout` so the animation's own progress fraction
 which a bare remaining-`timeout` alone can't give you once duration
 isn't a shared constant every caller already knows. Not exposed -- an
 internal representation detail, same as `Blinds`/`Overlay`/`None`
-themselves; every caller only ever touches `SceneFx` through the smart
-constructors below.
+themselves; every caller only ever touches `SceneFx` through `fromName`
+and `none`.
 -}
 type alias Timing =
     { direction : Int
@@ -67,44 +74,21 @@ type alias Timing =
     }
 
 
-type SceneFx
-    = Blinds Timing
-    | Overlay Timing
-    | None
-
-
-blindsUp : Float -> SceneFx
-blindsUp duration =
-    Blinds (Timing -1 duration duration)
-
-
-blindsDown : Float -> SceneFx
-blindsDown duration =
-    Blinds (Timing 1 duration duration)
-
-
-{-| A black-overlay translucency ramp, alpha 1 -> 0 (screen starts
-covered, becomes visible) -- **not** a cross-fade between two rendered
+{-| `Blinds` wipes the screen in `blindCount` rows. `Overlay` is a
+flat-color translucency ramp -- **not** a cross-fade between two rendered
 frames (real `engines/twp`'s own `roomFade` does that; this engine has
 no texture-ping-pong render pipeline to support it, and real DeloresDev
 itself doesn't do that either -- its own `overlayColorTo`/`overlayColor`
-is this exact same flat-color alpha ramp). Hardcoded to `backgroundColor`
-for now, same as blinds -- `Scene.transition` doesn't expose an
+is this exact same flat-color alpha ramp). Both are hardcoded to
+`backgroundColor` for now -- `Scene.transition` doesn't expose an
 arbitrary color yet; a future `Scene.overlay_color(startColor, endColor,
 time)` could reuse `Overlay`/`overlayMesh` directly with a real color
 parameter instead.
 -}
-fadeIn : Float -> SceneFx
-fadeIn duration =
-    Overlay (Timing -1 duration duration)
-
-
-{-| The reverse of `fadeIn` -- alpha 0 -> 1, screen starts visible,
-becomes fully covered.
--}
-fadeOut : Float -> SceneFx
-fadeOut duration =
-    Overlay (Timing 1 duration duration)
+type SceneFx
+    = Blinds Timing
+    | Overlay Timing
+    | None
 
 
 none : SceneFx
@@ -113,9 +97,10 @@ none =
 
 
 {-| `"blinds_up"`/`"blinds_down"`/`"fade_in"`/`"fade_out"` -> the matching
-smart constructor, `time` threaded straight through as the new effect's
-own `duration`. `Nothing` for anything else -- the single place effect-
-name knowledge lives; both `Engine.Scene`'s `transition` native (to
+effect, `time` threaded straight through as its own `duration`: the
+`_up`/`_in` ones reveal the screen (`direction` -1), the `_down`/`_out`
+ones cover it (`direction` 1). `Nothing` for anything else -- the single
+place effect-name knowledge lives; both `Engine.Scene`'s `transition` native (to
 validate `name` before queuing anything) and `Engine.toWorldChange`
 (to actually build the `WorldChange`) call this same function, so the
 two can never disagree about which names are real.
@@ -124,16 +109,16 @@ fromName : String -> Float -> Maybe SceneFx
 fromName name time =
     case name of
         "blinds_up" ->
-            Just (blindsUp time)
+            Just (Blinds (Timing -1 time time))
 
         "blinds_down" ->
-            Just (blindsDown time)
+            Just (Blinds (Timing 1 time time))
 
         "fade_in" ->
-            Just (fadeIn time)
+            Just (Overlay (Timing -1 time time))
 
         "fade_out" ->
-            Just (fadeOut time)
+            Just (Overlay (Timing 1 time time))
 
         _ ->
             Nothing
@@ -236,8 +221,7 @@ toGLColor color alpha =
 
 {-| One quad (two triangles) per blind row, batched into a single mesh --
 same batching idiom `Engine.Scene.tilesMesh` already uses for a layer's
-tiles. Same per-row math the old, pre-`Timing` version had (`
-maxBlindHeight` = an even `blindCount`-way split of the screen,
+tiles. Same per-row math the old, pre-`Timing` version had (`maxBlindHeight` = an even `blindCount`-way split of the screen,
 `blindHeight` lerped by how far into `timing.duration` this frame is,
 `timing.direction` flips which end it lerps from/to). Still rebuilt fresh
 every frame (unlike `Engine.Scene`'s own layer meshes, now built once) --
@@ -288,7 +272,7 @@ blindsMesh width height timing =
 
 {-| A single full-viewport quad -- unlike `blindsMesh`, `Overlay` never
 splits the screen into rows: its own animation is a translucency ramp
-(`overlayAlphaAt`, below), not a wipe, so the covered *area* never
+(`overlayAlphaAt`, below), not a wipe, so the covered _area_ never
 changes, only its opacity.
 -}
 overlayMesh : Float -> Float -> Mesh Vertex
@@ -309,8 +293,8 @@ overlayMesh width height =
     WebGL.triangles [ ( topLeft, topRight, bottomRight ), ( topLeft, bottomRight, bottomLeft ) ]
 
 
-{-| `timing.direction > 0` (`fadeOut`) ramps 0 -> 1 (becoming covered);
-`< 0` (`fadeIn`) ramps 1 -> 0 (becoming visible) -- same sign convention
+{-| `timing.direction > 0` (`"fade_out"`) ramps 0 -> 1 (becoming covered);
+`< 0` (`"fade_in"`) ramps 1 -> 0 (becoming visible) -- same sign convention
 `blindsMesh`'s own `direction` already uses.
 -}
 overlayAlphaAt : Timing -> Float

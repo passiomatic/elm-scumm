@@ -1,7 +1,6 @@
 module AltMath.Vector2.Extra exposing
     ( codec
     , fromDirection
-    , perpDot
     , round_
     , toDirection
     , toString
@@ -62,20 +61,6 @@ fromDirection direction =
 round_ : Vec2 -> Vec2
 round_ v =
     vec2 (toFloat (round v.x)) (toFloat (round v.y))
-
-
-{-| The "Perp. Dot" product, as defined in the Graphics Gem IV book.
-See <https://stackoverflow.com/a/243977>
-
-Find the scalar 'cross product' of two vectors in 2D. This is useful in many of the same ways as the 3D cross product:
-
-- Its length is equal to the product of the lengths of the two given vectors and the sine of the angle between them, so it can be used as a metric to determine if two vectors are nearly parallel.
-- The sign of the result indicates the direction of rotation from the first vector to the second (positive indicates a counterclockwise rotation and negative indicates a clockwise rotation), similar to how the direction of the 3D cross product indicates the direction of rotation.
-
--}
-perpDot : Vec2 -> Vec2 -> Float
-perpDot v1 v2 =
-    (v1.x * v2.y) - (v1.y * v2.x)
 
 
 codec : Codec Vec2

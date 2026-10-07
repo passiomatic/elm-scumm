@@ -257,14 +257,14 @@ loadedCostumeAssets name model =
 {-| Calls the Zak global `name` (`Engine.callGlobal`) after stamping the
 live state its scripts read: every actor's (`Actor.refreshLiveState`:
 `_position`, `_is_walking`, ...) and the current room
-(`Actor.stampCurrentScene`, for `Scene.current()`). Used for every
+(`Scene.stampCurrent`, for `Scene.current()`). Used for every
 engine-called `_on_*` entry point of `Game/SystemHelpers.zak`.
 -}
 callZak : String -> List Value -> PlayingModel -> ( List WorldChange, World )
 callZak name args model =
     model.zakState
         |> Actor.refreshLiveState model.actors
-        |> Actor.stampCurrentScene (Zipper.current model.rooms)
+        |> Scene.stampCurrent (Zipper.current model.rooms)
         |> Engine.callGlobal name args
 
 
@@ -1613,7 +1613,7 @@ applyChangesHelp dt changes model =
                                                 -- spots' `_position`).
                                                 ( enterChanges, zakState2 ) =
                                                     zakState1
-                                                        |> Actor.stampCurrentScene room
+                                                        |> Scene.stampCurrent room
                                                         |> Actor.refreshLiveState newActors
                                                         |> Scene.runEnter room
 

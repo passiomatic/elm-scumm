@@ -64,7 +64,7 @@ callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, zakState
 callGlobal name args ctx =
     ctx.zakState
         |> Actor.refreshLiveState ctx.actors
-        |> Actor.stampCurrentScene (Zipper.current ctx.rooms)
+        |> Scene.stampCurrent (Zipper.current ctx.rooms)
         |> Engine.callGlobal name args
 
 
@@ -223,7 +223,7 @@ runScriptSuite =
                     , \_ ->
                         -- Not raw `state` any more: `callGlobal` refreshes every
                         -- actor's own live-state snapshot (`Actor.refreshLiveState`)
-                        -- plus `_current_scene` (`Actor.stampCurrentScene`, against
+                        -- plus `_current_scene` (`Scene.stampCurrent`, against
                         -- `context`'s own placeholder `rooms`) *before* attempting to
                         -- dispatch at all -- a real, deliberate part of the state a
                         -- script runs against, not "effects the failed verb itself
@@ -234,7 +234,7 @@ runScriptSuite =
                         newZakState
                             |> Expect.equal
                                 (Actor.refreshLiveState actors state
-                                    |> Actor.stampCurrentScene (Zipper.current (context state actors).rooms)
+                                    |> Scene.stampCurrent (Zipper.current (context state actors).rooms)
                                 )
                     ]
                     ()

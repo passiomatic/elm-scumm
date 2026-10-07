@@ -351,7 +351,7 @@ not a crash.
 
 It doesn't stamp anything first: a caller whose script reads live actor
 or room state (`_position`, `Scene.current()`) runs
-`Actor.refreshLiveState` and `Actor.stampCurrentScene` before it, as
+`Actor.refreshLiveState` and `Scene.stampCurrent` before it, as
 `Main` does.
 -}
 callGlobal : String -> List Value -> World -> ( List WorldChange, World )

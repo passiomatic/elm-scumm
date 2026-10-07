@@ -15,6 +15,7 @@ module Engine.Scene exposing
     , runExit
     , scaleAt
     , setZakBehavior
+    , stampCurrent
     )
 
 {-| A scene's _geometry_ — background, layers, room bounds, walkboxes —
@@ -591,6 +592,20 @@ zakHook fieldName extraArgs scene state =
 find : SceneId -> Zipper Scene -> Maybe (Zipper Scene)
 find id scenes =
     Zipper.findFirst (\scene -> scene.id == id) scenes
+
+
+
+{-| Makes `scene` the one `Scene.current()` returns: binds its Zak table
+to the reserved global `_current_scene` (`nil` for a scene with none).
+A native only sees the `World`, never the game's rooms, so the game stamps
+this before calling into Zak, as it stamps the actors' live state
+(`Actor.refreshLiveState`): before every engine-called global
+(`Main.callZak`), and in `ChangeRoom` before the new room's `enter`, so
+`enter` sees the room it's entering.
+-}
+stampCurrent : Scene -> World -> World
+stampCurrent scene world =
+    Zak.setGlobal "_current_scene" (Maybe.withDefault Nil scene.zakBehavior) world
 
 
 

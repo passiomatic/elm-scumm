@@ -30,7 +30,6 @@ module Engine.Actor exposing
     , renderScale
     , resolveAnimationName
     , restingAnimation
-    , stampCurrentScene
     , say
     , talkColor
     , lineDuration
@@ -1023,46 +1022,6 @@ stampActor actor state =
 
         _ ->
             state
-
-
-{-| Stamps `scene`'s own `zakBehavior` value onto a reserved global name,
-`_current_scene` -- the same "live snapshot a `Zak.nativeFunction` otherwise
-has no access to" fix `stampActor`/`refreshLiveState` already are, one
-level up: a scene isn't an actor's own table, it's the *current room
-itself*, so this writes a global (`bindReservedGlobal`) rather than a
-field of some specific table. `Nil` for a scene with no `zakBehavior` at all
-(shouldn't happen for any real, `define_scene`d room, but no different a
-fallback than `stampActor`'s own implicit "nothing to stamp" case).
-
-Leading-underscore name, not bare `current_scene` -- Zak code reads this
-through `Scene.current()` (this module's own `natives`), not by naming
-the reserved global directly, matching the same "semi-private" convention
-`_id`/`_x`/`_is_walking`/`_current_actor` already use.
-
-Called from the same place `stampActor`/`refreshLiveState` already are
-(`dispatchVerb`'s own live-state refresh) for the same reason: `_current_
-scene` should be exactly as fresh as actor live-state already is, not
-fresher (see `dispatchVerb`'s own doc) -- plus once more, directly, from
-`Main.elm`'s `ChangeRoom` handler right before running the destination
-room's own `enter` script, since that's the one moment this value
-actually *changes* and the enter script itself should see the room it's
-entering, not the one being left.
--}
-stampCurrentScene : Scene -> World -> World
-stampCurrentScene scene state =
-    bindReservedGlobal "_current_scene" (Maybe.withDefault Nil scene.zakBehavior) state
-
-
-{-| Sets a reserved global (`Zak.setGlobal`) -- shared by
-`stampCurrentScene` and `selectNative`, the two reserved-global writers.
-`Scene.current()`/`Actor.current()` read them back through
-`Engine.reservedGlobal`, an Elm native: a `Zak.nativeExpression`
-getter couldn't, since a native expression only sees natives, not the
-globals the game sets.
--}
-bindReservedGlobal : String -> Value -> World -> World
-bindReservedGlobal name value state =
-    Zak.setGlobal name value state
 
 
 
@@ -2563,9 +2522,9 @@ stopWalkingNative args world =
 actor" selection, the Zak-settable replacement for what used to be a
 hardcoded `heroId` Elm constant. Dual-write, matching
 `Engine.Natives.createActor`'s own established shape: (a) binds the whole
-table into the reserved `_current_actor` global (`bindReservedGlobal`,
-the same heap-frame-`0` write `stampCurrentScene` already does for
-`_current_scene` -- so `Actor.current()`/`Actor.current().name`/etc.
+table into the reserved `_current_actor` global (`Zak.setGlobal`, as
+`Scene.stampCurrent` does for `_current_scene`) -- so
+`Actor.current()`/`Actor.current().name`/etc.
 resolve immediately, same "whole table, not just an id" convention), and
 (b) pushes a `"select_actor"` effect, decoded by
 `Engine.toWorldChange` into a `SelectActor` `WorldChange` --
@@ -2581,7 +2540,7 @@ selectNative args world =
                     Ok
                         ( Nil
                         , world
-                            |> bindReservedGlobal "_current_actor" actorValue
+                            |> Zak.setGlobal "_current_actor" actorValue
                             |> Zak.emitEffect "select_actor" [ Engine.idValue actorId ]
                         )
 

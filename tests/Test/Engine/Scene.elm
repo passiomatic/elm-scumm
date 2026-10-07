@@ -622,7 +622,7 @@ suite =
                         ]
                         ()
             ]
-        , test "Scene.current() returns whatever stampCurrentScene last stamped into _current_scene" <|
+        , test "Scene.current() returns whatever Scene.stampCurrent last stamped into _current_scene" <|
             \_ ->
                 let
                     state1 =
@@ -635,7 +635,7 @@ suite =
                         Scene.make "Diner" |> Scene.setZakBehavior roomTable
 
                     stampedState =
-                        EngineActor.stampCurrentScene room state2
+                        Scene.stampCurrent room state2
                 in
                 Zak.run "return Scene.current()" stampedState
                     |> Result.map Tuple.first

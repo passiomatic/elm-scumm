@@ -12,7 +12,6 @@ import Engine.Animation as Animation exposing (Animation)
 import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
 import Engine.Direction as Direction exposing (Direction(..))
-import Engine.Rect as Rect exposing (Rect)
 import Engine.Lighting as Lighting
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Scene)
@@ -20,6 +19,7 @@ import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Camera as Camera exposing (Camera)
 import Engine.Trigger as Trigger exposing (Triggers)
+import Engine.Ui.DebugOverlay as DebugOverlay
 import Engine.Ui.HoverText as HoverText exposing (HoverText)
 import Engine.Ui.Inventory as Inventory
 import Engine.Ui.VerbMenu as VerbMenu exposing (VerbMenu)
@@ -32,8 +32,6 @@ import List.Zipper as Zipper exposing (Zipper)
 import Manifest
 import Math.Matrix4 as Mat4 exposing (Mat4)
 import Random
-import Svg
-import Svg.Attributes as SvgA
 import Task
 import Time exposing (Posix)
 import WebGL
@@ -1967,8 +1965,10 @@ sceneView model =
             , model.hoverText |> Maybe.map HoverText.view |> Maybe.map List.singleton |> Maybe.withDefault []
             , model.verbMenu |> Maybe.map VerbMenu.view |> Maybe.map List.singleton |> Maybe.withDefault []
             , renderBalloons model
-            , renderHotspots model
-            , renderWalkboxes model
+            , DebugOverlay.view debugOverlay
+                { scaling = scaling, translation = Camera.translation model.camera, actorSize = actorSize model }
+                scene
+                (Actor.actorsInScene (Just scene.id) model.actors)
             ]
         )
 
@@ -2035,204 +2035,14 @@ renderBalloons model =
         |> List.map (\actor -> Actor.renderBalloon scaling model.currentActorId actor translation)
 
 
-{-| DEBUG: flip off to remove the hotspot-outline overlay below.
+{-| DEBUG: which development aids `Engine.Ui.DebugOverlay` draws over the
+scene. Flip either off to hide it.
 -}
-debugShowHotspots : Bool
-debugShowHotspots =
-    True
-
-
-{-| DEBUG: a thin 1px red border around every current-scene actor's real,
-absolute hotspot rect (`Actor.absHotspot`) -- lets a click's own target
-area be checked visually against where it's actually authored to be,
-using the exact same screen-space math `Actor.renderBalloon` already
-proves out (`(position - translation) * scaling`). Skips actors with no
-real hotspot at all (`Rect.zero`, `Actor.make`'s own default) so
-this doesn't draw a stray 0x0 box for every non-interactive actor.
--}
-renderHotspots : PlayingModel -> List (Html Msg)
-renderHotspots model =
-    if not debugShowHotspots then
-        []
-
-    else
-        let
-            scene =
-                Zipper.current model.scenes
-
-            scaling =
-                sceneScalingFor (loadedSceneAssets scene model)
-
-            translation =
-                Camera.translation model.camera
-        in
-        Actor.actorsInScene (Just scene.id) model.actors
-            |> List.filter (\actor -> actor.hotspot /= Rect.zero)
-            |> List.map (renderHotspot scaling translation)
-
-
-renderHotspot : Float -> Vec2 -> Actor -> Html Msg
-renderHotspot scaling translation actor =
-    let
-        rect =
-            Actor.absHotspot actor
-
-        p =
-            Vector2.sub (Vector2.vec2 rect.x rect.y) translation
-                |> Vector2.scale scaling
-    in
-    H.div
-        [ A.style "position" "absolute"
-        , A.style "left" (String.fromFloat p.x ++ "px")
-        , A.style "top" (String.fromFloat p.y ++ "px")
-        , A.style "width" (String.fromFloat (rect.width * scaling) ++ "px")
-        , A.style "height" (String.fromFloat (rect.height * scaling) ++ "px")
-        , A.style "border" "1px solid red"
-        , A.style "box-sizing" "border-box"
-        , A.style "pointer-events" "none"
-        , A.style "z-index" "5"
-        ]
-        [ H.div
-            [ A.style "position" "absolute"
-            , A.style "left" "0"
-            , A.style "top" "-14px"
-            , A.style "color" "red"
-            , A.style "background" "rgba(0,0,0,0.6)"
-            , A.style "font-size" "11px"
-            , A.style "line-height" "13px"
-            , A.style "white-space" "nowrap"
-            , A.style "padding" "0 2px"
-            ]
-            [ H.text actor.name ]
-        ]
-
-
-{-| DEBUG: flip off to remove the walkbox/walk-path overlay below.
--}
-debugShowWalkboxes : Bool
-debugShowWalkboxes =
-    True
-
-
-{-| DEBUG: the current scene's real walkboxes (`scene.walkboxes`, already
-decoded straight into `List Vec2` polygons by `Engine.Walkbox.codec` --
-the exact same points `Engine.Actor.walkTo`/`Engine.Pathfinding` are
-actually routing through, not a separate re-derivation), outlined in
-green, plus
-every actor's own remaining walk-leg queue in red -- Phase 4
-of the walkbox-pathfinding plan, added so the geometry/route real clicks
-produce can be checked by eye, not only via Playwright/unit tests. Also
-draws every current-scene actor's own `absAnchor` point (a small blue
-crosshair, matching the real reference engine's own debug view) -- added
-after a live-caught bug (a `define_actor`'d actor's `hotspot` was
-authored relative to the wrong reference point, `Engine.Natives`'s own
-`define_actor` doc has the full story) made clear how useful seeing the
-real anchor point is for checking this kind of thing by eye, not just
-the walkbox/hotspot shapes around it. Same screen-space transform
-(`(point - translation) * scaling`) `renderHotspot`/`renderBalloon`
-already use, so all three line up with what's actually rendered
-underneath -- and the same `pointer-events: none` +
-`debugShowHotspots`-style plain boolean flip-off precedent.
--}
-renderWalkboxes : PlayingModel -> List (Html Msg)
-renderWalkboxes model =
-    if not debugShowWalkboxes then
-        []
-
-    else
-        let
-            scene =
-                Zipper.current model.scenes
-
-            scaling =
-                sceneScalingFor (loadedSceneAssets scene model)
-
-            translation =
-                Camera.translation model.camera
-
-            toScreen p =
-                Vector2.sub p translation |> Vector2.scale scaling
-
-            pointsAttr points =
-                points
-                    |> List.map (\p -> String.fromFloat p.x ++ "," ++ String.fromFloat p.y)
-                    |> String.join " "
-
-            walkboxOutlines =
-                scene.walkboxes
-                    |> List.map
-                        (\walkbox ->
-                            Svg.polygon
-                                [ SvgA.points (pointsAttr (List.map toScreen walkbox.polygon))
-                                , SvgA.fill "rgba(0, 255, 0, 0.08)"
-                                , SvgA.stroke "lime"
-                                , SvgA.strokeWidth "1"
-                                ]
-                                []
-                        )
-
-            walkPaths =
-                Actor.actorsInScene (Just scene.id) model.actors
-                    |> List.filterMap
-                        (\actor ->
-                            Actor.getWalking actor
-                                |> Maybe.map
-                                    (\data ->
-                                        Svg.polyline
-                                            [ SvgA.points (pointsAttr (List.map toScreen (actor.position :: data.target :: data.remaining)))
-                                            , SvgA.fill "none"
-                                            , SvgA.stroke "red"
-                                            , SvgA.strokeWidth "2"
-                                            , SvgA.strokeDasharray "4 3"
-                                            ]
-                                            []
-                                    )
-                        )
-
-            anchorArmLength =
-                5
-
-            anchorMarkers =
-                Actor.actorsInScene (Just scene.id) model.actors
-                    |> List.map
-                        (\actor ->
-                            let
-                                p =
-                                    toScreen (Actor.absAnchor (actorSize model actor) actor)
-                            in
-                            Svg.g []
-                                [ Svg.line
-                                    [ SvgA.x1 (String.fromFloat (p.x - anchorArmLength))
-                                    , SvgA.y1 (String.fromFloat p.y)
-                                    , SvgA.x2 (String.fromFloat (p.x + anchorArmLength))
-                                    , SvgA.y2 (String.fromFloat p.y)
-                                    , SvgA.stroke "blue"
-                                    , SvgA.strokeWidth "1"
-                                    ]
-                                    []
-                                , Svg.line
-                                    [ SvgA.x1 (String.fromFloat p.x)
-                                    , SvgA.y1 (String.fromFloat (p.y - anchorArmLength))
-                                    , SvgA.x2 (String.fromFloat p.x)
-                                    , SvgA.y2 (String.fromFloat (p.y + anchorArmLength))
-                                    , SvgA.stroke "blue"
-                                    , SvgA.strokeWidth "1"
-                                    ]
-                                    []
-                                ]
-                        )
-        in
-        [ Svg.svg
-            [ A.style "position" "absolute"
-            , A.style "left" "0"
-            , A.style "top" "0"
-            , A.style "width" "100%"
-            , A.style "height" "100%"
-            , A.style "pointer-events" "none"
-            , A.style "z-index" "6"
-            ]
-            (walkboxOutlines ++ walkPaths ++ anchorMarkers)
-        ]
+debugOverlay : DebugOverlay.Options
+debugOverlay =
+    { hotspots = True
+    , walkboxes = True
+    }
 
 
 subscriptions : Model -> Sub Msg

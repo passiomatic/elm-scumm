@@ -1,0 +1,194 @@
+module Engine.Ui.DebugOverlay exposing (Options, view)
+
+{-| Development aids drawn over the scene, in HTML and SVG: what the
+engine is working with, so it can be checked by eye against the art.
+
+  - **Hotspots:** a thin red box around every actor's absolute hotspot
+    (`Actor.absHotspot`), labeled with its name, to check a click's target
+    area against where it's authored.
+  - **Walkboxes:** the scene's walkboxes in green (`scene.walkboxes`, the
+    same polygons `Engine.Actor.walkTo` and `Engine.Pathfinding` route
+    through), every walking actor's remaining legs as a dashed red line,
+    and every actor's anchor point (`Actor.absAnchor`, its feet) as a
+    small blue cross, like the reference engine's own debug view.
+
+Everything uses the same scene-to-screen transform as the rendered scene,
+`(point - translation) * scaling`, so it lines up with what's drawn
+underneath, and ignores the mouse (`pointer-events: none`).
+
+-}
+
+import AltMath.Vector2 as Vector2 exposing (Vec2)
+import Engine.Actor as Actor exposing (Actor)
+import Engine.Rect as Rect
+import Engine.Scene exposing (Scene)
+import Html as H exposing (Html)
+import Html.Attributes as A
+import Svg
+import Svg.Attributes as SvgA
+
+
+{-| Which aids to draw.
+-}
+type alias Options =
+    { hotspots : Bool
+    , walkboxes : Bool
+    }
+
+
+{-| The aids `options` asks for, over `scene` and its `actors`.
+`scaling` and `translation` place a scene point on screen, as the
+rendered scene does; `actorSize` is an actor's costume size, which its
+anchor point needs.
+-}
+view : Options -> { scaling : Float, translation : Vec2, actorSize : Actor -> Vec2 } -> Scene -> List Actor -> List (Html msg)
+view options placement scene actors =
+    (if options.hotspots then
+        hotspots placement actors
+
+     else
+        []
+    )
+        ++ (if options.walkboxes then
+                walkboxes placement scene actors
+
+            else
+                []
+           )
+
+
+{-| Actors with no hotspot (`Rect.zero`, `Actor.make`'s default) get no
+box, so non-interactive actors don't each draw a stray 0x0 one.
+-}
+hotspots : { a | scaling : Float, translation : Vec2 } -> List Actor -> List (Html msg)
+hotspots { scaling, translation } actors =
+    actors
+        |> List.filter (\actor -> actor.hotspot /= Rect.zero)
+        |> List.map (hotspot scaling translation)
+
+
+hotspot : Float -> Vec2 -> Actor -> Html msg
+hotspot scaling translation actor =
+    let
+        rect =
+            Actor.absHotspot actor
+
+        p =
+            Vector2.sub (Vector2.vec2 rect.x rect.y) translation
+                |> Vector2.scale scaling
+    in
+    H.div
+        [ A.style "position" "absolute"
+        , A.style "left" (String.fromFloat p.x ++ "px")
+        , A.style "top" (String.fromFloat p.y ++ "px")
+        , A.style "width" (String.fromFloat (rect.width * scaling) ++ "px")
+        , A.style "height" (String.fromFloat (rect.height * scaling) ++ "px")
+        , A.style "border" "1px solid red"
+        , A.style "box-sizing" "border-box"
+        , A.style "pointer-events" "none"
+        , A.style "z-index" "5"
+        ]
+        [ H.div
+            [ A.style "position" "absolute"
+            , A.style "left" "0"
+            , A.style "top" "-14px"
+            , A.style "color" "red"
+            , A.style "background" "rgba(0,0,0,0.6)"
+            , A.style "font-size" "11px"
+            , A.style "line-height" "13px"
+            , A.style "white-space" "nowrap"
+            , A.style "padding" "0 2px"
+            ]
+            [ H.text actor.name ]
+        ]
+
+
+{-| The walkboxes, walk paths and anchor points, in one SVG layer over the
+whole scene.
+-}
+walkboxes : { scaling : Float, translation : Vec2, actorSize : Actor -> Vec2 } -> Scene -> List Actor -> List (Html msg)
+walkboxes { scaling, translation, actorSize } scene actors =
+    let
+        toScreen p =
+            Vector2.sub p translation |> Vector2.scale scaling
+
+        pointsAttr points =
+            points
+                |> List.map (\p -> String.fromFloat p.x ++ "," ++ String.fromFloat p.y)
+                |> String.join " "
+
+        walkboxOutlines =
+            scene.walkboxes
+                |> List.map
+                    (\walkbox ->
+                        Svg.polygon
+                            [ SvgA.points (pointsAttr (List.map toScreen walkbox.polygon))
+                            , SvgA.fill "rgba(0, 255, 0, 0.08)"
+                            , SvgA.stroke "lime"
+                            , SvgA.strokeWidth "1"
+                            ]
+                            []
+                    )
+
+        walkPaths =
+            actors
+                |> List.filterMap
+                    (\actor ->
+                        Actor.getWalking actor
+                            |> Maybe.map
+                                (\data ->
+                                    Svg.polyline
+                                        [ SvgA.points (pointsAttr (List.map toScreen (actor.position :: data.target :: data.remaining)))
+                                        , SvgA.fill "none"
+                                        , SvgA.stroke "red"
+                                        , SvgA.strokeWidth "2"
+                                        , SvgA.strokeDasharray "4 3"
+                                        ]
+                                        []
+                                )
+                    )
+
+        anchorArmLength =
+            5
+
+        anchorMarkers =
+            actors
+                |> List.map
+                    (\actor ->
+                        let
+                            p =
+                                toScreen (Actor.absAnchor (actorSize actor) actor)
+                        in
+                        Svg.g []
+                            [ Svg.line
+                                [ SvgA.x1 (String.fromFloat (p.x - anchorArmLength))
+                                , SvgA.y1 (String.fromFloat p.y)
+                                , SvgA.x2 (String.fromFloat (p.x + anchorArmLength))
+                                , SvgA.y2 (String.fromFloat p.y)
+                                , SvgA.stroke "blue"
+                                , SvgA.strokeWidth "1"
+                                ]
+                                []
+                            , Svg.line
+                                [ SvgA.x1 (String.fromFloat p.x)
+                                , SvgA.y1 (String.fromFloat (p.y - anchorArmLength))
+                                , SvgA.x2 (String.fromFloat p.x)
+                                , SvgA.y2 (String.fromFloat (p.y + anchorArmLength))
+                                , SvgA.stroke "blue"
+                                , SvgA.strokeWidth "1"
+                                ]
+                                []
+                            ]
+                    )
+    in
+    [ Svg.svg
+        [ A.style "position" "absolute"
+        , A.style "left" "0"
+        , A.style "top" "0"
+        , A.style "width" "100%"
+        , A.style "height" "100%"
+        , A.style "pointer-events" "none"
+        , A.style "z-index" "6"
+        ]
+        (walkboxOutlines ++ walkPaths ++ anchorMarkers)
+    ]

@@ -462,6 +462,30 @@ suite =
                         |> Result.map (.walkboxes >> List.length)
                         |> Expect.equal (Ok 3)
             ]
+        , describe "Scene.void -- the scene before the boot scripts enter a real one"
+            [ test "is empty: no layers, objects, walkboxes, lights or Zak table" <|
+                \_ ->
+                    ( ( Scene.void.layers, Scene.void.objects, Scene.void.walkboxes )
+                    , ( Scene.void.lighting.lights, Scene.void.zakBehavior )
+                    )
+                        |> Expect.equal ( ( [], [], [] ), ( [], Nothing ) )
+            , test "has an id below every numbered scene's" <|
+                \_ ->
+                    Scene.void.id |> Expect.lessThan Engine.firstSceneId
+            , test "leaving it runs no exit" <|
+                \_ ->
+                    Scene.runExit Scene.void (Zak.init [])
+                        |> Tuple.first
+                        |> Expect.equal []
+            , test "isVoid tells it from a numbered scene" <|
+                \_ ->
+                    let
+                        diner =
+                            Scene.make "Diner"
+                    in
+                    [ Scene.isVoid Scene.void, Scene.isVoid { diner | id = Engine.firstSceneId } ]
+                        |> Expect.equal [ True, False ]
+            ]
         , describe "make / parseScaling" <|
             [ test "make defaults zakBehavior to Nothing -- real behavior is attached later, by id" <|
                 \_ ->

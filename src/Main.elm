@@ -321,16 +321,6 @@ type alias LoadingModel =
     }
 
 
-{-| The scene the game boots directly into -- matches `World.startupScript`'s
-own `ChangeScene Actor.heroId "MainStreetDoor"`. Also the key `Manifest.scenes`
-must carry (`tryStartPlaying`/`startPlaying` fail loudly, via `BootFailed`,
-if it doesn't).
--}
-startingSceneName : String
-startingSceneName =
-    "Diner"
-
-
 init : () -> ( Model, Cmd Msg )
 init () =
     let
@@ -377,54 +367,32 @@ init () =
     )
 
 
-{-| Every manifest scene becomes a real `Zipper` member, re-focused onto
-`startingScene`, so the game opens on it. Every scene is a fully-loaded
-asset by this point (`Manifest`-driven loading, `LoadingModel`). `Bank` (a real asset with no
-matching `.zak`/`define_scene`) rides along harmlessly -- it just never
-gets Zak behavior attached, the same "structural presence, no hard
-error" treatment any other unmatched entity already gets elsewhere in
-this engine.
-
-The `Maybe.withDefault` fallback is structurally unreachable, not a real
-path: `Zipper.fromList` only returns `Nothing` for an empty list, but
-`scenes` is always non-empty here (`startingScene` itself came from a
-successful `Dict.get` on this exact same dict, in `startPlaying`).
-The starting-scene lookup only fails if no zipper member has that
-name, but `startingScene` *is* one of `Dict.values scenes`, so it's
-always a member of the zipper just built from that list. Kept only
-because Elm requires a total function -- reusing `startingScene` itself
-here (rather than inventing a placeholder identity) is deliberate: there
-is no real case that reaches this branch to give an identity to.
+{-| Every loaded scene, after `Scene.void`, the current one: the game
+starts in no scene, and the boot scripts enter the first real one
+(`Scene.enter_from`). `Bank` (a real asset with no matching
+`.zak`/`define_scene`) rides along harmlessly -- it just never gets Zak
+behavior attached.
 -}
-buildScenes : Scene -> Dict String Scene -> Zipper Scene
-buildScenes startingScene scenes =
-    Dict.values scenes
-        |> Zipper.fromList
-        |> Maybe.andThen (Scene.find startingScene.id)
-        |> Maybe.withDefault (Zipper.singleton startingScene)
+buildScenes : Dict String Scene -> Zipper Scene
+buildScenes scenes =
+    Zipper.fromCons Scene.void (Dict.values scenes)
 
 
-initPlaying : Scene -> Dict String Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String (List Animation) -> Dict String String -> PlayingModel
-initPlaying startingScene scenes spriteSheetData textures costumeAnimations sourceTexts =
+initPlaying : Dict String Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String (List Animation) -> Dict String String -> PlayingModel
+initPlaying scenes spriteSheetData textures costumeAnimations sourceTexts =
     let
         zakState =
             Zak.init (Natives.natives ++ Actor.natives ++ Scene.natives ++ Boot.natives sourceTexts)
 
-        -- A placeholder camera only -- the initial `ChangeScene`
-        -- `startPlaying` builds once boot picks a `currentActorId` (the
-        -- very first `pendingChanges` entry, processed on the first
-        -- `AnimationFrame`) immediately re-inits this for real via
-        -- `applyChangesHelp`'s `ChangeScene` branch. Still worth getting
-        -- right rather than reaching for `default*`: `startingScene` is
-        -- already the real starting `Scene` right here, so there's no
-        -- reason to flash the wrong aspect ratio for even one frame.
+        -- A placeholder camera only: the first `ChangeScene` (from the
+        -- boot scripts, applied in `startPlaying`) builds the real one.
         ( width, height ) =
-            cameraSize (toFloat startingScene.pixelScale)
+            cameraSize defaultSceneScaling
     in
     { hoverText = Nothing
     , inventory = []
     , verbMenu = Nothing
-    , scenes = buildScenes startingScene scenes
+    , scenes = buildScenes scenes
     , actors = Dict.empty
     , currentActorId = Nothing
     , pendingChanges = []
@@ -865,117 +833,117 @@ is ever placed against a costume size of `vec2 0 0` and corrected later.
 startPlaying : LoadingModel -> Dict String String -> Dict String Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String (List Animation) -> ( Model, Cmd Msg )
 startPlaying loading sourceTexts loadedScenes spriteSheetData textures costumes =
     let
-        -- Scenes get their engine ids here: 1, 2, ... in name order (their
-        -- own namespace, apart from actors).
+        -- Scenes get their engine ids here: from `Engine.firstSceneId`, in
+        -- name order (their own namespace, apart from actors).
         scenes =
             loadedScenes
                 |> Dict.toList
-                |> List.indexedMap (\index ( name, scene ) -> ( name, { scene | id = index + 1 } ))
+                |> List.indexedMap (\index ( name, scene ) -> ( name, { scene | id = Engine.firstSceneId + index } ))
                 |> Dict.fromList
+
+        -- Every loaded scene's own geometry becomes real,
+        -- clickable object-actors. `ChangeScene`'s own handler only
+        -- ever updates the *arriving* actor's record, it never
+        -- creates a destination scene's object-actors, so this is
+        -- the one place that has to happen for any of them. Each
+        -- object gets its own id, from `Engine.firstObjectId` on,
+        -- so names repeated across scenes (`star1`, `streetLight1`)
+        -- stay distinct actors.
+        allObjectActors =
+            scenes
+                |> Dict.values
+                |> List.foldl
+                    (\scene ( acc, nextId ) ->
+                        let
+                            ( objects, next ) =
+                                Actor.objectActors nextId scene
+                        in
+                        ( Dict.union acc objects, next )
+                    )
+                    ( Dict.empty, Engine.firstObjectId )
+                |> Tuple.first
+
+        modelWithActors =
+            initPlaying scenes spriteSheetData textures costumes sourceTexts
+                |> (\model ->
+                        { model
+                            | actors = allObjectActors
+                            , zakState =
+                                reseedZakState loading.randomSeedMillis model.zakState
+                                    |> Boot.seedScenes model.scenes allObjectActors
+                        }
+                   )
+
+        ( bootedModel, changes ) =
+            case Boot.attachBehaviors sourceTexts modelWithActors.zakState modelWithActors.actors modelWithActors.scenes of
+                Ok result ->
+                    ( { modelWithActors | actors = result.actors, scenes = result.scenes, zakState = result.state }, result.changes )
+
+                Err error ->
+                    -- As if Engine.Boot's sources had defined nothing -- every
+                    -- actor/scene just keeps using `Actor.elmDispatch`'s generic
+                    -- fallback replies, same as before this module existed.
+                    -- Logged, not silent: a broken .zak file used to fail with
+                    -- zero diagnostic signal anywhere. `Zak.errorToString`
+                    -- needs the failing source's own text for its line snippet --
+                    -- `Boot.bootFile` is the one file `attachBehaviors` actually
+                    -- runs directly, so that's the text looked up here. A
+                    -- error that actually originated inside a file
+                    -- `Boot.zak` merely included still renders against
+                    -- `Boot.zak`'s own text, so the row/col and message are
+                    -- always right but the printed source line may not be --
+                    -- a `Zak.Error`'s position carries no file identity to
+                    -- fix that with.
+                    let
+                        message =
+                            case error of
+                                Boot.ScriptError scriptError ->
+                                    Zak.errorToString
+                                        (Dict.get Boot.bootFile sourceTexts |> Maybe.withDefault "")
+                                        scriptError
+
+                                Boot.BootFileNotFound ->
+                                    "Boot error: " ++ Boot.bootFile ++ " was not found among the loaded Zak sources"
+                    in
+                    ( logError ("Zak boot error (a .zak source failed to parse/run; continuing as if it defined nothing): " ++ message) modelWithActors
+                    , []
+                    )
+
+        -- `dt = 0` is fine here -- nothing boot-time produces depends on
+        -- elapsed time (no animation timing).
+        afterBoot =
+            applyChangesHelp 0 changes bootedModel
+
+        -- Placing the starting actor into the starting scene is now
+        -- real content too -- `Boot.zak`'s own `main()` ends with a
+        -- real `Scene.enter_from(Diner.MainStreetDoor)` call, which
+        -- queues its own `ChangeScene` effect exactly like any other
+        -- door transition, already applied above as part of
+        -- `changes`/`afterBoot`. Nothing left to synthesize here --
+        -- `afterBoot` already reflects it. Only the "did boot even
+        -- select someone" warning survives, unrelated to placement
+        -- itself: a broken boot script can still skip `Actor.select`
+        -- (in which case `Scene.enter_from`'s own effect would have
+        -- failed loudly too, via `UndefinedName "_current_actor"" --
+        -- this is a defense-in-depth check, not the only signal).
+        newModel =
+            case afterBoot.currentActorId of
+                Just _ ->
+                    afterBoot
+
+                Nothing ->
+                    logMessage LogWarning "Zak boot warning: main() never called Actor.select -- no actor is placed in the starting scene" afterBoot
     in
-    case Dict.get startingSceneName scenes of
-        Nothing ->
-            ( BootFailed ("Oops! Starting scene " ++ startingSceneName ++ " not found in Manifest.scenes"), Cmd.none )
+    -- Boot has to enter a scene: the scripts alone decide where the game
+    -- starts. What it logged (a script error, say) still reaches the
+    -- console.
+    if Scene.isVoid (Zipper.current newModel.scenes) then
+        ( BootFailed "Oops! Boot.zak's main() never entered a scene (Scene.enter_from). See the console."
+        , logToConsole (List.map consoleEntry newModel.consoleLogs)
+        )
 
-        Just startingScene ->
-            let
-                -- Every loaded scene's own geometry becomes real,
-                -- clickable object-actors, not just the starting scene's --
-                -- "there's nothing special about the starting scene," the
-                -- same principle `buildScenes` already applies to the scene
-                -- `Zipper` itself, above. `ChangeScene`'s own handler only
-                -- ever updates the *arriving* actor's record, it never
-                -- creates a destination scene's object-actors, so this is
-                -- the one place that has to happen for any of them. Each
-                -- object gets its own id, from `Engine.firstObjectId` on,
-                -- so names repeated across scenes (`star1`, `streetLight1`)
-                -- stay distinct actors.
-                allObjectActors =
-                    scenes
-                        |> Dict.values
-                        |> List.foldl
-                            (\scene ( acc, nextId ) ->
-                                let
-                                    ( objects, next ) =
-                                        Actor.objectActors nextId scene
-                                in
-                                ( Dict.union acc objects, next )
-                            )
-                            ( Dict.empty, Engine.firstObjectId )
-                        |> Tuple.first
-
-                modelWithActors =
-                    initPlaying startingScene scenes spriteSheetData textures costumes sourceTexts
-                        |> (\model ->
-                                { model
-                                    | actors = allObjectActors
-                                    , zakState =
-                                        reseedZakState loading.randomSeedMillis model.zakState
-                                            |> Boot.seedScenes model.scenes allObjectActors
-                                }
-                           )
-
-                ( bootedModel, changes ) =
-                    case Boot.attachBehaviors sourceTexts modelWithActors.zakState modelWithActors.actors modelWithActors.scenes of
-                        Ok result ->
-                            ( { modelWithActors | actors = result.actors, scenes = result.scenes, zakState = result.state }, result.changes )
-
-                        Err error ->
-                            -- As if Engine.Boot's sources had defined nothing -- every
-                            -- actor/scene just keeps using `Actor.elmDispatch`'s generic
-                            -- fallback replies, same as before this module existed.
-                            -- Logged, not silent: a broken .zak file used to fail with
-                            -- zero diagnostic signal anywhere. `Zak.errorToString`
-                            -- needs the failing source's own text for its line snippet --
-                            -- `Boot.bootFile` is the one file `attachBehaviors` actually
-                            -- runs directly, so that's the text looked up here. A
-                            -- error that actually originated inside a file
-                            -- `Boot.zak` merely included still renders against
-                            -- `Boot.zak`'s own text, so the row/col and message are
-                            -- always right but the printed source line may not be --
-                            -- a `Zak.Error`'s position carries no file identity to
-                            -- fix that with.
-                            let
-                                message =
-                                    case error of
-                                        Boot.ScriptError scriptError ->
-                                            Zak.errorToString
-                                                (Dict.get Boot.bootFile sourceTexts |> Maybe.withDefault "")
-                                                scriptError
-
-                                        Boot.BootFileNotFound ->
-                                            "Boot error: " ++ Boot.bootFile ++ " was not found among the loaded Zak sources"
-                            in
-                            ( logError ("Zak boot error (a .zak source failed to parse/run; continuing as if it defined nothing): " ++ message) modelWithActors
-                            , []
-                            )
-
-                -- `dt = 0` is fine here -- nothing boot-time produces depends on
-                -- elapsed time (no animation timing).
-                afterBoot =
-                    applyChangesHelp 0 changes bootedModel
-
-                -- Placing the starting actor into the starting scene is now
-                -- real content too -- `Boot.zak`'s own `main()` ends with a
-                -- real `Scene.enter_from(Diner.MainStreetDoor)` call, which
-                -- queues its own `ChangeScene` effect exactly like any other
-                -- door transition, already applied above as part of
-                -- `changes`/`afterBoot`. Nothing left to synthesize here --
-                -- `afterBoot` already reflects it. Only the "did boot even
-                -- select someone" warning survives, unrelated to placement
-                -- itself: a broken boot script can still skip `Actor.select`
-                -- (in which case `Scene.enter_from`'s own effect would have
-                -- failed loudly too, via `UndefinedName "_current_actor"" --
-                -- this is a defense-in-depth check, not the only signal).
-                newModel =
-                    case afterBoot.currentActorId of
-                        Just _ ->
-                            afterBoot
-
-                        Nothing ->
-                            logMessage LogWarning "Zak boot warning: main() never called Actor.select -- no actor is placed in the starting scene" afterBoot
-            in
-            ( Playing newModel, Cmd.none )
+    else
+        ( Playing newModel, Cmd.none )
 
 
 {-| `Zak.init` (called once, inside `initPlaying`) is pure, so a new

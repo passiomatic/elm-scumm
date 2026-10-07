@@ -8,6 +8,7 @@ module Engine exposing
     , currentActorId
     , firstCharacterId
     , firstObjectId
+    , firstSceneId
     , idValue
     , isCharacter
     , isObject
@@ -74,12 +75,21 @@ isObject id =
 
 
 
-{-| A scene's engine id: a number, allocated when the scenes load (1, 2, …
-in name order). Its own namespace, apart from `ActorId`. The scene's name
-(`Scene.name`) is its asset key and its global name in Zak.
+{-| A scene's engine id: a number, allocated when the scenes load (from
+`firstSceneId`, in name order). Its own namespace, apart from `ActorId`.
+The scene's name (`Scene.name`) is its asset key and its global name in
+Zak.
 -}
 type alias SceneId =
     Int
+
+
+{-| The loaded scenes are numbered from 1. 0 is `Scene.void`'s, the scene
+the game is in before a script enters a real one.
+-}
+firstSceneId : SceneId
+firstSceneId =
+    1
 
 
 -- IDS IN ZAK

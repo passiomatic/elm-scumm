@@ -7,6 +7,7 @@ module Engine.Scene exposing
     , codec
     , entitiesWithZOrder
     , find
+    , isVoid
     , layerMeshes
     , make
     , natives
@@ -16,6 +17,7 @@ module Engine.Scene exposing
     , scaleAt
     , setZakBehavior
     , stampCurrent
+    , void
     )
 
 {-| A scene's _geometry_ — background, layers, scene bounds, walkboxes —
@@ -497,6 +499,30 @@ objectKindCodec =
 
 
 -- SCENE LIFECYCLE
+
+
+{-| The scene the game is in before any other: current from the start
+until a script enters a real one (`Scene.enter_from`, from `Boot.zak`'s
+`main()`), so the scripts alone decide where the game starts. TWP's null
+`_room` before its first `enterRoom`.
+
+It's empty: no layers, objects, walkboxes, lights or Zak table. So
+drawing, clicking or ticking it does nothing, and leaving it runs no
+`exit` (`runExit` finds no table). Its id, 0, is below `Engine.firstSceneId`,
+so no loaded scene and no actor is ever in it.
+-}
+void : Scene
+void =
+    make "Void"
+
+
+{-| Whether `scene` is `void`, by its id. A scene `make` built and nothing
+numbered yet has the same id, 0; only scenes the game has numbered are
+asked.
+-}
+isVoid : Scene -> Bool
+isVoid scene =
+    scene.id == void.id
 
 
 {-| A default, empty `Scene` -- real per-instance geometry (`layers`/

@@ -8,11 +8,11 @@ import Expect
 import Test exposing (Test, describe, test)
 
 
-{-| A 320x180 camera over a long room, 3000x180: a street like MainStreet,
+{-| A 320x180 camera over a long scene, 3000x180: a street like MainStreet,
 with round numbers.
 -}
-wideRoom : Camera
-wideRoom =
+wideScene : Camera
+wideScene =
     Camera.init 320 180 3000 180
 
 
@@ -39,33 +39,33 @@ updateWith position camera =
 suite : Test
 suite =
     describe "Engine.Camera"
-        [ describe "at (cameraAt): parks the camera at a point, clamped to the room"
-            [ test "a point in the middle of the room is the camera's center" <|
+        [ describe "at (cameraAt): parks the camera at a point, clamped to the scene"
+            [ test "a point in the middle of the scene is the camera's center" <|
                 \_ ->
-                    wideRoom
+                    wideScene
                         |> Camera.at (vec2 1500 90)
                         |> Camera.translation
                         |> Expect.equal (vec2 1340 0)
-            , test "a point near the left edge keeps the window inside the room" <|
+            , test "a point near the left edge keeps the window inside the scene" <|
                 \_ ->
-                    wideRoom
+                    wideScene
                         |> Camera.at (vec2 20 90)
                         |> Camera.translation
                         |> Expect.equal (vec2 0 0)
-            , test "a point near the right edge keeps the window inside the room" <|
+            , test "a point near the right edge keeps the window inside the scene" <|
                 \_ ->
-                    wideRoom
+                    wideScene
                         |> Camera.at (vec2 2990 90)
                         |> Camera.translation
                         |> Expect.equal (vec2 2680 0)
             , test "a parked camera stays put while an actor moves" <|
                 \_ ->
-                    wideRoom
+                    wideScene
                         |> Camera.at (vec2 1500 90)
                         |> updateWith (vec2 2500 150)
                         |> Camera.translation
                         |> Expect.equal (vec2 1340 0)
-            , test "a room no bigger than the camera never pans" <|
+            , test "a scene no bigger than the camera never pans" <|
                 \_ ->
                     Camera.init 320 180 320 180
                         |> Camera.at (vec2 300 90)
@@ -75,7 +75,7 @@ suite =
         , describe "Follow: the actor may move within 1/6 of the camera around its center"
             [ test "inside the margin, the camera doesn't move" <|
                 \_ ->
-                    wideRoom
+                    wideScene
                         |> Camera.at (vec2 1500 90)
                         |> Camera.follow 1000
                         |> updateWith (vec2 1540 90)
@@ -84,7 +84,7 @@ suite =
             , test "past the margin, the center sits exactly one margin behind her" <|
                 \_ ->
                     -- margin: 320 / 6
-                    wideRoom
+                    wideScene
                         |> Camera.at (vec2 1500 90)
                         |> Camera.follow 1000
                         |> updateWith (vec2 1700 90)
@@ -94,16 +94,16 @@ suite =
                 \_ ->
                     let
                         once =
-                            wideRoom
+                            wideScene
                                 |> Camera.at (vec2 1500 90)
                                 |> Camera.follow 1000
                                 |> updateWith (vec2 1200 90)
                     in
                     ( Camera.translation once, Camera.translation (updateWith (vec2 1200 90) once) )
                         |> Expect.equal ( vec2 (1200 + 320 / 6 - 160) 0, vec2 (1200 + 320 / 6 - 160) 0 )
-            , test "following an actor near the room's edge stays clamped" <|
+            , test "following an actor near the scene's edge stays clamped" <|
                 \_ ->
-                    wideRoom
+                    wideScene
                         |> Camera.at (vec2 200 90)
                         |> Camera.follow 1000
                         |> updateWith (vec2 5 90)

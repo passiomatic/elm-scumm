@@ -20,9 +20,9 @@ rather than some more general effects concept.
 
 Script-triggered only, via `Scene.transition(name, time)` (`Engine.Scene`'s
 own natives) -- nothing here fires automatically any more (see
-`Main.elm`'s `ChangeRoom` handler, which used to start a blinds-up
-effect on every room change unconditionally; real DeloresDev/`engines/
-twp` both confirm ordinary room travel has no automatic transition at
+`Main.elm`'s `ChangeScene` handler, which used to start a blinds-up
+effect on every scene change unconditionally; real DeloresDev/`engines/
+twp` both confirm ordinary scene travel has no automatic transition at
 all, it's the calling script's own choice, paired with an explicit
 `Thread.wait_for` to wait out the effect's own duration).
 
@@ -31,7 +31,7 @@ in `Engine.Scene`/`Engine.Sprite`: an effect here is a flat color, no
 atlas/UV needed, and -- the actual point -- `Uniforms` here carries no
 `cameraOffset`/`parallax` at all, unlike theirs. That
 absence is what makes this screen-fixed rather than scrolling with the
-room the way `Engine.Scene`'s own entities correctly do.
+scene the way `Engine.Scene`'s own entities correctly do.
 
 -}
 

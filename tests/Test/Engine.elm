@@ -24,7 +24,7 @@ worldWithDefineHelpers : World
 worldWithDefineHelpers =
     let
         state0 =
-            (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedRooms)
+            (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedScenes)
     in
     DefineHelpersFixture.loadHelpers state0
 
@@ -143,7 +143,7 @@ suite =
             , test "enter_scene" <|
                 \_ ->
                     Engine.toWorldChange (Effect "enter_scene" [ Number 1000, Number 3000 ])
-                        |> Expect.equal (Just (ChangeRoom 1000 3000))
+                        |> Expect.equal (Just (ChangeScene 1000 3000))
             , test "play_animation, loop = False" <|
                 \_ ->
                     Engine.toWorldChange (Effect "play_animation" [ Number 1000, String "kick_back", Bool False ])

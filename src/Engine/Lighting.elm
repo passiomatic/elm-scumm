@@ -1,13 +1,13 @@
 module Engine.Lighting exposing (Light, Lighting, default, falloff, lightCodec, tintAt)
 
-{-| A room's lighting (`Lighting`): its ambient color and its authored
+{-| A scene's lighting (`Lighting`): its ambient color and its authored
 lights (`Light`), which together tint the lit sprites drawn in it
 (`tintAt`; an actor's `useLighting`). Its tile layers are never lit:
-their art is already painted with the room's light (`design/Lighting.md`).
-Read from the room's file (`Engine.Scene`'s codec, through `lightCodec`);
-a room's `lighting` field.
+their art is already painted with the scene's light (`design/Lighting.md`).
+Read from the scene's file (`Engine.Scene`'s codec, through `lightCodec`);
+a scene's `lighting` field.
 
-`tintAt` is the color a lit actor is tinted with: the room's ambient,
+`tintAt` is the color a lit actor is tinted with: the scene's ambient,
 moved toward each light it stands in. One color per actor, taken at its
 feet, which the sprite's fragment shader multiplies every pixel by.
 This is DeloresDev's behavior as measured from its own dev build
@@ -36,7 +36,7 @@ import Color.Extra
 import Engine.Rect as Rect exposing (Rect)
 
 
-{-| The room's ambient color, and its lights.
+{-| The scene's ambient color, and its lights.
 -}
 type alias Lighting =
     { ambient : Color
@@ -53,15 +53,15 @@ default =
     }
 
 
-{-| One authored room light. Field meanings come from surveying all 61 lights across every real DeloresDev
-room (`.wimpy`), cross-checked against the rooms' own `.dinky` scripts --
+{-| One authored scene light. Field meanings come from surveying all 61 lights across every real DeloresDev
+scene (`.wimpy`), cross-checked against the scenes' own `.dinky` scripts --
 not from `engines/twp`, whose lights are created by script with a
 different, cone-based field set (`createLight`/`lightConeAngle`/...) and
-never read from the room file at all:
+never read from the scene file at all:
 
-  - `id`: contiguous `0..n-1` per room -- the handle DeloresDev's own
+  - `id`: contiguous `0..n-1` per scene -- the handle DeloresDev's own
     `roomLightEnable(id, YES/NO)` addresses.
-  - `position`: the light's center, top-down room pixels (flipped from
+  - `position`: the light's center, top-down scene pixels (flipped from
     `.wimpy`'s floor-up at conversion time, `scripts/convert_wimpy.py`).
     Floor-up is **inferred**, not documented: MainStreet's three evenly
     spaced street-lamp lights only land on the sidewalk read that way.
@@ -127,7 +127,7 @@ flickerCodec =
         |> Codec.buildObject
 
 
-{-| The tint for an actor whose feet are at `feet` (room pixels), lit by
+{-| The tint for an actor whose feet are at `feet` (scene pixels), lit by
 `lighting`.
 -}
 tintAt : Lighting -> Vec2 -> Color
@@ -165,7 +165,7 @@ tintAt lighting feet =
         (channel ambient.blue .blue)
 
 
-{-| How strongly `light` reaches a point `distance` room pixels from its
+{-| How strongly `light` reaches a point `distance` scene pixels from its
 center: 1 up to `innerRadius`, then linearly down to 0 at `outerRadius`.
 -}
 falloff : Float -> Light -> Float

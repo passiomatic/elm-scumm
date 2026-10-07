@@ -57,17 +57,17 @@ applyTestChange change actors =
         CreateActor id name value ->
             Dict.insert id (Actor.make id name |> Actor.setZakBehavior value) actors
 
-        ActorPlaceAtPosition actorId roomId pos _ ->
-            Dict.update actorId (Maybe.map (\a -> { a | roomId = Just roomId, position = pos })) actors
+        ActorPlaceAtPosition actorId sceneId pos _ ->
+            Dict.update actorId (Maybe.map (\a -> { a | sceneId = Just sceneId, position = pos })) actors
 
-        ActorPlaceAtObject actorId roomId targetId ->
+        ActorPlaceAtObject actorId sceneId targetId ->
             case Dict.get targetId actors of
                 Just target ->
                     let
                         use =
                             Actor.usePlace (Vector2.vec2 0 0) target
                     in
-                    applyTestChange (ActorPlaceAtPosition actorId roomId use.position (Just use.facing)) actors
+                    applyTestChange (ActorPlaceAtPosition actorId sceneId use.position (Just use.facing)) actors
 
                 Nothing ->
                     actors
@@ -184,12 +184,12 @@ testSources =
 freshWorld actors =
     let
         state =
-            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives testSources) |> DefineHelpersFixture.seedRooms)
+            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives testSources) |> DefineHelpersFixture.seedScenes)
 
-        rooms =
+        scenes =
             Zipper.singleton (Scene.make "Diner")
     in
-    Boot.attachBehaviors testSources state actors rooms
+    Boot.attachBehaviors testSources state actors scenes
 
 
 suite : Test
@@ -321,7 +321,7 @@ suite =
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
-        , test "the Diner room (matched by id, not by Dict ActorId) ends up with a zakBehavior whose enter field is callable" <|
+        , test "the Diner scene (matched by id, not by Dict ActorId) ends up with a zakBehavior whose enter field is callable" <|
             \_ ->
                 let
                     actors =
@@ -334,7 +334,7 @@ suite =
                     Ok result ->
                         let
                             diner =
-                                Zipper.current result.rooms
+                                Zipper.current result.scenes
 
                             newState =
                                 result.state
@@ -348,11 +348,11 @@ suite =
                                     ()
 
                             Nothing ->
-                                Expect.fail "expected the Diner room to have a zakBehavior after attachBehaviors"
+                                Expect.fail "expected the Diner scene to have a zakBehavior after attachBehaviors"
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
-        , test "calling the Diner room's enter hook via Scene.runEnter queues a say_line effect" <|
+        , test "calling the Diner scene's enter hook via Scene.runEnter queues a say_line effect" <|
             \_ ->
                 let
                     actors =
@@ -365,7 +365,7 @@ suite =
                     Ok result ->
                         let
                             diner =
-                                Zipper.current result.rooms
+                                Zipper.current result.scenes
 
                             ( sayLineChanges, _ ) =
                                 Scene.runEnter diner result.state
@@ -474,7 +474,7 @@ suite =
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
-        , test "create_actor + place_at together: a freshly-defined actor with no pre-existing entry at all ends up placed in a real room, at a real position -- the real create_actor/place_at boot flow, matching Coroner's own Diner.zak/Boot.zak setup" <|
+        , test "create_actor + place_at together: a freshly-defined actor with no pre-existing entry at all ends up placed in a real scene, at a real position -- the real create_actor/place_at boot flow, matching Coroner's own Diner.zak/Boot.zak setup" <|
             \_ ->
                 let
                     sources =
@@ -519,12 +519,12 @@ suite =
                             )
 
                     state =
-                        (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedRooms)
+                        (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
 
-                    rooms =
+                    scenes =
                         Zipper.singleton (Scene.make "Diner")
                 in
-                case Boot.attachBehaviors sources state Dict.empty rooms of
+                case Boot.attachBehaviors sources state Dict.empty scenes of
                     Ok result ->
                         let
                             newActors =
@@ -537,7 +537,7 @@ suite =
                             Just coroner ->
                                 Expect.all
                                     [ \_ -> coroner.zakBehavior |> Maybe.andThen (Engine.actorId newState) |> Expect.equal (Just 1000)
-                                    , \_ -> coroner.roomId |> Expect.equal (Just 3)
+                                    , \_ -> coroner.sceneId |> Expect.equal (Just 3)
                                     , \_ -> coroner.position |> Expect.equal (Vector2.vec2 330 140)
                                     ]
                                     ()
@@ -561,12 +561,12 @@ suite =
                             Dict.singleton "Boot.zak" "let x = 1"
 
                         state =
-                            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedRooms)
+                            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
 
-                        rooms =
+                        scenes =
                             Zipper.singleton (Scene.make "Diner")
                     in
-                    case Boot.attachBehaviors sources state Dict.empty rooms of
+                    case Boot.attachBehaviors sources state Dict.empty scenes of
                         Err (Boot.ScriptError error) ->
                             Zak.errorProblem error |> Expect.equal (UndefinedName "main")
 
@@ -576,12 +576,12 @@ suite =
                 \_ ->
                     let
                         state =
-                            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives Dict.empty) |> DefineHelpersFixture.seedRooms)
+                            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives Dict.empty) |> DefineHelpersFixture.seedScenes)
 
-                        rooms =
+                        scenes =
                             Zipper.singleton (Scene.make "Diner")
                     in
-                    Boot.attachBehaviors Dict.empty state Dict.empty rooms
+                    Boot.attachBehaviors Dict.empty state Dict.empty scenes
                         |> Expect.equal (Err Boot.BootFileNotFound)
             , test "including a path with no matching entry in the fetched map is a real IncludeNotFound, not a silent no-op" <|
                 \_ ->
@@ -594,12 +594,12 @@ suite =
                                 """
 
                         state =
-                            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedRooms)
+                            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
 
-                        rooms =
+                        scenes =
                             Zipper.singleton (Scene.make "Diner")
                     in
-                    case Boot.attachBehaviors sources state Dict.empty rooms of
+                    case Boot.attachBehaviors sources state Dict.empty scenes of
                         Err (Boot.ScriptError error) ->
                             Zak.errorProblem error |> Expect.equal (IncludeNotFound "Nonexistent.zak")
 
@@ -628,12 +628,12 @@ suite =
                                 )
 
                         state =
-                            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedRooms)
+                            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
 
-                        rooms =
+                        scenes =
                             Zipper.singleton (Scene.make "Diner")
                     in
-                    case Boot.attachBehaviors sources state Dict.empty rooms of
+                    case Boot.attachBehaviors sources state Dict.empty scenes of
                         Ok result ->
                             applyTestChanges result.changes result.actors
                                 |> Dict.get 1000

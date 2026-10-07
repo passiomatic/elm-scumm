@@ -9,9 +9,9 @@ What's *in* the inventory isn't decided here -- that lives in Zak
 are plain Zak tables, not engine actors, matching DeloresDev.
 
 Everything here is in **screen pixels** (the scene wrapper's own physical
-pixels, the same space `Mouse.Event.offsetPos` reports), not room units:
-the row is fixed to the screen, not the room. The physical canvas is 720
-px tall in every room (180 × 4, 240 × 3), the same as DeloresDev's own
+pixels, the same space `Mouse.Event.offsetPos` reports), not scene units:
+the row is fixed to the screen, not the scene. The physical canvas is 720
+px tall in every scene (180 × 4, 240 × 3), the same as DeloresDev's own
 1280 × 720 UI space, so its 3× icon scale gives the same size here.
 -}
 
@@ -140,8 +140,8 @@ hitTest point slots =
 
 {-| One sprite per slot, via the same `Sprite.toEntity` actors use, in a
 screen-pixel `projection` (camera fixed at the origin -- the row doesn't
-scroll with the room) and scaled 3× around each icon's own center. Lit
-plain white: the room's ambient light is for things *in* the room, not
+scroll with the scene) and scaled 3× around each icon's own center. Lit
+plain white: the scene's ambient light is for things *in* the scene, not
 the UI.
 -}
 entities : Mat4 -> Texture -> List Slot -> List Entity

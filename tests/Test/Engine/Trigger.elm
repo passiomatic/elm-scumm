@@ -4,8 +4,8 @@ module Test.Engine.Trigger exposing (suite)
 (`Engine.Trigger`), the `Scene.enable_trigger` native, and the Zak-side
 dispatch (`_on_trigger`, `Game/SystemHelpers.zak`).
 
-The room is a small stand-in for MainStreet, with the object ids
-`DefineHelpersFixture.seedRooms` gives it:
+The scene is a small stand-in for MainStreet, with the object ids
+`DefineHelpersFixture.seedScenes` gives it:
   - `fireHydrantTrigger` (3200): a trigger with `trigger_enter` and `once`;
   - `gasOffTrigger` (3201): a trigger with `trigger_leave`;
   - `cricketsArea1` (3202): a trigger with no code;
@@ -70,7 +70,7 @@ run source =
     let
         loaded =
             Zak.init (Natives.natives ++ Actor.natives ++ Scene.natives)
-                |> DefineHelpersFixture.seedRooms
+                |> DefineHelpersFixture.seedScenes
                 |> DefineHelpersFixture.loadHelpers
     in
     Zak.run (setupSource ++ "\n" ++ source) loaded
@@ -127,7 +127,7 @@ mainStreet =
     }
 
 
-{-| The room's objects as actors, each with its Zak table, as
+{-| The scene's objects as actors, each with its Zak table, as
 `Engine.Boot` attaches them.
 -}
 actors : Dict ActorId Actor
@@ -194,7 +194,7 @@ suite =
                 \_ ->
                     walk [ vec2 100 100, vec2 0 0 ] (Trigger.disable 3200 armed)
                         |> Expect.equal [ [], [] ]
-            , test "a room with no armed triggers reports nothing" <|
+            , test "a scene with no armed triggers reports nothing" <|
                 \_ ->
                     walk [ vec2 100 100 ] Trigger.none
                         |> Expect.equal [ [] ]

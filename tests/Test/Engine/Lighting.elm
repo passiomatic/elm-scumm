@@ -2,7 +2,7 @@ module Test.Engine.Lighting exposing (suite)
 
 {-| The cases come from DeloresDev's own dev build, measured from its
 screenshots (`design/Lighting.md`, "Measured against DeloresDev
-screenshots"), with the rooms' real converted light data.
+screenshots"), with the scenes' real converted light data.
 -}
 
 import AltMath.Vector2 exposing (Vec2, vec2)
@@ -33,7 +33,7 @@ light id position color inner outer clipping =
 -}
 diner : Lighting
 diner =
-    room "#cc9c7eff"
+    sceneLighting "#cc9c7eff"
         [ light 0 (vec2 113 53) "#f7efb9" 62 95 Nothing
         , light 2 (vec2 268 88) "#94f4d8" 42 44 (Just (Rect -34 -15 77 32))
         ]
@@ -43,11 +43,11 @@ diner =
 -}
 mainStreet : Lighting
 mainStreet =
-    room "#6097b2ff" [ light 2 (vec2 1752 156) "#d4d487" 23 100 Nothing ]
+    sceneLighting "#6097b2ff" [ light 2 (vec2 1752 156) "#d4d487" 23 100 Nothing ]
 
 
-room : String -> List Light -> Lighting
-room ambient lights =
+sceneLighting : String -> List Light -> Lighting
+sceneLighting ambient lights =
     { ambient = Color.Extra.fromString ambient, lights = lights }
 
 
@@ -82,7 +82,7 @@ suite =
                 \_ -> [ Lighting.falloff 100 lamp, Lighting.falloff 150 lamp ] |> Expect.equal [ 0, 0 ]
              ]
             )
-        , test "away from every light: the room's ambient (Delores mid-floor in the Diner)" <|
+        , test "away from every light: the scene's ambient (Delores mid-floor in the Diner)" <|
             \_ ->
                 Lighting.tintAt diner (vec2 200 160)
                     |> rgb
@@ -117,7 +117,7 @@ suite =
                     |> Expect.equal (rgb (Color.rgb (mixed ambient.red lamp.red) (mixed ambient.green lamp.green) (mixed ambient.blue lamp.blue)))
         , test "two lights at full strength add their pulls, clamped to 0..1 (an assumption, not yet measured)" <|
             \_ ->
-                room "#808080ff"
+                sceneLighting "#808080ff"
                     [ light 0 (vec2 0 0) "#ff8080" 10 20 Nothing
                     , light 1 (vec2 0 0) "#80ff80" 10 20 Nothing
                     ]

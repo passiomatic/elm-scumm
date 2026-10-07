@@ -259,7 +259,7 @@ update msg model =
                     -- but leave `zoom`/`looping` alone: those are display
                     -- preferences, not per-document data (unlike
                     -- `SceneStudio`'s `zoom`, which resets to the new
-                    -- scene's own native `roomScale` because there *is*
+                    -- scene's own native `pixelScale` because there *is*
                     -- no equivalent per-rig default here).
                     ( { model
                         | rig = Loaded animations

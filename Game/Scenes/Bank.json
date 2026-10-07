@@ -4,7 +4,7 @@
         "background"
     ],
     "name": "Bank",
-    "roomScale": 4,
+    "pixelScale": 4,
     "sheet": "Bank",
     "layers": [
         {

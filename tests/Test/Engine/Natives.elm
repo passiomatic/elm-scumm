@@ -25,7 +25,7 @@ worldWithDefineHelpers : World
 worldWithDefineHelpers =
     let
         state0 =
-            (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedRooms)
+            (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedScenes)
     in
     DefineHelpersFixture.loadHelpers state0
 
@@ -246,20 +246,20 @@ suite =
                         |> Result.mapError Zak.errorProblem
                         |> Expect.equal (Err (UndefinedName "define_actor"))
             ]
-        , describe "define_scene (design/Engine Implementation.md's define_room, renamed to match Engine.Scene) -- currently a stub, exactly define_actor's shape" <|
-            [ test "stamps the room's engine id from the room data (_scenes) as _id" <|
+        , describe "define_scene -- currently a stub, exactly define_actor's shape" <|
+            [ test "stamps the scene's engine id from the scene data (_scenes) as _id" <|
                 \_ ->
                     run "let s = define_scene(\"Bank\", { music_pool = \"town\" })\nreturn s._id"
                         |> Expect.equal (Ok (Number 2))
-            , test "stamps each nested object's id and its room's id from the room data, keeping its name as _key" <|
+            , test "stamps each nested object's id and its scene's id from the scene data, keeping its name as _key" <|
                 \_ ->
                     run "let d = define_scene(\"Diner\", { radio = define_object(\"radio\", {}) })\nreturn String.format(\"%d %d %s\", [d.radio._id, d.radio._scene_id, d.radio._key])"
                         |> Expect.equal (Ok (String "3001 3 radio"))
-            , test "the same object name in two rooms gets each room's own id" <|
+            , test "the same object name in two scenes gets each scene's own id" <|
                 \_ ->
                     run "let a = define_scene(\"Diner\", { radio = define_object(\"radio\", {}) })\nlet b = define_scene(\"Bank\", { radio = define_object(\"radio\", {}) })\nreturn String.format(\"%d %d\", [a.radio._id, b.radio._id])"
                         |> Expect.equal (Ok (String "3001 3100"))
-            , test "an object the room data doesn't have gets no id (and a warning)" <|
+            , test "an object the scene data doesn't have gets no id (and a warning)" <|
                 \_ ->
                     run "let d = define_scene(\"Diner\", { ghost = define_object(\"ghost\", {}) })\nreturn Table.contains(d.ghost, \"_id\")"
                         |> Expect.equal (Ok (Bool False))
@@ -308,7 +308,7 @@ suite =
                         |> Expect.equal (Err (UndefinedName "define_scene"))
             ]
         , describe "define_object -- a real, distinct native (not an alias for define_actor), currently the same stub shape" <|
-            [ test "stamps the given name onto the table as _key (its id comes from its room, define_scene)" <|
+            [ test "stamps the given name onto the table as _key (its id comes from its scene, define_scene)" <|
                 \_ ->
                     run "let o = define_object(\"hotDog1\", { name = \"hot dog\" })\nreturn o._key"
                         |> Expect.equal (Ok (String "hotDog1"))

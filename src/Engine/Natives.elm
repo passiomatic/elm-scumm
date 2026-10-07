@@ -62,9 +62,9 @@ natives =
       , Zak.nativeFunction registerGlobal
       )
 
-    -- The room data `define_scene` reads its ids from. Empty by
-    -- default (a world with no rooms loaded, as in the tests); the
-    -- game seeds the real one over it (`Engine.Boot.seedRooms`).
+    -- The scene data `define_scene` reads its ids from. Empty by
+    -- default (a world with no scenes loaded, as in the tests); the
+    -- game seeds the real one over it (`Engine.Boot.seedScenes`).
     , ( "_scenes", Zak.nativeExpression "{}" )
     ]
 

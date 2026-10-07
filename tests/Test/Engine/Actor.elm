@@ -66,7 +66,7 @@ runWithNatives : List ( String, Zak.Native ) -> String -> Result Problem ( Value
 runWithNatives natives source =
     let
         state0 =
-            (Zak.init natives |> DefineHelpersFixture.seedRooms)
+            (Zak.init natives |> DefineHelpersFixture.seedScenes)
 
         state1 =
             DefineHelpersFixture.loadHelpers state0
@@ -498,7 +498,7 @@ suite =
                     run "doors.street.verb_use(doors.street)\nreturn nil"
                         |> Result.map (Tuple.second >> doorEffects)
                         |> Expect.equal (Ok [])
-            , test "using an open door arrives through its pair, already open, one step into the room, and the pair defaults to open again" <|
+            , test "using an open door arrives through its pair, already open, one step into the scene, and the pair defaults to open again" <|
                 \_ ->
                     case run "doors.street._state = \"open\"\ndoors.street.verb_use(doors.street)\nreturn doors.diner.default_verb" of
                         Ok ( value, state ) ->
@@ -513,7 +513,7 @@ suite =
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "a street exit arrives at the other exit with no state to open, and steps into the room" <|
+            , test "a street exit arrives at the other exit with no state to open, and steps into the scene" <|
                 \_ ->
                     run "let exits = {}\nexits.a = define_object(\"a_exit\", { name = \"A Street\", default_verb = \"verb_walk_to\", verb_walk_to = function(self):\n    exit_scene_from_door(self, exits.b)\n    return nil\nend })\nexits.b = define_object(\"b_exit\", { name = \"Main Street\" })\nexits.a._id = 3020\nexits.b._id = 3021\nexits.a.verb_walk_to(exits.a)\nreturn nil"
                         |> Result.map (Tuple.second >> doorEffects)
@@ -1023,18 +1023,18 @@ suite =
                         |> List.map Tuple.first
                         |> Expect.equal [ 0, 2 ]
             ]
-        , describe "Actor.renderScale (the room's scale curve applies by kind, not by the animation's shape)"
-            [ test "a character follows the room's scale" <|
+        , describe "Actor.renderScale (the scene's scale curve applies by kind, not by the animation's shape)"
+            [ test "a character follows the scene's scale" <|
                 \_ ->
                     Actor.renderScale 0.6 (Actor.make 1000 "Taylor")
                         |> Expect.within (Expect.Absolute 0.0001) 0.6
-            , test "a room object always draws at 1" <|
+            , test "a scene object always draws at 1" <|
                 \_ ->
                     Actor.renderScale 0.6 (Actor.make 3000 "radio")
                         |> Expect.within (Expect.Absolute 0.0001) 1
             ]
-        , describe "Actor.place_at(actor, room, target) -- DeloresDev's actorAt(actor, room, pos|object|actor)" <|
-            [ test "a position queues place_at_position, naming the actor's id, the room's id, and the position" <|
+        , describe "Actor.place_at(actor, scene, target) -- DeloresDev's actorAt(actor, room, pos|object|actor)" <|
+            [ test "a position queues place_at_position, naming the actor's id, the scene's id, and the position" <|
                 \_ ->
                     case
                         runWithState
@@ -1068,7 +1068,7 @@ suite =
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
-            , test "a room argument with no id field is a TypeError, not a crash" <|
+            , test "a scene argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case
                         runWithState
@@ -1097,7 +1097,7 @@ suite =
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
-            , test "a spot of that scene queues place_at_object, naming the actor, the room and the spot" <|
+            , test "a spot of that scene queues place_at_object, naming the actor, the scene and the spot" <|
                 \_ ->
                     placeAtEffects "let diner = define_scene(\"Diner\", {})\nActor.place_at(taylor, diner, diner.daveSpot1)"
                         |> Expect.equal (Ok [ { name = "place_at_object", args = [ Number 1000, Number 3, Number 3002 ] } ])
@@ -1407,7 +1407,7 @@ suite =
             [ test "actorZOrder reuses objectZOrder's own formula/offset, not a separate scheme" <|
                 \_ ->
                     Actor.actorZOrder 180 100 |> Expect.equal (Actor.objectZOrder (180 - 100))
-            , test "an actor at the very back of a room keys under every real object zOrder for that room's own height (holds up to roomHeight; real zOrder never exceeds it in practice -- Diner's own real range is 44-168, well under its 180 height)" <|
+            , test "an actor at the very back of a scene keys under every real object zOrder for that scene's own height (holds up to sceneHeight; real zOrder never exceeds it in practice -- Diner's own real range is 44-168, well under its 180 height)" <|
                 \_ ->
                     let
                         key =
@@ -1417,7 +1417,7 @@ suite =
                         |> List.map Actor.objectZOrder
                         |> List.all (\objectKey -> key < objectKey)
                         |> Expect.equal True
-            , test "an actor at the very front of any room (y = roomHeight) keys at or above every real object" <|
+            , test "an actor at the very front of any scene (y = sceneHeight) keys at or above every real object" <|
                 \_ ->
                     let
                         key =
@@ -1430,7 +1430,7 @@ suite =
             , test "Diner's own real numbers: an actor at Dave's authored spot (y = 104) draws behind kitchen (zOrder 74)" <|
                 \_ ->
                     Actor.actorZOrder 180 104 |> Expect.lessThan (Actor.objectZOrder 74)
-            , test "Diner's own real numbers: an actor further into the room (y = 150) draws in front of kitchen (zOrder 74)" <|
+            , test "Diner's own real numbers: an actor further into the scene (y = 150) draws in front of kitchen (zOrder 74)" <|
                 \_ ->
                     Actor.actorZOrder 180 150 |> Expect.greaterThan (Actor.objectZOrder 74)
             ]
@@ -1734,7 +1734,7 @@ suite =
                     Actor.findAt Nothing (vec2 299 75.5) [ Actor.setInteractive False dinerHotDog1, dinerFireballs ]
                         |> Maybe.map .name
                         |> Expect.equal (Just "fireballsObject")
-            , test "on an equal zOrder, the higher id (later in the room JSON) wins" <|
+            , test "on an equal zOrder, the higher id (later in the scene JSON) wins" <|
                 \_ ->
                     Actor.findAt Nothing
                         (vec2 0 0)
@@ -1752,7 +1752,7 @@ suite =
 
 
 {-| A promoted scene object as `Engine.Actor.objectActor` builds it:
-`index` is its place in the room JSON's `objects` (its id is
+`index` is its place in the scene JSON's `objects` (its id is
 `Engine.firstObjectId + index`), `zsort` its authored `zOrder`. Values in
 the `findAt` tests are copied from `Game/Scenes/*.json`.
 -}

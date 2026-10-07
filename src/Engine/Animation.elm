@@ -48,7 +48,7 @@ real struct has `frames` and `layers` side by side on the same node, but
 the data never uses both: across DeloresDev's 18 costume files, 328
 animations are layers-only, 14 frames-only (`DeloresDancingAnimation`,
 `DeloresGetHitAnimation`, `DeloresVomitAnimation`: flat animations inside
-character costumes) and none both; room objects are always frames-only.
+character costumes) and none both; scene objects are always frames-only.
 So the shape is per animation, not per costume or per kind of actor, and
 decoding an entry with both fails rather than picking one.
 
@@ -90,7 +90,7 @@ reshaping this session has applied to `Bank.json` repeatedly
 (`size`/`roomBounds`/`objects[].position`/`kind`), the converter
 writes the object shape instead, letting `offsets` reuse the one shared
 `Vec2` codec rather than a bespoke string parser. It also flips their y
-into room space (top-down), as the room converter does for object
+into scene space (top-down), as the scene converter does for object
 offsets: DeloresDev's point y up (`reach_low_front` moves its head by
 y = -13, down), so a converted offset is used as is at draw time
 (`Engine.Actor.layerOffset`).
@@ -150,7 +150,7 @@ type alias Animation =
     }
 
 
-{-| What an animation draws: a plain frame sequence (every room object,
+{-| What an animation draws: a plain frame sequence (every scene object,
 and a costume's few flat animations), or a rig of named layers drawn on
 top of each other (`body`, `head1`, `blink`, ...). `Frames []` draws
 nothing (an object state like `off`).

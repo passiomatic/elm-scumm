@@ -28,7 +28,7 @@ indent =
 type alias SaveGame =
     { schemaVersion : Int
     , actors : Dict ActorId ActorState
-    , currentRoomId : String
+    , currentSceneName : String
     , thumbnailUrl : String
     }
 
@@ -45,7 +45,7 @@ type alias ActorState =
     , usePosition : Vec2
     , useDirection : Direction
     , interactive : Bool
-    , roomId : Maybe SceneId
+    , sceneId : Maybe SceneId
     }
 
 
@@ -60,7 +60,7 @@ fromActor id actor =
     , usePosition = actor.usePosition
     , useDirection = actor.useDirection
     , interactive = actor.interactive
-    , roomId = actor.roomId
+    , sceneId = actor.sceneId
     }
 
 
@@ -81,11 +81,11 @@ applyState state actor =
         , usePosition = state.usePosition
         , useDirection = state.useDirection
         , interactive = state.interactive
-        , roomId = state.roomId
+        , sceneId = state.sceneId
     }
 
 
-restore : Dict ActorId Actor -> SaveGame -> { a | rooms : Zipper Scene, actors : Dict ActorId Actor } -> { a | rooms : Zipper Scene, actors : Dict ActorId Actor }
+restore : Dict ActorId Actor -> SaveGame -> { a | scenes : Zipper Scene, actors : Dict ActorId Actor } -> { a | scenes : Zipper Scene, actors : Dict ActorId Actor }
 restore templates saveGame model =
     let
         newActors =
@@ -97,29 +97,29 @@ restore templates saveGame model =
                 templates
                 Dict.empty
 
-        newRooms =
-            Zipper.findFirst (\room -> room.name == saveGame.currentRoomId) model.rooms
-                -- Fallback to first room
-                |> Maybe.withDefault model.rooms
+        newScenes =
+            Zipper.findFirst (\scene -> scene.name == saveGame.currentSceneName) model.scenes
+                -- Fallback to first scene
+                |> Maybe.withDefault model.scenes
     in
-    { model | rooms = newRooms, actors = newActors }
+    { model | scenes = newScenes, actors = newActors }
 
 
-toString : { a | rooms : Zipper Scene, actors : Dict ActorId Actor } -> String
+toString : { a | scenes : Zipper Scene, actors : Dict ActorId Actor } -> String
 toString model =
     let
         actors =
-            -- Do not serialize actor without a room
-            Dict.filter (\_ a -> a.roomId /= Nothing) model.actors
+            -- Do not serialize actor without a scene
+            Dict.filter (\_ a -> a.sceneId /= Nothing) model.actors
                 |> Dict.map fromActor
 
-        room =
-            Zipper.current model.rooms
+        scene =
+            Zipper.current model.scenes
 
         data =
             { schemaVersion = schemaVersion
             , actors = actors
-            , currentRoomId = room.name
+            , currentSceneName = scene.name
             , thumbnailUrl = ""
             }
     in
@@ -131,7 +131,7 @@ codec =
     Codec.object SaveGame
         |> Codec.field "schemaVersion" .schemaVersion Codec.int
         |> Codec.field "actors" .actors actorsCodec
-        |> Codec.field "currentRoomId" .currentRoomId Codec.string
+        |> Codec.field "currentSceneName" .currentSceneName Codec.string
         |> Codec.field "thumbnailUrl" .thumbnailUrl Codec.string
         |> Codec.buildObject
 
@@ -158,5 +158,5 @@ actorCodec =
         |> Codec.field "usePosition" .usePosition Vector2.codec
         |> Codec.field "useDirection" .useDirection Direction.codec
         |> Codec.field "interactive" .interactive Codec.bool
-        |> Codec.field "roomId" .roomId (Codec.maybe Codec.int)
+        |> Codec.field "sceneId" .sceneId (Codec.maybe Codec.int)
         |> Codec.buildObject

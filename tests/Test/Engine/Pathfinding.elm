@@ -10,8 +10,8 @@ import Test exposing (Test, describe, test)
 {-| A single, open 100x100 floor -- nothing to route around, so any two
 points inside it should always have a direct line of sight.
 -}
-openRoom : List Walkbox
-openRoom =
+openScene : List Walkbox
+openScene =
     [ { name = Nothing
       , polygon = [ Vec2 0 0, Vec2 100 0, Vec2 100 100, Vec2 0 100 ]
       }
@@ -23,8 +23,8 @@ openRoom =
 bottom strip and a point in the top strip cuts right through that hole, so
 a real path has to detour around it via the left or right strip.
 -}
-frameRoom : List Walkbox
-frameRoom =
+frameScene : List Walkbox
+frameScene =
     [ { name = Nothing, polygon = [ Vec2 0 0, Vec2 100 0, Vec2 100 30, Vec2 0 30 ] } -- bottom
     , { name = Nothing, polygon = [ Vec2 0 70, Vec2 100 70, Vec2 100 100, Vec2 0 100 ] } -- top
     , { name = Nothing, polygon = [ Vec2 0 30, Vec2 30 30, Vec2 30 70, Vec2 0 70 ] } -- left
@@ -46,7 +46,7 @@ disjointSquares =
 `top`'s own bottom edge (`(0,50)`-`(100,50)`) is also `bottom`'s own top
 edge, mirroring a real, confirmed shape in `Diner.json` (`walkbox1`'s
 `(3,127)-(466,127)` edge is also `walkbox4`'s own top edge, the whole
-width of the room). A direct line crossing between them, away from
+width of the scene). A direct line crossing between them, away from
 either box's own corner vertices, is a real regression case: naively
 blocking on *any* walkbox edge crossing (rather than checking whether
 what's just past the crossing is still walkable) would treat this shared
@@ -124,11 +124,11 @@ suite =
                     |> Expect.equal [ Vec2 500 500 ]
         , test "already at the target -- no legs to walk" <|
             \_ ->
-                Pathfinding.findPath openRoom (Vec2 50 50) (Vec2 50 50)
+                Pathfinding.findPath openScene (Vec2 50 50) (Vec2 50 50)
                     |> Expect.equal []
-        , test "an open room with nothing to route around returns a single, direct leg" <|
+        , test "an open scene with nothing to route around returns a single, direct leg" <|
             \_ ->
-                Pathfinding.findPath openRoom (Vec2 10 10) (Vec2 90 90)
+                Pathfinding.findPath openScene (Vec2 10 10) (Vec2 90 90)
                     |> Expect.equal [ Vec2 90 90 ]
         , test "a real obstacle forces a longer, detoured path than the blocked direct line" <|
             \_ ->
@@ -140,7 +140,7 @@ suite =
                         Vec2 90 90
 
                     path =
-                        Pathfinding.findPath frameRoom start end
+                        Pathfinding.findPath frameScene start end
 
                     directDistance =
                         Vector2.distance start end
@@ -154,7 +154,7 @@ suite =
         , test "a target with real line-of-sight to the start still resolves directly even with other walkboxes around" <|
             \_ ->
                 -- Both points sit in the same (bottom) strip -- no need to detour at all.
-                Pathfinding.findPath frameRoom (Vec2 10 10) (Vec2 90 10)
+                Pathfinding.findPath frameScene (Vec2 10 10) (Vec2 90 10)
                     |> Expect.equal [ Vec2 90 10 ]
         , test "a target in a walkbox that doesn't connect to the start's lands on the start's own region, never a straight line across" <|
             \_ ->
@@ -167,7 +167,7 @@ suite =
                     |> Expect.equal (Vec2 10 10)
         , test "a target far outside every walkbox is clamped onto the nearest edge, not left untouched" <|
             \_ ->
-                Pathfinding.findPath openRoom (Vec2 50 50) (Vec2 500 50)
+                Pathfinding.findPath openScene (Vec2 50 50) (Vec2 500 50)
                     |> Expect.equal [ Vec2 100 50 ]
         , test "crossing between two separate walkboxes that share a full edge resolves directly, not via a distant shared corner" <|
             \_ ->

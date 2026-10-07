@@ -1,6 +1,6 @@
 module Engine.Pathfinding exposing (findPath)
 
-{-| Walkbox-constrained pathfinding -- a visibility graph over a room's
+{-| Walkbox-constrained pathfinding -- a visibility graph over a scene's
 walkboxes (`Engine.Walkbox`), searched via a small, self-contained
 weighted A* (below, `findPath`'s own private `search`/`relax`/
 `cheapestOpen`/`reconstructPath`). Replaces `src/Pathfinding.elm` (deleted
@@ -9,7 +9,7 @@ only ever extracted concave vertices, had no edge/visibility logic and no
 A* call, and was never imported by anything.
 
 **An actor stays inside her own region.** `engines/twp` first merges a
-room's walkboxes with a polygon union (Clipper, `room.cpp`), so walkboxes
+scene's walkboxes with a polygon union (Clipper, `room.cpp`), so walkboxes
 that touch become one region and the others stay separate; then
 `PathFinder::calculatePath` (`graph.cpp`) paths only inside the region the
 actor starts in, snapping a target outside it onto its closest point ("we
@@ -30,9 +30,9 @@ in `cheapestOpen`). Fine for its own advertised use case (a uniform-cost
 grid, where hop count and real distance are proportional), silently wrong
 for a visibility graph like this one, whose edges vary hugely in real
 length -- it will happily prefer a single long "shortcut" edge over a
-much shorter multi-hop route hugging a room's real boundary, since hop
+much shorter multi-hop route hugging a scene's real boundary, since hop
 count, not distance, is what it's actually minimizing. Confirmed directly
-against real Diner data: a click across the room produced exactly this --
+against real Diner data: a click across the scene produced exactly this --
 a long diagonal via a distant corner instead of the genuinely shorter
 route along the counter's own jagged edge. The package is also
 unmaintained (last published 2018, no newer version exists). The search
@@ -46,7 +46,7 @@ vertices, unlike `engines/twp`'s own `PathFinder::createGraph`. That
 optimization needs a real merged polygon to be meaningful (a vertex can
 be concave in one individual walkbox yet convex in the merged region);
 skipping it in favor of "every vertex" is exactly the tradeoff this
-feature's plan doc names and accepts, for real room sizes small enough
+feature's plan doc names and accepts, for real scene sizes small enough
 (a few dozen to ~100 nodes) that it's a non-issue for a once-per-walk-click
 search.
 
@@ -78,7 +78,7 @@ import Set exposing (Set)
 escape this module, matching `Engine.Walkbox`'s own "no unit-typed/library
 type in a public signature" rule.
 
-`[]` walkboxes (a room with none defined/authored yet) deliberately skips
+`[]` walkboxes (a scene with none defined/authored yet) deliberately skips
 pathfinding entirely and returns `[ end ]` -- a direct line, exactly
 today's pre-pathfinding behavior -- rather than treating "no data" as
 "nothing is walkable."
@@ -144,7 +144,7 @@ findPath walkboxes start end =
 {-| The walkboxes of the region `point` is in: the walkbox containing it,
 or, if none does, the one whose edge is closest to it (TWP's own choice in
 `PathFinder::calculatePath`), plus every walkbox connected to it, directly
-or through others (`connected`). In the room's own order.
+or through others (`connected`). In the scene's own order.
 -}
 regionOf : Vec2 -> List Walkbox -> List Walkbox
 regionOf point walkboxes =
@@ -239,7 +239,7 @@ fromKey ( x, y ) =
 
 {-| Every visible-to-each-other node pair, both directions -- built once
 per `findPath` call (this codebase's established "recompute per query,
-don't cache" precedent, same as `Engine.Scene.scaleAt`/room scaling and
+don't cache" precedent, same as `Engine.Scene.scaleAt`/scene scaling and
 `engines/twp`'s own per-query graph clone), not incrementally maintained.
 Visibility is symmetric (`inLineOfSight a b == inLineOfSight b a`, by
 construction), so each unordered pair is only tested once.
@@ -327,7 +327,7 @@ into one shape. This module deliberately skips that union (see this
 module's own doc), which means two *separate* walkboxes that happen to
 share a real boundary (confirmed against `Diner.json`: `walkbox1`'s own
 `(3,127)-(466,127)` edge is *also* `walkbox4`'s own top edge, the whole
-width of the room) still carry that shared edge as one of their own real
+width of the scene) still carry that shared edge as one of their own real
 edges each -- naively blocking on *any* crossing would treat crossing
 from one walkable box straight into its immediate walkable neighbor as
 if it left the walkable region entirely. Confirmed as a real, live bug
@@ -367,7 +367,7 @@ edgeBlocks walkboxes start to ( v1, v2 ) =
 {-| World units to step past a crossing, continuing in the segment's own
 direction, before re-checking containment (`edgeBlocks`) -- small enough
 to stay well short of any real obstacle a genuine block should catch (the
-narrowest real gaps in this codebase's own room data, e.g. a stool-leg
+narrowest real gaps in this codebase's own scene data, e.g. a stool-leg
 notch, are still several units wide), comfortably larger than the
 floating-point noise `losEpsilon`/`crossEpsilon` already guard against.
 -}

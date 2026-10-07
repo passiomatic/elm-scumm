@@ -10,7 +10,7 @@ module Engine.Walkbox exposing
     , closestPointOnSegment
     )
 
-{-| A room's walkable-floor polygons -- the geometry `design/Room
+{-| A scene's walkable-floor polygons -- the geometry `design/Room
 Functions.md`'s `walkboxHidden`/`clampInWalkbox` and `design/Actor
 Functions.md`'s `actorUseWalkboxSet` all ultimately operate on, and the
 input `Engine.Pathfinding`'s visibility graph is built from.
@@ -45,7 +45,7 @@ import Set exposing (Set)
 {-| `name` is genuinely optional in the real source too -- confirmed
 directly against `BookStore.wimpy`: only the handful of walkboxes
 `walkboxHidden(...)` actually toggles (its stacked-ladder segments, a
-"backroom" cutoff) carry one; most walkboxes in most rooms have none.
+"backroom" cutoff) carry one; most walkboxes in most scenes have none.
 -}
 type alias Walkbox =
     { name : Maybe String
@@ -159,7 +159,7 @@ clampToWalkable point walkboxes =
 
 {-| Filters out any walkbox whose `name` is in `hidden` -- `Engine.
 Pathfinding` and `containsAny`/`contains` callers alike are expected to run
-their room's walkboxes through this first wherever hidden walkboxes should
+their scene's walkboxes through this first wherever hidden walkboxes should
 stop counting (`design/Room Functions.md`'s `walkboxHidden`'s own real
 effect). A nameless walkbox can never be hidden this way -- there's nothing
 a `walkboxHidden(name, ...)` call could have named it with.
@@ -205,7 +205,7 @@ toPolygon2d points =
 
 {-| Consecutive vertex pairs, wrapping the last point back to the first --
 a walkbox's own polygon never repeats its first point at the end
-(confirmed against every real room's real data), so this closes the loop
+(confirmed against every real scene's real data), so this closes the loop
 itself rather than assuming the input already does.
 -}
 edges : Walkbox -> List ( Vec2, Vec2 )

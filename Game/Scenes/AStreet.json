@@ -5,7 +5,7 @@
         "background_right"
     ],
     "name": "AStreet",
-    "roomScale": 3,
+    "pixelScale": 3,
     "sheet": "AStreet",
     "layers": [
         {

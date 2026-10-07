@@ -1,12 +1,12 @@
 module Engine.Trigger exposing (Crossing(..), Triggers, arm, disable, none, update)
 
-{-| A room's triggers: invisible zones (`kind: Trigger` objects) that run
+{-| A scene's triggers: invisible zones (`kind: Trigger` objects) that run
 script code when the selected actor walks in or out of them. See
 `design/Triggers.md`.
 
-`Triggers` holds the current room's armed triggers, each with whether
-the selected actor is inside it. Entering a room arms them afresh
-(`arm`), as DeloresDev's `_enterObject` does; the old room's are dropped
+`Triggers` holds the current scene's armed triggers, each with whether
+the selected actor is inside it. Entering a scene arms them afresh
+(`arm`), as DeloresDev's `_enterObject` does; the old scene's are dropped
 without a leave, as TWP's `exitRoom` does. Each frame `update` reports
 the triggers the actor has just walked into or out of (TWP's
 `updateTriggers`), and the game hands each one to the Zak global
@@ -73,7 +73,7 @@ arm world scene actors =
         |> Triggers
 
 
-{-| Stops a trigger reporting anything, until the room is entered again
+{-| Stops a trigger reporting anything, until the scene is entered again
 (`Scene.enable_trigger(trigger, false)`).
 -}
 disable : ActorId -> Triggers -> Triggers

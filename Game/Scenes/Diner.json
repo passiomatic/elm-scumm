@@ -4,7 +4,7 @@
         "background"
     ],
     "name": "Diner",
-    "roomScale": 4,
+    "pixelScale": 4,
     "sheet": "Diner",
     "layers": [
         {

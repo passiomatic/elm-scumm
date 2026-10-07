@@ -12,8 +12,8 @@ bare name, e.g. `"AStreet"`) still resolves and fetches its spritesheet
 over `Http` exactly as before, just triggered by the drop instead of at
 startup. There is a zoom picker, though (`viewToolbar`/`viewZoomPicker`,
 styled just like `AnimationStudio`'s own), once a scene's actually
-loaded -- room art renders at its own native `roomScale` by default,
-often too large to see the whole room at once, so the picker lets you
+loaded -- scene art renders at its own native `pixelScale` by default,
+often too large to see the whole scene at once, so the picker lets you
 zoom back out.
 
 Run via
@@ -27,9 +27,9 @@ picks a free port each run, so there's no fixed URL to hardcode here).
 `SpriteSheet`/`frame`/`FrameGeometry` directly, the same way
 `AnimationStudio` reuses them for `Animation` playback** — a scene's
 `background` and each `layers[].name` are just more named frames in the
-room's own atlas (confirmed: `"background"`, `"sky"`, `"hills"`,
+scene's own atlas (confirmed: `"background"`, `"sky"`, `"hills"`,
 `"foreground"`, `"near_foreground"` are all real frames in
-`SpriteSheets/Bank.json`, the same atlas the room's 44 objects' own
+`SpriteSheets/Bank.json`, the same atlas the scene's 44 objects' own
 sprites live in) — so the exact same crop-via-`background-position`
 technique already proved out for animation frames applies unchanged
 here, with no new rendering primitive and no risk of the two tools'
@@ -37,7 +37,7 @@ geometry math drifting apart.
 
 **The background is itself just another parallax layer, not a special
 case** — confirmed against the real, related `engines/twp` reimplementation
-(`engines/twp/room.cpp`, the room-parsing function): it constructs a
+(`engines/twp/room.cpp`, the scene-parsing function): it constructs a
 `Layer` for `background` with `parallax = (1, 1)` and `zsort = 0` _before_
 parsing the JSON's own `layers[]` array, then pushes every real layer
 into that same list. That's exactly why `Bank.json`'s own 4 real layers
@@ -54,19 +54,19 @@ confirmed against `engines/twp/scenegraph.cpp`'s `ParallaxNode::getTrsf`**
 does, since its own parallax is fixed at 1), one with `parallax < 1`
 lags behind it (appears farther away), one with `parallax > 1` overtakes
 it (appears closer). **There's no real camera yet** (no actor to follow,
-no room-to-room transition here) — `cameraX` is a fixed `0` for now, so
+no scene changes here) — `cameraX` is a fixed `0` for now, so
 every layer renders at its own native, unshifted position; the
 multiplication is still wired up for real so plugging in a moving
 camera later is a one-line change, not a rewrite.
 
 **A layer's frame is positioned at its own `offset`, measured from the
-room's own top-left origin — not centered, confirmed by the same
+scene's own top-left origin — not centered, confirmed by the same
 `scenegraph.cpp`** (`ParallaxNode::drawCore`, `x + frame.spriteSourceSize.left`
 starting from `x = 0`): a layer's untrimmed source canvas anchors flush
-to the room's `(0, 0)`, the same as the background, so a layer wider
+to the scene's `(0, 0)`, the same as the background, so a layer wider
 than `size` (all 4 real ones are — e.g. `near_foreground` is 732px
-against a 624px room) simply overflows past the room's own bounds at
-`cameraX = 0`, clipped by the room stage's own `overflow: hidden`,
+against a 624px scene) simply overflows past the scene's own bounds at
+`cameraX = 0`, clipped by the scene stage's own `overflow: hidden`,
 exactly like it would in the real engine once `cameraX` starts moving
 and reveals the rest.
 
@@ -165,7 +165,7 @@ cameraX =
     0
 
 
-{-| The scrollable room stage's own DOM id -- needed to read/set its
+{-| The scrollable scene stage's own DOM id -- needed to read/set its
 scroll position via `Browser.Dom` (see `centerCameraCmd`).
 -}
 sceneViewportId : String
@@ -173,14 +173,14 @@ sceneViewportId =
     "scene-viewport"
 
 
-{-| The _scaled_ room content div's own DOM id (the one with `transform:
+{-| The _scaled_ scene content div's own DOM id (the one with `transform:
 scale(zoom)`, nested inside `sceneViewportId`) -- needed to convert a
-click's raw `clientX`/`clientY` into room-space coordinates (see
+click's raw `clientX`/`clientY` into scene-space coordinates (see
 `ClickedScene`'s own handling): `Browser.Dom.getElement`'s returned
 rect is this element's actual on-screen position, already reflecting
 both the current scroll offset and the CSS scale, so
 `(clientX - element.x) / zoom` lands exactly in the same unscaled
-room-pixel space every object's own geometry is already expressed in.
+scene-pixel space every object's own geometry is already expressed in.
 -}
 sceneStageId : String
 sceneStageId =
@@ -264,7 +264,7 @@ type Msg
     | GotRememberedScene (Result Http.Error Scene)
 
 
-{-| The fixed zoom options offered alongside the scene's own `roomScale`
+{-| The fixed zoom options offered alongside the scene's own `pixelScale`
 (added to this list dynamically, see `viewZoomPicker`) — same
 `50%`/`100%`/`200%` reference points `AnimationStudio`'s own
 `zoomLevels` offers.
@@ -358,12 +358,12 @@ update msg model =
                     -- module's own doc) -- every field that's specific to
                     -- the *previous* scene resets here too, not just
                     -- `scene`/`spriteSheet`, so a stale selection/filter/
-                    -- hidden-layer set from the old room can't leak into
+                    -- hidden-layer set from the old scene can't leak into
                     -- the new one.
                     ( { model
                         | scene = Loaded scene
                         , spriteSheet = Loading
-                        , zoom = toFloat scene.roomScale
+                        , zoom = toFloat scene.pixelScale
                         , selectedObjectName = Nothing
                         , hiddenLayerZOrders = Set.empty
                         , ambientLightEnabled = False
@@ -385,7 +385,7 @@ update msg model =
             ( { model | isDraggingOver = False }, Cmd.none )
 
         GotRememberedScene (Ok scene) ->
-            ( { model | scene = Loaded scene, spriteSheet = Loading, zoom = toFloat scene.roomScale }
+            ( { model | scene = Loaded scene, spriteSheet = Loading, zoom = toFloat scene.pixelScale }
             , fetchSpriteSheetCmd scene
             )
 
@@ -420,15 +420,15 @@ update msg model =
             case ( model.scene, model.spriteSheet ) of
                 ( Loaded scene, Loaded sheet ) ->
                     let
-                        roomX : Float
-                        roomX =
+                        sceneX : Float
+                        sceneX =
                             (clientX - element.element.x) / model.zoom
 
-                        roomY : Float
-                        roomY =
+                        sceneY : Float
+                        sceneY =
                             (clientY - element.element.y) / model.zoom
                     in
-                    ( { model | selectedObjectName = smallestObjectAt roomX roomY scene sheet }, Cmd.none )
+                    ( { model | selectedObjectName = smallestObjectAt sceneX sceneY scene sheet }, Cmd.none )
 
                 _ ->
                     ( model, Cmd.none )
@@ -617,11 +617,11 @@ centerCameraCmdWhenReady model =
             Cmd.none
 
 
-{-| Scrolls the room stage so its _middle_ is what's initially visible,
+{-| Scrolls the scene stage so its _middle_ is what's initially visible,
 matching Wimpy's own default camera framing (confirmed against its
 screenshots this session -- centered on the vault, not showing either
-edge of the room) rather than this tool's own previous default of
-showing the room's left edge first (an accident of DOM/scroll order,
+edge of the scene) rather than this tool's own previous default of
+showing the scene's left edge first (an accident of DOM/scroll order,
 not a deliberate choice). Reads the stage's actual rendered size
 (`scene`, `Browser.Dom`'s name for a scrollable element's full content
 size) and its own visible viewport size, then scrolls to
@@ -739,16 +739,16 @@ viewLoadedLayout model scene sheet =
             ]
             [ viewToolbar model scene
             , div
-                [ -- The room is almost always wider (and can be taller) than
+                [ -- The scene is almost always wider (and can be taller) than
                   -- the browser window at `zoom`, so this is a real scrollable
                   -- viewport onto it, not just a layout box -- `id` lets
                   -- `centerCameraCmd` read/set its scroll position once
                   -- loading (or a zoom change) finishes, landing on the
-                  -- room's middle instead of its left edge (see that
+                  -- scene's middle instead of its left edge (see that
                   -- function's own doc). `centerCameraCmd` only has scroll
-                  -- room to work with when the (scaled) room is actually
+                  -- scene to work with when the (scaled) scene is actually
                   -- bigger than this viewport, though -- at a small enough
-                  -- `zoom` the whole room fits, and without help it would
+                  -- `zoom` the whole scene fits, and without help it would
                   -- just sit pinned at this container's own top-left flow
                   -- position instead of the middle of the leftover space.
                   -- `display: flex` + centered `align-items`/
@@ -756,7 +756,7 @@ viewLoadedLayout model scene sheet =
                   -- fight `centerCameraCmd`'s own scroll-position centering
                   -- for the overflowing case -- confirmed live, scrolling
                   -- still reaches every edge of an oversized, flex-centered
-                  -- room.
+                  -- scene.
                   id sceneViewportId
                 , style "flex" "1"
                 , style "display" "flex"
@@ -860,14 +860,14 @@ viewToolbar model scene =
         ]
 
 
-{-| Defaults to the scene's own `roomScale` (see `update`'s `GotScene`
-handling) -- room art is native-pixel-tiny, so its own scale is usually
+{-| Defaults to the scene's own `pixelScale` (see `update`'s `GotScene`
+handling) -- scene art is native-pixel-tiny, so its own scale is usually
 the most useful starting point, same reasoning `AnimationStudio`'s own
 zoom picker doc already gives for defaulting away from 100%. The fixed
 `zoomLevels` (`50%`/`100%`/`200%`) are offered _alongside_ that native
 value (via `List.Extra.unique`, guarding the rare case they coincide)
-specifically so the user can zoom back out when `roomScale` itself
-makes the room too big to see all at once -- the actual point of this
+specifically so the user can zoom back out when `pixelScale` itself
+makes the scene too big to see all at once -- the actual point of this
 picker.
 -}
 viewZoomPicker : Model -> Html Msg
@@ -882,7 +882,7 @@ viewZoomPicker model =
                 , style "border-radius" "0.25rem"
                 , style "background" "white"
                 ]
-                (toFloat scene.roomScale
+                (toFloat scene.pixelScale
                     :: zoomLevels
                     |> List.Extra.unique
                     |> List.sort
@@ -1135,7 +1135,7 @@ viewKindBadge label backgroundColor textColor =
 
 
 {-| Scene-level properties, alongside the per-object "Properties" table --
-the room's lighting: its ambient color and its lights (`viewLightsRows`), structured like `viewLayersSection`'s own list
+the scene's lighting: its ambient color and its lights (`viewLightsRows`), structured like `viewLayersSection`'s own list
 of rows (a checkbox row per item, `viewLayerRow`) rather than the
 "Properties" table, since that's the layout the ambient light row itself
 now follows (see `viewAmbientLightRow`). Carries the `margin-top: auto`
@@ -1161,7 +1161,7 @@ viewSceneSection ambientLightEnabled lightsVisible scene =
 `viewLightsOverlay` on the stage -- then one read-only row per light: its
 `id` (what DeloresDev's `roomLightEnable(id, ...)` takes), a color
 swatch, the inner/outer radii, and whether it's clipped or flickers.
-Disabled, with no rows, for a room with no lights.
+Disabled, with no rows, for a scene with no lights.
 -}
 viewLightsRows : Bool -> List Light -> Html Msg
 viewLightsRows lightsVisible lights =
@@ -1660,10 +1660,10 @@ rectText rect =
         ++ String.fromFloat rect.height
 
 
-{-| The room stage, at native pixel size (`size`, unscaled) with
-`overflow: hidden` -- clipping any layer wider than the room itself the
+{-| The scene stage, at native pixel size (`size`, unscaled) with
+`overflow: hidden` -- clipping any layer wider than the scene itself the
 same way the real engine's own camera bounds would -- then magnified by
-the current `zoom` (from `Model`, defaulting to `roomScale`, see
+the current `zoom` (from `Model`, defaulting to `pixelScale`, see
 `viewZoomPicker`'s own doc) via `transform: scale(...)`, the same
 "outer wrapper sized to the _scaled_ footprint, inner content unscaled"
 technique `AnimationStudio`'s `viewCharacter` already uses, for the
@@ -1703,7 +1703,7 @@ viewScene zoom selectedObjectName hiddenLayerZOrders ambientLightEnabled lightsV
         -- Markers (hotspot/usePosition/useDirection) only for the
         -- currently-selected object, if any -- not every object at once.
         -- With ~120 real objects in a scene like `AStreet`, drawing all of
-        -- them unconditionally buried the room in overlapping crosshairs;
+        -- them unconditionally buried the scene in overlapping crosshairs;
         -- scoping to the selection is also the more useful default now
         -- that the Objects list (`viewObjectsSection`) makes picking any
         -- one of them, by name, cheap.
@@ -1750,7 +1750,7 @@ A full-bleed, `pointer-events: none` overlay (so clicks/hover still reach
 the scene underneath), z-indexed above every layer/object (`zIndexFor`'s
 own scheme tops out at `10002`) but below the selection markers'
 `999999` -- a marker's own deliberately bright, fixed color is meant to
-stay legible against the room's tint, not be darkened by it too.
+stay legible against the scene's tint, not be darkened by it too.
 -}
 viewAmbientLightOverlay : Scene -> Html msg
 viewAmbientLightOverlay scene =
@@ -1768,7 +1768,7 @@ viewAmbientLightOverlay scene =
         []
 
 
-{-| Every room light as outlines, to check the data against the art before
+{-| Every scene light as outlines, to check the data against the art before
 the game renders any light: the outer radius solid and the inner one
 dashed, in the light's own color; a cross and its `id` at its
 position; its clipping rect, when it has one, dashed. Outlines only, no
@@ -1778,7 +1778,7 @@ data. Each shape is drawn twice, a dark wider stroke under the colored
 one, so dark-colored lights stay visible on dark art.
 
 Positions are the converted, top-down ones (`Engine.Lighting.Light`), in
-room pixels like every other marker here; the clipping rect is relative
+scene pixels like every other marker here; the clipping rect is relative
 to the light's position, like an object's hotspot to the object's. Sits
 above the ambient overlay (so it isn't tinted) and below the selected
 object's markers.
@@ -1893,7 +1893,7 @@ allSceneLayers scene =
 
 {-| One layer (or the background, see `viewScene`) -- its (possibly
 several, see this module's own doc) tiles laid out left-to-right from
-the room's origin, shifted as a whole by `-cameraX * parallax`.
+the scene's origin, shifted as a whole by `-cameraX * parallax`.
 -}
 viewParallaxLayer : String -> SpriteSheet -> LayerEntry -> Html msg
 viewParallaxLayer imageUrl sheet layer =
@@ -1979,7 +1979,7 @@ viewObject selectedObjectName imageUrl sheet object =
 
 {-| **No Y-flip happens in this module anymore.** `object.position`/
 `.hotspot`/`.usePosition` used to be authored "floor-up" (height above
-the floor, not plain top-down room/CSS-space Y) -- this module used to
+the floor, not plain top-down scene/CSS-space Y) -- this module used to
 flip all three itself, at render time (`objectPositionY`'s own
 `roomHeight - y`, plus a further `+ height` adjustment for `hotspot`
 specifically, confirmed at the time against the real Wimpy editor's own
@@ -2053,11 +2053,11 @@ viewHotspotMarker object hotspot =
         []
 
 
-{-| The crosshair/arrowhead icon's own on-screen size (room pixels,
+{-| The crosshair/arrowhead icon's own on-screen size (scene pixels,
 same as every other marker here, so it scales naturally with `zoom`
 alongside the objects it annotates) -- also its SVG `viewBox` size
 1-for-1, so every coordinate inside `viewUsePositionIcon` is already in
-room pixels, no separate scale factor to track.
+scene pixels, no separate scale factor to track.
 -}
 crosshairIconSize : Float
 crosshairIconSize =
@@ -2158,7 +2158,7 @@ own doc). `layers` only ever use five fixed slots on that scale
 (`-2`/`-1` foreground, `0` background, `1`/`2` hills/sky) while
 `objects` use a much larger, densely-packed positive range (`44`-`191`
 across the three real scenes converted so far) for fine-grained
-relative depth among themselves and the room's own furniture -- two
+relative depth among themselves and the scene's own furniture -- two
 very different-looking ranges, but the same direction throughout.
 
 CSS `z-index` runs the _opposite_ way (_higher_ paints on top), so
@@ -2238,7 +2238,7 @@ renderableFrame sheet object =
             Nothing
 
 
-{-| An object animation's first frame: a room object's animations are
+{-| An object animation's first frame: a scene object's animations are
 always `Frames`.
 -}
 firstFrame : Animation -> Maybe String
@@ -2275,9 +2275,9 @@ one that merely happens to also span that area.
 Still not pixel-perfect, and this is where that residual gap actually
 bites: `Prop` objects are excluded from consideration entirely, not
 just deprioritized. Some real `Prop` sprites (`aStreetStreetLamps`'s
-`streetlights` frame, e.g., 1424×156 -- nearly the room's own width)
+`streetlights` frame, e.g., 1424×156 -- nearly the scene's own width)
 are mostly-transparent decoration atlas frames spanning huge swaths of
-the room, and a click anywhere inside that empty space still counted
+the scene, and a click anywhere inside that empty space still counted
 as "contains the point" with no smaller candidate to lose to,
 resolving to that decoration instead of whatever the click actually
 looked like it landed on. Rather than chase true per-pixel alpha
@@ -2291,16 +2291,16 @@ clickable `hotspot` in the live game.
 
 -}
 smallestObjectAt : Float -> Float -> Scene -> SpriteSheet -> Maybe String
-smallestObjectAt roomX roomY scene sheet =
+smallestObjectAt sceneX sceneY scene sheet =
     scene.objects
         |> List.filter (\object -> object.kind == Default)
         |> List.filterMap (objectHitRect sheet)
-        |> List.filter (\rect -> hitRectContains rect roomX roomY)
+        |> List.filter (\rect -> hitRectContains rect sceneX sceneY)
         |> List.Extra.minimumBy (\rect -> rect.width * rect.height)
         |> Maybe.map .name
 
 
-{-| An object's real, on-screen bounding box in room-space pixels --
+{-| An object's real, on-screen bounding box in scene-space pixels --
 `object.position`'s own anchor (see `viewObject`'s own doc for why it's
 the _center_ of `sourceSize`), shifted by the resolved frame's trim
 `offset`, sized to the trimmed `frame` itself. The same geometry

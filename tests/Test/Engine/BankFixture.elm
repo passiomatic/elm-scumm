@@ -25,7 +25,7 @@ json =
     "ambientLight": "#a18993ff",
     "background": ["background"],
     "name": "Bank",
-    "roomScale": 4,
+    "pixelScale": 4,
     "sheet": "Bank",
     "layers": [
         {

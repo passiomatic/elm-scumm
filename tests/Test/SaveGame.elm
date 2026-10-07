@@ -28,16 +28,16 @@ sampleState id =
     , usePosition = vec2 0 0
     , useDirection = Right
     , interactive = True
-    , roomId = Just 5
+    , sceneId = Just 5
     }
 
 
 emptySaveGame =
-    { schemaVersion = 0, actors = Dict.empty, currentRoomId = "TestRoom", thumbnailUrl = "" }
+    { schemaVersion = 0, actors = Dict.empty, currentSceneName = "TestScene", thumbnailUrl = "" }
 
 
 emptyModel =
-    { rooms = Zipper.singleton (Scene.make "TestRoom"), actors = Dict.empty }
+    { scenes = Zipper.singleton (Scene.make "TestScene"), actors = Dict.empty }
 
 
 suite : Test
@@ -62,7 +62,7 @@ suite =
                         [ \_ -> result.name |> Expect.equal "Renamed"
                         , \_ -> result.position |> Expect.equal (vec2 5 5)
                         , \_ -> result.direction |> Expect.equal Back
-                        , \_ -> result.roomId |> Expect.equal (Just 5)
+                        , \_ -> result.sceneId |> Expect.equal (Just 5)
                         , \_ -> result.zakBehavior |> Expect.equal template.zakBehavior
                         , \_ -> result.motors |> Expect.equal template.motors
                         ]

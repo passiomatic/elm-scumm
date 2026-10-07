@@ -278,7 +278,7 @@ def convert(source):
     out["ambientLight"] = color_to_hex(source["ambient_light"])
     out["background"] = names_list(source["background"])
     out["name"] = source["name"]
-    out["roomScale"] = source["room_scale"]
+    out["pixelScale"] = source["room_scale"]
     out["sheet"] = source["sheet"]
     out["layers"] = [convert_layer(l) for l in source.get("layers", [])]
     if "lights" in source:

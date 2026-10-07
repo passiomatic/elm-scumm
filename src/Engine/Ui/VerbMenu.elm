@@ -43,7 +43,7 @@ type alias Row =
     }
 
 
-{-| An open pop-up: the object's own Zak table (a room object's or an
+{-| An open pop-up: the object's own Zak table (a scene object's or an
 inventory item's), its rows, and the verb under the mouse, if any.
 -}
 type alias VerbMenu =

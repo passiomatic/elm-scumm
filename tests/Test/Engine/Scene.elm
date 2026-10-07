@@ -33,8 +33,7 @@ decode input =
 `Engine.Actor.natives` (`say_line`, so an `enter`/`exit` body can actually
 queue an effect), and `Engine.Scene.natives` (`Scene.enter_from`/
 `Scene.current`/`Scene.transition`, the natives actually under test
-below) -- used by the `runEnter`/`runExit` tests below, moved here from
-the now-deleted `Test.Room`. `define_scene`/`define_object` themselves
+below) -- used by the `runEnter`/`runExit` tests below. `define_scene`/`define_object` themselves
 are real Zak source now (`Game/SystemHelpers.zak`), imported here via
 `DefineHelpersFixture`'s hand-synced mirror (`elm-test` can't fetch the
 real file the way `Main.elm` does).
@@ -59,7 +58,7 @@ runWithStateResult : String -> Result Problem ( Value, World )
 runWithStateResult source =
     let
         state0 =
-            (Zak.init (Natives.natives ++ EngineActor.natives ++ Scene.natives) |> DefineHelpersFixture.seedRooms)
+            (Zak.init (Natives.natives ++ EngineActor.natives ++ Scene.natives) |> DefineHelpersFixture.seedScenes)
 
         state1 =
             DefineHelpersFixture.loadHelpers state0
@@ -70,14 +69,14 @@ runWithStateResult source =
 suite : Test
 suite =
     describe "Engine.Scene"
-        [ describe "engine ids (numbers; characters from 1000, room objects from 3000, rooms in their own namespace)" <|
-            [ test "the id ranges tell a character from a room object" <|
+        [ describe "engine ids (numbers; characters from 1000, scene objects from 3000, scenes in their own namespace)" <|
+            [ test "the id ranges tell a character from a scene object" <|
                 \_ ->
                     ( ( Engine.isCharacter 1000, Engine.isCharacter 2999, Engine.isCharacter 3000 )
                     , ( Engine.isObject 3000, Engine.isObject 1000 )
                     )
                         |> Expect.equal ( ( True, True, False ), ( True, False ) )
-            , test "a room's objects are numbered from the given id, in file order, in that room, keeping their names" <|
+            , test "a scene's objects are numbered from the given id, in file order, in that scene, keeping their names" <|
                 \_ ->
                     decode BankFixture.json
                         |> Result.map
@@ -91,12 +90,12 @@ suite =
                                 in
                                 ( nextId - 3000 == List.length bank.objects
                                 , Dict.get 3000 actors |> Maybe.map .name
-                                , List.all (\actor -> actor.roomId == Just 2) (Dict.values actors)
+                                , List.all (\actor -> actor.sceneId == Just 2) (Dict.values actors)
                                 )
                                     |> Expect.equal ( True, first, True )
                             )
                         |> Result.withDefault (Expect.fail "BankFixture failed to decode")
-            , test "the same names in two rooms get distinct ids" <|
+            , test "the same names in two scenes get distinct ids" <|
                 \_ ->
                     decode BankFixture.json
                         |> Result.map
@@ -111,7 +110,7 @@ suite =
                                 Dict.size (Dict.union first second) |> Expect.equal (2 * List.length bank.objects)
                             )
                         |> Result.withDefault (Expect.fail "BankFixture failed to decode")
-            , test "Scene.find finds a room by its id, not its name" <|
+            , test "Scene.find finds a scene by its id, not its name" <|
                 \_ ->
                     let
                         diner =
@@ -133,7 +132,7 @@ suite =
                         "name": "Bank",
                         "background": ["background"],
                         "sheet": "Bank",
-                        "roomScale": 4,
+                        "pixelScale": 4,
                         "ambientLight": "#a18993ff",
                         "layers": [
                             { "name": ["near_foreground"], "parallax": 1.35, "zOrder": -2 }
@@ -156,16 +155,16 @@ suite =
                 \_ ->
                     decode sample
                         |> Expect.ok
-            , test "name/background/sheet/roomScale/ambientLight" <|
+            , test "name/background/sheet/pixelScale/ambientLight" <|
                 \_ ->
                     decode sample
-                        |> Result.map (\s -> { name = s.name, background = s.background, sheet = s.sheet, roomScale = s.roomScale, ambientLight = s.lighting.ambient })
+                        |> Result.map (\s -> { name = s.name, background = s.background, sheet = s.sheet, pixelScale = s.pixelScale, ambientLight = s.lighting.ambient })
                         |> Expect.equal
                             (Ok
                                 { name = "Bank"
                                 , background = [ "background" ]
                                 , sheet = "Bank"
-                                , roomScale = 4
+                                , pixelScale = 4
                                 , ambientLight = Color.Extra.fromString "#a18993ff"
                                 }
                             )
@@ -235,7 +234,7 @@ suite =
                         "name": "MainStreet",
                         "background": [],
                         "sheet": "MainStreet",
-                        "roomScale": 4,
+                        "pixelScale": 4,
                         "ambientLight": "#00000000",
                         "layers": [],
                         "objects": [],
@@ -273,7 +272,7 @@ suite =
                             "name": "Bank",
                             "background": ["background"],
                             "sheet": "Bank",
-                            "roomScale": 4,
+                            "pixelScale": 4,
                             "ambientLight": "#00000000",
                             "layers": [],
                             "objects": [],
@@ -286,11 +285,11 @@ suite =
                         |> Result.map .name
                         |> Expect.equal (Ok "Bank")
             ]
-        , describe "codec: lights (real converted values -- Diner 2 has clipping, AStreet 0 is a trashcan fire with flicker; plus an innerRadius-0 light, which 3 real DeloresDev lights have but none of our 4 rooms)" <|
+        , describe "codec: lights (real converted values -- Diner 2 has clipping, AStreet 0 is a trashcan fire with flicker; plus an innerRadius-0 light, which 3 real DeloresDev lights have but none of our 4 scenes)" <|
             let
                 withLights lightsJson =
                     """
-                    { "name": "Test", "background": [], "sheet": "Test", "roomScale": 1,
+                    { "name": "Test", "background": [], "sheet": "Test", "pixelScale": 1,
                       "ambientLight": "#ffffffff", "layers": [], "objects": [],
                       "size": {"x": 320, "y": 180}, "scaling": [], "walkboxes": []
                     """
@@ -370,11 +369,11 @@ suite =
                                   }
                                 ]
                             )
-            , test "name/background/sheet/roomScale" <|
+            , test "name/background/sheet/pixelScale" <|
                 \_ ->
                     decode BankFixture.json
-                        |> Result.map (\s -> { name = s.name, background = s.background, sheet = s.sheet, roomScale = s.roomScale })
-                        |> Expect.equal (Ok { name = "Bank", background = [ "background" ], sheet = "Bank", roomScale = 4 })
+                        |> Result.map (\s -> { name = s.name, background = s.background, sheet = s.sheet, pixelScale = s.pixelScale })
+                        |> Expect.equal (Ok { name = "Bank", background = [ "background" ], sheet = "Bank", pixelScale = 4 })
             , test "ambientLight decodes the real file's #rrggbbaa hex into a real Color" <|
                 \_ ->
                     decode BankFixture.json
@@ -463,7 +462,7 @@ suite =
                         |> Result.map (.walkboxes >> List.length)
                         |> Expect.equal (Ok 3)
             ]
-        , describe "make / parseScaling (Engine.Room and Engine.Scene have converged onto this one type -- see Scene.elm's own doc)" <|
+        , describe "make / parseScaling" <|
             [ test "make defaults zakBehavior to Nothing -- real behavior is attached later, by id" <|
                 \_ ->
                     (Scene.make "Diner").zakBehavior
@@ -538,10 +537,10 @@ suite =
                         ( _, state ) =
                             runWithState "return 1"
 
-                        room =
+                        scene =
                             Scene.make "Diner"
                     in
-                    ( Tuple.first (Scene.runEnter room state), Tuple.first (Scene.runExit room state) )
+                    ( Tuple.first (Scene.runEnter scene state), Tuple.first (Scene.runExit scene state) )
                         |> Expect.equal ( [], [] )
             , test "a zakBehavior with an enter field runs it" <|
                 \_ ->
@@ -557,12 +556,12 @@ suite =
                                 })
                                 """
 
-                        room =
+                        scene =
                             Scene.make "Diner"
                                 |> Scene.setZakBehavior value
 
                         ( changes, _ ) =
-                            Scene.runEnter room state
+                            Scene.runEnter scene state
                     in
                     -- The first three are define_scene's own, for the seeded Diner
                     -- objects the script left out.
@@ -584,12 +583,12 @@ suite =
                                 })
                                 """
 
-                        room =
+                        scene =
                             Scene.make "Diner"
                                 |> Scene.setZakBehavior value
 
                         ( changes, _ ) =
-                            Scene.runExit room state
+                            Scene.runExit scene state
                     in
                     changes |> Expect.equal []
             , test "an enter body raising an error becomes a ScriptError, and state is left as it was before the call" <|
@@ -603,12 +602,12 @@ suite =
                                 })
                                 """
 
-                        room =
+                        scene =
                             Scene.make "Diner"
                                 |> Scene.setZakBehavior value
 
                         ( changes, newState ) =
-                            Scene.runEnter room state
+                            Scene.runEnter scene state
                     in
                     Expect.all
                         [ \_ ->
@@ -626,21 +625,21 @@ suite =
             \_ ->
                 let
                     state1 =
-                        (Zak.init (Natives.natives ++ EngineActor.natives ++ Scene.natives) |> DefineHelpersFixture.seedRooms)
+                        (Zak.init (Natives.natives ++ EngineActor.natives ++ Scene.natives) |> DefineHelpersFixture.seedScenes)
 
-                    ( roomTable, state2 ) =
+                    ( sceneTable, state2 ) =
                         Zak.newTable [] state1
 
-                    room =
-                        Scene.make "Diner" |> Scene.setZakBehavior roomTable
+                    scene =
+                        Scene.make "Diner" |> Scene.setZakBehavior sceneTable
 
                     stampedState =
-                        Scene.stampCurrent room state2
+                        Scene.stampCurrent scene state2
                 in
                 Zak.run "return Scene.current()" stampedState
                     |> Result.map Tuple.first
-                    |> Expect.equal (Ok roomTable)
-        , describe "Scene.enter_from(door) -- queues an enter_scene effect naming the live Actor.select-ed actor and the door's own id, bridged into Engine.WorldChange.ChangeRoom by Main.elm's own handler (out of reach at this native-dispatch layer -- see that handler's own tests/doc)" <|
+                    |> Expect.equal (Ok sceneTable)
+        , describe "Scene.enter_from(door) -- queues an enter_scene effect naming the live Actor.select-ed actor and the door's own id, bridged into Engine.WorldChange.ChangeScene by Main.elm's own handler (out of reach at this native-dispatch layer -- see that handler's own tests/doc)" <|
             [ test "queues an enter_scene effect naming the live selected actor and the door's own id" <|
                 \_ ->
                     case

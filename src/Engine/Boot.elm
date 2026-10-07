@@ -3,8 +3,8 @@ module Engine.Boot exposing
     , attachBehaviors
     , bootFile
     , natives
-    , seedRoomData
-    , seedRooms
+    , seedSceneData
+    , seedScenes
     )
 
 {-| Runs the real `.zak` boot chain, fetched over HTTP and handed in by the
@@ -141,7 +141,7 @@ Returns whatever `WorldChange`s running `main()` queued (real actors are
 now *created* by running Zak, not seeded by `World.elm` -- see
 `Engine.Natives.createActor`'s own doc), raw, rather than applying them
 itself: by the time `Main.elm`'s `startPlaying` actually calls this, a
-full, real `PlayingModel` already exists (camera, hud, rooms,
+full, real `PlayingModel` already exists (camera, hud, scenes,
 everything `initPlaying` builds) -- there never was a real "machinery
 isn't ready yet" gap that justified this module keeping its own
 trimmed-down reimplementation of `Main.elm`'s `applyChangesHelp`, and
@@ -162,21 +162,21 @@ real Dinky's own nesting convention (`Diner.dinky`'s `hotDog1 =
 DEFINE_OBJECT({...})` sitting inside `DEFINE_ROOM("Diner", {...})`) --
 not just top-level `let`s themselves. Every candidate found, at any
 depth, with a numeric `_id` (`Engine.actorId`: stamped by
-`_create_actor` for characters, by `define_scene` for room objects)
-attaches to the actor with that id. Rooms are a separate id namespace and
+`_create_actor` for characters, by `define_scene` for scene objects)
+attaches to the actor with that id. Scenes are a separate id namespace and
 attach separately, by the global their `define_scene` registers under the
-room's name.
+scene's name.
 
-An id anything defines with no matching Elm actor or room, or an
-actor/room with no matching Zak definition, is left exactly as it was --
+An id anything defines with no matching Elm actor or scene, or an
+actor/scene with no matching Zak definition, is left exactly as it was --
 same "structural presence, no hard error" precedent
 `Engine.toWorldChange` already follows for effects.
 
 Returns a record, not a plain tuple -- Elm's own tuples cap out at three
-items, and this needs four (`changes`/`actors`/`rooms`/`state`).
+items, and this needs four (`changes`/`actors`/`scenes`/`state`).
 -}
-attachBehaviors : Dict String String -> World -> Dict ActorId Actor -> Zipper Scene -> Result BootError { changes : List WorldChange, actors : Dict ActorId Actor, rooms : Zipper Scene, state : World }
-attachBehaviors sourceTexts state actors rooms =
+attachBehaviors : Dict String String -> World -> Dict ActorId Actor -> Zipper Scene -> Result BootError { changes : List WorldChange, actors : Dict ActorId Actor, scenes : Zipper Scene, state : World }
+attachBehaviors sourceTexts state actors scenes =
     case Dict.get bootFile sourceTexts of
         Nothing ->
             Err BootFileNotFound
@@ -194,34 +194,34 @@ attachBehaviors sourceTexts state actors rooms =
                             bootChanges =
                                 List.filterMap Engine.toWorldChange effects
 
-                            ( newActors, newRooms, attachedState ) =
-                                attachAll drainedState actors rooms
+                            ( newActors, newScenes, attachedState ) =
+                                attachAll drainedState actors scenes
                         in
-                        { changes = bootChanges, actors = newActors, rooms = newRooms, state = attachedState }
+                        { changes = bootChanges, actors = newActors, scenes = newScenes, state = attachedState }
                     )
 
 
 attachAll : World -> Dict ActorId Actor -> Zipper Scene -> ( Dict ActorId Actor, Zipper Scene, World )
-attachAll state actors rooms =
+attachAll state actors scenes =
     let
         worldFrame =
             Zak.globals state
 
-        -- Rooms and actors are separate id namespaces, so they
-        -- attach separately: a room through the global its
-        -- `define_scene` registers under the room's name, an actor
+        -- Scenes and actors are separate id namespaces, so they
+        -- attach separately: a scene through the global its
+        -- `define_scene` registers under the scene's name, an actor
         -- or object through its numeric `_id`.
-        newRooms =
+        newScenes =
             Zipper.map
-                (\room ->
-                    case Dict.get room.name worldFrame of
+                (\scene ->
+                    case Dict.get scene.name worldFrame of
                         Just ((Table _) as value) ->
-                            Scene.setZakBehavior value room
+                            Scene.setZakBehavior value scene
 
                         _ ->
-                            room
+                            scene
                 )
-                rooms
+                scenes
 
         newActors =
             Dict.values worldFrame
@@ -237,56 +237,56 @@ attachAll state actors rooms =
                     )
                     actors
     in
-    ( newActors, newRooms, state )
+    ( newActors, newScenes, state )
 
 
 {-| Seeds the global `_scenes` table the scripts read their engine ids
 from: `{ Diner = { id = 3, objects = { star1 = 3000, ... } }, ... }`,
-one entry per room, from the rooms' ids and their object actors. Must run
+one entry per scene, from the scenes' ids and their object actors. Must run
 before `attachBehaviors`: `define_scene` (Game/SystemHelpers.zak) stamps
-the room's `_id`, and each of its objects' `_id`/`_scene_id`, from it --
-TWP's `defineRoom` does the same when a room is defined.
+the scene's `_id`, and each of its objects' `_id`/`_scene_id`, from it --
+TWP's `defineRoom` does the same when a scene is defined.
 -}
-seedRooms : Zipper Scene -> Dict ActorId Actor -> World -> World
-seedRooms rooms actors =
+seedScenes : Zipper Scene -> Dict ActorId Actor -> World -> World
+seedScenes scenes actors =
     let
-        objectsIn room =
+        objectsIn scene =
             actors
                 |> Dict.values
-                |> List.filter (\actor -> actor.roomId == Just room.id)
+                |> List.filter (\actor -> actor.sceneId == Just scene.id)
                 |> List.map (\actor -> ( actor.name, actor.id ))
     in
-    rooms
+    scenes
         |> Zipper.toList
-        |> List.map (\room -> { name = room.name, id = room.id, objects = objectsIn room })
-        |> seedRoomData
+        |> List.map (\scene -> { name = scene.name, id = scene.id, objects = objectsIn scene })
+        |> seedSceneData
 
 
-{-| `seedRooms`' plain-data half: the `_scenes` table from each room's name,
-id and `(name, id)` objects. Tests seed rooms with it directly.
+{-| `seedScenes`' plain-data half: the `_scenes` table from each scene's name,
+id and `(name, id)` objects. Tests seed scenes with it directly.
 -}
-seedRoomData : List { name : String, id : SceneId, objects : List ( String, ActorId ) } -> World -> World
-seedRoomData rooms state =
+seedSceneData : List { name : String, id : SceneId, objects : List ( String, ActorId ) } -> World -> World
+seedSceneData scenes state =
     let
-        ( roomEntries, state1 ) =
+        ( sceneEntries, state1 ) =
             List.foldl
-                (\room ( entries, st ) ->
+                (\scene ( entries, st ) ->
                     let
                         ( objectsValue, st1 ) =
-                            table (List.map (Tuple.mapSecond Engine.idValue) room.objects) st
+                            table (List.map (Tuple.mapSecond Engine.idValue) scene.objects) st
 
-                        ( roomValue, st2 ) =
-                            table [ ( "id", Engine.idValue room.id ), ( "objects", objectsValue ) ] st1
+                        ( sceneValue, st2 ) =
+                            table [ ( "id", Engine.idValue scene.id ), ( "objects", objectsValue ) ] st1
                     in
-                    ( ( room.name, roomValue ) :: entries, st2 )
+                    ( ( scene.name, sceneValue ) :: entries, st2 )
                 )
                 ( [], state )
-                rooms
+                scenes
 
-        ( roomsValue, state2 ) =
-            table roomEntries state1
+        ( scenesValue, state2 ) =
+            table sceneEntries state1
     in
-    Zak.setGlobal "_scenes" roomsValue state2
+    Zak.setGlobal "_scenes" scenesValue state2
 
 
 table : List ( String, Value ) -> World -> ( Value, World )

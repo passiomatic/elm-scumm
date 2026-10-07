@@ -2,9 +2,9 @@ module Engine.Sprite exposing (spriteRects, toEntity)
 
 {-| A sprite: one frame of a sprite sheet, drawn on screen
 (`toEntity`). The shared building block for everything drawn one frame
-at a time: actors and room objects (`Engine.Actor`, in room space),
+at a time: actors and scene objects (`Engine.Actor`, in scene space),
 inventory icons (`Engine.Ui.Inventory`, in screen space), and later other
-UI buttons. A room's own tile layers aren't sprites: `Engine.Scene`
+UI buttons. A scene's own tile layers aren't sprites: `Engine.Scene`
 draws those itself.
 
 Every sprite is the same `unitQuad` mesh, placed and cropped entirely by
@@ -52,7 +52,7 @@ unitQuad =
 
 
 {-| The camera (`projection`, `cameraOffset`, `parallax`), the atlas and
-the room's ambient light, plus the per-sprite placement: `destRect` (left, top, width, height -- room
+the scene's ambient light, plus the per-sprite placement: `destRect` (left, top, width, height -- scene
 px, unscaled), `uvRect` (u/v at the top-left corner, then u/v at the
 bottom-right -- flip already applied), and the `scale` + `pivot` it
 grows/shrinks around.
@@ -156,7 +156,7 @@ spriteRects atlasWidth atlasHeight center flip geometry =
 ratio). Scaling around `center` instead drags the feet up by
 `(sourceSize.y / 2) * (1 - scale)` pixels, visibly detaching a scaled
 actor from the floor/doorway she's standing on -- confirmed live.
-A room object is always drawn at `scale = 1.0` (`Engine.Actor.renderScale`),
+A scene object is always drawn at `scale = 1.0` (`Engine.Actor.renderScale`),
 where `pivot` makes no difference. The transform itself runs in `spriteVertexShader`.
 -}
 toEntity : Mat4 -> Vec2 -> Color -> Texture -> Vec2 -> Vec2 -> Float -> Bool -> FrameGeometry -> Entity
@@ -185,7 +185,7 @@ toEntity projection camera ambientColor atlas center pivot scale flip geometry =
         }
 
 
-{-| Textured-quad sampling, tinted by the current room's own ambient light
+{-| Textured-quad sampling, tinted by the current scene's own ambient light
 -- confirmed directly against the real reference engine's own shader
 (`engines/twp/lighting.cpp`'s real fragment shader, fetched via `gh api`):
 a plain multiplicative tint on the sampled RGB, alpha untouched, clamped

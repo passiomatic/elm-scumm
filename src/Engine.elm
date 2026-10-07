@@ -40,8 +40,8 @@ import Zak exposing (Effect(..), LogLevel, Problem(..), Value(..), World)
 {-| An actor's engine id: a number, allocated by the engine, never a name
 (the name is `Actor.name`, `_key` on the Zak side). Partitioned by kind,
 as in TWP (`engines/twp/resmanager.h`): characters from
-`firstCharacterId`, room objects from `firstObjectId`, so `isCharacter`/
-`isObject` are plain range checks. Room objects' names repeat across rooms
+`firstCharacterId`, scene objects from `firstObjectId`, so `isCharacter`/
+`isObject` are plain range checks. Scene objects' names repeat across scenes
 (`star1`, `streetLight1`, ...); their ids never do.
 -}
 type alias ActorId =
@@ -55,7 +55,7 @@ firstCharacterId =
     1000
 
 
-{-| Room objects (every entry in a room's JSON, allocated when the rooms
+{-| Scene objects (every entry in a scene's JSON, allocated when the scenes
 load): 3000 and up.
 -}
 firstObjectId : ActorId
@@ -74,8 +74,8 @@ isObject id =
 
 
 
-{-| A room's engine id: a number, allocated when the rooms load (1, 2, …
-in name order). Its own namespace, apart from `ActorId`. The room's name
+{-| A scene's engine id: a number, allocated when the scenes load (1, 2, …
+in name order). Its own namespace, apart from `ActorId`. The scene's name
 (`Scene.name`) is its asset key and its global name in Zak.
 -}
 type alias SceneId =
@@ -95,8 +95,8 @@ actorId =
     numericId
 
 
-{-| A room table's engine id, stamped as `_id` by `define_scene` -- the
-same field as `actorId`, in the rooms' own namespace.
+{-| A scene table's engine id, stamped as `_id` by `define_scene` -- the
+same field as `actorId`, in the scenes' own namespace.
 -}
 sceneId : World -> Value -> Maybe SceneId
 sceneId =
@@ -165,7 +165,7 @@ type WorldChange
     | ActorLockFacing ActorId (Maybe Direction)
     | ActorPlayAnimation ActorId String Bool
     | ActorSetState ActorId String Bool
-    | ChangeRoom ActorId ActorId
+    | ChangeScene ActorId ActorId
     | CreateActor ActorId String Value
     | SelectActor ActorId
     | ActorPlaceAtPosition ActorId SceneId Vec2 (Maybe Direction)
@@ -243,11 +243,11 @@ hostChange effectName args =
         ( "select_actor", [ Number id ] ) ->
             Just (SelectActor (round id))
 
-        ( "place_at_position", [ Number subjectId, Number roomId, Number x, Number y ] ) ->
-            Just (ActorPlaceAtPosition (round subjectId) (round roomId) (Vector2.vec2 x y) Nothing)
+        ( "place_at_position", [ Number subjectId, Number destinationId, Number x, Number y ] ) ->
+            Just (ActorPlaceAtPosition (round subjectId) (round destinationId) (Vector2.vec2 x y) Nothing)
 
-        ( "place_at_object", [ Number subjectId, Number roomId, Number targetId ] ) ->
-            Just (ActorPlaceAtObject (round subjectId) (round roomId) (round targetId))
+        ( "place_at_object", [ Number subjectId, Number destinationId, Number targetId ] ) ->
+            Just (ActorPlaceAtObject (round subjectId) (round destinationId) (round targetId))
 
         ( "set_costume", [ Number id, String name ] ) ->
             Just (ActorSetCostume (round id) name)
@@ -289,7 +289,7 @@ hostChange effectName args =
             Just (TriggerDisabled (round id))
 
         ( "enter_scene", [ Number subjectId, Number doorId ] ) ->
-            Just (ChangeRoom (round subjectId) (round doorId))
+            Just (ChangeScene (round subjectId) (round doorId))
 
         ( "start_fx", [ String name, Number time ] ) ->
             SceneFx.fromName name time |> Maybe.map StartFx
@@ -350,7 +350,7 @@ call fnValue args world =
 not a crash.
 
 It doesn't stamp anything first: a caller whose script reads live actor
-or room state (`_position`, `Scene.current()`) runs
+or scene state (`_position`, `Scene.current()`) runs
 `Actor.refreshLiveState` and `Scene.stampCurrent` before it, as
 `Main` does.
 -}

@@ -41,10 +41,10 @@ import WebGL.Texture as GLTexture
 import Zak exposing (Effect(..), LogLevel(..), Value(..), World)
 
 
-{-| Fallback pixel scaling factor, used only while a room's `SceneAssets`
-haven't loaded yet -- every other room uses its own authored
-`Scene.roomScale` instead (`sceneScalingFor`). Replaces the old hardcoded `sceneScaling = 4`
-constant, which was silently wrong for any room whose real `roomScale`
+{-| Fallback pixel scaling factor, used only while a scene's `SceneAssets`
+haven't loaded yet -- every other scene uses its own authored
+`Scene.pixelScale` instead (`sceneScalingFor`). Replaces the old hardcoded `sceneScaling = 4`
+constant, which was silently wrong for any scene whose real `pixelScale`
 isn't 4 (`MainStreet.json`/`AStreet.json` are both 3).
 -}
 defaultSceneScaling : Float
@@ -52,13 +52,13 @@ defaultSceneScaling =
     4
 
 
-{-| The current room's own authored `roomScale` if its `Scene` has
+{-| The current scene's own authored `pixelScale` if its `Scene` has
 loaded, `defaultSceneScaling` otherwise.
 -}
 sceneScalingFor : Maybe SceneAssets -> Float
 sceneScalingFor maybeAssets =
     maybeAssets
-        |> Maybe.map (\assets -> toFloat assets.scene.roomScale)
+        |> Maybe.map (\assets -> toFloat assets.scene.pixelScale)
         |> Maybe.withDefault defaultSceneScaling
 
 
@@ -76,9 +76,9 @@ screenHeight =
     720
 
 
-{-| The camera window in room-space pixels: the screen divided by the
-room's own `roomScale`. Every room is authored so that its full height
-fits (`size.y * roomScale` is 720); a room wider than the camera window
+{-| The camera window in scene-space pixels: the screen divided by the
+scene's own `pixelScale`. Every scene is authored so that its full height
+fits (`size.y * pixelScale` is 720); a scene wider than the camera window
 pans horizontally (`Camera`), a narrower one just fits.
 -}
 cameraSize : Float -> ( Float, Float )
@@ -96,7 +96,7 @@ type alias PlayingModel =
 
     -- The right-click verb pop-up, while it's open (`openVerbMenu`).
     , verbMenu : Maybe VerbMenu
-    , rooms : Zipper Scene
+    , scenes : Zipper Scene
     , actors : Dict ActorId Actor
 
     {- The live "who is the player controlling right now" selection --
@@ -118,40 +118,36 @@ type alias PlayingModel =
     , camera : Camera
     , fx : SceneFx
 
-    -- The current room's armed triggers (`Engine.Trigger`), armed by
-    -- `ChangeRoom` and run each frame by `updateTriggers`.
+    -- The current scene's armed triggers (`Engine.Trigger`), armed by
+    -- `ChangeScene` and run each frame by `updateTriggers`.
     , triggers : Triggers
     , zakState : World
 
-    -- Rendering assets for every room/costume in `Manifest`, all loaded
-    -- upfront (see `LoadingModel`) before `Playing` is ever reached --
-    -- `scenes` is keyed by the room's name (its asset key, not its
-    -- engine id) and `costumeAnimations` by costume name (a rig's
-    -- animation list is inherently costume-specific, e.g.
-    -- `"DeloresAnimation"`) -- but `spriteSheets`/`glTextures` are keyed
-    -- by *sheet name* (`Scene.sheet` / a costume's own
-    -- `(List.head animations).sheet`) and shared between the two: a
-    -- `SpriteSheet`/`Texture` is identified by its own sheet, not by
-    -- whichever room or costume happens to reference it, and real sheet
-    -- names never collide across the two uses (no room named
-    -- `"Delores"`, no costume sheet named `"Diner"`). Split into separate
-    -- dicts (rather than one `Dict String (LoadStatus SceneAssets)`)
-    -- because `sceneAssetsFor`/`costumeAssetsFor` only ever learn a
-    -- sheet's own name once its `Scene`/`Animation` has decoded --
-    -- combined with `Assets.map2` on lookup instead of stored pre-joined.
-    , scenes : Dict String (LoadStatus Scene)
+    -- Rendering assets for every scene/costume in `Manifest`, all loaded
+    -- upfront (see `LoadingModel`) before `Playing` is ever reached. The
+    -- scenes themselves are `scenes`, above. `costumeAnimations` is keyed
+    -- by costume name (a rig's animation list is inherently
+    -- costume-specific, e.g. `"DeloresAnimation"`), but
+    -- `spriteSheets`/`glTextures` are keyed by *sheet name*
+    -- (`Scene.sheet` / a costume's own `(List.head animations).sheet`)
+    -- and shared between the two: a `SpriteSheet`/`Texture` is
+    -- identified by its own sheet, not by whichever scene or costume
+    -- happens to reference it, and real sheet names never collide across
+    -- the two uses (no scene named `"Delores"`, no costume sheet named
+    -- `"Diner"`). `sceneAssetsFor`/`costumeAssetsFor` join them on
+    -- lookup (`Assets.map2`) instead of storing them pre-joined.
     , costumeAnimations : Dict String (LoadStatus (List Animation))
     , spriteSheets : Dict String (LoadStatus SpriteSheet)
     , glTextures : Dict String (LoadStatus GLTexture.Texture)
 
-    -- Every room's layer meshes, built once in `initPlaying` (see
+    -- Every scene's layer meshes, built once in `initPlaying` (see
     -- `Engine.Scene.layerMeshes`) -- kept here, not rebuilt in `view`,
     -- so each mesh keeps its JS identity and its GPU buffers stay cached.
     , sceneLayerMeshes : Dict String (List Scene.LayerMesh)
     }
 
 
-{-| A room's full renderable bundle -- `Engine.Scene`'s `entitiesBehindActors`/
+{-| A scene's full renderable bundle -- `Engine.Scene`'s `entitiesBehindActors`/
 `entitiesInFrontOfActors` need the decoded geometry, its matching sprite
 sheet's frame data, and the loaded WebGL texture those frames crop from,
 all three together. `layerMeshes` is the prebuilt geometry for the
@@ -165,45 +161,29 @@ type alias SceneAssets =
     }
 
 
-{-| Looks up a room's `SceneAssets`: `Loaded` only once the `Scene`
-itself is `Loaded` _and_ the `SpriteSheet`/`Texture` its own `sheet`
-names have landed too, `Failed` if any of the three has, `Loading`
-otherwise (including a room nothing has requested yet, via `Dict.get`'s
-`Nothing` -> `NotAsked` default). Has to branch on `scenes` explicitly
-(rather than just chaining `Assets.map2` three times) because
-`spriteSheets`/`glTextures` are keyed by _sheet name_, which isn't even
-known until the `Scene` itself has decoded.
+{-| `scene`'s `SceneAssets`: `Loaded` once the `SpriteSheet` and
+`Texture` its `sheet` names have, `Failed` if either has. Every scene is
+itself already decoded by the time the game is `Playing` (it's one of
+`model.scenes`); only its sheet's assets are looked up.
 -}
-sceneAssetsFor : String -> PlayingModel -> LoadStatus SceneAssets
-sceneAssetsFor roomId model =
-    case Dict.get roomId model.scenes |> Maybe.withDefault Assets.NotAsked of
-        Assets.Loaded scene ->
-            Assets.map2
-                (\spriteSheet texture ->
-                    SceneAssets scene spriteSheet texture (Dict.get roomId model.sceneLayerMeshes |> Maybe.withDefault [])
-                )
-                (Dict.get scene.sheet model.spriteSheets |> Maybe.withDefault Assets.NotAsked)
-                (Dict.get scene.sheet model.glTextures |> Maybe.withDefault Assets.NotAsked)
-
-        Assets.NotAsked ->
-            Assets.NotAsked
-
-        Assets.Loading ->
-            Assets.Loading
-
-        Assets.Failed message ->
-            Assets.Failed message
+sceneAssetsFor : Scene -> PlayingModel -> LoadStatus SceneAssets
+sceneAssetsFor scene model =
+    Assets.map2
+        (\spriteSheet texture ->
+            SceneAssets scene spriteSheet texture (Dict.get scene.name model.sceneLayerMeshes |> Maybe.withDefault [])
+        )
+        (Dict.get scene.sheet model.spriteSheets |> Maybe.withDefault Assets.NotAsked)
+        (Dict.get scene.sheet model.glTextures |> Maybe.withDefault Assets.NotAsked)
 
 
 {-| `sceneAssetsFor`, collapsed to a `Maybe` -- `Just` only once `Loaded`
-(a room still loading, failed, never requested at all, or with no real
-`Scene` at all -- all become `Nothing` alike). What `sceneView`'s WebGL
-branch actually wants: "is there a real scene to render/size against
+(a sheet still loading or failed becomes `Nothing`). What `sceneView`'s
+WebGL branch actually wants: "is there a scene to render/size against
 right now, yes or no."
 -}
-loadedSceneAssets : String -> PlayingModel -> Maybe SceneAssets
-loadedSceneAssets roomId model =
-    case sceneAssetsFor roomId model of
+loadedSceneAssets : Scene -> PlayingModel -> Maybe SceneAssets
+loadedSceneAssets scene model =
+    case sceneAssetsFor scene model of
         Assets.Loaded assets ->
             Just assets
 
@@ -256,7 +236,7 @@ loadedCostumeAssets name model =
 
 {-| Calls the Zak global `name` (`Engine.callGlobal`) after stamping the
 live state its scripts read: every actor's (`Actor.refreshLiveState`:
-`_position`, `_is_walking`, ...) and the current room
+`_position`, `_is_walking`, ...) and the current scene
 (`Scene.stampCurrent`, for `Scene.current()`). Used for every
 engine-called `_on_*` entry point of `Game/SystemHelpers.zak`.
 -}
@@ -264,7 +244,7 @@ callZak : String -> List Value -> PlayingModel -> ( List WorldChange, World )
 callZak name args model =
     model.zakState
         |> Actor.refreshLiveState model.actors
-        |> Scene.stampCurrent (Zipper.current model.rooms)
+        |> Scene.stampCurrent (Zipper.current model.scenes)
         |> Engine.callGlobal name args
 
 
@@ -280,7 +260,7 @@ updateActor id fn actors =
 no costume (or whose costume hasn't loaded yet), which makes
 `Engine.Actor`'s anchor math a no-op, same as before the anchor existed.
 Named around the actor, not the costume lookup that happens to resolve
-it, since that's the concept every caller (`Actor.walkTo`/`placeIntoRoom`/
+it, since that's the concept every caller (`Actor.walkTo`/`placeIntoScene`/
 `absAnchor`/`isCloseTo`) actually cares about.
 -}
 actorSize : PlayingModel -> Actor -> Vec2
@@ -291,8 +271,8 @@ actorSize model actor =
         |> Maybe.withDefault (Vector2.vec2 0 0)
 
 
--- Every rendering asset (`scenes`/`spriteSheets`/`glTextures`/
--- `costumeAnimations`) is loaded upfront, in full, before `Playing` is
+-- Every rendering asset (`spriteSheets`/`glTextures`/
+-- `costumeAnimations`, and the scenes themselves) is loaded upfront, in full, before `Playing` is
 -- ever reached (see `Manifest.elm`/`LoadingModel`) -- so unlike the
 -- lazy, discover-as-Zak-runs fetch cascade this used to be, nothing
 -- here ever triggers a fetch mid-game any more.
@@ -321,11 +301,7 @@ simple "N / `Manifest.totalFiles`" progress display; `tryStartPlaying`
 only actually starts the game once every one of the five dicts below is
 fully `Loaded`.
 
-No save data is fetched at boot -- `game/init.json` used to be (its every
-entry was already stale: actor ids from the removed `TestRoom`, `"$Hero"`
-predating the real `Delores` rename, `SaveGame.restore`'s own "unmatched
-id survives untouched" semantics meant it never actually overrode
-anything for a _live_ actor either) -- `Actor.objectActors` (scene
+No save data is fetched at boot -- `Actor.objectActors` (scene
 geometry) plus whatever `Engine.Boot.attachBehaviors` creates by running
 Zak (real, scripted actors like Delores/Coroner -- see
 `Engine.Natives.defineActor`'s own doc) together build every actor
@@ -345,8 +321,8 @@ type alias LoadingModel =
     }
 
 
-{-| The room the game boots directly into -- matches `World.startupScript`'s
-own `ChangeRoom Actor.heroId "MainStreetDoor"`. Also the key `Manifest.scenes`
+{-| The scene the game boots directly into -- matches `World.startupScript`'s
+own `ChangeScene Actor.heroId "MainStreetDoor"`. Also the key `Manifest.scenes`
 must carry (`tryStartPlaying`/`startPlaying` fail loudly, via `BootFailed`,
 if it doesn't).
 -}
@@ -402,11 +378,8 @@ init () =
 
 
 {-| Every manifest scene becomes a real `Zipper` member, re-focused onto
-`startingScene` (so which room the game opens on is unchanged) -- replaces
-the old `World.rooms`, which only ever built a `Zipper.singleton` of the
-one starting scene, structurally unable to hold any other room even
-though every other scene is now a fully-loaded asset by this point
-(`Manifest`-driven loading, `LoadingModel`). `Bank` (a real asset with no
+`startingScene`, so the game opens on it. Every scene is a fully-loaded
+asset by this point (`Manifest`-driven loading, `LoadingModel`). `Bank` (a real asset with no
 matching `.zak`/`define_scene`) rides along harmlessly -- it just never
 gets Zak behavior attached, the same "structural presence, no hard
 error" treatment any other unmatched entity already gets elsewhere in
@@ -416,7 +389,7 @@ The `Maybe.withDefault` fallback is structurally unreachable, not a real
 path: `Zipper.fromList` only returns `Nothing` for an empty list, but
 `scenes` is always non-empty here (`startingScene` itself came from a
 successful `Dict.get` on this exact same dict, in `startPlaying`).
-The starting-room lookup only fails if no zipper member has that
+The starting-scene lookup only fails if no zipper member has that
 name, but `startingScene` *is* one of `Dict.values scenes`, so it's
 always a member of the zipper just built from that list. Kept only
 because Elm requires a total function -- reusing `startingScene` itself
@@ -437,21 +410,21 @@ initPlaying startingScene scenes spriteSheetData textures costumeAnimations sour
         zakState =
             Zak.init (Natives.natives ++ Actor.natives ++ Scene.natives ++ Boot.natives sourceTexts)
 
-        -- A placeholder camera only -- the initial `ChangeRoom`
+        -- A placeholder camera only -- the initial `ChangeScene`
         -- `startPlaying` builds once boot picks a `currentActorId` (the
         -- very first `pendingChanges` entry, processed on the first
         -- `AnimationFrame`) immediately re-inits this for real via
-        -- `applyChangesHelp`'s `ChangeRoom` branch. Still worth getting
+        -- `applyChangesHelp`'s `ChangeScene` branch. Still worth getting
         -- right rather than reaching for `default*`: `startingScene` is
         -- already the real starting `Scene` right here, so there's no
         -- reason to flash the wrong aspect ratio for even one frame.
         ( width, height ) =
-            cameraSize (toFloat startingScene.roomScale)
+            cameraSize (toFloat startingScene.pixelScale)
     in
     { hoverText = Nothing
     , inventory = []
     , verbMenu = Nothing
-    , rooms = buildScenes startingScene scenes
+    , scenes = buildScenes startingScene scenes
     , actors = Dict.empty
     , currentActorId = Nothing
     , pendingChanges = []
@@ -462,13 +435,12 @@ initPlaying startingScene scenes spriteSheetData textures costumeAnimations sour
     , triggers = Trigger.none
     , zakState = zakState
 
-    -- Every room/costume, not just the starting one, is already `Loaded`
+    -- Every scene/costume, not just the starting one, is already `Loaded`
     -- here -- `loading`'s own five dicts are the entirety of `Manifest`,
     -- so there's nothing left to fetch lazily once `Playing` starts. Kept
     -- as `LoadStatus`-wrapped dicts (rather than bare `Scene`/etc dicts)
     -- purely so `sceneAssetsFor`/`costumeAssetsFor`'s existing `Dict.get`
     -- + `Assets.map2` lookups don't need their own shape.
-    , scenes = Dict.map (\_ scene -> Assets.Loaded scene) scenes
     , spriteSheets = Dict.map (\_ spriteSheet -> Assets.Loaded spriteSheet) spriteSheetData
     , costumeAnimations = Dict.map (\_ animations -> Assets.Loaded animations) costumeAnimations
     , glTextures = Dict.map (\_ texture -> Assets.Loaded texture) textures
@@ -534,7 +506,7 @@ update msg model =
 `consoleLogs` (a script's own `Debug.log*`, plus the engine's own
 `logError`s) goes to the browser console, and the buffer is emptied.
 Draining here, once, rather than next to each of the many places a line
-can be added (clicks, ticks, `ChangeRoom`, `callGlobal`, ...), means a
+can be added (clicks, ticks, `ChangeScene`, `callGlobal`, ...), means a
 new one can't forget to.
 -}
 withConsoleLogs : ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
@@ -602,7 +574,7 @@ logError =
 "Enter Diner"), drawn at `position` (screen pixels) -- by asking Zak:
 `Game/SystemHelpers.zak`'s `_create_hover_name(object)`, a port of real
 DeloresDev's own function of that name, for the hovered object's Zak
-table (a room object's or an inventory item's alike). A string answer is
+table (a scene object's or an inventory item's alike). A string answer is
 shown; `nil` (no `name`, or no such default verb) shows nothing, as does
 nothing hovered at all.
 
@@ -699,7 +671,7 @@ screenPoint event =
 
 
 {-| The Zak table under the mouse: an inventory item first (the row is
-drawn on top of the room), else a room object/actor. A JSON-only room
+drawn on top of the scene), else a scene object/actor. A JSON-only scene
 object (no `define_object`, e.g. Diner's counter) has no table -- in
 DeloresDev terms it has no `name` -- so it counts as nothing hovered.
 -}
@@ -711,13 +683,13 @@ hoveredTable event model =
 
         Nothing ->
             let
-                room =
-                    Zipper.current model.rooms
+                scene =
+                    Zipper.current model.scenes
 
-                roomPoint =
-                    toRoomPoint event.offsetPos (sceneScalingFor (loadedSceneAssets room.name model)) model.camera
+                scenePoint =
+                    toScenePoint event.offsetPos (sceneScalingFor (loadedSceneAssets scene model)) model.camera
             in
-            Actor.findAt model.currentActorId roomPoint (Actor.actorsInScene (Just room.id) model.actors)
+            Actor.findAt model.currentActorId scenePoint (Actor.actorsInScene (Just scene.id) model.actors)
                 |> Maybe.andThen .zakBehavior
 
 
@@ -893,7 +865,7 @@ is ever placed against a costume size of `vec2 0 0` and corrected later.
 startPlaying : LoadingModel -> Dict String String -> Dict String Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String (List Animation) -> ( Model, Cmd Msg )
 startPlaying loading sourceTexts loadedScenes spriteSheetData textures costumes =
     let
-        -- Rooms get their engine ids here: 1, 2, ... in name order (their
+        -- Scenes get their engine ids here: 1, 2, ... in name order (their
         -- own namespace, apart from actors).
         scenes =
             loadedScenes
@@ -908,15 +880,15 @@ startPlaying loading sourceTexts loadedScenes spriteSheetData textures costumes 
         Just startingScene ->
             let
                 -- Every loaded scene's own geometry becomes real,
-                -- clickable object-actors, not just the starting room's --
-                -- "there's nothing special about the starting room," the
-                -- same principle `buildScenes` already applies to the room
-                -- `Zipper` itself, above. `ChangeRoom`'s own handler only
+                -- clickable object-actors, not just the starting scene's --
+                -- "there's nothing special about the starting scene," the
+                -- same principle `buildScenes` already applies to the scene
+                -- `Zipper` itself, above. `ChangeScene`'s own handler only
                 -- ever updates the *arriving* actor's record, it never
-                -- creates a destination room's object-actors, so this is
+                -- creates a destination scene's object-actors, so this is
                 -- the one place that has to happen for any of them. Each
                 -- object gets its own id, from `Engine.firstObjectId` on,
-                -- so names repeated across rooms (`star1`, `streetLight1`)
+                -- so names repeated across scenes (`star1`, `streetLight1`)
                 -- stay distinct actors.
                 allObjectActors =
                     scenes
@@ -939,18 +911,18 @@ startPlaying loading sourceTexts loadedScenes spriteSheetData textures costumes 
                                     | actors = allObjectActors
                                     , zakState =
                                         reseedZakState loading.randomSeedMillis model.zakState
-                                            |> Boot.seedRooms model.rooms allObjectActors
+                                            |> Boot.seedScenes model.scenes allObjectActors
                                 }
                            )
 
                 ( bootedModel, changes ) =
-                    case Boot.attachBehaviors sourceTexts modelWithActors.zakState modelWithActors.actors modelWithActors.rooms of
+                    case Boot.attachBehaviors sourceTexts modelWithActors.zakState modelWithActors.actors modelWithActors.scenes of
                         Ok result ->
-                            ( { modelWithActors | actors = result.actors, rooms = result.rooms, zakState = result.state }, result.changes )
+                            ( { modelWithActors | actors = result.actors, scenes = result.scenes, zakState = result.state }, result.changes )
 
                         Err error ->
                             -- As if Engine.Boot's sources had defined nothing -- every
-                            -- actor/room just keeps using `Actor.elmDispatch`'s generic
+                            -- actor/scene just keeps using `Actor.elmDispatch`'s generic
                             -- fallback replies, same as before this module existed.
                             -- Logged, not silent: a broken .zak file used to fail with
                             -- zero diagnostic signal anywhere. `Zak.errorToString`
@@ -983,10 +955,10 @@ startPlaying loading sourceTexts loadedScenes spriteSheetData textures costumes 
                 afterBoot =
                     applyChangesHelp 0 changes bootedModel
 
-                -- Placing the starting actor into the starting room is now
+                -- Placing the starting actor into the starting scene is now
                 -- real content too -- `Boot.zak`'s own `main()` ends with a
                 -- real `Scene.enter_from(Diner.MainStreetDoor)` call, which
-                -- queues its own `ChangeRoom` effect exactly like any other
+                -- queues its own `ChangeScene` effect exactly like any other
                 -- door transition, already applied above as part of
                 -- `changes`/`afterBoot`. Nothing left to synthesize here --
                 -- `afterBoot` already reflects it. Only the "did boot even
@@ -1001,7 +973,7 @@ startPlaying loading sourceTexts loadedScenes spriteSheetData textures costumes 
                             afterBoot
 
                         Nothing ->
-                            logMessage LogWarning "Zak boot warning: main() never called Actor.select -- no actor is placed in the starting room" afterBoot
+                            logMessage LogWarning "Zak boot warning: main() never called Actor.select -- no actor is placed in the starting scene" afterBoot
             in
             ( Playing newModel, Cmd.none )
 
@@ -1040,11 +1012,11 @@ playingUpdate msg model =
                 dt =
                     min (1 / 15) (toFloat (Time.posixToMillis time - Time.posixToMillis model.lastFrameTime) / 1000)
 
-                room =
-                    Zipper.current model.rooms
+                scene =
+                    Zipper.current model.scenes
 
                 actors =
-                    Actor.actorsInScene (Just room.id) model.actors
+                    Actor.actorsInScene (Just scene.id) model.actors
 
                 newModel =
                     List.foldl
@@ -1074,7 +1046,7 @@ playingUpdate msg model =
                                                 y =
                                                     (Actor.absAnchor size updatedActor).y
                                             in
-                                            { updatedActor | zOrder = Actor.actorZOrder room.size.y y, costumeSize = Just size }
+                                            { updatedActor | zOrder = Actor.actorZOrder scene.size.y y, costumeSize = Just size }
 
                                         Nothing ->
                                             updatedActor
@@ -1124,7 +1096,7 @@ playingUpdate msg model =
                 Nothing ->
                     -- The hover text previews what a left-click would do -- built
                     -- in Zak (`createHoverText`), for an inventory item (checked
-                    -- first: the row is drawn on top) or a room object alike --
+                    -- first: the row is drawn on top) or a scene object alike --
                     -- and follows the mouse while it's over one.
                     ( createHoverText (hoveredTable event model) (screenPoint event) model
                     , Cmd.none
@@ -1164,7 +1136,7 @@ playingUpdate msg model =
             ( model, Cmd.none )
 
 
-{-| A click with no verb pop-up open: an inventory item, a room object
+{-| A click with no verb pop-up open: an inventory item, a scene object
 or the floor. A right click on an item or an object opens the pop-up
 (`openVerbMenu`), a left click hands it to `_on_object_clicked`.
 -}
@@ -1174,11 +1146,11 @@ clickedOutsideMenu event model =
         rightClick =
             event.button == SecondButton
 
-        room =
-            Zipper.current model.rooms
+        scene =
+            Zipper.current model.scenes
 
-        roomPoint =
-            toRoomPoint event.offsetPos (sceneScalingFor (loadedSceneAssets room.name model)) model.camera
+        scenePoint =
+            toScenePoint event.offsetPos (sceneScalingFor (loadedSceneAssets scene model)) model.camera
 
         clickTable table =
             if rightClick then
@@ -1201,7 +1173,7 @@ clickedOutsideMenu event model =
                 clickTable slot.item
 
             Nothing ->
-                case Actor.findAt model.currentActorId roomPoint (Actor.actorsInScene (Just room.id) model.actors) of
+                case Actor.findAt model.currentActorId scenePoint (Actor.actorsInScene (Just scene.id) model.actors) of
                     Just target ->
                         case target.zakBehavior of
                             Just table ->
@@ -1222,16 +1194,16 @@ clickedOutsideMenu event model =
                                 )
 
                     Nothing ->
-                        -- Clicked on room instead
+                        -- Clicked on scene instead
                         let
                             changes =
                                 case model.currentActorId |> Maybe.andThen (\id -> Actor.get id model.actors) of
                                     Just hero ->
-                                        if Actor.isCloseTo (actorSize model hero) roomPoint hero then
+                                        if Actor.isCloseTo (actorSize model hero) scenePoint hero then
                                             []
 
                                         else
-                                            [ ActorWalkToPosition hero.id roomPoint Nothing
+                                            [ ActorWalkToPosition hero.id scenePoint Nothing
                                             ]
 
                                     Nothing ->
@@ -1257,7 +1229,7 @@ nothingHappens model =
             []
 
 
-{-| Opens the verb pop-up for `table` (a room object's or an inventory
+{-| Opens the verb pop-up for `table` (a scene object's or an inventory
 item's Zak table), right-clicked at `clickPoint` (screen pixels): asks
 Zak's `_verbs_for` for the rows (read-only, like the hover text) and lays
 them out (`VerbMenu.open`). No verbs opens nothing. The hover text is
@@ -1296,24 +1268,24 @@ applyChanges dt model =
     applyChangesHelp dt model.pendingChanges model
 
 
-{-| Runs the current room's triggers (`Engine.Trigger`) against the
+{-| Runs the current scene's triggers (`Engine.Trigger`) against the
 selected actor's feet, and calls the Zak global `_on_trigger` for each
 one they just walked into or out of. Runs after `applyChanges`, so it
 sees where the actor is now, a `place_at` included; what the scripts ask
 for is applied next frame, as for `_on_actor_arrived`.
 
 Only the selected actor counts, as in TWP, and only while it's in the
-current room.
+current scene.
 -}
 updateTriggers : PlayingModel -> PlayingModel
 updateTriggers model =
     let
-        room =
-            Zipper.current model.rooms
+        scene =
+            Zipper.current model.scenes
     in
     case model.currentActorId |> Maybe.andThen (\id -> Actor.get id model.actors) of
         Just actor ->
-            if actor.roomId == Just room.id then
+            if actor.sceneId == Just scene.id then
                 let
                     ( crossings, triggers ) =
                         Trigger.update (Actor.absAnchor (actorSize model actor) actor) model.actors model.triggers
@@ -1353,25 +1325,25 @@ callTrigger actor crossing model =
 
 
 {-| Settles every actor's finished animation (`Actor.settleIfFinished`),
-in any room, with its own assets: its costume's, or its room's for an
+in any scene, with its own assets: its costume's, or its scene's for an
 object. Runs after `applyChanges`, so an animation a script just started
 is already there, and before `tickZak`, so the scripts see it end
 (`Actor.is_animating`, `Thread.wait_while_animating`) on the frame it
-does. An actor in no room, or whose assets aren't loaded, is left as it
+does. An actor in no scene, or whose assets aren't loaded, is left as it
 is.
 -}
 settleAnimations : Posix -> PlayingModel -> PlayingModel
 settleAnimations time model =
     let
-        roomNames =
-            Zipper.toList model.rooms
-                |> List.map (\room -> ( room.id, room.name ))
+        scenesById =
+            Zipper.toList model.scenes
+                |> List.map (\scene -> ( scene.id, scene ))
                 |> Dict.fromList
 
         settle _ actor =
-            actor.roomId
-                |> Maybe.andThen (\roomId -> Dict.get roomId roomNames)
-                |> Maybe.andThen (\roomName -> loadedSceneAssets roomName model)
+            actor.sceneId
+                |> Maybe.andThen (\sceneId -> Dict.get sceneId scenesById)
+                |> Maybe.andThen (\scene -> loadedSceneAssets scene model)
                 |> Maybe.andThen (\sceneAssets -> resolveCostumeAssets model sceneAssets actor)
                 |> Maybe.map (\assets -> Actor.settleIfFinished time assets.animations actor)
                 |> Maybe.withDefault actor
@@ -1467,9 +1439,9 @@ applyChangesHelp dt changes model =
                         -- Diner) paths through its own walkboxes.
                         walkboxes =
                             walker
-                                |> Maybe.andThen .roomId
-                                |> Maybe.andThen (\roomId -> Zipper.toList model.rooms |> List.find (\room -> room.id == roomId))
-                                |> Maybe.withDefault (Zipper.current model.rooms)
+                                |> Maybe.andThen .sceneId
+                                |> Maybe.andThen (\sceneId -> Zipper.toList model.scenes |> List.find (\scene -> scene.id == sceneId))
+                                |> Maybe.withDefault (Zipper.current model.scenes)
                                 |> .walkboxes
 
                         newActors =
@@ -1558,14 +1530,14 @@ applyChangesHelp dt changes model =
                 TriggerDisabled triggerId ->
                     applyChangesHelp dt rest { model | triggers = Trigger.disable triggerId model.triggers }
 
-                ChangeRoom actorId doorId ->
+                ChangeScene actorId doorId ->
                     let
-                        -- Captured before `room` below is reassigned to
+                        -- Captured before `scene` below is reassigned to
                         -- the destination scene -- `runExit` needs to
                         -- fire on the scene actually being left, not on
                         -- wherever we're headed.
-                        oldRoom =
-                            Zipper.current model.rooms
+                        oldScene =
+                            Zipper.current model.scenes
                     in
                     case Actor.get doorId model.actors of
                         Nothing ->
@@ -1573,22 +1545,22 @@ applyChangesHelp dt changes model =
                             { model | pendingChanges = [ ScriptError ("No door with id " ++ String.fromInt doorId) ] }
 
                         Just door ->
-                            case door.roomId of
-                                Just roomId ->
-                                    case Scene.find roomId model.rooms of
-                                        Just newRooms ->
+                            case door.sceneId of
+                                Just sceneId ->
+                                    case Scene.find sceneId model.scenes of
+                                        Just newScenes ->
                                             let
-                                                room =
-                                                    Zipper.current newRooms
+                                                scene =
+                                                    Zipper.current newScenes
 
                                                 ( width, height ) =
-                                                    cameraSize (sceneScalingFor (loadedSceneAssets room.name model))
+                                                    cameraSize (sceneScalingFor (loadedSceneAssets scene model))
 
                                                 -- Snap onto where her feet arrive, then follow her,
-                                                -- as TWP's `follow` does on a room change: no slide
-                                                -- from the room's edge.
+                                                -- as TWP's `follow` does on a scene change: no slide
+                                                -- from the scene's edge.
                                                 newCamera =
-                                                    Camera.init width height room.size.x room.size.y
+                                                    Camera.init width height scene.size.x scene.size.y
                                                         |> Camera.at (Actor.absUsePosition door)
                                                         |> Camera.follow actorId
 
@@ -1598,24 +1570,24 @@ applyChangesHelp dt changes model =
                                                         |> Maybe.withDefault (Vector2.vec2 0 0)
 
                                                 newActors =
-                                                    updateActor actorId (Actor.placeIntoRoom size (Actor.absUsePosition door) (Direction.opposite door.useDirection) roomId) model.actors
+                                                    updateActor actorId (Actor.placeIntoScene size (Actor.absUsePosition door) (Direction.opposite door.useDirection) sceneId) model.actors
 
-                                                -- Queue changes found in room "exit" and "enter" scripts
+                                                -- Queue changes found in scene "exit" and "enter" scripts
                                                 -- (Zak-first, same fallback shape Actor.runScript uses).
-                                                -- The old room's local threads already stopped when
+                                                -- The old scene's local threads already stopped when
                                                 -- `Scene.enter_from` asked for this change.
                                                 ( exitChanges, zakState1 ) =
-                                                    Scene.runExit oldRoom model.zakState
+                                                    Scene.runExit oldScene model.zakState
 
                                                 -- Fresh live state first, with her already in the new
-                                                -- room: at boot this runs before any `tickZak` has
+                                                -- scene: at boot this runs before any `tickZak` has
                                                 -- stamped anything (the Diner's `move_flame` reads its
                                                 -- spots' `_position`).
                                                 ( enterChanges, zakState2 ) =
                                                     zakState1
-                                                        |> Scene.stampCurrent room
+                                                        |> Scene.stampCurrent scene
                                                         |> Actor.refreshLiveState newActors
-                                                        |> Scene.runEnter room
+                                                        |> Scene.runEnter scene
 
                                                 nextChanges =
                                                     List.concat [ rest, exitChanges, enterChanges ]
@@ -1624,27 +1596,27 @@ applyChangesHelp dt changes model =
                                                 nextChanges
                                                 { model
                                                     | camera = newCamera
-                                                    , rooms = newRooms
+                                                    , scenes = newScenes
                                                     , actors = newActors
                                                     , zakState = zakState2
 
                                                     -- Armed before the enter changes are applied, as
                                                     -- DeloresDev arms them before `room.enter()`: an
-                                                    -- `enter` that disables one wins. The old room's go
+                                                    -- `enter` that disables one wins. The old scene's go
                                                     -- without a leave, as in TWP.
-                                                    , triggers = Trigger.arm zakState2 room newActors
+                                                    , triggers = Trigger.arm zakState2 scene newActors
 
-                                                    -- Whatever was under the mouse is in the old room.
+                                                    -- Whatever was under the mouse is in the old scene.
                                                     , hoverText = Nothing
                                                 }
 
                                         Nothing ->
                                             -- Stop consuming changes and just show an error
-                                            { model | pendingChanges = [ ScriptError ("Cannot find room " ++ String.fromInt roomId ++ " to change to") ] }
+                                            { model | pendingChanges = [ ScriptError ("Cannot find scene " ++ String.fromInt sceneId ++ " to change to") ] }
 
                                 Nothing ->
                                     -- Stop consuming changes and just show an error
-                                    { model | pendingChanges = [ ScriptError ("Door " ++ door.name ++ " is not in room") ] }
+                                    { model | pendingChanges = [ ScriptError ("Door " ++ door.name ++ " is not in scene") ] }
 
                 ActorPlayAnimation actorId animationName loop ->
                     let
@@ -1666,7 +1638,7 @@ applyChangesHelp dt changes model =
                                 Actor.Playing { startTime = model.lastFrameTime, loop = False }
                     in
                     -- Fire-and-continue, like ActorPlayAnimation. Applies
-                    -- to an object in any room (all of them are actors from
+                    -- to an object in any scene (all of them are actors from
                     -- load time), so a door's pair can change while unseen.
                     applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setState state playback) model.actors }
 
@@ -1694,18 +1666,18 @@ applyChangesHelp dt changes model =
                     -- hardcoded `Engine.Actor.heroId` constant.
                     applyChangesHelp dt rest { model | currentActorId = Just actorId }
 
-                ActorPlaceAtPosition actorId roomId pos facing ->
+                ActorPlaceAtPosition actorId sceneId pos facing ->
                     let
                         place a =
                             Actor.stopWalking a
-                                |> Actor.placeIntoRoom (actorSize model a) pos (Maybe.withDefault a.direction facing) roomId
+                                |> Actor.placeIntoScene (actorSize model a) pos (Maybe.withDefault a.direction facing) sceneId
 
                         newActors =
                             updateActor actorId place model.actors
                     in
                     applyChangesHelp dt rest { model | actors = newActors }
 
-                ActorPlaceAtObject actorId roomId targetId ->
+                ActorPlaceAtObject actorId sceneId targetId ->
                     -- Resolved here, from the live target, into an
                     -- ordinary placement: its use position, facing its
                     -- use direction (`Actor.usePlace`).
@@ -1715,7 +1687,7 @@ applyChangesHelp dt changes model =
                                 use =
                                     Actor.usePlace (actorSize model target) target
                             in
-                            applyChangesHelp dt (ActorPlaceAtPosition actorId roomId use.position (Just use.facing) :: rest) model
+                            applyChangesHelp dt (ActorPlaceAtPosition actorId sceneId use.position (Just use.facing) :: rest) model
 
                         Nothing ->
                             applyChangesHelp dt rest model
@@ -1769,7 +1741,7 @@ applyChangesHelp dt changes model =
             { model | pendingChanges = [] }
 
 
-toRoomPoint point scaling camera =
+toScenePoint point scaling camera =
     point
         |> Vector2.fromTuple
         |> Vector2.scale (1 / scaling)
@@ -1812,9 +1784,9 @@ mouseOptions =
 {-| Resolves an actor's own costume assets for this frame, from whichever
 source its kind uses (`Engine.isObject`, the id range):
 
-  - a room object's animations come from its room's JSON
-    (`ObjectEntry.animations`, found by name in the current room's
-    `sceneAssets.scene.objects`), drawn with that room's already-loaded
+  - a scene object's animations come from its scene's JSON
+    (`ObjectEntry.animations`, found by name in the current scene's
+    `sceneAssets.scene.objects`), drawn with that scene's already-loaded
     sprite sheet and texture;
   - a character wears a separately loaded, Zak-named costume
     (`Actor.costumeName`: `default_costume`, or `Actor.set_costume`'s
@@ -1849,28 +1821,28 @@ resolveCostumeAssets model sceneAssets actor =
 
 
 {-| An actor's own entities for this frame -- resolves its `CostumeAssets`
-(`resolveCostumeAssets`, covering both a fetched costume and a room's own
+(`resolveCostumeAssets`, covering both a fetched costume and a scene's own
 object animations) then delegates the actual entity-building to
 `Engine.Actor.toEntity`, the same "resolve which assets apply here,
 build entities in `Engine.*`" split `Engine.Scene`'s own old `frameEntity`/
 `objectEntity` already established. `[]` whenever nothing resolves at
-all -- no costume field on this actor's `zakBehavior`, no matching room
+all -- no costume field on this actor's `zakBehavior`, no matching scene
 object with animations either, or the resolved costume's assets haven't
-finished loading yet. Called once per actor in the current room
+finished loading yet. Called once per actor in the current scene
 (`sceneView`), so any actor with a real costume -- fetched or
-room-embedded -- gets full rendering "for free," costumed actor and
+scene-embedded -- gets full rendering "for free," costumed actor and
 object alike.
 
-Also resolves the real, room-driven render scale here -- `Engine.Scene.
+Also resolves the real, scene-driven render scale here -- `Engine.Scene.
 scaleAt`, fed `sceneAssets.scene.scaling` (parsed via `Scene.parseScaling`
 -- already normalized into this codebase's own top-down convention at
-conversion time, `scripts/convert_wimpy.py`, so no `roomHeight` needed
+conversion time, `scripts/convert_wimpy.py`, so no `sceneHeight` needed
 here anymore) and this actor's own anchor Y (`pivot.y`, below) -- not raw
 `actor.position`, which differs from the anchor by a real, non-trivial
 amount for the default bottom-center anchor ratio.
 
 `pivot` (`Actor.absAnchor size actor`, the "where this actor is actually
-standing" point `walkTo`/`isCloseTo`/`ChangeRoom` already use) is passed
+standing" point `walkTo`/`isCloseTo`/`ChangeScene` already use) is passed
 through to `Engine.Actor.toEntity` alongside `scale` itself, not just
 used for the scale-curve lookup above -- `scale` needs to pivot around
 this exact same point when it's actually applied to the sprite
@@ -1920,24 +1892,24 @@ actorEntities projectionMatrix camera model sceneAssets actor =
 sceneView : PlayingModel -> Html Msg
 sceneView model =
     let
-        room =
-            Zipper.current model.rooms
+        scene =
+            Zipper.current model.scenes
 
-        -- A room whose real `Scene`/`SpriteSheet`/`Texture` have all
+        -- A scene whose real `Scene`/`SpriteSheet`/`Texture` have all
         -- loaded renders via one fully z-sorted WebGL canvas (`Engine
         -- .Scene.entitiesWithZOrder`, combined with Delores's own entity
-        -- and `Fx`'s own entities). Every other room (no matching
+        -- and `Fx`'s own entities). Every other scene (no matching
         -- `Scene` at all) draws nothing here -- can't happen once
-        -- `Playing` (every room in `Manifest.scenes` is `Loaded` before
+        -- `Playing` (every scene in `Manifest.scenes` is `Loaded` before
         -- boot even runs), kept as a total case only because `LoadStatus`
         -- itself still has to be pattern-matched.
         maybeSceneAssets =
-            loadedSceneAssets room.name model
+            loadedSceneAssets scene model
 
         -- The fixed screen (`screenWidth`/`screenHeight`) in real
         -- pixels: the WebGL canvas' own backing buffer, and (see below)
         -- this wrapper's own CSS box. `width`/`height` are the camera
-        -- window in room-space pixels, at the current room's own scale.
+        -- window in scene-space pixels, at the current scene's own scale.
         scaling =
             sceneScalingFor maybeSceneAssets
 
@@ -1984,9 +1956,9 @@ sceneView model =
                         projectionMatrix =
                             projection width height
 
-                        -- The room itself as one z-sorted list -- the scene's
+                        -- The scene itself as one z-sorted list -- the scene's
                         -- own layer entities and every actor's own entities in
-                        -- this room (costumed characters *and* objects
+                        -- this scene (costumed characters *and* objects
                         -- alike, both routed through `actorEntities`/
                         -- `Engine.Actor.toEntity` -- see that function's
                         -- own doc), sorted together by their shared numeric
@@ -1994,9 +1966,9 @@ sceneView model =
                         -- overlay entities, always drawn last.
                         --
                         -- The inventory row (`Engine.Ui.Inventory`) goes
-                        -- between the two: on top of the room, under the
+                        -- between the two: on top of the scene, under the
                         -- screen transitions. It's in screen pixels, not
-                        -- room units, hence its own projection.
+                        -- scene units, hence its own projection.
                         sortedEntities list =
                             list |> List.sortBy Tuple.first |> List.map Tuple.second
 
@@ -2009,13 +1981,13 @@ sceneView model =
                                     []
 
                         -- Background tiles are never lit: their art is
-                        -- already painted with the room's lighting (see
+                        -- already painted with the scene's lighting (see
                         -- `design/Lighting.md`). Actors pick their own tint
                         -- (`actorEntities`, `Engine.Lighting`).
                         entities =
                             sortedEntities
                                 (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture assets.layerMeshes
-                                    ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (Actor.actorsInScene (Just room.id) model.actors)
+                                    ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (Actor.actorsInScene (Just scene.id) model.actors)
                                 )
                                 ++ inventoryEntities
                                 ++ sortedEntities (SceneFx.entitiesWithZOrder projectionMatrix width height model.fx)
@@ -2033,7 +2005,7 @@ sceneView model =
         )
 
 
-{-| An orthographic projection mapping room-space pixels (top-left
+{-| An orthographic projection mapping scene-space pixels (top-left
 origin, X right, Y down -- the same logical `width`x`height` camera
 window `Camera`/the `Canvas` group already render into) to WebGL clip
 space. `bottom`/`top` are swapped from what "top-left origin, Y-down"
@@ -2060,9 +2032,9 @@ size; `projection` alone (mapping the logical camera window to the whole
 clip-space window) is what makes the GPU upscale to fill it, no CSS
 `transform: scale(...)` needed. `display: block` avoids the couple of
 stray pixels of whitespace a `<canvas>`'s default `display: inline`
-leaves below it (`.room__canvas canvas`'s own CSS rule already sets this
-via `app.css`, since this canvas is now a descendant of the
-`room__canvas`-classed wrapper).
+leaves below it (`.scene__canvas canvas`'s own CSS rule already sets this
+via `app.css`, since this canvas is a descendant of the
+`scene__canvas`-classed wrapper).
 -}
 webglLayer : Int -> Int -> List WebGL.Entity -> Html Msg
 webglLayer physicalWidth physicalHeight entities =
@@ -2082,16 +2054,16 @@ webglLayer physicalWidth physicalHeight entities =
 renderBalloons : PlayingModel -> List (Html Msg)
 renderBalloons model =
     let
-        room =
-            Zipper.current model.rooms
+        scene =
+            Zipper.current model.scenes
 
         scaling =
-            sceneScalingFor (loadedSceneAssets room.name model)
+            sceneScalingFor (loadedSceneAssets scene model)
 
         translation =
             Camera.translation model.camera
     in
-    Actor.actorsInScene (Just room.id) model.actors
+    Actor.actorsInScene (Just scene.id) model.actors
         |> List.map (\actor -> Actor.renderBalloon scaling model.currentActorId actor translation)
 
 
@@ -2102,7 +2074,7 @@ debugShowHotspots =
     True
 
 
-{-| DEBUG: a thin 1px red border around every current-room actor's real,
+{-| DEBUG: a thin 1px red border around every current-scene actor's real,
 absolute hotspot rect (`Actor.absHotspot`) -- lets a click's own target
 area be checked visually against where it's actually authored to be,
 using the exact same screen-space math `Actor.renderBalloon` already
@@ -2117,16 +2089,16 @@ renderHotspots model =
 
     else
         let
-            room =
-                Zipper.current model.rooms
+            scene =
+                Zipper.current model.scenes
 
             scaling =
-                sceneScalingFor (loadedSceneAssets room.name model)
+                sceneScalingFor (loadedSceneAssets scene model)
 
             translation =
                 Camera.translation model.camera
         in
-        Actor.actorsInScene (Just room.id) model.actors
+        Actor.actorsInScene (Just scene.id) model.actors
             |> List.filter (\actor -> actor.hotspot /= Rect.zero)
             |> List.map (renderHotspot scaling translation)
 
@@ -2174,7 +2146,7 @@ debugShowWalkboxes =
     True
 
 
-{-| DEBUG: the current room's real walkboxes (`room.walkboxes`, already
+{-| DEBUG: the current scene's real walkboxes (`scene.walkboxes`, already
 decoded straight into `List Vec2` polygons by `Engine.Walkbox.codec` --
 the exact same points `Engine.Actor.walkTo`/`Engine.Pathfinding` are
 actually routing through, not a separate re-derivation), outlined in
@@ -2182,7 +2154,7 @@ green, plus
 every actor's own remaining walk-leg queue in red -- Phase 4
 of the walkbox-pathfinding plan, added so the geometry/route real clicks
 produce can be checked by eye, not only via Playwright/unit tests. Also
-draws every current-room actor's own `absAnchor` point (a small blue
+draws every current-scene actor's own `absAnchor` point (a small blue
 crosshair, matching the real reference engine's own debug view) -- added
 after a live-caught bug (a `define_actor`'d actor's `hotspot` was
 authored relative to the wrong reference point, `Engine.Natives`'s own
@@ -2201,11 +2173,11 @@ renderWalkboxes model =
 
     else
         let
-            room =
-                Zipper.current model.rooms
+            scene =
+                Zipper.current model.scenes
 
             scaling =
-                sceneScalingFor (loadedSceneAssets room.name model)
+                sceneScalingFor (loadedSceneAssets scene model)
 
             translation =
                 Camera.translation model.camera
@@ -2219,7 +2191,7 @@ renderWalkboxes model =
                     |> String.join " "
 
             walkboxOutlines =
-                room.walkboxes
+                scene.walkboxes
                     |> List.map
                         (\walkbox ->
                             Svg.polygon
@@ -2232,7 +2204,7 @@ renderWalkboxes model =
                         )
 
             walkPaths =
-                Actor.actorsInScene (Just room.id) model.actors
+                Actor.actorsInScene (Just scene.id) model.actors
                     |> List.filterMap
                         (\actor ->
                             Actor.getWalking actor
@@ -2253,7 +2225,7 @@ renderWalkboxes model =
                 5
 
             anchorMarkers =
-                Actor.actorsInScene (Just room.id) model.actors
+                Actor.actorsInScene (Just scene.id) model.actors
                     |> List.map
                         (\actor ->
                             let

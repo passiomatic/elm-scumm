@@ -1,4 +1,4 @@
-module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, inventoryHelpersSource, loadHelpers, seedRooms, systemHelpersSource)
+module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, inventoryHelpersSource, loadHelpers, seedScenes, systemHelpersSource)
 
 {-| Hand-synced mirrors of `Game/ActorHelpers.zak`/`Game/SystemHelpers.zak`/
 `Game/Helpers.zak`'s own functional Zak code -- same shape as
@@ -60,19 +60,19 @@ loadHelpers world =
            )
 
 
-{-| The room data the tests' scripts get their engine ids from, standing
-in for the rooms the game loads (`Engine.Boot.seedRooms`): room ids in
-name order, object ids from 3000. Only the rooms and objects the tests
+{-| The scene data the tests' scripts get their engine ids from, standing
+in for the scenes the game loads (`Engine.Boot.seedScenes`): scene ids in
+name order, object ids from 3000. Only the scenes and objects the tests
 actually define are listed.
 -}
-seedRooms : World -> World
-seedRooms =
-    Boot.seedRoomData
+seedScenes : World -> World
+seedScenes =
+    Boot.seedSceneData
         [ { name = "AStreet", id = 1, objects = [] }
         , { name = "Bank", id = 2, objects = [ ( "radio", 3100 ) ] }
         , { name = "Diner", id = 3, objects = [ ( "hotDog1", 3000 ), ( "radio", 3001 ), ( "daveSpot1", 3002 ) ] }
         , { name = "MainStreet", id = 4, objects = [ ( "fireHydrantTrigger", 3200 ), ( "gasOffTrigger", 3201 ), ( "cricketsArea1", 3202 ), ( "fireHydrant", 3203 ) ] }
-        , { name = "TestRoom", id = 5, objects = [] }
+        , { name = "TestScene", id = 5, objects = [] }
         ]
 
 

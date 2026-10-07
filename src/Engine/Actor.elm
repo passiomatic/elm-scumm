@@ -24,7 +24,7 @@ module Engine.Actor exposing
     , natives
     , objectActors
     , objectZOrder
-    , placeIntoRoom
+    , placeIntoScene
     , refreshLiveState
     , renderBalloon
     , renderScale
@@ -45,7 +45,7 @@ module Engine.Actor exposing
     , setCostume
     , setAnimation
     , setPosition
-    , setRoom
+    , setScene
     , setState
     , setUseDirection
     , setUsePosition
@@ -59,7 +59,7 @@ module Engine.Actor exposing
     , walkTo
     )
 
-{-| The `Actor` type -- characters and room objects alike -- and
+{-| The `Actor` type -- characters and scene objects alike -- and
 everything about it: its parts (`Motor`, `CurrentAnimation`, `Playback`),
 what it does over time (`update`, walking, talking, animations), where it
 is and how it's drawn (`toEntity`), the actors in a scene
@@ -121,7 +121,7 @@ type alias Actor =
     , usePosition : Vec2
     , useDirection : Direction
     , interactive : Bool
-    , roomId : Maybe SceneId
+    , sceneId : Maybe SceneId
     , motors : List Motor
     , zakBehavior : Maybe Value
 
@@ -234,7 +234,7 @@ type alias Actor =
     -}
     , facingLock : Maybe Direction
 
-    {- Whether the room's lights and ambient color light this actor
+    {- Whether the scene's lights and ambient color light this actor
        (`Engine.Lighting`), DeloresDev's `actorUseLighting`/
        `objectUseLighting`. `Actor.make` turns it on for characters and
        off for objects: `actorUseLighting` is never called in DeloresDev's
@@ -250,8 +250,8 @@ type alias Actor =
        read the unshifted position (`Actor.position`), and the shift is
        worked out from it (the Diner's fireball). Nor z-order or
        pathfinding. Not `anchor` either, which is where on the costume
-       `position` sits. Back to zero when the actor changes room
-       (`Engine.Actor.placeIntoRoom`), as TWP's `Object::setRoom` does.
+       `position` sits. Back to zero when the actor changes scene
+       (`Engine.Actor.placeIntoScene`), as TWP's `Object::setRoom` does.
     -}
     , offset : Vec2
     }
@@ -307,7 +307,7 @@ type alias WalkingData =
 
     {- The rest of a walkbox-pathfound route still left to walk after
        `target`, in order -- `[]` for an ordinary, single-leg walk (an open
-       room, or `ignoresWalkboxes`). `Engine.Actor.updateWalking` pops the
+       scene, or `ignoresWalkboxes`). `Engine.Actor.updateWalking` pops the
        next waypoint here (starting a fresh leg towards it) instead of
        stopping outright, once the actor lands on this leg's `target` --
        see that function's own doc.
@@ -343,7 +343,7 @@ actorsInScene : Maybe SceneId -> Dict ActorId Actor -> List Actor
 actorsInScene maybeId actors =
     Dict.filter
         (\_ actor ->
-            actor.roomId == maybeId
+            actor.sceneId == maybeId
         )
         actors
         |> Dict.values
@@ -395,9 +395,9 @@ setIgnoresWalkboxes ignoresWalkboxes actor =
     { actor | ignoresWalkboxes = ignoresWalkboxes }
 
 
-setRoom : SceneId -> Actor -> Actor
-setRoom roomId actor =
-    { actor | roomId = Just roomId }
+setScene : SceneId -> Actor -> Actor
+setScene sceneId actor =
+    { actor | sceneId = Just sceneId }
 
 
 setInteractive : Bool -> Actor -> Actor
@@ -463,7 +463,7 @@ looping =
 
 {-| What an object shows before anything plays on it: DeloresDev's
 "`default` animation, else the first one", held `Settled` (its resting
-frame, the last one, as `objectState(obj, state, INSTANT)` does on room
+frame, the last one, as `objectState(obj, state, INSTANT)` does on scene
 entry), or `looping` when the animation is authored to loop (hot dogs,
 fireballs). `Nothing` for an object with no animations at all.
 -}
@@ -613,16 +613,16 @@ resolve `actor.anchor`'s normalized ratio -- see `anchorOffset`'s own doc.
 `vec2 0 0` for an actor with no costume, a no-op (matches this function's
 own pre-anchor behavior).
 
-Going into a different room clears `offset`, as TWP's `Object::setRoom`
-does (`stopObjectMotors`); placing it again in the same room keeps it.
+Going into a different scene clears `offset`, as TWP's `Object::setRoom`
+does (`stopObjectMotors`); placing it again in the same scene keeps it.
 -}
-placeIntoRoom : Vec2 -> Vec2 -> Direction -> SceneId -> Actor -> Actor
-placeIntoRoom sourceSize position direction roomId actor =
+placeIntoScene : Vec2 -> Vec2 -> Direction -> SceneId -> Actor -> Actor
+placeIntoScene sourceSize position direction sceneId actor =
     { actor
-        | roomId = Just roomId
+        | sceneId = Just sceneId
         , direction = direction
         , offset =
-            if actor.roomId == Just roomId then
+            if actor.sceneId == Just sceneId then
                 actor.offset
 
             else
@@ -643,9 +643,9 @@ there. Replaces the old, never-wired-in `Engine.Scene.BoundObject`/`bind`
 design with a real `Actor` directly, rather than a separate bridge type.
 
 Allocates the objects' ids: `nextId` onward, in file order, returning the
-next free id so the caller can number every room's objects in one run
+next free id so the caller can number every scene's objects in one run
 (from `Engine.firstObjectId`, as TWP's `newObjId`). Names repeat across
-rooms (`star1`, `streetLight1`, ...); ids don't.
+scenes (`star1`, `streetLight1`, ...); ids don't.
 -}
 objectActors : ActorId -> Scene -> ( Dict ActorId Actor, ActorId )
 objectActors nextId scene =
@@ -681,22 +681,22 @@ objectZOrder zOrder =
 own actor default, confirmed against `engines/twp` (the real TWP/Delores
 source): no separate actor-vs-object z-order scheme exists there at all,
 one shared field (`Node::setZSort`, `scenegraph.h:97-98`), static objects
-authored from room JSON, actors defaulting to *"a sort order of their Y
+authored from scene JSON, actors defaulting to *"a sort order of their Y
 position"* (`objectSort`'s own doc comment, `objlib.cpp:810-823`).
 
 Reuses `objectZOrder`'s own formula/offset unchanged, rather than
 inventing a second one -- an actor's Y is turned into a "virtual"
-authored `zOrder` by inverting it against the room's own height (bigger
+authored `zOrder` by inverting it against the scene's own height (bigger
 `y` = closer to the camera = smaller virtual `zOrder` = bigger key =
 drawn later/in front, the same direction `engines/twp`'s own convention
 implies), then run through the exact same function real objects already
-use. Two boundary properties fall out for free, for any room: an actor
+use. Two boundary properties fall out for free, for any scene: an actor
 at the very back (`y = 0`) keys under every object whose own authored
-`zOrder` is less than that room's height (real data never approaches
+`zOrder` is less than that scene's height (real data never approaches
 this -- `Diner`'s own real range is `44-168`, well under its `180`
-height); an actor at the very front (`y = roomHeight`) keys at `1000`,
+height); an actor at the very front (`y = sceneHeight`) keys at `1000`,
 at or above every real (positive-`zOrder`) object, with no such bound.
-Verified against `Game/Diner.json`'s own real numbers (`roomHeight =
+Verified against `Game/Diner.json`'s own real numbers (`sceneHeight =
 180`): `kitchen`'s `zOrder = 74` (key `926`) -- an actor at `y = 104`
 (Dave's own authored spot) keys `924`, under it (occluded, correct
 against the real game's own reference rendering); an actor at `y = 150`
@@ -707,18 +707,18 @@ Called once per frame per costumed actor, not cached -- see `Main.elm`'s
 itself already gets recomputed every frame. `y` is expected to already
 be anchor-resolved (`absAnchor`'s "feet" point, not the raw sprite-center
 `actor.position`) -- the same Y source `Engine.Scene.scaleAt`'s own
-room-driven scale curve already uses, for the same reason (a real,
+scene-driven scale curve already uses, for the same reason (a real,
 non-trivial difference for the default bottom-center anchor).
 -}
 actorZOrder : Float -> Float -> Int
-actorZOrder roomHeight y =
-    objectZOrder (round (roomHeight - y))
+actorZOrder sceneHeight y =
+    objectZOrder (round (sceneHeight - y))
 
 
 {-| **No longer visually inert** -- this actor's own costume resolution
 (`Actor.costumeName`) still resolves `Nothing` (an object-actor has no
 `default_costume` field), but `Main.elm`'s own costume-resolution step
-falls back to this object's `ObjectEntry.animations` (its own room's
+falls back to this object's `ObjectEntry.animations` (its own scene's
 already-loaded sheet/texture) once `costumeName` comes up empty, so it
 renders through the exact same `Actor.toEntity` every costumed actor
 does -- see `design/Engine Implementation.md`'s "Costume" section.
@@ -753,7 +753,7 @@ which never reads `kind` at all.
 
 **No Y-flip happens here anymore.** `object.position`/`.hotspot`/
 `.usePosition` used to be authored "floor-up" (height above the floor,
-not plain top-down room-space Y the way `Actor.position` is everywhere
+not plain top-down scene-space Y the way `Actor.position` is everywhere
 else) -- `objectActor` used to flip all three itself, at construction
 (`Scene.objectPositionY` for `position`, `toAdditiveHotspot`/
 `toAdditiveOffset` for the other two, converting `hotspot`/`usePosition`
@@ -761,16 +761,16 @@ into the plain top-down-additive offsets `absHotspot`/`absUsePosition`
 expect). `scripts/convert_wimpy.py` now bakes all three flips in once, at
 conversion time, the same way it already does for `walkboxes[].polygon`
 -- so `object.position`/`.hotspot`/`.usePosition` are already exactly
-the values this function needs, no `roomHeight` parameter required
+the values this function needs, no `sceneHeight` parameter required
 anymore (see this feature's own plan doc, "Normalize Y-coordinates at
 the source for every remaining game entity", and `Tools/SceneStudio.elm`'s
 own matching update).
 -}
 objectActor : ActorId -> SceneId -> ObjectEntry -> Actor
-objectActor id roomId object =
+objectActor id sceneId object =
     make id object.name
         |> setPosition object.position
-        |> setRoom roomId
+        |> setScene sceneId
         |> setInteractive (object.kind == Scene.Default)
         |> setHotspot (Maybe.withDefault Rect.zero object.hotspot)
         |> setUsePosition (Maybe.withDefault Vector2.zero object.usePosition)
@@ -796,7 +796,7 @@ against `sourceSize / 2`: `Engine.Sprite.toEntity` already centers a rendered fr
 on `actor.position`, so the offset from that center to the ratio point is
 `sourceSize * (anchor - 0.5)` -- e.g. the default `(0.5, 1.0)` (bottom
 -center/"feet") works out to `(0, +sourceSize.y / 2)`, half the sprite's
-height *below* `position` in this engine's Y-down room space. `vec2 0 0`
+height *below* `position` in this engine's Y-down scene space. `vec2 0 0`
 for `sourceSize` (no costume) always resolves to `(0,0)` regardless of
 `anchor`, matching this function's pre-anchor no-op behavior exactly.
 -}
@@ -805,7 +805,7 @@ anchorOffset sourceSize actor =
     vec2 (sourceSize.x * (actor.anchor.x - 0.5)) (sourceSize.y * (actor.anchor.y - 0.5))
 
 
-{-| Where `actor.anchor` currently sits in room space -- see
+{-| Where `actor.anchor` currently sits in scene space -- see
 `anchorOffset`'s own doc for what `sourceSize` needs to be and why.
 -}
 absAnchor : Vec2 -> Actor -> Vec2
@@ -813,7 +813,7 @@ absAnchor sourceSize actor =
     Vector2.add actor.position (anchorOffset sourceSize actor)
 
 
-{-| A door's use position in the room: its position plus its offset and
+{-| A door's use position in the scene: its position plus its offset and
 use position, as `usePlace`.
 -}
 absUsePosition : Actor -> Vec2
@@ -832,7 +832,7 @@ make id name =
     , usePosition = Vector2.zero
     , useDirection = Right
     , interactive = True
-    , roomId = Nothing
+    , sceneId = Nothing
     , motors = []
     , zakBehavior = Nothing
     , animation = Just { name = "stand", playback = looping }
@@ -869,7 +869,7 @@ shownDirection actor =
 -- SCRIPT
 
 
-{-| Stamps a live snapshot of every actor's own position/room/motor/
+{-| Stamps a live snapshot of every actor's own position/scene/motor/
 direction state directly onto its `zakBehavior` table -- the "query
 gap" fix: a `Zak.nativeFunction` only ever receives `Zak.World`
 (deliberately game-agnostic) and `args`, never this live `Dict ActorId
@@ -1010,7 +1010,7 @@ stampActor actor state =
             in
             state2
                 |> Zak.setField "_position" positionValue table
-                |> Zak.setField "_scene" (actor.roomId |> Maybe.map Engine.idValue |> Maybe.withDefault Nil) table
+                |> Zak.setField "_scene" (actor.sceneId |> Maybe.map Engine.idValue |> Maybe.withDefault Nil) table
                 |> Zak.setField "_is_walking" (Bool (isWalking actor)) table
                 |> Zak.setField "_is_talking" (Bool (isTalking actor)) table
                 |> Zak.setField "_is_animating" (Bool (isAnimating actor)) table
@@ -1032,11 +1032,11 @@ stampActor actor state =
 (`absHotspot`): this gives the middle of the hotspot's top edge, in screen
 pixels, and `.balloon`'s CSS sits the balloon on that point.
 
-`sceneScaling` is the current room's own pixels-per-unit factor
-(`Main.elm`'s `sceneScalingFor`, derived from `Engine.Scene.Scene.roomScale`)
--- a parameter, not a hardcoded constant, since it varies per room
+`sceneScaling` is the current scene's own pixels-per-unit factor
+(`Main.elm`'s `sceneScalingFor`, derived from `Engine.Scene.Scene.pixelScale`)
+-- a parameter, not a hardcoded constant, since it varies per scene
 (Diner's is `4`, MainStreet/AStreet's `3`) and this balloon has to land
-at the same screen position the room's own art/actors are scaled to.
+at the same screen position the scene's own art/actors are scaled to.
 
 `selectedActorId` (`Main.elm`'s own `model.currentActorId`, the live
 selection `Actor.select` established) replaces what used to be a
@@ -1293,7 +1293,7 @@ playDurationMs animation =
 TWP's `Anim::disable()` (`engines/twp/scenegraph.cpp`). What's drawn
 doesn't change, the last frame either way; what changes is that the actor
 is no longer animating (`isAnimating`). `animations` are the actor's own
-(its costume's, or its room object's); a name that isn't one of them
+(its costume's, or its scene object's); a name that isn't one of them
 settles too, as TWP has no animation to play then.
 
 Looping ones (asked to, or authored to) never settle.
@@ -1391,7 +1391,7 @@ frameIndexAt time playback authoredLoop fps frameCount =
 
 
 {-| How far a layer's frame `index` is moved from the actor's position, in
-room space: its `offsets[index]` (none past the end of the list), as TWP's
+scene space: its `offsets[index]` (none past the end of the list), as TWP's
 `Anim::update` applies it (`engines/twp/scenegraph.cpp:387-392`), with the
 x mirrored when the actor faces left, like the sprite itself. The data is
 already top-down (`scripts/convert_animation.py` flips DeloresDev's y-up
@@ -1441,7 +1441,7 @@ visibleLayers time actor layers =
 {-| An actor's own animation bundle for this frame: the animation list it
 draws from, and the sprite sheet/texture its frames crop from.
 `Main.elm`'s job is resolving which of the two sources (a character's
-costume, `Animation/<Name>.json`, or a room object's own
+costume, `Animation/<Name>.json`, or a scene object's own
 `ObjectEntry.animations`) applies for a given actor; this type is
 deliberately source-agnostic, just "whatever ended up resolving."
 -}
@@ -1452,10 +1452,10 @@ type alias CostumeAssets =
     }
 
 
-{-| The scale an actor is drawn at, given the room's scale curve at its
+{-| The scale an actor is drawn at, given the scene's scale curve at its
 feet (`scale`, resolved by `Main.elm`'s `actorEntities`): only characters
 follow the curve, as in TWP, where the scaling belongs to the actor's own
-node (`ActorNode::getScale`, `engines/twp/scenegraph.cpp`). Room objects
+node (`ActorNode::getScale`, `engines/twp/scenegraph.cpp`). Scene objects
 always draw at 1, whatever their animations look like.
 -}
 renderScale : Float -> Actor -> Float
@@ -1478,13 +1478,13 @@ renderScale scale actor =
     `actor.zOrder + index`, each moved by its frame's own offset
     (`layerOffset`);
   - every sprite shares the same placement: flipped when the actor faces
-    left (`poseSuffix`; room objects always face right), and scaled by
+    left (`poseSuffix`; scene objects always face right), and scaled by
     `renderScale` around `pivot`.
 
 `[]` for an actor with no render data (`actor.animation` is `Nothing`), or
 when the resolved name doesn't match a real animation or frame.
 
-`scale` is the room's scale curve at the actor's feet (`Main.elm`'s
+`scale` is the scene's scale curve at the actor's feet (`Main.elm`'s
 `actorEntities`, `Engine.Scene.scaleAt`), and `pivot` the point it scales
 around: the anchor-adjusted "feet" (`Actor.absAnchor`), not
 `actor.position`, the sprite's own center, or a scaled actor's feet
@@ -1559,9 +1559,9 @@ the same key rendering sorts by (`actor.zOrder`, highest drawn last, see
 object wins over it, as with TWP's actor zsort being its y
 (`ActorNode::getZSort`, `scenegraph.cpp`). On an equal `zOrder` the
 higher id wins: TWP's `<=` keeps the later-iterated object, and ids
-follow the room JSON's order.
+follow the scene JSON's order.
 
-Hotspots genuinely overlap in real rooms (Diner's `hotDog1` over
+Hotspots genuinely overlap in real scenes (Diner's `hotDog1` over
 `fireballsObject`, Bank's `bankKey` over `bankKeyHolder`), so the order
 matters.
 -}
@@ -1597,14 +1597,14 @@ walkSpeed =
     vec2 110 110
 
 
-{-| Start moving actor toward `target` (a room-space anchor/floor point --
+{-| Start moving actor toward `target` (a scene-space anchor/floor point --
 the same "where should this actor's feet end up" point every caller
 already passes, e.g. a click position or `Actor.walk_to`'s own argument),
 routed through `walkboxes` via `Engine.Pathfinding.findPath` rather than a
 raw straight line -- unless `actor.ignoresWalkboxes` (`Actor.
 use_walkbox_set(actor, false)`), which skips pathfinding entirely and
 walks directly, matching every real DeloresDev call to
-`actorUseWalkboxSet` (100% "disable"). `walkboxes` is empty for a room
+`actorUseWalkboxSet` (100% "disable"). `walkboxes` is empty for a scene
 with none authored yet -- `Engine.Pathfinding.findPath`'s own "no
 data, no pathfinding" rule then degenerates to today's exact pre-
 pathfinding behavior, a real regression risk this rule avoids.
@@ -1869,7 +1869,7 @@ updateWalking dt actor =
             ( False, actor )
 
 
-{-| Closer than this (room pixels) counts as on the target: TWP's own
+{-| Closer than this (scene pixels) counts as on the target: TWP's own
 `d < 1.0`.
 -}
 arrivalDistance : Float
@@ -2047,7 +2047,7 @@ natives =
             , ( "is_animating", Zak.nativeExpression "function(actor): return actor._is_animating end" )
             , ( "position", Zak.nativeExpression "function(actor): return actor._position end" )
             , ( "facing", Zak.nativeExpression "function(actor): return actor._direction end" )
-            , ( "is_in_scene", Zak.nativeExpression "function(actor, room): return actor._scene == room._id end" )
+            , ( "is_in_scene", Zak.nativeExpression "function(actor, scene): return actor._scene == scene._id end" )
             , ( "select", Zak.nativeFunction selectNative )
             , ( "current", Zak.nativeFunction (Engine.reservedGlobal "_current_actor") )
             ]
@@ -2585,8 +2585,8 @@ walkForwardNative args world =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| `Actor.place_at(actor, room, target)`, DeloresDev's
-`actorAt(actor, room, pos|object|actor)`: puts `actor` into `room`, and
+{-| `Actor.place_at(actor, scene, target)`, DeloresDev's
+`actorAt(actor, room, pos|object|actor)`: puts `actor` into `scene`, and
 stops it walking.
 
   - `target` an object, a spot or another actor (any table with an
@@ -2594,42 +2594,42 @@ stops it walking.
     to the target's use position, facing its use direction (`usePlace`),
     worked out when it's applied, from the live actors. A target that
     belongs to a scene (`_scene_id`, stamped by `define_scene`) must
-    belong to `room`.
+    belong to `scene`.
   - `target` a position (`{ x, y }`): queues `"place_at_position"`.
 
-The room is always given. DeloresDev also has `actorAt(actor, spot)`,
-taking the room from the spot, which hides a room change in the call; it
+The scene is always given. DeloresDev also has `actorAt(actor, spot)`,
+taking the scene from the spot, which hides a scene change in the call; it
 isn't ported.
 -}
 placeAtNative : List Value -> World -> Result Problem ( Value, World )
 placeAtNative args world =
     case args of
-        [ actorValue, roomValue, targetValue ] ->
-            case ( Engine.actorId world actorValue, Engine.sceneId world roomValue ) of
+        [ actorValue, sceneValue, targetValue ] ->
+            case ( Engine.actorId world actorValue, Engine.sceneId world sceneValue ) of
                 ( Nothing, _ ) ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
 
                 ( _, Nothing ) ->
-                    Err (TypeError { expected = "a scene table (with an id field)", got = roomValue })
+                    Err (TypeError { expected = "a scene table (with an id field)", got = sceneValue })
 
-                ( Just actorId, Just roomId ) ->
+                ( Just actorId, Just sceneId ) ->
                     case Engine.actorId world targetValue of
                         Just targetId ->
                             case numberField world targetValue "_scene_id" of
-                                Just targetRoomId ->
-                                    if round targetRoomId == roomId then
-                                        Ok ( Nil, Zak.emitEffect "place_at_object" [ Engine.idValue actorId, Engine.idValue roomId, Engine.idValue targetId ] world )
+                                Just targetSceneId ->
+                                    if round targetSceneId == sceneId then
+                                        Ok ( Nil, Zak.emitEffect "place_at_object" [ Engine.idValue actorId, Engine.idValue sceneId, Engine.idValue targetId ] world )
 
                                     else
                                         Err (TypeError { expected = "an object or spot of that same scene", got = targetValue })
 
                                 Nothing ->
-                                    Ok ( Nil, Zak.emitEffect "place_at_object" [ Engine.idValue actorId, Engine.idValue roomId, Engine.idValue targetId ] world )
+                                    Ok ( Nil, Zak.emitEffect "place_at_object" [ Engine.idValue actorId, Engine.idValue sceneId, Engine.idValue targetId ] world )
 
                         Nothing ->
                             case ( numberField world targetValue "x", numberField world targetValue "y" ) of
                                 ( Just x, Just y ) ->
-                                    Ok ( Nil, Zak.emitEffect "place_at_position" [ Engine.idValue actorId, Engine.idValue roomId, Number x, Number y ] world )
+                                    Ok ( Nil, Zak.emitEffect "place_at_position" [ Engine.idValue actorId, Engine.idValue sceneId, Number x, Number y ] world )
 
                                 _ ->
                                     Err (TypeError { expected = "a { x, y } position, or an object, spot or actor table", got = targetValue })

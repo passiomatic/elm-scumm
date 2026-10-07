@@ -18,7 +18,7 @@ module Engine.Scene exposing
     , stampCurrent
     )
 
-{-| A scene's _geometry_ — background, layers, room bounds, walkboxes —
+{-| A scene's _geometry_ — background, layers, scene bounds, walkboxes —
 decoded from a `.wimpy`-derived JSON asset (see `design/Engine
 Implementation.md`'s "Geometry vs. behavior" split, and `Game/Bank.json`
 for a real, complete example ported from DeloresDev's own `Bank.wimpy`).
@@ -30,7 +30,7 @@ matching this codebase's own established convention — see `SaveGame.elm`
 and `Rect.codec`/`AltMath.Vector2.Extra.codec` — rather than
 introducing a second, parallel `Json.Decode`-based style.
 
-The room's `ambientLight` and `lights` keys are decoded into one
+The scene's `ambientLight` and `lights` keys are decoded into one
 `lighting` field (`Engine.Lighting`, which documents what each light
 field means). **Most of `objects`** is deliberately
 omitted, though: `objects` is decoded (`ObjectEntry`, below) for its _geometry_ and its
@@ -77,7 +77,7 @@ over:**
     `ObjectEntry.hotspot`'s own rect, `Rect` now, see the
     "Resolved" bullet below) has been removed entirely — field, codec,
     and `Bank.json` key. Not because it was redundant with `size`:
-    a real room (`Bathroom.wimpy`,
+    a real scene (`Bathroom.wimpy`,
     checked directly, not just `Overview.md`'s transcription) has
     `room_bounds` extent `320×240` against `room_size` `320×180` — genuinely
     different numbers. Removed because `design/Engine Implementation.md`'s
@@ -98,10 +98,7 @@ over:**
     module only decodes it, matching how `Scale` (below) and
     `Engine.Scene.parseScaling`/`scaleAt` are already split between "the
     type" and "this module's own operations over it."
-  - **Resolved:** `size` (the JSON key was `roomSize` until this got
-    renamed too, alongside the Elm-side field, to drop the redundant
-    "room" prefix now that a scene-wide vocabulary migration is under
-    way — see `design/...`/this module's own `Scene` vs `Room` framing)
+  - **Resolved:** `size` (renamed from `roomSize`, JSON key included)
     decodes via the same `AltMath.Vector2.Extra.codec` `SaveGame.elm`/
     `Engine.Geometry` already use for every other `Vec2` in this codebase —
     a JSON _object_ (`{"x": ..., "y": ...}`), not a `[x, y]` array.
@@ -183,7 +180,7 @@ import WebGL.Texture as Texture exposing (Texture)
 import Zak exposing (Problem(..), Value(..), World)
 
 
-{-| A room's scaling curve: its calibration points, sorted by `y` (room
+{-| A scene's scaling curve: its calibration points, sorted by `y` (scene
 pixels, top-down). `parseScaling` builds it, `scaleAt` reads it.
 -}
 type alias Scale =
@@ -195,7 +192,7 @@ type alias Scene =
     , name : String
     , background : List String
     , sheet : String
-    , roomScale : Int
+    , pixelScale : Int
     , lighting : Lighting
     , layers : List LayerEntry
     , objects : List ObjectEntry
@@ -301,12 +298,12 @@ Two things worth knowing before ever writing the decoder for this:
     _only_ thing distinguishing them is `kind` itself, not any other
     field's presence (`Bank.json` has exactly one `Trigger` object,
     `triggerTest` — this is a single data point, not a confirmed rule, if
-    another room file ever gets ported).
+    another scene file ever gets ported).
   - **`zOrder` tracks render-ability, not the position-ish split above**:
     every one of the 26 `Default`/`Trigger`/`Prop` objects has it (13/13,
     1/1, 12/12), and none of the 18 `Spot` objects do — consistent with
     `Spot`'s own doc, below, that a spot has _"no rendering at all"_ and
-    so has nothing to depth-sort against the room's `background`/`layers`
+    so has nothing to depth-sort against the scene's `background`/`layers`
     (whose own `LayerEntry.zOrder`, above, is a depth-sort value too, but
     on a different numeric convention — confirmed live, not assumed:
     real object `zOrder`s are large positives (`44`-`168`), real layer
@@ -382,9 +379,9 @@ encodeScene scene =
 {-| `scaling` is normally a flat JSON array of `"scale@y"` strings (see
 this module's own doc). `MainStreet.json` has a list of zones instead
 (`[{"scaling": [...]}, {"trigger": "scalingBank", "scaling": [...]}, ...]`):
-the first is the room's base curve, the others take over while an actor is
+the first is the scene's base curve, the others take over while an actor is
 inside the named trigger object. Only the base curve is used for now --
-it's decoded as the room's one curve, and the trigger zones are dropped.
+it's decoded as the scene's one curve, and the trigger zones are dropped.
 Encodes back out as the plain flat shape always.
 -}
 scalingCodec : Codec (List String)
@@ -409,12 +406,12 @@ already follow: real behavior arrives later via `setZakBehavior` once a
 sceneCodec : String -> Codec Scene
 sceneCodec sheet =
     Codec.object
-        (\name background sheet_ roomScale ambient layers objects size scaling walkboxes lights ->
+        (\name background sheet_ pixelScale ambient layers objects size scaling walkboxes lights ->
             { id = 0
             , name = name
             , background = background
             , sheet = sheet_
-            , roomScale = roomScale
+            , pixelScale = pixelScale
             , lighting = { ambient = ambient, lights = Maybe.withDefault [] lights }
             , layers = layers
             , objects = objects
@@ -427,14 +424,14 @@ sceneCodec sheet =
         |> Codec.field "name" .name Codec.string
         |> Codec.field "background" .background (Codec.list Codec.string)
         |> Codec.field "sheet" .sheet Codec.string
-        |> Codec.field "roomScale" .roomScale Codec.int
+        |> Codec.field "pixelScale" .pixelScale Codec.int
         |> Codec.field "ambientLight" (.lighting >> .ambient) Color.Extra.codec
         |> Codec.field "layers" .layers (Codec.list layerCodec)
         |> Codec.field "objects" .objects (Codec.list (objectEntryCodec sheet))
         |> Codec.field "size" .size Vector2.codec
         |> Codec.field "scaling" .scaling scalingCodec
         |> Codec.field "walkboxes" .walkboxes (Codec.list Engine.Walkbox.codec)
-        -- Optional: a room with no lights at all (DeloresDev's own Bathroom,
+        -- Optional: a scene with no lights at all (DeloresDev's own Bathroom,
         -- QuickiePal, ...) has no `lights` key -- same `optionalField` +
         -- `nonEmpty` shape `objectEntryCodec` uses for `animations`.
         |> Codec.optionalField "lights" (Engine.Helpers.nonEmpty (.lighting >> .lights)) (Codec.list Lighting.lightCodec)
@@ -499,9 +496,7 @@ objectKindCodec =
         ]
 
 
--- SCENE LIFECYCLE (moved here from the now-deleted src/Room.elm; the
--- geometry/behavior split this module used to bridge via a separate
--- `Engine.Room` type has fully converged onto this one `Scene` type).
+-- SCENE LIFECYCLE
 
 
 {-| A default, empty `Scene` -- real per-instance geometry (`layers`/
@@ -510,7 +505,7 @@ asset (`codec`); this is what tests reach for instead. `zakBehavior`
 stays `Nothing` until `setZakBehavior` (in practice, `Engine.Boot.attachAll`
 matching a `define_scene` table by name) sets it -- the decoder
 (`sceneCodec`) defaults it the exact same way for a real, loaded scene.
-`id` is 0 until the rooms are numbered at load (`Main.startPlaying`).
+`id` is 0 until the scenes are numbered at load (`Main.startPlaying`).
 -}
 make : String -> Scene
 make name =
@@ -518,24 +513,21 @@ make name =
     , name = name
     , background = []
     , sheet = ""
-    , roomScale = 1
+    , pixelScale = 1
     , lighting = Lighting.default
     , layers = []
     , objects = []
-    , size = Vector2.vec2 320 defaultRoomHeight
+    , size = Vector2.vec2 320 defaultHeight
     , scaling = []
     , walkboxes = []
     , zakBehavior = Nothing
     }
 
 
-{-| `make`'s own placeholder height -- unrelated to this module's own
-`roomHeight` *parameter* name used elsewhere (`objectPositionY`,
-`objectEntity`), which is always a real scene's actual, current height,
-never this hardcoded default.
+{-| `make`'s placeholder height, in scene pixels.
 -}
-defaultRoomHeight : Float
-defaultRoomHeight =
+defaultHeight : Float
+defaultHeight =
     192
 
 
@@ -597,11 +589,11 @@ find id scenes =
 
 {-| Makes `scene` the one `Scene.current()` returns: binds its Zak table
 to the reserved global `_current_scene` (`nil` for a scene with none).
-A native only sees the `World`, never the game's rooms, so the game stamps
+A native only sees the `World`, never the game's scenes, so the game stamps
 this before calling into Zak, as it stamps the actors' live state
 (`Actor.refreshLiveState`): before every engine-called global
-(`Main.callZak`), and in `ChangeRoom` before the new room's `enter`, so
-`enter` sees the room it's entering.
+(`Main.callZak`), and in `ChangeScene` before the new scene's `enter`, so
+`enter` sees the scene it's entering.
 -}
 stampCurrent : Scene -> World -> World
 stampCurrent scene world =
@@ -632,12 +624,12 @@ natives =
 
 {-| `Scene.enable_trigger(trigger, on)`, DeloresDev's `enableTrigger`:
 `false` queues a `"disable_trigger"` effect, so `trigger` stops reporting
-until the room is entered again (`Engine.Trigger.disable`). `_on_trigger`
+until the scene is entered again (`Engine.Trigger.disable`). `_on_trigger`
 uses it for a `once` trigger.
 
 `true` is an error for now: whether turning a trigger back on resets it to
 "outside" is still undecided (`design/Triggers.md`, "Decisions"), and no
-ported room needs it.
+ported scene needs it.
 -}
 enableTriggerNative : List Value -> World -> Result Problem ( Value, World )
 enableTriggerNative args world =
@@ -664,22 +656,22 @@ enableTriggerNative args world =
 {-| `Scene.enter_from(door)` — queues an `"enter_scene"` effect naming the
 live selection (`Engine.currentActorId state`, resolved from the reserved
 `_current_actor` global `Actor.select` maintains) and `door`'s own id,
-bridged into `Engine.WorldChange.ChangeRoom` by `Engine.toWorldChange`
-(the existing, real mechanism `Main.elm`'s `ChangeRoom` handler already
+bridged into `Engine.WorldChange.ChangeScene` by `Engine.toWorldChange`
+(the existing, real mechanism `Main.elm`'s `ChangeScene` handler already
 implements in full: finds the destination scene off `door`'s own
-`roomId`, positions/faces the entering actor at `door`'s own
-`usePosition`/`useDirection`, runs the old room's `exit` and the new
-room's `enter` scripts). One argument only, not the real API's broader
-`enterRoom(room|object[,door])` — this engine has no way to enter a room
+`sceneId`, positions/faces the entering actor at `door`'s own
+`usePosition`/`useDirection`, runs the old scene's `exit` and the new
+scene's `enter` scripts). One argument only, not the real API's broader
+`enterRoom(room|object[,door])` — this engine has no way to enter a scene
 by name/object alone, without a door supplying both the destination *and*
 where to place the arriving actor, so this native doesn't pretend
 otherwise. The selected actor's id travels inside the effect's own args,
 like every other effect's subject, so `Engine.toWorldChange` needs
 nothing but the effect itself.
 
-No validation here beyond resolving `door` to an id: `ChangeRoom`'s own
+No validation here beyond resolving `door` to an id: `ChangeScene`'s own
 handler already has real error paths (`ScriptError`, not a crash) for a
-door with no `roomId`, or a `roomId` that doesn't resolve to a real
+door with no `sceneId`, or a `sceneId` that doesn't resolve to a real
 scene — duplicating those checks here would just be two places that can
 disagree. Nobody selected yet (`Engine.currentActorId state == Nothing`)
 *is* validated here, though, with a real `Problem` rather than a
@@ -688,15 +680,15 @@ rather than inventing a new `Problem` case just for this, since
 that's exactly what's true: the reserved global genuinely isn't bound
 yet.
 
-Leaving a room stops its local threads, as TWP's `exitRoom` does ("stop
+Leaving a scene stops its local threads, as TWP's `exitRoom` does ("stop
 all local threads", `engines/twp/twp.cpp:1725`), and this native does it
 right away (`Zak.stopLocalThreads`): in DeloresDev
-`enterRoom` is synchronous, so the old room's local threads stop before
+`enterRoom` is synchronous, so the old scene's local threads stop before
 the script's next line. Threads started with `Thread.start_global`, and
 threads started after this call (e.g. `exit_scene_from_door`'s autoclose
 thread), keep running. So does the thread that called it, if it's still
-running: only a suspended thread can be stopped. The room change itself
-is still deferred until Main applies the effect, so the old room's exit
+running: only a suspended thread can be stopped. The scene change itself
+is still deferred until Main applies the effect, so the old scene's exit
 hook runs after its threads have stopped.
 -}
 enterFromNative : List Value -> World -> Result Problem ( Value, World )
@@ -722,13 +714,13 @@ whole-screen scene effect (`"blinds_up"`/`"blinds_down"`/`"fade_in"`/
 `"fade_out"`, `Engine.SceneFx.fromName`'s own vocabulary) and its
 duration in seconds, bridged into `Engine.WorldChange.StartFx` by
 `Engine.toWorldChange`. Fire-and-continue, like every other native
-here and in `Engine.Actor` — does **not** block room changes or anything
+here and in `Engine.Actor` — does **not** block scene changes or anything
 else queued after it; a script waits out the effect's own duration
 itself, explicitly, via `Thread.wait_for(time)`, matching both real
 DeloresDev's own `overlayColorTo(...)`/`breaktime(...)` idiom and real
 `engines/twp`'s own `roomFade(...)`/`breaktime(...)` idiom (neither
-reference engine fires a room-transition effect automatically — see
-`Main.elm`'s `ChangeRoom` handler, which used to).
+reference engine fires a scene-transition effect automatically — see
+`Main.elm`'s `ChangeScene` handler, which used to).
 
 Validated against `SceneFx.fromName` itself (not a separately-maintained
 list of valid names here) so this native and the actual `WorldChange`
@@ -762,7 +754,7 @@ source order. Unparsable entries are skipped; none at all is an empty
 curve, which `scaleAt` reads as a flat 1.0.
 
 The `y`s are already top-down: `scripts/convert_wimpy.py` flips them once,
-at conversion time, as it does every other position in the room data.
+at conversion time, as it does every other position in the scene data.
 -}
 parseScaling : List String -> Scale
 parseScaling entries =
@@ -781,7 +773,7 @@ parseScalePoint entry =
             Nothing
 
 
-{-| An actor's render scale at room `y` (its feet): linear between the two
+{-| An actor's render scale at scene `y` (its feet): linear between the two
 calibration points around `y`, and clamped to the first/last point's
 scale outside them, as TWP's `Scaling::getScaling` (`room.cpp`). An empty
 curve is a flat 1.0.
@@ -856,7 +848,7 @@ layerZOrder zOrder =
 -- WEBGL RENDERING (the real renderer -- the HTML/CSS renderer that used
 -- to live here, an interim step proving the geometry/parallax/z-order
 -- math was right before committing to a real GPU renderer, has been
--- deleted now that every real room renders through this instead).
+-- deleted now that every real scene renders through this instead).
 --
 -- The layers' own shaders and quad maths are at the end of this section
 -- (`Vertex`/`Uniforms`, `vertexShader`/`fragmentShader`, `layerEntity`,
@@ -904,7 +896,7 @@ alongside `background` (zOrder 0) in `scene.layers`/`background`, but
 `layerZOrder` maps those to -2/-1/0 respectively, so `sky` (furthest
 back) must draw *first* and `background` *last* -- the reverse of
 sorting by raw `zOrder` ascending, which would draw `background` first
-and `sky` last, painting the sky gradient over the whole room. Confirmed
+and `sky` last, painting the sky gradient over the whole scene. Confirmed
 live: that exact bug was what made the floor render as a smeared
 gradient before this sort key existed.
 
@@ -974,7 +966,7 @@ tilesMesh atlas sheet names =
     List.foldl step ( 0, [] ) names |> Tuple.second |> WebGL.triangles
 
 
-{-| One vertex of a layer mesh: `position` is plain room-space pixels (top-left origin,
+{-| One vertex of a layer mesh: `position` is plain scene-space pixels (top-left origin,
 X right, Y down), *before* camera/parallax is applied -- that happens in
 `vertexShader`, driven by `Uniforms.cameraOffset`/`.parallax`, so the
 same static mesh works for every frame regardless of where the camera
@@ -994,14 +986,14 @@ type alias Vertex =
     }
 
 
-{-| `projection` is a plain orthographic matrix mapping room-space pixels
+{-| `projection` is a plain orthographic matrix mapping scene-space pixels
 (post camera/parallax) to clip space -- see `Main.elm`'s own projection
 builder for why `top`/`bottom` are swapped (flips Y so "down" stays
 "down" instead of WebGL's own Y-up clip space). `cameraOffset`/
 `parallax` together compute `-camera.x * layer.parallax` in the vertex
 shader. `atlas` is the loaded sprite-sheet texture every entity built
 here samples from. No lighting: tile art is never lit, it's already
-painted with the room's light (`Engine.Lighting`).
+painted with the scene's light (`Engine.Lighting`).
 -}
 type alias Uniforms =
     { projection : Mat4
@@ -1067,7 +1059,7 @@ layerEntity projection camera parallax atlas mesh =
         }
 
 
-{-| Builds both triangles of one frame's quad, in room-space pixels, with
+{-| Builds both triangles of one frame's quad, in scene-space pixels, with
 UV coordinates pointing at that frame's own packed rect in the atlas.
 `origin` is the quad's own top-left corner *before* the frame's own
 `offset` (its trim position within its `sourceSize` canvas) -- its

@@ -9,7 +9,7 @@ module Engine.Camera exposing
 
 {-| The camera: a "window" into a scene, which scrolls within it.
 
-It stores where the camera is centered, always clamped to the room, like
+It stores where the camera is centered, always clamped to the scene, like
 TWP's `Camera::_pos` (`engines/twp/camera.cpp`), and one of DeloresDev's two
 camera modes:
 
@@ -43,36 +43,36 @@ type Mode
     | WithPosition Vec2
 
 
-{-| A camera of `width`x`height` (room-space pixels) over a room of
-`roomWidth`x`roomHeight`, parked at the room's center.
+{-| A camera of `width`x`height` (scene-space pixels) over a scene of
+`sceneWidth`x`sceneHeight`, parked at the scene's center.
 -}
 init : Float -> Float -> Float -> Float -> Camera
-init width height roomWidth roomHeight =
+init width height sceneWidth sceneHeight =
     { width = width
     , height = height
-    , maxDeltaX = maxDelta roomWidth width
-    , maxDeltaY = maxDelta roomHeight height
-    , center = vec2 (roomWidth / 2) (roomHeight / 2)
-    , mode = WithPosition (vec2 (roomWidth / 2) (roomHeight / 2))
+    , maxDeltaX = maxDelta sceneWidth width
+    , maxDeltaY = maxDelta sceneHeight height
+    , center = vec2 (sceneWidth / 2) (sceneHeight / 2)
+    , mode = WithPosition (vec2 (sceneWidth / 2) (sceneHeight / 2))
     }
         |> clampCenter
 
 
-{-| The room's own dimension minus the camera window's -- clamped to a
-minimum of `0`, not left negative: a room that fits entirely within the
+{-| The scene's own dimension minus the camera window's -- clamped to a
+minimum of `0`, not left negative: a scene that fits entirely within the
 window needs no panning at all on that axis. The Alleyway, for one, is
 exactly as wide as the camera window (320 px at scale 4), so it doesn't
 pan.
 -}
 maxDelta : Float -> Float -> Float
-maxDelta roomDimension windowDimension =
-    max 0 (roomDimension - windowDimension)
+maxDelta sceneDimension windowDimension =
+    max 0 (sceneDimension - windowDimension)
 
 
-{-| Parks the camera at `point`, clamped to the room, and stops following
-anyone: DeloresDev's `cameraAt(point)`. Also how a room change snaps the
+{-| Parks the camera at `point`, clamped to the scene, and stops following
+anyone: DeloresDev's `cameraAt(point)`. Also how a scene change snaps the
 camera onto the arriving actor before following her, as TWP's `follow`
-does when the actor is in a different room (`engines/twp/twp.cpp`).
+does when the actor is in a different scene (`engines/twp/twp.cpp`).
 -}
 at : Vec2 -> Camera -> Camera
 at point camera =
@@ -143,9 +143,9 @@ track target ({ center, width, height } as camera) =
     clampCenter { camera | center = vec2 (axis target.x center.x marginX) (axis target.y center.y marginY) }
 
 
-{-| Keeps the center where the whole camera window stays inside the room:
-between half the window and the room's size minus half the window, on
-each axis. A room no bigger than the window has only one such center.
+{-| Keeps the center where the whole camera window stays inside the scene:
+between half the window and the scene's size minus half the window, on
+each axis. A scene no bigger than the window has only one such center.
 -}
 clampCenter : Camera -> Camera
 clampCenter ({ center, width, height, maxDeltaX, maxDeltaY } as camera) =
@@ -157,7 +157,7 @@ clampCenter ({ center, width, height, maxDeltaX, maxDeltaY } as camera) =
     }
 
 
-{-| The room-space point at the camera window's top-left corner. It's
+{-| The scene-space point at the camera window's top-left corner. It's
 always within `[0, maxDelta]`, since the center is clamped.
 -}
 translation : Camera -> Vec2

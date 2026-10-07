@@ -35,7 +35,7 @@ runWithState : String -> ( Value, World )
 runWithState source =
     let
         state0 =
-            (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedRooms)
+            (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedScenes)
 
         state1 =
             DefineHelpersFixture.loadHelpers state0
@@ -48,23 +48,23 @@ runWithState source =
             Debug.todo ("test script failed to run: " ++ Debug.toString err)
 
 
-{-| The part of `Main`'s model `callGlobal` (below) reads. `rooms` is a
+{-| The part of `Main`'s model `callGlobal` (below) reads. `scenes` is a
 single placeholder scene, only there so `_current_scene` has a scene to
 stamp. `currentActorId` is Delores (1000).
 -}
-context : World -> Dict ActorId Actor -> { actors : Dict ActorId Actor, zakState : World, rooms : Zipper Scene, currentActorId : Maybe ActorId }
+context : World -> Dict ActorId Actor -> { actors : Dict ActorId Actor, zakState : World, scenes : Zipper Scene, currentActorId : Maybe ActorId }
 context zakState actors =
-    { actors = actors, zakState = zakState, rooms = Zipper.singleton (Scene.make "TestRoom"), currentActorId = Just 1000 }
+    { actors = actors, zakState = zakState, scenes = Zipper.singleton (Scene.make "TestScene"), currentActorId = Just 1000 }
 
 
 {-| What `Main.callZak` does: stamps every actor's live state and the
-current room, then calls the Zak global `name` (`Engine.callGlobal`).
+current scene, then calls the Zak global `name` (`Engine.callGlobal`).
 -}
-callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, zakState : World, rooms : Zipper Scene } -> ( List WorldChange, World )
+callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, zakState : World, scenes : Zipper Scene } -> ( List WorldChange, World )
 callGlobal name args ctx =
     ctx.zakState
         |> Actor.refreshLiveState ctx.actors
-        |> Scene.stampCurrent (Zipper.current ctx.rooms)
+        |> Scene.stampCurrent (Zipper.current ctx.scenes)
         |> Engine.callGlobal name args
 
 
@@ -224,7 +224,7 @@ runScriptSuite =
                         -- Not raw `state` any more: `callGlobal` refreshes every
                         -- actor's own live-state snapshot (`Actor.refreshLiveState`)
                         -- plus `_current_scene` (`Scene.stampCurrent`, against
-                        -- `context`'s own placeholder `rooms`) *before* attempting to
+                        -- `context`'s own placeholder `scenes`) *before* attempting to
                         -- dispatch at all -- a real, deliberate part of the state a
                         -- script runs against, not "effects the failed verb itself
                         -- queued" (which genuinely still don't survive an
@@ -234,7 +234,7 @@ runScriptSuite =
                         newZakState
                             |> Expect.equal
                                 (Actor.refreshLiveState actors state
-                                    |> Scene.stampCurrent (Zipper.current (context state actors).rooms)
+                                    |> Scene.stampCurrent (Zipper.current (context state actors).scenes)
                                 )
                     ]
                     ()
@@ -521,7 +521,7 @@ runScriptSuite =
                     , \_ -> Zak.getField "_exec" heroValue newZakState |> Expect.equal (Just Nil)
                     ]
                     ()
-        , test "_on_actor_arrived is a no-op when the actor has no pending _exec at all (arriving from an ordinary bare-room walk, no verb queued)" <|
+        , test "_on_actor_arrived is a no-op when the actor has no pending _exec at all (arriving from an ordinary walk, no verb queued)" <|
             \_ ->
                 let
                     ( value, state0 ) =
@@ -534,7 +534,7 @@ runScriptSuite =
                         callGlobal "_on_actor_arrived" [ value ] (context state0 (Dict.singleton 1000 hero))
                 in
                 List.filter (not << isDefineActorNoise) changes |> Expect.equal []
-        , test "dispatching a verb through callGlobal stamps _current_scene onto the global frame with the current room's own zakBehavior value" <|
+        , test "dispatching a verb through callGlobal stamps _current_scene onto the global frame with the current scene's own zakBehavior value" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -545,11 +545,11 @@ runScriptSuite =
                             })
                             """
 
-                    ( roomTable, state1 ) =
+                    ( sceneTable, state1 ) =
                         Zak.newTable [] state
 
-                    room =
-                        Scene.make "Diner" |> Scene.setZakBehavior roomTable
+                    scene =
+                        Scene.make "Diner" |> Scene.setZakBehavior sceneTable
 
                     actor =
                         Actor.make 1000 "Taylor" |> Actor.setZakBehavior value
@@ -559,12 +559,12 @@ runScriptSuite =
                             [ value, value, String "verb_look_at", Nil ]
                             { actors = Dict.singleton 1000 actor
                             , zakState = state1
-                            , rooms = Zipper.singleton room
+                            , scenes = Zipper.singleton scene
                             , currentActorId = Just 1000
                             }
                 in
                 Zak.getGlobal "_current_scene" newZakState
-                    |> Expect.equal (Just roomTable)
+                    |> Expect.equal (Just sceneTable)
         , test "Actor.select(actor) makes Actor.current() resolve to that same actor's own table afterward" <|
             \_ ->
                 let
@@ -581,7 +581,7 @@ runScriptSuite =
             \_ ->
                 let
                     state1 =
-                        (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedRooms)
+                        (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedScenes)
                 in
                 case Zak.run "return Actor.current()" state1 of
                     Err error ->
@@ -673,7 +673,7 @@ approachSuite =
 
 {-| `offset` (`Actor.set_offset`, DeloresDev's `objectOffset`): shifts
 the hotspot and the use position, not the position scripts read, and is
-cleared by a room change (TWP's `Object::setRoom`). Zero-size costumes,
+cleared by a scene change (TWP's `Object::setRoom`). Zero-size costumes,
 so `absAnchor` is the position.
 -}
 offsetSuite : Test
@@ -707,14 +707,14 @@ offsetSuite =
                 Actor.setOffset (vec2 -7 0) fireball
                     |> .offset
                     |> Expect.equal (vec2 -7 0)
-        , test "placing into another room clears it; into the same room keeps it" <|
+        , test "placing into another scene clears it; into the same scene keeps it" <|
             \_ ->
                 let
-                    inRoom3 =
-                        Actor.setRoom 3 fireball
+                    inScene3 =
+                        Actor.setScene 3 fireball
                 in
-                ( (Actor.placeIntoRoom (vec2 0 0) (vec2 10 10) Front 4 inRoom3).offset
-                , (Actor.placeIntoRoom (vec2 0 0) (vec2 10 10) Front 3 inRoom3).offset
+                ( (Actor.placeIntoScene (vec2 0 0) (vec2 10 10) Front 4 inScene3).offset
+                , (Actor.placeIntoScene (vec2 0 0) (vec2 10 10) Front 3 inScene3).offset
                 )
                     |> Expect.equal ( vec2 0 0, vec2 20 -3 )
         , test "the stamped _position is the unshifted one" <|
@@ -1061,10 +1061,10 @@ anchorSuite =
                 Actor.getWalking actor
                     |> Maybe.map .target
                     |> Expect.equal (Just (vec2 100 150))
-        , test "placeIntoRoom (instant, e.g. via a door) places position so absAnchor lands exactly on the target" <|
+        , test "placeIntoScene (instant, e.g. via a door) places position so absAnchor lands exactly on the target" <|
             \_ ->
                 Actor.make 1000 "Hero"
-                    |> Actor.placeIntoRoom (vec2 64 100) (vec2 100 200) Front 3
+                    |> Actor.placeIntoScene (vec2 64 100) (vec2 100 200) Front 3
                     |> Actor.absAnchor (vec2 64 100)
                     |> Expect.equal (vec2 100 200)
         , test "isCloseTo checks the resolved anchor point, not raw position" <|
@@ -1074,7 +1074,7 @@ anchorSuite =
                         vec2 100 200
 
                     arrived =
-                        Actor.make 1000 "Hero" |> Actor.placeIntoRoom (vec2 64 100) target Front 3
+                        Actor.make 1000 "Hero" |> Actor.placeIntoScene (vec2 64 100) target Front 3
                 in
                 Expect.all
                     [ \_ -> Actor.isCloseTo (vec2 64 100) target arrived |> Expect.equal True
@@ -1123,7 +1123,7 @@ queryStateSuite =
                     , \_ -> Actor.shownDirection (Actor.setFacingLock Nothing locked) |> Expect.equal Left
                     ]
                     ()
-        , test "stamps _position/_scene/_is_walking/_is_talking/_direction correctly for a walking, talking, room-placed actor" <|
+        , test "stamps _position/_scene/_is_walking/_is_talking/_direction correctly for a walking, talking, scene-placed actor" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -1135,7 +1135,7 @@ queryStateSuite =
                             |> Actor.walkTo (vec2 0 0) [] (vec2 100 100) Nothing
                             |> Actor.say Color.white "Hi" []
                             |> Actor.setPosition (vec2 10 20)
-                            |> Actor.setRoom 3
+                            |> Actor.setScene 3
                             |> Actor.setDirection Back
 
                     newState =
@@ -1273,7 +1273,7 @@ queryStateSuite =
                             |> Expect.equal (Just (Number 88))
                     ]
                     ()
-        , test "_scene is Nil for an actor with no roomId (never placed)" <|
+        , test "_scene is Nil for an actor with no sceneId (never placed)" <|
             \_ ->
                 let
                     ( value, state ) =

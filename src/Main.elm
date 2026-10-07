@@ -27,6 +27,7 @@ import Html as H exposing (Html)
 import Html.Attributes as A
 import Html.Events.Extra.Mouse as Mouse exposing (Button(..), Event, EventOptions)
 import Http
+import Json.Decode as Decode
 import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
 import Manifest
@@ -119,6 +120,10 @@ type alias PlayingModel =
     -- The current scene's armed triggers (`Engine.Trigger`), armed by
     -- `ChangeScene` and run each frame by `updateTriggers`.
     , triggers : Triggers
+
+    -- Whether `Engine.Ui.DebugOverlay` is drawn over the scene; the `d`
+    -- key toggles it (`debugToggleKey`).
+    , showDebugOverlay : Bool
     , world : World
 
     -- Rendering assets for every scene/costume in `Manifest`, all loaded
@@ -399,6 +404,7 @@ initPlaying scenes spriteSheetData textures costumeAnimations sourceTexts =
     , camera = Camera.init width height width height
     , fx = SceneFx.none
     , triggers = Trigger.none
+    , showDebugOverlay = True
     , world = world
 
     -- Every scene/costume, not just the starting one, is already `Loaded`
@@ -436,6 +442,7 @@ type Msg
     | TextureReceived String (Result GLTexture.Error GLTexture.Texture)
     | CostumeReceived String (Result Http.Error (List Animation))
     | GotRandomSeed Posix
+    | DebugOverlayToggled
 
 
 {-| Every console line goes out as *one* ordered list per call, not
@@ -1070,6 +1077,9 @@ playingUpdate msg model =
 
         MouseLeft ->
             ( { model | hoverText = Nothing }, Cmd.none )
+
+        DebugOverlayToggled ->
+            ( { model | showDebugOverlay = not model.showDebugOverlay }, Cmd.none )
 
         MouseClicked event ->
             case model.verbMenu of
@@ -1965,10 +1975,14 @@ sceneView model =
             , model.hoverText |> Maybe.map HoverText.view |> Maybe.map List.singleton |> Maybe.withDefault []
             , model.verbMenu |> Maybe.map VerbMenu.view |> Maybe.map List.singleton |> Maybe.withDefault []
             , renderBalloons model
-            , DebugOverlay.view debugOverlay
-                { scaling = scaling, translation = Camera.translation model.camera, actorSize = actorSize model }
-                scene
-                (Actor.actorsInScene (Just scene.id) model.actors)
+            , if model.showDebugOverlay then
+                DebugOverlay.view
+                    { scaling = scaling, translation = Camera.translation model.camera, actorSize = actorSize model }
+                    scene
+                    (Actor.actorsInScene (Just scene.id) model.actors)
+
+              else
+                []
             ]
         )
 
@@ -2035,21 +2049,37 @@ renderBalloons model =
         |> List.map (\actor -> Actor.renderBalloon scaling model.currentActorId actor translation)
 
 
-{-| DEBUG: which development aids `Engine.Ui.DebugOverlay` draws over the
-scene. Flip either off to hide it.
+{-| The `d` key toggles the debug overlay (`Engine.Ui.DebugOverlay`):
+only on its own, so a held key doesn't flicker it (`repeat`) and browser
+shortcuts like Cmd-D are left alone.
 -}
-debugOverlay : DebugOverlay.Options
-debugOverlay =
-    { hotspots = True
-    , walkboxes = True
-    }
+debugToggleKey : Decode.Decoder Msg
+debugToggleKey =
+    Decode.map5
+        (\key repeat ctrl meta alt -> key == "d" && not (repeat || ctrl || meta || alt))
+        (Decode.field "key" Decode.string)
+        (Decode.field "repeat" Decode.bool)
+        (Decode.field "ctrlKey" Decode.bool)
+        (Decode.field "metaKey" Decode.bool)
+        (Decode.field "altKey" Decode.bool)
+        |> Decode.andThen
+            (\isToggle ->
+                if isToggle then
+                    Decode.succeed DebugOverlayToggled
+
+                else
+                    Decode.fail "not the debug toggle"
+            )
 
 
 subscriptions : Model -> Sub Msg
 subscriptions model =
     case model of
         Playing _ ->
-            E.onAnimationFrame AnimationFrame
+            Sub.batch
+                [ E.onAnimationFrame AnimationFrame
+                , E.onKeyDown debugToggleKey
+                ]
 
         Loading _ ->
             Sub.none

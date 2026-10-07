@@ -1,4 +1,4 @@
-module Engine.Ui.DebugOverlay exposing (Options, view)
+module Engine.Ui.DebugOverlay exposing (view)
 
 {-| Development aids drawn over the scene, in HTML and SVG: what the
 engine is working with, so it can be checked by eye against the art.
@@ -14,7 +14,8 @@ engine is working with, so it can be checked by eye against the art.
 
 Everything uses the same scene-to-screen transform as the rendered scene,
 `(point - translation) * scaling`, so it lines up with what's drawn
-underneath, and ignores the mouse (`pointer-events: none`).
+underneath, and ignores the mouse (`pointer-events: none`). The game shows
+or hides all of it at once (the `d` key, in `Main`).
 
 -}
 
@@ -28,33 +29,13 @@ import Svg
 import Svg.Attributes as SvgA
 
 
-{-| Which aids to draw.
+{-| Every aid, over `scene` and its `actors`. `scaling` and `translation`
+place a scene point on screen, as the rendered scene does; `actorSize` is
+an actor's costume size, which its anchor point needs.
 -}
-type alias Options =
-    { hotspots : Bool
-    , walkboxes : Bool
-    }
-
-
-{-| The aids `options` asks for, over `scene` and its `actors`.
-`scaling` and `translation` place a scene point on screen, as the
-rendered scene does; `actorSize` is an actor's costume size, which its
-anchor point needs.
--}
-view : Options -> { scaling : Float, translation : Vec2, actorSize : Actor -> Vec2 } -> Scene -> List Actor -> List (Html msg)
-view options placement scene actors =
-    (if options.hotspots then
-        hotspots placement actors
-
-     else
-        []
-    )
-        ++ (if options.walkboxes then
-                walkboxes placement scene actors
-
-            else
-                []
-           )
+view : { scaling : Float, translation : Vec2, actorSize : Actor -> Vec2 } -> Scene -> List Actor -> List (Html msg)
+view placement scene actors =
+    hotspots placement actors ++ walkboxes placement scene actors
 
 
 {-| Actors with no hotspot (`Rect.zero`, `Actor.make`'s default) get no

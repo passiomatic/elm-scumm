@@ -254,6 +254,20 @@ loadedCostumeAssets name model =
             Nothing
 
 
+{-| Calls the Zak global `name` (`Engine.callGlobal`) after stamping the
+live state its scripts read: every actor's (`Actor.refreshLiveState`:
+`_position`, `_is_walking`, ...) and the current room
+(`Actor.stampCurrentScene`, for `Scene.current()`). Used for every
+engine-called `_on_*` entry point of `Game/SystemHelpers.zak`.
+-}
+callZak : String -> List Value -> PlayingModel -> ( List WorldChange, World )
+callZak name args model =
+    model.zakState
+        |> Actor.refreshLiveState model.actors
+        |> Actor.stampCurrentScene (Zipper.current model.rooms)
+        |> Engine.callGlobal name args
+
+
 {-| Applies `fn` to the actor with id `id` in `actors` (the model's), if
 there is one.
 -}
@@ -608,7 +622,7 @@ createHoverText hovered position model =
             { model | hoverText = Nothing }
 
         Just table ->
-            case Actor.queryGlobal "_create_hover_name" [ table ] model.zakState of
+            case Engine.queryGlobal "_create_hover_name" [ table ] model.zakState of
                 Ok ( value, state ) ->
                     { model
                         | hoverText =
@@ -732,7 +746,7 @@ refreshInventory : PlayingModel -> PlayingModel
 refreshInventory model =
     case ( inventoryAssets model, model.currentActorId ) of
         ( Just ( sheet, _ ), Just _ ) ->
-            case Actor.queryGlobal "_inventory_view" [] model.zakState of
+            case Engine.queryGlobal "_inventory_view" [] model.zakState of
                 Ok ( value, state ) ->
                     let
                         entry itemView =
@@ -1079,7 +1093,7 @@ playingUpdate msg model =
                                     -- by `exec_sentence`) is actually waiting.
                                     let
                                         ( changes, newZakState ) =
-                                            Actor.callGlobal "_on_actor_arrived" [ targetValue ] accumWithActor
+                                            callZak "_on_actor_arrived" [ targetValue ] accumWithActor
                                     in
                                     { accumWithActor | zakState = newZakState, pendingChanges = accumWithActor.pendingChanges ++ changes }
 
@@ -1134,7 +1148,7 @@ playingUpdate msg model =
                         Just row ->
                             let
                                 ( changes, newZakState ) =
-                                    Actor.callGlobal "_on_verb_chosen" [ menu.target, String row.verb ] closed
+                                    callZak "_on_verb_chosen" [ menu.target, String row.verb ] closed
                             in
                             ( { closed | pendingChanges = closed.pendingChanges ++ changes, zakState = newZakState }
                             , Cmd.none
@@ -1173,7 +1187,7 @@ clickedOutsideMenu event model =
             else
                 let
                     ( changes, newZakState ) =
-                        Actor.callGlobal "_on_object_clicked" [ table ] model
+                        callZak "_on_object_clicked" [ table ] model
                 in
                 ( { model | pendingChanges = changes, zakState = newZakState }, Cmd.none )
     in
@@ -1251,7 +1265,7 @@ cleared, as real `openVerbsFor` deletes it.
 -}
 openVerbMenu : Value -> Vec2 -> PlayingModel -> PlayingModel
 openVerbMenu table clickPoint model =
-    case Actor.queryGlobal "_verbs_for" [ table ] model.zakState of
+    case Engine.queryGlobal "_verbs_for" [ table ] model.zakState of
         Ok ( value, state ) ->
             let
                 entry row =
@@ -1330,7 +1344,7 @@ callTrigger actor crossing model =
         ( Just triggerValue, Just actorValue ) ->
             let
                 ( changes, zakState ) =
-                    Actor.callGlobal "_on_trigger" [ triggerValue, actorValue, Bool entered ] model
+                    callZak "_on_trigger" [ triggerValue, actorValue, Bool entered ] model
             in
             { model | zakState = zakState, pendingChanges = model.pendingChanges ++ changes }
 
@@ -1375,7 +1389,7 @@ script left running by this point to raise an error against), and the
 result joins `pendingChanges` the same way a click-driven verb script's
 own changes already do.
 
-Real dispatch exists now (`Actor.callGlobal`, this module's own
+Real dispatch exists now (`callZak`, this module's own
 `_on_object_clicked`/`_on_actor_arrived` call sites), so `model.zakState`
 is no longer threadless from the start the way an earlier version of this
 doc claimed — a script can genuinely have a thread suspended
@@ -1479,7 +1493,7 @@ applyChangesHelp dt changes model =
                                     Just targetValue ->
                                         let
                                             ( resolvedChanges, newZakState ) =
-                                                Actor.callGlobal "_on_actor_arrived" [ targetValue ] newModel
+                                                callZak "_on_actor_arrived" [ targetValue ] newModel
                                         in
                                         applyChangesHelp dt (resolvedChanges ++ rest) { newModel | zakState = newZakState }
 

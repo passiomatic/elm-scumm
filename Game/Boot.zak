@@ -271,7 +271,7 @@ include("Scenes/MainStreet.zak")
 # script-triggered, never automatic (`Engine.SceneFx`'s own doc has the
 # fuller writeup of why this moved out of Elm entirely). Wrapped in
 # `Thread.start(...)`, not called bare -- `main()` itself runs the same
-# non-suspending way a verb body does (`Engine.Actor.callVerb`'s own
+# non-suspending way a verb body does (`Engine.call`'s own
 # doc), so `Thread.wait_for` can't be called directly here; `Thread.
 # start`'s own body still runs the `FX_BLINDS_DOWN` call immediately,
 # synchronously, up to that first real suspend point (its own doc), so

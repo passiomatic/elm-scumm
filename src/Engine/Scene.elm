@@ -551,7 +551,7 @@ setZakBehavior value scene =
 field, that Zak function runs (as `enter(self, from_door)`, matching
 Dinky's own `enter(from_door=null)` shape; `from_door` is always `Nil` for
 now -- no door carries its own Zak table yet), draining whatever effects it
-queues into `WorldChange`s the same way `Actor.callVerb` already does.
+queues into `WorldChange`s (`Engine.call`).
 A scene with no Zak `enter` changes nothing.
 -}
 runEnter : Scene -> World -> ( List WorldChange, World )
@@ -584,27 +584,8 @@ zakHook fieldName extraArgs scene state =
         |> Maybe.andThen
             (\selfValue ->
                 Zak.getField fieldName selfValue state
-                    |> Maybe.map (\fnValue -> callHook state fnValue (selfValue :: extraArgs))
+                    |> Maybe.map (\fnValue -> Engine.call fnValue (selfValue :: extraArgs) state)
             )
-
-
-{-| Calls an already-resolved Zak `enter`/`exit` function and drains
-whatever effects it queued immediately, mirroring `Actor.callVerb` exactly
-(an error becomes a `ScriptError`, leaving `state` as it was before
-this call).
--}
-callHook : World -> Value -> List Value -> ( List WorldChange, World )
-callHook state fnValue args =
-    case Zak.call fnValue args state of
-        Ok ( _, state1 ) ->
-            let
-                ( effects, state2 ) =
-                    Zak.takeEffects state1
-            in
-            ( List.filterMap Engine.toWorldChange effects, state2 )
-
-        Err error ->
-            ( [ ScriptError (Zak.errorToString "" error) ], state )
 
 
 find : SceneId -> Zipper Scene -> Maybe (Zipper Scene)

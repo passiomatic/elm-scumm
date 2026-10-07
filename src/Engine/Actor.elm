@@ -10,7 +10,6 @@ module Engine.Actor exposing
     , absHotspot
     , absUsePosition
     , actorZOrder
-    , callGlobal
     , costumeName
     , findAt
     , frameIndexAt
@@ -26,7 +25,6 @@ module Engine.Actor exposing
     , objectActors
     , objectZOrder
     , placeIntoRoom
-    , queryGlobal
     , refreshLiveState
     , renderBalloon
     , renderScale
@@ -77,7 +75,7 @@ import AltMath.Vector2.Extra as Vector2
 import Color exposing (Color)
 import Color.Extra
 import Dict exposing (Dict)
-import Engine exposing (ActorId, SceneId, WorldChange(..))
+import Engine exposing (ActorId, SceneId)
 import Engine.Animation exposing (Animation, Content(..), Layer)
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Pathfinding as Pathfinding
@@ -89,13 +87,12 @@ import Engine.Rect as Rect exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A
 import List.Extra
-import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 exposing (Mat4)
 import Set exposing (Set)
 import Time exposing (Posix)
 import WebGL exposing (Entity)
 import WebGL.Texture exposing (Texture)
-import Zak exposing (Error, Problem(..), Value(..), World)
+import Zak exposing (Problem(..), Value(..), World)
 
 
 
@@ -873,65 +870,6 @@ shownDirection actor =
 -- SCRIPT
 
 
-{-| Calls a bare top-level Zak global function by name (not a field on any
-particular table) -- the one bridge everything about click → walk → react
-now rides on, since that whole orchestration moved into `Game/
-SystemHelpers.zak` (`_on_object_clicked`/`_on_actor_arrived`, called from
-`Main.elm`'s `MouseClicked`/arrival-detection sites, replacing the old
-Elm-side `runScript`/`resolvePendingVerb`/`dispatchVerb`/`zakDispatch`/
-`elmDispatch` machinery this module used to own directly).
-
-Refreshes every actor's own live-state snapshot first (`refreshLiveState`/
-`stampCurrentScene`, exactly what the old `dispatchVerb` already did
-before any Zak call) -- see `stampActor`'s own doc for why its `_position`
-stamp isn't just a plain `actor.position`. The one moment a Zak function
-might read live actor/room state a `Zak.nativeFunction` otherwise has no
-access to at all.
-Looks `name` up as a global (`Zak.getGlobal`) -- a top-level definition
-of an included file, matching exactly what
-`_on_object_clicked`/`_on_actor_arrived` are. A missing name (e.g.
-`Game/SystemHelpers.zak` not wired into `Boot.zak`'s own imports)
-surfaces as an ordinary `ScriptError` `WorldChange`, the same
-loud-not-silent precedent every other boot/import gap in this project
-already follows, rather than a crash.
--}
-callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, zakState : World, rooms : Zipper Scene } -> ( List WorldChange, World )
-callGlobal name args model =
-    let
-        freshState =
-            refreshLiveState model.actors model.zakState
-                |> stampCurrentScene (Zipper.current model.rooms)
-    in
-    case Zak.getGlobal name freshState of
-        Just fnValue ->
-            callVerb freshState fnValue args
-
-        Nothing ->
-            ( [ ScriptError ("Undefined Zak global: " ++ name) ], freshState )
-
-
-{-| `callGlobal`'s read-only sibling: calls a Zak global and hands back its
-**return value** (which `callGlobal`/`callVerb` throw away), for queries
-like `Game/SystemHelpers.zak`'s `_create_hover_name` -- whose answer is a
-string, not a batch of `WorldChange`s. The caller decides what to keep
-of the returned `State`; for hover, only the `Log`s it queued.
-
-Unlike `callGlobal`, no `refreshLiveState`/`stampCurrentScene` first:
-queries like hover run on every mouse move and only read script-owned
-fields (`name`, `verb_*`, `*_desc`), not the engine-stamped `_position`/
-`_scene`/... ones, so the stamping would be pure cost.
--}
-queryGlobal : String -> List Value -> World -> Result String ( Value, World )
-queryGlobal name args state =
-    case Zak.getGlobal name state of
-        Just fnValue ->
-            Zak.call fnValue args state
-                |> Result.mapError (\error -> "Zak error in " ++ name ++ ": " ++ Zak.errorToString "" error)
-
-        Nothing ->
-            Err ("Undefined Zak global: " ++ name)
-
-
 {-| Stamps a live snapshot of every actor's own position/room/motor/
 direction state directly onto its `zakBehavior` table -- the "query
 gap" fix: a `Zak.nativeFunction` only ever receives `Zak.World`
@@ -1126,31 +1064,6 @@ bindReservedGlobal : String -> Value -> World -> World
 bindReservedGlobal name value state =
     Zak.setGlobal name value state
 
-
-{-| Calls an already-resolved Zak verb function and drains whatever
-effects it queued immediately — not on the next `tickZak` frame, since
-the whole point of dispatching a verb is for its own visible effect to
-show up the same click it fires. An error (including a wait, if the verb
-body tries to suspend directly instead of wrapping itself in
-`Thread.start(...)`) becomes a `ScriptError`,
-leaving `zakState` as it was *before* this call — `Result Error ( Value,
-State )` carries no `State` at all on its `Err` arm, so any effects
-queued before the failure are lost the same way any other
-`Zak.run` caller already loses them; not a new
-gap this introduces.
--}
-callVerb : World -> Value -> List Value -> ( List WorldChange, World )
-callVerb state fnValue args =
-    case Zak.call fnValue args state of
-        Ok ( _, state1 ) ->
-            let
-                ( effects, state2 ) =
-                    Zak.takeEffects state1
-            in
-            ( List.filterMap Engine.toWorldChange effects, state2 )
-
-        Err error ->
-            ( [ ScriptError (Zak.errorToString "" error) ], state )
 
 
 -- RENDERING
@@ -1930,7 +1843,7 @@ faceIfAny facing actor =
 {-| Advances every time-based motor by `dt`. The returned `Bool` is `True`
 exactly on the tick a `Walking` motor completes -- `Main.elm`'s per-tick
 actor-update loop uses it to know when to call the Zak-side
-`_on_actor_arrived` (`Game/SystemHelpers.zak`, via `Actor.callGlobal`),
+`_on_actor_arrived` (`Game/SystemHelpers.zak`, via `Main.callZak`),
 which is what actually resolves whatever verb call this actor might have
 deferred until arriving (`self._exec`, entirely Zak-side state now --
 see that function's own doc). `Talking`'s own completion needs no

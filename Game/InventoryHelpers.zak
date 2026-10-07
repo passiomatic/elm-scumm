@@ -97,7 +97,7 @@ let remove_inventory = function(object, actor = nil):
 end
 
 # ENGINE-CALLED -- Main.elm asks for this once per frame
-# (`Actor.queryGlobal "_inventory_view"`) and draws what it returns: the
+# (`Engine.queryGlobal "_inventory_view"`) and draws what it returns: the
 # current actor's items, in pickup order, each paired with its resolved
 # icon frame name (`icon` may be a function -- real `get_icon`). A query,
 # not an event, hence no `_on_` prefix (same as `_create_hover_name`);

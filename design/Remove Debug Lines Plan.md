@@ -7,11 +7,11 @@ Elm refuses `--optimize` while any `Debug.*` call is reachable from the compiled
 | Sites | Where | Status |
 |---|---|---|
 | 1–6 | `../elm-zak`: `Debug.todo` in `Zak.Interpreter` and `Zak.String` | **Done** |
-| 7–8 | `Engine.Actor.callVerb`, `Engine.Scene.callHook`: `Debug.toString` | To do |
+| 7–8 | `Engine.Actor.callVerb`, `Engine.Scene.callHook`: `Debug.toString` | **Done**: both use `Zak.errorToString`, and are now one function, `Engine.call` |
 | 9–10 | `Main.elm`: boot error/warning `Debug.log` | **Done** (`logToConsole` port) |
 | Deploy | `.github/workflows/deploy-pages.yml` still runs `make build` | To do, after sites 7–8 |
 
-`elm make src/Main.elm --optimize` currently fails on `Engine.Actor` and `Engine.Scene` only.
+`elm make src/Main.elm --optimize` succeeds (checked 2026-10-07).
 
 **Check with a real output file:** `elm make src/Main.elm --optimize --output=/tmp/app.js`. With `--output=/dev/null`, Elm skips code generation, and the `Debug` check with it, so the build falsely reports success.
 
@@ -54,7 +54,7 @@ Prefer a real error, through the `Result`/`RuntimeError` channel that's already 
 
 Boot errors and warnings, and Zak's own `Debug.log*` output (`zakState.pendingLogs`), are sent as one list per call, so their order is kept.
 
-## To do: sites 7–8, script errors from verbs and room hooks
+## Done: sites 7–8, script errors from verbs and room hooks
 
 `Engine.Actor.callVerb` (`src/Engine/Actor.elm:856`) and `Engine.Scene.callHook` (`src/Engine/Scene.elm:724`) both turn a failed Zak call into `ScriptError (Debug.toString error)`, where `error : Zak.Interpreter.Error`.
 

@@ -3,12 +3,15 @@ module Engine exposing
     , SceneId
     , WorldChange(..)
     , actorId
+    , call
+    , callGlobal
     , currentActorId
     , firstCharacterId
     , firstObjectId
     , idValue
     , isCharacter
     , isObject
+    , queryGlobal
     , reservedGlobal
     , sceneId
     , toWorldChange
@@ -16,8 +19,9 @@ module Engine exposing
 
 {-| Where the engine meets Zak: the ids it stamps on Zak tables
 (`ActorId`, `SceneId`, read back with `actorId`/`sceneId`), the reserved
-globals, and the effects natives queue, turned into `WorldChange`s
-(`toWorldChange`). Every engine module can import it: it imports none of
+globals, the effects natives queue, turned into `WorldChange`s
+(`toWorldChange`), and calling into Zak (`call`, `callGlobal`,
+`queryGlobal`). Every engine module can import it: it imports none of
 them but `Direction`, `Rect` and `SceneFx`. The actors and scenes
 themselves are `Engine.Actor` and `Engine.Scene`.
 -}
@@ -309,3 +313,73 @@ strings values =
         )
         (Just [])
         values
+
+
+
+-- CALLING ZAK
+
+
+{-| Calls a Zak function and drains the effects it queued right away, as
+`WorldChange`s: a verb, a scene's `enter`/`exit`, an engine-called global
+(`callGlobal`). Right away, not on the next `Zak.tick`, so a click's
+effect shows on the click that caused it.
+
+An error, including a wait outside a thread (a body that waits has to
+wrap itself in `Thread.start`), becomes a `ScriptError`, and the world
+is left as it was before the call: `Zak.call`'s `Err` carries no world,
+so the effects queued before the failure are lost too.
+-}
+call : Value -> List Value -> World -> ( List WorldChange, World )
+call fnValue args world =
+    case Zak.call fnValue args world of
+        Ok ( _, world1 ) ->
+            let
+                ( effects, world2 ) =
+                    Zak.takeEffects world1
+            in
+            ( List.filterMap toWorldChange effects, world2 )
+
+        Err error ->
+            ( [ ScriptError (Zak.errorToString "" error) ], world )
+
+
+{-| `call` on a global function, looked up by `name`: the engine-called
+`_on_*` entry points of `Game/SystemHelpers.zak` (`_on_object_clicked`,
+`_on_actor_arrived`, `_on_trigger`, ...). A missing global becomes a
+`ScriptError` (e.g. `SystemHelpers.zak` not included by `Boot.zak`),
+not a crash.
+
+It doesn't stamp anything first: a caller whose script reads live actor
+or room state (`_position`, `Scene.current()`) runs
+`Actor.refreshLiveState` and `Actor.stampCurrentScene` before it, as
+`Main` does.
+-}
+callGlobal : String -> List Value -> World -> ( List WorldChange, World )
+callGlobal name args world =
+    case Zak.getGlobal name world of
+        Just fnValue ->
+            call fnValue args world
+
+        Nothing ->
+            ( [ ScriptError ("Undefined Zak global: " ++ name) ], world )
+
+
+{-| Calls a Zak global and hands back its **return value**, which `call`
+and `callGlobal` throw away: for queries like `Game/SystemHelpers.zak`'s
+`_create_hover_name`, whose answer is a string, not a batch of
+`WorldChange`s. The caller decides what to keep of the returned world;
+for hover, only the logs it queued.
+
+Callers don't stamp live state first: queries like hover run on every
+mouse move and only read script-owned fields (`name`, `verb_*`,
+`*_desc`), so the stamping would be pure cost.
+-}
+queryGlobal : String -> List Value -> World -> Result String ( Value, World )
+queryGlobal name args world =
+    case Zak.getGlobal name world of
+        Just fnValue ->
+            Zak.call fnValue args world
+                |> Result.mapError (\error -> "Zak error in " ++ name ++ ": " ++ Zak.errorToString "" error)
+
+        Nothing ->
+            Err ("Undefined Zak global: " ++ name)

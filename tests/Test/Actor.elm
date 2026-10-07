@@ -48,23 +48,24 @@ runWithState source =
             Debug.todo ("test script failed to run: " ++ Debug.toString err)
 
 
-{-| A bare `Actor.make`-built actor, with `zakState` supplied separately --
-`Actor.callGlobal`'s widened context needs `actors`/`zakState`/`rooms`/
-`currentActorId`, matching its own type signature (`currentActorId` isn't
-read by `callGlobal` itself, but stays here as a superset field the
-record still satisfies). `rooms` is a single placeholder scene, not
-anything any of these tests actually inspect -- it only exists so
-`callGlobal`'s own `_current_scene` stamp (`Engine.Actor.
-stampCurrentScene`) has *some* real `Zipper Scene` to read via
-`Zipper.current`, the same "present but not the point of this test" role
-`zakState` itself already plays in most of these cases.
-`currentActorId` is hardcoded to `Just "Delores"` -- the same fixed value
-every one of these tests implicitly assumed back when `Actor.heroId` was
-a hardcoded Elm constant, now made explicit instead.
+{-| The part of `Main`'s model `callGlobal` (below) reads. `rooms` is a
+single placeholder scene, only there so `_current_scene` has a scene to
+stamp. `currentActorId` is Delores (1000).
 -}
 context : World -> Dict ActorId Actor -> { actors : Dict ActorId Actor, zakState : World, rooms : Zipper Scene, currentActorId : Maybe ActorId }
 context zakState actors =
     { actors = actors, zakState = zakState, rooms = Zipper.singleton (Scene.make "TestRoom"), currentActorId = Just 1000 }
+
+
+{-| What `Main.callZak` does: stamps every actor's live state and the
+current room, then calls the Zak global `name` (`Engine.callGlobal`).
+-}
+callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, zakState : World, rooms : Zipper Scene } -> ( List WorldChange, World )
+callGlobal name args ctx =
+    ctx.zakState
+        |> Actor.refreshLiveState ctx.actors
+        |> Actor.stampCurrentScene (Zipper.current ctx.rooms)
+        |> Engine.callGlobal name args
 
 
 {-| `True` for every `WorldChange` `define_actor`'s own Zak source
@@ -119,7 +120,7 @@ clickTarget fields entryPoint extraArgs =
                 ]
 
         ( changes, zakState ) =
-            Actor.callGlobal entryPoint (targetValue :: extraArgs) (context state0 actors)
+            callGlobal entryPoint (targetValue :: extraArgs) (context state0 actors)
     in
     ( heroValue, changes, zakState )
 
@@ -191,7 +192,7 @@ runScriptSuite =
                     |> List.filter (\effect -> effect.name == "say_line")
                     |> List.map .args
                     |> Expect.equal [ [ Number 1000, String "Nothing happens." ] ]
-        , test "a verb body raising an error becomes a ScriptError when dispatched through Actor.callGlobal, and zakState is left as it was right before the call" <|
+        , test "a verb body raising an error becomes a ScriptError when dispatched through callGlobal, and zakState is left as it was right before the call" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -209,7 +210,7 @@ runScriptSuite =
                         Dict.singleton 1000 actor
 
                     ( changes, newZakState ) =
-                        Actor.callGlobal "_call_verb" [ value, value, String "verb_talk_to", Nil ] (context state actors)
+                        callGlobal "_call_verb" [ value, value, String "verb_talk_to", Nil ] (context state actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -255,7 +256,7 @@ runScriptSuite =
                         Actor.make 1000 "Taylor" |> Actor.setZakBehavior value
 
                     ( changes, _ ) =
-                        Actor.callGlobal "_call_verb" [ value, value, String "verb_talk_to", Nil ] (context state (Dict.singleton 1000 actor))
+                        callGlobal "_call_verb" [ value, value, String "verb_talk_to", Nil ] (context state (Dict.singleton 1000 actor))
                 in
                 case changes of
                     [ ScriptError message ] ->
@@ -293,7 +294,7 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 3006, target ) ]
 
                     ( changes, newZakState ) =
-                        Actor.callGlobal "exec_sentence" [ String "verb_look_at", targetValue, Nil ] (context state0 actors)
+                        callGlobal "exec_sentence" [ String "verb_look_at", targetValue, Nil ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -379,7 +380,7 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
 
                     ( changes, newZakState ) =
-                        Actor.callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -423,7 +424,7 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
 
                     ( changes, newZakState ) =
-                        Actor.callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -469,7 +470,7 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
 
                     ( changes, newZakState ) =
-                        Actor.callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -513,7 +514,7 @@ runScriptSuite =
                         Dict.fromList [ ( 1000, hero ), ( 1000, taylor ) ]
 
                     ( changes, newZakState ) =
-                        Actor.callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
+                        callGlobal "_on_actor_arrived" [ heroValue ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ -> List.filter (not << isDefineActorNoise) changes |> Expect.equal []
@@ -530,10 +531,10 @@ runScriptSuite =
                         Actor.make 1000 "Delores" |> Actor.setZakBehavior value
 
                     ( changes, _ ) =
-                        Actor.callGlobal "_on_actor_arrived" [ value ] (context state0 (Dict.singleton 1000 hero))
+                        callGlobal "_on_actor_arrived" [ value ] (context state0 (Dict.singleton 1000 hero))
                 in
                 List.filter (not << isDefineActorNoise) changes |> Expect.equal []
-        , test "dispatching a verb through Actor.callGlobal stamps _current_scene onto the global frame with the current room's own zakBehavior value" <|
+        , test "dispatching a verb through callGlobal stamps _current_scene onto the global frame with the current room's own zakBehavior value" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -554,7 +555,7 @@ runScriptSuite =
                         Actor.make 1000 "Taylor" |> Actor.setZakBehavior value
 
                     ( _, newZakState ) =
-                        Actor.callGlobal "_call_verb"
+                        callGlobal "_call_verb"
                             [ value, value, String "verb_look_at", Nil ]
                             { actors = Dict.singleton 1000 actor
                             , zakState = state1
@@ -1090,7 +1091,7 @@ anchorSuite =
 
 {-| The query-state gap fix: `Actor.refreshLiveState` stamps a live
 snapshot onto every actor's own `zakBehavior` table right before verb
-dispatch (`Engine.Actor.callGlobal`), and `Actor.is_walking`/`is_talking`/
+dispatch (`Engine.callGlobal`), and `Actor.is_walking`/`is_talking`/
 `position`/`facing`/`is_in_scene` (`Engine.Actor.natives`) are pure Zak
 source reading those reserved fields back -- no new `Zak.nativeFunction` at
 all for the queries themselves. See `design/Engine Implementation.md`'s
@@ -1323,7 +1324,7 @@ queryStateSuite =
                             |> Actor.setDirection Back
 
                     ( changes, _ ) =
-                        Actor.callGlobal "_call_verb" [ value, value, String "verb_talk_to", Nil ] (context state (Dict.singleton 1000 actor))
+                        callGlobal "_call_verb" [ value, value, String "verb_talk_to", Nil ] (context state (Dict.singleton 1000 actor))
                 in
                 List.filter (not << isDefineActorNoise) changes
                     |> Expect.equal
@@ -1370,7 +1371,7 @@ queryStateSuite =
                         Dict.fromList [ ( 1001, taylorActor ), ( 1000, coronerActor ) ]
 
                     ( changes, _ ) =
-                        Actor.callGlobal "_call_verb" [ coronerValue, taylorValue, String "verb_talk_to", Nil ] (context state actors)
+                        callGlobal "_call_verb" [ coronerValue, taylorValue, String "verb_talk_to", Nil ] (context state actors)
                 in
                 List.filter (not << isDefineActorNoise) changes
                     |> Expect.equal [ ActorSay 1001 "coroner walking" [] ]
@@ -1404,7 +1405,7 @@ reachAnimations setup verb =
                 [ ( 1000, Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue ) ]
 
         ( changes, dispatched ) =
-            Actor.callGlobal "_call_verb" [ heroValue, targetValue, String verb, Nil ] (context state0 actors)
+            callGlobal "_call_verb" [ heroValue, targetValue, String verb, Nil ] (context state0 actors)
 
         first =
             List.filterMap
@@ -1498,7 +1499,7 @@ reachSuite =
                         Dict.fromList [ ( 1000, Actor.make 1000 "Delores" |> Actor.setZakBehavior (field "hero") ) ]
 
                     ( changes, pickedUp ) =
-                        Actor.callGlobal "_call_verb" [ field "hero", field "bottle", String "verb_pick_up", Nil ] (context state0 actors)
+                        callGlobal "_call_verb" [ field "hero", field "bottle", String "verb_pick_up", Nil ] (context state0 actors)
                 in
                 Expect.all
                     [ \_ ->
@@ -1515,7 +1516,7 @@ reachSuite =
                                 )
                             |> Expect.equal [ "gone" ]
                     , \_ ->
-                        Actor.queryGlobal "in_inventory" [ field "item", field "hero" ] pickedUp
+                        Engine.queryGlobal "in_inventory" [ field "item", field "hero" ] pickedUp
                             |> Result.map Tuple.first
                             |> Expect.equal (Ok (Bool True))
                     ]
@@ -1560,7 +1561,7 @@ threadHelpersSuite =
                             |> Actor.walkTo (vec2 0 0) [] (vec2 100 100) Nothing
 
                     ( _, dispatchState ) =
-                        Actor.callGlobal "start_waiting" [ heroValue ] (context state0 (Dict.singleton 1000 walkingHero))
+                        callGlobal "start_waiting" [ heroValue ] (context state0 (Dict.singleton 1000 walkingHero))
 
                     -- One frame later, still walking -- refreshLiveState (as
                     -- tickZak now does every frame) then tick: the loop must
@@ -1617,7 +1618,7 @@ threadHelpersSuite =
                         Actor.refreshLiveState (Dict.singleton 1000 standingHero) state0
 
                     ( _, dispatchState ) =
-                        Actor.callGlobal "walk_and_wait" [ heroValue ] (context standingState (Dict.singleton 1000 standingHero))
+                        callGlobal "walk_and_wait" [ heroValue ] (context standingState (Dict.singleton 1000 standingHero))
 
                     -- The next refresh corrects the guess: still not
                     -- walking, so the wait ends.
@@ -1657,7 +1658,7 @@ threadHelpersSuite =
                         Actor.refreshLiveState (Dict.singleton 1000 silentHero) state0
 
                     ( _, dispatchState ) =
-                        Actor.callGlobal "say_and_wait" [ heroValue ] (context silentState (Dict.singleton 1000 silentHero))
+                        callGlobal "say_and_wait" [ heroValue ] (context silentState (Dict.singleton 1000 silentHero))
                 in
                 Expect.equal Nothing (Zak.getField "done" heroValue dispatchState)
         , test "set_state then wait_while_animating waits until the animation settles" <|
@@ -1695,7 +1696,7 @@ threadHelpersSuite =
                         Actor.setAnimation "flare_up_down" Actor.Settled resting
 
                     ( _, dispatchState ) =
-                        Actor.callGlobal "flare_and_wait" [ fireballValue ] (context (Actor.refreshLiveState (Dict.singleton 3005 resting) state0) (Dict.singleton 3005 resting))
+                        callGlobal "flare_and_wait" [ fireballValue ] (context (Actor.refreshLiveState (Dict.singleton 3005 resting) state0) (Dict.singleton 3005 resting))
 
                     ( _, stillFlaringState ) =
                         Zak.tick 1.0 (Actor.refreshLiveState (Dict.singleton 3005 flaring) dispatchState)
@@ -1752,7 +1753,7 @@ threadHelpersSuite =
                             ]
 
                     ( _, probedState ) =
-                        Actor.callGlobal "probe" [ heroValue, otherValue ] (context (Actor.refreshLiveState actors state0) actors)
+                        callGlobal "probe" [ heroValue, otherValue ] (context (Actor.refreshLiveState actors state0) actors)
                 in
                 [ "a", "b", "c", "d", "e", "f", "g" ]
                     |> List.map (\name -> Zak.getField name heroValue probedState)

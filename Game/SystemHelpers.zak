@@ -286,7 +286,7 @@ end
 #  `_on_object_clicked`/`_on_verb_chosen`/`_on_actor_arrived` are the
 #  genuinely engine-fired entry points -- `Main.elm`'s `MouseClicked`
 #  handler and its two arrival-detection sites call these directly
-#  (`Actor.callGlobal`), unprompted by any other Zak code, so all carry the `_on_` prefix this
+#  (`callZak`), unprompted by any other Zak code, so all carry the `_on_` prefix this
 #  project adds on top of the real reference's own naming (which doesn't
 #  consistently distinguish native-fired hooks from script-internal
 #  helpers by name alone) -- see `_on_object_clicked`'s own doc for the
@@ -601,7 +601,7 @@ let _default_verb = function(object):
 end
 
 # ENGINE-CALLED -- Main.elm's `createHoverText` calls this on every mouse
-# move (`Actor.queryGlobal`), for a scene object or an inventory item alike,
+# move (`Engine.queryGlobal`), for a scene object or an inventory item alike,
 # and shows whatever string it returns; `nil`
 # means "show nothing". Keeps the real function's own name
 # (`_create_hover_name`, `SystemHelpers.dinky:831-858`) rather than this
@@ -638,7 +638,7 @@ let _create_hover_name = function(object):
 end
 
 
-# ENGINE-CALLED -- Main.elm invokes this directly (`Actor.callGlobal
+# ENGINE-CALLED -- Main.elm invokes this directly (`callZak
 # "_on_object_clicked" [...]`, from `MouseClicked`), for a scene object or
 # an inventory item alike; nothing in Game/*.zak should call it. See this
 # file's own header for the `_on_` naming convention every such entry
@@ -659,7 +659,7 @@ let _on_object_clicked = function(target):
 end
 
 # ENGINE-CALLED -- Main.elm asks for this on a right click on a scene object
-# or an inventory item (`Actor.queryGlobal "_verbs_for"`), and opens the
+# or an inventory item (`Engine.queryGlobal "_verbs_for"`), and opens the
 # verb pop-up with the rows it returns; an empty array opens nothing.
 # Read-only, like `_create_hover_name`.
 #
@@ -687,7 +687,7 @@ let _verbs_for = function(object):
     return rows
 end
 
-# ENGINE-CALLED -- Main.elm invokes this (`Actor.callGlobal
+# ENGINE-CALLED -- Main.elm invokes this (`callZak
 # "_on_verb_chosen" [...]`) when a row of the verb pop-up is clicked. Real
 # `openVerbsFor`'s button handler: `execSentence(null, user.verb,
 # user.object)`.
@@ -716,7 +716,7 @@ let exec_sentence = function(verb, target, noun2):
     return nil
 end
 
-# ENGINE-CALLED -- Main.elm invokes this directly (`Actor.callGlobal
+# ENGINE-CALLED -- Main.elm invokes this directly (`callZak
 # "_on_actor_arrived" [...]`), from both of its own arrival-detection
 # sites (the per-tick `Walking`-motor-completion loop, and the "already
 # close enough, no motor ever started" case in `applyChangesHelp`'s own
@@ -756,7 +756,7 @@ let _on_actor_arrived = function(actor):
     return nil
 end
 
-# ENGINE-CALLED -- Main.elm invokes this (`Actor.callGlobal "_on_trigger"
+# ENGINE-CALLED -- Main.elm invokes this (`callZak "_on_trigger"
 # [...]`) when the selected actor walks into (`entered`) or out of an
 # armed trigger (`Engine.Trigger`, `design/Triggers.md`). Real
 # `_triggerCallback` (`SystemHelpers.dinky:1105-1127`), minus `any_actor`

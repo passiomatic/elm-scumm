@@ -7,7 +7,7 @@ How DeloresDev's verb system works, where this engine's own verb pipeline stands
 ## Current engine status
 
 - **The hover text (cursor sentence) is built in Zak** (phase 1, done):
-  - On every `MouseMoved`, `Main.createHoverText` calls `_create_hover_name(object)` (DeloresDev's exact signature) in `Game/SystemHelpers.zak` through `Actor.queryGlobal`, for a room object or an inventory item alike, and shows the returned string in `hoverText`, drawn at the mouse by `Engine.Ui.HoverText.view` (DeloresDev's `createHoverText`/`positionHoverText`).
+  - On every `MouseMoved`, `Main.createHoverText` calls `_create_hover_name(object)` (DeloresDev's exact signature) in `Game/SystemHelpers.zak` through `Engine.queryGlobal`, for a room object or an inventory item alike, and shows the returned string in `hoverText`, drawn at the mouse by `Engine.Ui.HoverText.view` (DeloresDev's `createHoverText`/`positionHoverText`).
   - `_create_hover_name` follows DeloresDev's rule: no `name` → nothing; a default verb the object doesn't have, or whose `verb_ok_*` says no → nothing; `<verb>_desc` replaces the sentence; otherwise `master_verb_names[verb] + " " + name`. `name` can be a function (`get_value`).
   - `_replace_object_item` (the `$NOUN1$/$NOUN2$` template filler) is ported, waiting for drag-and-drop (`design/Inventory.md`, phase 3). The old click-to-arm "Use X with" path is gone.
   - Content now carries DeloresDev's names: "door" + `verb_use_desc` "Leave the Diner"/"Enter Diner", "hot dog", "radio", "menu", "fireballs". Dave has a placeholder `verb_talk_to` until Yack.
@@ -39,7 +39,7 @@ How DeloresDev's verb system works, where this engine's own verb pipeline stands
   - **Yack** dialogues don't exist.
   - No **localization** (`TEXT`/`TR`).
   - No **audio**.
-- **Engine plumbing:** `Actor.queryGlobal` calls a Zak global and returns its value, read-only (no live-state stamping). `callVerb`/`callGlobal`/`Scene.callHook` still throw the return value away.
+- **Engine plumbing:** `Engine.queryGlobal` calls a Zak global and returns its value, read-only (no live-state stamping). `Engine.call`/`Engine.callGlobal` still throw the return value away.
 
 ## How DeloresDev does it
 
@@ -137,11 +137,11 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 
 | Item | What's missing | Size |
 |---|---|---|
-| ~~**Hover text built in Zak** (`_create_hover_name`)~~ | **Done in phase 1**, via `Actor.queryGlobal` | |
+| ~~**Hover text built in Zak** (`_create_hover_name`)~~ | **Done in phase 1**, via `Engine.queryGlobal` | |
 | **Every verb runs in its own thread** (no more `Thread.start` boilerplate), and a new click cancels the previous verb | `Thread.stop(id)` now exists (it stops waiting threads only, a no-op on the running one); still missing is running each verb in a thread and stopping `actor._verb_tid` on the next click | Small |
 | **`objectTouchable`** ~~done~~ / **`objectHidden`** | `objectTouchable` is done as `Actor.set_interactive`/`Actor.is_interactive`, with `GONE` making an object non-interactive (`design/Doors.md`). `objectHidden` is still missing | Small |
 | ~~**`findActorObjectAt` semantics**~~ (never the selected actor) | **Done** in `Actor.findAt`, following TWP: the frontmost hit by z-sort, not "actors first" | |
-| **A failing verb loses its logs and threads** | `Actor.callVerb` rolls back to the pre-call state on error | Needs a decision |
+| **A failing verb loses its logs and threads** | `Engine.call` rolls back to the pre-call state on error | Needs a decision |
 
 ### 3. Blocked by a missing subsystem
 
@@ -164,7 +164,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 
 ## Suggested order
 
-1. ~~**Hover text from Zak**~~ **Done:** `Actor.queryGlobal` + `_create_hover_name`, `master_verb_names`, `get_value`, `verb_X_desc`. "Look at MainStreetDoor" became "Leave the Diner".
+1. ~~**Hover text from Zak**~~ **Done:** `Engine.queryGlobal` + `_create_hover_name`, `master_verb_names`, `get_value`, `verb_X_desc`. "Look at MainStreetDoor" became "Leave the Diner".
 2. ~~**`registerVerbs` + `verb_ok_*`**~~ **Done** for the default verb: `_default_verb` drives hover and left-click, and Elm's `Actor.defaultVerb` is gone. The pop-up is done too. Still open: `verb_ok_*` in `_call_verb`.
 3. ~~**`door_verbs`/`to_door`/`exit_scene_from_door`**~~ **Done** (`is_door`, `design/Doors.md`). Still open from this step: "every verb runs in its own thread" (`Thread.stop` is done).
 4. The rest of §1 (`verb_no_walkto`, per-actor distances, `cantReach`). The `findAt` fix and the reach animation are done.

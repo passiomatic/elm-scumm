@@ -109,7 +109,13 @@ Counted over `Scripts/` in DeloresDev:
 
 ## This engine today
 
-**Phase 1 is implemented** (2026-10-07): arming, crossing detection, `Scene.enable_trigger` and `_on_trigger`. No room has trigger code yet; MainStreet's `gasOffTrigger` and `fireHydrantTrigger` come next (phase 2).
+**Phases 1 and 2 are implemented** (2026-10-07):
+- **Phase 1:** arming, crossing detection, `Scene.enable_trigger` and `_on_trigger`.
+- **Phase 2:** MainStreet's `fireHydrantTrigger` and `gasOffTrigger` (`Game/Scenes/MainStreet.zak`), plus a minimal `fireHydrant` (name, look-at, `smell_count`). Checked in game:
+  - leaving the gas zone westward from the Diner door fires `trigger_leave` once;
+  - walking into the hydrant zone says the smell line once; re-entering fires `trigger_enter` again but says nothing, since `smell_count` is 1.
+
+  The valve can't be cranked in game yet (it needs the screwdriver), so `gasOffTrigger`'s reset has nothing visible to undo for now.
 
 - **Data:**
   - `scripts/convert_wimpy.py` writes trigger objects as `kind: "Trigger"`, with their hotspot (`Engine.Scene.ObjectKind`);

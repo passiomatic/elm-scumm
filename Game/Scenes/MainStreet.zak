@@ -53,7 +53,10 @@
 #  are both dead ends by design in the real game (`sayLine`-only, no
 #  `to_door`).
 #
-#  Only `enter`/`exit` are defined, same shape as the others.
+#  Only `enter`/`exit` are defined, same shape as the others. Two of its
+#  triggers are ported (`fireHydrantTrigger`, `gasOffTrigger`, see
+#  design/Triggers.md); the flashback ones and `WillieMeetTrigger` need
+#  `heardAbout` and Willie first.
 #
 #  Wired into the live game via Engine.Boot -- this file is fetched for
 #  real (Engine.Assets.fetchText, per Engine.Boot.sourceUrls), not a
@@ -122,6 +125,42 @@ let defineMainStreet = function():
             is_door = true,
             verb_use_desc = "Enter bank",
             to_door = function(): return Bank.frontDoor end
+        }),
+
+        # Real `fireHydrant` (MainStreet.dinky:99-198), only its name, its
+        # look-at and the `smell_count` its trigger reads. Its loosen,
+        # tighten, smell and fill verbs aren't ported (no screwdriver or
+        # glass yet), so it always leaks (`isWaterSource`).
+        fireHydrant = define_object("fireHydrant", {
+            name = "fire hydrant",
+            smell_count = 0,
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "It's a very leaky fire hydrant.")
+                return nil
+            end
+        }),
+
+        # Real `fireHydrantTrigger` (MainStreet.dinky:200-207): the first
+        # time Delores walks up to the hydrant, she smells it.
+        fireHydrantTrigger = define_object("fireHydrantTrigger", {
+            trigger_enter = function(self, actor):
+                if MainStreet.fireHydrant.smell_count == 0:
+                    Actor.say_line(actor, "Wow! Something smells really bad.")
+                    MainStreet.fireHydrant.smell_count = 1
+                end
+                return nil
+            end
+        }),
+
+        # Real `gasOffTrigger` (MainStreet.dinky:492-496): its zone covers
+        # the east end of the street, around the Diner and the alley. Walking
+        # out of it turns the gas back to normal, which ends the Diner's
+        # big fireballs.
+        gasOffTrigger = define_object("gasOffTrigger", {
+            trigger_leave = function(self, actor):
+                Alleyway.valve.position = "normal"
+                return nil
+            end
         }),
 
         # Real `door_verbs = YES`/`to_door = @Diner.MainStreetDoor`

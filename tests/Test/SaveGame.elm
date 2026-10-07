@@ -6,7 +6,7 @@ import Dict
 import Engine.Direction exposing (Direction(..))
 import Engine.Scene as Scene
 import Expect
-import Engine.Geometry as Geometry
+import Engine.Rect as Rect
 import List.Zipper as Zipper
 import SaveGame
 import Test exposing (Test, describe, test)
@@ -24,7 +24,7 @@ sampleState id =
     , position = vec2 5 5
     , anchor = vec2 0 0
     , direction = Back
-    , hotspot = Geometry.rectZero
+    , hotspot = Rect.zero
     , usePosition = vec2 0 0
     , useDirection = Right
     , interactive = True

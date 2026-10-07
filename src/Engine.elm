@@ -18,14 +18,14 @@ module Engine exposing
 (`ActorId`, `SceneId`, read back with `actorId`/`sceneId`), the reserved
 globals, and the effects natives queue, turned into `WorldChange`s
 (`toWorldChange`). Every engine module can import it: it imports none of
-them but `Direction`, `Geometry` and `SceneFx`. The actors and scenes
+them but `Direction`, `Rect` and `SceneFx`. The actors and scenes
 themselves are `Engine.Actor` and `Engine.Scene`.
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
-import Engine.Geometry exposing (Rect)
+import Engine.Rect exposing (Rect)
 import Zak exposing (Effect(..), LogLevel, Problem(..), Value(..), World)
 
 

@@ -33,7 +33,7 @@ import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
 import Color exposing (Color)
 import Color.Extra
-import Engine.Geometry as Geometry exposing (Rect)
+import Engine.Rect as Rect exposing (Rect)
 
 
 {-| The room's ambient color, and its lights.
@@ -115,7 +115,7 @@ lightCodec =
         |> Codec.field "innerRadius" .innerRadius Codec.float
         |> Codec.field "outerRadius" .outerRadius Codec.float
         |> Codec.optionalField "flicker" .flicker flickerCodec
-        |> Codec.optionalField "clipping" .clipping Geometry.rectCodec
+        |> Codec.optionalField "clipping" .clipping Rect.codec
         |> Codec.buildObject
 
 
@@ -187,7 +187,7 @@ inClip : Vec2 -> Light -> Bool
 inClip feet light =
     case light.clipping of
         Just rect ->
-            Geometry.isPointInside (Vector2.sub feet light.position) rect
+            Rect.isPointInside (Vector2.sub feet light.position) rect
 
         Nothing ->
             True

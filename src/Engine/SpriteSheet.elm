@@ -52,7 +52,7 @@ import AltMath.Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
 import Dict exposing (Dict)
-import Engine.Geometry as Geometry exposing (Rect)
+import Engine.Rect as Rect exposing (Rect)
 
 
 type alias SpriteSheet =
@@ -62,7 +62,7 @@ type alias SpriteSheet =
 
 
 {-| One atlas frame's full geometry — `frame` is the packed rect to crop
-from the atlas image (`Geometry.Rect`, reused verbatim rather than a
+from the atlas image (`Rect`, reused verbatim rather than a
 bespoke type: TexturePacker's own `{x,y,w,h}` shape is already exactly
 `Rect`'s `{x,y,width,height}` once `w`/`h` are renamed, same as this
 codebase's own hotspot rects); `offset` (TexturePacker's own
@@ -169,7 +169,7 @@ frameGeometryCodec =
         |> Codec.buildObject
 
 
-{-| `w`/`h` in the JSON, matching `Geometry.Rect`'s existing `width`/
+{-| `w`/`h` in the JSON, matching `Rect`'s existing `width`/
 `height` field names -- the same kind of JSON-key-to-Elm-field rename
 `Engine.Scene`'s `layers[].zOrder` already does.
 -}

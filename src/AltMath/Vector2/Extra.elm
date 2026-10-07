@@ -1,6 +1,7 @@
 module AltMath.Vector2.Extra exposing
     ( codec
     , fromDirection
+    , fromTuple
     , round_
     , toDirection
     , toString
@@ -16,6 +17,11 @@ import Round
 zero : Vec2
 zero =
     vec2 0 0
+
+
+fromTuple : ( Float, Float ) -> Vec2
+fromTuple ( x, y ) =
+    vec2 x y
 
 
 toString : Vec2 -> String

@@ -4,7 +4,7 @@ import AltMath.Vector2 exposing (vec2)
 import Color
 import Dict
 import Engine
-import Engine.Geometry exposing (Rect)
+import Engine.Rect exposing (Rect)
 import Engine.Actor as Actor exposing (Actor, Playback(..))
 import Engine.Animation exposing (Animation, Content(..), Layer)
 import Engine.Direction exposing (Direction(..))
@@ -777,7 +777,7 @@ suite =
                     runWithState "return Actor.walk_forward(50)"
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
-        , describe "Actor.set_hotspot(actor, top_left, bottom_right) -- closes a real gap: only JSON-driven objects got a real clickable hotspot before this, a define_actor'd actor was stuck at Geometry.rectZero forever" <|
+        , describe "Actor.set_hotspot(actor, top_left, bottom_right) -- closes a real gap: only JSON-driven objects got a real clickable hotspot before this, a define_actor'd actor was stuck at Rect.zero forever" <|
             [ test "queues a set_hotspot effect naming the actor's id and the two corners -- on top of define_actor's own default one" <|
                 \_ ->
                     case

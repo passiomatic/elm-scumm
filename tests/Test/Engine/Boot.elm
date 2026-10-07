@@ -5,7 +5,7 @@ import Dict exposing (Dict)
 import Engine exposing (ActorId, WorldChange(..))
 import Engine.Actor as Actor exposing (Actor, Playback(..))
 import Engine.Boot as Boot exposing (BootError)
-import Engine.Geometry as Geometry
+import Engine.Rect as Rect
 import Engine.Natives as Natives
 import Engine.Scene as Scene
 import Expect
@@ -294,7 +294,7 @@ suite =
                         applyTestChanges result.changes result.actors
                             |> Dict.get 1001
                             |> Maybe.map .hotspot
-                            |> Expect.notEqual (Just Geometry.rectZero)
+                            |> Expect.notEqual (Just Rect.zero)
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)

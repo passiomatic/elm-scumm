@@ -136,7 +136,7 @@ import Color exposing (Color)
 import Color.Extra
 import Engine.Animation exposing (Animation, Content(..))
 import Engine.Direction as Direction exposing (Direction(..))
-import Engine.Geometry as Geometry exposing (Rect)
+import Engine.Rect as Rect exposing (Rect)
 import Engine.Lighting exposing (Light)
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)

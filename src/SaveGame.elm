@@ -11,7 +11,7 @@ import Engine.Direction as Direction exposing (Direction(..))
 import Engine exposing (ActorId, SceneId)
 import Engine.Actor exposing (Actor)
 import Engine.Scene exposing (Scene)
-import Engine.Geometry as Geometry exposing (Rect)
+import Engine.Rect as Rect exposing (Rect)
 import List.Zipper as Zipper exposing (Zipper)
 
 
@@ -154,7 +154,7 @@ actorCodec =
         |> Codec.field "position" .position Vector2.codec
         |> Codec.field "anchor" .anchor Vector2.codec
         |> Codec.field "direction" .direction Direction.codec
-        |> Codec.field "hotspot" .hotspot Geometry.rectCodec
+        |> Codec.field "hotspot" .hotspot Rect.codec
         |> Codec.field "usePosition" .usePosition Vector2.codec
         |> Codec.field "useDirection" .useDirection Direction.codec
         |> Codec.field "interactive" .interactive Codec.bool

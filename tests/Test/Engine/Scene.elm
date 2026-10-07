@@ -12,7 +12,7 @@ import Engine.Direction exposing (Direction(..))
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
 import Engine.Walkbox exposing (Walkbox)
-import Engine.Geometry as Geometry exposing (Rect)
+import Engine.Rect as Rect exposing (Rect)
 import Expect
 import Json.Decode
 import Test exposing (Test, describe, test)

@@ -19,7 +19,7 @@ across one fixed `width` rather than its own label's width.
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
-import Engine.Geometry as Geometry exposing (Rect)
+import Engine.Rect as Rect exposing (Rect)
 import Html as H exposing (Html)
 import Html.Attributes as A
 import Zak exposing (Value)
@@ -126,7 +126,7 @@ open screenWidth screenHeight target entries clickPoint =
 hitTest : Vec2 -> VerbMenu -> Maybe Row
 hitTest point menu =
     menu.rows
-        |> List.filter (\row -> Geometry.isPointInside point (rowRect row))
+        |> List.filter (\row -> Rect.isPointInside point (rowRect row))
         |> List.head
 
 

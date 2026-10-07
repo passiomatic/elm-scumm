@@ -88,7 +88,7 @@ import Engine.Scene as Scene exposing (ObjectEntry, Scene)
 import Engine.Walkbox as Walkbox exposing (Walkbox)
 import Engine.Sprite as Sprite
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
-import Engine.Geometry as Geometry exposing (Rect)
+import Engine.Rect as Rect exposing (Rect)
 import Html as H exposing (..)
 import Html.Attributes as A
 import List.Extra
@@ -736,7 +736,7 @@ confirmed dead reads for any actor whose resolved costume has no
 no rig-layer walk/direction pose to select for a flat animation either.
 
 Fields that matter to the *logic* layer are mapped: `position`, `hotspot`
-(from `object.hotspot`, `Geometry.rectZero` when absent), `interactive`
+(from `object.hotspot`, `Rect.zero` when absent), `interactive`
 (from `object.kind` -- see below), `usePosition`/`useDirection` (from
 `object.usePosition`/`.useDirection`, for `runScript`'s own
 walk-up-to-use approach), and `zOrder` (from `object.zOrder`, scaled
@@ -779,7 +779,7 @@ objectActor id roomId object =
         |> setPosition object.position
         |> setRoom roomId
         |> setInteractive (object.kind == Scene.Default)
-        |> setHotspot (Maybe.withDefault Geometry.rectZero object.hotspot)
+        |> setHotspot (Maybe.withDefault Rect.zero object.hotspot)
         |> setUsePosition (Maybe.withDefault Vector2.zero object.usePosition)
         |> setUseDirection (Maybe.withDefault Right object.useDirection)
         |> setZOrder (Maybe.withDefault (objectZOrder 0) (Maybe.map objectZOrder object.zOrder))
@@ -835,7 +835,7 @@ make id name =
     , position = Vector2.zero
     , anchor = vec2 0.5 1.0
     , direction = Right
-    , hotspot = Geometry.rectZero
+    , hotspot = Rect.zero
     , usePosition = Vector2.zero
     , useDirection = Right
     , interactive = True
@@ -1703,7 +1703,7 @@ findAt currentActorId point actors =
             (\actor ->
                 (Just actor.id /= currentActorId)
                     && actor.interactive
-                    && Geometry.isPointInside point (absHotspot actor)
+                    && Rect.isPointInside point (absHotspot actor)
             )
         |> List.Extra.maximumBy (\actor -> ( actor.zOrder, actor.id ))
 
@@ -2776,7 +2776,7 @@ point(-18,0), point(18,70))`). Closes a real, live gap: `Actor.hotspot`/
 `setHotspot`/`absHotspot` already exist and are load-bearing for click
 detection, but only JSON-driven objects (`objectActor`'s own promotion)
 ever get a real hotspot stamped -- a Zak-`define_actor`'d actor is stuck
-at `Actor.make`'s `hotspot = Geometry.rectZero` (i.e. unclickable)
+at `Actor.make`'s `hotspot = Rect.zero` (i.e. unclickable)
 forever without this. `Engine.toWorldChange` is what actually turns
 the two corners into a `Rect`; this native just validates and forwards
 them, the same "decode, don't compute" shape `use_position` already

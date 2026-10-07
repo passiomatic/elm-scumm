@@ -1,13 +1,11 @@
-module Engine.Geometry exposing
-    ( Rect
-    , isPointInside
-    , lerp
-    , rectCodec
-    , rectZero
-    , toVec2
-    )
+module Engine.Rect exposing (Rect, codec, isPointInside, zero)
 
-import AltMath.Vector2 exposing (Vec2, vec2)
+{-| An axis-aligned rectangle: `x`/`y` its top-left corner, in whatever
+space its owner uses (an object's hotspot relative to its position, a
+light's clipping rect, a frame's place in a sprite-sheet atlas).
+-}
+
+import AltMath.Vector2 exposing (Vec2)
 import Codec exposing (Codec)
 
 
@@ -15,29 +13,22 @@ type alias Rect =
     { x : Float, y : Float, width : Float, height : Float }
 
 
-rectZero =
+{-| The empty rect at the origin: contains no point.
+-}
+zero : Rect
+zero =
     Rect 0 0 0 0
 
 
+{-| Strictly inside: a point on an edge isn't.
+-}
 isPointInside : Vec2 -> Rect -> Bool
 isPointInside { x, y } rect =
     x < rect.x + rect.width && x > rect.x && y < rect.y + rect.height && y > rect.y
 
 
-{-| Linearly interpolate from one value to another.
--}
-lerp : Float -> Float -> Float -> Float
-lerp start end fraction =
-    (end - start) * fraction + start
-
-
-toVec2 : ( Float, Float ) -> Vec2
-toVec2 ( x, y ) =
-    vec2 x y
-
-
-rectCodec : Codec Rect
-rectCodec =
+codec : Codec Rect
+codec =
     Codec.object Rect
         |> Codec.field "x" .x Codec.float
         |> Codec.field "y" .y Codec.float

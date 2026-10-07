@@ -29,7 +29,7 @@ already uses elsewhere, not tied to indoor/room-shaped spaces specifically.
 
 Uses `miniBill/elm-codec` (`Codec.object`/`Codec.field`/`Codec.buildObject`),
 matching this codebase's own established convention — see `SaveGame.elm`
-and `Geometry.rectCodec`/`AltMath.Vector2.Extra.codec` — rather than
+and `Rect.codec`/`AltMath.Vector2.Extra.codec` — rather than
 introducing a second, parallel `Json.Decode`-based style.
 
 The room's `ambientLight` and `lights` keys are decoded into one
@@ -76,7 +76,7 @@ over:**
     (`Engine.Lighting`) use the same codec (rgb-only
     `#rrggbb`, since a light's own source alpha is always unused).
   - **Wiped:** `roomBounds` (the scene-level one — unrelated to
-    `ObjectEntry.hotspot`'s own rect, `Geometry.Rect` now, see the
+    `ObjectEntry.hotspot`'s own rect, `Rect` now, see the
     "Resolved" bullet below) has been removed entirely — field, codec,
     and `Bank.json` key. Not because it was redundant with `size`:
     a real room (`Bathroom.wimpy`,
@@ -112,7 +112,7 @@ over:**
     now-superseded conversion). `objects[].position`/`usePosition` were
     converted the same way, for the same benefit, once `ObjectEntry`
     (below) needed them.
-  - **Resolved: `hotspot` decodes as `Geometry.Rect`, not a bespoke
+  - **Resolved: `hotspot` decodes as `Rect`, not a bespoke
     corner-pair type.** `.wimpy`'s own `hotspot: ((minX,minY),(maxX,maxY))`
     shape is a genuine reparametrization of `Rect`'s own `{position,
     width, height}` — `position = min`, `width = maxX - minX`,
@@ -122,7 +122,7 @@ over:**
     transform is fully invertible either way. `Bank.json` was changed to
     the `{"position": ..., "width": ..., "height": ...}` shape directly
     (computed via that same formula, via script, not by hand) so
-    `hotspot` reuses `Geometry.rectCodec` — the exact codec `Actor.hotspot`
+    `hotspot` reuses `Rect.codec` — the exact codec `Actor.hotspot`
     already uses — rather than a second, bespoke `Bounds` type that used
     to exist here just for this. `position` stays exactly as local-space/
     object-relative as the old `min` corner already was — DeloresDev's
@@ -173,7 +173,7 @@ import Engine exposing (ActorId, SceneId, WorldChange(..))
 import Engine.SceneFx as SceneFx
 import Engine.Walkbox exposing (Walkbox)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
-import Engine.Geometry as Geometry exposing (Rect)
+import Engine.Rect as Rect exposing (Rect)
 import Json.Decode as Decode
 import Json.Encode as Encode
 import List.Zipper as Zipper exposing (Zipper)
@@ -484,7 +484,7 @@ objectEntryCodec sheet =
         |> Codec.field "kind" .kind objectKindCodec
         |> Codec.field "position" .position Vector2.codec
         |> Codec.optionalField "usePosition" .usePosition Vector2.codec
-        |> Codec.optionalField "hotspot" .hotspot Geometry.rectCodec
+        |> Codec.optionalField "hotspot" .hotspot Rect.codec
         |> Codec.optionalField "useDirection" .useDirection Direction.codec
         |> Codec.optionalField "zOrder" .zOrder Codec.int
         |> Codec.optionalField "animations" (Engine.Helpers.nonEmpty .animations) (Codec.list (Animation.animationCodec sheet))

@@ -5,7 +5,7 @@ import Codec
 import Dict
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Expect
-import Engine.Geometry as Geometry exposing (Rect)
+import Engine.Rect as Rect exposing (Rect)
 import Json.Decode
 import Test exposing (Test, describe, test)
 import Test.Engine.DeloresSpriteSheetFixture as DeloresSpriteSheetFixture
@@ -61,7 +61,7 @@ suite =
                     decode sample
                         |> Result.map .image
                         |> Expect.equal (Ok "Bathroom.png")
-            , test "each frame's nested \"frame\" rect decodes into Geometry.Rect, w/h renamed to width/height, for an untrimmed frame" <|
+            , test "each frame's nested \"frame\" rect decodes into Rect, w/h renamed to width/height, for an untrimmed frame" <|
                 \_ ->
                     decode sample
                         |> Result.andThen (\sheet -> SpriteSheet.frame "door_closed" sheet |> Result.fromMaybe "missing")

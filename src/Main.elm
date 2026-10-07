@@ -12,7 +12,7 @@ import Engine.Animation as Animation exposing (Animation)
 import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
 import Engine.Direction as Direction exposing (Direction(..))
-import Engine.Geometry as Geometry exposing (Rect)
+import Engine.Rect as Rect exposing (Rect)
 import Engine.Lighting as Lighting
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Scene)
@@ -1685,7 +1685,7 @@ applyChangesHelp dt changes model =
 
 toRoomPoint point scaling camera =
     point
-        |> Geometry.toVec2
+        |> Vector2.fromTuple
         |> Vector2.scale (1 / scaling)
         |> Vector2.add (Camera.translation camera)
 
@@ -2021,7 +2021,7 @@ absolute hotspot rect (`Actor.absHotspot`) -- lets a click's own target
 area be checked visually against where it's actually authored to be,
 using the exact same screen-space math `Actor.renderBalloon` already
 proves out (`(position - translation) * scaling`). Skips actors with no
-real hotspot at all (`Geometry.rectZero`, `Actor.make`'s own default) so
+real hotspot at all (`Rect.zero`, `Actor.make`'s own default) so
 this doesn't draw a stray 0x0 box for every non-interactive actor.
 -}
 renderHotspots : PlayingModel -> List (Html Msg)
@@ -2041,7 +2041,7 @@ renderHotspots model =
                 Camera.translation model.camera
         in
         Actor.actorsInScene (Just room.id) model.actors
-            |> List.filter (\actor -> actor.hotspot /= Geometry.rectZero)
+            |> List.filter (\actor -> actor.hotspot /= Rect.zero)
             |> List.map (renderHotspot scaling translation)
 
 

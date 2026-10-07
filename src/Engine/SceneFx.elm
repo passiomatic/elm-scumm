@@ -36,7 +36,6 @@ room the way `Engine.Scene`'s own entities correctly do.
 -}
 
 import Color exposing (Color)
-import Engine.Geometry as Geometry
 import Math.Matrix4 exposing (Mat4)
 import Math.Vector2 as V2
 import Math.Vector4 as V4
@@ -238,10 +237,10 @@ blindsMesh width height timing =
 
         blindHeight =
             if timing.direction > 0 then
-                Geometry.lerp 0 maxBlindHeight fraction
+                lerp 0 maxBlindHeight fraction
 
             else
-                Geometry.lerp maxBlindHeight 0 fraction
+                lerp maxBlindHeight 0 fraction
 
         rowTriangles index =
             let
@@ -304,10 +303,10 @@ overlayAlphaAt timing =
             (timing.duration - timing.timeout) / timing.duration
     in
     if timing.direction > 0 then
-        Geometry.lerp 0 1 fraction
+        lerp 0 1 fraction
 
     else
-        Geometry.lerp 1 0 fraction
+        lerp 1 0 fraction
 
 
 {-| A sentinel comfortably above every real `Engine.Scene.layerZOrder`/
@@ -353,3 +352,10 @@ entitiesWithZOrder projection width height fx =
                     { projection = projection, color = toGLColor backgroundColor (overlayAlphaAt timing) }
               )
             ]
+
+
+{-| Linearly interpolates from `start` to `end` by `fraction` (0..1).
+-}
+lerp : Float -> Float -> Float -> Float
+lerp start end fraction =
+    (end - start) * fraction + start

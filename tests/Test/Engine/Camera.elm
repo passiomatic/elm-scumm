@@ -2,8 +2,7 @@ module Test.Engine.Camera exposing (suite)
 
 import AltMath.Vector2 exposing (Vec2, vec2)
 import Dict
-import Engine exposing (Actor)
-import Engine.Actor as Actor
+import Engine.Actor as Actor exposing (Actor)
 import Engine.Camera as Camera exposing (Camera)
 import Expect
 import Test exposing (Test, describe, test)

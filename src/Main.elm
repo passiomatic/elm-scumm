@@ -6,8 +6,8 @@ import Browser
 import Browser.Events as E
 import Color exposing (Color)
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, SceneId, WorldChange(..))
-import Engine.Actor as Actor
+import Engine exposing (ActorId, SceneId, WorldChange(..))
+import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation exposing (Animation)
 import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
@@ -247,6 +247,14 @@ loadedCostumeAssets name model =
 
         _ ->
             Nothing
+
+
+{-| Applies `fn` to the actor with id `id` in `actors` (the model's), if
+there is one.
+-}
+updateActor : ActorId -> (Actor -> Actor) -> Dict ActorId Actor -> Dict ActorId Actor
+updateActor id fn actors =
+    Dict.update id (Maybe.map fn) actors
 
 
 {-| An actor's own rendered size (pixels) -- `vec2 0 0` for an actor with
@@ -689,7 +697,7 @@ hoveredTable event model =
                 roomPoint =
                     toRoomPoint event.offsetPos (sceneScalingFor (loadedSceneAssets room.name model)) model.camera
             in
-            Actor.findAt model.currentActorId roomPoint (Engine.actorsInRoom (Just room.id) model.actors)
+            Actor.findAt model.currentActorId roomPoint (Actor.actorsInScene (Just room.id) model.actors)
                 |> Maybe.andThen .zakBehavior
 
 
@@ -1016,7 +1024,7 @@ playingUpdate msg model =
                     Zipper.current model.rooms
 
                 actors =
-                    Engine.actorsInRoom (Just room.id) model.actors
+                    Actor.actorsInScene (Just room.id) model.actors
 
                 newModel =
                     List.foldl
@@ -1172,7 +1180,7 @@ clickedOutsideMenu event model =
                 clickTable slot.item
 
             Nothing ->
-                case Actor.findAt model.currentActorId roomPoint (Engine.actorsInRoom (Just room.id) model.actors) of
+                case Actor.findAt model.currentActorId roomPoint (Actor.actorsInScene (Just room.id) model.actors) of
                     Just target ->
                         case target.zakBehavior of
                             Just table ->
@@ -1363,7 +1371,7 @@ applyChangesHelp dt changes model =
                 ActorSay actorId text queued ->
                     let
                         newActors =
-                            Engine.updateActor actorId (\actor -> Actor.say (Actor.talkColor model.zakState actor) text queued actor) model.actors
+                            updateActor actorId (\actor -> Actor.say (Actor.talkColor model.zakState actor) text queued actor) model.actors
                     in
                     applyChangesHelp dt rest { model | actors = newActors }
 
@@ -1388,7 +1396,7 @@ applyChangesHelp dt changes model =
                                 |> .walkboxes
 
                         newActors =
-                            Engine.updateActor actorId
+                            updateActor actorId
                                 (Actor.walkTo size walkboxes target facing)
                                 model.actors
 
@@ -1437,7 +1445,7 @@ applyChangesHelp dt changes model =
                             applyChangesHelp dt rest model
 
                 ActorStopWalking actorId ->
-                    applyChangesHelp dt rest { model | actors = Engine.updateActor actorId Actor.stopWalking model.actors }
+                    applyChangesHelp dt rest { model | actors = updateActor actorId Actor.stopWalking model.actors }
 
                 ActorWalkForward actorId distance ->
                     case Actor.get actorId model.actors of
@@ -1456,19 +1464,19 @@ applyChangesHelp dt changes model =
                             applyChangesHelp dt rest model
 
                 ActorSetHotspot actorId rect ->
-                    applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setHotspot rect) model.actors }
+                    applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setHotspot rect) model.actors }
 
                 ActorSetLayerVisible actorId layer visible ->
-                    applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setLayerVisible layer visible) model.actors }
+                    applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setLayerVisible layer visible) model.actors }
 
                 ActorSetIgnoresWalkboxes actorId ignoresWalkboxes ->
-                    applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setIgnoresWalkboxes ignoresWalkboxes) model.actors }
+                    applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setIgnoresWalkboxes ignoresWalkboxes) model.actors }
 
                 ActorSetInteractive actorId interactive ->
-                    applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setInteractive interactive) model.actors }
+                    applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setInteractive interactive) model.actors }
 
                 ActorSetOffset actorId offset ->
-                    applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setOffset offset) model.actors }
+                    applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setOffset offset) model.actors }
 
                 ChangeRoom actorId doorId ->
                     let
@@ -1510,7 +1518,7 @@ applyChangesHelp dt changes model =
                                                         |> Maybe.withDefault (Vector2.vec2 0 0)
 
                                                 newActors =
-                                                    Engine.updateActor actorId (Actor.placeIntoRoom size (Actor.absUsePosition door) (Direction.opposite door.useDirection) roomId) model.actors
+                                                    updateActor actorId (Actor.placeIntoRoom size (Actor.absUsePosition door) (Direction.opposite door.useDirection) roomId) model.actors
 
                                                 -- Queue changes found in room "exit" and "enter" scripts
                                                 -- (Zak-first, same fallback shape Actor.runScript uses).
@@ -1555,7 +1563,7 @@ applyChangesHelp dt changes model =
                 ActorPlayAnimation actorId animationName loop ->
                     let
                         newActors =
-                            Engine.updateActor actorId (Actor.setAnimation animationName (Engine.Playing { startTime = model.lastFrameTime, loop = loop })) model.actors
+                            updateActor actorId (Actor.setAnimation animationName (Actor.Playing { startTime = model.lastFrameTime, loop = loop })) model.actors
                     in
                     -- Fire-and-continue, same as ActorSay/ActorWalkToPosition --
                     -- Actor.play_animation/loop_animation have no
@@ -1566,15 +1574,15 @@ applyChangesHelp dt changes model =
                     let
                         playback =
                             if instant then
-                                Engine.Settled
+                                Actor.Settled
 
                             else
-                                Engine.Playing { startTime = model.lastFrameTime, loop = False }
+                                Actor.Playing { startTime = model.lastFrameTime, loop = False }
                     in
                     -- Fire-and-continue, like ActorPlayAnimation. Applies
                     -- to an object in any room (all of them are actors from
                     -- load time), so a door's pair can change while unseen.
-                    applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setState state playback) model.actors }
+                    applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setState state playback) model.actors }
 
                 CreateActor id name value ->
                     -- Boot's own `main()` is the one real caller today
@@ -1607,7 +1615,7 @@ applyChangesHelp dt changes model =
                                 |> Actor.placeIntoRoom (actorSize model a) pos (Maybe.withDefault a.direction facing) roomId
 
                         newActors =
-                            Engine.updateActor actorId place model.actors
+                            updateActor actorId place model.actors
                     in
                     applyChangesHelp dt rest { model | actors = newActors }
 
@@ -1629,7 +1637,7 @@ applyChangesHelp dt changes model =
                 ActorSetCostume actorId name ->
                     let
                         newActors =
-                            Engine.updateActor actorId (Actor.setCostume name) model.actors
+                            updateActor actorId (Actor.setCostume name) model.actors
                     in
                     -- Fire-and-continue, same as ActorPlayAnimation --
                     -- Actor.set_costume has no blocking argument at the
@@ -1642,17 +1650,17 @@ applyChangesHelp dt changes model =
                 ActorSetUsePosition actorId pos dir ->
                     let
                         newActors =
-                            Engine.updateActor actorId (Actor.setUsePosition pos >> Actor.setUseDirection dir) model.actors
+                            updateActor actorId (Actor.setUsePosition pos >> Actor.setUseDirection dir) model.actors
                     in
                     applyChangesHelp dt rest { model | actors = newActors }
 
                 ActorLockFacing actorId lock ->
-                    applyChangesHelp dt rest { model | actors = Engine.updateActor actorId (Actor.setFacingLock lock) model.actors }
+                    applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setFacingLock lock) model.actors }
 
                 ActorSetDirection actorId direction ->
                     let
                         newActors =
-                            Engine.updateActor actorId (Actor.setDirection direction) model.actors
+                            updateActor actorId (Actor.setDirection direction) model.actors
                     in
                     applyChangesHelp dt rest { model | actors = newActors }
 
@@ -1921,7 +1929,7 @@ sceneView model =
                         entities =
                             sortedEntities
                                 (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture Color.white assets.layerMeshes
-                                    ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (Engine.actorsInRoom (Just room.id) model.actors)
+                                    ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (Actor.actorsInScene (Just room.id) model.actors)
                                 )
                                 ++ inventoryEntities
                                 ++ sortedEntities (SceneFx.entitiesWithZOrder projectionMatrix width height model.fx)
@@ -1997,7 +2005,7 @@ renderBalloons model =
         translation =
             Camera.translation model.camera
     in
-    Engine.actorsInRoom (Just room.id) model.actors
+    Actor.actorsInScene (Just room.id) model.actors
         |> List.map (\actor -> Actor.renderBalloon scaling model.currentActorId actor translation)
 
 
@@ -2032,7 +2040,7 @@ renderHotspots model =
             translation =
                 Camera.translation model.camera
         in
-        Engine.actorsInRoom (Just room.id) model.actors
+        Actor.actorsInScene (Just room.id) model.actors
             |> List.filter (\actor -> actor.hotspot /= Geometry.rectZero)
             |> List.map (renderHotspot scaling translation)
 
@@ -2138,7 +2146,7 @@ renderWalkboxes model =
                         )
 
             walkPaths =
-                Engine.actorsInRoom (Just room.id) model.actors
+                Actor.actorsInScene (Just room.id) model.actors
                     |> List.filterMap
                         (\actor ->
                             Actor.getWalking actor
@@ -2159,7 +2167,7 @@ renderWalkboxes model =
                 5
 
             anchorMarkers =
-                Engine.actorsInRoom (Just room.id) model.actors
+                Actor.actorsInScene (Just room.id) model.actors
                     |> List.map
                         (\actor ->
                             let

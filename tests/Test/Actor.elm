@@ -4,8 +4,8 @@ import AltMath.Vector2 as Vector2 exposing (vec2)
 import AltMath.Vector2.Extra as Vector2
 import Color
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, WorldChange(..))
-import Engine.Actor as Actor
+import Engine exposing (ActorId, WorldChange(..))
+import Engine.Actor as Actor exposing (Actor)
 import Engine.Direction exposing (Direction(..))
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Scene)
@@ -877,7 +877,7 @@ motorsSuite =
                             |> List.filterMap
                                 (\motor ->
                                     case motor of
-                                        Engine.Talking data ->
+                                        Actor.Talking data ->
                                             Just ( data.text, data.color )
 
                                         _ ->
@@ -1200,7 +1200,7 @@ queryStateSuite =
                         Actor.refreshLiveState (Dict.singleton 3002 actor) state
                             |> (\newState -> Zak.getField "_state" value newState)
                 in
-                ( stateField door, stateField (Actor.setState "open" Engine.Settled door) )
+                ( stateField door, stateField (Actor.setState "open" Actor.Settled door) )
                     |> Expect.equal ( Just Nil, Just (String "open") )
         , test "stamps _is_interactive from the object's interactive flag" <|
             \_ ->
@@ -1686,13 +1686,13 @@ threadHelpersSuite =
                     resting =
                         Actor.make 3005 "fireball"
                             |> Actor.setZakBehavior fireballValue
-                            |> Actor.setAnimation "gone" Engine.Settled
+                            |> Actor.setAnimation "gone" Actor.Settled
 
                     flaring =
-                        Actor.setAnimation "flare_up_down" (Engine.Playing { startTime = Time.millisToPosix 0, loop = False }) resting
+                        Actor.setAnimation "flare_up_down" (Actor.Playing { startTime = Time.millisToPosix 0, loop = False }) resting
 
                     settled =
-                        Actor.setAnimation "flare_up_down" Engine.Settled resting
+                        Actor.setAnimation "flare_up_down" Actor.Settled resting
 
                     ( _, dispatchState ) =
                         Actor.callGlobal "flare_and_wait" [ fireballValue ] (context (Actor.refreshLiveState (Dict.singleton 3005 resting) state0) (Dict.singleton 3005 resting))
@@ -1768,7 +1768,7 @@ talkingText actor =
         |> List.filterMap
             (\motor ->
                 case motor of
-                    Engine.Talking data ->
+                    Actor.Talking data ->
                         Just data.text
 
                     _ ->

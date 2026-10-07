@@ -3,9 +3,9 @@ module Test.Engine.Actor exposing (suite)
 import AltMath.Vector2 exposing (vec2)
 import Color
 import Dict
-import Engine exposing (Actor, Playback(..))
+import Engine
 import Engine.Geometry exposing (Rect)
-import Engine.Actor as Actor
+import Engine.Actor as Actor exposing (Actor, Playback(..))
 import Engine.Animation exposing (Animation, Content(..), Layer)
 import Engine.Direction exposing (Direction(..))
 import Engine.Natives as Natives

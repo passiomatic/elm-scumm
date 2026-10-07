@@ -5,6 +5,7 @@ module Engine.Scene exposing
     , Light
     , ObjectEntry
     , ObjectKind(..)
+    , Scale
     , Scene
     , codec
     , entitiesWithZOrder
@@ -93,14 +94,14 @@ over:**
     real, related engine demonstrably never uses isn't worth the field.
   - `scaling` is a JSON array of `"scale@y"` strings (e.g. `"1.2@180"`,
     three breakpoints in `Bank.json`), kept unparsed here;
-    `parseScaling` turns it into an `Engine.Scale` with every point.
+    `parseScaling` turns it into a `Scale` with every point.
   - **Resolved:** `walkboxes[].polygon` is a single string of
     semicolon-separated `(x,y)` pairs (`"(266,75);(363,75);..."`),
     DeloresDev's own encoding for a polygon — not JSON structure at all,
     just a string blob at this level, same as `scaling` above. `Walkbox`
     (still this raw, unparsed form) and its own `parse`/`contains`/
     `clampToWalkable` now live in `Engine.Walkbox`, not here — this
-    module only decodes it, matching how `Scale` (`Engine.elm`) and
+    module only decodes it, matching how `Scale` (below) and
     `Engine.Scene.parseScaling`/`scaleAt` are already split between "the
     type" and "this module's own operations over it."
   - **Resolved:** `size` (the JSON key was `roomSize` until this got
@@ -171,7 +172,7 @@ import Dict exposing (Dict)
 import Engine.Animation as Animation exposing (Animation)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Helpers
-import Engine exposing (ActorId, Scale, SceneId, WorldChange(..))
+import Engine exposing (ActorId, SceneId, WorldChange(..))
 import Engine.SceneFx as SceneFx
 import Engine.Walkbox exposing (Walkbox)
 import Engine.Shaders as Shaders
@@ -184,6 +185,13 @@ import Math.Matrix4 as Mat4 exposing (Mat4)
 import WebGL exposing (Entity, Mesh)
 import WebGL.Texture as Texture exposing (Texture)
 import Zak exposing (Problem(..), Value(..), World)
+
+
+{-| A room's scaling curve: its calibration points, sorted by `y` (room
+pixels, top-down). `parseScaling` builds it, `scaleAt` reads it.
+-}
+type alias Scale =
+    List { y : Float, scale : Float }
 
 
 type alias Scene =
@@ -831,7 +839,7 @@ transitionNative args world =
 
 
 {-| Parses `Scene.scaling`'s `"<scale>@<y>"` strings (e.g. `"1.304@166"`,
-`".80@98"`) into `Engine.Scale`: every point, sorted by `y` whatever the
+`".80@98"`) into `Scale`: every point, sorted by `y` whatever the
 source order. Unparsable entries are skipped; none at all is an empty
 curve, which `scaleAt` reads as a flat 1.0.
 

@@ -53,9 +53,9 @@ resolvable everywhere else once the function returns; plain Zak `let` is
 properly lexically scoped and couldn't do this alone.
 -}
 
-import Engine.Actor as Actor
+import Engine.Actor as Actor exposing (Actor, Playback(..))
 import Dict exposing (Dict)
-import Engine exposing (Actor, ActorId, Playback(..), SceneId, WorldChange(..))
+import Engine exposing (ActorId, SceneId, WorldChange(..))
 import Engine.Scene as Scene exposing (Scene)
 import List.Zipper as Zipper exposing (Zipper)
 import Zak exposing (Value(..), World)

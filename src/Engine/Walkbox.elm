@@ -25,7 +25,7 @@ time, so nothing here parses or flips anything.
 **`elm-geometry` (`Polygon2d`/`Point2d`) is used internally here for
 `containsStrictly`, and nowhere else in this module or exposed to any caller** --
 every public signature stays plain `Vec2` (`AltMath.Vector2`), the same
-convention every other engine module already follows (`Engine.Scale`,
+convention every other engine module already follows (`Engine.Scene.Scale`,
 `Engine.Geometry.Rect`, `Engine.Direction` are all plain records/floats
 too). `clampToWalkable` deliberately doesn't reach for `elm-geometry` at
 all -- closest-point-on-segment is a few lines of ordinary vector algebra

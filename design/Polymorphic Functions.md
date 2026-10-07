@@ -15,7 +15,7 @@ How engine functions deal with the different kinds of things a script can pass t
 
 That leaves two holes:
 - **An object passed where a character is expected goes through.** `Actor.walk_to(Diner.radio, …)` and `Actor.select(Diner.radio)` are queued like any other call.
-- **So does a room.** Rooms carry `_id` too (1..N), and `Engine.sceneId` reads the same field. The effect then names an id no actor has, and `Engine.updateActor` (a `Dict.update`) drops it silently.
+- **So does a room.** Rooms carry `_id` too (1..N), and `Engine.sceneId` reads the same field. The effect then names an id no actor has, and `Main.updateActor` (a `Dict.update`) drops it silently.
 
 **The id ranges** (characters from `Engine.firstCharacterId` = 1000, objects from `Engine.firstObjectId` = 3000) **are read in one place only:** `Main.resolveCostumeAssets`. An object draws its animations from its room's JSON, and a character draws its costume. Id allocation is the only other code that knows the ranges: `_create_actor` for characters, `Actor.objectActors` for objects.
 

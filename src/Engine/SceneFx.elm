@@ -26,10 +26,10 @@ twp` both confirm ordinary room travel has no automatic transition at
 all, it's the calling script's own choice, paired with an explicit
 `Thread.wait_for` to wait out the effect's own duration).
 
-Deliberately its own small shader pair, not a reuse of
-`Engine.Shaders`' textured one: an effect here is a flat color, no
+Deliberately its own small shader pair, not a reuse of the textured ones
+in `Engine.Scene`/`Engine.Sprite`: an effect here is a flat color, no
 atlas/UV needed, and -- the actual point -- `Uniforms` here carries no
-`cameraOffset`/`parallax` at all, unlike `Engine.Shaders.Uniforms`. That
+`cameraOffset`/`parallax` at all, unlike theirs. That
 absence is what makes this screen-fixed rather than scrolling with the
 room the way `Engine.Scene`'s own entities correctly do.
 
@@ -160,7 +160,7 @@ update dt model =
 {-| Plain screen-space pixels (top-left origin, X right, Y down -- the
 same logical camera-window space `projection` itself maps to clip space,
 see `Main.elm`'s own `projection` builder) -- no `uv`, unlike
-`Engine.Shaders.Vertex`: every vertex here samples the same flat
+`Engine.Scene`'s layer vertices: every vertex here samples the same flat
 `Uniforms.color`, not a texture.
 -}
 type alias Vertex =

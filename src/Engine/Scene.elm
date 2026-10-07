@@ -175,14 +175,16 @@ import Engine.Helpers
 import Engine exposing (ActorId, SceneId, WorldChange(..))
 import Engine.SceneFx as SceneFx
 import Engine.Walkbox exposing (Walkbox)
-import Engine.Shaders as Shaders
-import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
+import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Engine.Geometry as Geometry exposing (Rect)
 import Json.Decode as Decode
 import Json.Encode as Encode
 import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 as Mat4 exposing (Mat4)
-import WebGL exposing (Entity, Mesh)
+import Math.Vector2 as V2
+import Math.Vector3 as V3 exposing (Vec3)
+import WebGL exposing (Entity, Mesh, Shader)
+import WebGL.Settings.Blend as Blend
 import WebGL.Texture as Texture exposing (Texture)
 import Zak exposing (Problem(..), Value(..), World)
 
@@ -940,10 +942,10 @@ layerZOrder zOrder =
 -- math was right before committing to a real GPU renderer, has been
 -- deleted now that every real room renders through this instead).
 --
--- The actual shader/quad/entity-building primitives (`Vertex`/`Uniforms`,
--- `vertexShader`/`fragmentShader`, `toGL`, `entityFor`/`atlasSize`/`quad`)
--- live in `Engine.Shaders`, shared with `Engine.Actor`'s own sprite
--- rendering. See `Engine.Shaders`' own module doc.
+-- The layers' own shaders and quad maths are at the end of this section
+-- (`Vertex`/`Uniforms`, `vertexShader`/`fragmentShader`, `layerEntity`,
+-- `quad`). Actors and objects aren't drawn here: they're sprites
+-- (`Engine.Sprite`).
 
 
 {-| Every one of this `Scene`'s own _layer_ entities (its own tiles
@@ -1000,7 +1002,7 @@ frame, which is what `elm-explorations/webgl`'s own buffer cache keys on
 entitiesWithZOrder : Mat4 -> Vec2 -> Texture -> Color -> List LayerMesh -> List ( Int, Entity )
 entitiesWithZOrder projection camera atlas ambientColor meshes =
     meshes
-        |> List.map (\layer -> ( layer.sortKey, Shaders.entityFor projection camera layer.parallax ambientColor atlas layer.mesh ))
+        |> List.map (\layer -> ( layer.sortKey, layerEntity projection camera layer.parallax ambientColor atlas layer.mesh ))
 
 
 {-| One layer's static, GPU-ready geometry: its tiles batched into a
@@ -1010,7 +1012,7 @@ needs at draw time (`layerZOrder`'s sort key, the parallax uniform).
 type alias LayerMesh =
     { sortKey : Int
     , parallax : Float
-    , mesh : Mesh Shaders.Vertex
+    , mesh : Mesh Vertex
     }
 
 
@@ -1036,13 +1038,13 @@ tile _N_ starts at the sum of every earlier tile's own `sourceSize.x` --
 a name that doesn't resolve to a real frame is skipped rather than
 breaking the whole layer's layout.
 -}
-tilesMesh : Texture -> SpriteSheet -> List String -> Mesh Shaders.Vertex
+tilesMesh : Texture -> SpriteSheet -> List String -> Mesh Vertex
 tilesMesh atlas sheet names =
     let
         ( atlasWidth, atlasHeight ) =
-            Shaders.atlasSize atlas
+            atlasSize atlas
 
-        step : String -> ( Float, List ( Shaders.Vertex, Shaders.Vertex, Shaders.Vertex ) ) -> ( Float, List ( Shaders.Vertex, Shaders.Vertex, Shaders.Vertex ) )
+        step : String -> ( Float, List ( Vertex, Vertex, Vertex ) ) -> ( Float, List ( Vertex, Vertex, Vertex ) )
         step name ( tileX, triangles ) =
             case SpriteSheet.frame name sheet of
                 Nothing ->
@@ -1050,7 +1052,207 @@ tilesMesh atlas sheet names =
 
                 Just geometry ->
                     ( tileX + geometry.sourceSize.x
-                    , triangles ++ Shaders.quad atlasWidth atlasHeight tileX 0 geometry
+                    , triangles ++ quad atlasWidth atlasHeight tileX 0 geometry
                     )
     in
     List.foldl step ( 0, [] ) names |> Tuple.second |> WebGL.triangles
+
+
+{-| One vertex of a layer mesh: `position` is plain room-space pixels (top-left origin,
+X right, Y down), *before* camera/parallax is applied -- that happens in
+`vertexShader`, driven by `Uniforms.cameraOffset`/`.parallax`, so the
+same static mesh works for every frame regardless of where the camera
+currently is. `uv` is normalized (0..1) texture-atlas coordinates,
+precomputed to point at this vertex's own corner of its frame's packed
+rect (see `quad`).
+
+Uses `Math.Vector2.Vec2` (`elm-explorations/linear-algebra`), not this
+codebase's own `AltMath.Vector2.Vec2` -- WebGL meshes/uniforms require
+the former. `toGL` is the one place these two math packages meet,
+matching this project's "engine-wide math type stays as-is, convert only
+at the WebGL boundary" decision.
+-}
+type alias Vertex =
+    { position : V2.Vec2
+    , uv : V2.Vec2
+    }
+
+
+{-| `projection` is a plain orthographic matrix mapping room-space pixels
+(post camera/parallax) to clip space -- see `Main.elm`'s own projection
+builder for why `top`/`bottom` are swapped (flips Y so "down" stays
+"down" instead of WebGL's own Y-up clip space). `cameraOffset`/
+`parallax` together compute `-camera.x * layer.parallax` in the vertex
+shader. `atlas` is the loaded sprite-sheet texture every entity built
+here samples from. `ambientColor` is the current room's own `Scene.
+ambientLight`, converted once at the WebGL boundary (`ambientVec3`) --
+see `fragmentShader`'s own doc for how it's applied.
+-}
+type alias Uniforms =
+    { projection : Mat4
+    , cameraOffset : V2.Vec2
+    , parallax : Float
+    , atlas : Texture
+    , ambientColor : Vec3
+    }
+
+
+vertexShader : Shader Vertex Uniforms { vUv : V2.Vec2 }
+vertexShader =
+    [glsl|
+
+attribute vec2 position;
+attribute vec2 uv;
+uniform mat4 projection;
+uniform vec2 cameraOffset;
+uniform float parallax;
+varying vec2 vUv;
+
+void main () {
+    vec2 screenPosition = position - cameraOffset * parallax;
+    gl_Position = projection * vec4(screenPosition, 0.0, 1.0);
+    vUv = uv;
+}
+
+|]
+
+
+{-| Textured-quad sampling, tinted by the current room's own ambient light
+-- confirmed directly against the real reference engine's own shader
+(`engines/twp/lighting.cpp`'s real fragment shader, fetched via `gh api`):
+a plain multiplicative tint on the sampled RGB, alpha untouched, clamped
+to `1.0` per channel (matches the real shader's own `min` -- defensive:
+nothing this engine authors can exceed white today, but this is exactly
+where a future point-light's own additive contribution would join the
+same clamp, unmodified). Standard alpha blending (`layerEntity`'s
+`Blend.add` setting) makes a trimmed frame's transparent padding actually
+transparent instead of opaque black/white, same as before this existed.
+-}
+fragmentShader : Shader {} Uniforms { vUv : V2.Vec2 }
+fragmentShader =
+    [glsl|
+
+precision mediump float;
+uniform sampler2D atlas;
+uniform vec3 ambientColor;
+varying vec2 vUv;
+
+void main () {
+    vec4 texColor = texture2D(atlas, vUv);
+    gl_FragColor = vec4(texColor.rgb * min(ambientColor, vec3(1.0, 1.0, 1.0)), texColor.a);
+}
+
+|]
+
+
+{-| One layer's entity: its prebuilt mesh, drawn with the camera, the
+layer's parallax and the room's ambient light as uniforms.
+-}
+layerEntity : Mat4 -> Vec2 -> Float -> Color -> Texture -> Mesh Vertex -> Entity
+layerEntity projection camera parallax ambientColor atlas mesh =
+    WebGL.entityWith
+        [ Blend.add Blend.srcAlpha Blend.oneMinusSrcAlpha ]
+        vertexShader
+        fragmentShader
+        mesh
+        { projection = projection
+        , cameraOffset = toGL camera
+        , parallax = parallax
+        , atlas = atlas
+        , ambientColor = ambientVec3 ambientColor
+        }
+
+
+{-| Builds both triangles of one frame's quad, in room-space pixels, with
+UV coordinates pointing at that frame's own packed rect in the atlas.
+`origin` is the quad's own top-left corner *before* the frame's own
+`offset` (its trim position within its `sourceSize` canvas) -- its
+caller (`Engine.Scene.tilesMesh`) passes a tile's running X position; a
+frame is drawn at `offset` inside whatever local origin was passed.
+
+UV math: an atlas pixel `(px, py)` (top-left origin, Y-down, exactly
+what `frame.x`/`.y` already are) becomes `(px / atlasWidth, 1 - py /
+atlasHeight)` -- the `1 -` is not a bug, it's `Engine.Assets.fetchTexture`'s
+own `flipY = True` talking: the loaded texture's row 0 (`v = 0`) is the
+*bottom* of the original image, so a pixel measured from the *top* needs
+its V coordinate inverted to land on the right texel.
+
+Triangle winding isn't controlled for (no backface culling is enabled
+anywhere this is used), so it doesn't matter which diagonal splits the
+quad or which order each triangle's three corners come in.
+
+No mirroring here: tiles never flip.
+-}
+quad : Float -> Float -> Float -> Float -> FrameGeometry -> List ( Vertex, Vertex, Vertex )
+quad atlasWidth atlasHeight originX originY geometry =
+    let
+        left =
+            originX + geometry.offset.x
+
+        top =
+            originY + geometry.offset.y
+
+        right =
+            left + geometry.frame.width
+
+        bottom =
+            top + geometry.frame.height
+
+        uvAt atlasX atlasY =
+            V2.vec2 (atlasX / atlasWidth) (1 - atlasY / atlasHeight)
+
+        uvLeftX =
+            geometry.frame.x
+
+        uvRightX =
+            geometry.frame.x + geometry.frame.width
+
+        topLeft =
+            { position = V2.vec2 left top, uv = uvAt uvLeftX geometry.frame.y }
+
+        topRight =
+            { position = V2.vec2 right top, uv = uvAt uvRightX geometry.frame.y }
+
+        bottomLeft =
+            { position = V2.vec2 left bottom, uv = uvAt uvLeftX (geometry.frame.y + geometry.frame.height) }
+
+        bottomRight =
+            { position = V2.vec2 right bottom, uv = uvAt uvRightX (geometry.frame.y + geometry.frame.height) }
+    in
+    [ ( topLeft, topRight, bottomRight ), ( topLeft, bottomRight, bottomLeft ) ]
+
+
+atlasSize : Texture -> ( Float, Float )
+atlasSize atlas =
+    let
+        ( width, height ) =
+            Texture.size atlas
+    in
+    ( toFloat width, toFloat height )
+
+
+{-| `AltMath.Vector2.Vec2` -> `Math.Vector2.Vec2` -- the one conversion
+the uniforms need (`cameraOffset`); every other type stays
+`AltMath` all the way through, matching this project's "engine-wide math
+type stays as-is, convert only at the WebGL boundary" decision.
+-}
+toGL : Vec2 -> V2.Vec2
+toGL v =
+    V2.vec2 v.x v.y
+
+
+{-| `Color` (`avh4/elm-color`, `Scene.ambientLight`'s own field type) ->
+the plain `(r, g, b)` triple `ambientColor`'s uniform needs -- the other
+half of `toGL`'s own "convert only at the WebGL boundary" rule, kept as
+its own testable function since GLSL itself can't be unit-tested but this
+conversion can be. Drops alpha: an ambient tint has no transparency of
+its own to contribute, `fragmentShader`'s own multiply only ever touches
+RGB.
+-}
+ambientVec3 : Color -> Vec3
+ambientVec3 color =
+    let
+        { red, green, blue } =
+            Color.toRgba color
+    in
+    V3.vec3 red green blue

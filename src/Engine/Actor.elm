@@ -85,7 +85,6 @@ import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
 import Engine.Walkbox as Walkbox exposing (Walkbox)
-import Engine.Shaders as Shaders
 import Engine.Sprite as Sprite
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.Geometry as Geometry exposing (Rect)

@@ -1,25 +1,25 @@
 module Engine.Sprite exposing (spriteRects, toEntity)
 
-{-| Textured sprite rendering: one frame of a sprite sheet, drawn as the
-same shared `unitQuad` mesh placed and cropped entirely by uniforms
-(`SpriteUniforms`). The mesh never changes, so `elm-explorations/webgl`
-uploads it to the GPU once: its buffer cache is keyed by mesh *identity*
-(a `WeakMap`, `Elm/Kernel/WebGL.js`), and a mesh built fresh per frame
-misses that cache every time and re-uploads.
+{-| A sprite: one frame of a sprite sheet, drawn on screen
+(`toEntity`). The shared building block for everything drawn one frame
+at a time: actors and room objects (`Engine.Actor`, in room space),
+inventory icons (`Engine.Ui.Inventory`, in screen space), and later other
+UI buttons. A room's own tile layers aren't sprites: `Engine.Scene`
+draws those itself.
 
-Shared by `Engine.Actor` (every actor/object frame, in room space) and
-`Engine.Ui.Inventory` (inventory icons, in screen space) -- neither owns it.
-`Engine.Shaders` keeps the tile/quad plumbing `Engine.Scene`'s static
-layer meshes use, plus the fragment shader both share.
+Every sprite is the same `unitQuad` mesh, placed and cropped entirely by
+uniforms (`SpriteUniforms`). The mesh never changes, so
+`elm-explorations/webgl` uploads it to the GPU once: its buffer cache is
+keyed by mesh *identity* (a `WeakMap`, `Elm/Kernel/WebGL.js`), and a mesh
+built fresh per frame misses that cache every time and re-uploads.
 -}
 
 import AltMath.Vector2 exposing (Vec2)
 import Color exposing (Color)
-import Engine.Shaders as Shaders
 import Engine.SpriteSheet exposing (FrameGeometry)
 import Math.Matrix4 exposing (Mat4)
 import Math.Vector2 as V2
-import Math.Vector3 exposing (Vec3)
+import Math.Vector3 as V3 exposing (Vec3)
 import Math.Vector4 as V4 exposing (Vec4)
 import WebGL exposing (Entity, Mesh, Shader)
 import WebGL.Settings.Blend as Blend
@@ -51,9 +51,8 @@ unitQuad =
         ]
 
 
-{-| `Shaders.Uniforms`' five fields (same names and types, so
-`Shaders.fragmentShader` pairs with `spriteVertexShader` unchanged) plus
-the per-sprite placement: `destRect` (left, top, width, height -- room
+{-| The camera (`projection`, `cameraOffset`, `parallax`), the atlas and
+the room's ambient light, plus the per-sprite placement: `destRect` (left, top, width, height -- room
 px, unscaled), `uvRect` (u/v at the top-left corner, then u/v at the
 bottom-right -- flip already applied), and the `scale` + `pivot` it
 grows/shrinks around.
@@ -104,8 +103,7 @@ the packed (trimmed) `frame` sits at `offset` inside it -- see
 
 `uvRect`: an atlas pixel `(px, py)` (top-left origin, Y-down) becomes
 `(px / atlasWidth, 1 - py / atlasHeight)` -- the `1 -` matches
-`Engine.Assets.fetchTexture`'s own `flipY = True` (same math as
-`Shaders.quad`). `flip` mirrors the frame inside its `sourceSize` box:
+`Engine.Assets.fetchTexture`'s own `flipY = True`. `flip` mirrors the frame inside its `sourceSize` box:
 the packed `frame` moves to the mirrored offset (`sourceSize.x - offset.x -
 frame.width` from the box's left edge), and the left and right corners
 sample each other's `u`. Mirroring only the pixels would leave an
@@ -165,7 +163,7 @@ toEntity : Mat4 -> Vec2 -> Color -> Texture -> Vec2 -> Vec2 -> Float -> Bool -> 
 toEntity projection camera ambientColor atlas center pivot scale flip geometry =
     let
         ( atlasWidth, atlasHeight ) =
-            Shaders.atlasSize atlas
+            atlasSize atlas
 
         rects =
             spriteRects atlasWidth atlasHeight center flip geometry
@@ -173,15 +171,79 @@ toEntity projection camera ambientColor atlas center pivot scale flip geometry =
     WebGL.entityWith
         [ Blend.add Blend.srcAlpha Blend.oneMinusSrcAlpha ]
         spriteVertexShader
-        Shaders.fragmentShader
+        fragmentShader
         unitQuad
         { projection = projection
-        , cameraOffset = Shaders.toGL camera
+        , cameraOffset = toGL camera
         , parallax = 1
         , atlas = atlas
-        , ambientColor = Shaders.ambientVec3 ambientColor
+        , ambientColor = ambientVec3 ambientColor
         , destRect = rects.destRect
         , uvRect = rects.uvRect
-        , pivot = Shaders.toGL pivot
+        , pivot = toGL pivot
         , scale = scale
         }
+
+
+{-| Textured-quad sampling, tinted by the current room's own ambient light
+-- confirmed directly against the real reference engine's own shader
+(`engines/twp/lighting.cpp`'s real fragment shader, fetched via `gh api`):
+a plain multiplicative tint on the sampled RGB, alpha untouched, clamped
+to `1.0` per channel (matches the real shader's own `min` -- defensive:
+nothing this engine authors can exceed white today, but this is exactly
+where a future point-light's own additive contribution would join the
+same clamp, unmodified). Standard alpha blending (`toEntity`'s
+`Blend.add` setting) makes a trimmed frame's transparent padding actually
+transparent instead of opaque black/white, same as before this existed.
+-}
+fragmentShader : Shader {} SpriteUniforms { vUv : V2.Vec2 }
+fragmentShader =
+    [glsl|
+
+precision mediump float;
+uniform sampler2D atlas;
+uniform vec3 ambientColor;
+varying vec2 vUv;
+
+void main () {
+    vec4 texColor = texture2D(atlas, vUv);
+    gl_FragColor = vec4(texColor.rgb * min(ambientColor, vec3(1.0, 1.0, 1.0)), texColor.a);
+}
+
+|]
+
+
+{-| `AltMath.Vector2.Vec2` -> `Math.Vector2.Vec2` -- the one conversion
+the uniforms need (`cameraOffset`, `pivot`); every other type stays
+`AltMath` all the way through, matching this project's "engine-wide math
+type stays as-is, convert only at the WebGL boundary" decision.
+-}
+toGL : Vec2 -> V2.Vec2
+toGL v =
+    V2.vec2 v.x v.y
+
+
+{-| `Color` (`avh4/elm-color`, `Scene.ambientLight`'s own field type) ->
+the plain `(r, g, b)` triple `ambientColor`'s uniform needs -- the other
+half of `toGL`'s own "convert only at the WebGL boundary" rule, kept as
+its own testable function since GLSL itself can't be unit-tested but this
+conversion can be. Drops alpha: an ambient tint has no transparency of
+its own to contribute, `fragmentShader`'s own multiply only ever touches
+RGB.
+-}
+ambientVec3 : Color -> Vec3
+ambientVec3 color =
+    let
+        { red, green, blue } =
+            Color.toRgba color
+    in
+    V3.vec3 red green blue
+
+
+atlasSize : Texture -> ( Float, Float )
+atlasSize atlas =
+    let
+        ( width, height ) =
+            WebGL.Texture.size atlas
+    in
+    ( toFloat width, toFloat height )

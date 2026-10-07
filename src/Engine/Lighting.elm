@@ -3,7 +3,7 @@ module Engine.Lighting exposing (falloff, tintAt)
 {-| The color a lit actor is tinted with: the room's ambient, moved
 toward each light it stands in. One color per actor, taken at its feet,
 which the existing ambient-color shader multiplies every pixel by
-(`Engine.Shaders.fragmentShader`).
+(`Engine.Sprite`'s fragment shader).
 
 This is DeloresDev's behavior as measured from its own dev build
 (`design/Lighting.md`, "Measured against DeloresDev screenshots"), not

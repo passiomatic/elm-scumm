@@ -1733,8 +1733,8 @@ viewScene zoom selectedObjectName hiddenLayerZOrders ambientLightEnabled lightsV
 
 
 {-| A CSS stand-in for the real game's WebGL ambient tint -- confirmed
-matching blend math against `Engine.Shaders.fragmentShader`'s own real
-fragment shader (`texColor.rgb * ambientColor`, alpha untouched,
+matching blend math against `Engine.Scene`'s layer fragment shader
+(`texColor.rgb * ambientColor`, alpha untouched,
 `ambientVec3` dropping the ambient color's own alpha): `mix-blend-mode:
 multiply` against a solid, fully-opaque overlay is the direct CSS
 equivalent of that same per-channel multiply, so this reuses

@@ -1525,7 +1525,7 @@ applyChangesHelp dt changes model =
                                                 -- The old room's local threads already stopped when
                                                 -- `Scene.enter_from` asked for this change.
                                                 ( exitChanges, zakState1 ) =
-                                                    Scene.runExit oldRoom actorId model.zakState
+                                                    Scene.runExit oldRoom model.zakState
 
                                                 -- Fresh live state first, with her already in the new
                                                 -- room: at boot this runs before any `tickZak` has
@@ -1535,7 +1535,7 @@ applyChangesHelp dt changes model =
                                                     zakState1
                                                         |> Actor.stampCurrentScene room
                                                         |> Actor.refreshLiveState newActors
-                                                        |> Scene.runEnter room actorId
+                                                        |> Scene.runEnter room
 
                                                 nextChanges =
                                                     List.concat [ rest, exitChanges, enterChanges ]

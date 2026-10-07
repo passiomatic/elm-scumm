@@ -368,7 +368,7 @@ suite =
                                 Zipper.current result.rooms
 
                             ( sayLineChanges, _ ) =
-                                Scene.runEnter diner 1000 result.state
+                                Scene.runEnter diner result.state
                         in
                         sayLineChanges |> Expect.notEqual []
 

@@ -464,23 +464,15 @@ suite =
                         |> Expect.equal (Ok 3)
             ]
         , describe "make / parseScaling (Engine.Room and Engine.Scene have converged onto this one type -- see Scene.elm's own doc)" <|
-            [ test "make defaults enter/exit to no-op closures and zakBehavior to Nothing -- real behavior is attached later, by id" <|
+            [ test "make defaults zakBehavior to Nothing -- real behavior is attached later, by id" <|
                 \_ ->
-                    let
-                        scene =
-                            Scene.make "Diner"
-                    in
-                    Expect.all
-                        [ \_ -> scene.enter 1000 |> Expect.equal []
-                        , \_ -> scene.exit 1000 |> Expect.equal []
-                        , \_ -> scene.zakBehavior |> Expect.equal Nothing
-                        ]
-                        ()
-            , test "decoding a real scene defaults enter/exit/zakBehavior the same way make does -- they aren't in the JSON at all" <|
+                    (Scene.make "Diner").zakBehavior
+                        |> Expect.equal Nothing
+            , test "decoding a real scene defaults zakBehavior the same way make does -- it isn't in the JSON at all" <|
                 \_ ->
                     decode BankFixture.json
-                        |> Result.map (\scene -> ( scene.enter 1000, scene.zakBehavior ))
-                        |> Expect.equal (Ok ( [], Nothing ))
+                        |> Result.map .zakBehavior
+                        |> Expect.equal (Ok Nothing)
             , test "parseScaling keeps every point, sorted by y whatever the source order -- the JSON is already top-down (scripts/convert_wimpy.py)" <|
                 \_ ->
                     Scene.parseScaling [ "1.2@180", "1.0@122", ".85@102" ]
@@ -539,8 +531,8 @@ suite =
                         ]
                         ()
             ]
-        , describe "runEnter / runExit (Zak-first, Elm-closure fallback -- moved here from the now-deleted Test.Room)" <|
-            [ test "no zakBehavior at all -- falls back to the room's own Elm enter closure" <|
+        , describe "runEnter / runExit (the scene's Zak enter/exit hooks)" <|
+            [ test "no zakBehavior at all -- entering and exiting change nothing" <|
                 \_ ->
                     let
                         ( _, state ) =
@@ -548,27 +540,10 @@ suite =
 
                         room =
                             Scene.make "Diner"
-                                |> Scene.setEnterScript (\actorId -> [ ActorSay actorId "elm enter" [] ])
-
-                        ( changes, _ ) =
-                            Scene.runEnter room 1000 state
                     in
-                    changes |> Expect.equal [ ActorSay 1000 "elm enter" [] ]
-            , test "no zakBehavior at all -- falls back to the room's own Elm exit closure" <|
-                \_ ->
-                    let
-                        ( _, state ) =
-                            runWithState "return 1"
-
-                        room =
-                            Scene.make "Diner"
-                                |> Scene.setExitScript (\actorId -> [ ActorSay actorId "elm exit" [] ])
-
-                        ( changes, _ ) =
-                            Scene.runExit room 1000 state
-                    in
-                    changes |> Expect.equal [ ActorSay 1000 "elm exit" [] ]
-            , test "a zakBehavior with an enter field runs it instead of the Elm closure" <|
+                    ( Tuple.first (Scene.runEnter room state), Tuple.first (Scene.runExit room state) )
+                        |> Expect.equal ( [], [] )
+            , test "a zakBehavior with an enter field runs it" <|
                 \_ ->
                     let
                         ( value, state ) =
@@ -584,11 +559,10 @@ suite =
 
                         room =
                             Scene.make "Diner"
-                                |> Scene.setEnterScript (\actorId -> [ ActorSay actorId "elm enter" [] ])
                                 |> Scene.setZakBehavior value
 
                         ( changes, _ ) =
-                            Scene.runEnter room 1000 state
+                            Scene.runEnter room state
                     in
                     -- The first three are define_scene's own, for the seeded Diner
                     -- objects the script left out.
@@ -599,7 +573,7 @@ suite =
                             , ActorSetInteractive 3001 False
                             , ActorSay 3 "Something smells delicious." []
                             ]
-            , test "a zakBehavior that doesn't define exit falls back to the Elm closure too, not an error" <|
+            , test "a zakBehavior that doesn't define exit changes nothing, not an error" <|
                 \_ ->
                     let
                         ( value, state ) =
@@ -612,13 +586,12 @@ suite =
 
                         room =
                             Scene.make "Diner"
-                                |> Scene.setExitScript (\actorId -> [ ActorSay actorId "elm exit" [] ])
                                 |> Scene.setZakBehavior value
 
                         ( changes, _ ) =
-                            Scene.runExit room 1000 state
+                            Scene.runExit room state
                     in
-                    changes |> Expect.equal [ ActorSay 1000 "elm exit" [] ]
+                    changes |> Expect.equal []
             , test "an enter body raising an error becomes a ScriptError, and state is left as it was before the call" <|
                 \_ ->
                     let
@@ -635,7 +608,7 @@ suite =
                                 |> Scene.setZakBehavior value
 
                         ( changes, newState ) =
-                            Scene.runEnter room 1000 state
+                            Scene.runEnter room state
                     in
                     Expect.all
                         [ \_ ->

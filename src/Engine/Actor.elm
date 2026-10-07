@@ -1,11 +1,8 @@
 module Engine.Actor exposing
     ( Actor
     , CostumeAssets
-    , CurrentAnimation
     , Motor(..)
     , Playback(..)
-    , TalkingData
-    , WalkingData
     , actorsInScene
     , absAnchor
     , approach

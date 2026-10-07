@@ -1,4 +1,4 @@
-module Engine.Ui.VerbMenu exposing (Entry, Row, VerbMenu, hitTest, hover, open, view)
+module Engine.Ui.VerbMenu exposing (Entry, VerbMenu, hitTest, hover, open, view)
 
 {-| The right-click verb pop-up: where its rows go (`open`), which one is
 under the mouse (`hitTest`), and how to draw it (`view`).

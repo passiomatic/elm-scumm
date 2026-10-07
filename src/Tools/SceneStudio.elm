@@ -1912,8 +1912,7 @@ starts at the sum of every earlier tile's own `sourceSize.width` --
 see this module's own doc for why that's the right accumulation basis
 (not the possibly-trimmed `frame`'s own width). A name that doesn't
 resolve to a real frame is skipped rather than breaking the whole
-layer's layout, the same leniency `Engine.SpriteSheet.resolveFrames`
-already documents for animation frame lists.
+layer's layout.
 -}
 viewTiles : String -> SpriteSheet -> List String -> List (Html msg)
 viewTiles imageUrl sheet names =
@@ -2226,8 +2225,8 @@ geometry, only when every step actually resolves to something real:
 gates out `Trigger`/`Spot` (no `zOrder`, see this module's own doc),
 objects with no `animations` at all (nothing to show), and any
 animation with an empty `frames` list or a frame name the sheet doesn't
-actually have (both real, if rare, possibilities -- see
-`Engine.SpriteSheet.resolveFrames`'s own doc).
+actually have (both real, if rare, possibilities: DeloresDev's `"null"`
+placeholder frame, and a few frames missing from its art).
 -}
 renderableFrame : SpriteSheet -> ObjectEntry -> Maybe ( Int, FrameGeometry )
 renderableFrame sheet object =

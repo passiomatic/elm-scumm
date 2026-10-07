@@ -3,7 +3,6 @@ module Engine.SpriteSheet exposing
     , SpriteSheet
     , codec
     , frame
-    , resolveFrames
     , sourceSize
     )
 
@@ -17,9 +16,8 @@ sourceSize}}` plus a `meta` block naming the paired `.png`). This is the
 _not_ the separate, layered "Actor animation rig" format
 (`Engine.Animation`'s own `Animation/<Name>.json`), which composites
 multiple named frames from a sheet like this one across layers
-(body/head-variants/blink) — resolving one of *those* animations' frame
-names against a sheet like this one is exactly what `resolveFrames`,
-below, is for.
+(body/head-variants/blink), each resolved against a sheet like this one
+with `frame`.
 
 **Resolved: `spriteSourceSize`/`sourceSize` decode too, not just `frame`
 — needed once a real viewer actually has to render trimmed art
@@ -109,30 +107,6 @@ that's the same for all of them.
 sourceSize : SpriteSheet -> Maybe Vec2
 sourceSize sheet =
     sheet.frames |> Dict.values |> List.head |> Maybe.map .sourceSize
-
-
-{-| `frame` for a whole `Engine.Animation.Animation`/`Layer`'s `frames`
-list at once — same order, same length, one `Maybe FrameGeometry` per name.
-Deliberately lenient, not a `Result` that fails on the first miss:
-cross-checking every real frame name both real animation assets
-reference against their real sheets showed this genuinely needs to
-tolerate gaps, not just handle them in theory —
-`SpriteSheets/Bank.json` resolves all 28 of `Bank.json`'s own object
-animation frame names cleanly, but `SpriteSheets/Delores.json` is
-missing 6 of the 419 names `Animation/DeloresAnimation.json` references:
-one is `"null"` itself, used as a deliberate placeholder for "no frame
-here" on several `walk_*` animations' `"splash"` layer (most of a walk
-cycle has no splash effect); the other 5 (`photo_rdin_body20`/`21`/`22`,
-`photo_rdout_body7`/`8`) are genuinely missing art, not something this
-codebase caused. No special-casing needed for `"null"` either — it's
-simply not a key in any real sheet, so it naturally resolves to
-`Nothing` via the same ordinary lookup a real typo would hit, same as
-any other gap; a caller decides how to render (or skip) a `Nothing`
-frame, rather than one bad name failing an entire animation.
--}
-resolveFrames : SpriteSheet -> List String -> List (Maybe FrameGeometry)
-resolveFrames sheet names =
-    List.map (\name -> frame name sheet) names
 
 
 codec : Codec SpriteSheet

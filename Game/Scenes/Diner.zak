@@ -59,8 +59,7 @@
 #      one after the other (one `Actor.say_line` call with both lines).
 #
 #  Only `enter`/`exit` are defined on the scene itself -- Scene.runEnter/
-#  runExit try a Zak field first, falling back to the scene's own Elm
-#  `enter`/`exit` (no-ops by default) when it's missing.
+#  runExit call them; a scene without one does nothing on entry or exit.
 #
 #  Wired into the live game via Engine.Boot -- this file is fetched for
 #  real (Engine.Assets.fetchText, per Engine.Boot.sourceUrls), not a

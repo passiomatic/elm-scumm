@@ -3,7 +3,6 @@ module Engine.Scene exposing
     , LayerMesh
     , ObjectEntry
     , ObjectKind(..)
-    , Scale
     , Scene
     , codec
     , entitiesWithZOrder
@@ -15,8 +14,6 @@ module Engine.Scene exposing
     , runEnter
     , runExit
     , scaleAt
-    , setEnterScript
-    , setExitScript
     , setZakBehavior
     )
 
@@ -204,8 +201,6 @@ type alias Scene =
     , size : Vec2
     , scaling : List String
     , walkboxes : List Walkbox
-    , enter : ActorId -> List WorldChange
-    , exit : ActorId -> List WorldChange
     , zakBehavior : Maybe Value
     }
 
@@ -425,8 +420,6 @@ sceneCodec sheet =
             , size = size
             , scaling = scaling
             , walkboxes = walkboxes
-            , enter = \_ -> []
-            , exit = \_ -> []
             , zakBehavior = Nothing
             }
         )
@@ -512,11 +505,10 @@ objectKindCodec =
 
 {-| A default, empty `Scene` -- real per-instance geometry (`layers`/
 `objects`/`size`/`scaling`/etc.) normally comes from decoding a real JSON
-asset (`codec`); this is what tests reach for instead. `enter`/`exit`/
-`zakBehavior` stay their no-op/`Nothing` defaults until `setEnterScript`/
-`setExitScript`/`setZakBehavior` (or, in practice, `Engine.Boot.attachAll`
-matching a `define_scene` table by name) replace them -- the decoder
-(`sceneCodec`) defaults them the exact same way for a real, loaded scene.
+asset (`codec`); this is what tests reach for instead. `zakBehavior`
+stays `Nothing` until `setZakBehavior` (in practice, `Engine.Boot.attachAll`
+matching a `define_scene` table by name) sets it -- the decoder
+(`sceneCodec`) defaults it the exact same way for a real, loaded scene.
 `id` is 0 until the rooms are numbered at load (`Main.startPlaying`).
 -}
 make : String -> Scene
@@ -532,8 +524,6 @@ make name =
     , size = Vector2.vec2 320 defaultRoomHeight
     , scaling = []
     , walkboxes = []
-    , enter = \_ -> []
-    , exit = \_ -> []
     , zakBehavior = Nothing
     }
 
@@ -548,56 +538,44 @@ defaultRoomHeight =
     192
 
 
-setEnterScript : (ActorId -> List WorldChange) -> Scene -> Scene
-setEnterScript fn scene =
-    { scene | enter = fn }
-
-
-setExitScript : (ActorId -> List WorldChange) -> Scene -> Scene
-setExitScript fn scene =
-    { scene | exit = fn }
-
-
 {-| Attaches the Zak table `define_scene` returned for this scene, the same
 role `Actor.setZakBehavior` plays for actors -- `runEnter`/`runExit` try a
-field on it (`"enter"`/`"exit"`) before ever falling back to this scene's own
-`enter`/`exit` Elm closures.
+field on it (`"enter"`/`"exit"`).
 -}
 setZakBehavior : Value -> Scene -> Scene
 setZakBehavior value scene =
     { scene | zakBehavior = Just value }
 
 
-{-| Runs this scene's `enter` hook for `actorId` (the actor arriving) --
-Zak-first: if `scene.zakBehavior` is set and its table defines an `"enter"`
+{-| Runs this scene's `enter` hook: if `scene.zakBehavior` is set and its table defines an `"enter"`
 field, that Zak function runs (as `enter(self, from_door)`, matching
 Dinky's own `enter(from_door=null)` shape; `from_door` is always `Nil` for
 now -- no door carries its own Zak table yet), draining whatever effects it
 queues into `WorldChange`s the same way `Actor.callVerb` already does.
-Falls back to the scene's own Elm `enter` closure otherwise, unchanged.
+A scene with no Zak `enter` changes nothing.
 -}
-runEnter : Scene -> ActorId -> World -> ( List WorldChange, World )
-runEnter scene actorId state =
+runEnter : Scene -> World -> ( List WorldChange, World )
+runEnter scene state =
     case zakHook "enter" [ Nil ] scene state of
         Just result ->
             result
 
         Nothing ->
-            ( scene.enter actorId, state )
+            ( [], state )
 
 
-{-| Runs this scene's `exit` hook -- same Zak-first/Elm-fallback shape as
-`runEnter`, but calling `exit(self)` with no extra argument, matching
-Dinky's own `exit()` shape.
+{-| Runs this scene's `exit` hook -- same shape as `runEnter`, but
+calling `exit(self)` with no extra argument, matching Dinky's own
+`exit()` shape.
 -}
-runExit : Scene -> ActorId -> World -> ( List WorldChange, World )
-runExit scene actorId state =
+runExit : Scene -> World -> ( List WorldChange, World )
+runExit scene state =
     case zakHook "exit" [] scene state of
         Just result ->
             result
 
         Nothing ->
-            ( scene.exit actorId, state )
+            ( [], state )
 
 
 zakHook : String -> List Value -> Scene -> World -> Maybe ( List WorldChange, World )

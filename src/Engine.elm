@@ -175,6 +175,7 @@ type WorldChange
     | ActorSetIgnoresWalkboxes ActorId Bool
     | ActorSetInteractive ActorId Bool
     | ActorSetOffset ActorId Vec2
+    | TriggerDisabled ActorId
     | ScriptError String
     | ScriptLog LogLevel String
     | StartFx SceneFx
@@ -279,6 +280,9 @@ hostChange effectName args =
 
         ( "set_offset", [ Number id, Number x, Number y ] ) ->
             Just (ActorSetOffset (round id) (Vector2.vec2 x y))
+
+        ( "disable_trigger", [ Number id ] ) ->
+            Just (TriggerDisabled (round id))
 
         ( "enter_scene", [ Number subjectId, Number doorId ] ) ->
             Just (ChangeRoom (round subjectId) (round doorId))

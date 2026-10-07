@@ -616,7 +616,7 @@ find id scenes =
 -- ZAK NATIVES ("Scene.*")
 
 
-{-| `Scene.*` -- `enter_from`/`current`/`transition`. Named after the Zak
+{-| `Scene.*` -- `enter_from`/`current`/`transition`/`enable_trigger`. Named after the Zak
 table they feed, as `Engine.Actor`'s own `natives`. What they share with
 those (`Engine.currentActorId`, `Engine.idValue`) lives in `Engine`,
 since `Engine.Actor` imports this module and not the reverse.
@@ -628,9 +628,41 @@ natives =
             [ ( "enter_from", Zak.nativeFunction enterFromNative )
             , ( "current", Zak.nativeFunction (Engine.reservedGlobal "_current_scene") )
             , ( "transition", Zak.nativeFunction transitionNative )
+            , ( "enable_trigger", Zak.nativeFunction enableTriggerNative )
             ]
       )
     ]
+
+
+{-| `Scene.enable_trigger(trigger, on)`, DeloresDev's `enableTrigger`:
+`false` queues a `"disable_trigger"` effect, so `trigger` stops reporting
+until the room is entered again (`Engine.Trigger.disable`). `_on_trigger`
+uses it for a `once` trigger.
+
+`true` is an error for now: whether turning a trigger back on resets it to
+"outside" is still undecided (`design/Triggers.md`, "Decisions"), and no
+ported room needs it.
+-}
+enableTriggerNative : List Value -> World -> Result Problem ( Value, World )
+enableTriggerNative args world =
+    case args of
+        [ triggerValue, Bool on ] ->
+            case Engine.actorId world triggerValue of
+                Just triggerId ->
+                    if on then
+                        Err (Problem "Scene.enable_trigger: turning a trigger back on isn't supported yet")
+
+                    else
+                        Ok ( Nil, Zak.emitEffect "disable_trigger" [ Engine.idValue triggerId ] world )
+
+                Nothing ->
+                    Err (TypeError { expected = "a trigger table (with an id field)", got = triggerValue })
+
+        [ _, other ] ->
+            Err (TypeError { expected = "a boolean", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
 
 
 {-| `Scene.enter_from(door)` — queues an `"enter_scene"` effect naming the

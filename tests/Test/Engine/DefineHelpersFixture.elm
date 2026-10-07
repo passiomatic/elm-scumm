@@ -71,7 +71,7 @@ seedRooms =
         [ { name = "AStreet", id = 1, objects = [] }
         , { name = "Bank", id = 2, objects = [ ( "radio", 3100 ) ] }
         , { name = "Diner", id = 3, objects = [ ( "hotDog1", 3000 ), ( "radio", 3001 ), ( "daveSpot1", 3002 ) ] }
-        , { name = "MainStreet", id = 4, objects = [] }
+        , { name = "MainStreet", id = 4, objects = [ ( "fireHydrantTrigger", 3200 ), ( "gasOffTrigger", 3201 ), ( "cricketsArea1", 3202 ), ( "fireHydrant", 3203 ) ] }
         , { name = "TestRoom", id = 5, objects = [] }
         ]
 
@@ -600,6 +600,22 @@ systemHelpersSource =
         end
         Actor.face(actor, use.direction)
         _call_verb(actor, exec.target, exec.verb, exec.noun2)
+        return nil
+    end
+
+    let _on_trigger = function(trigger, actor, entered):
+        if Table.get_default(trigger, "once", false):
+            Scene.enable_trigger(trigger, false)
+        end
+        let callback = Table.get_default(trigger, "trigger_leave", nil)
+        if entered:
+            callback = Table.get_default(trigger, "trigger_enter", nil)
+        end
+        if callback != nil:
+            Thread.start(function():
+                callback(trigger, actor)
+            end)
+        end
         return nil
     end
 

@@ -756,6 +756,31 @@ let _on_actor_arrived = function(actor):
     return nil
 end
 
+# ENGINE-CALLED -- Main.elm invokes this (`Actor.callGlobal "_on_trigger"
+# [...]`) when the selected actor walks into (`entered`) or out of an
+# armed trigger (`Engine.Trigger`, `design/Triggers.md`). Real
+# `_triggerCallback` (`SystemHelpers.dinky:1105-1127`), minus `any_actor`
+# and the `trigger(actor, state)` form, which no ported room uses:
+# a `once` trigger is turned off, then its `trigger_enter` or
+# `trigger_leave` runs as `callback(trigger, actor)`, in a thread of its
+# own as TWP's `callTrigger` does, so it can wait and stops on a room
+# change.
+let _on_trigger = function(trigger, actor, entered):
+    if Table.get_default(trigger, "once", false):
+        Scene.enable_trigger(trigger, false)
+    end
+    let callback = Table.get_default(trigger, "trigger_leave", nil)
+    if entered:
+        callback = Table.get_default(trigger, "trigger_enter", nil)
+    end
+    if callback != nil:
+        Thread.start(function():
+            callback(trigger, actor)
+        end)
+    end
+    return nil
+end
+
 # Real `_callVerb`'s own core dispatch (after its reach, `_reach_for`),
 # minus the okverb/preverb gating and two-noun priority this file's own
 # header already flags as deferred. `self` in every verb body is the target object,

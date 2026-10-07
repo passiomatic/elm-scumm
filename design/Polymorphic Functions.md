@@ -32,6 +32,7 @@ That leaves two holes:
 | `Actor.place_at(actor, room, target)` | a `{x, y}` point, or an object, spot or character (its use position, facing its use direction; a scene object must belong to `room`) |
 | `Actor.face(actor, dir)` | a direction string only |
 | `Scene.enter_from(door)` | a door only |
+| `Scene.enable_trigger(trigger, on)` | a trigger object only |
 
 `place_at` always takes the room. DeloresDev's `actorAt(actor, spot)` form, which takes the room from the spot, isn't ported: of its 7 uses, two quietly move the actor to another room (`SheriffsOffice.dinky:227`, `Ending.dinky:95`), which the call doesn't show.
 

@@ -19,6 +19,7 @@ import Engine.Scene as Scene exposing (Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Camera as Camera exposing (Camera)
+import Engine.Trigger as Trigger exposing (Triggers)
 import Engine.Ui.HoverText as HoverText exposing (HoverText)
 import Engine.Ui.Inventory as Inventory
 import Engine.Ui.VerbMenu as VerbMenu exposing (VerbMenu)
@@ -116,6 +117,10 @@ type alias PlayingModel =
     , lastFrameTime : Posix
     , camera : Camera
     , fx : SceneFx
+
+    -- The current room's armed triggers (`Engine.Trigger`), armed by
+    -- `ChangeRoom` and run each frame by `updateTriggers`.
+    , triggers : Triggers
     , zakState : World
 
     -- Rendering assets for every room/costume in `Manifest`, all loaded
@@ -440,6 +445,7 @@ initPlaying startingScene scenes spriteSheetData textures costumeAnimations sour
     , lastFrameTime = Time.millisToPosix 0
     , camera = Camera.init width height width height
     , fx = SceneFx.none
+    , triggers = Trigger.none
     , zakState = zakState
 
     -- Every room/costume, not just the starting one, is already `Loaded`
@@ -1084,6 +1090,7 @@ playingUpdate msg model =
                         actors
                         |> SceneFx.update dt
                         |> applyChanges dt
+                        |> updateTriggers
                         |> settleAnimations time
                         |> Camera.update (actorSize model)
                         |> tickZak dt
@@ -1273,6 +1280,62 @@ openVerbMenu table clickPoint model =
 applyChanges : Float -> PlayingModel -> PlayingModel
 applyChanges dt model =
     applyChangesHelp dt model.pendingChanges model
+
+
+{-| Runs the current room's triggers (`Engine.Trigger`) against the
+selected actor's feet, and calls the Zak global `_on_trigger` for each
+one they just walked into or out of. Runs after `applyChanges`, so it
+sees where the actor is now, a `place_at` included; what the scripts ask
+for is applied next frame, as for `_on_actor_arrived`.
+
+Only the selected actor counts, as in TWP, and only while it's in the
+current room.
+-}
+updateTriggers : PlayingModel -> PlayingModel
+updateTriggers model =
+    let
+        room =
+            Zipper.current model.rooms
+    in
+    case model.currentActorId |> Maybe.andThen (\id -> Actor.get id model.actors) of
+        Just actor ->
+            if actor.roomId == Just room.id then
+                let
+                    ( crossings, triggers ) =
+                        Trigger.update (Actor.absAnchor (actorSize model actor) actor) model.actors model.triggers
+                in
+                List.foldl (callTrigger actor) { model | triggers = triggers } crossings
+
+            else
+                model
+
+        Nothing ->
+            model
+
+
+{-| `_on_trigger(trigger, actor, entered)` for one `Trigger.Crossing`.
+-}
+callTrigger : Actor -> Trigger.Crossing -> PlayingModel -> PlayingModel
+callTrigger actor crossing model =
+    let
+        ( triggerId, entered ) =
+            case crossing of
+                Trigger.Entered id ->
+                    ( id, True )
+
+                Trigger.Left id ->
+                    ( id, False )
+    in
+    case ( Actor.get triggerId model.actors |> Maybe.andThen .zakBehavior, actor.zakBehavior ) of
+        ( Just triggerValue, Just actorValue ) ->
+            let
+                ( changes, zakState ) =
+                    Actor.callGlobal "_on_trigger" [ triggerValue, actorValue, Bool entered ] model
+            in
+            { model | zakState = zakState, pendingChanges = model.pendingChanges ++ changes }
+
+        _ ->
+            model
 
 
 {-| Settles every actor's finished animation (`Actor.settleIfFinished`),
@@ -1478,6 +1541,9 @@ applyChangesHelp dt changes model =
                 ActorSetOffset actorId offset ->
                     applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setOffset offset) model.actors }
 
+                TriggerDisabled triggerId ->
+                    applyChangesHelp dt rest { model | triggers = Trigger.disable triggerId model.triggers }
+
                 ChangeRoom actorId doorId ->
                     let
                         -- Captured before `room` below is reassigned to
@@ -1547,6 +1613,12 @@ applyChangesHelp dt changes model =
                                                     , rooms = newRooms
                                                     , actors = newActors
                                                     , zakState = zakState2
+
+                                                    -- Armed before the enter changes are applied, as
+                                                    -- DeloresDev arms them before `room.enter()`: an
+                                                    -- `enter` that disables one wins. The old room's go
+                                                    -- without a leave, as in TWP.
+                                                    , triggers = Trigger.arm zakState2 room newActors
 
                                                     -- Whatever was under the mouse is in the old room.
                                                     , hoverText = Nothing

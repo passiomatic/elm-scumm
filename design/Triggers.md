@@ -109,29 +109,38 @@ Counted over `Scripts/` in DeloresDev:
 
 ## This engine today
 
-- **The data is already there:**
+**Phase 1 is implemented** (2026-10-07): arming, crossing detection, `Scene.enable_trigger` and `_on_trigger`. No room has trigger code yet; MainStreet's `gasOffTrigger` and `fireHydrantTrigger` come next (phase 2).
+
+- **Data:**
   - `scripts/convert_wimpy.py` writes trigger objects as `kind: "Trigger"`, with their hotspot (`Engine.Scene.ObjectKind`);
-  - `Actor.objectActor` (`src/Engine/Actor.elm`) turns them into object-actors that aren't interactive. So `Actor.absHotspot` works on them;
+  - `Actor.objectActor` (`src/Engine/Actor.elm`) turns them into object-actors that aren't interactive, so `Actor.absHotspot` works on them;
   - `_add_undefined_object` (`Game/SystemHelpers.zak`) gives each one a Zak table, when the script doesn't define it.
-- **The behavior is missing:** nothing tests an actor against a trigger.
-- **Scaling zones are thrown away:** `scalingCodec` (`src/Engine/Scene.elm`) keeps only the base curve.
-- **The pattern to follow exists:** when an actor arrives, `Main`'s actor fold calls the Zak global `_on_actor_arrived` through `Actor.callGlobal`, and the resulting changes are applied next frame.
+- **`Engine.Trigger`** (`src/Engine/Trigger.elm`): the `Triggers` type, `arm`, `disable` and `update`.
+- **`Main`:**
+  - `ChangeRoom` arms the new room (`Model.triggers`);
+  - the `updateTriggers` frame step runs after `applyChanges` and calls `_on_trigger` for each crossing;
+  - `TriggerDisabled` disables one.
+- **`Scene.enable_trigger(trigger, false)`** (`src/Engine/Scene.elm`) queues `disable_trigger`, which becomes `TriggerDisabled`. `true` is an error until re-enabling is decided.
+- **`_on_trigger`** in `Game/SystemHelpers.zak`, mirrored in `tests/Test/Engine/DefineHelpersFixture.elm`.
+- **Tests:** `tests/Test/Engine/Trigger.elm`.
+- **Scaling zones are still thrown away:** `scalingCodec` (`src/Engine/Scene.elm`) keeps only the base curve.
 
 ## Proposal
 
 ### Zak side
 
-Keep DeloresDev's content shape, in Zak's naming. A trigger is a plain table field of the scene:
+Keep DeloresDev's content shape, in Zak's naming, with one difference: the table comes from `define_object`, not a plain table. `define_scene` stamps the object id (`_id`) only on a table with a `_key`, which `define_object` sets. A plain table would get no id, and would never reach its object:
 ```
-gasOffTrigger = {
+gasOffTrigger = define_object("gasOffTrigger", {
     trigger_leave = function(self, actor):
         Alleyway.valve.position = "normal"
+        return nil
     end
-},
+}),
 ```
 
 - **Arming is automatic, as in DeloresDev.** Entering a room arms every `Trigger`-kind object whose table has `trigger_enter` or `trigger_leave`. There's no `add_trigger` native, because no content calls one.
-- **New native `Scene.enable_trigger(trigger, on)`.** It becomes a `WorldChange` (`TriggerEnabled ActorId Bool`). Enabling resets the trigger to "not inside", so it fires enter again if the actor is standing in it. That differs from TWP, where `enableTrigger` leaves `_triggerActive` alone.
+- **New native `Scene.enable_trigger(trigger, on)`.** `false` becomes a `WorldChange` (`TriggerDisabled ActorId`). `true` is an error for now, because what re-enabling does is deferred (see "Decisions"): the proposal is to reset the trigger to "not inside", so it fires enter again if the actor is standing in it, which differs from TWP, where `enableTrigger` leaves `_triggerActive` alone.
 - **New global `_on_trigger(trigger, actor, entered)`** in `Game/SystemHelpers.zak`. The engine calls it the way it calls `_on_actor_arrived`. It ports `_triggerCallback`:
   - when the trigger has `once`, it calls `Scene.enable_trigger(trigger, false)`;
   - it runs `trigger_enter` or `trigger_leave` inside `Thread.start`. That makes it a local thread, as in TWP: the body can wait, and the thread is stopped on a room change.
@@ -142,13 +151,13 @@ gasOffTrigger = {
 
 - **New `Engine.Trigger` module, built around one type:**
   - `Triggers`: each armed trigger's id, mapped to whether the selected actor is inside it;
-  - `arm`: the triggers to arm on room entry;
-  - `setEnabled`;
+  - `arm : World -> Scene -> Dict ActorId Actor -> Triggers`: the triggers to arm on room entry;
+  - `disable`;
   - a pure `update : Vec2 -> Dict ActorId Actor -> Triggers -> ( List Crossing, Triggers )`, where `Crossing` is `Entered ActorId` or `Left ActorId`.
 
   The containment test is `Rect.isPointInside (Actor.absHotspot trigger) feet`. `feet` is the selected actor's `absAnchor`, the same point stamped as `_position`.
 - **`Model.triggers`:**
-  - re-armed in `ChangeRoom`, after the actors are placed and before `Scene.runEnter`, as DeloresDev arms them before `enter`;
+  - re-armed in `ChangeRoom`, after the actors are placed and before the enter changes are applied, as DeloresDev arms them before `enter`: an `enter` that disables a trigger wins;
   - the old room's triggers are dropped without a leave, as in TWP.
 - **New frame step `updateTriggers`:**
   - it goes right after `applyChanges`, so teleports from `place_at` count;
@@ -156,9 +165,9 @@ gasOffTrigger = {
   - the resulting changes are applied next frame, as with arrival.
 - **Only the selected actor counts,** as in TWP and in DeloresDev's default.
 
-### Scaling triggers
+### Scaling triggers (deferred)
 
-Built on the same containment test, with no Zak involved:
+Not part of the first implementation. When it comes, it's built on the same containment test, with no Zak involved:
 - `Scene.scaling` becomes a base curve plus named zones, `{ base : Scale, zones : List ( String, Scale ) }`, and `scalingCodec` stops dropping the zones.
 - Each frame, the selected actor's feet pick the room's active curve:
   - the curve of the zone they're in;
@@ -171,21 +180,25 @@ Built on the same containment test, with no Zak involved:
   - enter fires once, and doesn't fire again while the actor stays inside;
   - leave fires once;
   - a disabled trigger stays silent;
-  - an actor who starts inside fires enter on the first update;
-  - re-enabling resets the trigger.
-- **Zak:** `_on_trigger` disables a `once` trigger after its first enter, so no leave follows.
-- **Scaling:** the codec keeps the zones, and the active curve switches inside a zone and back outside it.
+  - an actor who starts inside fires enter on the first update.
+- **`Scene.enable_trigger`:** `false` queues `disable_trigger`; `true` and a non-object argument are errors.
+- **Zak:**
+  - `_on_trigger` runs `trigger_enter` with the trigger as `self`, and disables a `once` trigger first;
+  - a missing callback does nothing;
+  - the callback runs in a thread, so it can wait.
+- **Scaling, once it's done:** the codec keeps the zones, and the active curve switches inside a zone and back outside it.
 
 ### Rollout
 
 1. `Engine.Trigger`, `Scene.enable_trigger` and `_on_trigger`, with their tests.
 2. Port `MainStreet.gasOffTrigger` and `fireHydrantTrigger`, and check them in game.
-3. Scaling triggers.
+3. Later, as a separate piece: scaling triggers.
 
 `WillieMeetTrigger` and the flashback triggers come later: they need content this repo doesn't have yet (`heardAbout`, Willie).
 
-## Open decisions
+## Decisions
 
-- **Arming:** automatic, as in DeloresDev (recommended), or an explicit `add_trigger` in `enter`, as in TWP?
-- **Scaling triggers:** part of this work, or a separate piece?
-- **Re-enabling:** reset the trigger to "not inside" (proposed) or keep TWP's behavior?
+- **Arming is automatic** (2026-10-07), because DeloresDev's content relies on `_enterObject` arming its triggers. There's no `add_trigger` native.
+- **Scaling triggers are deferred** (2026-10-07). They aren't part of the first implementation; the "Scaling triggers" section above stays as the plan for later.
+
+- **Re-enabling is deferred** (2026-10-07): whether `Scene.enable_trigger(trigger, true)` resets the trigger to "not inside" (proposed) or keeps TWP's behavior. No ported room re-enables a trigger (only BookStore's ladders do), so it's decided when one is ported. Until then, only disabling matters, which `once` needs.

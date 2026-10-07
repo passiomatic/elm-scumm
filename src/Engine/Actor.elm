@@ -1098,13 +1098,13 @@ see `Main.elm`'s `costumeEntity`/`tryStartPlaying`, which both consume
 this generically.
 -}
 costumeName : World -> Actor -> Maybe String
-costumeName zakState actor =
+costumeName world actor =
     case actor.currentCostume of
         Just name ->
             Just name
 
         Nothing ->
-            defaultCostumeName zakState actor
+            defaultCostumeName world actor
 
 
 {-| `actor.zakBehavior`'s `default_costume` field (`Delores`/`Coroner`'s
@@ -1116,9 +1116,9 @@ What `costumeName` (above) falls back to once `currentCostume` has
 nothing to say.
 -}
 defaultCostumeName : World -> Actor -> Maybe String
-defaultCostumeName zakState actor =
+defaultCostumeName world actor =
     actor.zakBehavior
-        |> Maybe.andThen (\value -> Zak.getField "default_costume" value zakState)
+        |> Maybe.andThen (\value -> Zak.getField "default_costume" value world)
         |> Maybe.andThen
             (\value ->
                 case value of
@@ -1982,7 +1982,7 @@ now, `define_actor`/`define_scene`, real Zak source in `Game/
 ActorHelpers.zak`/`SystemHelpers.zak`) purely for organizational reasons,
 not an enforced access boundary — there isn't one. Traced directly:
 verb dispatch (`runScript`/`dispatchVerb`/`zakDispatch` above) runs
-against the same live, shared `zakState` boot already populated, via
+against the same live, shared `world` boot already populated, via
 `Zak.call`, which takes no natives argument at all — it just
 resolves names against whatever's already in the world, and every
 `Main.elm`-wired game already unions `Engine.Natives.natives`/

@@ -121,7 +121,7 @@ type alias PlayingModel =
     -- The current scene's armed triggers (`Engine.Trigger`), armed by
     -- `ChangeScene` and run each frame by `updateTriggers`.
     , triggers : Triggers
-    , zakState : World
+    , world : World
 
     -- Rendering assets for every scene/costume in `Manifest`, all loaded
     -- upfront (see `LoadingModel`) before `Playing` is ever reached. The
@@ -242,7 +242,7 @@ engine-called `_on_*` entry point of `Game/SystemHelpers.zak`.
 -}
 callZak : String -> List Value -> PlayingModel -> ( List WorldChange, World )
 callZak name args model =
-    model.zakState
+    model.world
         |> Actor.refreshLiveState model.actors
         |> Scene.stampCurrent (Zipper.current model.scenes)
         |> Engine.callGlobal name args
@@ -265,7 +265,7 @@ it, since that's the concept every caller (`Actor.walkTo`/`placeIntoScene`/
 -}
 actorSize : PlayingModel -> Actor -> Vec2
 actorSize model actor =
-    Actor.costumeName model.zakState actor
+    Actor.costumeName model.world actor
         |> Maybe.andThen (\name -> loadedCostumeAssets name model)
         |> Maybe.andThen (\assets -> SpriteSheet.sourceSize assets.spriteSheet)
         |> Maybe.withDefault (Vector2.vec2 0 0)
@@ -381,7 +381,7 @@ buildScenes scenes =
 initPlaying : Dict String Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String (List Animation) -> Dict String String -> PlayingModel
 initPlaying scenes spriteSheetData textures costumeAnimations sourceTexts =
     let
-        zakState =
+        world =
             Zak.init (Natives.natives ++ Actor.natives ++ Scene.natives ++ Boot.natives sourceTexts)
 
         -- A placeholder camera only: the first `ChangeScene` (from the
@@ -401,7 +401,7 @@ initPlaying scenes spriteSheetData textures costumeAnimations sourceTexts =
     , camera = Camera.init width height width height
     , fx = SceneFx.none
     , triggers = Trigger.none
-    , zakState = zakState
+    , world = world
 
     -- Every scene/costume, not just the starting one, is already `Loaded`
     -- here -- `loading`'s own five dicts are the entirety of `Manifest`,
@@ -562,13 +562,13 @@ createHoverText hovered position model =
             { model | hoverText = Nothing }
 
         Just table ->
-            case Engine.queryGlobal "_create_hover_name" [ table ] model.zakState of
+            case Engine.queryGlobal "_create_hover_name" [ table ] model.world of
                 Ok ( value, state ) ->
                     { model
                         | hoverText =
                             case value of
                                 String text ->
-                                    Just { text = text, position = position, target = hoverTarget model.zakState table text }
+                                    Just { text = text, position = position, target = hoverTarget model.world table text }
 
                                 _ ->
                                     Nothing
@@ -597,7 +597,7 @@ hoverTarget state table text =
 
 {-| Keeps only the `Debug.log*` output of a read-only Zak query (hover
 text, the inventory view, the verb menu): `state` began as
-`model.zakState`, so its queue is the model's own followed by whatever
+`model.world`, so its queue is the model's own followed by whatever
 the query added. Only those new `Log`s reach `consoleLogs`; the query's
 other effects are dropped along with its `World`.
 -}
@@ -605,7 +605,7 @@ keepLogs : World -> PlayingModel -> PlayingModel
 keepLogs state model =
     let
         ( before, _ ) =
-            Zak.takeEffects model.zakState
+            Zak.takeEffects model.world
 
         ( after, _ ) =
             Zak.takeEffects state
@@ -686,7 +686,7 @@ refreshInventory : PlayingModel -> PlayingModel
 refreshInventory model =
     case ( inventoryAssets model, model.currentActorId ) of
         ( Just ( sheet, _ ), Just _ ) ->
-            case Engine.queryGlobal "_inventory_view" [] model.zakState of
+            case Engine.queryGlobal "_inventory_view" [] model.world of
                 Ok ( value, state ) ->
                     let
                         entry itemView =
@@ -868,16 +868,16 @@ startPlaying loading sourceTexts loadedScenes spriteSheetData textures costumes 
                 |> (\model ->
                         { model
                             | actors = allObjectActors
-                            , zakState =
-                                reseedZakState loading.randomSeedMillis model.zakState
+                            , world =
+                                reseedWorld loading.randomSeedMillis model.world
                                     |> Boot.seedScenes model.scenes allObjectActors
                         }
                    )
 
         ( bootedModel, changes ) =
-            case Boot.attachBehaviors sourceTexts modelWithActors.zakState modelWithActors.actors modelWithActors.scenes of
+            case Boot.attachBehaviors sourceTexts modelWithActors.world modelWithActors.actors modelWithActors.scenes of
                 Ok result ->
-                    ( { modelWithActors | actors = result.actors, scenes = result.scenes, zakState = result.state }, result.changes )
+                    ( { modelWithActors | actors = result.actors, scenes = result.scenes, world = result.state }, result.changes )
 
                 Err error ->
                     -- As if Engine.Boot's sources had defined nothing -- every
@@ -957,9 +957,9 @@ is `loading.randomSeedMillis`, populated by `GotRandomSeed`/`Time.now`
 almost always overwrites the fixed default with real entropy before the
 player can do anything that would call a `Random.*` native itself.
 -}
-reseedZakState : Int -> World -> World
-reseedZakState millis zakState =
-    Zak.reseed millis zakState
+reseedWorld : Int -> World -> World
+reseedWorld millis world =
+    Zak.reseed millis world
 
 
 playingUpdate : Msg -> PlayingModel -> ( PlayingModel, Cmd Msg )
@@ -1005,7 +1005,7 @@ playingUpdate msg model =
                                 -- object). See `Engine.Actor.actorZOrder`'s
                                 -- own doc for the numeric scheme.
                                 newActor =
-                                    case Actor.costumeName accum.zakState updatedActor of
+                                    case Actor.costumeName accum.world updatedActor of
                                         Just _ ->
                                             let
                                                 size =
@@ -1032,10 +1032,10 @@ playingUpdate msg model =
                                     -- whether `self._exec` (a verb deferred
                                     -- by `exec_sentence`) is actually waiting.
                                     let
-                                        ( changes, newZakState ) =
+                                        ( changes, newWorld ) =
                                             callZak "_on_actor_arrived" [ targetValue ] accumWithActor
                                     in
-                                    { accumWithActor | zakState = newZakState, pendingChanges = accumWithActor.pendingChanges ++ changes }
+                                    { accumWithActor | world = newWorld, pendingChanges = accumWithActor.pendingChanges ++ changes }
 
                                 _ ->
                                     accumWithActor
@@ -1087,10 +1087,10 @@ playingUpdate msg model =
                     case VerbMenu.hitTest (screenPoint event) menu of
                         Just row ->
                             let
-                                ( changes, newZakState ) =
+                                ( changes, newWorld ) =
                                     callZak "_on_verb_chosen" [ menu.target, String row.verb ] closed
                             in
-                            ( { closed | pendingChanges = closed.pendingChanges ++ changes, zakState = newZakState }
+                            ( { closed | pendingChanges = closed.pendingChanges ++ changes, world = newWorld }
                             , Cmd.none
                             )
 
@@ -1126,10 +1126,10 @@ clickedOutsideMenu event model =
 
             else
                 let
-                    ( changes, newZakState ) =
+                    ( changes, newWorld ) =
                         callZak "_on_object_clicked" [ table ] model
                 in
-                ( { model | pendingChanges = changes, zakState = newZakState }, Cmd.none )
+                ( { model | pendingChanges = changes, world = newWorld }, Cmd.none )
     in
     -- Don't start another script if we still consuming
     --    changes from previous run
@@ -1205,7 +1205,7 @@ cleared, as real `openVerbsFor` deletes it.
 -}
 openVerbMenu : Value -> Vec2 -> PlayingModel -> PlayingModel
 openVerbMenu table clickPoint model =
-    case Engine.queryGlobal "_verbs_for" [ table ] model.zakState of
+    case Engine.queryGlobal "_verbs_for" [ table ] model.world of
         Ok ( value, state ) ->
             let
                 entry row =
@@ -1283,10 +1283,10 @@ callTrigger actor crossing model =
     case ( Actor.get triggerId model.actors |> Maybe.andThen .zakBehavior, actor.zakBehavior ) of
         ( Just triggerValue, Just actorValue ) ->
             let
-                ( changes, zakState ) =
+                ( changes, world ) =
                     callZak "_on_trigger" [ triggerValue, actorValue, Bool entered ] model
             in
-            { model | zakState = zakState, pendingChanges = model.pendingChanges ++ changes }
+            { model | world = world, pendingChanges = model.pendingChanges ++ changes }
 
         _ ->
             model
@@ -1330,7 +1330,7 @@ result joins `pendingChanges` the same way a click-driven verb script's
 own changes already do.
 
 Real dispatch exists now (`callZak`, this module's own
-`_on_object_clicked`/`_on_actor_arrived` call sites), so `model.zakState`
+`_on_object_clicked`/`_on_actor_arrived` call sites), so `model.world`
 is no longer threadless from the start the way an earlier version of this
 doc claimed — a script can genuinely have a thread suspended
 (`Thread.wait_for`/`Thread.join`) by the time this runs on any given
@@ -1363,7 +1363,7 @@ tickZak : Float -> PlayingModel -> PlayingModel
 tickZak dt model =
     let
         freshState =
-            Actor.refreshLiveState model.actors model.zakState
+            Actor.refreshLiveState model.actors model.world
 
         ( threadErrors, state1 ) =
             Zak.tick dt freshState
@@ -1376,7 +1376,7 @@ tickZak dt model =
     in
     -- `tick` gives the errors back in the order the threads failed.
     List.foldl (threadErrorMessage >> logError)
-        { model | zakState = state2, pendingChanges = model.pendingChanges ++ changes }
+        { model | world = state2, pendingChanges = model.pendingChanges ++ changes }
         threadErrors
 
 
@@ -1388,7 +1388,7 @@ applyChangesHelp dt changes model =
                 ActorSay actorId text queued ->
                     let
                         newActors =
-                            updateActor actorId (\actor -> Actor.say (Actor.talkColor model.zakState actor) text queued actor) model.actors
+                            updateActor actorId (\actor -> Actor.say (Actor.talkColor model.world actor) text queued actor) model.actors
                     in
                     applyChangesHelp dt rest { model | actors = newActors }
 
@@ -1432,10 +1432,10 @@ applyChangesHelp dt changes model =
                                 case actor.zakBehavior of
                                     Just targetValue ->
                                         let
-                                            ( resolvedChanges, newZakState ) =
+                                            ( resolvedChanges, newWorld ) =
                                                 callZak "_on_actor_arrived" [ targetValue ] newModel
                                         in
-                                        applyChangesHelp dt (resolvedChanges ++ rest) { newModel | zakState = newZakState }
+                                        applyChangesHelp dt (resolvedChanges ++ rest) { newModel | world = newWorld }
 
                                     Nothing ->
                                         applyChangesHelp dt rest newModel
@@ -1544,15 +1544,15 @@ applyChangesHelp dt changes model =
                                                 -- (Zak-first, same fallback shape Actor.runScript uses).
                                                 -- The old scene's local threads already stopped when
                                                 -- `Scene.enter_from` asked for this change.
-                                                ( exitChanges, zakState1 ) =
-                                                    Scene.runExit oldScene model.zakState
+                                                ( exitChanges, world1 ) =
+                                                    Scene.runExit oldScene model.world
 
                                                 -- Fresh live state first, with her already in the new
                                                 -- scene: at boot this runs before any `tickZak` has
                                                 -- stamped anything (the Diner's `move_flame` reads its
                                                 -- spots' `_position`).
-                                                ( enterChanges, zakState2 ) =
-                                                    zakState1
+                                                ( enterChanges, world2 ) =
+                                                    world1
                                                         |> Scene.stampCurrent scene
                                                         |> Actor.refreshLiveState newActors
                                                         |> Scene.runEnter scene
@@ -1566,13 +1566,13 @@ applyChangesHelp dt changes model =
                                                     | camera = newCamera
                                                     , scenes = newScenes
                                                     , actors = newActors
-                                                    , zakState = zakState2
+                                                    , world = world2
 
                                                     -- Armed before the enter changes are applied, as
                                                     -- DeloresDev arms them before `room.enter()`: an
                                                     -- `enter` that disables one wins. The old scene's go
                                                     -- without a leave, as in TWP.
-                                                    , triggers = Trigger.arm zakState2 scene newActors
+                                                    , triggers = Trigger.arm world2 scene newActors
 
                                                     -- Whatever was under the mouse is in the old scene.
                                                     , hoverText = Nothing
@@ -1785,7 +1785,7 @@ resolveCostumeAssets model sceneAssets actor =
                 )
 
     else
-        Actor.costumeName model.zakState actor |> Maybe.andThen (\name -> loadedCostumeAssets name model)
+        Actor.costumeName model.world actor |> Maybe.andThen (\name -> loadedCostumeAssets name model)
 
 
 {-| An actor's own entities for this frame -- resolves its `CostumeAssets`

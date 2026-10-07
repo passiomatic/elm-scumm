@@ -26,11 +26,7 @@ jobs:
           sudo mv elm /usr/local/bin/
 
       - name: Build game
-        # Not `make build-opt`: --optimize refuses to compile while any
-        # Debug.* is reachable, and this codebase still has legitimate
-        # Debug.todo/Debug.log usage (impossible-branch assertions, boot
-        # error logging) mid-rework. Fine for an experimental deploy.
-        run: make build
+        run: make build-opt
 
       - name: Assemble Pages site
         # game.html fetches Game/ assets via a page-relative URL

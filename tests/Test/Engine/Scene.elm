@@ -1,6 +1,7 @@
 module Test.Engine.Scene exposing (suite)
 
 import AltMath.Vector2 exposing (Vec2)
+import Color.Extra
 import Codec
 import Dict
 import Engine exposing (WorldChange(..))
@@ -8,7 +9,6 @@ import List.Zipper as Zipper
 import Engine.Actor as EngineActor
 import Engine.Animation exposing (Animation, Content(..))
 import Engine.Direction exposing (Direction(..))
-import Engine.Helpers
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
 import Engine.Walkbox exposing (Walkbox)
@@ -159,14 +159,14 @@ suite =
             , test "name/background/sheet/roomScale/ambientLight" <|
                 \_ ->
                     decode sample
-                        |> Result.map (\s -> { name = s.name, background = s.background, sheet = s.sheet, roomScale = s.roomScale, ambientLight = s.ambientLight })
+                        |> Result.map (\s -> { name = s.name, background = s.background, sheet = s.sheet, roomScale = s.roomScale, ambientLight = s.lighting.ambient })
                         |> Expect.equal
                             (Ok
                                 { name = "Bank"
                                 , background = [ "background" ]
                                 , sheet = "Bank"
                                 , roomScale = 4
-                                , ambientLight = Engine.Helpers.stringToColor "#a18993ff"
+                                , ambientLight = Color.Extra.fromString "#a18993ff"
                                 }
                             )
             , test "layers" <|
@@ -310,7 +310,7 @@ suite =
                         """
 
                 lightAt index =
-                    decode sample |> Result.map (.lights >> List.drop index >> List.head)
+                    decode sample |> Result.map (.lighting >> .lights >> List.drop index >> List.head)
             in
             [ test "a clipped light decodes its pos-relative rect, and no flicker" <|
                 \_ ->
@@ -320,7 +320,7 @@ suite =
                                 (Just
                                     { id = 2
                                     , position = Vec2 268 88
-                                    , color = Engine.Helpers.stringToColor "#94f4d8"
+                                    , color = Color.Extra.fromString "#94f4d8"
                                     , innerRadius = 42
                                     , outerRadius = 44
                                     , flicker = Nothing
@@ -333,7 +333,7 @@ suite =
                     lightAt 1
                         |> Result.map (Maybe.map (\light -> ( light.flicker, light.clipping )))
                         |> Expect.equal
-                            (Ok (Just ( Just { color = Engine.Helpers.stringToColor "#ffab32", rate = 0.0105 }, Nothing )))
+                            (Ok (Just ( Just { color = Color.Extra.fromString "#ffab32", rate = 0.0105 }, Nothing )))
             , test "innerRadius 0 is accepted" <|
                 \_ ->
                     lightAt 2
@@ -342,7 +342,7 @@ suite =
             , test "a scene with no lights key decodes to no lights, not a failure" <|
                 \_ ->
                     decode (withLights "")
-                        |> Result.map .lights
+                        |> Result.map (.lighting >> .lights)
                         |> Expect.equal (Ok [])
             , test "a malformed light fails the whole decode rather than being silently dropped" <|
                 \_ ->
@@ -357,12 +357,12 @@ suite =
             , test "its one real light: converted position, rgb color, radii, no flicker or clipping" <|
                 \_ ->
                     decode BankFixture.json
-                        |> Result.map .lights
+                        |> Result.map (.lighting >> .lights)
                         |> Expect.equal
                             (Ok
                                 [ { id = 0
                                   , position = Vec2 64 67
-                                  , color = Engine.Helpers.stringToColor "#fffc91"
+                                  , color = Color.Extra.fromString "#fffc91"
                                   , innerRadius = 41
                                   , outerRadius = 60
                                   , flicker = Nothing
@@ -378,8 +378,8 @@ suite =
             , test "ambientLight decodes the real file's #rrggbbaa hex into a real Color" <|
                 \_ ->
                     decode BankFixture.json
-                        |> Result.map .ambientLight
-                        |> Expect.equal (Ok (Engine.Helpers.stringToColor "#a18993ff"))
+                        |> Result.map (.lighting >> .ambient)
+                        |> Expect.equal (Ok (Color.Extra.fromString "#a18993ff"))
             , test "all four layers, in file order" <|
                 \_ ->
                     decode BankFixture.json

@@ -133,10 +133,11 @@ import Browser
 import Browser.Dom as Dom
 import Codec
 import Color exposing (Color)
+import Color.Extra
 import Engine.Animation exposing (Animation, Content(..))
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Geometry as Geometry exposing (Rect)
-import Engine.Helpers
+import Engine.Lighting exposing (Light)
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import File exposing (File)
@@ -470,7 +471,11 @@ update msg model =
         ChangedAmbientLight raw ->
             case model.scene of
                 Loaded scene ->
-                    ( { model | scene = Loaded { scene | ambientLight = Engine.Helpers.stringToColor raw } }
+                    let
+                        lighting =
+                            scene.lighting
+                    in
+                    ( { model | scene = Loaded { scene | lighting = { lighting | ambient = Color.Extra.fromString raw } } }
                     , Cmd.none
                     )
 
@@ -1130,7 +1135,7 @@ viewKindBadge label backgroundColor textColor =
 
 
 {-| Scene-level properties, alongside the per-object "Properties" table --
-`ambientLight` and the room's lights (`viewLightsRows`), structured like `viewLayersSection`'s own list
+the room's lighting: its ambient color and its lights (`viewLightsRows`), structured like `viewLayersSection`'s own list
 of rows (a checkbox row per item, `viewLayerRow`) rather than the
 "Properties" table, since that's the layout the ambient light row itself
 now follows (see `viewAmbientLightRow`). Carries the `margin-top: auto`
@@ -1147,8 +1152,8 @@ viewSceneSection ambientLightEnabled lightsVisible scene =
             , style "color" "#666"
             ]
             [ text "Scene" ]
-        , viewAmbientLightRow ambientLightEnabled scene.ambientLight
-        , viewLightsRows lightsVisible scene.lights
+        , viewAmbientLightRow ambientLightEnabled scene.lighting.ambient
+        , viewLightsRows lightsVisible scene.lighting.lights
         ]
 
 
@@ -1158,7 +1163,7 @@ viewSceneSection ambientLightEnabled lightsVisible scene =
 swatch, the inner/outer radii, and whether it's clipped or flickers.
 Disabled, with no rows, for a room with no lights.
 -}
-viewLightsRows : Bool -> List Scene.Light -> Html Msg
+viewLightsRows : Bool -> List Light -> Html Msg
 viewLightsRows lightsVisible lights =
     let
         lightRow light =
@@ -1228,7 +1233,7 @@ no transparency (DeloresDev's alpha is 0 on every one).
 -}
 lightColor : Color -> String
 lightColor color =
-    String.left 7 (Engine.Helpers.colorToString color)
+    String.left 7 (Color.Extra.toString color)
 
 
 {-| Laid out like `viewLayerRow`: a checkbox immediately left of its own
@@ -1237,9 +1242,9 @@ text toggles it too, same as clicking a layer's name) -- here toggling
 the preview on/off, not editing `Scene` data, so unchecking it only stops
 `viewAmbientLightOverlay` from rendering (see `viewScene`), it doesn't
 clear or disable the color itself. The swatch (filled via the same
-`#rrggbbaa` hex `colorToString` produces, which browsers render fine as a
+`#rrggbbaa` hex `Color.Extra.toString` produces, which browsers render fine as a
 CSS color) and hex text input sit outside that label, at the row's own
-end -- `stringToColor` is total, so every keystroke just re-derives a
+end -- `Color.Extra.fromString` is total, so every keystroke just re-derives a
 `Color` the same way decoding a scene file already does, no separate
 validation needed.
 -}
@@ -1272,12 +1277,12 @@ viewAmbientLightRow ambientLightEnabled ambientLight =
             , style "flex-shrink" "0"
             , style "border" "1px solid #ccc"
             , style "border-radius" "0.25rem"
-            , style "background-color" (Engine.Helpers.colorToString ambientLight)
+            , style "background-color" (Color.Extra.toString ambientLight)
             ]
             []
         , Html.input
             [ type_ "text"
-            , value (Engine.Helpers.colorToString ambientLight)
+            , value (Color.Extra.toString ambientLight)
             , onInput ChangedAmbientLight
             , style "width" "8ch"
             , style "text-transform" "uppercase"
@@ -1738,7 +1743,7 @@ matching blend math against `Engine.Scene`'s layer fragment shader
 `ambientVec3` dropping the ambient color's own alpha): `mix-blend-mode:
 multiply` against a solid, fully-opaque overlay is the direct CSS
 equivalent of that same per-channel multiply, so this reuses
-`colorToString`'s existing hex output and just drops its trailing alpha
+`Color.Extra.toString`'s existing hex output and just drops its trailing alpha
 pair rather than growing a separate RGB-formatting helper.
 
 A full-bleed, `pointer-events: none` overlay (so clicks/hover still reach
@@ -1756,7 +1761,7 @@ viewAmbientLightOverlay scene =
         , style "width" (px scene.size.x)
         , style "height" (px scene.size.y)
         , style "z-index" "500000"
-        , style "background-color" (String.left 7 (Engine.Helpers.colorToString scene.ambientLight))
+        , style "background-color" (String.left 7 (Color.Extra.toString scene.lighting.ambient))
         , style "mix-blend-mode" "multiply"
         , style "pointer-events" "none"
         ]
@@ -1772,7 +1777,7 @@ glow -- the falloff between the two radii isn't known yet (see
 data. Each shape is drawn twice, a dark wider stroke under the colored
 one, so dark-colored lights stay visible on dark art.
 
-Positions are the converted, top-down ones (`Engine.Scene.Light`), in
+Positions are the converted, top-down ones (`Engine.Lighting.Light`), in
 room pixels like every other marker here; the clipping rect is relative
 to the light's position, like an object's hotspot to the object's. Sits
 above the ambient overlay (so it isn't tinted) and below the selected
@@ -1867,7 +1872,7 @@ viewLightsOverlay scene =
         , style "pointer-events" "none"
         , style "overflow" "visible"
         ]
-        (List.concatMap viewLight scene.lights)
+        (List.concatMap viewLight scene.lighting.lights)
 
 
 {-| Every layer a scene renders, background included, in back-to-front

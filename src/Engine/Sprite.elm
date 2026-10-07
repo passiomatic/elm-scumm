@@ -223,7 +223,7 @@ toGL v =
     V2.vec2 v.x v.y
 
 
-{-| `Color` (`avh4/elm-color`, `Scene.ambientLight`'s own field type) ->
+{-| `Color` (`avh4/elm-color`, the tint `Engine.Lighting.tintAt` gives) ->
 the plain `(r, g, b)` triple `ambientColor`'s uniform needs -- the other
 half of `toGL`'s own "convert only at the WebGL boundary" rule, kept as
 its own testable function since GLSL itself can't be unit-tested but this

@@ -1,10 +1,15 @@
-module Engine.Lighting exposing (falloff, tintAt)
+module Engine.Lighting exposing (Light, Lighting, default, falloff, lightCodec, tintAt)
 
-{-| The color a lit actor is tinted with: the room's ambient, moved
-toward each light it stands in. One color per actor, taken at its feet,
-which the existing ambient-color shader multiplies every pixel by
-(`Engine.Sprite`'s fragment shader).
+{-| A room's lighting (`Lighting`): its ambient color and its authored
+lights (`Light`), which together tint the lit sprites drawn in it
+(`tintAt`; an actor's `useLighting`). Its tile layers are never lit:
+their art is already painted with the room's light (`design/Lighting.md`).
+Read from the room's file (`Engine.Scene`'s codec, through `lightCodec`);
+a room's `lighting` field.
 
+`tintAt` is the color a lit actor is tinted with: the room's ambient,
+moved toward each light it stands in. One color per actor, taken at its
+feet, which the sprite's fragment shader multiplies every pixel by.
 This is DeloresDev's behavior as measured from its own dev build
 (`design/Lighting.md`, "Measured against DeloresDev screenshots"), not
 TWP's per-pixel `ambient + Σ lights`:
@@ -24,19 +29,112 @@ ambient, and the fire shimmer (`Light.flicker`: only `color` is used).
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
+import AltMath.Vector2.Extra as Vector2
+import Codec exposing (Codec)
 import Color exposing (Color)
-import Engine.Geometry as Geometry
-import Engine.Scene exposing (Light, Scene)
+import Color.Extra
+import Engine.Geometry as Geometry exposing (Rect)
 
 
-{-| The tint for an actor whose feet are at `feet` (room pixels) in
-`scene`.
+{-| The room's ambient color, and its lights.
 -}
-tintAt : Scene -> Vec2 -> Color
-tintAt scene feet =
+type alias Lighting =
+    { ambient : Color
+    , lights : List Light
+    }
+
+
+{-| White ambient and no lights: what's drawn looks exactly as authored.
+-}
+default : Lighting
+default =
+    { ambient = Color.white
+    , lights = []
+    }
+
+
+{-| One authored room light. Field meanings come from surveying all 61 lights across every real DeloresDev
+room (`.wimpy`), cross-checked against the rooms' own `.dinky` scripts --
+not from `engines/twp`, whose lights are created by script with a
+different, cone-based field set (`createLight`/`lightConeAngle`/...) and
+never read from the room file at all:
+
+  - `id`: contiguous `0..n-1` per room -- the handle DeloresDev's own
+    `roomLightEnable(id, YES/NO)` addresses.
+  - `position`: the light's center, top-down room pixels (flipped from
+    `.wimpy`'s floor-up at conversion time, `scripts/convert_wimpy.py`).
+    Floor-up is **inferred**, not documented: MainStreet's three evenly
+    spaced street-lamp lights only land on the sidewalk read that way.
+  - `color`: rgb only -- the source alpha is always 0 (61/61), unused.
+  - `innerRadius`/`outerRadius`: radial falloff, inner always `<` outer;
+    `innerRadius` can be `0` (3 real lights). The exact curve between the
+    two is unknown.
+  - `flicker`: `color2`/`rate` in the source, present only on the two
+    trashcan-fire lights (AStreet 0, Bank 4) -- a data-driven shimmer.
+    Neon-style flicker is something else entirely: script loops toggling
+    `roomLightEnable`. `rate`'s unit is unknown.
+  - `clipping`: a rect relative to `position`, same top-down-additive
+    shape as `ObjectEntry.hotspot` (every real one contains the origin);
+    `Nothing` where the source has its `((0,0),(0,0))` "no clipping"
+    sentinel.
+
+No `on` flag here: whether a light is on is runtime state
+(`roomLightEnable`), not authored data -- and lights start **on** (scripts
+only ever toggle 6 of the 61; the other 55 would never show otherwise).
+-}
+type alias Light =
+    { id : Int
+    , position : Vec2
+    , color : Color
+    , innerRadius : Float
+    , outerRadius : Float
+    , flicker : Maybe Flicker
+    , clipping : Maybe Rect
+    }
+
+
+{-| A light's shimmer: the second color it flickers toward, and how fast
+(unit unknown -- both real flickering lights use `0.0105`).
+-}
+type alias Flicker =
+    { color : Color
+    , rate : Float
+    }
+
+
+{-| `flicker`/`clipping` are genuinely absent (not `null`) on lights that
+don't have them -- `Codec.optionalField`, same reasoning as
+`objectEntryCodec`'s own doc.
+-}
+lightCodec : Codec Light
+lightCodec =
+    Codec.object Light
+        |> Codec.field "id" .id Codec.int
+        |> Codec.field "position" .position Vector2.codec
+        |> Codec.field "color" .color Color.Extra.codec
+        |> Codec.field "innerRadius" .innerRadius Codec.float
+        |> Codec.field "outerRadius" .outerRadius Codec.float
+        |> Codec.optionalField "flicker" .flicker flickerCodec
+        |> Codec.optionalField "clipping" .clipping Geometry.rectCodec
+        |> Codec.buildObject
+
+
+flickerCodec : Codec Flicker
+flickerCodec =
+    Codec.object Flicker
+        |> Codec.field "color" .color Color.Extra.codec
+        |> Codec.field "rate" .rate Codec.float
+        |> Codec.buildObject
+
+
+{-| The tint for an actor whose feet are at `feet` (room pixels), lit by
+`lighting`.
+-}
+tintAt : Lighting -> Vec2 -> Color
+tintAt lighting feet =
     let
         ambient =
-            Color.toRgba scene.ambientLight
+            Color.toRgba lighting.ambient
 
         pull light =
             let
@@ -56,7 +154,7 @@ tintAt scene feet =
             }
 
         pulls =
-            List.map pull scene.lights
+            List.map pull lighting.lights
 
         channel ambientValue part =
             clamp 0 1 (ambientValue + List.sum (List.map part pulls))

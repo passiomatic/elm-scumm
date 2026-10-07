@@ -78,6 +78,7 @@ The ids it's keyed by, and the effects its natives queue, are `Engine`'s.
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Color exposing (Color)
+import Color.Extra
 import Dict exposing (Dict)
 import Engine exposing (ActorId, SceneId, WorldChange(..))
 import Engine.Animation exposing (Animation, Content(..), Layer)
@@ -88,7 +89,6 @@ import Engine.Walkbox as Walkbox exposing (Walkbox)
 import Engine.Sprite as Sprite
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.Geometry as Geometry exposing (Rect)
-import Engine.Helpers as Helpers
 import Html as H exposing (..)
 import Html.Attributes as A
 import List.Extra
@@ -558,7 +558,7 @@ talkColor : World -> Actor -> Color
 talkColor state actor =
     case actor.zakBehavior |> Maybe.andThen (\table -> Zak.getField "talk_color" table state) of
         Just (String color) ->
-            Helpers.stringToColor color
+            Color.Extra.fromString color
 
         _ ->
             Color.white

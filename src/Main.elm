@@ -1820,7 +1820,7 @@ actorEntities projectionMatrix camera model sceneAssets actor =
                 -- the art unchanged, for an actor that isn't lit.
                 tint =
                     if actor.useLighting then
-                        Lighting.tintAt sceneAssets.scene pivot
+                        Lighting.tintAt sceneAssets.scene.lighting pivot
 
                     else
                         Color.white
@@ -1924,11 +1924,11 @@ sceneView model =
 
                         -- Background tiles are never lit: their art is
                         -- already painted with the room's lighting (see
-                        -- `design/Lighting.md`), so plain white. Actors pick
-                        -- their own (`actorEntities`, `Engine.Lighting`).
+                        -- `design/Lighting.md`). Actors pick their own tint
+                        -- (`actorEntities`, `Engine.Lighting`).
                         entities =
                             sortedEntities
-                                (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture Color.white assets.layerMeshes
+                                (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture assets.layerMeshes
                                     ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (Actor.actorsInScene (Just room.id) model.actors)
                                 )
                                 ++ inventoryEntities

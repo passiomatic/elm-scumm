@@ -1,8 +1,6 @@
 module Engine.Scene exposing
-    ( Flicker
-    , LayerEntry
+    ( LayerEntry
     , LayerMesh
-    , Light
     , ObjectEntry
     , ObjectKind(..)
     , Scale
@@ -34,8 +32,9 @@ matching this codebase's own established convention — see `SaveGame.elm`
 and `Geometry.rectCodec`/`AltMath.Vector2.Extra.codec` — rather than
 introducing a second, parallel `Json.Decode`-based style.
 
-**`lights` is decoded (`Light`, below) but not yet rendered** — see its
-own doc for what each field means. **Most of `objects`** is deliberately
+The room's `ambientLight` and `lights` keys are decoded into one
+`lighting` field (`Engine.Lighting`, which documents what each light
+field means). **Most of `objects`** is deliberately
 omitted, though: `objects` is decoded (`ObjectEntry`, below) for its _geometry_ and its
 `animations`, matching exactly what a scene-assembly step (merging this
 with a Zak-defined scene's own behavior tables) needs. A handful of
@@ -68,16 +67,13 @@ that evidence already was (1 and 3 occurrences out of 28 entries) — see
 **Field-mapping issues found, reported rather than silently smoothed
 over:**
 
-  - **Resolved:** `ambientLight` is a real `Color`, not a string.
+  - **Resolved:** the `ambientLight` key is a real `Color`, not a string.
     DeloresDev's own encoding (`"{0.631373,0.537255,0.576471,1}"`) isn't a
     standard CSS/hex form `avh4/elm-color`'s `Color` understands directly,
     so — the same reshaping this module's other "Resolved" bullets already
     describe — `Bank.json` was changed to use `#rrggbbaa` hex instead
-    (`"#a18993ff"`), decoded via `Engine.Helpers.stringToColor`/
-    `colorToString` (originally extracted from `SaveGame.elm`'s own
-    private hex codec, written for the now-removed `Actor.textColor`,
-    with alpha added since that original version was RGB-only).
-    `Light.color`/`Flicker.color` reuse the same codec (rgb-only
+    (`"#a18993ff"`), decoded via `Color.Extra.codec`. The lights' colors
+    (`Engine.Lighting`) use the same codec (rgb-only
     `#rrggbb`, since a light's own source alpha is always unused).
   - **Wiped:** `roomBounds` (the scene-level one — unrelated to
     `ObjectEntry.hotspot`'s own rect, `Geometry.Rect` now, see the
@@ -167,11 +163,12 @@ through, rather than a scene-specific merge step of its own.
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
-import Color exposing (Color)
+import Color.Extra
 import Dict exposing (Dict)
 import Engine.Animation as Animation exposing (Animation)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Helpers
+import Engine.Lighting as Lighting exposing (Lighting)
 import Engine exposing (ActorId, SceneId, WorldChange(..))
 import Engine.SceneFx as SceneFx
 import Engine.Walkbox exposing (Walkbox)
@@ -182,7 +179,6 @@ import Json.Encode as Encode
 import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 as Mat4 exposing (Mat4)
 import Math.Vector2 as V2
-import Math.Vector3 as V3 exposing (Vec3)
 import WebGL exposing (Entity, Mesh, Shader)
 import WebGL.Settings.Blend as Blend
 import WebGL.Texture as Texture exposing (Texture)
@@ -202,13 +198,12 @@ type alias Scene =
     , background : List String
     , sheet : String
     , roomScale : Int
-    , ambientLight : Color
+    , lighting : Lighting
     , layers : List LayerEntry
     , objects : List ObjectEntry
     , size : Vec2
     , scaling : List String
     , walkboxes : List Walkbox
-    , lights : List Light
     , enter : ActorId -> List WorldChange
     , exit : ActorId -> List WorldChange
     , zakBehavior : Maybe Value
@@ -233,57 +228,6 @@ type alias LayerEntry =
     { name : List String
     , parallax : Float
     , zOrder : Int
-    }
-
-
-{-| One authored room light -- data only, nothing renders it yet. Field
-meanings come from surveying all 61 lights across every real DeloresDev
-room (`.wimpy`), cross-checked against the rooms' own `.dinky` scripts --
-not from `engines/twp`, whose lights are created by script with a
-different, cone-based field set (`createLight`/`lightConeAngle`/...) and
-never read from the room file at all:
-
-  - `id`: contiguous `0..n-1` per room -- the handle DeloresDev's own
-    `roomLightEnable(id, YES/NO)` addresses.
-  - `position`: the light's center, top-down room pixels (flipped from
-    `.wimpy`'s floor-up at conversion time, `scripts/convert_wimpy.py`).
-    Floor-up is **inferred**, not documented: MainStreet's three evenly
-    spaced street-lamp lights only land on the sidewalk read that way --
-    to confirm visually once lights actually render.
-  - `color`: rgb only -- the source alpha is always 0 (61/61), unused.
-  - `innerRadius`/`outerRadius`: radial falloff, inner always `<` outer;
-    `innerRadius` can be `0` (3 real lights). The exact curve between the
-    two is unknown.
-  - `flicker`: `color2`/`rate` in the source, present only on the two
-    trashcan-fire lights (AStreet 0, Bank 4) -- a data-driven shimmer.
-    Neon-style flicker is something else entirely: script loops toggling
-    `roomLightEnable`. `rate`'s unit is unknown.
-  - `clipping`: a rect relative to `position`, same top-down-additive
-    shape as `ObjectEntry.hotspot` (every real one contains the origin);
-    `Nothing` where the source has its `((0,0),(0,0))` "no clipping"
-    sentinel.
-
-No `on` flag here: whether a light is on is runtime state
-(`roomLightEnable`), not authored data -- and lights start **on** (scripts
-only ever toggle 6 of the 61; the other 55 would never show otherwise).
--}
-type alias Light =
-    { id : Int
-    , position : Vec2
-    , color : Color
-    , innerRadius : Float
-    , outerRadius : Float
-    , flicker : Maybe Flicker
-    , clipping : Maybe Rect
-    }
-
-
-{-| A light's shimmer: the second color it flickers toward, and how fast
-(unit unknown -- both real flickering lights use `0.0105`).
--}
-type alias Flicker =
-    { color : Color
-    , rate : Float
     }
 
 
@@ -469,19 +413,18 @@ already follow: real behavior arrives later via `setZakBehavior` once a
 sceneCodec : String -> Codec Scene
 sceneCodec sheet =
     Codec.object
-        (\name background sheet_ roomScale ambientLight layers objects size scaling walkboxes lights ->
+        (\name background sheet_ roomScale ambient layers objects size scaling walkboxes lights ->
             { id = 0
             , name = name
             , background = background
             , sheet = sheet_
             , roomScale = roomScale
-            , ambientLight = ambientLight
+            , lighting = { ambient = ambient, lights = Maybe.withDefault [] lights }
             , layers = layers
             , objects = objects
             , size = size
             , scaling = scaling
             , walkboxes = walkboxes
-            , lights = Maybe.withDefault [] lights
             , enter = \_ -> []
             , exit = \_ -> []
             , zakBehavior = Nothing
@@ -491,7 +434,7 @@ sceneCodec sheet =
         |> Codec.field "background" .background (Codec.list Codec.string)
         |> Codec.field "sheet" .sheet Codec.string
         |> Codec.field "roomScale" .roomScale Codec.int
-        |> Codec.field "ambientLight" .ambientLight colorCodec
+        |> Codec.field "ambientLight" (.lighting >> .ambient) Color.Extra.codec
         |> Codec.field "layers" .layers (Codec.list layerCodec)
         |> Codec.field "objects" .objects (Codec.list (objectEntryCodec sheet))
         |> Codec.field "size" .size Vector2.codec
@@ -500,39 +443,7 @@ sceneCodec sheet =
         -- Optional: a room with no lights at all (DeloresDev's own Bathroom,
         -- QuickiePal, ...) has no `lights` key -- same `optionalField` +
         -- `nonEmpty` shape `objectEntryCodec` uses for `animations`.
-        |> Codec.optionalField "lights" (Engine.Helpers.nonEmpty .lights) (Codec.list lightCodec)
-        |> Codec.buildObject
-
-
-{-| `#rrggbb`/`#rrggbbaa` hex, via `Engine.Helpers`.
--}
-colorCodec : Codec Color
-colorCodec =
-    Codec.map Engine.Helpers.stringToColor Engine.Helpers.colorToString Codec.string
-
-
-{-| `flicker`/`clipping` are genuinely absent (not `null`) on lights that
-don't have them -- `Codec.optionalField`, same reasoning as
-`objectEntryCodec`'s own doc.
--}
-lightCodec : Codec Light
-lightCodec =
-    Codec.object Light
-        |> Codec.field "id" .id Codec.int
-        |> Codec.field "position" .position Vector2.codec
-        |> Codec.field "color" .color colorCodec
-        |> Codec.field "innerRadius" .innerRadius Codec.float
-        |> Codec.field "outerRadius" .outerRadius Codec.float
-        |> Codec.optionalField "flicker" .flicker flickerCodec
-        |> Codec.optionalField "clipping" .clipping Geometry.rectCodec
-        |> Codec.buildObject
-
-
-flickerCodec : Codec Flicker
-flickerCodec =
-    Codec.object Flicker
-        |> Codec.field "color" .color colorCodec
-        |> Codec.field "rate" .rate Codec.float
+        |> Codec.optionalField "lights" (Engine.Helpers.nonEmpty (.lighting >> .lights)) (Codec.list Lighting.lightCodec)
         |> Codec.buildObject
 
 
@@ -615,13 +526,12 @@ make name =
     , background = []
     , sheet = ""
     , roomScale = 1
-    , ambientLight = Engine.Helpers.stringToColor "#ffffffff"
+    , lighting = Lighting.default
     , layers = []
     , objects = []
     , size = Vector2.vec2 320 defaultRoomHeight
     , scaling = []
     , walkboxes = []
-    , lights = []
     , enter = \_ -> []
     , exit = \_ -> []
     , zakBehavior = Nothing
@@ -993,16 +903,16 @@ live: that exact bug was what made the floor render as a smeared
 gradient before this sort key existed.
 
 Takes prebuilt `LayerMesh`es (`layerMeshes`, below), never builds a mesh
-itself -- every per-frame input (`projection`, `camera`, `ambientColor`)
+itself -- every per-frame input (`projection`, `camera`)
 is a uniform, so the meshes stay the exact same JS objects frame after
 frame, which is what `elm-explorations/webgl`'s own buffer cache keys on
 (a `WeakMap` by mesh identity, `Elm/Kernel/WebGL.js`): a mesh rebuilt in
 `view` misses it every frame and re-uploads its vertices to the GPU.
 -}
-entitiesWithZOrder : Mat4 -> Vec2 -> Texture -> Color -> List LayerMesh -> List ( Int, Entity )
-entitiesWithZOrder projection camera atlas ambientColor meshes =
+entitiesWithZOrder : Mat4 -> Vec2 -> Texture -> List LayerMesh -> List ( Int, Entity )
+entitiesWithZOrder projection camera atlas meshes =
     meshes
-        |> List.map (\layer -> ( layer.sortKey, layerEntity projection camera layer.parallax ambientColor atlas layer.mesh ))
+        |> List.map (\layer -> ( layer.sortKey, layerEntity projection camera layer.parallax atlas layer.mesh ))
 
 
 {-| One layer's static, GPU-ready geometry: its tiles batched into a
@@ -1084,16 +994,14 @@ builder for why `top`/`bottom` are swapped (flips Y so "down" stays
 "down" instead of WebGL's own Y-up clip space). `cameraOffset`/
 `parallax` together compute `-camera.x * layer.parallax` in the vertex
 shader. `atlas` is the loaded sprite-sheet texture every entity built
-here samples from. `ambientColor` is the current room's own `Scene.
-ambientLight`, converted once at the WebGL boundary (`ambientVec3`) --
-see `fragmentShader`'s own doc for how it's applied.
+here samples from. No lighting: tile art is never lit, it's already
+painted with the room's light (`Engine.Lighting`).
 -}
 type alias Uniforms =
     { projection : Mat4
     , cameraOffset : V2.Vec2
     , parallax : Float
     , atlas : Texture
-    , ambientColor : Vec3
     }
 
 
@@ -1117,16 +1025,9 @@ void main () {
 |]
 
 
-{-| Textured-quad sampling, tinted by the current room's own ambient light
--- confirmed directly against the real reference engine's own shader
-(`engines/twp/lighting.cpp`'s real fragment shader, fetched via `gh api`):
-a plain multiplicative tint on the sampled RGB, alpha untouched, clamped
-to `1.0` per channel (matches the real shader's own `min` -- defensive:
-nothing this engine authors can exceed white today, but this is exactly
-where a future point-light's own additive contribution would join the
-same clamp, unmodified). Standard alpha blending (`layerEntity`'s
-`Blend.add` setting) makes a trimmed frame's transparent padding actually
-transparent instead of opaque black/white, same as before this existed.
+{-| Plain textured-quad sampling, untinted. Standard alpha blending
+(`layerEntity`'s `Blend.add` setting) makes a trimmed frame's transparent
+padding actually transparent instead of opaque black/white.
 -}
 fragmentShader : Shader {} Uniforms { vUv : V2.Vec2 }
 fragmentShader =
@@ -1134,22 +1035,20 @@ fragmentShader =
 
 precision mediump float;
 uniform sampler2D atlas;
-uniform vec3 ambientColor;
 varying vec2 vUv;
 
 void main () {
-    vec4 texColor = texture2D(atlas, vUv);
-    gl_FragColor = vec4(texColor.rgb * min(ambientColor, vec3(1.0, 1.0, 1.0)), texColor.a);
+    gl_FragColor = texture2D(atlas, vUv);
 }
 
 |]
 
 
-{-| One layer's entity: its prebuilt mesh, drawn with the camera, the
-layer's parallax and the room's ambient light as uniforms.
+{-| One layer's entity: its prebuilt mesh, drawn with the camera and the
+layer's parallax as uniforms.
 -}
-layerEntity : Mat4 -> Vec2 -> Float -> Color -> Texture -> Mesh Vertex -> Entity
-layerEntity projection camera parallax ambientColor atlas mesh =
+layerEntity : Mat4 -> Vec2 -> Float -> Texture -> Mesh Vertex -> Entity
+layerEntity projection camera parallax atlas mesh =
     WebGL.entityWith
         [ Blend.add Blend.srcAlpha Blend.oneMinusSrcAlpha ]
         vertexShader
@@ -1159,7 +1058,6 @@ layerEntity projection camera parallax ambientColor atlas mesh =
         , cameraOffset = toGL camera
         , parallax = parallax
         , atlas = atlas
-        , ambientColor = ambientVec3 ambientColor
         }
 
 
@@ -1240,19 +1138,3 @@ toGL : Vec2 -> V2.Vec2
 toGL v =
     V2.vec2 v.x v.y
 
-
-{-| `Color` (`avh4/elm-color`, `Scene.ambientLight`'s own field type) ->
-the plain `(r, g, b)` triple `ambientColor`'s uniform needs -- the other
-half of `toGL`'s own "convert only at the WebGL boundary" rule, kept as
-its own testable function since GLSL itself can't be unit-tested but this
-conversion can be. Drops alpha: an ambient tint has no transparency of
-its own to contribute, `fragmentShader`'s own multiply only ever touches
-RGB.
--}
-ambientVec3 : Color -> Vec3
-ambientVec3 color =
-    let
-        { red, green, blue } =
-            Color.toRgba color
-    in
-    V3.vec3 red green blue

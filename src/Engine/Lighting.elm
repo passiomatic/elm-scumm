@@ -1,4 +1,11 @@
-module Engine.Lighting exposing (Light, Lighting, default, falloff, lightCodec, tintAt)
+module Engine.Lighting exposing
+    ( Light
+    , Lighting
+    , default
+    , falloff
+    , lightCodec
+    , tintAt
+    )
 
 {-| A scene's lighting (`Lighting`): its ambient color and its authored
 lights (`Light`), which together tint the lit sprites drawn in it
@@ -26,6 +33,7 @@ TWP's per-pixel `ambient + Σ lights`:
 
 Not here yet: per-light on/off state (every light is on), script-set
 ambient, and the fire shimmer (`Light.flicker`: only `color` is used).
+
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
@@ -81,6 +89,7 @@ never read from the scene file at all:
 No `on` flag here: whether a light is on is runtime state
 (`roomLightEnable`), not authored data -- and lights start **on** (scripts
 only ever toggle 6 of the 61; the other 55 would never show otherwise).
+
 -}
 type alias Light =
     { id : Int

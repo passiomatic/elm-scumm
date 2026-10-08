@@ -122,15 +122,6 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
     color: var(--color-red-light);
 }
 
-/* From http://pizzadude.dk */
-@font-face {
-    font-family: "Savior1";
-    src:
-        local("Savior1"),
-        url("./invasion2000.woff2") format("woff2"),
-        url("./invasion2000.woff") format("woff");
-}
-
 /* https://www.dafont.com/savior.font */
 @font-face {
     font-family: "Savior1";
@@ -139,7 +130,15 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
         url("./savior1.woff2") format("woff2"),
         url("./savior1.woff") format("woff");
 }
-  
+
+@font-face {
+    font-family: "NokiaSmallBold";
+    src:
+        local("NokiaSmallBold"),
+        url("./nokia-small-bold.woff2") format("woff2"),
+        url("./nokia-small-bold.woff") format("woff");
+}
+
 html,
 body {
     height: 100%;
@@ -264,17 +263,15 @@ main{
     left: 0;
     z-index: 10;
     translate: -50% -100%;
-    width: var(--balloon-width);
+    /* width: var(--balloon-width); */
     display: flex;    
     justify-content: center;
 }
 
 .balloon__content {
-    background: rgba(0, 0, 0, 0.65);
-    font-family: Savior1, sans-serif;
-    font-size: 2rem;
-    border-radius: .25rem;
-    padding: .5rem;
+    text-shadow: 3px 0 0px black, -3px 0 0px black, 0 3px 0px black, 0 -3px 0px black;
+    font-family: NokiaSmallBold, sans-serif;
+    font-size: 2.5rem;
     line-height: 1;
     text-align: center;
 }

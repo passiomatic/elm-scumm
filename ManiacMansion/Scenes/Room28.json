@@ -135,23 +135,807 @@
   {
    "polygon": [
     {
-     "x": 0,
-     "y": 0
+     "x": 107,
+     "y": 82
     },
     {
-     "x": 560,
-     "y": 0
+     "x": 459,
+     "y": 82
     },
     {
-     "x": 560,
-     "y": 200
+     "x": 459,
+     "y": 85
     },
     {
-     "x": 0,
-     "y": 200
+     "x": 296,
+     "y": 85
+    },
+    {
+     "x": 296,
+     "y": 137
+    },
+    {
+     "x": 290,
+     "y": 137
+    },
+    {
+     "x": 290,
+     "y": 85
+    },
+    {
+     "x": 166,
+     "y": 85
+    },
+    {
+     "x": 166,
+     "y": 86
+    },
+    {
+     "x": 165,
+     "y": 86
+    },
+    {
+     "x": 165,
+     "y": 88
+    },
+    {
+     "x": 164,
+     "y": 88
+    },
+    {
+     "x": 164,
+     "y": 89
+    },
+    {
+     "x": 163,
+     "y": 89
+    },
+    {
+     "x": 163,
+     "y": 91
+    },
+    {
+     "x": 162,
+     "y": 91
+    },
+    {
+     "x": 162,
+     "y": 92
+    },
+    {
+     "x": 161,
+     "y": 92
+    },
+    {
+     "x": 161,
+     "y": 94
+    },
+    {
+     "x": 160,
+     "y": 94
+    },
+    {
+     "x": 160,
+     "y": 95
+    },
+    {
+     "x": 159,
+     "y": 95
+    },
+    {
+     "x": 159,
+     "y": 97
+    },
+    {
+     "x": 158,
+     "y": 97
+    },
+    {
+     "x": 158,
+     "y": 98
+    },
+    {
+     "x": 157,
+     "y": 98
+    },
+    {
+     "x": 157,
+     "y": 99
+    },
+    {
+     "x": 156,
+     "y": 99
+    },
+    {
+     "x": 156,
+     "y": 101
+    },
+    {
+     "x": 155,
+     "y": 101
+    },
+    {
+     "x": 155,
+     "y": 102
+    },
+    {
+     "x": 154,
+     "y": 102
+    },
+    {
+     "x": 154,
+     "y": 104
+    },
+    {
+     "x": 153,
+     "y": 104
+    },
+    {
+     "x": 153,
+     "y": 105
+    },
+    {
+     "x": 152,
+     "y": 105
+    },
+    {
+     "x": 152,
+     "y": 107
+    },
+    {
+     "x": 151,
+     "y": 107
+    },
+    {
+     "x": 151,
+     "y": 108
+    },
+    {
+     "x": 150,
+     "y": 108
+    },
+    {
+     "x": 150,
+     "y": 110
+    },
+    {
+     "x": 149,
+     "y": 110
+    },
+    {
+     "x": 149,
+     "y": 111
+    },
+    {
+     "x": 148,
+     "y": 111
+    },
+    {
+     "x": 148,
+     "y": 113
+    },
+    {
+     "x": 147,
+     "y": 113
+    },
+    {
+     "x": 147,
+     "y": 114
+    },
+    {
+     "x": 146,
+     "y": 114
+    },
+    {
+     "x": 146,
+     "y": 116
+    },
+    {
+     "x": 145,
+     "y": 116
+    },
+    {
+     "x": 145,
+     "y": 117
+    },
+    {
+     "x": 144,
+     "y": 117
+    },
+    {
+     "x": 144,
+     "y": 119
+    },
+    {
+     "x": 143,
+     "y": 119
+    },
+    {
+     "x": 143,
+     "y": 120
+    },
+    {
+     "x": 142,
+     "y": 120
+    },
+    {
+     "x": 142,
+     "y": 122
+    },
+    {
+     "x": 141,
+     "y": 122
+    },
+    {
+     "x": 141,
+     "y": 123
+    },
+    {
+     "x": 140,
+     "y": 123
+    },
+    {
+     "x": 140,
+     "y": 125
+    },
+    {
+     "x": 139,
+     "y": 125
+    },
+    {
+     "x": 139,
+     "y": 126
+    },
+    {
+     "x": 138,
+     "y": 126
+    },
+    {
+     "x": 138,
+     "y": 127
+    },
+    {
+     "x": 137,
+     "y": 127
+    },
+    {
+     "x": 137,
+     "y": 129
+    },
+    {
+     "x": 136,
+     "y": 129
+    },
+    {
+     "x": 136,
+     "y": 130
+    },
+    {
+     "x": 135,
+     "y": 130
+    },
+    {
+     "x": 135,
+     "y": 132
+    },
+    {
+     "x": 134,
+     "y": 132
+    },
+    {
+     "x": 134,
+     "y": 133
+    },
+    {
+     "x": 133,
+     "y": 133
+    },
+    {
+     "x": 133,
+     "y": 135
+    },
+    {
+     "x": 132,
+     "y": 135
+    },
+    {
+     "x": 132,
+     "y": 136
+    },
+    {
+     "x": 131,
+     "y": 136
+    },
+    {
+     "x": 131,
+     "y": 137
+    },
+    {
+     "x": 130,
+     "y": 137
+    },
+    {
+     "x": 130,
+     "y": 139
+    },
+    {
+     "x": 510,
+     "y": 139
+    },
+    {
+     "x": 510,
+     "y": 144
+    },
+    {
+     "x": 49,
+     "y": 144
+    },
+    {
+     "x": 49,
+     "y": 140
+    },
+    {
+     "x": 50,
+     "y": 140
+    },
+    {
+     "x": 50,
+     "y": 139
+    },
+    {
+     "x": 51,
+     "y": 139
+    },
+    {
+     "x": 51,
+     "y": 138
+    },
+    {
+     "x": 52,
+     "y": 138
+    },
+    {
+     "x": 52,
+     "y": 137
+    },
+    {
+     "x": 53,
+     "y": 137
+    },
+    {
+     "x": 53,
+     "y": 136
+    },
+    {
+     "x": 54,
+     "y": 136
+    },
+    {
+     "x": 54,
+     "y": 135
+    },
+    {
+     "x": 55,
+     "y": 135
+    },
+    {
+     "x": 55,
+     "y": 134
+    },
+    {
+     "x": 56,
+     "y": 134
+    },
+    {
+     "x": 56,
+     "y": 133
+    },
+    {
+     "x": 57,
+     "y": 133
+    },
+    {
+     "x": 57,
+     "y": 132
+    },
+    {
+     "x": 58,
+     "y": 132
+    },
+    {
+     "x": 58,
+     "y": 131
+    },
+    {
+     "x": 59,
+     "y": 131
+    },
+    {
+     "x": 59,
+     "y": 130
+    },
+    {
+     "x": 60,
+     "y": 130
+    },
+    {
+     "x": 60,
+     "y": 129
+    },
+    {
+     "x": 61,
+     "y": 129
+    },
+    {
+     "x": 61,
+     "y": 128
+    },
+    {
+     "x": 62,
+     "y": 128
+    },
+    {
+     "x": 62,
+     "y": 127
+    },
+    {
+     "x": 63,
+     "y": 127
+    },
+    {
+     "x": 63,
+     "y": 126
+    },
+    {
+     "x": 64,
+     "y": 126
+    },
+    {
+     "x": 64,
+     "y": 125
+    },
+    {
+     "x": 65,
+     "y": 125
+    },
+    {
+     "x": 65,
+     "y": 124
+    },
+    {
+     "x": 66,
+     "y": 124
+    },
+    {
+     "x": 66,
+     "y": 123
+    },
+    {
+     "x": 67,
+     "y": 123
+    },
+    {
+     "x": 67,
+     "y": 122
+    },
+    {
+     "x": 68,
+     "y": 122
+    },
+    {
+     "x": 68,
+     "y": 121
+    },
+    {
+     "x": 69,
+     "y": 121
+    },
+    {
+     "x": 69,
+     "y": 120
+    },
+    {
+     "x": 70,
+     "y": 120
+    },
+    {
+     "x": 70,
+     "y": 119
+    },
+    {
+     "x": 71,
+     "y": 119
+    },
+    {
+     "x": 71,
+     "y": 118
+    },
+    {
+     "x": 72,
+     "y": 118
+    },
+    {
+     "x": 72,
+     "y": 117
+    },
+    {
+     "x": 73,
+     "y": 117
+    },
+    {
+     "x": 73,
+     "y": 116
+    },
+    {
+     "x": 74,
+     "y": 116
+    },
+    {
+     "x": 74,
+     "y": 115
+    },
+    {
+     "x": 75,
+     "y": 115
+    },
+    {
+     "x": 75,
+     "y": 114
+    },
+    {
+     "x": 76,
+     "y": 114
+    },
+    {
+     "x": 76,
+     "y": 113
+    },
+    {
+     "x": 77,
+     "y": 113
+    },
+    {
+     "x": 77,
+     "y": 112
+    },
+    {
+     "x": 78,
+     "y": 112
+    },
+    {
+     "x": 78,
+     "y": 111
+    },
+    {
+     "x": 79,
+     "y": 111
+    },
+    {
+     "x": 79,
+     "y": 110
+    },
+    {
+     "x": 80,
+     "y": 110
+    },
+    {
+     "x": 80,
+     "y": 109
+    },
+    {
+     "x": 81,
+     "y": 109
+    },
+    {
+     "x": 81,
+     "y": 108
+    },
+    {
+     "x": 82,
+     "y": 108
+    },
+    {
+     "x": 82,
+     "y": 107
+    },
+    {
+     "x": 83,
+     "y": 107
+    },
+    {
+     "x": 83,
+     "y": 106
+    },
+    {
+     "x": 84,
+     "y": 106
+    },
+    {
+     "x": 84,
+     "y": 105
+    },
+    {
+     "x": 85,
+     "y": 105
+    },
+    {
+     "x": 85,
+     "y": 104
+    },
+    {
+     "x": 86,
+     "y": 104
+    },
+    {
+     "x": 86,
+     "y": 103
+    },
+    {
+     "x": 87,
+     "y": 103
+    },
+    {
+     "x": 87,
+     "y": 102
+    },
+    {
+     "x": 88,
+     "y": 102
+    },
+    {
+     "x": 88,
+     "y": 101
+    },
+    {
+     "x": 89,
+     "y": 101
+    },
+    {
+     "x": 89,
+     "y": 100
+    },
+    {
+     "x": 90,
+     "y": 100
+    },
+    {
+     "x": 90,
+     "y": 99
+    },
+    {
+     "x": 91,
+     "y": 99
+    },
+    {
+     "x": 91,
+     "y": 98
+    },
+    {
+     "x": 92,
+     "y": 98
+    },
+    {
+     "x": 92,
+     "y": 97
+    },
+    {
+     "x": 93,
+     "y": 97
+    },
+    {
+     "x": 93,
+     "y": 96
+    },
+    {
+     "x": 94,
+     "y": 96
+    },
+    {
+     "x": 94,
+     "y": 95
+    },
+    {
+     "x": 95,
+     "y": 95
+    },
+    {
+     "x": 95,
+     "y": 94
+    },
+    {
+     "x": 96,
+     "y": 94
+    },
+    {
+     "x": 96,
+     "y": 93
+    },
+    {
+     "x": 97,
+     "y": 93
+    },
+    {
+     "x": 97,
+     "y": 92
+    },
+    {
+     "x": 98,
+     "y": 92
+    },
+    {
+     "x": 98,
+     "y": 91
+    },
+    {
+     "x": 99,
+     "y": 91
+    },
+    {
+     "x": 99,
+     "y": 90
+    },
+    {
+     "x": 100,
+     "y": 90
+    },
+    {
+     "x": 100,
+     "y": 89
+    },
+    {
+     "x": 101,
+     "y": 89
+    },
+    {
+     "x": 101,
+     "y": 88
+    },
+    {
+     "x": 102,
+     "y": 88
+    },
+    {
+     "x": 102,
+     "y": 87
+    },
+    {
+     "x": 103,
+     "y": 87
+    },
+    {
+     "x": 103,
+     "y": 86
+    },
+    {
+     "x": 104,
+     "y": 86
+    },
+    {
+     "x": 104,
+     "y": 85
+    },
+    {
+     "x": 105,
+     "y": 85
+    },
+    {
+     "x": 105,
+     "y": 84
+    },
+    {
+     "x": 106,
+     "y": 84
+    },
+    {
+     "x": 106,
+     "y": 83
+    },
+    {
+     "x": 107,
+     "y": 83
     }
    ]
   }
  ],
- "_note": "Assembled to match Engine/Scene.elm's real Scene/ObjectEntry/ObjectKind shape -- no invented fields, but several are placeholders AGS's own data can't supply, called out here rather than left silent:\nobjects[]: (1) kind is Default if the .crm gave the object a real name or an old-style Interaction (read_legacy_interaction), else Prop -- AGS has no interactive/decorative flag of its own; a hotspot-derived entry is always kind Spot (no sprite/rendering, matching Spot's own \"no rendering at all\" doc), even though AGS hotspots are real clickable regions, not just named waypoints -- the closest real fit given we only have a name + walk-to point, not the hotspot's mask shape. (2) hotspot (Default objects only) is the sprite's own opaque-pixel bounding box, not an authored click region -- AGS objects don't carry one separately from their art. usePosition/useDirection have no AGS source data and are omitted. Objects referenced only via script, never placed in this room's .crm (rare -- e.g. Room16's object8), get position {0,0}.\nbackground/sheet: the room bitmap is baked into this same sheet atlas as a frame named \"background\", alongside this room's object frames (see Game/Bank.json's own real convention) -- also saved raw to Backgrounds/ for a quick visual sanity check, not itself used by the engine.\nlayers: always [] -- MMD rooms are one flat background each, no parallax tiers (real, not a placeholder).\nscaling: real per-walkable-area character scaling from the .crm (previously read and discarded), see room_scaling()'s own doc for the one-breakpoint-per-area conversion and its gradient-area caveat; \"1.0@<height>\" when the room defines no walkable areas at all.\npixelScale (placeholder, always 4) / ambientLight (placeholder, always neutral \"#ffffffff\"): pure display-authoring choices with no AGS source data -- legacy .crm rooms carry no room-wide zoom or tint (region tint is per-REGION, not decoded here, and unrelated anyway); 4 matches both the engine's own sceneScalingFor fallback and Bank/Diner's real pixelScale (native height 180, closest real match to MMD's own uniform 200); ambientLight is confirmed dead/unread data in the engine today (Engine/Scene.elm's module doc), so the default has no rendering effect either way. Hand-tune both per room.\nwalkboxes: always a single rectangle spanning the whole room -- the walkable-area mask bitmap (real polygon shapes) isn't decoded yet, so this is an explicit \"everywhere is walkable\" placeholder, not derived geometry.\nname: same as sheet (room slug) -- legacy AGS room data carries no human display name anywhere we can reach (checked ac2game.dta and every room .asc's header comment)."
+ "_note": "Assembled to match Engine/Scene.elm's real Scene/ObjectEntry/ObjectKind shape -- no invented fields, but several are placeholders AGS's own data can't supply, called out here rather than left silent:\nobjects[]: (1) kind is Default if the .crm gave the object a real name or an old-style Interaction (read_legacy_interaction), else Prop -- AGS has no interactive/decorative flag of its own; a hotspot-derived entry is always kind Spot (no sprite/rendering, matching Spot's own \"no rendering at all\" doc), even though AGS hotspots are real clickable regions, not just named waypoints -- the closest real fit given we only have a name + walk-to point, not the hotspot's mask shape. (2) hotspot (Default objects only) is the sprite's own opaque-pixel bounding box, not an authored click region -- AGS objects don't carry one separately from their art. usePosition/useDirection have no AGS source data and are omitted. Objects referenced only via script, never placed in this room's .crm (rare -- e.g. Room16's object8), get position {0,0}.\nbackground/sheet: the room bitmap is baked into this same sheet atlas as a frame named \"background\", alongside this room's object frames (see Game/Bank.json's own real convention) -- also saved raw to Backgrounds/ for a quick visual sanity check, not itself used by the engine.\nlayers: always [] -- MMD rooms are one flat background each, no parallax tiers (real, not a placeholder).\nscaling: real per-walkable-area character scaling from the .crm (previously read and discarded), see room_scaling()'s own doc for the one-breakpoint-per-area conversion and its gradient-area caveat; \"1.0@<height>\" when the room defines no walkable areas at all.\npixelScale (placeholder, always 4) / ambientLight (placeholder, always neutral \"#ffffffff\"): pure display-authoring choices with no AGS source data -- legacy .crm rooms carry no room-wide zoom or tint (region tint is per-REGION, not decoded here, and unrelated anyway); 4 matches both the engine's own sceneScalingFor fallback and Bank/Diner's real pixelScale (native height 180, closest real match to MMD's own uniform 200); ambientLight is confirmed dead/unread data in the engine today (Engine/Scene.elm's module doc), so the default has no rendering effect either way. Hand-tune both per room.\nwalkboxes: real geometry, traced from the room's own WalkAreaMask (see walk_area_polygons() for the raster-to-polygon algorithm and its two accepted approximations) -- one polygon per walkable pixel-region, holes (e.g. furniture sitting inside an otherwise-walkable area) dropped rather than subtracted, since Engine.Walkbox's own polygon has no hole concept.\nname: same as sheet (room slug) -- legacy AGS room data carries no human display name anywhere we can reach (checked ac2game.dta and every room .asc's header comment)."
 }

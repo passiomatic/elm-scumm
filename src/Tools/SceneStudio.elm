@@ -232,6 +232,7 @@ type alias Model =
     , ambientLightEnabled : Bool
     , lightsVisible : Bool
     , walkboxesVisible : Bool
+    , autoCenterObjects : Bool
     , objectFilter : String
     , isDraggingOver : Bool
     , selectedSceneFile : Maybe File
@@ -253,6 +254,7 @@ type Msg
     | ToggledAmbientLight Bool
     | ToggledLights Bool
     | ToggledWalkboxes Bool
+    | ToggledAutoCenterObjects Bool
     | ChangedUseDirection String
     | ChangedUsePositionX String
     | ChangedUsePositionY String
@@ -302,6 +304,7 @@ init lastSceneFileName =
             , ambientLightEnabled = False
             , lightsVisible = False
             , walkboxesVisible = False
+            , autoCenterObjects = False
             , objectFilter = ""
             , isDraggingOver = False
             , selectedSceneFile = Nothing
@@ -454,7 +457,23 @@ update msg model =
             )
 
         PickedObjectName name ->
-            ( { model | selectedObjectName = Just name }, Cmd.none )
+            let
+                centerCmd =
+                    case model.scene of
+                        Loaded scene ->
+                            if model.autoCenterObjects then
+                                scene.objects
+                                    |> List.Extra.find (\object -> object.name == name)
+                                    |> Maybe.map (\object -> centerOnPointCmd model.zoom object.position)
+                                    |> Maybe.withDefault Cmd.none
+
+                            else
+                                Cmd.none
+
+                        _ ->
+                            Cmd.none
+            in
+            ( { model | selectedObjectName = Just name }, centerCmd )
 
         AddObject ->
             case model.scene of
@@ -495,6 +514,9 @@ update msg model =
 
         ToggledWalkboxes isVisible ->
             ( { model | walkboxesVisible = isVisible }, Cmd.none )
+
+        ToggledAutoCenterObjects isEnabled ->
+            ( { model | autoCenterObjects = isEnabled }, Cmd.none )
 
         ChangedObjectFilter filter ->
             ( { model | objectFilter = filter }, Cmd.none )
@@ -649,6 +671,37 @@ centerCameraCmd =
                     (max 0 ((scene.width - viewport.width) / 2))
                     (max 0 ((scene.height - viewport.height) / 2))
             )
+        |> Task.attempt CenteredCamera
+
+
+{-| Scrolls the scene stage so the scene point `point` lands in the
+middle of the visible viewport -- what "Auto-center objects" does when
+an object is picked from the list. Measures where `point` actually is
+on screen (the stage's own rect, already reflecting scroll and zoom,
+the same way `ClickedScene` reads it) rather than assuming the stage
+starts at the viewport's scroll origin, then scrolls by the difference
+from the viewport's center. The browser clamps the result, so an object
+near the scene's edge just scrolls as far as it can.
+-}
+centerOnPointCmd : Float -> Vec2 -> Cmd Msg
+centerOnPointCmd zoom point =
+    Task.map3
+        (\{ viewport } viewportElement stageElement ->
+            let
+                screenX =
+                    stageElement.element.x + point.x * zoom
+
+                screenY =
+                    stageElement.element.y + point.y * zoom
+            in
+            Dom.setViewportOf sceneViewportId
+                (viewport.x + screenX - (viewportElement.element.x + viewport.width / 2))
+                (viewport.y + screenY - (viewportElement.element.y + viewport.height / 2))
+        )
+        (Dom.getViewportOf sceneViewportId)
+        (Dom.getElement sceneViewportId)
+        (Dom.getElement sceneStageId)
+        |> Task.andThen identity
         |> Task.attempt CenteredCamera
 
 
@@ -864,6 +917,21 @@ viewToolbar model scene =
             [ Phosphor.magnifyingGlassPlus Phosphor.Regular |> Phosphor.toHtml []
             , text "Zoom "
             , viewZoomPicker model
+            ]
+        , Html.label
+            [ style "display" "flex"
+            , style "align-items" "center"
+            , style "gap" "0.5rem"
+            , style "cursor" "pointer"
+            , style "font-size" "var(--text-base)"
+            ]
+            [ Html.input
+                [ type_ "checkbox"
+                , checked model.autoCenterObjects
+                , onCheck ToggledAutoCenterObjects
+                ]
+                []
+            , text "Auto-center objects"
             ]
         ]
 

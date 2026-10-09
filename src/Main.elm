@@ -741,19 +741,27 @@ dropTarget dragged event model =
             sceneTableAt event model
 
 
-{-| The sentence dropping `item` on `target` would run
-(`Game/SystemHelpers.zak`'s `_drag_sentence`), as `{ verb, noun1, noun2,
-label }`, or `Nil` when they make none. Read-only, like the hover text:
-only the logs it queued are kept.
+{-| The label of the sentence dropping `item` on `target` would run
+(`Game/SystemHelpers.zak`'s `_drag_sentence`), or `Nothing` when they make
+none. Read-only, like the hover text: only the logs it queued are kept.
+The sentence is a table the query made, so its label is read from the
+query's own world, before that's dropped.
 -}
-dragSentence : Value -> Value -> PlayingModel -> ( Value, PlayingModel )
-dragSentence item target model =
+dragLabel : Value -> Value -> PlayingModel -> ( Maybe String, PlayingModel )
+dragLabel item target model =
     case Engine.queryGlobal "_drag_sentence" [ item, target ] model.world of
         Ok ( sentence, state ) ->
-            ( sentence, keepLogs state model )
+            ( case Zak.getField "label" sentence state of
+                Just (String label) ->
+                    Just label
+
+                _ ->
+                    Nothing
+            , keepLogs state model
+            )
 
         Err message ->
-            ( Nil, logError message model )
+            ( Nothing, logError message model )
 
 
 {-| The hover text while `item` is dragged over `target`: the label of the
@@ -769,15 +777,10 @@ dragHoverText item target position model =
 
         Just table ->
             let
-                ( sentence, queried ) =
-                    dragSentence item table model
+                ( label, queried ) =
+                    dragLabel item table model
             in
-            case Zak.getField "label" sentence model.world of
-                Just (String text) ->
-                    { queried | hoverText = Just { text = text, position = position, target = hoverTarget model.world table text } }
-
-                _ ->
-                    { queried | hoverText = Nothing }
+            { queried | hoverText = label |> Maybe.map (\text -> { text = text, position = position, target = hoverTarget model.world table text }) }
 
 
 {-| Drops `item` on `target`: a new sentence, run by `_on_item_dropped`,
@@ -789,10 +792,10 @@ dropItem item target model =
     case target of
         Just table ->
             let
-                ( sentence, queried ) =
-                    dragSentence item table model
+                ( label, queried ) =
+                    dragLabel item table model
             in
-            if sentence /= Nil && List.isEmpty queried.pendingChanges then
+            if label /= Nothing && List.isEmpty queried.pendingChanges then
                 let
                     dropped =
                         cancelAction queried

@@ -8,8 +8,9 @@
 #  in `SpriteSheets/Inventory.json` (DeloresDev's own sheet, copied as is).
 #
 #  Ported so far: the two items Delores starts with (real
-#  `StartScreen.dinky`: the assignment, plus the camera), and the bottle
-#  she can pick up in AStreet -- see `design/Inventory.md` for the phases.
+#  `StartScreen.dinky`: the assignment, plus the camera, which takes
+#  photos), and the bottle she can pick up in AStreet -- see
+#  `design/Inventory.md` for the phases.
 #
 # ----------------------------------------------------------------------------
 
@@ -29,8 +30,8 @@ const Inventory = {
         end
     }),
 
-    # Real `camera` (`Inventory.dinky:91-259`) -- only `verb_check` so far;
-    # taking photos needs two-noun verbs (drag-and-drop, a later phase).
+    # Real `camera` (`Inventory.dinky:91-259`): `verb_check`, and taking a
+    # photo by dragging the camera onto something (`verb_take_photo`).
     camera = define_inventory("camera", {
         icon = "polaroid_camera",
         name = "camera",
@@ -43,6 +44,65 @@ const Inventory = {
             # both, as intended.
             Actor.say_line(Actor.current(), "It's my trusting SnapTron3000™.",
                 String.format("I have %d shots left.", [self.shots_left]))
+            return nil
+        end,
+
+        # Real `VERB_OK(takephoto)`: anything without `no_photo`.
+        verb_ok_take_photo = function(self, subject):
+            return not Table.get_default(subject, "no_photo", false)
+        end,
+
+        # Real `takePhoto(subject)`, the minimum: out of film, or walk up
+        # to the subject (an item: turn around), take the photo with the
+        # `take_photo_*` animations, at the subject's `photo_reach`
+        # height, and count the shot. `verb_take_photo` is in
+        # `verb_no_walk_to`, so the sentence itself doesn't walk; this
+        # does, as the real one does, with input off.
+        #
+        # Not ported yet: the photo item it adds to the inventory, the
+        # "already took a photo of that" check, stories, the bathroom's
+        # darkness, `photo_no_move`/`photo_dir`, the subject's own
+        # `objectUsePos2` or `<key>PhotoSpot` to shoot from, the flash and
+        # the sound.
+        verb_take_photo = function(self, subject):
+            let actor = Actor.current()
+            if self.shots_left == 0:
+                Actor.say_line(actor, "I don't have any film left! Maybe I should go see Natalie.")
+                return nil
+            end
+            Thread.with_input_off(function():
+                if in_inventory(subject):
+                    Actor.face(actor, BACK)
+                else:
+                    Actor.walk_to(actor, subject)
+                    Thread.wait_while_walking(actor)
+                end
+                let height = "med"
+                let reach = Table.get_default(subject, "photo_reach", REACH_MED)
+                if reach == REACH_HIGH:
+                    height = "high"
+                end
+                if reach == REACH_LOW:
+                    height = "low"
+                end
+                Actor.play_animation(actor, String.format("take_photo_out_%s", [height]))
+                Thread.wait_while_animating(actor)
+                Actor.play_animation(actor, String.format("take_photo_hold_%s", [height]))
+                Thread.wait_for(0.5)
+                Actor.play_animation(actor, String.format("take_photo_shot_%s", [height]))
+                Thread.wait_while_animating(actor)
+                Actor.play_animation(actor, String.format("take_photo_into_%s", [height]))
+                Thread.wait_while_animating(actor)
+                Actor.play_animation(actor, "stand", true)
+                return nil
+            end)
+            self.shots_left = self.shots_left - 1
+            if self.shots_left == 2:
+                Actor.say_line(actor, "I only have two shots left.")
+            end
+            if self.shots_left == 1:
+                Actor.say_line(actor, "I only have one shot left, I better make it count.")
+            end
             return nil
         end
     }),

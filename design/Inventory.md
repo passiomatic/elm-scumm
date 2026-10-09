@@ -4,7 +4,7 @@ How DeloresDev's inventory works, what this engine has decided to port, and wher
 
 **Sources:** DeloresDev's scripts in the local checkout (`~/Projects/DeloresDev/Scripts/`, with no engine source): mainly `Helpers/InventoryHelpers.dinky` (**IH**), `Helpers/UIHelpers.dinky` (**UI**), `Inventory.dinky`, `Helpers/SystemHelpers.dinky` (**SH**), plus `SpriteSheets/Inventory.*`. There's also a screenshot of the real game's inventory (shared in the session that started this work).
 
-## Current status (phases 1 and 2 done)
+## Current status (phases 1 to 3 done)
 
 | Piece | Where |
 |---|---|
@@ -15,7 +15,8 @@ How DeloresDev's inventory works, what this engine has decided to port, and wher
 | Layout / hit-test / drawing | `src/Engine/Ui/Inventory.elm` (`layout`, `hitTest`, `entities`), in **screen pixels** |
 | Sprite drawing | `src/Engine/Sprite.elm` (`toEntity`), shared with actors |
 | Art | `Game/SpriteSheets/Inventory.json`/`.png`, DeloresDev's own sheet copied as is |
-| Hover / click | Hover shows the same `_create_hover_name(object)` text as room objects. Left-click runs the default verb, right-click opens the verb pop-up (shared with room objects, `design/Verb System.md`). Inventory-only sentences run **immediately, with no walk** (`exec_sentence`'s inventory branch) |
+| Hover / click | Hover shows the same `_create_hover_name(object)` text as room objects. Left-click (on the release) runs the default verb, right-click opens the verb pop-up (shared with room objects, `design/Verb System.md`). Inventory-only sentences run **immediately, with no walk** (`exec_sentence`'s inventory branch) |
+| Drag-and-drop | `src/Engine/Ui/Drag.elm` (press, drag, release) and `Main` (the dragged icon, the label, the drop); `_drag_sentence`/`_on_item_dropped` in `Game/SystemHelpers.zak`. See "Two-object verbs" in `design/Verb System.md` |
 
 Removed from Elm: the `$Inventory` pseudo-room (`Engine.inventoryId`/`Engine.inventory`), `ActorPickUp`, `Hud.nextItemPosition`, and the `armedUseWith` click-to-arm "Use X with" path. The HUD-rect hit-test is also gone. It compared a screen-fixed rect against *room* coordinates, which silently blocked hover and clicks on room objects in a strip near the bottom of the screen.
 
@@ -62,7 +63,7 @@ Removed from Elm: the `$Inventory` pseudo-room (`Engine.inventoryId`/`Engine.inv
    - the reach animation (`_reach_for` in `_call_verb`, see `design/Verb System.md`);
    - `Inventory.bottle` and AStreet's `bottle` (`reach = REACH_LOW`, `verb_pick_up` → `pickup_object(Inventory.bottle)` plus `"gone"`).
    - Not yet played through end to end: Delores can't walk to the bottle's end of AStreet (see the known issue below).
-3. **Drag-and-drop:** mouse down/drag/up input and a port of `dragInventory` (without the bugs below), dropping onto an item or a room object/actor.
+3. ~~**Drag-and-drop:**~~ **Done** (2026-10-09): mouse down/drag/up input and a port of `dragInventory`, without the stale drop target and with one `verb_ok` rule for drags and their dispatch, dropping onto an item or a room object/actor. First use: the camera's `verb_take_photo`, a minimal `takePhoto` (walk up to the subject, the `take_photo_*` animations, the film count). Not yet: the photo item it adds, the "already took a photo" check, stories, the flash and the sound.
 
 Later: the `i` toggle and slide-in, and sounds.
 

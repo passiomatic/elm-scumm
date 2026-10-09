@@ -12,6 +12,13 @@ module Engine exposing
     , idValue
     , isCharacter
     , isObject
+    , actionThreadsOwner
+    , gameThreadsOwner
+    , inputOffThreadsOwner
+    , isInputLocked
+    , sceneThreadsOwner
+    , startGlobalThread
+    , startThread
     , queryGlobal
     , reservedGlobal
     , sceneId
@@ -90,6 +97,60 @@ the game is in before a script enters a real one.
 firstSceneId : SceneId
 firstSceneId =
     1
+
+
+-- THREADS
+
+
+{-| Who a script thread belongs to (`Zak.ThreadOwner`), so it stops with
+its owner (`design/Cutscene.md`, "every thread has an owner"). A thread a
+script starts gets the owner of the code that starts it.
+
+The game owns `main()` and whatever lives for the whole game; it's also
+the owner of code run outside any thread, set once at `Zak.init`.
+-}
+gameThreadsOwner : Zak.ThreadOwner
+gameThreadsOwner =
+    "game"
+
+
+{-| A scene owns its `enter` and what that starts (Dave's cooking, the
+Alleyway neon), and the trigger callbacks run while it's current. Leaving
+the scene stops them (`Scene.enter_from`, `Scene.runExit`).
+-}
+sceneThreadsOwner : SceneId -> Zak.ThreadOwner
+sceneThreadsOwner id =
+    "scene:" ++ String.fromInt id
+
+
+{-| An actor's current action: the sentence it's carrying out (a click on
+an object, then the verb once it arrives), and what that starts. A new
+sentence, or a walk, replaces it, stopping the old one; a scene change
+doesn't, so a door's verb survives the change it causes.
+-}
+actionThreadsOwner : ActorId -> Zak.ThreadOwner
+actionThreadsOwner id =
+    "action:" ++ String.fromInt id
+
+
+{-| A `Thread.with_input_off(body)` block: its body and what that starts. The
+player's input is off while it has threads (`isInputLocked`).
+-}
+inputOffThreadsOwner : Zak.ThreadOwner
+inputOffThreadsOwner =
+    "input_off"
+
+
+{-| Whether the player's input is off: a `Thread.with_input_off` block is
+running.
+Derived from its threads, not a stack the scripts push and pop, so it
+comes back on when the block ends, even when its body fails (Zak drops a
+failed thread).
+-}
+isInputLocked : World -> Bool
+isInputLocked =
+    Zak.hasThreads inputOffThreadsOwner
+
 
 
 -- IDS IN ZAK
@@ -369,6 +430,39 @@ callGlobal name args world =
     case Zak.getGlobal name world of
         Just fnValue ->
             call fnValue args world
+
+        Nothing ->
+            ( [ ScriptError ("Undefined Zak global: " ++ name) ], world )
+
+
+{-| `call`, as a thread owned by `owner` (`Zak.startThread`): the
+function can wait, and the threads it starts are `owner`'s. What it
+queues before its first wait comes back right away, as `WorldChange`s;
+what it queues later, `Main`'s `tickZak` drains. An error before the first
+wait becomes a `ScriptError`, and the world is left as it was.
+-}
+startThread : Zak.ThreadOwner -> Value -> List Value -> World -> ( List WorldChange, World )
+startThread owner fnValue args world =
+    case Zak.startThread owner fnValue args world of
+        Ok ( _, world1 ) ->
+            let
+                ( effects, world2 ) =
+                    Zak.takeEffects world1
+            in
+            ( List.filterMap toWorldChange effects, world2 )
+
+        Err error ->
+            ( [ ScriptError (Zak.errorToString "" error) ], world )
+
+
+{-| `startThread` on a global function, looked up by `name`, as
+`callGlobal` does for `call`.
+-}
+startGlobalThread : Zak.ThreadOwner -> String -> List Value -> World -> ( List WorldChange, World )
+startGlobalThread owner name args world =
+    case Zak.getGlobal name world of
+        Just fnValue ->
+            startThread owner fnValue args world
 
         Nothing ->
             ( [ ScriptError ("Undefined Zak global: " ++ name) ], world )

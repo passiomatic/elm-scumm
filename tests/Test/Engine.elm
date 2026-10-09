@@ -88,7 +88,72 @@ defineActorDefaults taylor =
 suite : Test
 suite =
     describe "Engine (ids in Zak, toWorldChange)"
-        [ describe "actorId" <|
+        [ describe "startThread / startGlobalThread" <|
+            let
+                world =
+                    Zak.init (Natives.natives ++ Actor.natives)
+                        |> DefineHelpersFixture.seedScenes
+                        |> DefineHelpersFixture.loadHelpers
+                        |> (\loaded ->
+                                Zak.run
+                                    """
+                                    let waits = function():
+                                        Debug.log("before")
+                                        Thread.wait_for(1)
+                                        Debug.log("after")
+                                        return nil
+                                    end
+                                    let fails = function():
+                                        return missing
+                                    end
+                                    """
+                                    loaded
+                                    |> Result.map Tuple.second
+                                    |> Result.withDefault loaded
+                           )
+                        |> Zak.takeEffects
+                        |> Tuple.second
+
+                logs changes =
+                    List.filterMap
+                        (\change ->
+                            case change of
+                                ScriptLog _ message ->
+                                    Just message
+
+                                _ ->
+                                    Nothing
+                        )
+                        changes
+            in
+            [ test "what the function queues before its first wait comes back as changes, and it waits as a thread of its owner" <|
+                \_ ->
+                    let
+                        ( changes, started ) =
+                            Engine.startGlobalThread "scene:3" "waits" [] world
+                    in
+                    ( logs changes, Zak.hasThreads "scene:3" started, Zak.hasThreads "game" started )
+                        |> Expect.equal ( [ "before" ], True, False )
+            , test "an error becomes a ScriptError, and a missing global too" <|
+                \_ ->
+                    let
+                        isError change =
+                            case change of
+                                ScriptError _ ->
+                                    True
+
+                                _ ->
+                                    False
+                    in
+                    [ Engine.startGlobalThread "game" "fails" [] world, Engine.startGlobalThread "game" "nowhere" [] world ]
+                        |> List.map (Tuple.first >> List.map isError)
+                        |> Expect.equal [ [ True ], [ True ] ]
+            , test "the owners the engine names are distinct per scene and per actor" <|
+                \_ ->
+                    [ Engine.gameThreadsOwner, Engine.sceneThreadsOwner 3, Engine.sceneThreadsOwner 4, Engine.actionThreadsOwner 1000, Engine.inputOffThreadsOwner ]
+                        |> Expect.equal [ "game", "scene:3", "scene:4", "action:1000", "input_off" ]
+            ]
+        , describe "actorId" <|
             [ test "reads back the id define_actor stamped on, the real round-trip Engine.Natives.define_actor promises" <|
                 \_ ->
                     let

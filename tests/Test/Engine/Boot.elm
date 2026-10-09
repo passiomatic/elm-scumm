@@ -605,6 +605,38 @@ suite =
 
                         other ->
                             Expect.fail ("expected a ScriptError wrapping IncludeNotFound, got: " ++ Debug.toString other)
+            , test "main() runs as a thread the game owns: it can wait, and what it queues before waiting is boot's" <|
+                \_ ->
+                    let
+                        sources =
+                            Dict.singleton "Boot.zak"
+                                """
+                                let main = function():
+                                    Debug.log("before")
+                                    Thread.wait_for(1)
+                                    Debug.log("after")
+                                    return nil
+                                end
+                                """
+
+                        state =
+                            Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes
+
+                        logged change =
+                            case change of
+                                ScriptLog _ message ->
+                                    Just message
+
+                                _ ->
+                                    Nothing
+                    in
+                    case Boot.attachBehaviors sources state Dict.empty (Zipper.singleton (Scene.make "Diner")) of
+                        Ok result ->
+                            ( List.filterMap logged result.changes, Zak.hasThreads Engine.gameThreadsOwner result.state )
+                                |> Expect.equal ( [ "before" ], True )
+
+                        Err error ->
+                            Expect.fail ("expected boot to succeed, got: " ++ Debug.toString error)
             , test "main() is really called, and its own effects are applied through the same boot pipeline as everything include(...)d" <|
                 \_ ->
                     let

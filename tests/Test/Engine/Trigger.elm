@@ -231,14 +231,32 @@ suite =
                 \_ ->
                     effectsOf "_on_trigger(MainStreet.gasOffTrigger, Delores, true)"
                         |> Expect.equal (Ok [])
-            , test "trigger_leave runs in a thread, so it can wait: nothing is said until the wait ends" <|
+            , test "run as a thread, as the engine does, trigger_leave can wait: nothing is said until the wait ends" <|
                 \_ ->
                     let
-                        said state =
-                            hostEffects state |> List.filter (\effect -> effect.name == "say_line")
+                        isSay change =
+                            case change of
+                                ActorSay _ _ _ ->
+                                    True
+
+                                _ ->
+                                    False
+
+                        trigger =
+                            Zak.getGlobal "MainStreet" world |> Maybe.andThen (\scene -> Zak.getField "gasOffTrigger" scene world)
                     in
-                    run "_on_trigger(MainStreet.gasOffTrigger, Delores, false)"
-                        |> Result.map (\( _, state ) -> ( said state, said (Tuple.second (Zak.tick 1 state)) ))
-                        |> Expect.equal (Ok ( [], [ { name = "say_line", args = [ Number 1000, String "Gas off." ] } ] ))
+                    case ( trigger, Zak.getGlobal "Delores" world ) of
+                        ( Just triggerValue, Just delores ) ->
+                            let
+                                ( changes, started ) =
+                                    Engine.startGlobalThread (Engine.sceneThreadsOwner mainStreetId) "_on_trigger" [ triggerValue, delores, Bool False ] world
+                            in
+                            ( List.filter isSay changes
+                            , Zak.tick 1 started |> Tuple.second |> hostEffects |> List.filter (\effect -> effect.name == "say_line")
+                            )
+                                |> Expect.equal ( [], [ { name = "say_line", args = [ Number 1000, String "Gas off." ] } ] )
+
+                        _ ->
+                            Expect.fail "setup failed"
             ]
         ]

@@ -237,18 +237,57 @@ loadedCostumeAssets name model =
             Nothing
 
 
-{-| Calls the Zak global `name` (`Engine.callGlobal`) after stamping the
-live state its scripts read: every actor's (`Actor.refreshLiveState`:
+{-| Runs the Zak global `name` as a thread `owner` owns
+(`Engine.startGlobalThread`), so it can wait, after stamping the live
+state its scripts read: every actor's (`Actor.refreshLiveState`:
 `_position`, `_is_walking`, ...) and the current scene
 (`Scene.stampCurrent`, for `Scene.current()`). Used for every
 engine-called `_on_*` entry point of `Game/SystemHelpers.zak`.
 -}
-callZak : String -> List Value -> PlayingModel -> ( List WorldChange, World )
-callZak name args model =
+callZak : Zak.ThreadOwner -> String -> List Value -> PlayingModel -> ( List WorldChange, World )
+callZak owner name args model =
     model.world
         |> Actor.refreshLiveState model.actors
         |> Scene.stampCurrent (Zipper.current model.scenes)
-        |> Engine.callGlobal name args
+        |> Engine.startGlobalThread owner name args
+
+
+{-| The selected actor's action (`Engine.actionThreadsOwner`): what a click
+starts. The game's before anyone is selected.
+-}
+selectedAction : PlayingModel -> Zak.ThreadOwner
+selectedAction model =
+    model.currentActorId
+        |> Maybe.map Engine.actionThreadsOwner
+        |> Maybe.withDefault Engine.gameThreadsOwner
+
+
+{-| Stops the selected actor's current action: a new sentence, or a walk,
+replaces it (DeloresDev's `_verb_tid` and `cancelSentence`). Only the
+player's input does this; a script's own walk doesn't.
+-}
+cancelAction : PlayingModel -> PlayingModel
+cancelAction model =
+    case model.currentActorId of
+        Just actorId ->
+            { model | world = Zak.stopThreads (Engine.actionThreadsOwner actorId) model.world }
+
+        Nothing ->
+            model
+
+
+{-| While input is off (`Engine.isInputLocked`), closes the verb pop-up
+and clears the hover text, as DeloresDev's `inputOff` does with
+`cancelAllInteractions()`. Every frame, so it also catches a block that
+starts while the pop-up is open, from a trigger or a scene's `enter`.
+-}
+dropInteractionsWhileLocked : PlayingModel -> PlayingModel
+dropInteractionsWhileLocked model =
+    if Engine.isInputLocked model.world then
+        { model | verbMenu = Nothing, hoverText = Nothing }
+
+    else
+        model
 
 
 {-| Applies `fn` to the actor with id `id` in `actors` (the model's), if
@@ -386,6 +425,7 @@ initPlaying scenes spriteSheetData textures costumeAnimations sourceTexts =
     let
         world =
             Zak.init (Natives.natives ++ Actor.natives ++ Scene.natives ++ Boot.natives sourceTexts)
+                |> Zak.setThreadOwner Engine.gameThreadsOwner
 
         -- A placeholder camera only: the first `ChangeScene` (from the
         -- boot scripts, applied in `startPlaying`) builds the real one.
@@ -1038,7 +1078,7 @@ playingUpdate msg model =
                                     -- by `exec_sentence`) is actually waiting.
                                     let
                                         ( changes, newWorld ) =
-                                            callZak "_on_actor_arrived" [ targetValue ] accumWithActor
+                                            callZak (Engine.actionThreadsOwner a.id) "_on_actor_arrived" [ targetValue ] accumWithActor
                                     in
                                     { accumWithActor | world = newWorld, pendingChanges = accumWithActor.pendingChanges ++ changes }
 
@@ -1053,27 +1093,33 @@ playingUpdate msg model =
                         |> settleAnimations time
                         |> Camera.update (actorSize model)
                         |> tickZak dt
+                        |> dropInteractionsWhileLocked
                         |> refreshInventory
             in
             ( { newModel | lastFrameTime = time }, Cmd.none )
 
         MouseMoved event ->
-            case model.verbMenu of
-                Just menu ->
-                    -- An open pop-up highlights the row under the mouse;
-                    -- the hover text stays hidden until it closes.
-                    ( { model | verbMenu = Just (VerbMenu.hover (screenPoint event) menu) }
-                    , Cmd.none
-                    )
+            if Engine.isInputLocked model.world then
+                -- No hover text while input is off.
+                ( { model | hoverText = Nothing }, Cmd.none )
 
-                Nothing ->
-                    -- The hover text previews what a left-click would do -- built
-                    -- in Zak (`createHoverText`), for an inventory item (checked
-                    -- first: the row is drawn on top) or a scene object alike --
-                    -- and follows the mouse while it's over one.
-                    ( createHoverText (hoveredTable event model) (screenPoint event) model
-                    , Cmd.none
-                    )
+            else
+                case model.verbMenu of
+                    Just menu ->
+                        -- An open pop-up highlights the row under the mouse;
+                        -- the hover text stays hidden until it closes.
+                        ( { model | verbMenu = Just (VerbMenu.hover (screenPoint event) menu) }
+                        , Cmd.none
+                        )
+
+                    Nothing ->
+                        -- The hover text previews what a left-click would do -- built
+                        -- in Zak (`createHoverText`), for an inventory item (checked
+                        -- first: the row is drawn on top) or a scene object alike --
+                        -- and follows the mouse while it's over one.
+                        ( createHoverText (hoveredTable event model) (screenPoint event) model
+                        , Cmd.none
+                        )
 
         MouseLeft ->
             ( { model | hoverText = Nothing }, Cmd.none )
@@ -1082,31 +1128,40 @@ playingUpdate msg model =
             ( { model | showDebugOverlay = not model.showDebugOverlay }, Cmd.none )
 
         MouseClicked event ->
-            case model.verbMenu of
-                Just menu ->
-                    -- Any click while the pop-up is open is the pop-up's,
-                    -- as real `_clickedDownAt` returns `HANDLED` once it
-                    -- has closed it: a row runs its verb, anywhere else
-                    -- only closes it.
-                    let
-                        closed =
-                            { model | verbMenu = Nothing }
-                    in
-                    case VerbMenu.hitTest (screenPoint event) menu of
-                        Just row ->
-                            let
-                                ( changes, newWorld ) =
-                                    callZak "_on_verb_chosen" [ menu.target, String row.verb ] closed
-                            in
-                            ( { closed | pendingChanges = closed.pendingChanges ++ changes, world = newWorld }
-                            , Cmd.none
-                            )
+            if Engine.isInputLocked model.world then
+                -- A `Thread.with_input_off` block is running, and the player's
+                -- input is off (`Engine.isInputLocked`).
+                ( model, Cmd.none )
 
-                        Nothing ->
-                            ( closed, Cmd.none )
+            else
+                case model.verbMenu of
+                    Just menu ->
+                        -- Any click while the pop-up is open is the pop-up's,
+                        -- as real `_clickedDownAt` returns `HANDLED` once it
+                        -- has closed it: a row runs its verb, anywhere else
+                        -- only closes it.
+                        let
+                            closed =
+                                { model | verbMenu = Nothing }
+                        in
+                        case VerbMenu.hitTest (screenPoint event) menu of
+                            Just row ->
+                                let
+                                    chosen =
+                                        cancelAction closed
 
-                Nothing ->
-                    clickedOutsideMenu event model
+                                    ( changes, newWorld ) =
+                                        callZak (selectedAction chosen) "_on_verb_chosen" [ menu.target, String row.verb ] chosen
+                                in
+                                ( { chosen | pendingChanges = chosen.pendingChanges ++ changes, world = newWorld }
+                                , Cmd.none
+                                )
+
+                            Nothing ->
+                                ( closed, Cmd.none )
+
+                    Nothing ->
+                        clickedOutsideMenu event model
 
         _ ->
             ( model, Cmd.none )
@@ -1134,10 +1189,13 @@ clickedOutsideMenu event model =
 
             else
                 let
+                    clicked =
+                        cancelAction model
+
                     ( changes, newWorld ) =
-                        callZak "_on_object_clicked" [ table ] model
+                        callZak (selectedAction clicked) "_on_object_clicked" [ table ] clicked
                 in
-                ( { model | pendingChanges = changes, world = newWorld }, Cmd.none )
+                ( { clicked | pendingChanges = changes, world = newWorld }, Cmd.none )
     in
     -- Don't start another script if we still consuming
     --    changes from previous run
@@ -1170,7 +1228,8 @@ clickedOutsideMenu event model =
                                 )
 
                     Nothing ->
-                        -- Clicked on scene instead
+                        -- Clicked on the floor: a walk, which cancels
+                        -- the current action.
                         let
                             changes =
                                 case model.currentActorId |> Maybe.andThen (\id -> Actor.get id model.actors) of
@@ -1186,7 +1245,7 @@ clickedOutsideMenu event model =
                                         -- Nobody's selected yet -- no one to walk.
                                         []
                         in
-                        ( { model | pendingChanges = changes }, Cmd.none )
+                        ( cancelAction { model | pendingChanges = changes }, Cmd.none )
 
     else
         ( model, Cmd.none )
@@ -1292,7 +1351,7 @@ callTrigger actor crossing model =
         ( Just triggerValue, Just actorValue ) ->
             let
                 ( changes, world ) =
-                    callZak "_on_trigger" [ triggerValue, actorValue, Bool entered ] model
+                    callZak (Engine.sceneThreadsOwner (Zipper.current model.scenes).id) "_on_trigger" [ triggerValue, actorValue, Bool entered ] model
             in
             { model | world = world, pendingChanges = model.pendingChanges ++ changes }
 
@@ -1441,7 +1500,7 @@ applyChangesHelp dt changes model =
                                     Just targetValue ->
                                         let
                                             ( resolvedChanges, newWorld ) =
-                                                callZak "_on_actor_arrived" [ targetValue ] newModel
+                                                callZak (Engine.actionThreadsOwner actorId) "_on_actor_arrived" [ targetValue ] newModel
                                         in
                                         applyChangesHelp dt (resolvedChanges ++ rest) { newModel | world = newWorld }
 
@@ -1548,10 +1607,10 @@ applyChangesHelp dt changes model =
                                                 newActors =
                                                     updateActor actorId (Actor.placeIntoScene size (Actor.absUsePosition door) (Direction.opposite door.useDirection) sceneId) model.actors
 
-                                                -- Queue changes found in scene "exit" and "enter" scripts
-                                                -- (Zak-first, same fallback shape Actor.runScript uses).
-                                                -- The old scene's local threads already stopped when
-                                                -- `Scene.enter_from` asked for this change.
+                                                -- Queue changes found in scene "exit" and "enter" scripts.
+                                                -- The old scene's threads already stopped when
+                                                -- `Scene.enter_from` asked for this change; `runExit`
+                                                -- stops those its `exit` starts.
                                                 ( exitChanges, world1 ) =
                                                     Scene.runExit oldScene model.world
 

@@ -1,6 +1,7 @@
 module Engine.Natives exposing (natives)
 
-{-| The two genuinely irreducible primitives `define_actor`/`define_scene`
+{-| The engine's global natives: `_start_input_off` (see `startInputOff`),
+and the two genuinely irreducible primitives `define_actor`/`define_scene`
 need, and can't get from Zak itself — everything else that used to live
 here (`_base_actor`, `define_actor`, `define_scene`, `define_object`, all
 `Zak.nativeExpression` string literals) has moved to real `.zak` files
@@ -66,7 +67,26 @@ natives =
     -- default (a world with no scenes loaded, as in the tests); the
     -- game seeds the real one over it (`Engine.Boot.seedScenes`).
     , ( "_scenes", Zak.nativeExpression "{}" )
+    , ( "_start_input_off", Zak.nativeFunction startInputOff )
     ]
+
+
+{-| `_start_input_off(body)`: starts `body` as a thread owned by
+`Engine.inputOffThreadsOwner`, so the player's input is off while it runs
+(`Engine.isInputLocked`), and gives back its id. `Thread.with_input_off`
+(`Game/SystemHelpers.zak`) joins it: an engine native can't add a field
+to Zak's own `Thread` namespace, as the `Thread.wait_while_*` helpers
+there explain.
+-}
+startInputOff : List Value -> World -> Result Problem ( Value, World )
+startInputOff args world =
+    case args of
+        [ body ] ->
+            Zak.startThread Engine.inputOffThreadsOwner body [] world
+                |> Result.mapError Zak.errorProblem
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
 
 
 {-| `_create_actor(name, table)` — the one piece of `define_actor`'s own

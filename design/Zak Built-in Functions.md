@@ -290,9 +290,8 @@ Everything else on this page runs to completion the moment it's called — there
 | Function | Description |
 |---|---|
 | `Thread.start(closure)` | Spawns `closure` (called with no arguments) as an independent thread. Returns the new thread's id (a `Number`) immediately — never blocks the caller, no matter what `closure` goes on to do. |
-| `Thread.start_global(closure)` | Same as `start` — spawns and returns a thread id the same way. `isGlobal` is recorded on the resulting thread, but nothing currently treats a global thread any differently (see "Not yet implemented" below). |
 | `Thread.wait_for(seconds)` | Suspends the calling thread until at least `seconds` of elapsed tick time have passed. `seconds` may be fractional. |
-| `Thread.join(thread_id)` | Suspends the calling thread until the thread named by `thread_id` (an id previously returned by `start`/`start_global`) is no longer running. An unknown or already-finished `thread_id` isn't an error — see "`join` on an unknown id" below. |
+| `Thread.join(thread_id)` | Suspends the calling thread until the thread named by `thread_id` (an id previously returned by `start`) is no longer running. An unknown or already-finished `thread_id` isn't an error — see "`join` on an unknown id" below. |
 | `Thread.wait_while(predicate)` | Suspends the calling thread, calling `predicate()` (no arguments) once per tick, until it returns `false`. The generic "poll until a condition clears" primitive — see "`wait_while`: generic, not game-specific" below. |
 
 No frame-counted, tick-based sibling to `wait_for` (the reference engine's `breakhere`'s own would-be port) — see "Decided: no tick-counted wait" below for why.
@@ -368,7 +367,7 @@ Deliberately does **not** attempt real Dinky's two *named* siblings, `breakwhile
 
 `Thread.wait_for(0)` is the poll interval inside `wait_while`'s own loop, not real Dinky's coarser 0.5s (`breakwhile($a)`'s own macro-expanded `breaktime(0.5)`) — confirmed `wait_for(0)` resumes on the very next tick (`elapsed + dt >= seconds` is immediately true once `seconds = 0`), matching the tighter, real per-tick cadence the reference engine's own native `breakwhilewalking`/`breakwhiletalking` presumably have, rather than the generic macro's own looser one — this project only has the one primitive, so it uses the tighter of the two rather than guessing at which real call sites wanted which.
 
-**Not yet implemented:** `start_global` records `isGlobal` on the spawned thread, but nothing currently reads it — there's no dialog/cutscene concept on the Zak side yet for a "global" thread to behave differently around.
+**Removed (2026-10-08):** `start_global`. Threads now have owners instead (`design/Cutscene.md`, phase 1).
 
 ### Naming history: `break` → `yield` → `wait_for`/`join`
 

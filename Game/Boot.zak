@@ -236,11 +236,8 @@ include("Scenes/MainStreet.zak")
 # here is what matters now, not file-include order: `defineHero`/
 # `defineDave` first (so `Dave` already exists as a global by the time
 # `defineDiner`'s own `Actor.place_at(Dave, Diner, ...)` call needs it),
-# scenes after. (`defineCoroner` stays commented out below, same as
-# before -- `defineDiner`'s own `Actor.place_at(Coroner, ...)` call
-# still references it unconditionally and still errors as a result; a
-# real, pre-existing issue, flagged in `Diner.zak` itself, not fixed
-# here.)
+# scenes after. (`defineCoroner` stays commented out below, and so does
+# `Diner.zak`'s `Actor.place_at(Coroner, ...)`, which needs it.)
 #
 # `Actor.select(Delores)` right after `defineHero()` -- matches real
 # `Boot.dinky:130`'s own `setSelectedActor(delores)`, called once, right
@@ -248,34 +245,18 @@ include("Scenes/MainStreet.zak")
 # `Engine.Actor.heroId` Elm constant: `Delores` is already a resolvable
 # global by this point (`define_actor`'s own `bindGlobal`, same mechanism
 # already proven for `Coroner`/`Diner` cross-function references above).
-# Without this call, no actor is ever selected -- `Main.elm`'s own
-# `tryStartPlaying` logs a warning and nobody gets placed in the starting
-# scene, rather than crashing (see its own doc).
+# Without it, `Scene.enter_from` below has no actor to place
+# (`UndefinedName "_current_actor"`), and boot fails.
 #
 # `Scene.enter_from(Diner.MainStreetDoor)`, last, places Delores into the
-# starting scene for real -- real content, not an Elm-synthesized
-# `ChangeRoom`. Needs `defineDiner()` to have already run (so `Diner`,
-# and its own nested `MainStreetDoor` field, resolve) and `Actor.select`
-# to have already run (`Scene.enter_from` reads the live selection,
-# `UndefinedName "_current_actor"` otherwise) -- both already true by
-# this point. `Main.elm`'s own `startPlaying` used to build this same
-# `ChangeRoom` by hand, off a hardcoded `World.startupDoor = "MainStreetDoor"`
-# constant; this is that replaced.
-#
-# Wrapped in `Scene.transition(FX_BLINDS_DOWN/FX_BLINDS_UP, ...)` +
-# `Thread.wait_for(...)`, the same idiom every other real scene entry uses
-# now (`Diner.zak`'s `MainStreetDoor.verb_use`, `MainStreet.zak`'s
-# `dinerDoor.verb_use`) -- real DeloresDev's own `overlayColorTo(...)`/
-# `breaktime(...)` and real `engines/twp`'s own `roomFade(...)`/
-# `breaktime(...)` both confirm a scene entry is never silent, always
-# script-triggered, never automatic (`Engine.SceneFx`'s own doc has the
-# fuller writeup of why this moved out of Elm entirely). Wrapped in
-# `Thread.start(...)`, not called bare -- `main()` itself runs the same
-# non-suspending way a verb body does (`Engine.call`'s own
-# doc), so `Thread.wait_for` can't be called directly here; `Thread.
-# start`'s own body still runs the `FX_BLINDS_DOWN` call immediately,
-# synchronously, up to that first real suspend point (its own doc), so
-# nothing about this is delayed except what's actually meant to wait.
+# starting scene, as real content: the starting scene is decided here,
+# nowhere in Elm. It needs `defineDiner()` (so `Diner.MainStreetDoor`
+# resolves) and `Actor.select` to have run first. It's an instant cut,
+# like every scene entry: `Scene.transition` is there for a script that
+# wants one. `main()` runs as a thread the game owns
+# (`Engine.Boot.callMain`), so it can wait, but the first scene has to be
+# entered before its first wait: boot fails if it's still in `Scene.void`
+# once `main()` first waits or returns.
 let main = function():
     print("Boot.zak: main() running...")
     defineHero()
@@ -291,11 +272,6 @@ let main = function():
     # assignment (and, when skipping the intro, the camera).
     pickup_object(Inventory.assignment, Delores)
     pickup_object(Inventory.camera, Delores)
-    Thread.start(function():
-        # Scene.transition(FX_BLINDS_DOWN, 0.4)
-        # Thread.wait_for(0.4)
-        Scene.enter_from(Diner.MainStreetDoor)
-        # Scene.transition(FX_BLINDS_UP, 0.4)
-    end)
+    Scene.enter_from(Diner.MainStreetDoor)
     return nil
 end

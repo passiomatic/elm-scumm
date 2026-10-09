@@ -39,7 +39,7 @@ let defineAlleyway = function():
         end,
 
         # Real `flickerLight`: the blue neon sign blinks at random. Its
-        # thread is local, so it stops when Delores leaves the scene.
+        # thread belongs to the scene, so it stops when Delores leaves it.
         flicker_light = function(self):
             let neon = self.blueNeon
             Actor.set_state(neon, OFF)
@@ -174,8 +174,7 @@ let defineAlleyway = function():
                 return nil
             end,
             verb_turn = function(self):
-                # inputOff(...) -- not ported: no input lock yet
-                Thread.start(function():
+                Thread.with_input_off(function():
                     Actor.play_animation(Delores, "reach_med")
                     # breakwhilesound(playSoundAt(SOUNDID(groan), delores)) -- not ported: no audio yet
                     Thread.wait_for(1.5)

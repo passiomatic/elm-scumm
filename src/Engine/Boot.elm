@@ -103,22 +103,19 @@ natives sourceTexts =
     [ ( "include", Zak.nativeInclude (\path -> Dict.get path sourceTexts) ) ]
 
 
-{-| Calls `main()` -- deliberately *not* a `Dict.get "main"` pre-check
-followed by `Zak.call`: checked the real reference architecture
-first (`Helpers/SystemHelpers.dinky:30-32`), and there's no bespoke
-"main is missing" diagnostic there either. The engine-invoked hook is
-`_main()` (same underscore convention as `_initRoom`/`_initObject`), and
-its *entire* body is just `main()` -- a real game with no `main` of its
-own just gets an ordinary "undefined function" failure the moment `_main`
-tries to call it, the same as any other typo. Mirrored here exactly: run
-`"main()"` as one more program via `runIncremental`, so a missing `main`
-surfaces as the completely ordinary `UndefinedName "main"`
-`Zak.Error` the interpreter already produces for any undefined
-reference, not a special case invented for this one name.
+{-| Runs `main()` as a thread the game owns (`Engine.gameThreadsOwner`),
+so it can wait, and the threads it starts live for the whole game. What it
+queues before its first wait is what boot applies; the first scene must be
+entered by then (`Scene.void`).
+
+`main` is looked up by running `return main`, so a missing one is the
+ordinary `UndefinedName "main"` error, as in DeloresDev, where `_main()`
+just calls `main()` (`Helpers/SystemHelpers.dinky:30-32`).
 -}
 callMain : World -> Result BootError World
 callMain state =
-    Zak.run "main()" state
+    Zak.run "return main" state
+        |> Result.andThen (\( main, state1 ) -> Zak.startThread Engine.gameThreadsOwner main [] state1)
         |> Result.map Tuple.second
         |> Result.mapError ScriptError
 

@@ -221,7 +221,9 @@ let exit_scene_from_door = function(from, to):
     end
     if Table.get_default(to, "autoclose", false):
         to.default_verb = "verb_open"
-        # A verb body can't suspend, so the wait runs in its own thread.
+        # Closes in parallel with what follows, in a thread of the actor's
+        # action: a click within its wait would cancel it (accepted for now,
+        # design/Cutscene.md).
         Thread.start(function():
             Thread.wait_for(0.1)
             to.verb_close(to)
@@ -269,6 +271,30 @@ end
 
 Thread.wait_while_animating = function(actor):
     Thread.wait_while(function(): return Actor.is_animating(actor) end)
+    return nil
+end
+
+# ----------------------------------------------------------------------------
+#
+#  Real `inputOff(code)` (`SystemHelpers.dinky:738-748`): turns the
+#  player's input off, runs `body`, and turns it back on, for a short
+#  sequence the player mustn't interrupt (the Alleyway valve). It can't be
+#  skipped. The caller waits for `body` to end, so it has to be a thread,
+#  as every script entry point is.
+#
+#  `_start_input_off` (`Engine.Natives`) starts `body` as a thread of the
+#  engine's input-off owner, and input is off while that owner has threads
+#  (`Engine.isInputLocked`): the threads `body` starts keep it off too.
+#  The caller joins `body`'s own thread, as `breakwhilerunning(startthread
+#  (code))` does, rather than waiting for the owner to have no threads: a
+#  nested block would otherwise wait for the outer one, which is waiting
+#  for it. `Thread.join` waits at least one tick, so the caller carries on
+#  a frame or two after `body` ends; input is back on as soon as it does.
+#
+# ----------------------------------------------------------------------------
+
+Thread.with_input_off = function(body):
+    Thread.join(_start_input_off(body))
     return nil
 end
 
@@ -762,9 +788,10 @@ end
 # `_triggerCallback` (`SystemHelpers.dinky:1105-1127`), minus `any_actor`
 # and the `trigger(actor, state)` form, which no ported room uses:
 # a `once` trigger is turned off, then its `trigger_enter` or
-# `trigger_leave` runs as `callback(trigger, actor)`, in a thread of its
-# own as TWP's `callTrigger` does, so it can wait and stops on a room
-# change.
+# `trigger_leave` runs as `callback(trigger, actor)`. The engine runs
+# this as a thread the current scene owns, as TWP's `callTrigger` runs the
+# callback in a thread of its own, so the callback can wait and stops when
+# the scene is left.
 let _on_trigger = function(trigger, actor, entered):
     if Table.get_default(trigger, "once", false):
         Scene.enable_trigger(trigger, false)
@@ -774,9 +801,7 @@ let _on_trigger = function(trigger, actor, entered):
         callback = Table.get_default(trigger, "trigger_enter", nil)
     end
     if callback != nil:
-        Thread.start(function():
-            callback(trigger, actor)
-        end)
+        callback(trigger, actor)
     end
     return nil
 end

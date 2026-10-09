@@ -555,7 +555,65 @@ suite =
                         ()
             ]
         , describe "runEnter / runExit (the scene's Zak enter/exit hooks)" <|
-            [ test "no zakBehavior at all -- entering and exiting change nothing" <|
+            [ test "enter runs as a thread the scene owns: it can wait, and what it starts is the scene's" <|
+                \_ ->
+                    let
+                        ( value, state ) =
+                            runWithState
+                                """
+                                return define_scene("Diner", {
+                                    enter = function(self, from_door):
+                                        Thread.start(function(): Thread.wait_for(10) end)
+                                        Thread.wait_for(1)
+                                        Actor.say_line(self, "Later.")
+                                        return nil
+                                    end
+                                })
+                                """
+
+                        scene =
+                            Scene.make "Diner" |> Scene.setZakBehavior value |> (\diner -> { diner | id = 3 })
+
+                        ( changes, entered ) =
+                            Scene.runEnter scene state
+
+                        said world =
+                            hostEffects world |> List.filter (\effect -> effect.name == "say_line") |> List.length
+                    in
+                    ( ( List.member (ActorSay 3 "Later." []) changes, Zak.threadCount entered )
+                    , ( Zak.hasThreads (Engine.sceneThreadsOwner 3) entered, said (Tuple.second (Zak.tick 1 entered)) )
+                    )
+                        |> Expect.equal ( ( False, 2 ), ( True, 1 ) )
+            , test "runExit stops the scene's threads, those its exit starts included" <|
+                \_ ->
+                    let
+                        ( value, state ) =
+                            runWithState
+                                """
+                                return define_scene("Diner", {
+                                    enter = function(self, from_door):
+                                        Thread.start(function(): Thread.wait_for(10) end)
+                                        return nil
+                                    end,
+                                    exit = function(self):
+                                        Thread.start(function(): Thread.wait_for(10) end)
+                                        return nil
+                                    end
+                                })
+                                """
+
+                        scene =
+                            Scene.make "Diner" |> Scene.setZakBehavior value |> (\diner -> { diner | id = 3 })
+
+                        ( _, entered ) =
+                            Scene.runEnter scene state
+
+                        ( _, left ) =
+                            Scene.runExit scene entered
+                    in
+                    ( Zak.threadCount entered, Zak.threadCount left )
+                        |> Expect.equal ( 1, 0 )
+            , test "no zakBehavior at all -- entering and exiting change nothing" <|
                 \_ ->
                     let
                         ( _, state ) =
@@ -682,41 +740,52 @@ suite =
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "it stops the local threads started before it, right away, and keeps the global ones and those started after it" <|
+            , test "it stops the current scene's threads right away, and keeps the actor's action, which carries on" <|
                 \_ ->
+                    let
+                        runAs owner source world =
+                            Zak.run source (Zak.setThreadOwner owner world)
+                                |> Result.map Tuple.second
+                                |> Result.mapError Zak.errorProblem
+
+                        stampDiner world =
+                            case Zak.getGlobal "Diner" world of
+                                Just diner ->
+                                    Scene.stampCurrent (Scene.make "Diner" |> Scene.setZakBehavior diner) world
+
+                                Nothing ->
+                                    world
+                    in
                     case
                         runWithStateResult
                             """
+                            let setup = function():
+                                define_scene("Diner", {})
+                                return nil
+                            end
+                            setup()
                             let door = define_actor("MainStreetDoor", {})
                             let hero = define_actor("Delores", {})
                             Actor.select(hero)
-                            let ran = { before = false, global = false, after = false }
-                            Thread.start(function():
-                                Thread.wait_for(10)
-                                ran.before = true
-                            end)
-                            Thread.start_global(function():
-                                Thread.wait_for(10)
-                                ran.global = true
-                            end)
-                            Scene.enter_from(door)
-                            Thread.start(function():
-                                Thread.wait_for(10)
-                                ran.after = true
-                            end)
+                            let ran = { scene = false, action = false }
                             return ran
                             """
+                            |> Result.andThen
+                                (\( ran, world ) ->
+                                    stampDiner world
+                                        |> runAs (Engine.sceneThreadsOwner 3) "Thread.start(function():\n    Thread.wait_for(10)\n    ran.scene = true\nend)"
+                                        |> Result.andThen (runAs (Engine.actionThreadsOwner 1000) "Thread.start(function():\n    Thread.wait_for(10)\n    ran.action = true\nend)")
+                                        |> Result.andThen (runAs (Engine.actionThreadsOwner 1000) "Scene.enter_from(door)")
+                                        |> Result.map (Tuple.pair ran)
+                                )
                     of
-                        Ok ( ran, state ) ->
+                        Ok ( ran, world ) ->
                             let
                                 ( _, finished ) =
-                                    Zak.tick 10 state
+                                    Zak.tick 10 world
                             in
-                            -- the local thread started before enter_from was
-                            -- stopped; the global one and the one started after
-                            -- it ran to the end.
-                            ( Zak.threadCount state, Zak.fields ran finished )
-                                |> Expect.equal ( 2, Just (Dict.fromList [ ( "before", Bool False ), ( "global", Bool True ), ( "after", Bool True ) ]) )
+                            ( Zak.threadCount world, Zak.fields ran finished )
+                                |> Expect.equal ( 1, Just (Dict.fromList [ ( "scene", Bool False ), ( "action", Bool True ) ]) )
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)

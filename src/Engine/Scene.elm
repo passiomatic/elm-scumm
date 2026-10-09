@@ -566,51 +566,64 @@ setZakBehavior value scene =
     { scene | zakBehavior = Just value }
 
 
-{-| Runs this scene's `enter` hook: if `scene.zakBehavior` is set and its table defines an `"enter"`
-field, that Zak function runs (as `enter(self, from_door)`, matching
-Dinky's own `enter(from_door=null)` shape; `from_door` is always `Nil` for
-now -- no door carries its own Zak table yet), draining whatever effects it
-queues into `WorldChange`s (`Engine.call`).
-A scene with no Zak `enter` changes nothing.
+{-| Runs this scene's `enter` hook, if its Zak table has one, as
+`enter(self, from_door)` (Dinky's `enter(from_door=null)`; `from_door` is
+always `nil` for now): as a thread the scene owns
+(`Engine.sceneThreadsOwner`), so `enter` can wait, and what it starts
+(Dave's cooking, the Alleyway neon) is the scene's and stops when the scene
+is left. What it queues before its first wait comes back as
+`WorldChange`s. A scene with no `enter` changes nothing.
 -}
 runEnter : Scene -> World -> ( List WorldChange, World )
-runEnter scene state =
-    case zakHook "enter" [ Nil ] scene state of
-        Just result ->
-            result
+runEnter scene world =
+    case zakHook "enter" scene world of
+        Just ( selfValue, fnValue ) ->
+            Engine.startThread (Engine.sceneThreadsOwner scene.id) fnValue [ selfValue, Nil ] world
 
         Nothing ->
-            ( [], state )
+            ( [], world )
 
 
-{-| Runs this scene's `exit` hook -- same shape as `runEnter`, but
-calling `exit(self)` with no extra argument, matching Dinky's own
-`exit()` shape.
+{-| Leaves this scene: runs its `exit` hook, if any, as `exit(self)`
+(Dinky's `exit()`), then stops every thread the scene owns -- those
+`exit` started too. `exit` is a plain call, so it can't wait: the scene
+it belongs to is going away.
 -}
 runExit : Scene -> World -> ( List WorldChange, World )
-runExit scene state =
-    case zakHook "exit" [] scene state of
-        Just result ->
-            result
+runExit scene world =
+    let
+        owner =
+            Engine.sceneThreadsOwner scene.id
 
-        Nothing ->
-            ( [], state )
+        ( changes, world1 ) =
+            case zakHook "exit" scene world of
+                Just ( selfValue, fnValue ) ->
+                    world
+                        |> Zak.setThreadOwner owner
+                        |> Engine.call fnValue [ selfValue ]
+                        |> Tuple.mapSecond (Zak.setThreadOwner Engine.gameThreadsOwner)
+
+                Nothing ->
+                    ( [], world )
+    in
+    ( changes, Zak.stopThreads owner world1 )
 
 
-zakHook : String -> List Value -> Scene -> World -> Maybe ( List WorldChange, World )
-zakHook fieldName extraArgs scene state =
+{-| This scene's Zak table and its hook named `fieldName`, if it has both.
+-}
+zakHook : String -> Scene -> World -> Maybe ( Value, Value )
+zakHook fieldName scene world =
     scene.zakBehavior
         |> Maybe.andThen
             (\selfValue ->
-                Zak.getField fieldName selfValue state
-                    |> Maybe.map (\fnValue -> Engine.call fnValue (selfValue :: extraArgs) state)
+                Zak.getField fieldName selfValue world
+                    |> Maybe.map (\fnValue -> ( selfValue, fnValue ))
             )
 
 
 find : SceneId -> Zipper Scene -> Maybe (Zipper Scene)
 find id scenes =
     Zipper.findFirst (\scene -> scene.id == id) scenes
-
 
 
 {-| Makes `scene` the one `Scene.current()` returns: binds its Zak table
@@ -706,13 +719,14 @@ rather than inventing a new `Problem` case just for this, since
 that's exactly what's true: the reserved global genuinely isn't bound
 yet.
 
-Leaving a scene stops its local threads, as TWP's `exitRoom` does ("stop
-all local threads", `engines/twp/twp.cpp:1725`), and this native does it
-right away (`Zak.stopLocalThreads`): in DeloresDev
-`enterRoom` is synchronous, so the old scene's local threads stop before
-the script's next line. Threads started with `Thread.start_global`, and
-threads started after this call (e.g. `exit_scene_from_door`'s autoclose
-thread), keep running. So does the thread that called it, if it's still
+Leaving a scene stops the threads it owns, as TWP's `exitRoom` stops the
+local ones (`engines/twp/twp.cpp:1725`), and this native does it right
+away (`Zak.stopThreads` on `Engine.sceneThreadsOwner` of the current
+scene, `_current_scene`): in DeloresDev `enterRoom` is synchronous, so the
+old scene's threads stop before the script's next line. A door's verb
+belongs to the actor's action, not the scene, so it carries on (TWP has to
+spare the calling thread for that). Before the first scene, there's no
+current scene and nothing to stop. So does the thread that called it, if it's still
 running: only a suspended thread can be stopped. The scene change itself
 is still deferred until Main applies the effect, so the old scene's exit
 hook runs after its threads have stopped.
@@ -723,7 +737,7 @@ enterFromNative args world =
         [ doorValue ] ->
             case ( Engine.currentActorId world, Engine.actorId world doorValue ) of
                 ( Just actorId, Just doorId ) ->
-                    Ok ( Nil, Zak.emitEffect "enter_scene" [ Engine.idValue actorId, Engine.idValue doorId ] (Zak.stopLocalThreads world) )
+                    Ok ( Nil, Zak.emitEffect "enter_scene" [ Engine.idValue actorId, Engine.idValue doorId ] (stopCurrentSceneThreads world) )
 
                 ( Nothing, _ ) ->
                     Err (UndefinedName "_current_actor")
@@ -733,6 +747,18 @@ enterFromNative args world =
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| Stops the threads of the scene `Scene.current()` returns, if any.
+-}
+stopCurrentSceneThreads : World -> World
+stopCurrentSceneThreads world =
+    case Zak.getGlobal "_current_scene" world |> Maybe.andThen (Engine.sceneId world) of
+        Just id ->
+            Zak.stopThreads (Engine.sceneThreadsOwner id) world
+
+        Nothing ->
+            world
 
 
 {-| `Scene.transition(name, time)` — queues a `"start_fx"` effect naming a

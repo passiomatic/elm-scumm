@@ -35,6 +35,7 @@ Zak code (not their comments).
 -}
 
 
+import Engine
 import Engine.Boot as Boot
 import Zak exposing (World)
 
@@ -47,7 +48,7 @@ loadHelpers : World -> World
 loadHelpers world =
     List.foldl
         (\source result -> Result.andThen (Zak.run source >> Result.map Tuple.second) result)
-        (Ok world)
+        (Ok (Zak.setThreadOwner Engine.gameThreadsOwner world))
         [ helpersSource, actorHelpersSource, systemHelpersSource, inventoryHelpersSource ]
         |> Result.mapError (Zak.errorToString "")
         |> (\result ->
@@ -317,6 +318,11 @@ systemHelpersSource =
 
     Thread.wait_while_animating = function(actor):
         Thread.wait_while(function(): return Actor.is_animating(actor) end)
+        return nil
+    end
+
+    Thread.with_input_off = function(body):
+        Thread.join(_start_input_off(body))
         return nil
     end
 
@@ -612,9 +618,7 @@ systemHelpersSource =
             callback = Table.get_default(trigger, "trigger_enter", nil)
         end
         if callback != nil:
-            Thread.start(function():
-                callback(trigger, actor)
-            end)
+            callback(trigger, actor)
         end
         return nil
     end

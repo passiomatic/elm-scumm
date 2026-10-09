@@ -3,7 +3,7 @@ port module Tools.SceneStudio exposing (main)
 {-| A standalone editor for a `Scene` and its declared `objects` —
 separate from the actual game (`Main.elm`), the same way `AnimationStudio`
 is. Renders the scene's `background`, its parallax `layers`, and its
-`objects` -- no walkboxes yet. Starts with nothing loaded and accepts
+`objects`, plus its walkboxes on demand. Starts with nothing loaded and accepts
 _any_ scene JSON dropped onto it (see `sceneFileDecoder`/
 `viewEmptyState`) -- read via `elm/file`'s `File.toString`, decoded with
 the same `Scene.codec` an `Http.get` used to (back when this tool only
@@ -140,6 +140,7 @@ import Engine.Rect as Rect exposing (Rect)
 import Engine.Lighting exposing (Light)
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
+import Engine.Walkbox exposing (Walkbox)
 import File exposing (File)
 import Html exposing (Html, div, option, select, text)
 import Html.Attributes exposing (checked, id, selected, style, type_, value)
@@ -230,6 +231,7 @@ type alias Model =
     , hiddenLayerZOrders : Set Int
     , ambientLightEnabled : Bool
     , lightsVisible : Bool
+    , walkboxesVisible : Bool
     , objectFilter : String
     , isDraggingOver : Bool
     , selectedSceneFile : Maybe File
@@ -250,6 +252,7 @@ type Msg
     | ChangedAmbientLight String
     | ToggledAmbientLight Bool
     | ToggledLights Bool
+    | ToggledWalkboxes Bool
     | ChangedUseDirection String
     | ChangedUsePositionX String
     | ChangedUsePositionY String
@@ -298,6 +301,7 @@ init lastSceneFileName =
             , hiddenLayerZOrders = Set.empty
             , ambientLightEnabled = False
             , lightsVisible = False
+            , walkboxesVisible = False
             , objectFilter = ""
             , isDraggingOver = False
             , selectedSceneFile = Nothing
@@ -368,6 +372,7 @@ update msg model =
                         , hiddenLayerZOrders = Set.empty
                         , ambientLightEnabled = False
                         , lightsVisible = False
+                        , walkboxesVisible = False
                         , objectFilter = ""
                       }
                     , Cmd.batch [ fetchSpriteSheetCmd scene, saveLastSceneFileName fileName ]
@@ -487,6 +492,9 @@ update msg model =
 
         ToggledLights isVisible ->
             ( { model | lightsVisible = isVisible }, Cmd.none )
+
+        ToggledWalkboxes isVisible ->
+            ( { model | walkboxesVisible = isVisible }, Cmd.none )
 
         ChangedObjectFilter filter ->
             ( { model | objectFilter = filter }, Cmd.none )
@@ -765,7 +773,7 @@ viewLoadedLayout model scene sheet =
                 , style "overflow" "auto"
                 , style "background" "#1e1e1e"
                 ]
-                [ viewScene model.zoom model.selectedObjectName model.hiddenLayerZOrders model.ambientLightEnabled model.lightsVisible scene sheet ]
+                [ viewScene model.zoom model.selectedObjectName model.hiddenLayerZOrders model.ambientLightEnabled model.lightsVisible model.walkboxesVisible scene sheet ]
             ]
         , viewInspector model
         ]
@@ -980,7 +988,7 @@ viewInspector model =
                     [ text "No object selected — pick one above, or click one in the scene." ]
         , case model.scene of
             Loaded scene ->
-                viewSceneSection model.ambientLightEnabled model.lightsVisible scene
+                viewSceneSection model.ambientLightEnabled model.lightsVisible model.walkboxesVisible scene
 
             _ ->
                 text ""
@@ -1142,8 +1150,8 @@ now follows (see `viewAmbientLightRow`). Carries the `margin-top: auto`
 that pushes this and `viewLayersSection` (which follows it directly, no
 `auto` of its own) to the bottom of the inspector's flex column together.
 -}
-viewSceneSection : Bool -> Bool -> Scene -> Html Msg
-viewSceneSection ambientLightEnabled lightsVisible scene =
+viewSceneSection : Bool -> Bool -> Bool -> Scene -> Html Msg
+viewSceneSection ambientLightEnabled lightsVisible walkboxesVisible scene =
     div [ style "padding" "0.75rem", style "margin-top" "auto" ]
         [ Html.h2
             [ style "font-size" "var(--text-sm)"
@@ -1154,6 +1162,38 @@ viewSceneSection ambientLightEnabled lightsVisible scene =
             [ text "Scene" ]
         , viewAmbientLightRow ambientLightEnabled scene.lighting.ambient
         , viewLightsRows lightsVisible scene.lighting.lights
+        , viewWalkboxesRow walkboxesVisible scene.walkboxes
+        ]
+
+
+{-| A "Walkboxes" checkbox, laid out like `viewLightsRows`' own, toggling
+`viewWalkboxesOverlay` on the stage. Disabled for a scene with no
+walkboxes.
+-}
+viewWalkboxesRow : Bool -> List Walkbox -> Html Msg
+viewWalkboxesRow walkboxesVisible walkboxes =
+    div
+        [ style "display" "flex"
+        , style "align-items" "center"
+        , style "gap" "0.5rem"
+        , style "padding" "0.5rem"
+        ]
+        [ Html.label
+            [ style "display" "flex"
+            , style "align-items" "center"
+            , style "gap" "0.5rem"
+            , style "cursor" "pointer"
+            , style "flex" "1"
+            ]
+            [ Html.input
+                [ type_ "checkbox"
+                , checked (walkboxesVisible && not (List.isEmpty walkboxes))
+                , Html.Attributes.disabled (List.isEmpty walkboxes)
+                , onCheck ToggledWalkboxes
+                ]
+                []
+            , text ("Walkboxes (" ++ String.fromInt (List.length walkboxes) ++ ")")
+            ]
         ]
 
 
@@ -1670,8 +1710,8 @@ technique `AnimationStudio`'s `viewCharacter` already uses, for the
 same reason: `transform` doesn't affect layout/box size, so the
 scrollable parent needs the true on-screen footprint given explicitly.
 -}
-viewScene : Float -> Maybe String -> Set Int -> Bool -> Bool -> Scene -> SpriteSheet -> Html Msg
-viewScene zoom selectedObjectName hiddenLayerZOrders ambientLightEnabled lightsVisible scene sheet =
+viewScene : Float -> Maybe String -> Set Int -> Bool -> Bool -> Bool -> Scene -> SpriteSheet -> Html Msg
+viewScene zoom selectedObjectName hiddenLayerZOrders ambientLightEnabled lightsVisible walkboxesVisible scene sheet =
     let
         imageUrl : String
         imageUrl =
@@ -1696,6 +1736,14 @@ viewScene zoom selectedObjectName hiddenLayerZOrders ambientLightEnabled lightsV
         lightsOverlay =
             if lightsVisible then
                 [ viewLightsOverlay scene ]
+
+            else
+                []
+
+        walkboxesOverlay : List (Html msg)
+        walkboxesOverlay =
+            if walkboxesVisible then
+                [ viewWalkboxesOverlay scene ]
 
             else
                 []
@@ -1731,6 +1779,7 @@ viewScene zoom selectedObjectName hiddenLayerZOrders ambientLightEnabled lightsV
             (List.map (viewParallaxLayer imageUrl sheet) visibleLayers
                 ++ List.map (viewObject selectedObjectName imageUrl sheet) scene.objects
                 ++ ambientLightOverlay
+                ++ walkboxesOverlay
                 ++ lightsOverlay
                 ++ selectedMarkers
             )
@@ -1873,6 +1922,49 @@ viewLightsOverlay scene =
         , style "overflow" "visible"
         ]
         (List.concatMap viewLight scene.lighting.lights)
+
+
+{-| Every walkbox, drawn the way the game's debug overlay draws them
+(`Engine.Ui.DebugOverlay`): a lime outline over a faint green fill.
+All of them, including named ones a script could hide, since the
+studio runs no scripts. Polygons are in scene pixels, like every other
+marker here. Sits above the ambient overlay (so it isn't tinted) and
+below the lights and the selected object's markers.
+-}
+viewWalkboxesOverlay : Scene -> Html msg
+viewWalkboxesOverlay scene =
+    let
+        f =
+            String.fromFloat
+
+        pointsAttr points =
+            points
+                |> List.map (\p -> f p.x ++ "," ++ f p.y)
+                |> String.join " "
+    in
+    Svg.svg
+        [ SvgAttr.width (f scene.size.x)
+        , SvgAttr.height (f scene.size.y)
+        , SvgAttr.viewBox ("0 0 " ++ f scene.size.x ++ " " ++ f scene.size.y)
+        , style "position" "absolute"
+        , style "left" "0"
+        , style "top" "0"
+        , style "z-index" "999997"
+        , style "pointer-events" "none"
+        , style "overflow" "visible"
+        ]
+        (List.map
+            (\walkbox ->
+                Svg.polygon
+                    [ SvgAttr.points (pointsAttr walkbox.polygon)
+                    , SvgAttr.fill "rgba(0, 255, 0, 0.08)"
+                    , SvgAttr.stroke "lime"
+                    , SvgAttr.strokeWidth "1"
+                    ]
+                    []
+            )
+            scene.walkboxes
+        )
 
 
 {-| Every layer a scene renders, background included, in back-to-front

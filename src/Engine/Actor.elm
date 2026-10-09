@@ -2,13 +2,13 @@ module Engine.Actor exposing
     ( Actor
     , CostumeAssets
     , Motor(..)
+    , Place
     , Playback(..)
+    , UsePlace(..)
     , actorsInScene
     , absAnchor
     , approach
-    , usePlace
     , absHotspot
-    , absUsePosition
     , actorZOrder
     , costumeName
     , findAt
@@ -29,6 +29,7 @@ module Engine.Actor exposing
     , renderBalloon
     , renderScale
     , resolveAnimationName
+    , resolveUsePlace
     , restingAnimation
     , say
     , talkColor
@@ -47,8 +48,7 @@ module Engine.Actor exposing
     , setPosition
     , setScene
     , setState
-    , setUseDirection
-    , setUsePosition
+    , setUsePlace
     , setZakBehavior
     , silence
     , shownDirection
@@ -118,8 +118,12 @@ type alias Actor =
     , anchor : Vec2
     , direction : Direction
     , hotspot : Rect
-    , usePosition : Vec2
-    , useDirection : Direction
+
+    {- Where another actor stands to use this one, and which way it faces
+       there: what `resolveUsePlace` resolves, and `Actor.use_position`
+       reads.
+    -}
+    , usePlace : UsePlace
     , interactive : Bool
     , sceneId : Maybe SceneId
     , motors : List Motor
@@ -246,7 +250,7 @@ type alias Actor =
     {- How far the actor is shifted from `position` (`Actor.set_offset`),
        DeloresDev's `objectOffset`, TWP's `Node::_offset`. It moves what's
        drawn, the hotspot and the use position (`Engine.Actor.toEntity`/
-       `absHotspot`/`usePlace`), but not `position` itself: scripts still
+       `absHotspot`/`resolveUsePlace`), but not `position` itself: scripts still
        read the unshifted position (`Actor.position`), and the shift is
        worked out from it (the Diner's fireball). Nor z-order or
        pathfinding. Not `anchor` either, which is where on the costume
@@ -255,6 +259,28 @@ type alias Actor =
     -}
     , offset : Vec2
     }
+
+
+{-| A point in the scene and the direction to face there: what a spot is.
+-}
+type alias Place =
+    { position : Vec2, facing : Direction }
+
+
+{-| Where another actor stands to use an actor, and which way it faces.
+
+  - `Relative`: an offset from the actor, so it moves with it. An
+    object's comes from its scene file (`usePosition`/`useDirection`); a
+    character's is zero by default, its feet.
+  - `Fixed`: a place in the scene, copied from a spot or an object by
+    `Actor.set_use_position` (DeloresDev's `actorUsePos(actor, spot)`).
+    It stays put while the actor walks: Dave moves around behind the
+    counter, but he's always talked to from `daveTalkSpot`.
+
+-}
+type UsePlace
+    = Relative { offset : Vec2, facing : Direction }
+    | Fixed Place
 
 
 {-| The animation an actor is showing: its name (a bare `"stand"`/`"walk"`
@@ -354,14 +380,9 @@ setPosition position actor =
     { actor | position = position }
 
 
-setUsePosition : Vec2 -> Actor -> Actor
-setUsePosition value actor =
-    { actor | usePosition = value }
-
-
-setUseDirection : Direction -> Actor -> Actor
-setUseDirection value actor =
-    { actor | useDirection = value }
+setUsePlace : UsePlace -> Actor -> Actor
+setUsePlace value actor =
+    { actor | usePlace = value }
 
 
 setDirection : Direction -> Actor -> Actor
@@ -730,10 +751,9 @@ no rig-layer walk/direction pose to select for a flat animation either.
 
 Fields that matter to the *logic* layer are mapped: `position`, `hotspot`
 (from `object.hotspot`, `Rect.zero` when absent), `interactive`
-(from `object.kind` -- see below), `usePosition`/`useDirection` (from
-`object.usePosition`/`.useDirection`, for `runScript`'s own
-walk-up-to-use approach), and `zOrder` (from `object.zOrder`, scaled
-through `objectZOrder` -- the one field that *is* now about
+(from `object.kind` -- see below), `usePlace` (a `Relative` one, from
+`object.usePosition`/`.useDirection`, where a click walks to), and
+`zOrder` (from `object.zOrder`, scaled through `objectZOrder` -- the one field that *is* now about
 rendering, needed since `Actor.toEntity` has no `ObjectEntry` of its own
 to read a zOrder off).
 
@@ -757,7 +777,7 @@ not plain top-down scene-space Y the way `Actor.position` is everywhere
 else) -- `objectActor` used to flip all three itself, at construction
 (`Scene.objectPositionY` for `position`, `toAdditiveHotspot`/
 `toAdditiveOffset` for the other two, converting `hotspot`/`usePosition`
-into the plain top-down-additive offsets `absHotspot`/`absUsePosition`
+into the plain top-down-additive offsets `absHotspot`/`resolveUsePlace`
 expect). `scripts/convert_wimpy.py` now bakes all three flips in once, at
 conversion time, the same way it already does for `walkboxes[].polygon`
 -- so `object.position`/`.hotspot`/`.usePosition` are already exactly
@@ -773,8 +793,12 @@ objectActor id sceneId object =
         |> setScene sceneId
         |> setInteractive (object.kind == Scene.Default)
         |> setHotspot (Maybe.withDefault Rect.zero object.hotspot)
-        |> setUsePosition (Maybe.withDefault Vector2.zero object.usePosition)
-        |> setUseDirection (Maybe.withDefault Right object.useDirection)
+        |> setUsePlace
+            (Relative
+                { offset = Maybe.withDefault Vector2.zero object.usePosition
+                , facing = Maybe.withDefault Right object.useDirection
+                }
+            )
         |> setZOrder (Maybe.withDefault (objectZOrder 0) (Maybe.map objectZOrder object.zOrder))
         |> (\actor -> { actor | animation = restingAnimation object.animations })
 
@@ -813,14 +837,6 @@ absAnchor sourceSize actor =
     Vector2.add actor.position (anchorOffset sourceSize actor)
 
 
-{-| A door's use position in the scene: its position plus its offset and
-use position, as `usePlace`.
--}
-absUsePosition : Actor -> Vec2
-absUsePosition actor =
-    Vector2.add actor.position (Vector2.add actor.offset actor.usePosition)
-
-
 make : ActorId -> String -> Actor
 make id name =
     { id = id
@@ -829,8 +845,7 @@ make id name =
     , anchor = vec2 0.5 1.0
     , direction = Right
     , hotspot = Rect.zero
-    , usePosition = Vector2.zero
-    , useDirection = Right
+    , usePlace = Relative { offset = Vector2.zero, facing = Right }
     , interactive = True
     , sceneId = Nothing
     , motors = []
@@ -900,7 +915,7 @@ getter used to. `_position` is `absAnchor (actor's own costumeSize, or a
 directly -- confirmed live this session that the difference matters for
 real: `Game/SystemHelpers.zak`'s own `_on_actor_arrived` compares an
 arriving actor's `_position` against a target's `use_position`
-(`target._position + target._use_position`) against a `MIN_USE_DIST` of
+(`target._use_position`) against a `MIN_USE_DIST` of
 `5` -- if `_position` were the actor's raw `position` (the sprite's
 *center*, per `Actor.toEntity`'s own rendering convention), that
 comparison is off by roughly half the actor's own costume height,
@@ -915,15 +930,14 @@ costumed one: `costumeSize` is `Nothing` for anything with no costume
 (every promoted object), unwrapped to `vec2 0 0` here, making `absAnchor`
 a no-op there, so `_position` still matches a door's own exact authored
 position exactly as before -- this only changes anything for a
-*costumed* actor. `_use_position`/`_use_direction` are the same
-treatment for `usePosition`/`useDirection` -- an object's own "stand
-here, facing this way, to use me" point, real `objectUsePos`/
-`objectUseDir`'s equivalent, needed so `_on_actor_arrived` (`Game/
-SystemHelpers.zak`) can read a *target's* use point, not just an actor's
-own live position -- deliberately *not* run through the same `absAnchor`
-correction, since it's already a relative offset (added onto the
-now-corrected `_position` at the point of use), not a raw position
-needing the same anchor correction. `_is_interactive` mirrors
+*costumed* actor. `_use_position`/`_use_direction` are the actor's use
+place, resolved (`resolveUsePlace`, with the same `costumeSize`): the
+point in the scene where another actor stands to use this one, and the
+direction it faces there -- real `objectUsePos`/`objectUseDir`'s
+equivalent, needed so `_on_actor_arrived` (`Game/SystemHelpers.zak`) can
+read a *target's* use point, not just an actor's own live position.
+Resolved here, in Elm, so a script walks to exactly the point the engine
+uses (`place_at`, doors). `_is_interactive` mirrors
 `Actor.interactive`, the nearest existing equivalent to real
 `objectTouchable` -- used by the same `_on_actor_arrived` to re-check a
 target didn't become untouchable mid-walk.
@@ -1005,8 +1019,11 @@ stampActor actor state =
                 ( positionValue, state1 ) =
                     buildPointTable (field "_position") (absAnchor (Maybe.withDefault (vec2 0 0) actor.costumeSize) actor) state
 
+                use =
+                    resolveUsePlace (Maybe.withDefault (vec2 0 0) actor.costumeSize) actor
+
                 ( useValue, state2 ) =
-                    buildPointTable (field "_use_position") actor.usePosition state1
+                    buildPointTable (field "_use_position") use.position state1
             in
             state2
                 |> Zak.setField "_position" positionValue table
@@ -1016,7 +1033,7 @@ stampActor actor state =
                 |> Zak.setField "_is_animating" (Bool (isAnimating actor)) table
                 |> Zak.setField "_direction" (String (Direction.name (shownDirection actor))) table
                 |> Zak.setField "_use_position" useValue table
-                |> Zak.setField "_use_direction" (String (Direction.name actor.useDirection)) table
+                |> Zak.setField "_use_direction" (String (Direction.name use.facing)) table
                 |> Zak.setField "_is_interactive" (Bool actor.interactive) table
                 |> Zak.setField "_state" (actor.state |> Maybe.map String |> Maybe.withDefault Nil) table
 
@@ -1657,9 +1674,8 @@ walkTo sourceSize walkboxes target facing actor =
 (whose costume is `targetSize`), and which way it then faces -- TWP's
 `Object::walk(actor, obj)` (`engines/twp/object.cpp`):
 
-  - an object (or spot): its use position (`absAnchor` plus
-    `usePosition`, what `Actor.use_position` reads), facing its use
-    direction;
+  - an object (or spot): its use place (`resolveUsePlace`, what
+    `Actor.use_position` reads);
   - a character: its feet, but stopped short of them on the side the
     walker comes from -- 30 px sideways, 15 px above or below -- facing
     it. The side comes from the angle between the two, in TWP's own
@@ -1721,23 +1737,32 @@ approach walkerFeet targetSize target =
     else
         let
             use =
-                usePlace targetSize target
+                resolveUsePlace targetSize target
         in
         { position = use.position, facing = Just use.facing }
 
 
-{-| Where an actor goes to use `target`, and which way it then faces: its
-anchor plus its offset and use position, and its use direction (TWP's
-`Object::getUsePos`). Where `walk_to`
-takes an actor to an object, and where `place_at` puts one at a spot
-(TWP's `actorAt(actor, spot)`: the spot's position plus its use position,
-facing its use direction).
+{-| Where an actor goes to use `target`, and which way it then faces
+(`target.usePlace`, resolved into the scene):
+
+  - `Relative`: `target`'s anchor plus its offset and the use offset, and
+    the use direction (TWP's `Object::getUsePos`);
+  - `Fixed`: the place as it is, wherever `target` has walked to.
+
+Where `walk_to` takes an actor to an object, where `place_at` puts one
+at a spot (TWP's `actorAt(actor, spot)`), where a door puts the actor
+coming through it, and what `Actor.use_position` reads (`stampActor`).
 -}
-usePlace : Vec2 -> Actor -> { position : Vec2, facing : Direction }
-usePlace targetSize target =
-    { position = Vector2.add (absAnchor targetSize target) (Vector2.add target.offset target.usePosition)
-    , facing = target.useDirection
-    }
+resolveUsePlace : Vec2 -> Actor -> Place
+resolveUsePlace targetSize target =
+    case target.usePlace of
+        Relative { offset, facing } ->
+            { position = Vector2.add (absAnchor targetSize target) (Vector2.add target.offset offset)
+            , facing = facing
+            }
+
+        Fixed place ->
+            place
 
 
 {-| How far short of a character `approach` stops: TWP's `minDistX` and
@@ -2032,7 +2057,7 @@ natives =
             , ( "lock_facing", Zak.nativeFunction lockFacingNative )
             , ( "unlock_facing", Zak.nativeFunction unlockFacingNative )
             , ( "set_use_position", Zak.nativeFunction setUsePositionNative )
-            , ( "use_position", Zak.nativeExpression "function(actor): return { x = actor._position.x + actor._use_position.x, y = actor._position.y + actor._use_position.y, direction = actor._use_direction } end" )
+            , ( "use_position", Zak.nativeExpression "function(actor): return { x = actor._use_position.x, y = actor._use_position.y, direction = actor._use_direction } end" )
             , ( "stop_walking", Zak.nativeFunction stopWalkingNative )
             , ( "walk_forward", Zak.nativeFunction walkForwardNative )
             , ( "set_hotspot", Zak.nativeFunction setHotspotNative )
@@ -2385,60 +2410,34 @@ unlockFacingNative args world =
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-{-| `Actor.set_use_position(actor, position, direction)` — queues a
-`"use_position"` effect naming `actor`'s id and the real `usePosition`/
-`useDirection` pair to set. Both arguments are always required, unlike
-the real reference's own `actorUsePos(actor,pos[,facing])` (an optional
-trailing `facing`) -- every real call site checked is a 2-arg setter
-form, exclusively inside actor-*definition* blocks (`DefineActors.dinky`'s
-own `actorUsePos(willie, MainStreet.willieTalkSpot)`-style calls, the
-same definition-time-adjacent category `place_at` already is), and
-`design/Actor Functions.md`'s own note settles requiring both: no real
-call site ever needed a position-without-a-direction update, and reading
-back "whatever direction the actor already has" to fill in an omitted
-one needs live actor state a native can't read today (the same
-query-function gap `is_actor_in_room`/`actor_position`/etc. are blocked
-on) -- sidestepped entirely by not needing it.
+{-| `Actor.set_use_position(actor, target)`, DeloresDev's
+`actorUsePos(actor, spot)`: where another actor stands to talk to `actor`,
+and which way it faces, copied from `target`'s own use place. `target` is
+usually a spot (`Diner.spotPlayerSandyTalk`), sometimes an object
+(PostOffice's `tape`). Queues `"use_position"` with the two ids; `Main`
+copies the place when it's applied, from the live target, as a `Fixed`
+use place: it stays put while `actor` walks, and a script sets it again
+when it puts `actor` in another scene, as DeloresDev's do.
 
-`Actor.usePosition`/`.useDirection` are already real `Actor` fields
-(`setUsePosition`/`setUseDirection`, used today by `objectActor`'s own
-JSON-driven promotion) -- this is the first thing that lets a *costumed*
-actor (Delores/Coroner) set them via Zak at all; both stay at `Actor.
-make`'s defaults (`Vector2.zero`/`Right`) forever otherwise.
-
-Named with the `set_` prefix (unlike its own original name, bare
-`use_position`) to leave that name free for the separate read-only
-getter (`natives`, above) -- getter and setter are always two separate
-natives in this table, never a single one branching on arg count,
-matching `set_costume`/`set_hotspot`/`set_ignores_walkboxes`'s own
-already-established naming.
+DeloresDev's optional third argument, a facing, isn't ported: no script
+passes it.
 -}
 setUsePositionNative : List Value -> World -> Result Problem ( Value, World )
 setUsePositionNative args world =
     case args of
-        [ actorValue, posValue, String dirString ] ->
-            let
-                resolved =
-                    Maybe.map3 (\actorId x y -> { actorId = actorId, x = x, y = y })
-                        (Engine.actorId world actorValue)
-                        (numberField world posValue "x")
-                        (numberField world posValue "y")
-            in
-            case ( resolved, Direction.fromString dirString ) of
-                ( Just { actorId, x, y }, Just _ ) ->
-                    Ok ( Nil, Zak.emitEffect "use_position" [ Engine.idValue actorId, Number x, Number y, String dirString ] world )
+        [ actorValue, targetValue ] ->
+            case ( Engine.actorId world actorValue, Engine.actorId world targetValue ) of
+                ( Just actorId, Just targetId ) ->
+                    Ok ( Nil, Zak.emitEffect "use_position" [ Engine.idValue actorId, Engine.idValue targetId ] world )
 
                 ( Nothing, _ ) ->
-                    Err (TypeError { expected = "an actor table and a { x, y } table", got = posValue })
+                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
 
                 ( _, Nothing ) ->
-                    Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = String dirString })
-
-        [ _, _, other ] ->
-            Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = other })
+                    Err (TypeError { expected = "a spot, an object or an actor (with an id field)", got = targetValue })
 
         _ ->
-            Err (WrongArgCount { expected = 3, got = List.length args })
+            Err (WrongArgCount { expected = 2, got = List.length args })
 
 
 {-| `Actor.set_state(object, state, instant=false)`, DeloresDev's
@@ -2591,7 +2590,7 @@ stops it walking.
 
   - `target` an object, a spot or another actor (any table with an
     `_id`): queues `"place_at_object"` with the three ids. The actor goes
-    to the target's use position, facing its use direction (`usePlace`),
+    to the target's use position, facing its use direction (`resolveUsePlace`),
     worked out when it's applied, from the live actors. A target that
     belongs to a scene (`_scene_id`, stamped by `define_scene`) must
     belong to `scene`.

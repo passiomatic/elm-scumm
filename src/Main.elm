@@ -1591,12 +1591,16 @@ applyChangesHelp dt changes model =
                                                 ( width, height ) =
                                                     cameraSize (sceneScalingFor (loadedSceneAssets scene model))
 
+                                                -- Where the door puts whoever comes through it.
+                                                arrival =
+                                                    Actor.resolveUsePlace (actorSize model door) door
+
                                                 -- Snap onto where her feet arrive, then follow her,
                                                 -- as TWP's `follow` does on a scene change: no slide
                                                 -- from the scene's edge.
                                                 newCamera =
                                                     Camera.init width height scene.size.x scene.size.y
-                                                        |> Camera.at (Actor.absUsePosition door)
+                                                        |> Camera.at arrival.position
                                                         |> Camera.follow actorId
 
                                                 size =
@@ -1605,7 +1609,7 @@ applyChangesHelp dt changes model =
                                                         |> Maybe.withDefault (Vector2.vec2 0 0)
 
                                                 newActors =
-                                                    updateActor actorId (Actor.placeIntoScene size (Actor.absUsePosition door) (Direction.opposite door.useDirection) sceneId) model.actors
+                                                    updateActor actorId (Actor.placeIntoScene size arrival.position (Direction.opposite arrival.facing) sceneId) model.actors
 
                                                 -- Queue changes found in scene "exit" and "enter" scripts.
                                                 -- The old scene's threads already stopped when
@@ -1715,12 +1719,12 @@ applyChangesHelp dt changes model =
                 ActorPlaceAtObject actorId sceneId targetId ->
                     -- Resolved here, from the live target, into an
                     -- ordinary placement: its use position, facing its
-                    -- use direction (`Actor.usePlace`).
+                    -- use direction (`Actor.resolveUsePlace`).
                     case Actor.get targetId model.actors of
                         Just target ->
                             let
                                 use =
-                                    Actor.usePlace (actorSize model target) target
+                                    Actor.resolveUsePlace (actorSize model target) target
                             in
                             applyChangesHelp dt (ActorPlaceAtPosition actorId sceneId use.position (Just use.facing) :: rest) model
 
@@ -1740,12 +1744,19 @@ applyChangesHelp dt changes model =
                     -- (see `LoadingModel`), so this is a pure state change.
                     applyChangesHelp dt rest { model | actors = newActors }
 
-                ActorSetUsePosition actorId pos dir ->
-                    let
-                        newActors =
-                            updateActor actorId (Actor.setUsePosition pos >> Actor.setUseDirection dir) model.actors
-                    in
-                    applyChangesHelp dt rest { model | actors = newActors }
+                ActorSetUsePosition actorId targetId ->
+                    -- Copied here, from the live target, as a place that
+                    -- stays put while the actor walks.
+                    case Actor.get targetId model.actors of
+                        Just target ->
+                            let
+                                place =
+                                    Actor.resolveUsePlace (actorSize model target) target
+                            in
+                            applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setUsePlace (Actor.Fixed place)) model.actors }
+
+                        Nothing ->
+                            applyChangesHelp dt rest model
 
                 ActorLockFacing actorId lock ->
                     applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setFacingLock lock) model.actors }

@@ -116,7 +116,7 @@ clickTarget fields entryPoint extraArgs =
         actors =
             Dict.fromList
                 [ ( 1000, Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue )
-                , ( 3006, Actor.make 3006 "Cash Register" |> Actor.setZakBehavior targetValue |> Actor.setUsePosition (vec2 50 0) )
+                , ( 3006, Actor.make 3006 "Cash Register" |> Actor.setZakBehavior targetValue |> useOffset (vec2 50 0) Right )
                 ]
 
         ( changes, world ) =
@@ -141,6 +141,14 @@ pendingVerb : World -> Value -> Maybe Value
 pendingVerb world actor =
     Zak.getField "_exec" actor world
         |> Maybe.andThen (\execValue -> Zak.getField "verb" execValue world)
+
+
+{-| A `Relative` use place: `offset` from the actor, facing `facing`, as
+an object's scene file gives it.
+-}
+useOffset : Vector2.Vec2 -> Direction -> Actor -> Actor
+useOffset offset facing =
+    Actor.setUsePlace (Actor.Relative { offset = offset, facing = facing })
 
 
 suite : Test
@@ -288,7 +296,7 @@ runScriptSuite =
                     target =
                         Actor.make 3006 "Cash Register"
                             |> Actor.setZakBehavior targetValue
-                            |> Actor.setUsePosition (vec2 50 0)
+                            |> useOffset (vec2 50 0) Right
 
                     actors =
                         Dict.fromList [ ( 1000, hero ), ( 3006, target ) ]
@@ -373,8 +381,7 @@ runScriptSuite =
                     taylor =
                         Actor.make 1001 "Taylor"
                             |> Actor.setZakBehavior taylorValue
-                            |> Actor.setUsePosition (vec2 10 20)
-                            |> Actor.setUseDirection Back
+                            |> useOffset (vec2 10 20) Back
 
                     actors =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
@@ -418,7 +425,7 @@ runScriptSuite =
                     taylor =
                         Actor.make 1001 "Taylor"
                             |> Actor.setZakBehavior taylorValue
-                            |> Actor.setUsePosition (vec2 10 20)
+                            |> useOffset (vec2 10 20) Right
 
                     actors =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
@@ -464,7 +471,7 @@ runScriptSuite =
                     taylor =
                         Actor.make 1001 "Taylor"
                             |> Actor.setZakBehavior taylorValue
-                            |> Actor.setUsePosition (vec2 10 20)
+                            |> useOffset (vec2 10 20) Right
 
                     actors =
                         Dict.fromList [ ( 1000, hero ), ( 1001, taylor ) ]
@@ -507,7 +514,7 @@ runScriptSuite =
                     taylor =
                         Actor.make 1000 "Taylor"
                             |> Actor.setZakBehavior taylorValue
-                            |> Actor.setUsePosition (vec2 10 20)
+                            |> useOffset (vec2 10 20) Right
                             |> Actor.setInteractive False
 
                     actors =
@@ -638,7 +645,7 @@ approachSuite =
     describe "Actor.approach"
         [ test "an object: its use position, facing its use direction" <|
             \_ ->
-                Actor.approach (vec2 0 0) (vec2 0 0) { spot | usePosition = vec2 5 2, useDirection = Front }
+                Actor.approach (vec2 0 0) (vec2 0 0) (useOffset (vec2 5 2) Front spot)
                     |> Expect.equal { position = vec2 105 52, facing = Just Front }
         , test "a character approached from the left: 30 px short of its feet, facing right" <|
             \_ ->
@@ -660,14 +667,22 @@ approachSuite =
             \_ ->
                 Actor.approach (vec2 100.5 50) (vec2 0 0) character
                     |> Expect.equal { position = vec2 100 50, facing = Nothing }
-        , test "usePlace (where place_at puts an actor): a spot's position plus its use position, facing its use direction" <|
+        , test "resolveUsePlace (where place_at puts an actor): a spot's position plus its use offset, facing its use direction" <|
             \_ ->
-                Actor.usePlace (vec2 0 0) { spot | usePosition = vec2 5 2, useDirection = Left }
+                Actor.resolveUsePlace (vec2 0 0) (useOffset (vec2 5 2) Left spot)
                     |> Expect.equal { position = vec2 105 52, facing = Left }
-        , test "usePlace on a character: its feet, facing its use direction" <|
+        , test "resolveUsePlace on a character with none set: its feet, facing right" <|
             \_ ->
-                Actor.usePlace (vec2 0 0) character
-                    |> Expect.equal { position = vec2 100 50, facing = character.useDirection }
+                Actor.resolveUsePlace (vec2 0 0) character
+                    |> Expect.equal { position = vec2 100 50, facing = Right }
+        , test "resolveUsePlace on a Fixed use place: the place as it is, wherever the actor is and whatever its offset" <|
+            \_ ->
+                character
+                    |> Actor.setUsePlace (Actor.Fixed { position = vec2 252 120, facing = Back })
+                    |> Actor.setPosition (vec2 300 90)
+                    |> Actor.setOffset (vec2 7 7)
+                    |> Actor.resolveUsePlace (vec2 20 60)
+                    |> Expect.equal { position = vec2 252 120, facing = Back }
         ]
 
 
@@ -690,14 +705,10 @@ offsetSuite =
             \_ ->
                 Actor.absHotspot fireball
                     |> Expect.equal { x = 115, y = 37, width = 10, height = 10 }
-        , test "moves the use position (usePlace, absUsePosition)" <|
+        , test "moves the use position (resolveUsePlace)" <|
             \_ ->
-                let
-                    withUse =
-                        { fireball | usePosition = vec2 5 2 }
-                in
-                ( (Actor.usePlace (vec2 0 0) withUse).position, Actor.absUsePosition withUse )
-                    |> Expect.equal ( vec2 125 49, vec2 125 49 )
+                (Actor.resolveUsePlace (vec2 0 0) (useOffset (vec2 5 2) Right fireball)).position
+                    |> Expect.equal (vec2 125 49)
         , test "doesn't move the position, nor its anchor" <|
             \_ ->
                 ( fireball.position, Actor.absAnchor (vec2 0 0) fireball )
@@ -1273,6 +1284,27 @@ queryStateSuite =
                             |> Expect.equal (Just (Number 88))
                     ]
                     ()
+        , test "Actor.use_position reads the resolved use place: a Relative one from the actor's position, a Fixed one as it is" <|
+            \_ ->
+                let
+                    ( value, state0 ) =
+                        runWithState "return define_actor(\"Taylor\", { health = 100 })"
+
+                    useOf actor =
+                        Actor.refreshLiveState (Dict.singleton 1000 actor) state0
+                            |> Zak.run "let use = Actor.use_position(Taylor)\nreturn String.format(\"%d %d %s\", [use.x, use.y, use.direction])"
+                            |> Result.map Tuple.first
+                            |> Result.mapError Zak.errorProblem
+
+                    taylor =
+                        Actor.make 1000 "Taylor"
+                            |> Actor.setZakBehavior value
+                            |> Actor.setPosition (vec2 10 20)
+                in
+                [ useOf (taylor |> useOffset (vec2 5 -2) Left)
+                , useOf (taylor |> Actor.setUsePlace (Actor.Fixed { position = vec2 252 120, facing = Back }))
+                ]
+                    |> Expect.equal [ Ok (String "15 18 Left"), Ok (String "252 120 Back") ]
         , test "_scene is Nil for an actor with no sceneId (never placed)" <|
             \_ ->
                 let

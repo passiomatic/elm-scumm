@@ -645,63 +645,49 @@ suite =
                     runWithState "return Actor.face(\"Back\")"
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
-        , describe "Actor.set_use_position(actor, position, direction) -- both required, matching real actorUsePos's exclusively-setter, definition-time-adjacent usage" <|
-            [ test "queues a use_position effect naming the actor's id, the position, and the direction" <|
+        , describe "Actor.set_use_position(actor, target) -- DeloresDev's actorUsePos(actor, spot)" <|
+            [ test "queues a use_position effect naming the actor's id and the target's (a spot, here a stand-in table with an _id)" <|
                 \_ ->
                     case
                         runWithState
                             """
                             let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.set_use_position(taylor, { x = 10, y = 20 }, "Front")
+                            Actor.set_use_position(taylor, { _id = 3200 })
                             return nil
                             """
                     of
                         Ok ( _, state ) ->
                             List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
-                                |> Expect.equal [ { name = "use_position", args = [ Number 1000, Number 10, Number 20, String "Front" ] } ]
+                                |> Expect.equal [ { name = "use_position", args = [ Number 1000, Number 3200 ] } ]
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "an unrecognized direction string is a TypeError, not a crash" <|
+            , test "a target with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case
                         runWithState
                             """
                             let taylor = define_actor("Taylor", { health = 100 })
-                            return Actor.set_use_position(taylor, { x = 10, y = 20 }, "Sideways")
+                            return Actor.set_use_position(taylor, { x = 10, y = 20 })
                             """
                     of
                         Err (TypeError { expected }) ->
-                            Expect.equal "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"" expected
-
-                        other ->
-                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
-            , test "a position table missing x/y is a TypeError, not a crash" <|
-                \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            return Actor.set_use_position(taylor, { nope = 1 }, "Front")
-                            """
-                    of
-                        Err (TypeError { expected }) ->
-                            Expect.equal "an actor table and a { x, y } table" expected
+                            Expect.equal "a spot, an object or an actor (with an id field)" expected
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
-                    case runWithState "return Actor.set_use_position({ health = 100 }, { x = 10, y = 20 }, \"Front\")" of
+                    case runWithState "return Actor.set_use_position({ health = 100 }, { _id = 3200 })" of
                         Err (TypeError { expected }) ->
-                            Expect.equal "an actor table and a { x, y } table" expected
+                            Expect.equal "an actor table (with an id field)" expected
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
-            , test "wrong argument count" <|
+            , test "wrong argument count: the old position-and-direction form is gone" <|
                 \_ ->
-                    runWithState "return Actor.set_use_position({ x = 1, y = 2 }, \"Front\")"
-                        |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
+                    runWithState "return Actor.set_use_position({ _id = 1000 }, { x = 1, y = 2 }, \"Front\")"
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 3 }))
             ]
         , describe "Actor.stop_walking(actor) -- mirrors silence's own \"remove a specific motor kind\" shape, against Walking instead of Talking" <|
             [ test "queues a stop_walking effect naming the actor's id" <|

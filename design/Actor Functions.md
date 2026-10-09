@@ -19,7 +19,7 @@ Side by side for direct comparison: the real Dinky function against whatever Zak
 | `isActorInRoom(actor[,room])` | `Actor.is_in_scene(actor, room)` — explicit args only, no ambient-actor/room fallback | True if actor is in `room` (or the current room if omitted). | 22 |
 | `actorTurnTo(actor,pos\|dir\|object\|actor)` | `Actor.face(actor, direction)` — folded with `actorFace` below, direction-only target | Turns to face a target over 2 frames. | 22 |
 | `actorHideLayer(actor,layer[,state=true])` | `Actor.hide_layer(actor, layer[, state])` | TBD in the source doc — per-layer sprite visibility. | 20 |
-| `actorUsePos(actor,pos[,facing])` / `actorUsePos(actor[,facing])` | `Actor.set_use_position(actor, position, direction)` / `Actor.use_position(actor)` — both args always required on the setter | Sets/returns the actor's "use" position (typically set from a spot with a facing direction). | 16 |
+| `actorUsePos(actor,pos[,facing])` / `actorUsePos(actor[,facing])` | `Actor.set_use_position(actor, spot)` / `Actor.use_position(actor)` — the setter copies the spot's (or object's) use place, which stays put while the actor walks; no `facing` argument | Sets/returns the actor's "use" position (typically set from a spot with a facing direction). | 16 |
 | `actorPosition(actor)` | `Actor.position(actor)` | Returns the actor's position. | 13 |
 | `actorFace(actor,pos\|dir\|object\|actor)` | `Actor.face(actor, direction)` — same native as `actorTurnTo` above, direction-only target | Instantly turns to face a target. | 11 |
 | `actorShowLayer(actor,layer[,state=true])` | `Actor.show_layer(actor, layer[, state])` | TBD in the source doc — counterpart to `actorHideLayer`. | 8 |

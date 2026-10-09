@@ -65,7 +65,7 @@ applyTestChange change actors =
                 Just target ->
                     let
                         use =
-                            Actor.usePlace (Vector2.vec2 0 0) target
+                            Actor.resolveUsePlace (Vector2.vec2 0 0) target
                     in
                     applyTestChange (ActorPlaceAtPosition actorId sceneId use.position (Just use.facing)) actors
 

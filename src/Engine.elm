@@ -242,7 +242,7 @@ type WorldChange
     | ActorPlaceAtPosition ActorId SceneId Vec2 (Maybe Direction)
     | ActorPlaceAtObject ActorId SceneId ActorId
     | ActorSetCostume ActorId String
-    | ActorSetUsePosition ActorId Vec2 Direction
+    | ActorSetUsePosition ActorId ActorId
     | ActorStopWalking ActorId
     | ActorWalkForward ActorId Float
     | ActorSetHotspot ActorId Rect
@@ -332,8 +332,8 @@ hostChange effectName args =
         ( "face", [ Number id, String dirString ] ) ->
             Direction.fromString dirString |> Maybe.map (ActorSetDirection (round id))
 
-        ( "use_position", [ Number id, Number x, Number y, String dirString ] ) ->
-            Direction.fromString dirString |> Maybe.map (ActorSetUsePosition (round id) (Vector2.vec2 x y))
+        ( "use_position", [ Number id, Number targetId ] ) ->
+            Just (ActorSetUsePosition (round id) (round targetId))
 
         ( "stop_walking", [ Number id ] ) ->
             Just (ActorStopWalking (round id))

@@ -25,8 +25,6 @@ sampleState id =
     , anchor = vec2 0 0
     , direction = Back
     , hotspot = Rect.zero
-    , usePosition = vec2 0 0
-    , useDirection = Right
     , interactive = True
     , sceneId = Just 5
     }

@@ -281,17 +281,16 @@ let Diner = define_scene("Diner", {
 })
 
 # Dave's `init()`: `actorAt(dave, Diner, Diner.daveSpot1)`, so he stands
-# at the spot facing its use direction. `enter` starts him cooking.
+# at the spot facing its use direction, and `actorUsePos(dave,
+# Diner.daveTalkSpot)`, where Delores stands to talk to him. `enter` starts
+# him cooking: he moves around, the talk spot doesn't.
 Actor.place_at(Dave, Diner, Diner.daveSpot1)
+Actor.set_use_position(Dave, Diner.daveTalkSpot)
 
 # Sandy's `init()`: `actorAt(sandy, Diner, Diner.sandyCashRegisterSpot)`
 # and `actorUsePos(sandy, Diner.spotPlayerSandyTalk)`.
-# `set_use_position` doesn't take a spot yet, so that one is copied from
-# `Diner.json`: `spotPlayerSandyTalk` is at (136, 106), facing Right, and
-# Sandy's spot at (181, 107), so her use position is (136 - 181,
-# 106 - 107) relative to her.
 Actor.place_at(Sandy, Diner, Diner.sandyCashRegisterSpot)
-Actor.set_use_position(Sandy, { x = -45, y = -1 }, RIGHT)
+Actor.set_use_position(Sandy, Diner.spotPlayerSandyTalk)
 
 # Coroner has no `default_costume`/door to walk through of his own -- unlike
 # Delores (placed via the boot ChangeRoom mechanism, World.elm's

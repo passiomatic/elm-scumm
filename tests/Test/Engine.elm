@@ -256,10 +256,10 @@ suite =
                     , Engine.toWorldChange (Effect "lock_facing" [ Number 1000, String "Sideways" ])
                     ]
                         |> Expect.equal [ Just (ActorLockFacing 1000 (Just Front)), Just (ActorLockFacing 1000 Nothing), Nothing ]
-            , test "use_position" <|
+            , test "use_position: the actor, and the target its use place comes from" <|
                 \_ ->
-                    Engine.toWorldChange (Effect "use_position" [ Number 1000, Number 10, Number 20, String "Front" ])
-                        |> Expect.equal (Just (ActorSetUsePosition 1000 (Vector2.vec2 10 20) Front))
+                    Engine.toWorldChange (Effect "use_position" [ Number 1000, Number 3200 ])
+                        |> Expect.equal (Just (ActorSetUsePosition 1000 3200))
             , test "stop_walking" <|
                 \_ ->
                     Engine.toWorldChange (Effect "stop_walking" [ Number 1000 ])
@@ -408,7 +408,7 @@ suite =
                             runWorldWithActor
                                 """
                                 let taylor = define_actor("Taylor", { health = 100 })
-                                Actor.set_use_position(taylor, { x = 10, y = 20 }, "Front")
+                                Actor.set_use_position(taylor, { _id = 3200 })
                                 return taylor
                                 """
 
@@ -416,7 +416,7 @@ suite =
                             Zak.takeEffects state
                     in
                     List.filterMap Engine.toWorldChange effects
-                        |> Expect.equal (defineActorDefaults taylor ++ [ ActorSetUsePosition 1000 (Vector2.vec2 10 20) Front ])
+                        |> Expect.equal (defineActorDefaults taylor ++ [ ActorSetUsePosition 1000 3200 ])
             , test "Actor.stop_walking drains into an ActorStopWalking WorldChange, alongside the create_actor effect define_actor already queues" <|
                 \_ ->
                     let

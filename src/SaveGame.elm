@@ -34,6 +34,9 @@ type alias SaveGame =
 
 
 {-| Actual actor fields serialized on disk.
+
+The use place (`Actor.usePlace`) isn't saved yet: an object's comes back
+from its scene file, and a character's from the scripts that set it.
 -}
 type alias ActorState =
     { id : ActorId
@@ -42,8 +45,6 @@ type alias ActorState =
     , anchor : Vec2
     , direction : Direction
     , hotspot : Rect
-    , usePosition : Vec2
-    , useDirection : Direction
     , interactive : Bool
     , sceneId : Maybe SceneId
     }
@@ -57,8 +58,6 @@ fromActor id actor =
     , anchor = actor.anchor
     , direction = actor.direction
     , hotspot = actor.hotspot
-    , usePosition = actor.usePosition
-    , useDirection = actor.useDirection
     , interactive = actor.interactive
     , sceneId = actor.sceneId
     }
@@ -68,7 +67,7 @@ fromActor id actor =
 `Actor` (one of the templates `Engine.Boot.attachBehaviors`/
 `Actor.objectActors` already built, carrying its real zakBehavior) --
 everything `ActorState` doesn't carry (zakBehavior, motors,
-animation, state) is left exactly as `actor` already had it.
+animation, state, use place) is left exactly as `actor` already had it.
 -}
 applyState : ActorState -> Actor -> Actor
 applyState state actor =
@@ -78,8 +77,6 @@ applyState state actor =
         , anchor = state.anchor
         , direction = state.direction
         , hotspot = state.hotspot
-        , usePosition = state.usePosition
-        , useDirection = state.useDirection
         , interactive = state.interactive
         , sceneId = state.sceneId
     }
@@ -155,8 +152,6 @@ actorCodec =
         |> Codec.field "anchor" .anchor Vector2.codec
         |> Codec.field "direction" .direction Direction.codec
         |> Codec.field "hotspot" .hotspot Rect.codec
-        |> Codec.field "usePosition" .usePosition Vector2.codec
-        |> Codec.field "useDirection" .useDirection Direction.codec
         |> Codec.field "interactive" .interactive Codec.bool
         |> Codec.field "sceneId" .sceneId (Codec.maybe Codec.int)
         |> Codec.buildObject

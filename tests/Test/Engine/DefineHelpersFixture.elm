@@ -113,7 +113,7 @@ actorHelpersSource =
         end)
         _create_actor(name, actor)
         actor.hide_default_layers(actor)
-        Actor.set_hotspot(actor, { x = -18, y = -20 }, { x = 18, y = 50 })
+        Actor.set_hotspot(actor, { x = -18, y = -25 }, { x = 18, y = 45 })
         if Table.contains(actor, "init") and type(actor.init) == "function":
             actor.init(actor)
         end

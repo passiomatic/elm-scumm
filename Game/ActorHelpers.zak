@@ -63,15 +63,15 @@ let define_actor = function(name, table):
     # live: the hotspot debug overlay sat clearly lower than the sprite).
     # Every `define_actor`-defined costume currently shares the same real
     # 64x100 size (confirmed: Delores' and Coroner's own SpriteSheets agree
-    # exactly) with the default anchor (0.5, 1.0) -- feet sit 50px below
-    # center -- so converting feet-relative/Y-up (0..70) into
-    # center-relative/Y-down gives (-20..50): the bottom edge now lands
-    # exactly on the feet, the top edge 20px above center (roughly shoulder
+    # exactly) with the default anchor (`Actor.defaultAnchor` in Elm) --
+    # feet sit 45px below center -- so converting feet-relative/Y-up (0..70)
+    # into center-relative/Y-down gives (-25..45): the bottom edge lands
+    # exactly on the feet, the top edge 25px above center (roughly shoulder
     # height), matching the real reference's own "excludes the head" shape,
     # just correctly anchored. A future actor with a different costume size
     # would need its own override (same limitation the original,
     # unconditional-for-every-actor literal already had).
-    Actor.set_hotspot(actor, { x = -18, y = -20 }, { x = 18, y = 50 })
+    Actor.set_hotspot(actor, { x = -18, y = -25 }, { x = 18, y = 45 })
     if Table.contains(actor, "init") and is_function(actor.init):
         actor.init(actor)
     end

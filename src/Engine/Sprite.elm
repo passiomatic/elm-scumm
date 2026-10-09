@@ -152,9 +152,9 @@ spriteRects atlasWidth atlasHeight center flip geometry =
 
 `scale` (1.0 = no change) grows/shrinks the sprite around `pivot`, not
 `center` -- for a real actor `pivot` is its anchor (`Engine.Actor.absAnchor`, the
-"feet", `sourceSize.y / 2` below `center` for the default bottom-center
-ratio). Scaling around `center` instead drags the feet up by
-`(sourceSize.y / 2) * (1 - scale)` pixels, visibly detaching a scaled
+"feet", 45px below `center` on a 64x100 costume with the default anchor).
+Scaling around `center` instead drags the feet up by
+`45 * (1 - scale)` pixels, visibly detaching a scaled
 actor from the floor/doorway she's standing on -- confirmed live.
 A scene object is always drawn at `scale = 1.0` (`Engine.Actor.renderScale`),
 where `pivot` makes no difference. The transform itself runs in `spriteVertexShader`.

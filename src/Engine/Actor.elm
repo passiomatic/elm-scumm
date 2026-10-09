@@ -107,7 +107,7 @@ type alias Actor =
 
     {- A normalized 0..1 ratio (not pixels) describing where on the
        actor's own rendered costume `position` is anchored -- default
-       `(0.5, 1.0)` is bottom-center ("feet"). Mirrors TWP's own
+       `defaultAnchor`, the feet. Mirrors TWP's own
        `Node::_anchorNorm` (DeloresDev's `actorOffset`/TWP's
        `actorRenderOffset` is a different, dynamic render-nudge concept,
        not this). Resolved against the costume's actual pixel size
@@ -729,7 +729,7 @@ itself already gets recomputed every frame. `y` is expected to already
 be anchor-resolved (`absAnchor`'s "feet" point, not the raw sprite-center
 `actor.position`) -- the same Y source `Engine.Scene.scaleAt`'s own
 scene-driven scale curve already uses, for the same reason (a real,
-non-trivial difference for the default bottom-center anchor).
+non-trivial difference for the default anchor, at the feet).
 -}
 actorZOrder : Float -> Float -> Int
 actorZOrder sceneHeight y =
@@ -818,15 +818,17 @@ costume's own pixel dimensions, uniform across every frame of a given
 costume -- confirmed against real `SpriteSheets/Delores.json`), *not*
 against `sourceSize / 2`: `Engine.Sprite.toEntity` already centers a rendered frame
 on `actor.position`, so the offset from that center to the ratio point is
-`sourceSize * (anchor - 0.5)` -- e.g. the default `(0.5, 1.0)` (bottom
--center/"feet") works out to `(0, +sourceSize.y / 2)`, half the sprite's
-height *below* `position` in this engine's Y-down scene space. `vec2 0 0`
+`sourceSize * anchor - sourceSize / 2` -- e.g. `defaultAnchor` on a 64x100
+costume works out to `(0, 45)`, the feet 45px *below* `position` in this
+engine's Y-down scene space. Written that way round rather than as
+`sourceSize * (anchor - 0.5)`: `0.95 - 0.5` isn't exact in floating point,
+and would put the feet at `44.99999999999999`. `vec2 0 0`
 for `sourceSize` (no costume) always resolves to `(0,0)` regardless of
 `anchor`, matching this function's pre-anchor no-op behavior exactly.
 -}
 anchorOffset : Vec2 -> Actor -> Vec2
 anchorOffset sourceSize actor =
-    vec2 (sourceSize.x * (actor.anchor.x - 0.5)) (sourceSize.y * (actor.anchor.y - 0.5))
+    vec2 (sourceSize.x * actor.anchor.x - sourceSize.x / 2) (sourceSize.y * actor.anchor.y - sourceSize.y / 2)
 
 
 {-| Where `actor.anchor` currently sits in scene space -- see
@@ -837,12 +839,30 @@ absAnchor sourceSize actor =
     Vector2.add actor.position (anchorOffset sourceSize actor)
 
 
+{-| Where a character's feet are on its costume, as a ratio of the frame
+size: centered horizontally, on the art's ground line. Every character's
+frames are 64x100 and drawn standing on row 95, with 5 empty rows below
+the shoes (`Game/SpriteSheets/Delores.json`, `Dave.json`, `Sandy.json`,
+`Coroner.json`: the lowest drawn row of every stand/walk frame is 94, 95
+for a right-facing stand). That's 45px below the frame's center, where
+DeloresDev draws the feet (measured against an in-game screenshot, to
+within a pixel). DeloresDev keeps this inside its engine; TWP leaves it
+to the game's scripts (`actorRenderOffset`).
+
+A ratio, so it's the ground line only for a 100px-tall frame: a costume
+of a different height would need its own.
+-}
+defaultAnchor : Vec2
+defaultAnchor =
+    vec2 0.5 0.95
+
+
 make : ActorId -> String -> Actor
 make id name =
     { id = id
     , name = name
     , position = Vector2.zero
-    , anchor = vec2 0.5 1.0
+    , anchor = defaultAnchor
     , direction = Right
     , hotspot = Rect.zero
     , usePlace = Relative { offset = Vector2.zero, facing = Right }

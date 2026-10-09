@@ -82,7 +82,7 @@ defineActorDefaults taylor =
             , ( "head5", False )
             , ( "head6", False )
             ]
-        ++ [ ActorSetHotspot 1000 { x = -18, y = -20, width = 36, height = 70 } ]
+        ++ [ ActorSetHotspot 1000 { x = -18, y = -25, width = 36, height = 70 } ]
 
 
 suite : Test

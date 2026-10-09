@@ -1272,7 +1272,7 @@ walkboxPathfindingSuite =
         ]
 
 
-{-| Exercises `Actor.anchor`'s default `(0.5, 1.0)` (bottom-center/"feet")
+{-| Exercises `Actor.anchor`'s default (the feet, 45px below the center)
 against a real costume size (`Game/SpriteSheets/Delores.json`'s own, uniform
 across all 414 frames: `64x100`) -- confirms the math worked out in the
 anchor-rename plan: a walk/click target lands the actor's *feet*, not its
@@ -1281,12 +1281,12 @@ project's behavior before the anchor was ever given a real value.
 -}
 anchorSuite : Test
 anchorSuite =
-    describe "Actor.anchor (default bottom-center, resolved against a real costume size)"
-        [ test "a fresh actor's absAnchor sits half the costume's height below its position" <|
+    describe "Actor.anchor (default at the feet, resolved against a real costume size)"
+        [ test "a fresh actor's absAnchor sits on the art's ground line, 45px below its position" <|
             \_ ->
                 Actor.make 1000 "Hero"
                     |> Actor.absAnchor (vec2 64 100)
-                    |> Expect.equal (vec2 0 50)
+                    |> Expect.equal (vec2 0 45)
         , test "walkTo aims the Walking motor's target so absAnchor will land exactly on the click target, not raw position -- feet at the target, not sprite-center" <|
             \_ ->
                 let
@@ -1295,7 +1295,7 @@ anchorSuite =
                 in
                 Actor.getWalking actor
                     |> Maybe.map .target
-                    |> Expect.equal (Just (vec2 100 150))
+                    |> Expect.equal (Just (vec2 100 155))
         , test "placeIntoScene (instant, e.g. via a door) places position so absAnchor lands exactly on the target" <|
             \_ ->
                 Actor.make 1000 "Hero"
@@ -1402,10 +1402,9 @@ queryStateSuite =
                         Actor.make 1000 "Taylor"
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setZakBehavior value
-                            -- Default anchor is (0.5, 1.0), bottom-center: a
-                            -- 100px-tall costume's feet sit 50px below
-                            -- `position`, same (10, 70) this test always
-                            -- expected, now driven by the cached field
+                            -- The default anchor puts a 100px-tall
+                            -- costume's feet 45px below `position`, at
+                            -- (10, 65), driven by the cached field
                             -- `stampActor` reads instead of a mock resolver.
                             |> (\a -> { a | costumeSize = Just (vec2 0 100) })
 
@@ -1420,7 +1419,7 @@ queryStateSuite =
                     , \_ ->
                         Zak.getField "_position" value newState
                             |> Maybe.andThen (\posValue -> Zak.getField "y" posValue newState)
-                            |> Expect.equal (Just (Number 70))
+                            |> Expect.equal (Just (Number 65))
                     ]
                     ()
         , test "stamps _state from the object's state label, nil when it has none" <|

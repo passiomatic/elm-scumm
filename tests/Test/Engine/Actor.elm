@@ -777,7 +777,7 @@ suite =
                         Ok ( _, state ) ->
                             List.filter (\e -> e.name == "set_hotspot") (hostEffects state)
                                 |> Expect.equal
-                                    [ { name = "set_hotspot", args = [ Number 1000, Number -18, Number -20, Number 18, Number 50 ] }
+                                    [ { name = "set_hotspot", args = [ Number 1000, Number -18, Number -25, Number 18, Number 45 ] }
                                     , { name = "set_hotspot", args = [ Number 1000, Number -10, Number -5, Number 10, Number 40 ] }
                                     ]
 

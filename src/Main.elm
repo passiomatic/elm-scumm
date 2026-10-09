@@ -2066,7 +2066,7 @@ scaleAt`, fed `sceneAssets.scene.scaling` (parsed via `Scene.parseScaling`
 conversion time, `scripts/convert_wimpy.py`, so no `sceneHeight` needed
 here anymore) and this actor's own anchor Y (`pivot.y`, below) -- not raw
 `actor.position`, which differs from the anchor by a real, non-trivial
-amount for the default bottom-center anchor ratio.
+amount for the default anchor, at the feet.
 
 `pivot` (`Actor.absAnchor size actor`, the "where this actor is actually
 standing" point `walkTo`/`isCloseTo`/`ChangeScene` already use) is passed

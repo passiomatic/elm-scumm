@@ -153,7 +153,231 @@ useOffset offset facing =
 
 suite : Test
 suite =
-    Test.concat [ runScriptSuite, reachSuite, motorsSuite, walkFacingSuite, approachSuite, offsetSuite, anchorSuite, queryStateSuite, walkboxPathfindingSuite, threadHelpersSuite ]
+    Test.concat [ runScriptSuite, useWithSuite, reachSuite, motorsSuite, walkFacingSuite, approachSuite, offsetSuite, anchorSuite, queryStateSuite, walkboxPathfindingSuite, threadHelpersSuite ]
+
+
+
+{-| Delores (1000, selected, at (10, 20)) and Taylor (1001, at (100, 20),
+used from 10 px to his left), and Delores's items: the camera, the
+bottle, the assignment and a `marker`. What each defines is what the
+tests below need: the camera takes photos of anything without
+`no_photo`; the bottle and Taylor both have `verb_give_to`, each
+accepting the other; the bottle can be tossed anywhere and dropped in
+nothing (no `verb_ok_drop_in`), and tossed only at the assignment.
+`extra` runs last, before the named tables are returned.
+-}
+useWithSource : String -> String
+useWithSource extra =
+    """
+    let hero = define_actor("Delores", {})
+    Actor.select(hero)
+    let taylor = define_actor("Taylor", {
+        name = "Taylor",
+        verb_give_to = function(self, noun2):
+            Actor.say_line(self, "For me?")
+            return nil
+        end,
+        verb_ok_give_to = function(self, noun2): return noun2._key == "bottle" end
+    })
+    let camera = define_inventory("camera", {
+        icon = "camera",
+        name = "camera",
+        verb_take_photo = function(self, noun2):
+            Actor.say_line(Actor.current(), "Click.")
+            return nil
+        end,
+        verb_ok_take_photo = function(self, noun2): return not Table.get_default(noun2, "no_photo", false) end
+    })
+    let bottle = define_inventory("bottle", {
+        icon = "bottle",
+        name = "bottle",
+        verb_give_to = function(self, noun2):
+            Actor.say_line(Actor.current(), "Here.")
+            return nil
+        end,
+        verb_ok_give_to = function(self, noun2): return noun2 == taylor end,
+        verb_toss = function(self, noun2): return nil end,
+        verb_ok_toss = function(self, noun2): return noun2._key == "assignment" end,
+        verb_drop_in = function(self, noun2): return nil end
+    })
+    let assignment = define_inventory("assignment", { icon = "tasks", name = "my assignment" })
+    let marker = define_inventory("marker", { icon = "marker", name = "marker", no_photo = true })
+    pickup_object(camera, hero)
+    pickup_object(bottle, hero)
+    pickup_object(assignment, hero)
+    pickup_object(marker, hero)
+    """
+        ++ extra
+        ++ """
+    return { hero = hero, taylor = taylor, camera = camera, bottle = bottle, assignment = assignment, marker = marker }
+    """
+
+
+{-| The world after `useWithSource` (plus `extra`, run after it), the
+named tables, and the actors `callGlobal` stamps.
+-}
+useWith : String -> { world : World, value : String -> Value, actors : Dict ActorId Actor }
+useWith extra =
+    let
+        ( combined, world ) =
+            runWithState (useWithSource ("\n" ++ String.trim extra ++ "\n"))
+
+        value name =
+            Zak.getField name combined world |> Maybe.withDefault Nil
+    in
+    { world = Tuple.second (Zak.takeEffects world)
+    , value = value
+    , actors =
+        Dict.fromList
+            [ ( 1000, Actor.make 1000 "Delores" |> Actor.setZakBehavior (value "hero") |> Actor.setPosition (vec2 10 20) )
+            , ( 1001, Actor.make 1001 "Taylor" |> Actor.setZakBehavior (value "taylor") |> Actor.setPosition (vec2 100 20) |> useOffset (vec2 -10 0) Left )
+            ]
+    }
+
+
+{-| `_drag_sentence(item, target)`'s verb, the key of its `noun1`, and its
+label, or `Nothing` for no sentence.
+-}
+dragSentence : String -> String -> Maybe ( String, String, String )
+dragSentence item target =
+    let
+        ctx =
+            useWith ""
+
+        field name sentence world =
+            Zak.getField name sentence world
+    in
+    case Engine.queryGlobal "_drag_sentence" [ ctx.value item, ctx.value target ] ctx.world of
+        Ok ( Table sentence, world ) ->
+            case ( Zak.getField "verb" (Table sentence) world, Zak.getField "noun1" (Table sentence) world |> Maybe.andThen (\noun1 -> field "_key" noun1 world), Zak.getField "label" (Table sentence) world ) of
+                ( Just (String verb), Just (String owner), Just (String label) ) ->
+                    Just ( verb, owner, label )
+
+                _ ->
+                    Nothing
+
+        _ ->
+            Nothing
+
+
+{-| Drops `item` on `target` (`_on_item_dropped`) and gives back the
+changes, without `define_actor`'s own, and the world.
+-}
+drop : String -> String -> String -> ( List WorldChange, World, { world : World, value : String -> Value, actors : Dict ActorId Actor } )
+drop extra item target =
+    let
+        ctx =
+            useWith extra
+
+        ( changes, world ) =
+            callGlobal "_on_item_dropped" [ ctx.value item, ctx.value target ] (context ctx.world ctx.actors)
+    in
+    ( List.filter (not << isDefineActorNoise) changes, world, ctx )
+
+
+useWithSuite : Test
+useWithSuite =
+    describe "two-object verbs (Game/SystemHelpers.zak: _drag_sentence / _on_item_dropped)"
+        [ test "_drag_sentence: an item whose verb accepts the target owns the sentence, labeled from the verb's template" <|
+            \_ ->
+                dragSentence "camera" "taylor"
+                    |> Expect.equal (Just ( "verb_take_photo", "camera", "Take photo of Taylor" ))
+        , test "_drag_sentence: the target is tried before the item, for the same verb" <|
+            \_ ->
+                dragSentence "bottle" "taylor"
+                    |> Maybe.map (\( verb, owner, _ ) -> ( verb, owner ))
+                    |> Expect.equal (Just ( "verb_give_to", "Taylor" ))
+        , test "_drag_sentence: verbs are tried in verb_use_with_list order (give to before toss)" <|
+            \_ ->
+                -- Taylor refuses the camera's give_to: only the bottle's toss fits the assignment.
+                ( dragSentence "bottle" "taylor" |> Maybe.map (\( verb, _, _ ) -> verb), dragSentence "bottle" "assignment" |> Maybe.map (\( verb, _, _ ) -> verb) )
+                    |> Expect.equal ( Just "verb_give_to", Just "verb_toss" )
+        , test "_drag_sentence: a verb with no verb_ok_* never fits, and a verb_ok_* that refuses doesn't either" <|
+            \_ ->
+                -- Onto the bottle, the marker could be dropped in (no verb_ok) or tossed
+                -- (refused); the camera refuses the marker (no_photo).
+                ( dragSentence "marker" "bottle", dragSentence "camera" "marker" )
+                    |> Expect.equal ( Nothing, Nothing )
+        , test "_on_item_dropped, an item onto a character: walks to the character, the item's verb pending with the item as noun1" <|
+            \_ ->
+                let
+                    -- Taylor gets nothing he accepts from the bottle: only the bottle's own give_to fits.
+                    ( changes, world, ctx ) =
+                        drop "taylor.verb_ok_give_to = function(self, noun2): return false end" "bottle" "taylor"
+
+                    exec name =
+                        Zak.getField "_exec" (ctx.value "hero") world |> Maybe.andThen (\e -> Zak.getField name e world)
+                in
+                ( changes, ( exec "verb", exec "noun1", exec "walk_to" ) )
+                    |> Expect.equal ( [ ActorWalkToPosition 1000 (vec2 90 20) Nothing ], ( Just (String "verb_give_to"), Just (ctx.value "bottle"), Just (ctx.value "taylor") ) )
+        , test "_on_item_dropped, a verb_no_walk_to verb: no walk, the actor turns to the noun in the scene and the verb runs" <|
+            \_ ->
+                let
+                    ( changes, _, _ ) =
+                        drop "" "camera" "taylor"
+                in
+                changes
+                    |> Expect.equal [ ActorSetDirection 1000 Right, ActorSay 1000 "Click." [] ]
+        , test "_on_item_dropped, two items: runs right away, no walk" <|
+            \_ ->
+                let
+                    ( changes, _, _ ) =
+                        drop "bottle.verb_toss = function(self, noun2): Actor.say_line(Actor.current(), \"Gone.\") end" "bottle" "assignment"
+                in
+                changes |> Expect.equal [ ActorSay 1000 "Gone." [] ]
+        , test "_on_item_dropped with no sentence does nothing" <|
+            \_ ->
+                let
+                    ( changes, world, ctx ) =
+                        drop "" "camera" "marker"
+                in
+                ( changes, Zak.getField "_exec" (ctx.value "hero") world )
+                    |> Expect.equal ( [], Nothing )
+        , test "_on_actor_arrived for an item's verb: the distance is measured to the noun walked to, the actor reaches for it, then the item's verb runs with it" <|
+            \_ ->
+                let
+                    ctx =
+                        useWith "hero._exec = { verb = \"verb_give_to\", noun1 = bottle, noun2 = taylor, walk_to = taylor }"
+
+                    actors =
+                        Dict.update 1000 (Maybe.map (Actor.setPosition (vec2 90 20))) ctx.actors
+
+                    ( changes, _ ) =
+                        callGlobal "_on_actor_arrived" [ ctx.value "hero" ] (context ctx.world actors)
+                in
+                List.filter (not << isDefineActorNoise) changes
+                    |> Expect.equal [ ActorSetDirection 1000 Left, ActorPlayAnimation 1000 "reach_med" False, ActorSay 1000 "Here." [] ]
+        , test "_on_actor_arrived: a pair that stopped fitting during the walk does nothing" <|
+            \_ ->
+                let
+                    ctx =
+                        useWith "hero._exec = { verb = \"verb_give_to\", noun1 = bottle, noun2 = taylor, walk_to = taylor }\nbottle.verb_ok_give_to = function(self, noun2): return false end"
+
+                    actors =
+                        Dict.update 1000 (Maybe.map (Actor.setPosition (vec2 90 20))) ctx.actors
+
+                    ( changes, _ ) =
+                        callGlobal "_on_actor_arrived" [ ctx.value "hero" ] (context ctx.world actors)
+                in
+                List.filter (not << isDefineActorNoise) changes
+                    |> Expect.equal [ ActorSetDirection 1000 Left ]
+        , test "_face_toward: the larger distance picks the axis (TWP's getFacingToFaceTo), y pointing down" <|
+            \_ ->
+                let
+                    ctx =
+                        useWith ""
+
+                    facing taylorAt =
+                        let
+                            actors =
+                                Dict.update 1001 (Maybe.map (Actor.setPosition taylorAt)) ctx.actors
+                        in
+                        callGlobal "_face_toward" [ ctx.value "hero", ctx.value "taylor" ] (context ctx.world actors)
+                            |> Tuple.first
+                in
+                List.concatMap facing [ vec2 100 20, vec2 -50 30, vec2 15 -40, vec2 0 90 ]
+                    |> Expect.equal [ ActorSetDirection 1000 Right, ActorSetDirection 1000 Left, ActorSetDirection 1000 Back, ActorSetDirection 1000 Front ]
+        ]
 
 
 runScriptSuite : Test
@@ -272,7 +496,7 @@ runScriptSuite =
 
                     other ->
                         Expect.fail ("expected a single ScriptError, got: " ++ Debug.toString other)
-        , test "exec_sentence stashes the pending verb on the selected actor's own _exec table (target stored as a real table reference, matching real DeloresDev's actor._exec <- {verb, noun1, noun2}) and starts a walk toward the target's use_position" <|
+        , test "exec_sentence stashes the pending verb on the selected actor's own _exec table (noun1 stored as a real table reference, matching real DeloresDev's actor._exec <- {verb, noun1, noun2}) and starts a walk toward noun1's use_position" <|
             \_ ->
                 let
                     ( combined, state0 ) =
@@ -311,7 +535,7 @@ runScriptSuite =
                             |> Expect.equal (Just (String "verb_look_at"))
                     , \_ ->
                         Zak.getField "_exec" heroValue newWorld
-                            |> Maybe.andThen (\execValue -> Zak.getField "target" execValue newWorld)
+                            |> Maybe.andThen (\execValue -> Zak.getField "noun1" execValue newWorld)
                             |> Expect.equal (Just targetValue)
                     , \_ ->
                         changes |> List.member (ActorWalkToPosition 1000 (vec2 50 0) Nothing) |> Expect.equal True
@@ -363,7 +587,7 @@ runScriptSuite =
                                     return nil
                                 end
                             })
-                            hero._exec = { verb = "verb_look_at", target = taylor, noun2 = nil }
+                            hero._exec = { verb = "verb_look_at", noun1 = taylor, noun2 = nil, walk_to = taylor }
                             return { hero = hero, taylor = taylor }
                             """
 
@@ -407,7 +631,7 @@ runScriptSuite =
                             let taylor = define_actor("Taylor", {
                                 verb_use = function(self): return nil end
                             })
-                            hero._exec = { verb = "verb_use", target = taylor, noun2 = nil }
+                            hero._exec = { verb = "verb_use", noun1 = taylor, noun2 = nil, walk_to = taylor }
                             return { hero = hero, taylor = taylor }
                             """
 
@@ -453,7 +677,7 @@ runScriptSuite =
                                     return nil
                                 end
                             })
-                            hero._exec = { verb = "verb_look_at", target = taylor, noun2 = nil }
+                            hero._exec = { verb = "verb_look_at", noun1 = taylor, noun2 = nil, walk_to = taylor }
                             return { hero = hero, taylor = taylor }
                             """
 
@@ -496,7 +720,7 @@ runScriptSuite =
                             let taylor = define_actor("Taylor", {
                                 verb_look_at = function(self): return nil end
                             })
-                            hero._exec = { verb = "verb_look_at", target = taylor, noun2 = nil }
+                            hero._exec = { verb = "verb_look_at", noun1 = taylor, noun2 = nil, walk_to = taylor }
                             return { hero = hero, taylor = taylor }
                             """
 

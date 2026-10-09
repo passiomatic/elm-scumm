@@ -329,17 +329,14 @@ end
 #  Game/*.zak file) should lead with the same tag.
 #
 #  Scope, deliberately narrower than the real reference for now: no
-#  `okverb_*`/`preverb_*` gating in `_call_verb`, no `verb_no_walkto` list,
-#  no two-noun ("use X with Y") priority beyond
-#  this project's own existing `noun2` argument (always tried against
-#  `target`, never `target` tried against `noun2` the other way around).
-#  `verb_not_close` and `verb_no_reach` (below) *are* ported, along with
-#  the reach animation itself (`_actor_quick_reach`). One flat `MIN_USE_DIST`-style distance
-#  gate covers every verb still subject to it, not the real per-verb
-#  `min_use_dist`/`min_talk_dist` selection. A sentence about inventory
-#  items only (`InventoryHelpers.zak`) runs right away, no walking -- the
-#  real `execSentence`'s own inventory branch; `verb_no_walkto` isn't
-#  ported yet.
+#  `okverb_*`/`preverb_*` gating in `_call_verb` for a one-object verb (a
+#  two-object one is re-checked there). `verb_not_close`, `verb_no_reach`
+#  and `verb_no_walk_to` (below) *are* ported, along with the reach
+#  animation itself (`_actor_quick_reach`). One flat `MIN_USE_DIST`-style
+#  distance gate covers every verb still subject to it, not the real
+#  per-verb `min_use_dist`/`min_talk_dist` selection. A sentence about
+#  inventory items only (`InventoryHelpers.zak`) runs right away, no
+#  walking -- the real `execSentence`'s own inventory branch.
 #
 # ----------------------------------------------------------------------------
 
@@ -382,11 +379,15 @@ const MIN_USE_DIST = 5
 # Every verb in this list skips `_on_actor_arrived`'s distance check
 # entirely (see `MIN_USE_DIST`'s own doc, above, and the check itself,
 # below) -- the actor still walks toward the target exactly as for any
-# other verb (this is *not* the real `verb_no_walkto` list, a separate,
-# still-unported one for verbs that never walk at all, e.g.
-# `verb_look_at_far`/`verb_instant`), the verb just fires wherever the
-# walkbox actually let them stop, never "I can't reach that.".
+# other verb (this is *not* `verb_no_walk_to`, below, for verbs that
+# never walk at all), the verb just fires wherever the walkbox actually let
+# them stop, never "I can't reach that.".
 const verb_not_close = ["verb_look_at"]
+
+# Real `ROOT(verb_no_walkto)` (`VerbHelpers.dinky:162-168`), underscored
+# like the verb names: verbs the actor runs from where it stands, turned
+# toward the object (`exec_sentence`).
+const verb_no_walk_to = ["verb_look_at_far", "verb_take_photo", "verb_instant", "verb_dance"]
 
 # Real `ROOT(verb_no_reach)` (`VerbHelpers.dinky:171-187`), underscored
 # like the verb names: verbs `_call_verb` runs without the actor reaching
@@ -590,17 +591,23 @@ const DEFAULT_VERB_CHAIN = [
     "verb_instant", "verb_walk_to"
 ]
 
-# Whether `object` can run `verb` on its own: it has the verb as a
-# function, and its `verb_ok_*` (if any) says yes. The check real
-# `_clickedDownAt` (`SystemHelpers.dinky:963`) applies before a left
-# click's `execSentence`, and `_checkVerbValid` (`VerbHelpers.dinky:269-279`)
-# before listing a verb in the pop-up.
-let _verb_ok = function(object, verb):
+# Whether `object` can run `verb` (with `other`, for a two-object verb):
+# it has the verb as a function, and its `verb_ok_*` (if any) says yes,
+# given `other`. The check real `_clickedDownAt` (`SystemHelpers.dinky:963`)
+# applies before a left click's `execSentence`, and `_checkVerbValid`
+# (`VerbHelpers.dinky:269-279`) before listing a verb in the pop-up.
+let _verb_ok = function(object, verb, other = nil):
     if not is_function(Table.get_default(object, verb, nil)):
         return false
     end
-    let ok = Table.get_default(object, String.format("verb_ok_%s", [String.slice(verb, 5)]), nil)
-    return ok == nil or ok(object, nil)
+    let ok = _verb_ok_function(object, verb)
+    return ok == nil or ok(object, other)
+end
+
+# `object`'s `verb_ok_*` for `verb` (`verb_ok_open` for `verb_open`), or
+# `nil`.
+let _verb_ok_function = function(object, verb):
+    return Table.get_default(object, String.format("verb_ok_%s", [String.slice(verb, 5)]), nil)
 end
 
 # The verb a left click on `object` runs, and the one its hover text
@@ -722,23 +729,145 @@ let _on_verb_chosen = function(target, verb):
     return nil
 end
 
-# Real `execSentence`'s own core: stash the verb call on the selected
-# actor's own `_exec` table (mirroring real `actor._exec <- {verb, noun1,
-# noun2}` exactly -- `target`/`noun2` are stored as the real table
-# *references* themselves, not ids, since Zak tables are already
-# reference values, so `_on_actor_arrived` never needs to look anything
-# back up by id), then walk there -- unless the sentence is only about
-# inventory items, which runs right away (the real inventory branch).
-let exec_sentence = function(verb, target, noun2):
-    # Real `execSentence`'s inventory branch (`SystemHelpers.dinky:686-708`):
-    # a sentence about inventory items only runs right away, no walking.
-    if in_inventory(target) and (noun2 == nil or in_inventory(noun2)):
-        _call_verb(Actor.current(), target, verb, noun2)
+# ----------------------------------------------------------------------------
+#
+#  Two-object verbs ("use X with Y"): an inventory item dropped on another
+#  item, a scene object or an actor. Real `dragInventory`
+#  (`UIHelpers.dinky:204-270`) finds the sentence while the item is
+#  dragged, and the drop runs it (`execSentence(null, drag_verb,
+#  drag_noun1, drag_noun2)`).
+#
+#  Divergence, deliberate: the sentence is found here only, from scratch
+#  each time, and `noun1` is always the object that owns the verb, so
+#  `_call_verb` doesn't search again (real `_callVerb` does, with looser
+#  rules); and nothing is remembered between two calls (real
+#  `dragInventory` keeps the last match, which can leave a stale one).
+#
+# ----------------------------------------------------------------------------
+
+# Whether `owner` can run the two-object `verb` with `other`: it has the
+# verb as a function, and a `verb_ok_*` that accepts `other`. Unlike a
+# one-object verb, a missing `verb_ok_*` means no, as in the real drag
+# (`UIHelpers.dinky:231,240`): a two-object verb has to say which
+# partners it takes, or an item with `verb_give_to` would fit every target.
+let _use_with_ok = function(owner, verb, other):
+    if not is_function(Table.get_default(owner, verb, nil)):
+        return false
+    end
+    let ok = _verb_ok_function(owner, verb)
+    return ok != nil and ok(owner, other)
+end
+
+# The sentence for `verb` run by `noun1` (its owner) with `noun2`, and its
+# label: the verb's `master_verb_names` template, `$NOUN1$` being the
+# owner ("Give to $NOUN2$").
+let _use_with_sentence = function(verb, noun1, noun2):
+    let label = _replace_object_item(Table.get_default(master_verb_names, verb, ""), noun1, noun2)
+    return { verb = verb, noun1 = noun1, noun2 = noun2, label = label }
+end
+
+# ENGINE-CALLED -- Main.elm asks this while an inventory `item` is dragged
+# over `target` (another item, a scene object or an actor), and shows the
+# returned `label` as the hover text. Read-only, like `_create_hover_name`.
+#
+# The two-object verb `item` and `target` make, as `{ verb, noun1, noun2,
+# label }`, or `nil` when they make none: the first verb of
+# `verb_use_with_list` that `target` runs with `item`, or else that `item`
+# runs with `target` (`_use_with_ok`).
+let _drag_sentence = function(item, target):
+    for verb in verb_use_with_list:
+        if _use_with_ok(target, verb, item):
+            return _use_with_sentence(verb, target, item)
+        end
+        if _use_with_ok(item, verb, target):
+            return _use_with_sentence(verb, item, target)
+        end
+    end
+    return nil
+end
+
+# ENGINE-CALLED -- Main.elm invokes this (`callZak "_on_item_dropped"
+# [...]`) when a dragged inventory `item` is dropped on `target`: the
+# drag's sentence (`_drag_sentence`), if they make one, runs like any
+# other (`exec_sentence`).
+let _on_item_dropped = function(item, target):
+    let sentence = _drag_sentence(item, target)
+    if sentence != nil:
+        exec_sentence(sentence.verb, sentence.noun1, sentence.noun2)
+    end
+    return nil
+end
+
+# Real `execSentence` (`SystemHelpers.dinky:680-712`): `noun1` runs
+# `verb`, with `noun2` for a two-object verb. A sentence about inventory
+# items only runs right away; otherwise the actor walks to the noun in the
+# scene (`_scene_noun`) and the verb runs once it arrives
+# (`_on_actor_arrived`), the pending sentence stashed on the actor as
+# `_exec`, as the real `actor._exec <- {verb, noun1, noun2}`. A
+# `verb_no_walk_to` verb runs from where the actor stands, turned toward
+# the noun in the scene.
+#
+# Divergences, deliberate: a `verb_no_walk_to` verb turns the actor even
+# when `noun1` is an inventory item (the camera dropped on Dave), where the
+# real one only turns toward `noun1`; and with two nouns in the scene, the
+# actor walks to `noun1` and only `noun1`'s distance is checked (real
+# `_actorArrived` checks both). Drags start from the inventory, so no
+# sentence has two yet.
+let exec_sentence = function(verb, noun1, noun2):
+    let actor = Actor.current()
+    let place = _scene_noun(noun1, noun2)
+    if place == nil:
+        _call_verb(actor, noun1, verb, noun2)
         return nil
     end
-    Actor.current()._exec = { verb = verb, target = target, noun2 = noun2 }
-    let use = Actor.use_position(target)
-    Actor.walk_to(Actor.current(), point(use.x, use.y))
+    if Array.contains(verb_no_walk_to, verb):
+        if verb != "verb_instant":
+            _face_toward(actor, place)
+        end
+        _call_verb(actor, noun1, verb, noun2)
+        return nil
+    end
+    actor._exec = { verb = verb, noun1 = noun1, noun2 = noun2, walk_to = place }
+    let use = Actor.use_position(place)
+    Actor.walk_to(actor, point(use.x, use.y))
+    return nil
+end
+
+# The noun of a sentence that's in the scene, where the actor walks to:
+# `noun1` unless it's an inventory item, else `noun2` unless it is too,
+# else `nil`.
+let _scene_noun = function(noun1, noun2):
+    if not in_inventory(noun1):
+        return noun1
+    end
+    if noun2 != nil and not in_inventory(noun2):
+        return noun2
+    end
+    return nil
+end
+
+# Real `actorTurnTo(actor, object)`, by TWP's rule (`getFacingToFaceTo`,
+# `engines/twp/util.cpp`): the axis with the larger distance picks the
+# direction. It reads the stamped positions, so it doesn't see an
+# object's `Actor.set_offset`, nor a move queued in the same call.
+let _face_toward = function(actor, object):
+    let from = Actor.position(actor)
+    let to = Actor.position(object)
+    let dx = to.x - from.x
+    let dy = to.y - from.y
+    if Math.abs(dy) > Math.abs(dx):
+        if dy < 0:
+            Actor.face(actor, BACK)
+        else:
+            Actor.face(actor, FRONT)
+        end
+    else:
+        if dx > 0:
+            Actor.face(actor, RIGHT)
+        else:
+            Actor.face(actor, LEFT)
+        end
+    end
     return nil
 end
 
@@ -765,12 +894,12 @@ let _on_actor_arrived = function(actor):
         return nil
     end
     actor._exec = nil
-    if not exec.target._is_interactive:
-        # Target became untouchable while the actor was walking there
+    if not exec.walk_to._is_interactive:
+        # The noun became untouchable while the actor was walking there
         # (real `objectTouchable(actor._exec.noun1)`'s own re-check).
         return nil
     end
-    let use = Actor.use_position(exec.target)
+    let use = Actor.use_position(exec.walk_to)
     let dx = actor._position.x - use.x
     let dy = actor._position.y - use.y
     if not Array.contains(verb_not_close, exec.verb) and Math.sqrt(dx * dx + dy * dy) > MIN_USE_DIST:
@@ -778,7 +907,7 @@ let _on_actor_arrived = function(actor):
         return nil
     end
     Actor.face(actor, use.direction)
-    _call_verb(actor, exec.target, exec.verb, exec.noun2)
+    _call_verb(actor, exec.noun1, exec.verb, exec.noun2)
     return nil
 end
 
@@ -807,8 +936,12 @@ let _on_trigger = function(trigger, actor, entered):
 end
 
 # Real `_callVerb`'s own core dispatch (after its reach, `_reach_for`),
-# minus the okverb/preverb gating and two-noun priority this file's own
-# header already flags as deferred. `self` in every verb body is the target object,
+# minus the okverb/preverb gating this file's own header flags as
+# deferred. `noun1` owns the verb; with `noun2`, the pair is checked again
+# first (`_use_with_ok`), since things can change during the walk, and
+# nothing happens if it no longer fits, as in real `_callVerb`. Real
+# `_callVerb` also searches `noun2` for the verb; here `_drag_sentence`
+# already put the owner first. `self` in every verb body is the object,
 # never the acting actor -- matches this project's own already-shipped
 # convention (`verb_look_at = function(self): ...`, `self` = the clicked
 # object), itself a deliberate divergence from real Squirrel's own
@@ -818,17 +951,20 @@ end
 # dynamic-by-name dispatch here -- no bracket-indexing or native needed
 # (confirmed directly against `Zak.Interpreter`'s own `Call` handling,
 # which evaluates its callee as any expression, not just a bare name).
-let _call_verb = function(actor, target, verb, noun2):
-    _reach_for(actor, verb, target, noun2)
-    let fn = Table.get_default(target, verb, nil)
+let _call_verb = function(actor, noun1, verb, noun2):
+    if noun2 != nil and not _use_with_ok(noun1, verb, noun2):
+        return nil
+    end
+    _reach_for(actor, verb, noun1, noun2)
+    let fn = Table.get_default(noun1, verb, nil)
     if fn == nil:
         Actor.say_line(actor, "Nothing happens.")
         return nil
     end
     if noun2 == nil:
-        fn(target)
+        fn(noun1)
     else:
-        fn(target, noun2)
+        fn(noun1, noun2)
     end
     return nil
 end

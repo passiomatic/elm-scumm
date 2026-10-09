@@ -330,6 +330,8 @@ systemHelpersSource =
 
     const verb_not_close = ["verb_look_at"]
 
+    const verb_no_walk_to = ["verb_look_at_far", "verb_take_photo", "verb_instant", "verb_dance"]
+
     const verb_no_reach = [
         "verb_look_at_far", "verb_take_photo", "verb_instant", "verb_walk_to",
         "verb_look_at", "verb_look_in", "verb_examine", "verb_dial", "verb_talk_to",
@@ -506,12 +508,16 @@ systemHelpersSource =
         "verb_instant", "verb_walk_to"
     ]
 
-    let _verb_ok = function(object, verb):
+    let _verb_ok = function(object, verb, other = nil):
         if not is_function(Table.get_default(object, verb, nil)):
             return false
         end
-        let ok = Table.get_default(object, String.format("verb_ok_%s", [String.slice(verb, 5)]), nil)
-        return ok == nil or ok(object, nil)
+        let ok = _verb_ok_function(object, verb)
+        return ok == nil or ok(object, other)
+    end
+
+    let _verb_ok_function = function(object, verb):
+        return Table.get_default(object, String.format("verb_ok_%s", [String.slice(verb, 5)]), nil)
     end
 
     let _default_verb = function(object):
@@ -577,14 +583,87 @@ systemHelpersSource =
         return nil
     end
 
-    let exec_sentence = function(verb, target, noun2):
-        if in_inventory(target) and (noun2 == nil or in_inventory(noun2)):
-            _call_verb(Actor.current(), target, verb, noun2)
+    let _use_with_ok = function(owner, verb, other):
+        if not is_function(Table.get_default(owner, verb, nil)):
+            return false
+        end
+        let ok = _verb_ok_function(owner, verb)
+        return ok != nil and ok(owner, other)
+    end
+
+    let _use_with_sentence = function(verb, noun1, noun2):
+        let label = _replace_object_item(Table.get_default(master_verb_names, verb, ""), noun1, noun2)
+        return { verb = verb, noun1 = noun1, noun2 = noun2, label = label }
+    end
+
+    let _drag_sentence = function(item, target):
+        for verb in verb_use_with_list:
+            if _use_with_ok(target, verb, item):
+                return _use_with_sentence(verb, target, item)
+            end
+            if _use_with_ok(item, verb, target):
+                return _use_with_sentence(verb, item, target)
+            end
+        end
+        return nil
+    end
+
+    let _on_item_dropped = function(item, target):
+        let sentence = _drag_sentence(item, target)
+        if sentence != nil:
+            exec_sentence(sentence.verb, sentence.noun1, sentence.noun2)
+        end
+        return nil
+    end
+
+    let exec_sentence = function(verb, noun1, noun2):
+        let actor = Actor.current()
+        let place = _scene_noun(noun1, noun2)
+        if place == nil:
+            _call_verb(actor, noun1, verb, noun2)
             return nil
         end
-        Actor.current()._exec = { verb = verb, target = target, noun2 = noun2 }
-        let use = Actor.use_position(target)
-        Actor.walk_to(Actor.current(), point(use.x, use.y))
+        if Array.contains(verb_no_walk_to, verb):
+            if verb != "verb_instant":
+                _face_toward(actor, place)
+            end
+            _call_verb(actor, noun1, verb, noun2)
+            return nil
+        end
+        actor._exec = { verb = verb, noun1 = noun1, noun2 = noun2, walk_to = place }
+        let use = Actor.use_position(place)
+        Actor.walk_to(actor, point(use.x, use.y))
+        return nil
+    end
+
+    let _scene_noun = function(noun1, noun2):
+        if not in_inventory(noun1):
+            return noun1
+        end
+        if noun2 != nil and not in_inventory(noun2):
+            return noun2
+        end
+        return nil
+    end
+
+    let _face_toward = function(actor, object):
+        let from = Actor.position(actor)
+        let to = Actor.position(object)
+        let dx = to.x - from.x
+        let dy = to.y - from.y
+        if Math.abs(dy) > Math.abs(dx):
+            if dy < 0:
+                Actor.face(actor, BACK)
+            else:
+                Actor.face(actor, FRONT)
+            end
+        else:
+            if dx > 0:
+                Actor.face(actor, RIGHT)
+            else:
+                Actor.face(actor, LEFT)
+            end
+        end
         return nil
     end
 
@@ -594,10 +673,10 @@ systemHelpersSource =
             return nil
         end
         actor._exec = nil
-        if not exec.target._is_interactive:
+        if not exec.walk_to._is_interactive:
             return nil
         end
-        let use = Actor.use_position(exec.target)
+        let use = Actor.use_position(exec.walk_to)
         let dx = actor._position.x - use.x
         let dy = actor._position.y - use.y
         if not Array.contains(verb_not_close, exec.verb) and Math.sqrt(dx * dx + dy * dy) > MIN_USE_DIST:
@@ -605,7 +684,7 @@ systemHelpersSource =
             return nil
         end
         Actor.face(actor, use.direction)
-        _call_verb(actor, exec.target, exec.verb, exec.noun2)
+        _call_verb(actor, exec.noun1, exec.verb, exec.noun2)
         return nil
     end
 
@@ -623,17 +702,20 @@ systemHelpersSource =
         return nil
     end
 
-    let _call_verb = function(actor, target, verb, noun2):
-        _reach_for(actor, verb, target, noun2)
-        let fn = Table.get_default(target, verb, nil)
+    let _call_verb = function(actor, noun1, verb, noun2):
+        if noun2 != nil and not _use_with_ok(noun1, verb, noun2):
+            return nil
+        end
+        _reach_for(actor, verb, noun1, noun2)
+        let fn = Table.get_default(noun1, verb, nil)
         if fn == nil:
             Actor.say_line(actor, "Nothing happens.")
             return nil
         end
         if noun2 == nil:
-            fn(target)
+            fn(noun1)
         else:
-            fn(target, noun2)
+            fn(noun1, noun2)
         end
         return nil
     end

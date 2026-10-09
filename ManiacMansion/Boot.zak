@@ -1,0 +1,85 @@
+# ----------------------------------------------------------------------------
+#
+#  Maniac Mansion Deluxe's own boot file -- mirrors Game/Boot.zak's exact
+#  shape (same generic helpers included in the same order, a `defineX`
+#  function per actor/scene called from `main()`, scenes entered last) so
+#  the two games stay structurally interchangeable: building either one is
+#  `python3 scripts/manifest.py Game` or `python3 scripts/manifest.py
+#  ManiacMansion` before `make build`, nothing else changes. `Engine.Boot`
+#  itself has no game baked in -- it always fetches whatever `Boot.zak` the
+#  manifest it was built from points at.
+#
+#  `Helpers.zak`/`ActorHelpers.zak`/`SystemHelpers.zak`/
+#  `InventoryHelpers.zak` are verbatim copies of `Game/`'s own -- confirmed
+#  game-agnostic before copying (they only *cite* DeloresDev as where the
+#  mechanism was ported from, in comments; no DeloresDev data lives in
+#  them). All of this game's own content -- actors, flags, scenes -- lives
+#  here and under `Scenes/`, same split as `Game/`.
+#
+# ----------------------------------------------------------------------------
+
+include("Helpers.zak")
+include("ActorHelpers.zak")
+include("SystemHelpers.zak")
+include("InventoryHelpers.zak")
+include("Inventory.zak")
+
+# ----------------------------------------------------------------------------
+#
+#  Flags: persistent, cross-scene story state -- AGS's own numbered
+#  `GetGlobalInt`/`SetGlobalInt`, ported as named fields instead of opaque
+#  slot numbers (matching this project's own preference for descriptive
+#  names over magic numbers elsewhere, e.g. direction/reach constants).
+#
+#  NEW, PROPOSED, NOT YET AGREED: DeloresDev's own Zak port has nothing
+#  like this (every scene's own state lives on its objects/actors, nothing
+#  spans scenes) -- `Room24.zak` is the first content that actually needs
+#  cross-scene state, so this is this port's own best first answer, not
+#  an established convention to copy elsewhere without review. A plain
+#  top-level `let` table, included before any scene, is enough for Zak's
+#  own "one shared world frame" rule (`Boot.zak`'s own doc on this) to make
+#  it visible everywhere as `Flags.<name>` -- no new engine mechanism
+#  needed, just a place to put the fields as rooms actually need them.
+#
+#  Named here, not per-flag-number-ported: only the two `Room24.zak` (the
+#  first scene content) genuinely needs are listed. `powerOn` is AGS flag
+#  199 (read identically -- "it's dark"/"the power's off" -- by 12
+#  different rooms); `wiresFixed` is AGS flag 208 (set by Room24, read by
+#  Room11, not ported yet). Every other `GetGlobalInt` number seen so far
+#  turned out to be scene-local once checked against every extracted room
+#  script (confirmed by grep, not assumed) -- those become plain `self`
+#  fields on whichever scene/object actually owns them instead, same as
+#  any other scene-local state.
+#
+# ----------------------------------------------------------------------------
+
+let Flags = {
+    powerOn = false,
+    wiresFixed = false
+}
+
+# A minimal stand-in for AGS's real multi-protagonist roster (any of 7
+# kids can be `GetPlayerCharacter()`) -- that whole system (choosing 2 of
+# 6 at the mansion gate, swapping control, per-kid dialogue) isn't
+# designed yet, well beyond this pilot's own scope. `Dave` is MM's own
+# box-art/default protagonist, standing in for "whichever kid" wherever a
+# ported scene says `Actor.current()` (AGS's own `GetPlayerCharacter()`),
+# so there's a real, costumed actor to test a scene with at all.
+let defineDave = function():
+    let Dave = define_actor("Dave", {
+        name = "Dave",
+        default_costume = "Dave"
+    })
+    return nil
+end
+
+include("Scenes/Room24.zak")
+
+let main = function():
+    print("ManiacMansion/Boot.zak: main() running...")
+    defineDave()
+    Actor.select(Dave)
+    defineRoom24()
+    Scene.enter_from(Room24.hatch)
+    return nil
+end

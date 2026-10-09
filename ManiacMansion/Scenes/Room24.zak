@@ -1,0 +1,203 @@
+# ----------------------------------------------------------------------------
+#
+#  Room24: the first real Maniac Mansion Deluxe scene script -- a pilot,
+#  chosen over the richer Room16 specifically because it's self-contained
+#  (no undefined actors/NPCs, no inventory system, no death/room-jump
+#  mechanic to design first). Ported from the real AGS Script source, not
+#  guessed: decrypted via `extract_room_scripts.py`'s "Avis Durgan" cipher
+#  port (`../Manic Mansion Deluxe Assets/export/Scripts/Room24.ags.txt`,
+#  itself from `ManiacFiles/room24.crm`'s block type 2, the room script
+#  AGS's own editor keeps around unencrypted-but-for-that-cipher). Every
+#  line of dialogue below is the real game's own text.
+#
+#  Content: broken electrical wires (fixable with a flashlight once the
+#  power's on -- see below), a light switch, a boarded-up window, an
+#  unscripted "dummy" prop, and a hatch to Room22.
+#
+#  Not ported, and why:
+#    - The wires' `verb_use_with` (AGS's `A_USE_INV` branch, flashlight on
+#      wires) -- real content exists (fixing them changes the dialogue,
+#      disables the hotspot, flips `self.fixed`, the scaffolding below is
+#      already shaped for it) but porting it now means taking a side on an
+#      open, flagged design question this file shouldn't settle as a side
+#      effect: whether/how a verb handler receives "what this was used
+#      with" at all is marked "not confirmed" in `design/Zak Language
+#      Implementation.md` (two existing ports already disagree on the
+#      mechanism). `MainStreet.zak`'s own port guessed an explicit `noun2`
+#      parameter and flagged it as a guess; this file doesn't repeat that
+#      guess a third time without the question actually being settled.
+#    - No flashlight `Inventory` item either, for the same reason (nothing
+#      to use it on yet) -- also, MM has no inventory-icon spritesheet
+#      extracted at all yet, a separate real gap.
+#    - Sounds (`PlaySound`, `AlarmSound`) and music (`PlayMusic`,
+#      `SetMusicVolume`) -- no audio engine, as in every DeloresDev port;
+#      kept as commented lines where they belong.
+#    - The light switch's real room-dimming effect (AGS's
+#      `any_click_on_light_switch`) -- only the *logical* flag flips
+#      (`Flags.powerOn`); no toggleable scene lighting yet, the same gap
+#      `Alleyway.zak`'s own `flicker_light` already documents.
+#    - Flag 185's three-way branch (gating which of three "fix the wires"
+#      messages plays): no accessible source ever sets it (not this room,
+#      not any other room's own script -- confirmed by grep across all 53
+#      decrypted scripts), so its real intent can't be verified. Moot for
+#      now since it only matters inside the deferred `verb_use_with`.
+#    - `SetGlobalInt (320, 1)` (room_a... no, hotspot5's own fix branch):
+#      write-only everywhere searched, no observable reader -- not ported,
+#      moot for the same reason as flag 185.
+#
+#  `Flags` (this file's own `powerOn`/`wiresFixed`, defined in
+#  `ManiacMansion/Boot.zak`) is a NEW, proposed mechanism, not an agreed
+#  one: DeloresDev's own Zak port has no equivalent of AGS's numbered
+#  `GetGlobalInt`/`SetGlobalInt` (persistent flags spanning scenes), and
+#  needed one for the first time here -- `powerOn` (AGS flag 199, read by
+#  12 different rooms with the same "it's dark"/"the power's off" meaning)
+#  and `wiresFixed` (AGS flag 208, set here, read by Room11) are both
+#  genuinely cross-room, confirmed by grepping every extracted room
+#  script, not scene-local state like a plain `self.field` would be.
+#
+#  The hatch's `to_door` points at `Room22.door`, which doesn't exist yet
+#  (Room22 isn't ported) -- a forward reference, the same shape
+#  `SystemHelpers.zak`'s own `_base_door` doc expects (`to_door` is a
+#  lazy thunk for exactly this reason). Confirmed by cross-referencing
+#  both rooms' real `any_click_on_door_special` calls (shared door id
+#  124, mirrored src/target coordinates) -- *not* assumed: Room24 calls
+#  `any_click_on_door_special (124, 0, 163, 140, DIR_UP, 22, 328, 132,
+#  DIR_LEFT, ...)` and Room22's own hotspot2 ("door>v", not its "hatch",
+#  a separate door) calls `any_click_on_door_special (124, 2, 328, 132,
+#  DIR_RIGHT, 24, 163, 140, DIR_UP, ...)` right back -- same shared id,
+#  coordinates swapped src/target, confirming the pairing and the
+#  argument order: (doorId, side, srcX, srcY, srcDir, targetRoom, targetX,
+#  targetY, targetDir, ...). The exact Zak key Room22 ends up using for
+#  that object is this port's own guess (`door`, matching its JSON name
+#  "door>v"'s own meaning) -- whoever ports Room22 should confirm it
+#  still matches, not assume this guess was right.
+#
+#  Walk-to-then-verb boilerplate (every branch's own `MovePlayer(x,y)` /
+#  `FaceLocation(...)` pair) isn't ported at all -- `Alleyway.zak`'s own
+#  verb bodies already establish that this engine's generic click pipeline
+#  walks the actor to an object's `hotspot`/`reach` automatically before
+#  calling `verb_*`, the same job AGS's manual `MovePlayer` calls do by
+#  hand; porting them literally would just be redundant, not more correct.
+#
+#  A real finding worth any future room port watching for: a door hotspot's
+#  own recorded walk-to point (`Scenes/RoomN.json`'s `"hatch>v"` Spot
+#  entry, decoded straight off the AGS hotspot's own `walk_to` field) isn't
+#  trustworthy -- confirmed here by testing (it's `{0,0}`, unwalkable;
+#  `Scene.enter_from` placed Dave there and nothing could path anywhere).
+#  AGS doors don't actually read a hotspot's generic walk-to at all; the
+#  door helper call hardcodes its own, which for this door is the real
+#  `(163,140)` from the same `any_click_on_door_special` call already
+#  cited above.
+#
+#  Fixed in `Scenes/Room24.json` itself (`"hatch>v"`'s own `usePosition`),
+#  not here -- confirmed the hard way: `Actor.usePlace` (`src/Engine/
+#  Actor.elm`) is an Elm-side field populated once from the JSON at
+#  scene-load, never read back out of a Zak `define_object` table (unlike
+#  `self.name`/`Actor.state`, which genuinely are live); Zak has no
+#  exposed setter for it either (`Actor.use_position` only reads). A
+#  `usePosition` field placed in this file's own `hatch` table was a
+#  silent no-op, confirmed by testing before this note existed. Every
+#  other door this port touches will need the same real-coordinate fix,
+#  applied to its own scene's `.json`.
+#
+# ----------------------------------------------------------------------------
+
+let defineRoom24 = function():
+    let Room24 = define_scene("Room24", {
+        enter = function(self, from_door):
+            # Real room_a: StopMusic/SetMusicVolume/PlayMusic/AlarmSound --
+            # not ported, no audio engine (see header).
+            return nil
+        end,
+        exit = function(self):
+            return nil
+        end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        # Real object1/hotspot5 (AGS gives the same real-world thing two
+        # ids, an object for its sprite and a hotspot for its click
+        # region -- merged into one object here, as everywhere in this
+        # port). `fixed` previews the state `verb_use_with` will one day
+        # set; nothing can set it true yet (see header), so only the
+        # "broken" branch is currently reachable.
+        wires = define_object("wires", {
+            name = "wires",
+            fixed = false,
+            verb_look_at = function(self):
+                if self.fixed:
+                    Actor.say_line(Actor.current(), "The wires are fixed now.")
+                else:
+                    Actor.say_line(Actor.current(), "It's broken electrical wires.")
+                end
+                return nil
+            end,
+            # Real: silently does nothing while the power's off (no `else`
+            # branch in the source) -- an original-game quirk, kept as is
+            # rather than "fixed" into giving feedback it never gave.
+            verb_pick_up = function(self):
+                if not self.fixed and Flags.powerOn:
+                    # PlaySound (40) -- not ported, no audio.
+                    Actor.say_line(Actor.current(), "YOWL!")
+                end
+                return nil
+            end
+            # verb_use_with (flashlight) -- deferred, see header.
+        }),
+
+        # Real object2/hotspot4, merged the same way as `wires`. AGS
+        # routes A_OPEN and A_PICK_UP to the identical response, so both
+        # verbs share one function here too.
+        boardedWindow = define_object("boarded up window", {
+            name = "boarded up window",
+            verb_look_at = function(self):
+                Actor.say_line(Actor.current(), "Looks like this job was done in a rush.")
+                return nil
+            end,
+            verb_open = function(self):
+                Actor.say_line(Actor.current(), "The  boards won't budge.")
+                return nil
+            end,
+            verb_pick_up = function(self):
+                return self.verb_open(self)
+            end
+        }),
+
+        # Real object3: no function anywhere in the room script (not
+        # `object3_a`, not any event slot) -- genuinely unscripted, so
+        # nothing is defined here either; it still renders from its own
+        # Scenes/Room24.json entry, just with no bespoke behavior.
+        # (dummy)
+
+        # Real hotspot2 ("light>u"): `any_click_on_light_switch` is a
+        # shared AGS helper, its own body isn't in any extracted room
+        # script -- only the logical effect (the shared `powerOn` flag)
+        # is ported, not the dimming itself (see header).
+        lightSwitch = define_object("light>u", {
+            name = "light switch",
+            default_verb = "verb_use",
+            verb_use = function(self):
+                Flags.powerOn = not Flags.powerOn
+                return nil
+            end
+        }),
+
+        # Real hotspot1 ("hatch>v") -- a door to Room22, confirmed
+        # reciprocally (see header). `verb_open`/`verb_close`/`verb_use`
+        # and the walk-to-open-door dance all come from `is_door` itself
+        # (`Game/SystemHelpers.zak`'s `_base_door`).
+        #
+        # `usePosition` overrides the hotspot's own recorded walk-to point
+        # (0,0 -- unwalkable, confirmed by testing: an actor placed there
+        # can't path to anything). Fixed in Scenes/Room24.json's own
+        # "hatch>v" entry (a real `usePosition`), not here -- see this
+        # file's own header for why a Zak-side override doesn't work.
+        hatch = define_object("hatch>v", {
+            name = "hatch",
+            is_door = true,
+            to_door = function(): return Room22.door end
+        })
+    })
+    return nil
+end

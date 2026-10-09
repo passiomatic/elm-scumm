@@ -1627,11 +1627,16 @@ isCloseTo sourceSize target actor =
     Vector2.distance (absAnchor sourceSize actor) target < 2.0
 
 
-{-| Pixels/sec.
+{-| Scene pixels per second, on each axis. DeloresDev keeps its speed
+inside the engine, so it was measured from screen recordings of the real
+game: 62.5 px/s walking sideways along MainStreet (both ways), and 62 px/s
+walking straight down the Diner floor, about 61 px in 0.98 s. The same
+speed in every direction, and no sign of it changing with the actor's
+scale.
 -}
 walkSpeed : Vec2
 walkSpeed =
-    vec2 110 110
+    vec2 62 62
 
 
 {-| Start moving actor toward `target` (a scene-space anchor/floor point --

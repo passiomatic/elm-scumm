@@ -982,15 +982,15 @@ motorsSuite =
         [ test "walkTo starts a Walking motor; arriving clears it and reports arrived = True" <|
             \_ ->
                 let
-                    -- 10 px at 110 px/s: 5.5 px the first frame, the rest the second.
+                    -- 10 px at 62 px/s: 6.2 px the first frame, the rest the second.
                     actor0 =
                         Actor.make 1000 "Hero" |> Actor.walkTo (vec2 0 0) [] (vec2 10 0) Nothing
 
                     ( arrived1, actor1 ) =
-                        Actor.update 0.05 actor0
+                        Actor.update 0.1 actor0
 
                     ( arrived2, actor2 ) =
-                        Actor.update 0.05 actor1
+                        Actor.update 0.1 actor1
                 in
                 Expect.all
                     [ \_ -> Actor.isWalking actor0 |> Expect.equal True
@@ -1021,7 +1021,7 @@ motorsSuite =
                     |> Tuple.second
                     |> .position
                     |> .x
-                    |> Expect.within (Expect.Absolute 1.0e-6) 11
+                    |> Expect.within (Expect.Absolute 1.0e-6) 6.2
         , test "a multi-leg walk lands on every waypoint and turns toward the next one" <|
             -- An L-shaped route through two walkboxes sharing an edge:
             -- right along the first, then down into the second.
@@ -1142,16 +1142,16 @@ motorsSuite =
             \_ ->
                 let
                     actor0 =
-                        -- 50 px at 110 px/s: 33 px the first frame, the rest the second.
+                        -- 50 px at 62 px/s: 31 px the first frame, the rest the second.
                         Actor.make 1000 "Hero"
                             |> Actor.walkTo (vec2 0 0) [] (vec2 50 0) Nothing
                             |> Actor.say Color.white "Hi" []
 
                     ( arrived1, actor1 ) =
-                        Actor.update 0.3 actor0
+                        Actor.update 0.5 actor0
 
                     ( arrived2, actor2 ) =
-                        Actor.update 0.3 actor1
+                        Actor.update 0.5 actor1
 
                     ( arrived3, actor3 ) =
                         -- "Hi" lasts about 2.2 s: this runs its timeout out,

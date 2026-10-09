@@ -20,6 +20,7 @@ import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Camera as Camera exposing (Camera)
 import Engine.Trigger as Trigger exposing (Triggers)
 import Engine.Ui.DebugOverlay as DebugOverlay
+import Engine.Ui.Drag as Drag exposing (Drag)
 import Engine.Ui.HoverText as HoverText exposing (HoverText)
 import Engine.Ui.Inventory as Inventory
 import Engine.Ui.VerbMenu as VerbMenu exposing (VerbMenu)
@@ -95,6 +96,10 @@ type alias PlayingModel =
 
     -- The right-click verb pop-up, while it's open (`openVerbMenu`).
     , verbMenu : Maybe VerbMenu
+
+    -- A left press on an inventory item, and the drag it may become
+    -- (`Engine.Ui.Drag`).
+    , drag : Drag Inventory.Slot
     , scenes : Zipper Scene
     , actors : Dict ActorId Actor
 
@@ -284,7 +289,7 @@ starts while the pop-up is open, from a trigger or a scene's `enter`.
 dropInteractionsWhileLocked : PlayingModel -> PlayingModel
 dropInteractionsWhileLocked model =
     if Engine.isInputLocked model.world then
-        { model | verbMenu = Nothing, hoverText = Nothing }
+        { model | verbMenu = Nothing, hoverText = Nothing, drag = Drag.none }
 
     else
         model
@@ -435,6 +440,7 @@ initPlaying scenes spriteSheetData textures costumeAnimations sourceTexts =
     { hoverText = Nothing
     , inventory = []
     , verbMenu = Nothing
+    , drag = Drag.none
     , scenes = buildScenes scenes
     , actors = Dict.empty
     , currentActorId = Nothing
@@ -473,7 +479,9 @@ initPlaying scenes spriteSheetData textures costumeAnimations sourceTexts =
 
 type Msg
     = AnimationFrame Posix
-    | MouseClicked Event
+    | MousePressed Event
+    | MouseReleased Event
+    | MouseRightClicked Event
     | MouseMoved Event
     | MouseLeft
     | SourceReceived String (Result Http.Error String)
@@ -695,15 +703,125 @@ hoveredTable event model =
             Just slot.item
 
         Nothing ->
-            let
-                scene =
-                    Zipper.current model.scenes
+            sceneTableAt event model
 
-                scenePoint =
-                    toScenePoint event.offsetPos (sceneScalingFor (loadedSceneAssets scene model)) model.camera
+
+{-| The Zak table of the scene object or actor under the mouse, if it has
+one (`hoveredTable`).
+-}
+sceneTableAt : Event -> PlayingModel -> Maybe Value
+sceneTableAt event model =
+    let
+        scene =
+            Zipper.current model.scenes
+
+        scenePoint =
+            toScenePoint event.offsetPos (sceneScalingFor (loadedSceneAssets scene model)) model.camera
+    in
+    Actor.findAt model.currentActorId scenePoint (Actor.actorsInScene (Just scene.id) model.actors)
+        |> Maybe.andThen .zakBehavior
+
+
+{-| What the dragged item would be dropped on: another item under the
+mouse, else a scene object or actor, as DeloresDev's `dragInventory`
+looks (`findButtonAt`, then `findActorObjectAt`). The item itself, still
+in its slot, doesn't count.
+-}
+dropTarget : Inventory.Slot -> Event -> PlayingModel -> Maybe Value
+dropTarget dragged event model =
+    case Inventory.hitTest (screenPoint event) model.inventory of
+        Just slot ->
+            if slot.item /= dragged.item then
+                Just slot.item
+
+            else
+                sceneTableAt event model
+
+        Nothing ->
+            sceneTableAt event model
+
+
+{-| The sentence dropping `item` on `target` would run
+(`Game/SystemHelpers.zak`'s `_drag_sentence`), as `{ verb, noun1, noun2,
+label }`, or `Nil` when they make none. Read-only, like the hover text:
+only the logs it queued are kept.
+-}
+dragSentence : Value -> Value -> PlayingModel -> ( Value, PlayingModel )
+dragSentence item target model =
+    case Engine.queryGlobal "_drag_sentence" [ item, target ] model.world of
+        Ok ( sentence, state ) ->
+            ( sentence, keepLogs state model )
+
+        Err message ->
+            ( Nil, logError message model )
+
+
+{-| The hover text while `item` is dragged over `target`: the label of the
+sentence a drop would run ("Take photo of Dave"), or none. Asked again on
+every mouse move, with nothing remembered between two moves, unlike
+DeloresDev's `last_drag_obj`, which can leave a stale target.
+-}
+dragHoverText : Value -> Maybe Value -> Vec2 -> PlayingModel -> PlayingModel
+dragHoverText item target position model =
+    case target of
+        Nothing ->
+            { model | hoverText = Nothing }
+
+        Just table ->
+            let
+                ( sentence, queried ) =
+                    dragSentence item table model
             in
-            Actor.findAt model.currentActorId scenePoint (Actor.actorsInScene (Just scene.id) model.actors)
-                |> Maybe.andThen .zakBehavior
+            case Zak.getField "label" sentence model.world of
+                Just (String text) ->
+                    { queried | hoverText = Just { text = text, position = position, target = hoverTarget model.world table text } }
+
+                _ ->
+                    { queried | hoverText = Nothing }
+
+
+{-| Drops `item` on `target`: a new sentence, run by `_on_item_dropped`,
+when the two make one; otherwise nothing, and the current action carries
+on. Not while the last click's changes are still pending, like a click.
+-}
+dropItem : Value -> Maybe Value -> PlayingModel -> PlayingModel
+dropItem item target model =
+    case target of
+        Just table ->
+            let
+                ( sentence, queried ) =
+                    dragSentence item table model
+            in
+            if sentence /= Nil && List.isEmpty queried.pendingChanges then
+                let
+                    dropped =
+                        cancelAction queried
+
+                    ( changes, newWorld ) =
+                        callZak (selectedAction dropped) "_on_item_dropped" [ item, table ] dropped
+                in
+                { dropped | pendingChanges = changes, world = newWorld }
+
+            else
+                queried
+
+        Nothing ->
+            model
+
+
+{-| A left click on `table`, a scene object or an inventory item: a new
+sentence, its default verb (`_on_object_clicked`).
+-}
+leftClick : Value -> PlayingModel -> PlayingModel
+leftClick table model =
+    let
+        clicked =
+            cancelAction model
+
+        ( changes, newWorld ) =
+            callZak (selectedAction clicked) "_on_object_clicked" [ table ] clicked
+    in
+    { clicked | pendingChanges = changes, world = newWorld }
 
 
 {-| The loaded `"Inventory"` sprite sheet and texture (DeloresDev's own,
@@ -1104,72 +1222,139 @@ playingUpdate msg model =
                 ( { model | hoverText = Nothing }, Cmd.none )
 
             else
-                case model.verbMenu of
-                    Just menu ->
-                        -- An open pop-up highlights the row under the mouse;
-                        -- the hover text stays hidden until it closes.
-                        ( { model | verbMenu = Just (VerbMenu.hover (screenPoint event) menu) }
+                let
+                    moved =
+                        { model | drag = Drag.move (screenPoint event) model.drag }
+                in
+                case ( Drag.dragged moved.drag, moved.verbMenu ) of
+                    ( Just ( slot, _ ), _ ) ->
+                        -- A dragged item previews what dropping it here
+                        -- would do.
+                        ( dragHoverText slot.item (dropTarget slot event moved) (screenPoint event) moved
                         , Cmd.none
                         )
 
-                    Nothing ->
+                    ( Nothing, Just menu ) ->
+                        -- An open pop-up highlights the row under the mouse;
+                        -- the hover text stays hidden until it closes.
+                        ( { moved | verbMenu = Just (VerbMenu.hover (screenPoint event) menu) }
+                        , Cmd.none
+                        )
+
+                    ( Nothing, Nothing ) ->
                         -- The hover text previews what a left-click would do -- built
                         -- in Zak (`createHoverText`), for an inventory item (checked
                         -- first: the row is drawn on top) or a scene object alike --
                         -- and follows the mouse while it's over one.
-                        ( createHoverText (hoveredTable event model) (screenPoint event) model
+                        ( createHoverText (hoveredTable event moved) (screenPoint event) moved
                         , Cmd.none
                         )
 
         MouseLeft ->
-            ( { model | hoverText = Nothing }, Cmd.none )
+            -- Leaving the scene drops a drag on nothing.
+            ( { model | hoverText = Nothing, drag = Drag.none }, Cmd.none )
 
         DebugOverlayToggled ->
             ( { model | showDebugOverlay = not model.showDebugOverlay }, Cmd.none )
 
-        MouseClicked event ->
-            if Engine.isInputLocked model.world then
-                -- A `Thread.with_input_off` block is running, and the player's
-                -- input is off (`Engine.isInputLocked`).
+        MousePressed event ->
+            if event.button /= MainButton || Engine.isInputLocked model.world then
+                -- The right button goes through `contextmenu`
+                -- (`MouseRightClicked`).
                 ( model, Cmd.none )
 
             else
-                case model.verbMenu of
-                    Just menu ->
-                        -- Any click while the pop-up is open is the pop-up's,
-                        -- as real `_clickedDownAt` returns `HANDLED` once it
-                        -- has closed it: a row runs its verb, anywhere else
-                        -- only closes it.
-                        let
-                            closed =
-                                { model | verbMenu = Nothing }
-                        in
-                        case VerbMenu.hitTest (screenPoint event) menu of
-                            Just row ->
-                                let
-                                    chosen =
-                                        cancelAction closed
+                case ( model.verbMenu, Inventory.hitTest (screenPoint event) model.inventory ) of
+                    ( Nothing, Just slot ) ->
+                        -- An item waits for the release: a click, or a
+                        -- drag (`Engine.Ui.Drag`).
+                        ( { model | drag = Drag.press slot (screenPoint event) }, Cmd.none )
 
-                                    ( changes, newWorld ) =
-                                        callZak (selectedAction chosen) "_on_verb_chosen" [ menu.target, String row.verb ] chosen
-                                in
-                                ( { chosen | pendingChanges = chosen.pendingChanges ++ changes, world = newWorld }
-                                , Cmd.none
-                                )
+                    _ ->
+                        -- Anything else acts on the press, as DeloresDev's
+                        -- `_clickedDownAt`: the pop-up's rows, a scene
+                        -- object, the floor.
+                        pressed event model
 
-                            Nothing ->
-                                ( closed, Cmd.none )
+        MouseReleased event ->
+            let
+                released =
+                    { model | drag = Drag.none }
+            in
+            if event.button /= MainButton then
+                ( model, Cmd.none )
 
-                    Nothing ->
-                        clickedOutsideMenu event model
+            else if Engine.isInputLocked model.world then
+                ( released, Cmd.none )
+
+            else
+                case Drag.release model.drag of
+                    Drag.Clicked slot ->
+                        -- An item pressed and let go: a left click on it.
+                        if List.isEmpty released.pendingChanges then
+                            ( leftClick slot.item released, Cmd.none )
+
+                        else
+                            ( released, Cmd.none )
+
+                    Drag.Dropped slot _ ->
+                        ( dropItem slot.item (dropTarget slot event released) { released | hoverText = Nothing }, Cmd.none )
+
+                    Drag.NoRelease ->
+                        ( released, Cmd.none )
+
+        MouseRightClicked event ->
+            pressed event model
 
         _ ->
             ( model, Cmd.none )
 
 
-{-| A click with no verb pop-up open: an inventory item, a scene object
-or the floor. A right click on an item or an object opens the pop-up
-(`openVerbMenu`), a left click hands it to `_on_object_clicked`.
+{-| A press that acts at once: a right click anywhere, or a left one
+anywhere but on an inventory item. Any press while the verb pop-up is open
+is the pop-up's, as real `_clickedDownAt` returns `HANDLED` once it has
+closed it: a row runs its verb, anywhere else only closes it. Otherwise
+it's an item, a scene object or the floor (`clickedOutsideMenu`).
+-}
+pressed : Event -> PlayingModel -> ( PlayingModel, Cmd Msg )
+pressed event model =
+    if Engine.isInputLocked model.world then
+        -- A `Thread.with_input_off` block is running, and the player's
+        -- input is off (`Engine.isInputLocked`).
+        ( model, Cmd.none )
+
+    else
+        case model.verbMenu of
+            Just menu ->
+                let
+                    closed =
+                        { model | verbMenu = Nothing }
+                in
+                case VerbMenu.hitTest (screenPoint event) menu of
+                    Just row ->
+                        let
+                            chosen =
+                                cancelAction closed
+
+                            ( changes, newWorld ) =
+                                callZak (selectedAction chosen) "_on_verb_chosen" [ menu.target, String row.verb ] chosen
+                        in
+                        ( { chosen | pendingChanges = chosen.pendingChanges ++ changes, world = newWorld }
+                        , Cmd.none
+                        )
+
+                    Nothing ->
+                        ( closed, Cmd.none )
+
+            Nothing ->
+                clickedOutsideMenu event model
+
+
+{-| A press with no verb pop-up open: a right click on an item, or either
+button on a scene object or the floor. A right click on an item or an
+object opens the pop-up (`openVerbMenu`), a left one hands it to
+`_on_object_clicked`. A left press on an item waits for the release
+instead (`MousePressed`).
 -}
 clickedOutsideMenu : Event -> PlayingModel -> ( PlayingModel, Cmd Msg )
 clickedOutsideMenu event model =
@@ -1188,14 +1373,7 @@ clickedOutsideMenu event model =
                 ( openVerbMenu table (screenPoint event) model, Cmd.none )
 
             else
-                let
-                    clicked =
-                        cancelAction model
-
-                    ( changes, newWorld ) =
-                        callZak (selectedAction clicked) "_on_object_clicked" [ table ] clicked
-                in
-                ( { clicked | pendingChanges = changes, world = newWorld }, Cmd.none )
+                ( leftClick table model, Cmd.none )
     in
     -- Don't start another script if we still consuming
     --    changes from previous run
@@ -1987,8 +2165,9 @@ sceneView model =
         , A.style "width" (String.fromInt physicalWidth ++ "px")
         , A.style "height" (String.fromInt physicalHeight ++ "px")
         , A.tabindex 0
-        , Mouse.onClick MouseClicked
-        , Mouse.onWithOptions "contextmenu" mouseOptions MouseClicked
+        , Mouse.onDown MousePressed
+        , Mouse.onUp MouseReleased
+        , Mouse.onWithOptions "contextmenu" mouseOptions MouseRightClicked
         , Mouse.onMove MouseMoved
         , Mouse.onLeave (\_ -> MouseLeft)
         ]
@@ -2018,10 +2197,18 @@ sceneView model =
                         sortedEntities list =
                             list |> List.sortBy Tuple.first |> List.map Tuple.second
 
+                        -- A dragged item's icon follows the mouse, on top
+                        -- of the row; its own slot keeps showing it too,
+                        -- as in DeloresDev.
+                        draggedIcon =
+                            Drag.dragged model.drag
+                                |> Maybe.map (\( slot, at ) -> [ { slot | center = at } ])
+                                |> Maybe.withDefault []
+
                         inventoryEntities =
                             case inventoryAssets model of
                                 Just ( _, inventoryTexture ) ->
-                                    Inventory.entities (projection (toFloat physicalWidth) (toFloat physicalHeight)) inventoryTexture model.inventory
+                                    Inventory.entities (projection (toFloat physicalWidth) (toFloat physicalHeight)) inventoryTexture (model.inventory ++ draggedIcon)
 
                                 Nothing ->
                                     []

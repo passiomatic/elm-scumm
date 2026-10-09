@@ -1,0 +1,122 @@
+{
+ "sheet": "Wendy",
+ "animations": [
+  {
+   "name": "walk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "wendy_77",
+      "wendy_251",
+      "wendy_252",
+      "wendy_253",
+      "wendy_254"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "wendy_68",
+      "wendy_69",
+      "wendy_70",
+      "wendy_71",
+      "wendy_72",
+      "wendy_73",
+      "wendy_74",
+      "wendy_75",
+      "wendy_76"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "wendy_255",
+      "wendy_256",
+      "wendy_257",
+      "wendy_258",
+      "wendy_259"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "wendy_77",
+      "wendy_260"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "wendy_68",
+      "wendy_261"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "wendy_255"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "wendy_77"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "wendy_68"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "wendy_255"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,122 @@
+{
+ "sheet": "Dave",
+ "animations": [
+  {
+   "name": "walk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "dave_321",
+      "dave_322",
+      "dave_323",
+      "dave_324",
+      "dave_325"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "dave_312",
+      "dave_313",
+      "dave_314",
+      "dave_315",
+      "dave_316",
+      "dave_317",
+      "dave_318",
+      "dave_319",
+      "dave_320"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "dave_336",
+      "dave_337",
+      "dave_338",
+      "dave_339",
+      "dave_340"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "dave_321",
+      "dave_341"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "dave_312",
+      "dave_342"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "dave_336"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "dave_321"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "dave_312"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "dave_336"
+     ]
+    }
+   ]
+  }
+ ]
+}

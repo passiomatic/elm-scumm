@@ -1,0 +1,111 @@
+{
+ "frames": {
+  "room27_404": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 8,
+    "h": 11
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 8,
+    "h": 11
+   },
+   "sourceSize": {
+    "w": 8,
+    "h": 11
+   }
+  },
+  "room27_957": {
+   "frame": {
+    "x": 12,
+    "y": 2,
+    "w": 8,
+    "h": 11
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 8,
+    "h": 11
+   },
+   "sourceSize": {
+    "w": 8,
+    "h": 11
+   }
+  },
+  "room27_958": {
+   "frame": {
+    "x": 22,
+    "y": 2,
+    "w": 8,
+    "h": 11
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 8,
+    "h": 11
+   },
+   "sourceSize": {
+    "w": 8,
+    "h": 11
+   }
+  },
+  "room27_959": {
+   "frame": {
+    "x": 32,
+    "y": 2,
+    "w": 8,
+    "h": 11
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 8,
+    "h": 11
+   },
+   "sourceSize": {
+    "w": 8,
+    "h": 11
+   }
+  },
+  "background": {
+   "frame": {
+    "x": 2,
+    "y": 17,
+    "w": 320,
+    "h": 200
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 320,
+    "h": 200
+   },
+   "sourceSize": {
+    "w": 320,
+    "h": 200
+   }
+  }
+ },
+ "meta": {
+  "image": "Room27.png",
+  "size": {
+   "w": 1024,
+   "h": 219
+  }
+ }
+}

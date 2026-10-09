@@ -1,0 +1,122 @@
+{
+ "sheet": "Police",
+ "animations": [
+  {
+   "name": "walk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "police_606",
+      "police_607",
+      "police_608",
+      "police_609",
+      "police_610"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "police_611",
+      "police_612",
+      "police_613",
+      "police_614",
+      "police_615",
+      "police_616",
+      "police_617",
+      "police_618",
+      "police_619"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "police_620",
+      "police_621",
+      "police_622",
+      "police_623",
+      "police_624"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "police_606",
+      "police_625"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "police_611",
+      "police_626"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "police_620"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "police_606"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "police_611"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "police_620"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,151 @@
+{
+ "frames": {
+  "room41_37": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 145,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 145,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 145,
+    "h": 121
+   }
+  },
+  "room41_38": {
+   "frame": {
+    "x": 149,
+    "y": 2,
+    "w": 145,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 145,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 145,
+    "h": 121
+   }
+  },
+  "room41_489": {
+   "frame": {
+    "x": 296,
+    "y": 2,
+    "w": 145,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 145,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 145,
+    "h": 121
+   }
+  },
+  "room41_490": {
+   "frame": {
+    "x": 443,
+    "y": 2,
+    "w": 145,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 145,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 145,
+    "h": 121
+   }
+  },
+  "room41_491": {
+   "frame": {
+    "x": 590,
+    "y": 2,
+    "w": 145,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 145,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 145,
+    "h": 121
+   }
+  },
+  "room41_492": {
+   "frame": {
+    "x": 737,
+    "y": 2,
+    "w": 145,
+    "h": 121
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 145,
+    "h": 121
+   },
+   "sourceSize": {
+    "w": 145,
+    "h": 121
+   }
+  },
+  "background": {
+   "frame": {
+    "x": 2,
+    "y": 127,
+    "w": 320,
+    "h": 200
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 320,
+    "h": 200
+   },
+   "sourceSize": {
+    "w": 320,
+    "h": 200
+   }
+  }
+ },
+ "meta": {
+  "image": "Room41.png",
+  "size": {
+   "w": 1024,
+   "h": 329
+  }
+ }
+}

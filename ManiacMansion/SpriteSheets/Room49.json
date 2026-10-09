@@ -1,0 +1,31 @@
+{
+ "frames": {
+  "background": {
+   "frame": {
+    "x": 2,
+    "y": 0,
+    "w": 1100,
+    "h": 200
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 1100,
+    "h": 200
+   },
+   "sourceSize": {
+    "w": 1100,
+    "h": 200
+   }
+  }
+ },
+ "meta": {
+  "image": "Room49.png",
+  "size": {
+   "w": 1104,
+   "h": 202
+  }
+ }
+}

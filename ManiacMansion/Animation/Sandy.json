@@ -1,0 +1,122 @@
+{
+ "sheet": "Sandy",
+ "animations": [
+  {
+   "name": "walk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "sandy_291",
+      "sandy_301",
+      "sandy_302",
+      "sandy_303",
+      "sandy_304"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "sandy_292",
+      "sandy_293",
+      "sandy_294",
+      "sandy_295",
+      "sandy_296",
+      "sandy_297",
+      "sandy_298",
+      "sandy_299",
+      "sandy_300"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "sandy_305",
+      "sandy_306",
+      "sandy_307",
+      "sandy_308",
+      "sandy_309"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "sandy_291",
+      "sandy_311"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "sandy_292",
+      "sandy_310"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "sandy_305"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "sandy_291"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "sandy_292"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "sandy_305"
+     ]
+    }
+   ]
+  }
+ ]
+}

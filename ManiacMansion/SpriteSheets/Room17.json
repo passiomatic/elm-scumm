@@ -1,0 +1,31 @@
+{
+ "frames": {
+  "background": {
+   "frame": {
+    "x": 2,
+    "y": 0,
+    "w": 352,
+    "h": 200
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 352,
+    "h": 200
+   },
+   "sourceSize": {
+    "w": 352,
+    "h": 200
+   }
+  }
+ },
+ "meta": {
+  "image": "Room17.png",
+  "size": {
+   "w": 356,
+   "h": 202
+  }
+ }
+}

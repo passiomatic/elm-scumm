@@ -1,0 +1,51 @@
+{
+ "frames": {
+  "room19_653": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 38,
+    "h": 17
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 38,
+    "h": 17
+   },
+   "sourceSize": {
+    "w": 38,
+    "h": 17
+   }
+  },
+  "background": {
+   "frame": {
+    "x": 2,
+    "y": 23,
+    "w": 352,
+    "h": 200
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 352,
+    "h": 200
+   },
+   "sourceSize": {
+    "w": 352,
+    "h": 200
+   }
+  }
+ },
+ "meta": {
+  "image": "Room19.png",
+  "size": {
+   "w": 1024,
+   "h": 225
+  }
+ }
+}

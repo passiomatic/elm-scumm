@@ -1,0 +1,304 @@
+{
+ "name": "Room4",
+ "background": [
+  "background"
+ ],
+ "sheet": "Room4",
+ "roomScale": 4,
+ "ambientLight": "#ffffffff",
+ "layers": [],
+ "objects": [
+  {
+   "name": "object0",
+   "kind": "Prop",
+   "position": {
+    "x": 39.0,
+    "y": 88.0
+   },
+   "zOrder": 15,
+   "animations": []
+  },
+  {
+   "name": "object1",
+   "kind": "Prop",
+   "position": {
+    "x": 591.5,
+    "y": 83.5
+   },
+   "zOrder": 16,
+   "animations": []
+  },
+  {
+   "name": "old fashion radio",
+   "kind": "Default",
+   "position": {
+    "x": 138.5,
+    "y": 90.5
+   },
+   "hotspot": {
+    "x": -22.5,
+    "y": -12.5,
+    "width": 45,
+    "height": 25
+   },
+   "animations": []
+  },
+  {
+   "name": "radio tube",
+   "kind": "Default",
+   "position": {
+    "x": 124.0,
+    "y": 90.0
+   },
+   "hotspot": {
+    "x": -4.0,
+    "y": -7.0,
+    "width": 8,
+    "height": 14
+   },
+   "zOrder": 127,
+   "animations": []
+  },
+  {
+   "name": "cabinet door>c",
+   "kind": "Default",
+   "position": {
+    "x": 105.0,
+    "y": 113.5
+   },
+   "hotspot": {
+    "x": -7.0,
+    "y": -9.5,
+    "width": 14,
+    "height": 19
+   },
+   "animations": []
+  },
+  {
+   "name": "cassette player>u",
+   "kind": "Default",
+   "position": {
+    "x": 129.0,
+    "y": 113.5
+   },
+   "hotspot": {
+    "x": -17.0,
+    "y": -8.5,
+    "width": 34,
+    "height": 17
+   },
+   "animations": [
+    {
+     "name": "state1",
+     "frames": [
+      "room4_437"
+     ]
+    },
+    {
+     "name": "state2",
+     "frames": [
+      "room4_435"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "cassette tape",
+   "kind": "Default",
+   "position": {
+    "x": 121.5,
+    "y": 113.0
+   },
+   "hotspot": {
+    "x": -6.5,
+    "y": -3.0,
+    "width": 13,
+    "height": 6
+   },
+   "zOrder": 125,
+   "animations": []
+  },
+  {
+   "name": "cassette tape",
+   "kind": "Default",
+   "position": {
+    "x": 121.5,
+    "y": 113.0
+   },
+   "hotspot": {
+    "x": -6.5,
+    "y": -3.0,
+    "width": 13,
+    "height": 6
+   },
+   "zOrder": 125,
+   "animations": []
+  },
+  {
+   "name": "glass chandelier",
+   "kind": "Default",
+   "position": {
+    "x": 315.0,
+    "y": 39.5
+   },
+   "hotspot": {
+    "x": -26.0,
+    "y": -23.5,
+    "width": 52,
+    "height": 46
+   },
+   "animations": [
+    {
+     "name": "default",
+     "frames": [
+      "room4_459"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "key",
+   "kind": "Default",
+   "position": {
+    "x": 324.0,
+    "y": 38.5
+   },
+   "hotspot": {
+    "x": -3.0,
+    "y": -4.5,
+    "width": 6,
+    "height": 9
+   },
+   "zOrder": 64,
+   "animations": []
+  },
+  {
+   "name": "broken chandelier",
+   "kind": "Default",
+   "position": {
+    "x": 314.0,
+    "y": 134.0
+   },
+   "hotspot": {
+    "x": -38.0,
+    "y": -10.0,
+    "width": 76,
+    "height": 20
+   },
+   "zOrder": 11,
+   "animations": []
+  },
+  {
+   "name": "old rusty key",
+   "kind": "Default",
+   "position": {
+    "x": 362.0,
+    "y": 140.0
+   },
+   "hotspot": {
+    "x": -6.0,
+    "y": -3.0,
+    "width": 12,
+    "height": 6
+   },
+   "zOrder": 10,
+   "animations": []
+  },
+  {
+   "name": "object12",
+   "kind": "Prop",
+   "position": {
+    "x": 207.5,
+    "y": 74.5
+   },
+   "animations": []
+  },
+  {
+   "name": "object13",
+   "kind": "Prop",
+   "position": {
+    "x": 424.0,
+    "y": 75.5
+   },
+   "animations": []
+  },
+  {
+   "name": "door>v",
+   "kind": "Spot",
+   "position": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "door>v",
+   "kind": "Spot",
+   "position": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "old fashion radio",
+   "kind": "Spot",
+   "position": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "cabinet door>o",
+   "kind": "Spot",
+   "position": {
+    "x": 0,
+    "y": 140
+   }
+  },
+  {
+   "name": "window",
+   "kind": "Spot",
+   "position": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "window",
+   "kind": "Spot",
+   "position": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "couch",
+   "kind": "Spot",
+   "position": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "picture",
+   "kind": "Spot",
+   "position": {
+    "x": 0,
+    "y": 0
+   }
+  }
+ ],
+ "size": {
+  "x": 640,
+  "y": 200
+ },
+ "scaling": [
+  "1@199",
+  "1@139"
+ ],
+ "walkboxes": [
+  {
+   "polygon": "(0,0);(640,0);(640,200);(0,200)"
+  }
+ ],
+ "_note": "Assembled to match Engine/Scene.elm's real Scene/ObjectEntry/ObjectKind shape -- no invented fields, but several are placeholders AGS's own data can't supply, called out here rather than left silent:\nobjects[]: (1) kind is Default if the .crm gave the object a real name or an old-style Interaction (read_legacy_interaction), else Prop -- AGS has no interactive/decorative flag of its own; a hotspot-derived entry is always kind Spot (no sprite/rendering, matching Spot's own \"no rendering at all\" doc), even though AGS hotspots are real clickable regions, not just named waypoints -- the closest real fit given we only have a name + walk-to point, not the hotspot's mask shape. (2) hotspot (Default objects only) is the sprite's own opaque-pixel bounding box, not an authored click region -- AGS objects don't carry one separately from their art. usePosition/useDirection have no AGS source data and are omitted. Objects referenced only via script, never placed in this room's .crm (rare -- e.g. Room16's object8), get position {0,0}.\nbackground/sheet: the room bitmap is baked into this same sheet atlas as a frame named \"background\", alongside this room's object frames (see Game/Bank.json's own real convention) -- also saved raw to Backgrounds/ for a quick visual sanity check, not itself used by the engine.\nlayers: always [] -- MMD rooms are one flat background each, no parallax tiers (real, not a placeholder).\nscaling: real per-walkable-area character scaling from the .crm (previously read and discarded), see room_scaling()'s own doc for the one-breakpoint-per-area conversion and its gradient-area caveat; \"1.0@<height>\" when the room defines no walkable areas at all.\nroomScale (placeholder, always 4) / ambientLight (placeholder, always neutral \"#ffffffff\"): pure display-authoring choices with no AGS source data -- legacy .crm rooms carry no room-wide zoom or tint (region tint is per-REGION, not decoded here, and unrelated anyway); 4 matches both the engine's own sceneScalingFor fallback and Bank/Diner's real roomScale (native height 180, closest real match to MMD's own uniform 200); ambientLight is confirmed dead/unread data in the engine today (Engine/Scene.elm's module doc), so the default has no rendering effect either way. Hand-tune both per room.\nwalkboxes: always a single rectangle spanning the whole room -- the walkable-area mask bitmap (real polygon shapes) isn't decoded yet, so this is an explicit \"everywhere is walkable\" placeholder, not derived geometry.\nname: same as sheet (room slug) -- legacy AGS room data carries no human display name anywhere we can reach (checked ac2game.dta and every room .asc's header comment)."
+}

@@ -1,0 +1,431 @@
+{
+ "frames": {
+  "police_606": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 62
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 1,
+    "w": 24,
+    "h": 62
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_607": {
+   "frame": {
+    "x": 27,
+    "y": 0,
+    "w": 24,
+    "h": 63
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 63
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_608": {
+   "frame": {
+    "x": 54,
+    "y": 0,
+    "w": 24,
+    "h": 61
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 2,
+    "w": 24,
+    "h": 61
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_609": {
+   "frame": {
+    "x": 81,
+    "y": 0,
+    "w": 24,
+    "h": 63
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 63
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_610": {
+   "frame": {
+    "x": 108,
+    "y": 0,
+    "w": 25,
+    "h": 61
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 2,
+    "w": 25,
+    "h": 61
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_611": {
+   "frame": {
+    "x": 135,
+    "y": 0,
+    "w": 22,
+    "h": 62
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 1,
+    "w": 22,
+    "h": 62
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_612": {
+   "frame": {
+    "x": 0,
+    "y": 65,
+    "w": 23,
+    "h": 61
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 2,
+    "w": 23,
+    "h": 61
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_613": {
+   "frame": {
+    "x": 27,
+    "y": 65,
+    "w": 23,
+    "h": 62
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 1,
+    "w": 23,
+    "h": 62
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_614": {
+   "frame": {
+    "x": 54,
+    "y": 65,
+    "w": 22,
+    "h": 61
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 2,
+    "w": 22,
+    "h": 61
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_615": {
+   "frame": {
+    "x": 81,
+    "y": 65,
+    "w": 23,
+    "h": 62
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 1,
+    "w": 23,
+    "h": 62
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_616": {
+   "frame": {
+    "x": 108,
+    "y": 65,
+    "w": 23,
+    "h": 61
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 2,
+    "w": 23,
+    "h": 61
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_617": {
+   "frame": {
+    "x": 135,
+    "y": 65,
+    "w": 23,
+    "h": 62
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 1,
+    "w": 23,
+    "h": 62
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_618": {
+   "frame": {
+    "x": 0,
+    "y": 130,
+    "w": 22,
+    "h": 61
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 2,
+    "w": 22,
+    "h": 61
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_619": {
+   "frame": {
+    "x": 27,
+    "y": 130,
+    "w": 23,
+    "h": 62
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 1,
+    "w": 23,
+    "h": 62
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_620": {
+   "frame": {
+    "x": 54,
+    "y": 130,
+    "w": 24,
+    "h": 62
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 1,
+    "w": 24,
+    "h": 62
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_621": {
+   "frame": {
+    "x": 81,
+    "y": 130,
+    "w": 24,
+    "h": 63
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 63
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_622": {
+   "frame": {
+    "x": 108,
+    "y": 130,
+    "w": 24,
+    "h": 61
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 2,
+    "w": 24,
+    "h": 61
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_623": {
+   "frame": {
+    "x": 135,
+    "y": 130,
+    "w": 24,
+    "h": 63
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 63
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_624": {
+   "frame": {
+    "x": 0,
+    "y": 195,
+    "w": 25,
+    "h": 61
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 2,
+    "w": 25,
+    "h": 61
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_625": {
+   "frame": {
+    "x": 27,
+    "y": 195,
+    "w": 24,
+    "h": 62
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 1,
+    "w": 24,
+    "h": 62
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  },
+  "police_626": {
+   "frame": {
+    "x": 54,
+    "y": 195,
+    "w": 22,
+    "h": 62
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 1,
+    "w": 22,
+    "h": 62
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 63
+   }
+  }
+ },
+ "meta": {
+  "image": "Police.png",
+  "size": {
+   "w": 162,
+   "h": 260
+  }
+ }
+}

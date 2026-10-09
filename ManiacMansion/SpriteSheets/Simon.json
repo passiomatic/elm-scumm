@@ -1,0 +1,51 @@
+{
+ "frames": {
+  "simon_1047": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 21,
+    "h": 34
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 21,
+    "h": 34
+   },
+   "sourceSize": {
+    "w": 21,
+    "h": 34
+   }
+  },
+  "simon_1048": {
+   "frame": {
+    "x": 23,
+    "y": 0,
+    "w": 21,
+    "h": 34
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 21,
+    "h": 34
+   },
+   "sourceSize": {
+    "w": 21,
+    "h": 34
+   }
+  }
+ },
+ "meta": {
+  "image": "Simon.png",
+  "size": {
+   "w": 138,
+   "h": 36
+  }
+ }
+}

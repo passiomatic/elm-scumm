@@ -1,0 +1,71 @@
+{
+ "frames": {
+  "room33_879": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 7,
+    "h": 8
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 7,
+    "h": 8
+   },
+   "sourceSize": {
+    "w": 7,
+    "h": 8
+   }
+  },
+  "room33_880": {
+   "frame": {
+    "x": 11,
+    "y": 2,
+    "w": 7,
+    "h": 8
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 7,
+    "h": 8
+   },
+   "sourceSize": {
+    "w": 7,
+    "h": 8
+   }
+  },
+  "background": {
+   "frame": {
+    "x": 2,
+    "y": 14,
+    "w": 416,
+    "h": 200
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 416,
+    "h": 200
+   },
+   "sourceSize": {
+    "w": 416,
+    "h": 200
+   }
+  }
+ },
+ "meta": {
+  "image": "Room33.png",
+  "size": {
+   "w": 1024,
+   "h": 216
+  }
+ }
+}

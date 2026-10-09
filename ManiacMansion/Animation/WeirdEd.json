@@ -1,0 +1,122 @@
+{
+ "sheet": "Weird_Ed",
+ "animations": [
+  {
+   "name": "walk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "weird_ed_578",
+      "weird_ed_579",
+      "weird_ed_580",
+      "weird_ed_581",
+      "weird_ed_582"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "weird_ed_583",
+      "weird_ed_584",
+      "weird_ed_585",
+      "weird_ed_586",
+      "weird_ed_587",
+      "weird_ed_588",
+      "weird_ed_589",
+      "weird_ed_590",
+      "weird_ed_591"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "weird_ed_592",
+      "weird_ed_593",
+      "weird_ed_594",
+      "weird_ed_595",
+      "weird_ed_596"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "weird_ed_578",
+      "weird_ed_597"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "weird_ed_583",
+      "weird_ed_598"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "weird_ed_592"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "weird_ed_578"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "weird_ed_583"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "weird_ed_592"
+     ]
+    }
+   ]
+  }
+ ]
+}

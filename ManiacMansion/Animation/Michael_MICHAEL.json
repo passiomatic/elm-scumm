@@ -1,0 +1,122 @@
+{
+ "sheet": "Michael_MICHAEL",
+ "animations": [
+  {
+   "name": "walk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "michael_michael_326",
+      "michael_michael_327",
+      "michael_michael_328",
+      "michael_michael_329",
+      "michael_michael_330"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "michael_michael_343",
+      "michael_michael_344",
+      "michael_michael_345",
+      "michael_michael_346",
+      "michael_michael_347",
+      "michael_michael_348",
+      "michael_michael_349",
+      "michael_michael_350",
+      "michael_michael_351"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "michael_michael_352",
+      "michael_michael_353",
+      "michael_michael_354",
+      "michael_michael_355",
+      "michael_michael_356"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "michael_michael_326",
+      "michael_michael_357"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "michael_michael_343",
+      "michael_michael_358"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "michael_michael_352"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "michael_michael_326"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "michael_michael_343"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "michael_michael_352"
+     ]
+    }
+   ]
+  }
+ ]
+}

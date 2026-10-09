@@ -1,0 +1,51 @@
+{
+ "frames": {
+  "room8_765": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 13,
+    "h": 18
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 6,
+    "w": 13,
+    "h": 18
+   },
+   "sourceSize": {
+    "w": 13,
+    "h": 24
+   }
+  },
+  "background": {
+   "frame": {
+    "x": 2,
+    "y": 24,
+    "w": 464,
+    "h": 200
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 464,
+    "h": 200
+   },
+   "sourceSize": {
+    "w": 464,
+    "h": 200
+   }
+  }
+ },
+ "meta": {
+  "image": "Room8.png",
+  "size": {
+   "w": 1024,
+   "h": 226
+  }
+ }
+}

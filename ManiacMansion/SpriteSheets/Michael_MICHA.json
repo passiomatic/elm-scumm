@@ -1,0 +1,51 @@
+{
+ "frames": {
+  "michael_micha_1055": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 73
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 73
+   },
+   "sourceSize": {
+    "w": 20,
+    "h": 73
+   }
+  },
+  "michael_micha_1074": {
+   "frame": {
+    "x": 22,
+    "y": 0,
+    "w": 20,
+    "h": 73
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 73
+   },
+   "sourceSize": {
+    "w": 20,
+    "h": 73
+   }
+  }
+ },
+ "meta": {
+  "image": "Michael_MICHA.png",
+  "size": {
+   "w": 132,
+   "h": 75
+  }
+ }
+}

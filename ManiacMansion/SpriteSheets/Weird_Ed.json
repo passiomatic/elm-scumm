@@ -1,0 +1,431 @@
+{
+ "frames": {
+  "weird_ed_578": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 82
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 0,
+    "w": 24,
+    "h": 82
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_579": {
+   "frame": {
+    "x": 28,
+    "y": 0,
+    "w": 24,
+    "h": 82
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 0,
+    "w": 24,
+    "h": 82
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_580": {
+   "frame": {
+    "x": 56,
+    "y": 0,
+    "w": 24,
+    "h": 80
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 2,
+    "w": 24,
+    "h": 80
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_581": {
+   "frame": {
+    "x": 84,
+    "y": 0,
+    "w": 24,
+    "h": 82
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 0,
+    "w": 24,
+    "h": 82
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_582": {
+   "frame": {
+    "x": 112,
+    "y": 0,
+    "w": 24,
+    "h": 80
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 2,
+    "w": 24,
+    "h": 80
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_583": {
+   "frame": {
+    "x": 140,
+    "y": 0,
+    "w": 25,
+    "h": 80
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 2,
+    "w": 25,
+    "h": 80
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_584": {
+   "frame": {
+    "x": 0,
+    "y": 84,
+    "w": 26,
+    "h": 79
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 3,
+    "w": 26,
+    "h": 79
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_585": {
+   "frame": {
+    "x": 28,
+    "y": 84,
+    "w": 25,
+    "h": 80
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 2,
+    "w": 25,
+    "h": 80
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_586": {
+   "frame": {
+    "x": 56,
+    "y": 84,
+    "w": 25,
+    "h": 79
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 3,
+    "w": 25,
+    "h": 79
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_587": {
+   "frame": {
+    "x": 84,
+    "y": 84,
+    "w": 25,
+    "h": 80
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 2,
+    "w": 25,
+    "h": 80
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_588": {
+   "frame": {
+    "x": 112,
+    "y": 84,
+    "w": 26,
+    "h": 80
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 2,
+    "w": 26,
+    "h": 80
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_589": {
+   "frame": {
+    "x": 140,
+    "y": 84,
+    "w": 25,
+    "h": 80
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 2,
+    "w": 25,
+    "h": 80
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_590": {
+   "frame": {
+    "x": 0,
+    "y": 168,
+    "w": 25,
+    "h": 79
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 3,
+    "w": 25,
+    "h": 79
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_591": {
+   "frame": {
+    "x": 28,
+    "y": 168,
+    "w": 25,
+    "h": 80
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 2,
+    "w": 25,
+    "h": 80
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_592": {
+   "frame": {
+    "x": 56,
+    "y": 168,
+    "w": 24,
+    "h": 82
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 0,
+    "w": 24,
+    "h": 82
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_593": {
+   "frame": {
+    "x": 84,
+    "y": 168,
+    "w": 24,
+    "h": 82
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 0,
+    "w": 24,
+    "h": 82
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_594": {
+   "frame": {
+    "x": 112,
+    "y": 168,
+    "w": 24,
+    "h": 81
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 1,
+    "w": 24,
+    "h": 81
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_595": {
+   "frame": {
+    "x": 140,
+    "y": 168,
+    "w": 24,
+    "h": 82
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 0,
+    "w": 24,
+    "h": 82
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_596": {
+   "frame": {
+    "x": 0,
+    "y": 252,
+    "w": 24,
+    "h": 81
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 1,
+    "w": 24,
+    "h": 81
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_597": {
+   "frame": {
+    "x": 28,
+    "y": 252,
+    "w": 24,
+    "h": 82
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 0,
+    "w": 24,
+    "h": 82
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  },
+  "weird_ed_598": {
+   "frame": {
+    "x": 56,
+    "y": 252,
+    "w": 25,
+    "h": 80
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 2,
+    "w": 25,
+    "h": 80
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 82
+   }
+  }
+ },
+ "meta": {
+  "image": "Weird_Ed.png",
+  "size": {
+   "w": 168,
+   "h": 336
+  }
+ }
+}

@@ -1,0 +1,51 @@
+{
+ "frames": {
+  "green_tentacle_531": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 80
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 5,
+    "w": 24,
+    "h": 80
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 85
+   }
+  },
+  "green_tentacle_532": {
+   "frame": {
+    "x": 26,
+    "y": 0,
+    "w": 22,
+    "h": 85
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 0,
+    "w": 22,
+    "h": 85
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 85
+   }
+  }
+ },
+ "meta": {
+  "image": "Green_Tentacle.png",
+  "size": {
+   "w": 156,
+   "h": 87
+  }
+ }
+}

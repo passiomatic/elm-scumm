@@ -1,0 +1,51 @@
+{
+ "frames": {
+  "patrick_1093": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 22,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 22,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 22,
+    "h": 74
+   }
+  },
+  "patrick_1094": {
+   "frame": {
+    "x": 24,
+    "y": 0,
+    "w": 22,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 22,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 22,
+    "h": 74
+   }
+  }
+ },
+ "meta": {
+  "image": "Patrick.png",
+  "size": {
+   "w": 144,
+   "h": 76
+  }
+ }
+}

@@ -1,0 +1,431 @@
+{
+ "frames": {
+  "bimon_1051": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 2,
+    "w": 20,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1056": {
+   "frame": {
+    "x": 27,
+    "y": 0,
+    "w": 18,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 4,
+    "y": 2,
+    "w": 18,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1057": {
+   "frame": {
+    "x": 54,
+    "y": 0,
+    "w": 20,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 4,
+    "w": 20,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1058": {
+   "frame": {
+    "x": 81,
+    "y": 0,
+    "w": 18,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 4,
+    "y": 2,
+    "w": 18,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1059": {
+   "frame": {
+    "x": 108,
+    "y": 0,
+    "w": 20,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 4,
+    "w": 20,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1060": {
+   "frame": {
+    "x": 135,
+    "y": 0,
+    "w": 19,
+    "h": 73
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 3,
+    "y": 3,
+    "w": 19,
+    "h": 73
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1061": {
+   "frame": {
+    "x": 0,
+    "y": 78,
+    "w": 23,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 4,
+    "w": 23,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1062": {
+   "frame": {
+    "x": 27,
+    "y": 78,
+    "w": 23,
+    "h": 73
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 3,
+    "w": 23,
+    "h": 73
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1063": {
+   "frame": {
+    "x": 54,
+    "y": 78,
+    "w": 20,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 4,
+    "w": 20,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1064": {
+   "frame": {
+    "x": 81,
+    "y": 78,
+    "w": 25,
+    "h": 73
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 3,
+    "w": 25,
+    "h": 73
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1065": {
+   "frame": {
+    "x": 108,
+    "y": 78,
+    "w": 23,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 4,
+    "w": 23,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1066": {
+   "frame": {
+    "x": 135,
+    "y": 78,
+    "w": 23,
+    "h": 73
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 3,
+    "w": 23,
+    "h": 73
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1067": {
+   "frame": {
+    "x": 0,
+    "y": 156,
+    "w": 21,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 4,
+    "w": 21,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1068": {
+   "frame": {
+    "x": 27,
+    "y": 156,
+    "w": 23,
+    "h": 73
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 3,
+    "w": 23,
+    "h": 73
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1069": {
+   "frame": {
+    "x": 54,
+    "y": 156,
+    "w": 20,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 2,
+    "w": 20,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1070": {
+   "frame": {
+    "x": 81,
+    "y": 156,
+    "w": 20,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 2,
+    "w": 20,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1071": {
+   "frame": {
+    "x": 108,
+    "y": 156,
+    "w": 18,
+    "h": 76
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 4,
+    "y": 0,
+    "w": 18,
+    "h": 76
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1072": {
+   "frame": {
+    "x": 135,
+    "y": 156,
+    "w": 20,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 2,
+    "w": 20,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1073": {
+   "frame": {
+    "x": 0,
+    "y": 234,
+    "w": 18,
+    "h": 76
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 4,
+    "y": 0,
+    "w": 18,
+    "h": 76
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1075": {
+   "frame": {
+    "x": 27,
+    "y": 234,
+    "w": 20,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 2,
+    "w": 20,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  },
+  "bimon_1076": {
+   "frame": {
+    "x": 54,
+    "y": 234,
+    "w": 19,
+    "h": 73
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 3,
+    "y": 3,
+    "w": 19,
+    "h": 73
+   },
+   "sourceSize": {
+    "w": 25,
+    "h": 76
+   }
+  }
+ },
+ "meta": {
+  "image": "Bimon.png",
+  "size": {
+   "w": 162,
+   "h": 312
+  }
+ }
+}

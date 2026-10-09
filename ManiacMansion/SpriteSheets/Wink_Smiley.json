@@ -1,0 +1,91 @@
+{
+ "frames": {
+  "wink_smiley_571": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 22,
+    "h": 41
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 22,
+    "h": 41
+   },
+   "sourceSize": {
+    "w": 23,
+    "h": 41
+   }
+  },
+  "wink_smiley_572": {
+   "frame": {
+    "x": 25,
+    "y": 0,
+    "w": 23,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 1,
+    "w": 23,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 23,
+    "h": 41
+   }
+  },
+  "wink_smiley_573": {
+   "frame": {
+    "x": 50,
+    "y": 0,
+    "w": 22,
+    "h": 41
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 22,
+    "h": 41
+   },
+   "sourceSize": {
+    "w": 23,
+    "h": 41
+   }
+  },
+  "wink_smiley_574": {
+   "frame": {
+    "x": 75,
+    "y": 0,
+    "w": 23,
+    "h": 40
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 1,
+    "w": 23,
+    "h": 40
+   },
+   "sourceSize": {
+    "w": 23,
+    "h": 41
+   }
+  }
+ },
+ "meta": {
+  "image": "Wink_Smiley.png",
+  "size": {
+   "w": 150,
+   "h": 43
+  }
+ }
+}

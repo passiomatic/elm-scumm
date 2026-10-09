@@ -1,0 +1,51 @@
+{
+ "frames": {
+  "room35_232": {
+   "frame": {
+    "x": 2,
+    "y": 2,
+    "w": 26,
+    "h": 43
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 26,
+    "h": 43
+   },
+   "sourceSize": {
+    "w": 26,
+    "h": 43
+   }
+  },
+  "background": {
+   "frame": {
+    "x": 2,
+    "y": 49,
+    "w": 480,
+    "h": 200
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 480,
+    "h": 200
+   },
+   "sourceSize": {
+    "w": 480,
+    "h": 200
+   }
+  }
+ },
+ "meta": {
+  "image": "Room35.png",
+  "size": {
+   "w": 1024,
+   "h": 251
+  }
+ }
+}

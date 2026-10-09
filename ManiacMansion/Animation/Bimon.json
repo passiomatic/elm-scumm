@@ -1,0 +1,123 @@
+{
+ "sheet": "Bimon",
+ "animations": [
+  {
+   "name": "walk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "bimon_1051",
+      "bimon_1056",
+      "bimon_1057",
+      "bimon_1058",
+      "bimon_1059"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "bimon_1060",
+      "bimon_1061",
+      "bimon_1062",
+      "bimon_1063",
+      "bimon_1064",
+      "bimon_1065",
+      "bimon_1066",
+      "bimon_1067",
+      "bimon_1068"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "bimon_1069",
+      "bimon_1070",
+      "bimon_1071",
+      "bimon_1072",
+      "bimon_1073"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "bimon_1051",
+      "bimon_1075"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "bimon_1060",
+      "bimon_1076"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "bimon_1069",
+      "bimon_1069"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "bimon_1051"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "bimon_1060"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "bimon_1069"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,190 @@
+{
+ "name": "Room34",
+ "background": [
+  "background"
+ ],
+ "sheet": "Room34",
+ "roomScale": 4,
+ "ambientLight": "#ffffffff",
+ "layers": [],
+ "objects": [
+  {
+   "name": "object0",
+   "kind": "Prop",
+   "position": {
+    "x": 40.0,
+    "y": 87.0
+   },
+   "zOrder": 16,
+   "animations": []
+  },
+  {
+   "name": "object1",
+   "kind": "Prop",
+   "position": {
+    "x": 601.0,
+    "y": 83.0
+   },
+   "zOrder": 16,
+   "animations": []
+  },
+  {
+   "name": "locker>c",
+   "kind": "Default",
+   "position": {
+    "x": 513.5,
+    "y": 88.0
+   },
+   "hotspot": {
+    "x": -36.5,
+    "y": -40.0,
+    "width": 73,
+    "height": 80
+   },
+   "animations": []
+  },
+  {
+   "name": "radiation suit",
+   "kind": "Default",
+   "position": {
+    "x": 522.0,
+    "y": 88.5
+   },
+   "hotspot": {
+    "x": -11.0,
+    "y": -33.5,
+    "width": 22,
+    "height": 67
+   },
+   "zOrder": 129,
+   "animations": []
+  },
+  {
+   "name": "object4",
+   "kind": "Prop",
+   "position": {
+    "x": 300.0,
+    "y": 57.0
+   },
+   "zOrder": 154,
+   "animations": []
+  },
+  {
+   "name": "cold can of Pepsi",
+   "kind": "Default",
+   "position": {
+    "x": 136.0,
+    "y": 115.5
+   },
+   "hotspot": {
+    "x": -11.0,
+    "y": -4.5,
+    "width": 22,
+    "height": 9
+   },
+   "animations": []
+  },
+  {
+   "name": "Pepsi machine",
+   "kind": "Spot",
+   "position": {
+    "x": -1,
+    "y": -1
+   }
+  },
+  {
+   "name": "door>v",
+   "kind": "Spot",
+   "position": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "control panel",
+   "kind": "Spot",
+   "position": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "door>v",
+   "kind": "Spot",
+   "position": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "button 1>s",
+   "kind": "Spot",
+   "position": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "button 2>s",
+   "kind": "Spot",
+   "position": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "button 3>s",
+   "kind": "Spot",
+   "position": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "button 4>s",
+   "kind": "Spot",
+   "position": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "card slot",
+   "kind": "Spot",
+   "position": {
+    "x": -1,
+    "y": -1
+   }
+  },
+  {
+   "name": "Zom-B-matic",
+   "kind": "Spot",
+   "position": {
+    "x": 0,
+    "y": 0
+   }
+  },
+  {
+   "name": "locker>o",
+   "kind": "Spot",
+   "position": {
+    "x": 0,
+    "y": 0
+   }
+  }
+ ],
+ "size": {
+  "x": 640,
+  "y": 200
+ },
+ "scaling": [
+  "1@199",
+  "1@146"
+ ],
+ "walkboxes": [
+  {
+   "polygon": "(0,0);(640,0);(640,200);(0,200)"
+  }
+ ],
+ "_note": "Assembled to match Engine/Scene.elm's real Scene/ObjectEntry/ObjectKind shape -- no invented fields, but several are placeholders AGS's own data can't supply, called out here rather than left silent:\nobjects[]: (1) kind is Default if the .crm gave the object a real name or an old-style Interaction (read_legacy_interaction), else Prop -- AGS has no interactive/decorative flag of its own; a hotspot-derived entry is always kind Spot (no sprite/rendering, matching Spot's own \"no rendering at all\" doc), even though AGS hotspots are real clickable regions, not just named waypoints -- the closest real fit given we only have a name + walk-to point, not the hotspot's mask shape. (2) hotspot (Default objects only) is the sprite's own opaque-pixel bounding box, not an authored click region -- AGS objects don't carry one separately from their art. usePosition/useDirection have no AGS source data and are omitted. Objects referenced only via script, never placed in this room's .crm (rare -- e.g. Room16's object8), get position {0,0}.\nbackground/sheet: the room bitmap is baked into this same sheet atlas as a frame named \"background\", alongside this room's object frames (see Game/Bank.json's own real convention) -- also saved raw to Backgrounds/ for a quick visual sanity check, not itself used by the engine.\nlayers: always [] -- MMD rooms are one flat background each, no parallax tiers (real, not a placeholder).\nscaling: real per-walkable-area character scaling from the .crm (previously read and discarded), see room_scaling()'s own doc for the one-breakpoint-per-area conversion and its gradient-area caveat; \"1.0@<height>\" when the room defines no walkable areas at all.\nroomScale (placeholder, always 4) / ambientLight (placeholder, always neutral \"#ffffffff\"): pure display-authoring choices with no AGS source data -- legacy .crm rooms carry no room-wide zoom or tint (region tint is per-REGION, not decoded here, and unrelated anyway); 4 matches both the engine's own sceneScalingFor fallback and Bank/Diner's real roomScale (native height 180, closest real match to MMD's own uniform 200); ambientLight is confirmed dead/unread data in the engine today (Engine/Scene.elm's module doc), so the default has no rendering effect either way. Hand-tune both per room.\nwalkboxes: always a single rectangle spanning the whole room -- the walkable-area mask bitmap (real polygon shapes) isn't decoded yet, so this is an explicit \"everywhere is walkable\" placeholder, not derived geometry.\nname: same as sheet (room slug) -- legacy AGS room data carries no human display name anywhere we can reach (checked ac2game.dta and every room .asc's header comment)."
+}

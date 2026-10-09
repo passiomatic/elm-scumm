@@ -1,0 +1,431 @@
+{
+ "frames": {
+  "mark_eteer_550": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 73
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 2,
+    "w": 20,
+    "h": 73
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_551": {
+   "frame": {
+    "x": 26,
+    "y": 0,
+    "w": 18,
+    "h": 73
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 3,
+    "y": 2,
+    "w": 18,
+    "h": 73
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_552": {
+   "frame": {
+    "x": 52,
+    "y": 0,
+    "w": 20,
+    "h": 71
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 4,
+    "w": 20,
+    "h": 71
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_553": {
+   "frame": {
+    "x": 78,
+    "y": 0,
+    "w": 18,
+    "h": 73
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 3,
+    "y": 2,
+    "w": 18,
+    "h": 73
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_554": {
+   "frame": {
+    "x": 104,
+    "y": 0,
+    "w": 20,
+    "h": 71
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 4,
+    "w": 20,
+    "h": 71
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_555": {
+   "frame": {
+    "x": 130,
+    "y": 0,
+    "w": 22,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 3,
+    "w": 22,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_556": {
+   "frame": {
+    "x": 0,
+    "y": 77,
+    "w": 23,
+    "h": 71
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 4,
+    "w": 23,
+    "h": 71
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_557": {
+   "frame": {
+    "x": 26,
+    "y": 77,
+    "w": 22,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 3,
+    "w": 22,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_558": {
+   "frame": {
+    "x": 52,
+    "y": 77,
+    "w": 24,
+    "h": 71
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 4,
+    "w": 24,
+    "h": 71
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_559": {
+   "frame": {
+    "x": 78,
+    "y": 77,
+    "w": 24,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 3,
+    "w": 24,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_560": {
+   "frame": {
+    "x": 104,
+    "y": 77,
+    "w": 24,
+    "h": 71
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 4,
+    "w": 24,
+    "h": 71
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_561": {
+   "frame": {
+    "x": 130,
+    "y": 77,
+    "w": 22,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 3,
+    "w": 22,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_562": {
+   "frame": {
+    "x": 0,
+    "y": 154,
+    "w": 24,
+    "h": 71
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 4,
+    "w": 24,
+    "h": 71
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_563": {
+   "frame": {
+    "x": 26,
+    "y": 154,
+    "w": 23,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 3,
+    "w": 23,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_564": {
+   "frame": {
+    "x": 52,
+    "y": 154,
+    "w": 20,
+    "h": 73
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 2,
+    "w": 20,
+    "h": 73
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_565": {
+   "frame": {
+    "x": 78,
+    "y": 154,
+    "w": 20,
+    "h": 73
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 2,
+    "w": 20,
+    "h": 73
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_566": {
+   "frame": {
+    "x": 104,
+    "y": 154,
+    "w": 18,
+    "h": 75
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 3,
+    "y": 0,
+    "w": 18,
+    "h": 75
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_567": {
+   "frame": {
+    "x": 130,
+    "y": 154,
+    "w": 20,
+    "h": 73
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 2,
+    "w": 20,
+    "h": 73
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_568": {
+   "frame": {
+    "x": 0,
+    "y": 231,
+    "w": 18,
+    "h": 75
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 3,
+    "y": 0,
+    "w": 18,
+    "h": 75
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_569": {
+   "frame": {
+    "x": 26,
+    "y": 231,
+    "w": 20,
+    "h": 73
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 2,
+    "y": 2,
+    "w": 20,
+    "h": 73
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  },
+  "mark_eteer_570": {
+   "frame": {
+    "x": 52,
+    "y": 231,
+    "w": 22,
+    "h": 72
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 1,
+    "y": 3,
+    "w": 22,
+    "h": 72
+   },
+   "sourceSize": {
+    "w": 24,
+    "h": 75
+   }
+  }
+ },
+ "meta": {
+  "image": "Mark_Eteer.png",
+  "size": {
+   "w": 156,
+   "h": 308
+  }
+ }
+}

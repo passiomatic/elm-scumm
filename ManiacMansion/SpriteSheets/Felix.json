@@ -1,0 +1,51 @@
+{
+ "frames": {
+  "felix_1053": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 78
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 78
+   },
+   "sourceSize": {
+    "w": 20,
+    "h": 78
+   }
+  },
+  "felix_1077": {
+   "frame": {
+    "x": 22,
+    "y": 0,
+    "w": 20,
+    "h": 78
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 20,
+    "h": 78
+   },
+   "sourceSize": {
+    "w": 20,
+    "h": 78
+   }
+  }
+ },
+ "meta": {
+  "image": "Felix.png",
+  "size": {
+   "w": 132,
+   "h": 80
+  }
+ }
+}

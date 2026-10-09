@@ -1,0 +1,122 @@
+{
+ "sheet": "Jeff",
+ "animations": [
+  {
+   "name": "walk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "jeff_331",
+      "jeff_332",
+      "jeff_333",
+      "jeff_334",
+      "jeff_335"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "jeff_365",
+      "jeff_366",
+      "jeff_367",
+      "jeff_368",
+      "jeff_369",
+      "jeff_370",
+      "jeff_371",
+      "jeff_372",
+      "jeff_373"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "jeff_374",
+      "jeff_375",
+      "jeff_376",
+      "jeff_377",
+      "jeff_378"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "jeff_331",
+      "jeff_379"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "jeff_365",
+      "jeff_380"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "jeff_374"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "jeff_331"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "jeff_365"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "jeff_374"
+     ]
+    }
+   ]
+  }
+ ]
+}

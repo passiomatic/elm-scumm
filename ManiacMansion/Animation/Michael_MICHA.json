@@ -1,0 +1,39 @@
+{
+ "sheet": "Michael_MICHA",
+ "animations": [
+  {
+   "name": "walk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "michael_micha_1055"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "michael_micha_1055",
+      "michael_micha_1074"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "michael_micha_1055"
+     ]
+    }
+   ]
+  }
+ ]
+}

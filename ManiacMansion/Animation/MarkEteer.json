@@ -1,0 +1,122 @@
+{
+ "sheet": "Mark_Eteer",
+ "animations": [
+  {
+   "name": "walk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "mark_eteer_550",
+      "mark_eteer_551",
+      "mark_eteer_552",
+      "mark_eteer_553",
+      "mark_eteer_554"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "mark_eteer_555",
+      "mark_eteer_556",
+      "mark_eteer_557",
+      "mark_eteer_558",
+      "mark_eteer_559",
+      "mark_eteer_560",
+      "mark_eteer_561",
+      "mark_eteer_562",
+      "mark_eteer_563"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "walk_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "mark_eteer_564",
+      "mark_eteer_565",
+      "mark_eteer_566",
+      "mark_eteer_567",
+      "mark_eteer_568"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "mark_eteer_550",
+      "mark_eteer_569"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "mark_eteer_555",
+      "mark_eteer_570"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "talk_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "mark_eteer_564"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_front",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "mark_eteer_550"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_right",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "mark_eteer_555"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "stand_back",
+   "layers": [
+    {
+     "name": "body",
+     "frames": [
+      "mark_eteer_564"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,431 @@
+{
+ "frames": {
+  "nurse_edna_426": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 22,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 3,
+    "y": 1,
+    "w": 22,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_497": {
+   "frame": {
+    "x": 30,
+    "y": 0,
+    "w": 22,
+    "h": 75
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 3,
+    "y": 0,
+    "w": 22,
+    "h": 75
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_498": {
+   "frame": {
+    "x": 60,
+    "y": 0,
+    "w": 22,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 3,
+    "y": 1,
+    "w": 22,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_499": {
+   "frame": {
+    "x": 90,
+    "y": 0,
+    "w": 22,
+    "h": 75
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 3,
+    "y": 0,
+    "w": 22,
+    "h": 75
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_500": {
+   "frame": {
+    "x": 120,
+    "y": 0,
+    "w": 22,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 3,
+    "y": 1,
+    "w": 22,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_501": {
+   "frame": {
+    "x": 150,
+    "y": 0,
+    "w": 27,
+    "h": 75
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 27,
+    "h": 75
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_502": {
+   "frame": {
+    "x": 0,
+    "y": 77,
+    "w": 27,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 1,
+    "w": 27,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_503": {
+   "frame": {
+    "x": 30,
+    "y": 77,
+    "w": 27,
+    "h": 75
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 27,
+    "h": 75
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_504": {
+   "frame": {
+    "x": 60,
+    "y": 77,
+    "w": 28,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 1,
+    "w": 28,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_505": {
+   "frame": {
+    "x": 90,
+    "y": 77,
+    "w": 27,
+    "h": 75
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 27,
+    "h": 75
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_506": {
+   "frame": {
+    "x": 120,
+    "y": 77,
+    "w": 28,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 1,
+    "w": 28,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_507": {
+   "frame": {
+    "x": 150,
+    "y": 77,
+    "w": 27,
+    "h": 75
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 27,
+    "h": 75
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_508": {
+   "frame": {
+    "x": 0,
+    "y": 154,
+    "w": 27,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 1,
+    "w": 27,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_509": {
+   "frame": {
+    "x": 30,
+    "y": 154,
+    "w": 27,
+    "h": 75
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 27,
+    "h": 75
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_510": {
+   "frame": {
+    "x": 60,
+    "y": 154,
+    "w": 22,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 3,
+    "y": 1,
+    "w": 22,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_511": {
+   "frame": {
+    "x": 90,
+    "y": 154,
+    "w": 22,
+    "h": 75
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 3,
+    "y": 0,
+    "w": 22,
+    "h": 75
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_512": {
+   "frame": {
+    "x": 120,
+    "y": 154,
+    "w": 22,
+    "h": 73
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 3,
+    "y": 2,
+    "w": 22,
+    "h": 73
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_513": {
+   "frame": {
+    "x": 150,
+    "y": 154,
+    "w": 22,
+    "h": 75
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 3,
+    "y": 0,
+    "w": 22,
+    "h": 75
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_514": {
+   "frame": {
+    "x": 0,
+    "y": 231,
+    "w": 22,
+    "h": 73
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 3,
+    "y": 2,
+    "w": 22,
+    "h": 73
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_515": {
+   "frame": {
+    "x": 30,
+    "y": 231,
+    "w": 22,
+    "h": 74
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 3,
+    "y": 1,
+    "w": 22,
+    "h": 74
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  },
+  "nurse_edna_516": {
+   "frame": {
+    "x": 60,
+    "y": 231,
+    "w": 27,
+    "h": 75
+   },
+   "rotated": false,
+   "trimmed": true,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 27,
+    "h": 75
+   },
+   "sourceSize": {
+    "w": 28,
+    "h": 75
+   }
+  }
+ },
+ "meta": {
+  "image": "Nurse_Edna.png",
+  "size": {
+   "w": 180,
+   "h": 308
+  }
+ }
+}

@@ -1,16 +1,18 @@
 port module TimeWalks exposing (main)
 
-{-| Runs one walk (`Walks.all`, by index) through `Engine.Pathfinding.findPath`
-when it starts, and reports how many legs the path has.
-`benchmarks/time-walks.mjs` starts it once per call it times; an index
-past the end reports the walks' names instead.
+{-| Runs one timed task when it starts, picked by index:
+`Engine.Pathfinding.findPath` on a walk (`Walks.all`), then
+`Engine.Pathfinding.regions` on a scene (`Walks.scenes`). It reports the
+number of legs or of regions. `benchmarks/time-walks.mjs` starts it once
+per call it times; an index past the end reports the tasks' names
+instead.
 -}
 
 import Engine.Pathfinding as Pathfinding
 import Walks
 
 
-port legs : Int -> Cmd msg
+port result : Int -> Cmd msg
 
 
 port names : List String -> Cmd msg
@@ -27,9 +29,12 @@ main =
 
 run : Int -> Cmd msg
 run index =
-    case List.drop index Walks.all of
-        walk :: _ ->
-            legs (List.length (Pathfinding.findPath walk.walkboxes walk.from walk.to))
+    case ( List.drop index Walks.all, List.drop (index - List.length Walks.all) Walks.scenes ) of
+        ( walk :: _, _ ) ->
+            result (List.length (Pathfinding.findPath walk.regions walk.from walk.to))
 
-        [] ->
-            names (List.map .name Walks.all)
+        ( [], scene :: _ ) ->
+            result (List.length (Pathfinding.regions scene.walkboxes))
+
+        ( [], [] ) ->
+            names (List.map (\walk -> "findPath, " ++ walk.name) Walks.all ++ List.map (\scene -> "regions, " ++ scene.name) Walks.scenes)

@@ -1,4 +1,4 @@
-module Engine.Pathfinding exposing (findPath)
+module Engine.Pathfinding exposing (Region, findPath, regions)
 
 {-| Walkbox-constrained pathfinding -- a visibility graph over a scene's
 walkboxes (`Engine.Walkbox`), searched via a small, self-contained
@@ -17,8 +17,22 @@ don't want the actor to walk in a different walkbox"). That's what keeps
 Delores off the Diner's counter and kitchen walkboxes, which don't touch
 its main floor, while Sandy and Dave, who start there, stay there. There's
 no per-actor switch involved. This module doesn't compute the union: it
-only needs which walkboxes connect (`connected`), grouped into the start's
-region (`regionOf`), and runs everything below on that region alone.
+only needs which walkboxes connect (`connected`), grouped into regions
+(`regions`), and paths inside the start's region alone (`regionOf`).
+
+**Built once per scene, like TWP's.** TWP builds its graph once
+(`PathFinder::createGraph`, kept until the walkboxes change), and each
+walk adds only its start and destination to a copy of it
+(`PathFinder::calculatePath`). Here `regions` builds every region's graph
+when the scene loads (`Engine.Scene`'s `walkRegions`), and `findPath` adds
+the start and the destination (`addPoint`). Rebuilding the whole graph on
+every walk took about 300 ms on MainStreet's 166 points
+(`benchmarks/time-walks.mjs`): a visible hitch on every click.
+
+**The graph is `elm-community/graph`'s** (`Graph Vec2 Float`: a node per
+point, an edge per pair of points that see each other, labeled with the
+distance). It has no weighted search, only breadth- and depth-first
+traversals, so the A* below stays.
 
 **Not `krisajenkins/elm-astar` (tried first, then dropped -- a real bug
 found and root-caused, not a style preference)**: that package's own
@@ -39,16 +53,13 @@ unmaintained (last published 2018, no newer version exists). The search
 below is the textbook fix: real accumulated distance (`gScore`), not hop
 count, everywhere a cost is tracked.
 
-**Nodes**: every vertex of every given walkbox, plus `start`/`end`
-themselves (each snapped onto the nearest walkbox via `Engine.Walkbox.
-clampToWalkable` first, if outside all of them) -- not just concave
-vertices, unlike `engines/twp`'s own `PathFinder::createGraph`. That
-optimization needs a real merged polygon to be meaningful (a vertex can
-be concave in one individual walkbox yet convex in the merged region);
-skipping it in favor of "every vertex" is exactly the tradeoff this
-feature's plan doc names and accepts, for real scene sizes small enough
-(a few dozen to ~100 nodes) that it's a non-issue for a once-per-walk-click
-search.
+**Nodes**: every vertex of every walkbox in the region, plus, per walk,
+`start`/`end` themselves (each snapped onto the nearest walkbox via
+`Engine.Walkbox.clampToWalkable` first, if outside all of them) -- not
+just concave vertices, unlike `engines/twp`'s own
+`PathFinder::createGraph`. That optimization needs a real merged polygon
+to be meaningful (a vertex can be concave in one individual walkbox yet
+convex in the merged region), so every vertex it is.
 
 **Edges**: a line-of-sight test between every node pair, ported directly
 from the real `engines/twp` engine's own `PathFinder::inLineOfSight`
@@ -70,18 +81,30 @@ errors").
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Dict exposing (Dict)
 import Engine.Walkbox as Walkbox exposing (Walkbox)
+import Graph exposing (Graph, NodeId)
+import Graph.Tree
+import IntDict
 import List.Extra as List
 import Set exposing (Set)
 
 
-{-| `Vec2` in, `Vec2` out -- `elm-astar`'s own generalised graph types never
-escape this module, matching `Engine.Walkbox`'s own "no unit-typed/library
-type in a public signature" rule.
+{-| A group of walkboxes that connect (`connected`), in the scene's
+order, and its visibility graph: a node per walkbox point, labeled with
+the point, and an edge both ways between two points that see each other
+(`inLineOfSight`), labeled with the distance between them.
+-}
+type alias Region =
+    { walkboxes : List Walkbox
+    , graph : Graph Vec2 Float
+    }
 
-`[]` walkboxes (a scene with none defined/authored yet) deliberately skips
-pathfinding entirely and returns `[ end ]` -- a direct line, exactly
-today's pre-pathfinding behavior -- rather than treating "no data" as
-"nothing is walkable."
+
+{-| The path from `start` to `end` through the scene's `regions`, as
+`Vec2`s -- `elm-community/graph`'s node ids never leave this module.
+
+No regions (a scene with no walkboxes, or an actor that ignores them)
+skips pathfinding entirely and returns `[ end ]`, a straight line, rather
+than treating "no data" as "nothing is walkable."
 
 Otherwise only the start's own region counts (`regionOf`, see this
 module's doc): `start` and `end` are clamped into it, so a target in
@@ -93,66 +116,148 @@ The returned list never includes `start` itself (only the legs still left
 to walk, ending at the -- possibly clamped -- `end`) -- `[]` means "already
 there," not "walk nowhere."
 -}
-findPath : List Walkbox -> Vec2 -> Vec2 -> List Vec2
-findPath walkboxes start end =
-    if List.isEmpty walkboxes then
-        [ end ]
+findPath : List Region -> Vec2 -> Vec2 -> List Vec2
+findPath sceneRegions start end =
+    case regionOf start sceneRegions of
+        Nothing ->
+            [ end ]
 
-    else
-        let
-            region =
-                regionOf start walkboxes
+        Just region_ ->
+            let
+                clampedStart =
+                    Walkbox.clampToWalkable start region_.walkboxes
 
-            clampedStart =
-                Walkbox.clampToWalkable start region
+                clampedEnd =
+                    Walkbox.clampToWalkable end region_.walkboxes
 
-            clampedEnd =
-                Walkbox.clampToWalkable end region
+                ( startId, withStart ) =
+                    addPoint region_.walkboxes clampedStart region_.graph
 
-            nodes : List Vec2
-            nodes =
-                (clampedStart :: clampedEnd :: List.concatMap .polygon region)
-                    |> List.map toKey
-                    |> Set.fromList
-                    |> Set.toList
-                    |> List.map fromKey
+                ( endId, graph ) =
+                    addPoint region_.walkboxes clampedEnd withStart
 
-            adjacency : Dict ( Float, Float ) (Set ( Float, Float ))
-            adjacency =
-                buildAdjacency region nodes
+                position : NodeId -> Vec2
+                position id =
+                    Graph.get id graph
+                        |> Maybe.map (.node >> .label)
+                        |> Maybe.withDefault clampedEnd
 
-            neighborsOf : ( Float, Float ) -> Set ( Float, Float )
-            neighborsOf key =
-                Dict.get key adjacency |> Maybe.withDefault Set.empty
+                neighbors : NodeId -> List ( NodeId, Float )
+                neighbors id =
+                    Graph.get id graph
+                        |> Maybe.map (.outgoing >> IntDict.toList)
+                        |> Maybe.withDefault []
+            in
+            case aStarFindPath neighbors (\id -> Vector2.distance (position id) clampedEnd) startId endId of
+                Just steps ->
+                    List.map position steps
 
-            cost : ( Float, Float ) -> ( Float, Float ) -> Float
-            cost a b =
-                Vector2.distance (fromKey a) (fromKey b)
-        in
-        case aStarFindPath cost neighborsOf (toKey clampedStart) (toKey clampedEnd) of
-            Just steps ->
-                List.map fromKey steps
+                Nothing ->
+                    []
 
-            Nothing ->
-                []
+
+{-| Adds `point` to `graph`, with an edge both ways to every node it sees:
+TWP's `PathFinder::calculatePath` adding a walk's start and destination
+to its copy of the graph. A point already in the graph (a walk from or to
+a walkbox corner, or a destination equal to the start) is that node.
+-}
+addPoint : List Walkbox -> Vec2 -> Graph Vec2 Float -> ( NodeId, Graph Vec2 Float )
+addPoint walkboxes point graph =
+    case List.find (\node -> node.label == point) (Graph.nodes graph) of
+        Just node ->
+            ( node.id, graph )
+
+        Nothing ->
+            let
+                id =
+                    Graph.nodeIdRange graph
+                        |> Maybe.map (\( _, highest ) -> highest + 1)
+                        |> Maybe.withDefault 0
+
+                seen =
+                    Graph.nodes graph
+                        |> List.filter (\node -> inLineOfSight walkboxes point node.label)
+                        |> List.map (\node -> ( node.id, Vector2.distance point node.label ))
+                        |> IntDict.fromList
+            in
+            ( id, Graph.insert { node = Graph.Node id point, incoming = seen, outgoing = seen } graph )
 
 
 
 -- REGIONS
 
 
-{-| The walkboxes of the region `point` is in: the walkbox containing it,
-or, if none does, the one whose edge is closest to it (TWP's own choice in
-`PathFinder::calculatePath`), plus every walkbox connected to it, directly
-or through others (`connected`). In the scene's own order.
+{-| A scene's walkboxes grouped into regions, each with its visibility
+graph (`Region`). Built once per scene: everything that doesn't depend on
+where a walk starts or ends.
+
+The regions are the connected components of a graph of the walkboxes,
+with an edge both ways between two that connect (`connected`), found with
+a depth-first forest. They come in the scene's order, each starting from
+its first walkbox.
 -}
-regionOf : Vec2 -> List Walkbox -> List Walkbox
-regionOf point walkboxes =
+regions : List Walkbox -> List Region
+regions walkboxes =
     let
         indexed =
-            List.indexedMap Tuple.pair walkboxes
+            List.indexedMap Graph.Node walkboxes
 
-        distanceTo ( _, walkbox ) =
+        walkboxGraph : Graph Walkbox ()
+        walkboxGraph =
+            Graph.fromNodesAndEdges indexed
+                (List.uniquePairs indexed
+                    |> List.filter (\( a, b ) -> connected a.label b.label)
+                    |> List.concatMap (\( a, b ) -> [ Graph.Edge a.id b.id (), Graph.Edge b.id a.id () ])
+                )
+    in
+    Graph.dfsForest (Graph.nodeIds walkboxGraph) walkboxGraph
+        |> List.map
+            (Graph.Tree.preOrderList
+                >> List.map .node
+                >> List.sortBy .id
+                >> List.map .label
+                >> region
+            )
+
+
+{-| One region's visibility graph, over every point of its walkboxes:
+TWP's `PathFinder::createGraph`. Visibility is symmetric
+(`inLineOfSight a b == inLineOfSight b a`, by construction), so each pair
+of points is only tested once.
+-}
+region : List Walkbox -> Region
+region walkboxes =
+    let
+        nodes =
+            List.concatMap .polygon walkboxes
+                |> List.map toKey
+                |> Set.fromList
+                |> Set.toList
+                |> List.indexedMap (\id key -> Graph.Node id (fromKey key))
+
+        edges =
+            List.uniquePairs nodes
+                |> List.filter (\( a, b ) -> inLineOfSight walkboxes a.label b.label)
+                |> List.concatMap
+                    (\( a, b ) ->
+                        let
+                            distance =
+                                Vector2.distance a.label b.label
+                        in
+                        [ Graph.Edge a.id b.id distance, Graph.Edge b.id a.id distance ]
+                    )
+    in
+    { walkboxes = walkboxes, graph = Graph.fromNodesAndEdges nodes edges }
+
+
+{-| The region `point` is in: the one with the walkbox containing it, or,
+if none does, the walkbox whose edge is closest to it (TWP's own choice
+in `PathFinder::calculatePath`). `Nothing` when there are no regions.
+-}
+regionOf : Vec2 -> List Region -> Maybe Region
+regionOf point sceneRegions =
+    let
+        distanceTo walkbox =
             if Walkbox.contains point walkbox then
                 0
 
@@ -161,41 +266,11 @@ regionOf point walkboxes =
                     |> List.map (Walkbox.closestPointOnSegment point >> Vector2.distance point)
                     |> List.minimum
                     |> Maybe.withDefault (1 / 0)
-
-        grow reached frontier =
-            case frontier of
-                [] ->
-                    reached
-
-                ( index, walkbox ) :: rest ->
-                    let
-                        new =
-                            List.filter
-                                (\( otherIndex, other ) -> not (Set.member otherIndex reached) && connected walkbox other)
-                                indexed
-                    in
-                    grow
-                        (List.foldl (\( newIndex, _ ) acc -> Set.insert newIndex acc) reached new)
-                        (rest ++ new)
     in
-    case List.minimumBy distanceTo indexed of
-        Just (( seedIndex, _ ) as seed) ->
-            let
-                members =
-                    grow (Set.singleton seedIndex) [ seed ]
-            in
-            List.filterMap
-                (\( index, walkbox ) ->
-                    if Set.member index members then
-                        Just walkbox
-
-                    else
-                        Nothing
-                )
-                indexed
-
-        Nothing ->
-            []
+    sceneRegions
+        |> List.concatMap (\candidate -> List.map (\walkbox -> ( candidate, distanceTo walkbox )) candidate.walkboxes)
+        |> List.minimumBy Tuple.second
+        |> Maybe.map Tuple.first
 
 
 {-| Whether two walkboxes touch or overlap, and so walking from one into
@@ -234,45 +309,7 @@ fromKey ( x, y ) =
 
 
 
--- VISIBILITY GRAPH
-
-
-{-| Every visible-to-each-other node pair, both directions -- built once
-per `findPath` call (this codebase's established "recompute per query,
-don't cache" precedent, same as `Engine.Scene.scaleAt`/scene scaling and
-`engines/twp`'s own per-query graph clone), not incrementally maintained.
-Visibility is symmetric (`inLineOfSight a b == inLineOfSight b a`, by
-construction), so each unordered pair is only tested once.
--}
-buildAdjacency : List Walkbox -> List Vec2 -> Dict ( Float, Float ) (Set ( Float, Float ))
-buildAdjacency walkboxes nodes =
-    uniquePairs nodes
-        |> List.foldl
-            (\( a, b ) acc ->
-                if inLineOfSight walkboxes a b then
-                    acc |> addEdge (toKey a) (toKey b) |> addEdge (toKey b) (toKey a)
-
-                else
-                    acc
-            )
-            Dict.empty
-
-
-addEdge : ( Float, Float ) -> ( Float, Float ) -> Dict ( Float, Float ) (Set ( Float, Float )) -> Dict ( Float, Float ) (Set ( Float, Float ))
-addEdge from to dict =
-    Dict.update from
-        (\existing -> Just (Set.insert to (Maybe.withDefault Set.empty existing)))
-        dict
-
-
-uniquePairs : List a -> List ( a, a )
-uniquePairs list =
-    case list of
-        [] ->
-            []
-
-        x :: rest ->
-            List.map (Tuple.pair x) rest ++ uniquePairs rest
+-- LINE OF SIGHT
 
 
 {-| Positional tolerance (world units) `inLineOfSight` allows a candidate
@@ -440,25 +477,26 @@ type alias SearchModel comparable =
 heuristic` (`cheapestOpen`), relaxing every neighbor's own `gScore`
 against the real edge cost to reach it (`relax`) -- not TWP's own, nor
 `elm-astar`'s, just the standard algorithm, since neither of those was the
-part that needed porting or replacing here. `costFn` doubles as both the
-real edge-weight function (`relax`) and the heuristic (`cheapestOpen`,
-applied as `costFn node goal`) -- valid since it's already a real
-Euclidean distance (`Engine.Pathfinding.findPath`'s own `cost`), which
+part that needed porting or replacing here. `neighbors` gives each node's
+neighbors with the cost of the edge to them (the graph's distance
+labels); `heuristic` is the straight-line distance to the goal, which
 never overestimates the true shortest remaining distance through the
 graph, the one condition A*'s own optimality guarantee actually needs.
 -}
-aStarFindPath : (comparable -> comparable -> Float) -> (comparable -> Set comparable) -> comparable -> comparable -> Maybe (List comparable)
-aStarFindPath costFn moveFn start goal =
-    search costFn moveFn goal
+aStarFindPath : (comparable -> List ( comparable, Float )) -> (comparable -> Float) -> comparable -> comparable -> Maybe (List comparable)
+aStarFindPath neighbors heuristic start goal =
+    search neighbors
+        heuristic
+        goal
         { openSet = Set.singleton start
         , cameFrom = Dict.empty
         , gScore = Dict.singleton start 0
         }
 
 
-search : (comparable -> comparable -> Float) -> (comparable -> Set comparable) -> comparable -> SearchModel comparable -> Maybe (List comparable)
-search costFn moveFn goal model =
-    cheapestOpen (\node -> costFn node goal) model
+search : (comparable -> List ( comparable, Float )) -> (comparable -> Float) -> comparable -> SearchModel comparable -> Maybe (List comparable)
+search neighbors heuristic goal model =
+    cheapestOpen heuristic model
         |> Maybe.andThen
             (\current ->
                 if current == goal then
@@ -472,10 +510,10 @@ search costFn moveFn goal model =
                         modelWithoutCurrent =
                             { model | openSet = Set.remove current model.openSet }
                     in
-                    search costFn
-                        moveFn
+                    search neighbors
+                        heuristic
                         goal
-                        (Set.foldl (relax costFn current currentG) modelWithoutCurrent (moveFn current))
+                        (List.foldl (relax current currentG) modelWithoutCurrent (neighbors current))
             )
 
 
@@ -493,11 +531,11 @@ cheapestOpen heuristic model =
         |> Maybe.map Tuple.first
 
 
-relax : (comparable -> comparable -> Float) -> comparable -> Float -> comparable -> SearchModel comparable -> SearchModel comparable
-relax costFn current currentG neighbor model =
+relax : comparable -> Float -> ( comparable, Float ) -> SearchModel comparable -> SearchModel comparable
+relax current currentG ( neighbor, cost ) model =
     let
         tentativeG =
-            currentG + costFn current neighbor
+            currentG + cost
 
         isBetter =
             case Dict.get neighbor model.gScore of

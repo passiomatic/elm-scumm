@@ -166,6 +166,7 @@ import Engine.Animation as Animation exposing (Animation)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Helpers
 import Engine.Lighting as Lighting exposing (Lighting)
+import Engine.Pathfinding as Pathfinding
 import Engine exposing (ActorId, SceneId, WorldChange(..))
 import Engine.SceneFx as SceneFx
 import Engine.Walkbox exposing (Walkbox)
@@ -201,6 +202,13 @@ type alias Scene =
     , size : Vec2
     , scaling : List String
     , walkboxes : List Walkbox
+
+    {- The walkboxes' regions and visibility graphs, built once here
+       (`Engine.Pathfinding.regions`) for every walk in this scene to
+       reuse. Walkboxes don't change while the game runs; once
+       `walkboxHidden` is ported, hiding one will have to rebuild these.
+    -}
+    , walkRegions : List Pathfinding.Region
     , zakBehavior : Maybe Value
     }
 
@@ -420,6 +428,7 @@ sceneCodec sheet =
             , size = size
             , scaling = scaling
             , walkboxes = walkboxes
+            , walkRegions = Pathfinding.regions walkboxes
             , zakBehavior = Nothing
             }
         )
@@ -546,6 +555,7 @@ make name =
     , size = Vector2.vec2 320 defaultHeight
     , scaling = []
     , walkboxes = []
+    , walkRegions = []
     , zakBehavior = Nothing
     }
 

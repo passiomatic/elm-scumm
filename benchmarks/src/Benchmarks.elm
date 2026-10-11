@@ -19,6 +19,6 @@ suite : Benchmark
 suite =
     Bench.describe "Engine.Pathfinding.findPath"
         (List.map
-            (\walk -> Bench.benchmark walk.name (\_ -> Pathfinding.findPath walk.walkboxes walk.from walk.to))
+            (\walk -> Bench.benchmark walk.name (\_ -> Pathfinding.findPath walk.regions walk.from walk.to))
             Walks.all
         )

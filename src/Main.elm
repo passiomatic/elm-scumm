@@ -1653,16 +1653,16 @@ applyChangesHelp dt changes model =
                         -- The walker's own scene's: an actor walking in a
                         -- scene other than the one on screen (Dave in the
                         -- Diner) paths through its own walkboxes.
-                        walkboxes =
+                        regions =
                             walker
                                 |> Maybe.andThen .sceneId
                                 |> Maybe.andThen (\sceneId -> Zipper.toList model.scenes |> List.find (\scene -> scene.id == sceneId))
                                 |> Maybe.withDefault (Zipper.current model.scenes)
-                                |> .walkboxes
+                                |> .walkRegions
 
                         newActors =
                             updateActor actorId
-                                (Actor.walkTo size walkboxes target facing)
+                                (Actor.walkTo size regions target facing)
                                 model.actors
 
                         newModel =

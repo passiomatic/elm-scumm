@@ -79,7 +79,6 @@ import Engine.Animation exposing (Animation, Content(..), Layer)
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
-import Engine.Walkbox as Walkbox exposing (Walkbox)
 import Engine.Sprite as Sprite
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.Rect as Rect exposing (Rect)
@@ -1642,14 +1641,15 @@ walkSpeed =
 {-| Start moving actor toward `target` (a scene-space anchor/floor point --
 the same "where should this actor's feet end up" point every caller
 already passes, e.g. a click position or `Actor.walk_to`'s own argument),
-routed through `walkboxes` via `Engine.Pathfinding.findPath` rather than a
-raw straight line -- unless `actor.ignoresWalkboxes` (`Actor.
-use_walkbox_set(actor, false)`), which skips pathfinding entirely and
-walks directly, matching every real DeloresDev call to
-`actorUseWalkboxSet` (100% "disable"). `walkboxes` is empty for a scene
-with none authored yet -- `Engine.Pathfinding.findPath`'s own "no
-data, no pathfinding" rule then degenerates to today's exact pre-
-pathfinding behavior, a real regression risk this rule avoids.
+routed through the scene's walk `regions` (`Engine.Scene`'s `walkRegions`)
+via `Engine.Pathfinding.findPath` rather than a raw straight line --
+unless `actor.ignoresWalkboxes` (`Actor.use_walkbox_set(actor, false)`),
+which skips pathfinding entirely and walks directly, matching every real
+DeloresDev call to `actorUseWalkboxSet` (100% "disable"). `regions` is
+empty for a scene with no walkboxes authored yet --
+`Engine.Pathfinding.findPath`'s own "no data, no pathfinding" rule then
+degenerates to today's exact pre-pathfinding behavior, a real regression
+risk this rule avoids.
 
 Plays `"walk"` once a real walk starts, replacing whatever was shown (a
 real walk always wins over a played gesture); arriving plays `"stand"`
@@ -1669,18 +1669,18 @@ a degenerate one), and touches nothing else but `facing`.
 (`updateWalking`) -- or right away, when there's no walk to make (TWP's
 `WalkTo` applies its `_facing` on arrival either way).
 -}
-walkTo : Vec2 -> List Walkbox -> Vec2 -> Maybe Direction -> Actor -> Actor
-walkTo sourceSize walkboxes target facing actor =
+walkTo : Vec2 -> List Pathfinding.Region -> Vec2 -> Maybe Direction -> Actor -> Actor
+walkTo sourceSize regions target facing actor =
     let
-        usableWalkboxes =
+        usableRegions =
             if actor.ignoresWalkboxes then
                 []
 
             else
-                walkboxes
+                regions
 
         anchorPath =
-            Pathfinding.findPath usableWalkboxes (absAnchor sourceSize actor) target
+            Pathfinding.findPath usableRegions (absAnchor sourceSize actor) target
 
         toPosition anchorPoint =
             Vector2.sub anchorPoint (anchorOffset sourceSize actor)

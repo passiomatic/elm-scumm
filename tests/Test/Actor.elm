@@ -8,6 +8,7 @@ import Engine exposing (ActorId, WorldChange(..))
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Direction exposing (Direction(..))
 import Engine.Natives as Natives
+import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (Scene)
 import Engine.Walkbox as Walkbox
 import Expect
@@ -1033,7 +1034,7 @@ motorsSuite =
                         ]
 
                     walking =
-                        Actor.make 1000 "Hero" |> Actor.walkTo (vec2 0 0) walkboxes (vec2 15 35) Nothing
+                        Actor.make 1000 "Hero" |> Actor.walkTo (vec2 0 0) (Pathfinding.regions walkboxes) (vec2 15 35) Nothing
 
                     run n ( done, current ) =
                         if done || n == 0 then
@@ -1220,7 +1221,7 @@ walkboxPathfindingSuite =
                     actor0 =
                         Actor.make 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
-                            |> Actor.walkTo (vec2 0 0) frameWalkboxes (vec2 90 90) Nothing
+                            |> Actor.walkTo (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
                 in
                 Actor.getWalking actor0
                     |> Maybe.map (\data -> List.isEmpty data.remaining)
@@ -1231,7 +1232,7 @@ walkboxPathfindingSuite =
                     actor0 =
                         Actor.make 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
-                            |> Actor.walkTo (vec2 0 0) frameWalkboxes (vec2 90 90) Nothing
+                            |> Actor.walkTo (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
 
                     finalActor =
                         walkUntilStopped 2000 actor0
@@ -1247,7 +1248,7 @@ walkboxPathfindingSuite =
                     actor0 =
                         Actor.make 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
-                            |> Actor.walkTo (vec2 0 0) frameWalkboxes (vec2 90 10) Nothing
+                            |> Actor.walkTo (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 10) Nothing
                 in
                 Actor.getWalking actor0
                     |> Maybe.map (\data -> data.remaining)
@@ -1259,7 +1260,7 @@ walkboxPathfindingSuite =
                         Actor.make 1000 "Hero"
                             |> Actor.setPosition (vec2 10 10)
                             |> Actor.setIgnoresWalkboxes True
-                            |> Actor.walkTo (vec2 0 0) frameWalkboxes (vec2 90 90) Nothing
+                            |> Actor.walkTo (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
                 in
                 Actor.getWalking actor0
                     |> Maybe.map (\data -> ( data.remaining, data.target ))

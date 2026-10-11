@@ -22,23 +22,18 @@ turns DeloresDev's `"(x,y);(x,y);..."` strings into that list and flips
 their y into this codebase's top-down convention, once, at conversion
 time, so nothing here parses or flips anything.
 
-**`elm-geometry` (`Polygon2d`/`Point2d`) is used internally here for
-`containsStrictly`, and nowhere else in this module or exposed to any caller** --
-every public signature stays plain `Vec2` (`AltMath.Vector2`), the same
-convention every other engine module already follows (`Engine.Scene.Scale`,
-`Engine.Rect.Rect`, `Engine.Direction` are all plain records/floats
-too). `clampToWalkable` deliberately doesn't reach for `elm-geometry` at
-all -- closest-point-on-segment is a few lines of ordinary vector algebra
-over `AltMath.Vector2`, not worth a unit-typed round-trip.
+**All the geometry here is plain `Vec2` algebra** (`AltMath.Vector2`),
+ported from TWP where TWP has it (`Walkbox::contains`,
+`getClosestPointOnEdge`). It used to go through `elm-geometry`'s
+`Polygon2d` for `containsStrictly`, but building a `Polygon2d` on every
+test was most of the cost of a walk on MainStreet, which pathfinding runs
+thousands of times.
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
 import List.Extra as List
-import Pixels exposing (Pixels)
-import Point2d exposing (Point2d)
-import Polygon2d exposing (Polygon2d)
 import Set exposing (Set)
 
 
@@ -73,18 +68,42 @@ contains point walkbox =
 
 
 {-| Is `point` strictly inside this one walkbox, with no tolerance on the
-boundary -- `elm-geometry`'s own `Polygon2d.contains`. For checks that
-must not count a point hugging an edge as inside (`Engine.Pathfinding`'s
-`edgeBlocks`, stepping just past a wall).
+boundary. For checks that must not count a point hugging an edge as
+inside (`Engine.Pathfinding`'s `edgeBlocks`, stepping just past a wall).
+
+The crossing test from TWP's `Walkbox::contains` (`room.cpp`), without its
+on-edge check (`isOnEdge`, which `contains` adds): `point` is inside when
+a ray from it crosses the polygon's edges an odd number of times
+(`rayCrosses`).
 -}
 containsStrictly : Vec2 -> Walkbox -> Bool
 containsStrictly point walkbox =
-    case toPolygon2d walkbox.polygon of
-        Just polygon ->
-            Polygon2d.contains (toPoint2d point) polygon
+    List.length walkbox.polygon
+        >= 3
+        && List.foldl (\edge inside -> xor inside (rayCrosses point edge)) False (edges walkbox)
 
-        Nothing ->
-            False
+
+{-| Whether the ray from `point` toward +y crosses the edge `(a, b)`, as
+TWP's `Walkbox::contains` tests it: the edge counts only when `point.x` is
+in `(left.x, right.x]`, so a ray through a vertex counts it once, and a
+vertical edge never counts.
+-}
+rayCrosses : Vec2 -> ( Vec2, Vec2 ) -> Bool
+rayCrosses point ( a, b ) =
+    let
+        ( left, right ) =
+            if b.x > a.x then
+                ( a, b )
+
+            else
+                ( b, a )
+
+        -- The edge's line passes below `point` (higher y), compared
+        -- without dividing, as TWP does.
+        edgeBelow =
+            (point.y - left.y) * (right.x - left.x) < (right.y - left.y) * (point.x - left.x)
+    in
+    left.x < point.x && point.x <= right.x && edgeBelow
 
 
 {-| TWP's boundary test, from `Walkbox::contains`: `point` is on an edge
@@ -179,26 +198,8 @@ visible hidden walkboxes =
 
 
 
--- INTERNAL GEOMETRY HELPERS
-
-
-toPoint2d : Vec2 -> Point2d Pixels coordinates
-toPoint2d v =
-    Point2d.pixels v.x v.y
-
-
-toPolygon2d : List Vec2 -> Maybe (Polygon2d Pixels coordinates)
-toPolygon2d points =
-    if List.length points < 3 then
-        Nothing
-
-    else
-        Just (Polygon2d.singleLoop (List.map toPoint2d points))
-
-
--- PLAIN-Vec2 GEOMETRY HELPERS -- genuinely public, unlike the elm-geometry
--- pair above: `Engine.Pathfinding`'s own visibility-graph edge test reuses
--- both of these directly (segment-crossing needs every walkbox edge;
+-- PLAIN-Vec2 GEOMETRY HELPERS -- public: `Engine.Pathfinding`'s
+-- visibility-graph edge test reuses both of these directly (segment-crossing needs every walkbox edge;
 -- `inLineOfSight`'s own near-miss tolerance needs distance-to-edge), rather
 -- than re-deriving the same wraparound-pairing/closest-point math twice.
 

@@ -1,7 +1,6 @@
 // Times single calls of the pathfinding functions on the real walks and
 // scenes in benchmarks/src/Walks.elm: findPath per walk, and regions, the
-// once-per-scene graph build. For code too slow for elm-bench, which runs
-// each benchmark thousands of times.
+// once-per-scene graph build.
 //
 // Run from the repo root:
 //   node benchmarks/time-walks.mjs [runs per walk, default 10]
@@ -9,6 +8,7 @@
 // Each call is a fresh start of the TimeWalks worker, whose init runs the
 // task. That adds the worker's own start-up, well under a millisecond.
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
@@ -17,8 +17,13 @@ const OUTPUT = path.join(BENCHMARKS, "elm-stuff", "time-walks.js");
 const RUNS = Number(process.argv[2] ?? 10);
 const WARMUP = 2;
 
-// The compiler elm-bench brings, the Elm version benchmarks/elm.json uses.
-const elm = createRequire(import.meta.url).resolve("elm-bench/node_modules/elm/bin/elm");
+// benchmarks/elm.json is the app's own, with this folder's src added, so
+// it's rewritten from it on every run and never falls behind. It's
+// compiled with the project's own compiler.
+const appElmJson = JSON.parse(fs.readFileSync(path.join(BENCHMARKS, "..", "elm.json"), "utf8"));
+const elmJson = { ...appElmJson, "source-directories": ["src", ...appElmJson["source-directories"].map((dir) => path.join("..", dir))] };
+fs.writeFileSync(path.join(BENCHMARKS, "elm.json"), JSON.stringify(elmJson, null, 4) + "\n");
+const elm = createRequire(import.meta.url).resolve("elm/bin/elm");
 execFileSync(elm, ["make", "src/TimeWalks.elm", "--optimize", `--output=${OUTPUT}`], { cwd: BENCHMARKS, stdio: "ignore" });
 const { Elm } = createRequire(import.meta.url)(OUTPUT);
 

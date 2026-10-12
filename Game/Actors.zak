@@ -11,12 +11,11 @@
 #    `"verb_talk_to"`);
 #  - plain data the game logic reads: `article`, `photo_name`,
 #    `for_story`, `bad_story`, `gave_toy`;
-#  - `init()`'s hotspots and hidden layers;
+#  - `init()`'s hotspots, hidden layers and `actorUseWalkboxSet`;
 #  - verbs that only say lines.
 #
 #  What doesn't port yet:
 #  - `init()`'s `actorAt`/`actorUsePos`: the scenes place their actors;
-#  - `actorUseWalkboxSet`;
 #  - sounds: `jibber_sid`, `footstep_sound`, `triggerSound`;
 #  - yacks (dialogues): `no_yack_face`, `beginYack`/`endYack`, and every
 #    talk-to that starts one;
@@ -65,6 +64,7 @@ let define_all_actors = function():
         default_costume = "RansomeAnimation",
 
         init = function(self):
+            Actor.use_walkbox_set(self, false)
             Actor.hide_layer(self, "head_nm")
             Actor.hide_layer(self, "head_nm1")
             Actor.hide_layer(self, "head_nm2")
@@ -182,7 +182,12 @@ let define_all_actors = function():
         talk_color = "#f8941dff",
         default_costume = "LenoreAnimation",
         default_verb = "verb_talk_to",
-        bad_story = ["ransome", "My sister might think she's a celebrity, but no one else does."]
+        bad_story = ["ransome", "My sister might think she's a celebrity, but no one else does."],
+
+        init = function(self):
+            Actor.use_walkbox_set(self, false)
+            return nil
+        end
     })
 
     define_actor("Peter", {
@@ -195,6 +200,7 @@ let define_all_actors = function():
 
         # DeloresDev: `actorHotspot(peter, point(-20,0), point(13,70))`.
         init = function(self):
+            Actor.use_walkbox_set(self, false)
             Actor.set_hotspot(self, { x = -20, y = -25 }, { x = 13, y = 45 })
             return nil
         end,
@@ -224,6 +230,7 @@ let define_all_actors = function():
 
         # DeloresDev: `actorHotspot(chuckie, point(-10,0), point(10,43))`.
         init = function(self):
+            Actor.use_walkbox_set(self, false)
             Actor.set_hotspot(self, { x = -10, y = 2 }, { x = 10, y = 45 })
             return nil
         end

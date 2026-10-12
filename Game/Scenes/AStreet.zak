@@ -12,10 +12,11 @@
 #    - sounds (`playSoundAt`, `door_sound`, `trashFire`), scene lights
 #      (`roomLightEnable`), `objectUseLighting` and the stars' `twinkleStar`:
 #      kept as commented lines where they belong.
-#    - Peter and Chuckie sitting by the trash can fire, and Lenore: the
-#      characters aren't defined yet. `GLOBAL(hired_lenore_state)` doesn't
-#      exist either, so `enter` always takes its `== 0` branch, the game's
-#      start.
+#    - `GLOBAL(hired_lenore_state)` doesn't exist, so `enter` always takes
+#      its `== 0` branch, the game's start: Lenore, Peter and Chuckie by
+#      the trash can fire. Their idle animations (`startActorIdle`) aren't
+#      ported, and neither is hiding them in Willie's flashback
+#      (`actorHidden`): there's no native to hide an actor yet.
 #    - `heardAbout` (the flashbacks' clue): no story globals yet. The
 #      flashbacks' glitch itself is ported.
 #    - The Post Office, the Nickel News and the bookstore don't exist yet,
@@ -152,11 +153,16 @@ let defineAStreet = function():
             Actor.set_state(self.phone, GONE)
 
             # The real `GLOBAL(hired_lenore_state) == 0` branch, the game's
-            # start. Peter and Chuckie sitting here (`actorAt`,
-            # `actorUsePos`, `actorLockFacing`, `playAnimation(..., "sit")`)
-            # aren't ported: they aren't defined yet.
+            # start: Peter in the leather chair, always shown facing left,
+            # and Chuckie sitting by the fire. Their talk spots are set
+            # once, below `define_scene`.
             Actor.set_state(self.trashcan, "fire")
             Actor.set_state(self.trashcanFire, "fire")
+            Actor.place_at(Peter, AStreet, self.PeterSpot)
+            Actor.lock_facing(Peter, LEFT)
+            Actor.play_animation(Peter, "sit")
+            Actor.place_at(Chuckie, AStreet, self.ChuckieSpot)
+            Actor.play_animation(Chuckie, "sit")
             Actor.set_state(self.leatherChair, HERE)
 
             # objectUseLighting(leatherChair, YES) -- not ported: lighting can't be switched per object yet
@@ -325,12 +331,12 @@ let defineAStreet = function():
                 Thread.start(function():
                     # playSoundAt(SOUNDID(quiet_glitch), willie) -- not ported: no audio yet
                     for i in Array.range(1, 7):
-                        # actorHidden(lenore/peter/chuckie, randomfrom(YES, YES, YES, NO)) -- not ported: the characters aren't defined yet
+                        # actorHidden(lenore/peter/chuckie, randomfrom(YES, YES, YES, NO)) -- not ported: no native to hide an actor yet
                         Actor.set_state(chair, Random.pick([HERE, GONE]))
                         Actor.set_state(willie, Random.pick([HERE, GONE]))
                         Thread.wait_for(0.1)
                     end
-                    # actorHidden(lenore/peter/chuckie, NO) -- not ported: the characters aren't defined yet
+                    # actorHidden(lenore/peter/chuckie, NO) -- not ported: no native to hide an actor yet
                     Actor.set_state(chair, HERE)
                     Actor.set_state(willie, GONE)
                     return nil
@@ -339,5 +345,15 @@ let defineAStreet = function():
             end
         })
     })
+
+    # The characters' `init()` (`DefineActors.dinky`): each one's spot here,
+    # facing that spot's use direction, and where Delores stands to talk
+    # to them. `enter` places Peter and Chuckie again and sits them down.
+    Actor.place_at(Lenore, AStreet, AStreet.LenoreSpot)
+    Actor.set_use_position(Lenore, AStreet.LenoreTalkSpot)
+    Actor.place_at(Peter, AStreet, AStreet.PeterSpot)
+    Actor.set_use_position(Peter, AStreet.PeterTalkSpot)
+    Actor.place_at(Chuckie, AStreet, AStreet.ChuckieSpot)
+    Actor.set_use_position(Chuckie, AStreet.ChuckieTalkSpot)
     return nil
 end

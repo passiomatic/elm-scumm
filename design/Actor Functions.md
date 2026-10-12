@@ -23,6 +23,7 @@ Side by side for direct comparison: the real Dinky function against whatever Zak
 | `actorPosition(actor)` | `Actor.position(actor)` | Returns the actor's position. | 13 |
 | `actorFace(actor,pos\|dir\|object\|actor)` | `Actor.face(actor, direction)` — same native as `actorTurnTo` above, direction-only target | Instantly turns to face a target. | 11 |
 | `actorShowLayer(actor,layer[,state=true])` | `Actor.show_layer(actor, layer[, state])` | TBD in the source doc — counterpart to `actorHideLayer`. | 8 |
+| `actorHidden(actor,state)` (and `objectHidden(object,state)`, 12 more uses) | `Actor.set_visible(actor, visible)` — TWP's `setVisible`, argument flipped; one native for characters and objects | Hides or shows an actor or object. Hidden, it's neither drawn nor touchable; its `interactive` flag is kept. Not ported: TWP's camera unfollow, and the `objectHidden(object)` getter (unused). | 8 |
 | `isActorWalking(actor)` | `Actor.is_walking(actor)` | True if the actor is currently walking. | 6 |
 | `isActorTalking(actor)` | `Actor.is_talking(actor)` — explicit-arg calls only, no ambient-actor fallback | True if the actor is currently talking. | 6 |
 | `actorLockFacing(actor,ok_dirs)` | `Actor.lock_facing(actor, direction)` / `Actor.unlock_facing(actor)` | Restricts facing to a set of allowed directions. Ported for one direction, as every call uses: the actor is shown facing it while its real direction keeps changing underneath (TWP's `getFacing`). | 6 |

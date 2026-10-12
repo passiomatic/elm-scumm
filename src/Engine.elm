@@ -249,6 +249,7 @@ type WorldChange
     | ActorSetLayerVisible ActorId String Bool
     | ActorSetIgnoresWalkboxes ActorId Bool
     | ActorSetInteractive ActorId Bool
+    | ActorSetVisible ActorId Bool
     | ActorSetOffset ActorId Vec2
     | TriggerDisabled ActorId
     | ScriptError String
@@ -352,6 +353,9 @@ hostChange effectName args =
 
         ( "set_interactive", [ Number id, Bool interactive ] ) ->
             Just (ActorSetInteractive (round id) interactive)
+
+        ( "set_visible", [ Number id, Bool visible ] ) ->
+            Just (ActorSetVisible (round id) visible)
 
         ( "set_offset", [ Number id, Number x, Number y ] ) ->
             Just (ActorSetOffset (round id) (Vector2.vec2 x y))

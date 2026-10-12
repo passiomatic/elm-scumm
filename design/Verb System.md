@@ -148,7 +148,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 |---|---|---|
 | ~~**Hover text built in Zak** (`_create_hover_name`)~~ | **Done in phase 1**, via `Engine.queryGlobal` | |
 | ~~**Every verb runs in its own thread**, and a new click cancels the previous verb~~ | **Done**: a sentence runs as a thread of the actor's action, and a new one stops it (`design/Cutscene.md`) | |
-| **`objectTouchable`** ~~done~~ / **`objectHidden`** | `objectTouchable` is done as `Actor.set_interactive`/`Actor.is_interactive`, with `GONE` making an object non-interactive (`design/Doors.md`). `objectHidden` is still missing | Small |
+| ~~**`objectTouchable`** / **`objectHidden`**~~ done | `objectTouchable` is done as `Actor.set_interactive`/`Actor.is_interactive`, with `GONE` making an object non-interactive (`design/Doors.md`). `objectHidden` is done as `Actor.set_visible`, TWP's name for it | Small |
 | ~~**`findActorObjectAt` semantics**~~ (never the selected actor) | **Done** in `Actor.findAt`, following TWP: the frontmost hit by z-sort, not "actors first" | |
 | **A failing verb loses its logs and threads** | `Engine.call` rolls back to the pre-call state on error | Needs a decision |
 

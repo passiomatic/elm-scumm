@@ -177,7 +177,11 @@ suite =
                     Engine.actorId state value |> Expect.equal Nothing
             ]
         , describe "toWorldChange (pure -- a hand-built Effect, no script needed)" <|
-            [ test "say_line" <|
+            [ test "set_visible" <|
+                \_ ->
+                    Engine.toWorldChange (Effect "set_visible" [ Number 3002, Bool False ])
+                        |> Expect.equal (Just (ActorSetVisible 3002 False))
+            , test "say_line" <|
                 \_ ->
                     Engine.toWorldChange (Effect "say_line" [ Number 1000, String "Hi" ])
                         |> Expect.equal (Just (ActorSay 1000 "Hi" []))

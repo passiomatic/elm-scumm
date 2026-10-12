@@ -1733,6 +1733,9 @@ applyChangesHelp dt changes model =
                 ActorSetInteractive actorId interactive ->
                     applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setInteractive interactive) model.actors }
 
+                ActorSetVisible actorId visible ->
+                    applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setVisible visible) model.actors }
+
                 ActorSetOffset actorId offset ->
                     applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setOffset offset) model.actors }
 
@@ -2216,7 +2219,7 @@ sceneView model =
                         entities =
                             sortedEntities
                                 (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture assets.layerMeshes
-                                    ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (Actor.actorsInScene (Just scene.id) model.actors)
+                                    ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (List.filter .visible (Actor.actorsInScene (Just scene.id) model.actors))
                                 )
                                 ++ inventoryEntities
                                 ++ sortedEntities (SceneFx.entitiesWithZOrder projectionMatrix width height model.fx)
@@ -2232,7 +2235,7 @@ sceneView model =
                 DebugOverlay.view
                     { scaling = scaling, translation = Camera.translation model.camera, actorSize = actorSize model }
                     scene
-                    (Actor.actorsInScene (Just scene.id) model.actors)
+                    (List.filter .visible (Actor.actorsInScene (Just scene.id) model.actors))
 
               else
                 []

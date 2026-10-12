@@ -366,6 +366,29 @@ suite =
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (String "open"))
             ]
+        , describe "Actor.set_visible(object, visible) -- TWP's setVisible, DeloresDev's actorHidden/objectHidden" <|
+            [ test "queues a set_visible effect naming the object's id" <|
+                \_ ->
+                    runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nActor.set_visible(door, false)\nreturn nil"
+                        |> Result.map (Tuple.second >> hostEffects)
+                        |> Expect.equal (Ok [ { name = "set_visible", args = [ Number 3002, Bool False ] } ])
+            , test "wrong second argument type" <|
+                \_ ->
+                    runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn Actor.set_visible(door, 1)"
+                        |> Expect.equal (Err (TypeError { expected = "Bool", got = Number 1 }))
+            , test "an object argument with no id field is a TypeError, not a crash" <|
+                \_ ->
+                    case runWithState "return Actor.set_visible({ name = \"door\" }, false)" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "an actor table (with an id field)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn Actor.set_visible(door)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
+            ]
         , describe "Actor.set_interactive(object, interactive) / Actor.is_interactive(object) -- DeloresDev's objectTouchable" <|
             [ test "queues a set_interactive effect naming the object's id" <|
                 \_ ->
@@ -1622,6 +1645,16 @@ suite =
                     Actor.findAt Nothing (vec2 299 75.5) [ Actor.setInteractive False dinerHotDog1, dinerFireballs ]
                         |> Maybe.map .name
                         |> Expect.equal (Just "fireballsObject")
+            , test "an actor that isn't visible is skipped" <|
+                \_ ->
+                    Actor.findAt Nothing (vec2 299 75.5) [ Actor.setVisible False dinerHotDog1, dinerFireballs ]
+                        |> Maybe.map .name
+                        |> Expect.equal (Just "fireballsObject")
+            , test "made visible again, it can be touched again: interactive was left alone" <|
+                \_ ->
+                    Actor.findAt Nothing (vec2 299 75.5) [ dinerHotDog1 |> Actor.setVisible False |> Actor.setVisible True, dinerFireballs ]
+                        |> Maybe.map .name
+                        |> Expect.equal (Just "hotDog1")
             , test "on an equal zOrder, the higher id (later in the scene JSON) wins" <|
                 \_ ->
                     Actor.findAt Nothing

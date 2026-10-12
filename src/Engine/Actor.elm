@@ -32,6 +32,7 @@ module Engine.Actor exposing
     , setFacingLock
     , setHotspot
     , setInteractive
+    , setVisible
     , setLayerVisible
     , setIgnoresWalkboxes
     , setOffset
@@ -199,6 +200,13 @@ type alias Actor =
     -}
     , usePlace : UsePlace
     , interactive : Bool
+
+    {- Whether the actor is drawn, TWP's node visibility (`setVisible`), set
+       by `Actor.set_visible`. An actor that isn't visible can't be touched
+       either (`findAt`), whatever `interactive` says, as in TWP, where
+       `isTouchable` is false for an invisible node.
+    -}
+    , visible : Bool
     , sceneId : Maybe SceneId
     , motors : List Motor
     , zakBehavior : Maybe Value
@@ -463,6 +471,11 @@ setScene sceneId actor =
 setInteractive : Bool -> Actor -> Actor
 setInteractive value actor =
     { actor | interactive = value }
+
+
+setVisible : Bool -> Actor -> Actor
+setVisible value actor =
+    { actor | visible = value }
 
 
 {-| Replaces the actor's `offset` (not added to it), `Actor.set_offset`.
@@ -848,6 +861,7 @@ make id name =
     , hotspot = Rect.zero
     , usePlace = Relative { offset = Vector2.zero, facing = Right }
     , interactive = True
+    , visible = True
     , sceneId = Nothing
     , motors = []
     , zakBehavior = Nothing
@@ -1309,6 +1323,7 @@ findAt currentActorId point actors =
             (\actor ->
                 (Just actor.id /= currentActorId)
                     && actor.interactive
+                    && actor.visible
                     && Rect.isPointInside point (absHotspot actor)
             )
         |> List.Extra.maximumBy (\actor -> ( actor.zOrder, actor.id ))
@@ -1772,6 +1787,7 @@ natives =
             , ( "show_layer", Zak.nativeFunction showLayerNative )
             , ( "use_walkbox_set", Zak.nativeFunction useWalkboxSetNative )
             , ( "set_interactive", Zak.nativeFunction setInteractiveNative )
+            , ( "set_visible", Zak.nativeFunction setVisibleNative )
             , ( "set_offset", Zak.nativeFunction setOffsetNative )
             , ( "is_interactive", Zak.nativeExpression "function(object): return object._is_interactive end" )
             , ( "is_walking", Zak.nativeExpression "function(actor): return actor._is_walking end" )
@@ -2511,6 +2527,35 @@ setInteractiveNative args world =
             case Engine.actorId world objectValue of
                 Just actorId ->
                     Ok ( Nil, Zak.emitEffect "set_interactive" [ Engine.idValue actorId, Bool interactive ] world )
+
+                Nothing ->
+                    Err (TypeError { expected = "an actor table (with an id field)", got = objectValue })
+
+        [ _, other ] ->
+            Err (TypeError { expected = "Bool", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Actor.set_visible(object, visible)`, TWP's node visibility, which
+both DeloresDev's `actorHidden(actor, state)` and `objectHidden(object,
+state)` set (`actorlib.cpp:286`, `objlib.cpp:401`), with the argument
+flipped: an actor or object that isn't visible isn't drawn and can't be
+touched (`findAt`). Its `interactive` flag stays as it was, so making it
+visible again makes it touchable again if it was before.
+
+Not ported: TWP's `actorHidden` also stops the camera following the actor
+it hides; no script hides the actor the camera follows. Nor is
+`objectHidden(object)`, the getter form: no script calls it.
+-}
+setVisibleNative : List Value -> World -> Result Problem ( Value, World )
+setVisibleNative args world =
+    case args of
+        [ objectValue, Bool visible ] ->
+            case Engine.actorId world objectValue of
+                Just actorId ->
+                    Ok ( Nil, Zak.emitEffect "set_visible" [ Engine.idValue actorId, Bool visible ] world )
 
                 Nothing ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = objectValue })

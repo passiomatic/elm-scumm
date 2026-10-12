@@ -76,10 +76,10 @@ textures =
 
 costumes : List ( String, String )
 costumes =
-    [ ( "CoronerAnimation", "Animation/CoronerAnimation.json" )
-    , ( "DaveAnimation", "Animation/DaveAnimation.json" )
-    , ( "DeloresAnimation", "Animation/DeloresAnimation.json" )
-    , ( "SandyAnimation", "Animation/SandyAnimation.json" )
+    [ ( "CoronerAnimation", "Costumes/CoronerAnimation.json" )
+    , ( "DaveAnimation", "Costumes/DaveAnimation.json" )
+    , ( "DeloresAnimation", "Costumes/DeloresAnimation.json" )
+    , ( "SandyAnimation", "Costumes/SandyAnimation.json" )
     ]
 
 

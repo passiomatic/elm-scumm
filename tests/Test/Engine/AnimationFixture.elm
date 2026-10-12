@@ -1,7 +1,7 @@
 module Test.Engine.AnimationFixture exposing (json)
 
 
-{-| The real, complete Animation/DeloresAnimation.json content, embedded
+{-| The real, complete Costumes/DeloresAnimation.json content, embedded
 verbatim (via a script that read the file directly, not hand-copied) so
 Test.Engine.Animation can prove Engine.Animation.codec actually decodes
 the real, converted-from-Wimpy-ish-text animation rig, not just a

@@ -141,7 +141,7 @@ arrivalDistance =
 DeloresDev's own idle "blink" behavior (`watchBlink` in the real engine: a
 scripted layer-visibility toggle, not baked into any animation's frame
 data). **Not universal** -- checked directly against
-`Animation/DeloresAnimation.json`: present for `stand_front`/`stand_right`,
+`Costumes/DeloresAnimation.json`: present for `stand_front`/`stand_right`,
 absent for `stand_back` (no eyes visible from behind) and every `walk_*`
 (never authored for walking) -- where it doesn't exist there's simply
 no such layer to draw.
@@ -1196,7 +1196,7 @@ visibleLayers time actor layers =
 {-| An actor's own animation bundle for this frame: the animation list it
 draws from, and the sprite sheet/texture its frames crop from.
 `Main.elm`'s job is resolving which of the two sources (a character's
-costume, `Animation/<Name>.json`, or a scene object's own
+costume, `Costumes/<Name>.json`, or a scene object's own
 `ObjectEntry.animations`) applies for a given actor; this type is
 deliberately source-agnostic, just "whatever ended up resolving."
 -}

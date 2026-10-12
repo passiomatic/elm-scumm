@@ -127,7 +127,7 @@ suite =
                         |> Result.map (List.map (\a -> ( a.name, a.loop )))
                         |> Expect.equal (Ok [ ( "walk_back", True ), ( "stand_front", False ) ])
             ]
-        , describe "codec: decodes the real, converted Animation/DeloresAnimation.json" <|
+        , describe "codec: decodes the real, converted Costumes/DeloresAnimation.json" <|
             [ test "decodes successfully" <|
                 \_ ->
                     decode AnimationFixture.json |> Expect.ok

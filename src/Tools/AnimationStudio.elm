@@ -2,7 +2,7 @@ port module Tools.AnimationStudio exposing (main)
 
 {-| A small standalone viewer for DeloresDev's real animation assets —
 separate from the actual game (`Main.elm`).
-Loads the real `Animation/DeloresAnimation.json` costume and the real
+Loads the real `Costumes/DeloresAnimation.json` costume and the real
 `SpriteSheets/Delores.json` atlas over HTTP, and renders the picked
 animation using CSS alone (`background-position` cropping a `<div>`
 against the real `SpriteSheets/Delores.png`) — no WebGL, no `elm-canvas`,
@@ -128,7 +128,7 @@ name (e.g. `"DeloresAnimation.json"`) in `localStorage`, keyed on the
 host page's own JS -- see `animation-studio.html`, and `SceneStudio`'s
 own `saveLastSceneFileName` (this tool's port mirrors it exactly, down
 to the reasoning: only the *name* is persisted, looked up fresh under
-`Animation/` on the next startup, not an arbitrary dropped file from
+`Costumes/` on the next startup, not an arbitrary dropped file from
 elsewhere on disk).
 -}
 port saveLastAnimationFileName : String -> Cmd msg
@@ -181,7 +181,7 @@ type Msg
 read out of `localStorage` before starting the Elm app -- the last
 costume file name saved by `saveLastAnimationFileName`, or
 `Nothing` if there isn't one yet. When present, it names a file under
-`Animation/`, fetched over `Http` exactly the way this tool used to
+`Costumes/`, fetched over `Http` exactly the way this tool used to
 always fetch `DeloresAnimation.json`; any failure there (missing/
 renamed file, bad JSON) just falls back to the ordinary blank slate
 rather than showing an error the user never asked to see -- this is an
@@ -207,7 +207,7 @@ init lastAnimationFileName =
         Just fileName ->
             ( { model | costume = Loading }
             , Http.get
-                { url = "./Game/Animation/" ++ fileName
+                { url = "./Game/Costumes/" ++ fileName
                 , expect = Http.expectJson GotRememberedCostume (Codec.decoder Animation.codec)
                 }
             )
@@ -641,7 +641,7 @@ type AnimationEntry
 
 
 {-| The costume's 101 real animation names are too flat a list to scan
-(confirmed against `Animation/DeloresAnimation.json`) -- but they do
+(confirmed against `Costumes/DeloresAnimation.json`) -- but they do
 follow a real naming convention: an action word, then qualifiers, then
 often a direction (`front`/`back`/`right`). Grouping by each name's
 first `_`-delimited token recovers that structure cheaply and, checked

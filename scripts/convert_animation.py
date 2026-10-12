@@ -12,7 +12,7 @@ as a .wimpy file) into this repo's JSON costume format
   - layer `triggers` entries `NULL` to JSON `null`.
 
 Everything else is kept verbatim. Validated against the three costumes in
-Game/Animation (Delores, Dave, Coroner): without the y flip it reproduces
+Game/Costumes (Delores, Dave, Coroner): without the y flip it reproduces
 them exactly.
 
 Usage: python3 convert_animation.py path/to/NameAnimation.json path/to/NameAnimation.json

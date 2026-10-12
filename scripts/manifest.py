@@ -64,7 +64,7 @@ def bucket_for(path):
     if len(parts) == 2 and parts[0] == "SpriteSheets" and suffix == ".png":
         return "textures", stem
 
-    if len(parts) == 2 and parts[0] == "Animation" and suffix == ".json":
+    if len(parts) == 2 and parts[0] == "Costumes" and suffix == ".json":
         return "costumes", stem
 
     return None

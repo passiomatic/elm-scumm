@@ -27,7 +27,7 @@ The data is DeloresDev's real "Actor animation rig" format — `Animation/<Name>
 documented shape, lines 187-215). Despite the `.json` extension this file
 isn't valid JSON as authored — unquoted keys, no commas between entries,
 a bare (unwrapped) pair of top-level fields instead of one root object,
-and `NULL` instead of `null` — so each costume in `Game/Animation/` is
+and `NULL` instead of `null` — so each costume in `Game/Costumes/` is
 converted to real JSON by `scripts/convert_animation.py`; this module
 only ever decodes real JSON.
 
@@ -179,7 +179,7 @@ defaultFps =
     10
 
 
-{-| A costume: an `Animation/<Name>.json` file (`codec`).
+{-| A costume: a `Costumes/<Name>.json` file (`codec`).
 -}
 type alias Costume =
     { sheet : String

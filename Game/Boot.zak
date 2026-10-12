@@ -82,7 +82,7 @@ include("Inventory.zak")
 # only fixes Delores's *identity* in
 # the Zak world to match the real source -- she still renders as
 # whatever placeholder sprite `World.hero`/`Artwork/Hero.elm` provides
-# until the real costume (`Animation/DeloresAnimation.json` +
+# until the real costume (`Costumes/DeloresAnimation.json` +
 # `SpriteSheets/Delores.png`/`.json`, already real assets sitting in this
 # repo) actually gets loaded and drawn, a separate, bigger piece of work.
 #

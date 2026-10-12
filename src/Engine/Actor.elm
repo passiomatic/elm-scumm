@@ -1635,7 +1635,7 @@ scale.
 -}
 walkSpeed : Vec2
 walkSpeed =
-    vec2 62 62
+    vec2 86 86
 
 
 {-| Start moving actor toward `target` (a scene-space anchor/floor point --

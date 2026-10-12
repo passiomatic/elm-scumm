@@ -52,7 +52,7 @@ oversight.
 import Browser
 import Browser.Events
 import Codec
-import Engine.Animation as Animation exposing (Animation, Content(..), Layer)
+import Engine.Animation as Animation exposing (Animation, Content(..), Costume, Layer)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import File exposing (File)
 import Html exposing (Html, div, option, optgroup, select, text)
@@ -148,8 +148,7 @@ port saveLastAnimationFileName : String -> Cmd msg
 fetches a fixed rig on its own: it waits for an animation JSON to be
 dropped onto it, and only then kicks off `Loading` the corresponding
 spritesheet over `Http`, resolved from the dropped rig's own `sheet`
-field (see `Engine.Animation`'s own doc -- denormalized onto every
-`Animation`, the same way `Engine.Scene.Scene.sheet` works).
+(`Engine.Animation.Costume`).
 -}
 type Load a
     = NotLoaded
@@ -159,7 +158,7 @@ type Load a
 
 
 type alias Model =
-    { rig : Load (List Animation)
+    { rig : Load Costume
     , spriteSheet : Load SpriteSheet
     , selectedAnimationName : String
     , frameIndex : Int
@@ -182,7 +181,7 @@ type Msg
     | GotDroppedAnimationFileContent String String
     | DragEnteredDropZone
     | DragLeftDropZone
-    | GotRememberedRig (Result Http.Error (List Animation))
+    | GotRememberedRig (Result Http.Error Costume)
 
 
 {-| `flags` is whatever `animation-studio.html`'s own bootstrap script
@@ -224,21 +223,15 @@ init lastAnimationFileName =
             ( model, Cmd.none )
 
 
-{-| Fetches the spritesheet a *decoded* rig names via its own `sheet`
-field (denormalized onto every `Animation`, so the first one in the
-list carries it same as any other) -- the same URL shape `init` used
-to build for the one fixed rig it loaded, just triggered once a rig is
-actually known instead of unconditionally at startup.
+{-| Fetches the spritesheet a *decoded* rig names (`Costume.sheet`) --
+the same URL shape `init` used to build for the one fixed rig it loaded,
+just triggered once a rig is actually known instead of unconditionally at
+startup.
 -}
-fetchSpriteSheetCmd : List Animation -> Cmd Msg
-fetchSpriteSheetCmd animations =
-    let
-        sheetName : String
-        sheetName =
-            animations |> List.head |> Maybe.map .sheet |> Maybe.withDefault ""
-    in
+fetchSpriteSheetCmd : Costume -> Cmd Msg
+fetchSpriteSheetCmd costume =
     Http.get
-        { url = "./Game/SpriteSheets/" ++ sheetName ++ ".json"
+        { url = "./Game/SpriteSheets/" ++ costume.sheet ++ ".json"
         , expect = Http.expectJson GotSpriteSheet (Codec.decoder SpriteSheet.codec)
         }
 
@@ -253,7 +246,7 @@ update msg model =
 
         GotDroppedAnimationFileContent fileName raw ->
             case Codec.decodeString Animation.codec raw of
-                Ok animations ->
+                Ok costume ->
                     -- A drop replaces whatever was loaded before -- reset
                     -- playback state so nothing from the old rig lingers,
                     -- but leave `zoom`/`looping` alone: those are display
@@ -262,13 +255,13 @@ update msg model =
                     -- scene's own native `pixelScale` because there *is*
                     -- no equivalent per-rig default here).
                     ( { model
-                        | rig = Loaded animations
+                        | rig = Loaded costume
                         , spriteSheet = Loading
                         , selectedAnimationName = defaultAnimationName
                         , frameIndex = 0
                         , playing = False
                       }
-                    , Cmd.batch [ fetchSpriteSheetCmd animations, saveLastAnimationFileName fileName ]
+                    , Cmd.batch [ fetchSpriteSheetCmd costume, saveLastAnimationFileName fileName ]
                     )
 
                 Err error ->
@@ -282,9 +275,9 @@ update msg model =
         DragLeftDropZone ->
             ( { model | isDraggingOver = False }, Cmd.none )
 
-        GotRememberedRig (Ok animations) ->
-            ( { model | rig = Loaded animations, spriteSheet = Loading }
-            , fetchSpriteSheetCmd animations
+        GotRememberedRig (Ok costume) ->
+            ( { model | rig = Loaded costume, spriteSheet = Loading }
+            , fetchSpriteSheetCmd costume
             )
 
         GotRememberedRig (Err _) ->
@@ -383,16 +376,11 @@ playStopShortcutDecoder =
 selectedAnimation : Model -> Maybe Animation
 selectedAnimation model =
     case model.rig of
-        Loaded animations ->
-            findAnimation model.selectedAnimationName animations
+        Loaded costume ->
+            Animation.find model.selectedAnimationName costume.animations
 
         _ ->
             Nothing
-
-
-findAnimation : String -> List Animation -> Maybe Animation
-findAnimation name animations =
-    animations |> List.filter (\a -> a.name == name) |> List.head
 
 
 animationFps : Animation -> Float
@@ -598,7 +586,7 @@ viewToolbar model =
 viewAnimationPicker : Model -> Html Msg
 viewAnimationPicker model =
     case model.rig of
-        Loaded animations ->
+        Loaded costume ->
             select
                 [ onInput PickedAnimation
                 , style "font-size" "var(--text-base)"
@@ -607,7 +595,7 @@ viewAnimationPicker model =
                 , style "border-radius" "0.25rem"
                 , style "background" "white"
                 ]
-                (animations
+                (costume.animations
                     |> List.map .name
                     |> groupAnimationNames
                     |> List.map (viewAnimationEntry model.selectedAnimationName)

@@ -2,7 +2,7 @@ module Test.Engine.Animation exposing (suite)
 
 import AltMath.Vector2 exposing (Vec2, vec2)
 import Codec
-import Engine.Animation as Animation exposing (Animation, Content(..), Layer, Playback(..))
+import Engine.Animation as Animation exposing (Animation, Content(..), Costume, Layer, Playback(..))
 import Engine.Direction exposing (Direction(..))
 import Expect
 import Json.Decode
@@ -11,10 +11,15 @@ import Test.Engine.AnimationFixture as AnimationFixture
 import Time
 
 
-decode : String -> Result String (List Animation)
-decode input =
+decodeCostume : String -> Result String Costume
+decodeCostume input =
     Codec.decodeString Animation.codec input
         |> Result.mapError Json.Decode.errorToString
+
+
+decode : String -> Result String (List Animation)
+decode input =
+    decodeCostume input |> Result.map .animations
 
 
 layersOf : Animation -> List Layer
@@ -79,11 +84,11 @@ suite =
             [ test "decodes successfully" <|
                 \_ ->
                     decode sample |> Expect.ok
-            , test "sheet is denormalized onto every animation, not held once at a file level" <|
+            , test "the sheet is the costume's" <|
                 \_ ->
-                    decode sample
-                        |> Result.map (List.map .sheet)
-                        |> Expect.equal (Ok [ "Delores", "Delores" ])
+                    decodeCostume sample
+                        |> Result.map .sheet
+                        |> Expect.equal (Ok "Delores")
             , test "animation name/fps and layer count" <|
                 \_ ->
                     decode sample
@@ -126,11 +131,11 @@ suite =
             [ test "decodes successfully" <|
                 \_ ->
                     decode AnimationFixture.json |> Expect.ok
-            , test "sheet is Delores on every one of the 101 real animations" <|
+            , test "its sheet is Delores" <|
                 \_ ->
-                    decode AnimationFixture.json
-                        |> Result.map (List.map .sheet >> List.all ((==) "Delores"))
-                        |> Expect.equal (Ok True)
+                    decodeCostume AnimationFixture.json
+                        |> Result.map .sheet
+                        |> Expect.equal (Ok "Delores")
             , test "all 101 real animations are present" <|
                 \_ ->
                     decode AnimationFixture.json
@@ -186,7 +191,7 @@ suite =
             , test "encoding and decoding again keeps the content" <|
                 \_ ->
                     decodeEntry """{ "name": "open", "frames": [ "a" ] }, { "name": "stand", "layers": [ { "name": "body", "frames": [ "b" ] } ] }"""
-                        |> Result.andThen (\animations -> decode (Codec.encodeToString 0 Animation.codec animations))
+                        |> Result.andThen (\animations -> decode (Codec.encodeToString 0 Animation.codec { sheet = "Test", animations = animations }))
                         |> Result.map (List.map (.content >> layersOrFrames))
                         |> Expect.equal (Ok [ "frames: a", "layers: body" ])
             ]
@@ -205,7 +210,7 @@ at =
 -}
 flat : String -> Bool -> Animation
 flat name loop =
-    Animation "Test" name Nothing Nothing loop (Frames [])
+    Animation name Nothing Nothing loop (Frames [])
 
 
 restingSuite : Test
@@ -266,7 +271,7 @@ playingSuite =
     let
         -- 3 frames at the 10 fps default: 100 ms a frame, 300 ms to play through.
         flare loop =
-            Animation "Test" "flare" Nothing Nothing loop (Frames [ "a", "b", "c" ])
+            Animation "flare" Nothing Nothing loop (Frames [ "a", "b", "c" ])
 
         playing loop =
             Playing { startTime = at 1000, loop = loop }
@@ -288,13 +293,13 @@ playingSuite =
         [ describe "layers"
             [ test "a Layers animation draws its own layers" <|
                 \_ ->
-                    Animation "Test" "stand" Nothing Nothing False (Layers [ layer Nothing [ "a" ], layer (Just 4) [ "b" ] ])
+                    Animation "stand" Nothing Nothing False (Layers [ layer Nothing [ "a" ], layer (Just 4) [ "b" ] ])
                         |> Animation.layers
                         |> List.map .fps
                         |> Expect.equal [ Nothing, Just 4 ]
             , test "a Frames animation is one layer, named after it, at its fps" <|
                 \_ ->
-                    Animation "Test" "open" (Just 12) Nothing False (Frames [ "a", "b" ])
+                    Animation "open" (Just 12) Nothing False (Frames [ "a", "b" ])
                         |> Animation.layers
                         |> Expect.equal [ Layer "open" Nothing (Just 12) [ "a", "b" ] [] [] ]
             ]
@@ -326,7 +331,7 @@ playingSuite =
                 \_ ->
                     let
                         animation =
-                            Animation "Test" "stand" Nothing Nothing False (Layers [ layer Nothing [ "a", "b", "c" ], layer (Just 4) [ "d", "e" ] ])
+                            Animation "stand" Nothing Nothing False (Layers [ layer Nothing [ "a", "b", "c" ], layer (Just 4) [ "d", "e" ] ])
                     in
                     Animation.layers animation
                         |> List.filterMap (Animation.frameAt (at 1260) (playing False) animation)

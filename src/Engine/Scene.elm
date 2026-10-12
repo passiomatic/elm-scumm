@@ -49,11 +49,8 @@ own per-object animations are always flat (`{"name": "closed", "frames":
 fits `Animation`'s own `frames`-without-`layers` shape exactly — the same
 real `engines/twp` struct evidence (`Animation`'s own doc) that a flat
 animation and a layered rig animation are the same underlying shape,
-just with `layers` left empty. `Scene.sheet` is denormalized onto each
-one, the same way `Animation`'s own file-level `sheet` already gets
-denormalized onto its entries — which is why `codec`, below, has to read
-`sheet` before it can decode `objects` at all, rather than being one flat
-`Codec.object` pipeline.
+just with `layers` left empty. They're drawn from the scene's own sheet
+(`Scene.sheet`).
 
 **A real loss, worth keeping a trace of**: `Bank.json`'s own per-object
 animation entries also have `loop`/`layer` keys (`loop: 1` once, on
@@ -173,7 +170,6 @@ import Engine.Walkbox exposing (Walkbox)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Engine.Rect as Rect exposing (Rect)
 import Json.Decode as Decode
-import Json.Encode as Encode
 import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 as Mat4 exposing (Mat4)
 import Math.Vector2 as V2
@@ -363,29 +359,6 @@ type alias ObjectEntry =
     }
 
 
-{-| Has to read `sheet` before it can decode `objects` at all — each
-`ObjectEntry.animations` entry needs `sheet` denormalized onto it (see
-`ObjectEntry`'s own doc), the same "read this one field first, thread it
-into a nested codec" shape `Engine.Animation.codec` already uses for
-itself. Every other field is an ordinary `Codec.object` composition
-(`sceneCodec`, below) once `sheet` is known.
--}
-codec : Codec Scene
-codec =
-    Codec.build encodeScene decodeScene
-
-
-decodeScene : Decode.Decoder Scene
-decodeScene =
-    Decode.field "sheet" Decode.string
-        |> Decode.andThen (\sheet -> Codec.decoder (sceneCodec sheet))
-
-
-encodeScene : Scene -> Encode.Value
-encodeScene scene =
-    Codec.encoder (sceneCodec scene.sheet) scene
-
-
 {-| `scaling` is normally a flat JSON array of `"scale@y"` strings (see
 this module's own doc). `MainStreet.json` has a list of zones instead
 (`[{"scaling": [...]}, {"trigger": "scalingBank", "scaling": [...]}, ...]`):
@@ -406,21 +379,21 @@ scalingCodec =
         )
 
 
-{-| `enter`/`exit`/`zakBehavior` aren't in the JSON geometry file at all --
+{-| A scene file. `enter`/`exit`/`zakBehavior` aren't in it at all --
 they default here exactly as `make` does (no-op closures, no attached
 Zak table), the same two-step shape `Actor.make`/`Actor.setZakBehavior`
 already follow: real behavior arrives later via `setZakBehavior` once a
 `define_scene` table for this same scene has been run and matched by id
 (in practice, `Engine.Boot.attachAll`).
 -}
-sceneCodec : String -> Codec Scene
-sceneCodec sheet =
+codec : Codec Scene
+codec =
     Codec.object
-        (\name background sheet_ pixelScale ambient layers objects size scaling walkboxes lights ->
+        (\name background sheet pixelScale ambient layers objects size scaling walkboxes lights ->
             { id = 0
             , name = name
             , background = background
-            , sheet = sheet_
+            , sheet = sheet
             , pixelScale = pixelScale
             , lighting = { ambient = ambient, lights = Maybe.withDefault [] lights }
             , layers = layers
@@ -438,7 +411,7 @@ sceneCodec sheet =
         |> Codec.field "pixelScale" .pixelScale Codec.int
         |> Codec.field "ambientLight" (.lighting >> .ambient) Color.Extra.codec
         |> Codec.field "layers" .layers (Codec.list layerCodec)
-        |> Codec.field "objects" .objects (Codec.list (objectEntryCodec sheet))
+        |> Codec.field "objects" .objects (Codec.list objectEntryCodec)
         |> Codec.field "size" .size Vector2.codec
         |> Codec.field "scaling" .scaling scalingCodec
         |> Codec.field "walkboxes" .walkboxes (Codec.list Engine.Walkbox.codec)
@@ -469,15 +442,12 @@ into `Nothing` too. That's the right fit for `usePosition`/`hotspot`/
 `useDirection`, which are genuinely absent (not `null`) for the kinds
 that don't carry them.
 
-Parameterized by `sheet` (denormalized onto each `animations` entry) for
-the same reason `Engine.Animation.animationCodec` is — a lambda
-constructor instead of `ObjectEntry` directly, only because
-`Codec.optionalField`'s own `Maybe (List Animation)` needs unwrapping to
-`animations`' real, always-a-list type via `Maybe.withDefault []`, not
-because of the `sheet` parameter itself.
+A lambda constructor instead of `ObjectEntry` directly, because
+`Codec.optionalField`'s `Maybe (List Animation)` is unwrapped to
+`animations`' always-a-list type (`Maybe.withDefault []`).
 -}
-objectEntryCodec : String -> Codec ObjectEntry
-objectEntryCodec sheet =
+objectEntryCodec : Codec ObjectEntry
+objectEntryCodec =
     Codec.object
         (\name kind position usePosition hotspot useDirection zOrder animations ->
             ObjectEntry name kind position usePosition hotspot useDirection zOrder (Maybe.withDefault [] animations)
@@ -489,7 +459,7 @@ objectEntryCodec sheet =
         |> Codec.optionalField "hotspot" .hotspot Rect.codec
         |> Codec.optionalField "useDirection" .useDirection Direction.codec
         |> Codec.optionalField "zOrder" .zOrder Codec.int
-        |> Codec.optionalField "animations" (Engine.Helpers.nonEmpty .animations) (Codec.list (Animation.animationCodec sheet))
+        |> Codec.optionalField "animations" (Engine.Helpers.nonEmpty .animations) (Codec.list Animation.animationCodec)
         |> Codec.buildObject
 
 
@@ -539,7 +509,7 @@ isVoid scene =
 asset (`codec`); this is what tests reach for instead. `zakBehavior`
 stays `Nothing` until `setZakBehavior` (in practice, `Engine.Boot.attachAll`
 matching a `define_scene` table by name) sets it -- the decoder
-(`sceneCodec`) defaults it the exact same way for a real, loaded scene.
+(`codec`) defaults it the exact same way for a real, loaded scene.
 `id` is 0 until the scenes are numbered at load (`Main.startPlaying`).
 -}
 make : String -> Scene

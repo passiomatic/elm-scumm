@@ -1,6 +1,7 @@
 module Engine.Animation exposing
     ( Animation
     , Content(..)
+    , Costume
     , Current
     , Layer
     , Playback(..)
@@ -37,15 +38,13 @@ Nothing advances per tick: `frameAt` works the frame out from the time,
 one layer (`layers`), as TWP's `Anim` plays an animation's own frames and
 its child layers alike.
 
-**Flattened to one `Animation` type — no separate file-level wrapper.**
-The JSON root is `{"sheet": "...", "animations": [...]}`; rather than a
-second type whose only real content beyond `List Animation` is that one
-`sheet` string, `sheet` is denormalized onto every decoded `Animation`
-(`codec`'s own type is `Codec (List Animation)`, not a record — it reads
-`sheet` once and copies it onto each entry). Confirmed a good fit by
-checking the real, related ScummVM `engines/twp` engine source
-(`engines/twp/objectanimation.h`): its actual `ObjectAnimation` struct
-carries `sheet` on every node, not just a root wrapper.
+**A costume file is a `Costume`:** `{"sheet": "...", "animations":
+[...]}`, the sprite sheet its frames are cropped from and its animations.
+TWP's `ObjectAnimation` (`engines/twp/objectanimation.h`) carries a
+`sheet` on every node, since each could name its own; none does in
+DeloresDev's 18 costumes (one `sheet` each, at the root), so here the
+sheet is the costume's. A scene object's animations are drawn from the
+scene's sheet (`Engine.Scene.Scene.sheet`).
 
 **Not fully recursive, unlike `engines/twp`'s real struct.** That struct
 is genuinely recursive — `layers : Array<ObjectAnimation>`, i.e. a
@@ -82,9 +81,8 @@ decoding an entry with both fails rather than picking one.
 **Reused by `Engine.Scene` for `Bank.json`'s own `objects[].animations`**
 — those are always flat (`{"name": "closed", "frames": [...]}`, no
 `"layers"` key at all in any of the 28 real entries checked), fitting
-`Animation`'s `frames`-without-`layers` shape exactly, with `Engine
-.Scene.Scene.sheet` denormalized onto each one the same way `codec`
-already denormalizes this module's own root `sheet`. `Bank.json`'s own
+`Animation`'s `frames`-without-`layers` shape exactly (`animationCodec`).
+`Bank.json`'s own
 per-object animation entries also have `loop`/`layer` keys (`loop: 1`
 once, on `trashcanFire`'s `"fire"` animation; `layer: 2` three times, all
 on debug `astar_*` pathfinding markers). **`loop` is now decoded** (see
@@ -164,8 +162,6 @@ import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
 import Engine.Direction exposing (Direction(..))
 import Engine.Helpers
-import Json.Decode as Decode
-import Json.Encode as Encode
 import Time exposing (Posix)
 
 
@@ -182,9 +178,16 @@ defaultFps =
     10
 
 
-type alias Animation =
+{-| A costume: an `Animation/<Name>.json` file (`codec`).
+-}
+type alias Costume =
     { sheet : String
-    , name : String
+    , animations : List Animation
+    }
+
+
+type alias Animation =
+    { name : String
     , fps : Maybe Int
     , flags : Maybe Int
     , loop : Bool
@@ -212,42 +215,25 @@ type alias Layer =
     }
 
 
-{-| Reads the root `sheet` field once and copies it onto every decoded
-`Animation` (see this module's own doc for why). `animationCodec` (below)
-is parameterized by `sheet` rather than needing a second, `sheet`-less
-type to compose ordinarily: `Codec.object` accepts any function as its
-constructor, and `animationCodec` threads `sheet` into the `Animation`
-it builds from each entry.
+{-| A costume file (`Costume`).
 -}
-codec : Codec (List Animation)
+codec : Codec Costume
 codec =
-    Codec.build encodeAnimations decodeAnimations
+    Codec.object Costume
+        |> Codec.field "sheet" .sheet Codec.string
+        |> Codec.field "animations" .animations (Codec.list animationCodec)
+        |> Codec.buildObject
 
 
-decodeAnimations : Decode.Decoder (List Animation)
-decodeAnimations =
-    Decode.field "sheet" Decode.string
-        |> Decode.andThen
-            (\sheet -> Decode.field "animations" (Decode.list (Codec.decoder (animationCodec sheet))))
-
-
-encodeAnimations : List Animation -> Encode.Value
-encodeAnimations animations =
-    Encode.object
-        [ ( "sheet", Encode.string (animations |> List.head |> Maybe.map .sheet |> Maybe.withDefault "") )
-        , ( "animations", Encode.list (\a -> Codec.encoder (animationCodec a.sheet) a) animations )
-        ]
-
-
-{-| One `animations[]` entry, with `sheet` copied onto it. The entry is
+{-| One `animations[]` entry, a costume's or a scene object's. The entry is
 read as it's authored (`RawAnimation`, both lists optional), then turned
 into its `Content`: non-empty `layers` is `Layers`, anything else is
 `Frames` (possibly `[]`), and both non-empty fails.
 -}
-animationCodec : String -> Codec Animation
-animationCodec sheet =
+animationCodec : Codec Animation
+animationCodec =
     rawAnimationCodec
-        |> Codec.andThen (fromRaw sheet) toRaw
+        |> Codec.andThen fromRaw toRaw
 
 
 type alias RawAnimation =
@@ -273,11 +259,11 @@ rawAnimationCodec =
         |> Codec.buildObject
 
 
-fromRaw : String -> RawAnimation -> Codec Animation
-fromRaw sheet raw =
+fromRaw : RawAnimation -> Codec Animation
+fromRaw raw =
     let
         animation content =
-            Codec.succeed (Animation sheet raw.name raw.fps raw.flags raw.loop content)
+            Codec.succeed (Animation raw.name raw.fps raw.flags raw.loop content)
     in
     case ( raw.frames, raw.layers ) of
         ( _ :: _, _ :: _ ) ->

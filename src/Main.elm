@@ -8,7 +8,7 @@ import Color exposing (Color)
 import Dict exposing (Dict)
 import Engine exposing (ActorId, SceneId, WorldChange(..))
 import Engine.Actor as Actor exposing (Actor)
-import Engine.Animation as Animation exposing (Animation)
+import Engine.Animation as Animation exposing (Costume)
 import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
 import Engine.Direction as Direction exposing (Direction(..))
@@ -134,18 +134,17 @@ type alias PlayingModel =
 
     -- Rendering assets for every scene/costume in `Manifest`, all loaded
     -- upfront (see `LoadingModel`) before `Playing` is ever reached. The
-    -- scenes themselves are `scenes`, above. `costumeAnimations` is keyed
-    -- by costume name (a rig's animation list is inherently
-    -- costume-specific, e.g. `"DeloresAnimation"`), but
+    -- scenes themselves are `scenes`, above. `costumes` is keyed by
+    -- costume name (e.g. `"DeloresAnimation"`), but
     -- `spriteSheets`/`glTextures` are keyed by *sheet name*
-    -- (`Scene.sheet` / a costume's own `(List.head animations).sheet`)
+    -- (`Scene.sheet` / `Costume.sheet`)
     -- and shared between the two: a `SpriteSheet`/`Texture` is
     -- identified by its own sheet, not by whichever scene or costume
     -- happens to reference it, and real sheet names never collide across
     -- the two uses (no scene named `"Delores"`, no costume sheet named
     -- `"Diner"`). `sceneAssetsFor`/`costumeAssetsFor` join them on
     -- lookup (`Assets.map2`) instead of storing them pre-joined.
-    , costumeAnimations : Dict String (LoadStatus (List Animation))
+    , costumes : Dict String (LoadStatus Costume)
     , spriteSheets : Dict String (LoadStatus SpriteSheet)
     , glTextures : Dict String (LoadStatus GLTexture.Texture)
 
@@ -200,25 +199,18 @@ loadedSceneAssets scene model =
             Nothing
 
 
-{-| Same shape as `sceneAssetsFor`, one level out: a costume's own
-animation list names its `sheet` (`(List.head animations).sheet`, once
-`costumeAnimations` has decoded), and from there it's the exact same
-sheet-keyed `spriteSheets`/`glTextures` lookup -- literally the same two
-dicts a `Scene` looks its own sheet up in, per this module's own
-"share the SpriteSheet/Texture dicts" design.
+{-| Same shape as `sceneAssetsFor`, one level out: a costume names its
+`sheet`, looked up in the same sheet-keyed `spriteSheets`/`glTextures`
+dicts a `Scene` looks its own sheet up in, per this module's own "share
+the SpriteSheet/Texture dicts" design.
 -}
 costumeAssetsFor : String -> PlayingModel -> LoadStatus Actor.CostumeAssets
 costumeAssetsFor name model =
-    case Dict.get name model.costumeAnimations |> Maybe.withDefault Assets.NotAsked of
-        Assets.Loaded animations ->
-            case List.head animations |> Maybe.map .sheet of
-                Just sheet ->
-                    Assets.map2 (Actor.CostumeAssets animations)
-                        (Dict.get sheet model.spriteSheets |> Maybe.withDefault Assets.NotAsked)
-                        (Dict.get sheet model.glTextures |> Maybe.withDefault Assets.NotAsked)
-
-                Nothing ->
-                    Assets.Failed "costume has no animations, can't resolve its sheet"
+    case Dict.get name model.costumes |> Maybe.withDefault Assets.NotAsked of
+        Assets.Loaded costume ->
+            Assets.map2 (Actor.CostumeAssets costume.animations)
+                (Dict.get costume.sheet model.spriteSheets |> Maybe.withDefault Assets.NotAsked)
+                (Dict.get costume.sheet model.glTextures |> Maybe.withDefault Assets.NotAsked)
 
         Assets.NotAsked ->
             Assets.NotAsked
@@ -320,7 +312,7 @@ actorSize model actor =
 
 
 -- Every rendering asset (`spriteSheets`/`glTextures`/
--- `costumeAnimations`, and the scenes themselves) is loaded upfront, in full, before `Playing` is
+-- `costumes`, and the scenes themselves) is loaded upfront, in full, before `Playing` is
 -- ever reached (see `Manifest.elm`/`LoadingModel`) -- so unlike the
 -- lazy, discover-as-Zak-runs fetch cascade this used to be, nothing
 -- here ever triggers a fetch mid-game any more.
@@ -364,7 +356,7 @@ type alias LoadingModel =
     , scenes : Dict String (LoadStatus Scene)
     , spriteSheetData : Dict String (LoadStatus SpriteSheet)
     , textures : Dict String (LoadStatus GLTexture.Texture)
-    , costumes : Dict String (LoadStatus (List Animation))
+    , costumes : Dict String (LoadStatus Costume)
     , randomSeedMillis : Int
     }
 
@@ -426,8 +418,8 @@ buildScenes scenes =
     Zipper.fromCons Scene.void (Dict.values scenes)
 
 
-initPlaying : Dict String Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String (List Animation) -> Dict String String -> PlayingModel
-initPlaying scenes spriteSheetData textures costumeAnimations sourceTexts =
+initPlaying : Dict String Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String Costume -> Dict String String -> PlayingModel
+initPlaying scenes spriteSheetData textures costumes sourceTexts =
     let
         world =
             Zak.init (Natives.natives ++ Actor.natives ++ Scene.natives ++ Boot.natives sourceTexts)
@@ -461,7 +453,7 @@ initPlaying scenes spriteSheetData textures costumeAnimations sourceTexts =
     -- purely so `sceneAssetsFor`/`costumeAssetsFor`'s existing `Dict.get`
     -- + `Assets.map2` lookups don't need their own shape.
     , spriteSheets = Dict.map (\_ spriteSheet -> Assets.Loaded spriteSheet) spriteSheetData
-    , costumeAnimations = Dict.map (\_ animations -> Assets.Loaded animations) costumeAnimations
+    , costumes = Dict.map (\_ costume -> Assets.Loaded costume) costumes
     , glTextures = Dict.map (\_ texture -> Assets.Loaded texture) textures
     , sceneLayerMeshes =
         Dict.foldl
@@ -489,7 +481,7 @@ type Msg
     | SceneReceived String (Result Http.Error Scene)
     | SpriteSheetDataReceived String (Result Http.Error SpriteSheet)
     | TextureReceived String (Result GLTexture.Error GLTexture.Texture)
-    | CostumeReceived String (Result Http.Error (List Animation))
+    | CostumeReceived String (Result Http.Error Costume)
     | GotRandomSeed Posix
     | DebugOverlayToggled
 
@@ -918,8 +910,8 @@ loadingUpdate msg loading =
         TextureReceived key (Err _) ->
             ( BootFailed ("Oops! Error while loading atlas texture for " ++ key), Cmd.none )
 
-        CostumeReceived key (Ok animations) ->
-            tryStartPlaying { loading | loaded = loading.loaded + 1, costumes = Dict.insert key (Assets.Loaded animations) loading.costumes }
+        CostumeReceived key (Ok costume) ->
+            tryStartPlaying { loading | loaded = loading.loaded + 1, costumes = Dict.insert key (Assets.Loaded costume) loading.costumes }
 
         CostumeReceived key (Err _) ->
             ( BootFailed ("Oops! Error while loading costume " ++ key), Cmd.none )
@@ -997,7 +989,7 @@ whole reason this can happen in one step, unlike the old
 `spriteSheetData`/`textures`/`costumes` by the time this runs: nothing
 is ever placed against a costume size of `vec2 0 0` and corrected later.
 -}
-startPlaying : LoadingModel -> Dict String String -> Dict String Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String (List Animation) -> ( Model, Cmd Msg )
+startPlaying : LoadingModel -> Dict String String -> Dict String Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String Costume -> ( Model, Cmd Msg )
 startPlaying loading sourceTexts loadedScenes spriteSheetData textures costumes =
     let
         -- Scenes get their engine ids here: from `Engine.firstSceneId`, in
@@ -1922,7 +1914,7 @@ applyChangesHelp dt changes model =
                     -- Actor.set_costume has no blocking argument at the
                     -- Zak level either. No fetch to trigger here any
                     -- more, either -- every costume `name` could ever
-                    -- name is already `Loaded` in `model.costumeAnimations`
+                    -- name is already `Loaded` in `model.costumes`
                     -- (see `LoadingModel`), so this is a pure state change.
                     applyChangesHelp dt rest { model | actors = newActors }
 

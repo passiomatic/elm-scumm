@@ -16,6 +16,9 @@ loaded -- scene art renders at its own native `pixelScale` by default,
 often too large to see the whole scene at once, so the picker lets you
 zoom back out.
 
+Edits are saved by downloading the scene ("Download scene",
+`viewDownloadSceneButton`) and putting the file back in `Game/Scenes/`.
+
 Run via
 
     npm run scene
@@ -142,6 +145,7 @@ import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), 
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Engine.Walkbox exposing (Walkbox)
 import File exposing (File)
+import File.Download
 import Html exposing (Html, div, option, select, text)
 import Html.Attributes exposing (checked, id, selected, style, type_, value)
 import Html.Events exposing (on, onCheck, onInput, preventDefaultOn)
@@ -236,6 +240,11 @@ type alias Model =
     , objectFilter : String
     , isDraggingOver : Bool
     , selectedSceneFile : Maybe File
+
+    {- The loaded scene's file name (`AStreet.json`), what "Download scene"
+       saves it as.
+    -}
+    , sceneFileName : Maybe String
     }
 
 
@@ -255,6 +264,7 @@ type Msg
     | ToggledLights Bool
     | ToggledWalkboxes Bool
     | ToggledAutoCenterObjects Bool
+    | ClickedDownloadScene
     | ChangedUseDirection String
     | ChangedUsePositionX String
     | ChangedUsePositionY String
@@ -308,13 +318,14 @@ init lastSceneFileName =
             , objectFilter = ""
             , isDraggingOver = False
             , selectedSceneFile = Nothing
+            , sceneFileName = Nothing
             }
     in
     case lastSceneFileName of
         Just fileName ->
-            ( { model | scene = Loading }
+            ( { model | scene = Loading, sceneFileName = Just fileName }
             , Http.get
-                { url = "./Game/" ++ fileName
+                { url = "./Game/Scenes/" ++ fileName
                 , expect = Http.expectJson GotRememberedScene (Codec.decoder Scene.codec)
                 }
             )
@@ -377,6 +388,7 @@ update msg model =
                         , lightsVisible = False
                         , walkboxesVisible = False
                         , objectFilter = ""
+                        , sceneFileName = Just fileName
                       }
                     , Cmd.batch [ fetchSpriteSheetCmd scene, saveLastSceneFileName fileName ]
                     )
@@ -403,7 +415,7 @@ update msg model =
             -- user asked for, so it fails quietly into the ordinary blank
             -- slate rather than showing an error for a load they never
             -- triggered themselves.
-            ( { model | scene = NotLoaded }, Cmd.none )
+            ( { model | scene = NotLoaded, sceneFileName = Nothing }, Cmd.none )
 
         PickedZoom zoom ->
             ( { model | zoom = zoom }, centerCameraCmd )
@@ -517,6 +529,19 @@ update msg model =
 
         ToggledAutoCenterObjects isEnabled ->
             ( { model | autoCenterObjects = isEnabled }, Cmd.none )
+
+        ClickedDownloadScene ->
+            case model.scene of
+                Loaded scene ->
+                    ( model
+                    , File.Download.string
+                        (Maybe.withDefault (scene.name ++ ".json") model.sceneFileName)
+                        "application/json"
+                        (Codec.encodeToString 4 Scene.codec scene ++ "\n")
+                    )
+
+                _ ->
+                    ( model, Cmd.none )
 
         ChangedObjectFilter filter ->
             ( { model | objectFilter = filter }, Cmd.none )
@@ -933,6 +958,32 @@ viewToolbar model scene =
                 []
             , text "Auto-center objects"
             ]
+        , viewDownloadSceneButton
+        ]
+
+
+{-| Saves the scene as edited, under the name it was loaded from. The
+codec writes the scene files' own key order and `JSON.stringify`'s
+4-space indent (plus the files' trailing newline), so an unedited scene
+downloads byte-identical to its file, and a diff shows only the edits.
+-}
+viewDownloadSceneButton : Html Msg
+viewDownloadSceneButton =
+    Html.button
+        [ Html.Events.onClick ClickedDownloadScene
+        , style "margin-left" "auto"
+        , style "display" "flex"
+        , style "align-items" "center"
+        , style "gap" "0.5rem"
+        , style "font-size" "var(--text-base)"
+        , style "padding" "0.5rem 1rem"
+        , style "border" "1px solid #ccc"
+        , style "border-radius" "0.25rem"
+        , style "background" "white"
+        , style "cursor" "pointer"
+        ]
+        [ Phosphor.downloadSimple Phosphor.Regular |> Phosphor.toHtml []
+        , text "Download scene"
         ]
 
 

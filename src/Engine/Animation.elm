@@ -1,8 +1,20 @@
 module Engine.Animation exposing
-    ( Animation, Content(..), Layer, animationCodec, codec
-    , Current, Playback(..), looping, resting
-    , find, resolve, suffix
-    , layers, frameAt, offsetAt, isFinished
+    ( Animation
+    , Content(..)
+    , Current
+    , Layer
+    , Playback(..)
+    , animationCodec
+    , codec
+    , find
+    , frameAt
+    , isFinished
+    , layers
+    , looping
+    , offsetAt
+    , resolve
+    , resting
+    , suffix
     )
 
 {-| Animations, and playing them.
@@ -155,6 +167,19 @@ import Engine.Helpers
 import Json.Decode as Decode
 import Json.Encode as Encode
 import Time exposing (Posix)
+
+
+
+-- CONSTANTS
+
+
+{-| Playback rate when neither the layer nor the animation sets `fps`:
+TWP's `DEFAULT_FPS` (`engines/twp/scenegraph.cpp`). DeloresDev's own value
+is inside its engine.
+-}
+defaultFps : Float
+defaultFps =
+    10
 
 
 type alias Animation =
@@ -554,12 +579,3 @@ playDurationMs animation =
 frameDurationMs : Maybe Int -> Int
 frameDurationMs fps =
     round (1000 / (fps |> Maybe.map toFloat |> Maybe.withDefault defaultFps))
-
-
-{-| Playback rate when neither the layer nor the animation sets `fps`:
-TWP's `DEFAULT_FPS` (`engines/twp/scenegraph.cpp`). DeloresDev's own value
-is inside its engine.
--}
-defaultFps : Float
-defaultFps =
-    10

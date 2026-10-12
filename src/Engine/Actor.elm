@@ -86,6 +86,89 @@ import Zak exposing (Problem(..), Value(..), World)
 
 
 
+-- CONSTANTS
+
+
+{-| Where a character's feet are on its costume, as a ratio of the frame
+size: centered horizontally, on the art's ground line. Every character's
+frames are 64x100 and drawn standing on row 95, with 5 empty rows below
+the shoes (`Game/SpriteSheets/Delores.json`, `Dave.json`, `Sandy.json`,
+`Coroner.json`: the lowest drawn row of every stand/walk frame is 94, 95
+for a right-facing stand). That's 45px below the frame's center, where
+DeloresDev draws the feet (measured against an in-game screenshot, to
+within a pixel). DeloresDev keeps this inside its engine; TWP leaves it
+to the game's scripts (`actorRenderOffset`).
+
+A ratio, so it's the ground line only for a 100px-tall frame: a costume
+of a different height would need its own.
+
+-}
+defaultAnchor : Vec2
+defaultAnchor =
+    vec2 0.5 0.95
+
+
+{-| Scene pixels per second, on each axis. DeloresDev keeps its speed
+inside the engine, so it was measured from screen recordings of the real
+game: 62.5 px/s walking sideways along MainStreet (both ways), and 62 px/s
+walking straight down the Diner floor, about 61 px in 0.98 s. The same
+speed in every direction, and no sign of it changing with the actor's
+scale.
+-}
+walkSpeed : Vec2
+walkSpeed =
+    vec2 86 86
+
+
+{-| How far short of a character `approach` stops: TWP's `minDistX` and
+`minDistY`.
+-}
+approachDistance : Vec2
+approachDistance =
+    vec2 30 15
+
+
+{-| Closer than this (scene pixels) counts as on the target: TWP's own
+`d < 1.0`.
+-}
+arrivalDistance : Float
+arrivalDistance =
+    1
+
+
+{-| The one additional layer composited on top of the base head layer
+(`head1`) --
+DeloresDev's own idle "blink" behavior (`watchBlink` in the real engine: a
+scripted layer-visibility toggle, not baked into any animation's frame
+data). **Not universal** -- checked directly against
+`Animation/DeloresAnimation.json`: present for `stand_front`/`stand_right`,
+absent for `stand_back` (no eyes visible from behind) and every `walk_*`
+(never authored for walking) -- where it doesn't exist there's simply
+no such layer to draw.
+-}
+blinkLayerName : String
+blinkLayerName =
+    "blink"
+
+
+{-| How often a blink starts, and how long the closed-eyes frame stays
+up -- picked, not measured: no real timing data exists for this (it's a
+runtime script behavior in the original engine, not animation data).
+Both are plain milliseconds so `isBlinking` can stay a pure function of
+the wall clock, as frames are (`Engine.Animation.frameAt`) -- no
+stored timer, no `Msg`, no subscription.
+-}
+blinkPeriodMs : Int
+blinkPeriodMs =
+    4000
+
+
+blinkDurationMs : Int
+blinkDurationMs =
+    120
+
+
+
 -- TYPES
 
 
@@ -755,24 +838,6 @@ absAnchor sourceSize actor =
     Vector2.add actor.position (anchorOffset sourceSize actor)
 
 
-{-| Where a character's feet are on its costume, as a ratio of the frame
-size: centered horizontally, on the art's ground line. Every character's
-frames are 64x100 and drawn standing on row 95, with 5 empty rows below
-the shoes (`Game/SpriteSheets/Delores.json`, `Dave.json`, `Sandy.json`,
-`Coroner.json`: the lowest drawn row of every stand/walk frame is 94, 95
-for a right-facing stand). That's 45px below the frame's center, where
-DeloresDev draws the feet (measured against an in-game screenshot, to
-within a pixel). DeloresDev keeps this inside its engine; TWP leaves it
-to the game's scripts (`actorRenderOffset`).
-
-A ratio, so it's the ground line only for a 100px-tall frame: a costume
-of a different height would need its own.
--}
-defaultAnchor : Vec2
-defaultAnchor =
-    vec2 0.5 0.95
-
-
 make : ActorId -> String -> Actor
 make id name =
     { id = id
@@ -1042,38 +1107,6 @@ setZOrder zOrder actor =
     { actor | zOrder = zOrder }
 
 
-{-| The one additional layer composited on top of the base head layer
-(`head1`) --
-DeloresDev's own idle "blink" behavior (`watchBlink` in the real engine: a
-scripted layer-visibility toggle, not baked into any animation's frame
-data). **Not universal** -- checked directly against
-`Animation/DeloresAnimation.json`: present for `stand_front`/`stand_right`,
-absent for `stand_back` (no eyes visible from behind) and every `walk_*`
-(never authored for walking) -- where it doesn't exist there's simply
-no such layer to draw.
--}
-blinkLayerName : String
-blinkLayerName =
-    "blink"
-
-
-{-| How often a blink starts, and how long the closed-eyes frame stays
-up -- picked, not measured: no real timing data exists for this (it's a
-runtime script behavior in the original engine, not animation data).
-Both are plain milliseconds so `isBlinking` can stay a pure function of
-the wall clock, as frames are (`Engine.Animation.frameAt`) -- no
-stored timer, no `Msg`, no subscription.
--}
-blinkPeriodMs : Int
-blinkPeriodMs =
-    4000
-
-
-blinkDurationMs : Int
-blinkDurationMs =
-    120
-
-
 {-| Whether the wall clock currently falls inside a blink's brief
 "eyes closed" window -- a pure, stateless read of the current time, not a
 stored per-actor timer. Deliberately not randomized and not gated on
@@ -1294,18 +1327,6 @@ isCloseTo sourceSize target actor =
     Vector2.distance (absAnchor sourceSize actor) target < 2.0
 
 
-{-| Scene pixels per second, on each axis. DeloresDev keeps its speed
-inside the engine, so it was measured from screen recordings of the real
-game: 62.5 px/s walking sideways along MainStreet (both ways), and 62 px/s
-walking straight down the Diner floor, about 61 px in 0.98 s. The same
-speed in every direction, and no sign of it changing with the actor's
-scale.
--}
-walkSpeed : Vec2
-walkSpeed =
-    vec2 86 86
-
-
 {-| Start moving actor toward `target` (a scene-space anchor/floor point --
 the same "where should this actor's feet end up" point every caller
 already passes, e.g. a click position or `Actor.walk_to`'s own argument),
@@ -1458,14 +1479,6 @@ resolveUsePlace targetSize target =
             place
 
 
-{-| How far short of a character `approach` stops: TWP's `minDistX` and
-`minDistY`.
--}
-approachDistance : Vec2
-approachDistance =
-    vec2 30 15
-
-
 {-| TWP's `angleToFacing`: the direction of travel for an angle in degrees
 (0 is right, counterclockwise, y up). Its sectors aren't quite even --
 left is 135..215, front 215..305 -- kept as they are.
@@ -1585,14 +1598,6 @@ updateWalking dt actor =
 
         Nothing ->
             ( False, actor )
-
-
-{-| Closer than this (scene pixels) counts as on the target: TWP's own
-`d < 1.0`.
--}
-arrivalDistance : Float
-arrivalDistance =
-    1
 
 
 updateTalking : Float -> Actor -> Actor

@@ -34,13 +34,12 @@ introducing a second, parallel `Json.Decode`-based style.
 
 The scene's `ambientLight` and `lights` keys are decoded into one
 `lighting` field (`Engine.Lighting`, which documents what each light
-field means). **Most of `objects`** is deliberately
-omitted, though: `objects` is decoded (`ObjectEntry`, below) for its _geometry_ and its
-`animations`, matching exactly what a scene-assembly step (merging this
-with a Zak-defined scene's own behavior tables) needs. A handful of
-other object-level fields not listed in `ObjectEntry` still aren't
-decoded — narrower in scope than "everything `objects[]` has," on
-purpose.
+field means). **Every key in the scene files is decoded**, including a
+few nothing reads yet (objects' `layer`/`usepos2`/`usedir2`, animations'
+`layer`, `ScalingTrigger`s), so Scene Studio can save a scene without
+losing any of it. Encoding writes the keys in the files' own order, so an
+unedited scene encodes back to the same bytes (with `JSON.stringify`'s
+4-space indent).
 
 **`objects[].animations` reuses `Engine.Animation.Animation`/`animationCodec`
 directly, rather than a smaller, bespoke type just for this.** Bank.json's
@@ -51,15 +50,6 @@ real `engines/twp` struct evidence (`Animation`'s own doc) that a flat
 animation and a layered rig animation are the same underlying shape,
 just with `layers` left empty. They're drawn from the scene's own sheet
 (`Scene.sheet`).
-
-**A real loss, worth keeping a trace of**: `Bank.json`'s own per-object
-animation entries also have `loop`/`layer` keys (`loop: 1` once, on
-`trashcanFire`'s `"fire"` animation; `layer: 2` three times, all on debug
-`astar_*` pathfinding markers) — neither has a field on `Animation` to
-land in, so reusing it means both are silently dropped on decode, the
-same as any unrecognized JSON key. Accepted deliberately, given how thin
-that evidence already was (1 and 3 occurrences out of 28 entries) — see
-`Engine.Animation`'s own doc for the fuller writeup of this same trade.
 
 **Field-mapping issues found, reported rather than silently smoothed
 over:**
@@ -186,6 +176,17 @@ type alias Scale =
     List { y : Float, scale : Float }
 
 
+{-| A scaling curve that takes over from the scene's own (`scaling`)
+while an actor is inside the trigger object named `trigger`
+(MainStreet's park and city hall). Kept so saving a scene doesn't lose
+them; the game doesn't use them yet.
+-}
+type alias ScalingTrigger =
+    { trigger : String
+    , scaling : List String
+    }
+
+
 type alias Scene =
     { id : SceneId
     , name : String
@@ -197,6 +198,7 @@ type alias Scene =
     , objects : List ObjectEntry
     , size : Vec2
     , scaling : List String
+    , scalingTriggers : List ScalingTrigger
     , walkboxes : List Walkbox
 
     {- The walkboxes' regions and visibility graphs, built once here
@@ -337,15 +339,11 @@ behavior tables by name) needs: `kind`, position, the use-position/
 direction pair, and `zOrder` (for depth-sorting against `Scene.layers`'
 own `LayerEntry.zOrder`), each present exactly when the `kind` has them
 (see `ObjectKind`'s own doc for exactly which kinds carry which of
-these, verified against real data). Deliberately not the _whole_
-`objects[]` entry — a handful of other object-level fields aren't
-decoded, on purpose (see this module's own doc).
+these, verified against real data).
 
 **`animations` reuses `Engine.Animation.Animation` directly, rather than
 a smaller, bespoke type** — see this module's own doc for why that's a
-real fit (not a stretch) and what's lost by reusing it (`loop`/`layer`,
-real keys on some real entries here, silently dropped since `Animation`
-has no fields for either).
+real fit (not a stretch).
 -}
 type alias ObjectEntry =
     { name : String
@@ -356,25 +354,58 @@ type alias ObjectEntry =
     , useDirection : Maybe Direction
     , zOrder : Maybe Int
     , animations : List Animation
+
+    {- Kept only so saving a scene doesn't lose them; nothing reads them
+       yet. `layer` is the parallax layer the object is drawn on (the sky's
+       stars); `usepos2`/`usedir2` are a second use position and direction,
+       named as in the data.
+    -}
+    , layer : Maybe Int
+    , usepos2 : Maybe Vec2
+    , usedir2 : Maybe Direction
     }
 
 
 {-| `scaling` is normally a flat JSON array of `"scale@y"` strings (see
-this module's own doc). `MainStreet.json` has a list of zones instead
-(`[{"scaling": [...]}, {"trigger": "scalingBank", "scaling": [...]}, ...]`):
-the first is the scene's base curve, the others take over while an actor is
-inside the named trigger object. Only the base curve is used for now --
-it's decoded as the scene's one curve, and the trigger zones are dropped.
-Encodes back out as the plain flat shape always.
+`parseScaling`), but a scene with scaling trigger zones has a list of
+objects instead (`[{"scaling": [...]}, {"trigger": "scalingBank",
+"scaling": [...]}, ...]`): the entry with no `trigger` is the scene's
+own curve, the others are `ScalingTrigger`s. Encodes back to the same
+shape it was read from: the flat array when there are no triggers.
 -}
-scalingCodec : Codec (List String)
+scalingCodec : Codec ( List String, List ScalingTrigger )
 scalingCodec =
+    let
+        scalingEntryCodec =
+            Codec.object (\trigger scaling -> ( trigger, scaling ))
+                |> Codec.optionalField "trigger" Tuple.first Codec.string
+                |> Codec.field "scaling" Tuple.second (Codec.list Codec.string)
+                |> Codec.buildObject
+
+        fromEntries entries =
+            ( entries
+                |> List.filter (Tuple.first >> (==) Nothing)
+                |> List.head
+                |> Maybe.map Tuple.second
+                |> Maybe.withDefault []
+            , List.filterMap
+                (\( trigger, scaling ) -> Maybe.map (\name -> { trigger = name, scaling = scaling }) trigger)
+                entries
+            )
+    in
     Codec.build
-        (Codec.encoder (Codec.list Codec.string))
+        (\( scaling, triggers ) ->
+            case triggers of
+                [] ->
+                    Codec.encoder (Codec.list Codec.string) scaling
+
+                _ ->
+                    Codec.encoder (Codec.list scalingEntryCodec)
+                        (( Nothing, scaling ) :: List.map (\entry -> ( Just entry.trigger, entry.scaling )) triggers)
+        )
         (Decode.oneOf
-            [ Decode.list Decode.string
-            , Decode.list (Decode.field "scaling" (Decode.list Decode.string))
-                |> Decode.map (List.head >> Maybe.withDefault [])
+            [ Decode.list Decode.string |> Decode.map (\scaling -> ( scaling, [] ))
+            , Decode.list (Codec.decoder scalingEntryCodec) |> Decode.map fromEntries
             ]
         )
 
@@ -389,7 +420,7 @@ already follow: real behavior arrives later via `setZakBehavior` once a
 codec : Codec Scene
 codec =
     Codec.object
-        (\name background sheet pixelScale ambient layers objects size scaling walkboxes lights ->
+        (\ambient background name pixelScale sheet layers lights objects size ( scaling, scalingTriggers ) walkboxes ->
             { id = 0
             , name = name
             , background = background
@@ -400,25 +431,26 @@ codec =
             , objects = objects
             , size = size
             , scaling = scaling
+            , scalingTriggers = scalingTriggers
             , walkboxes = walkboxes
             , walkRegions = Pathfinding.regions walkboxes
             , zakBehavior = Nothing
             }
         )
-        |> Codec.field "name" .name Codec.string
-        |> Codec.field "background" .background (Codec.list Codec.string)
-        |> Codec.field "sheet" .sheet Codec.string
-        |> Codec.field "pixelScale" .pixelScale Codec.int
         |> Codec.field "ambientLight" (.lighting >> .ambient) Color.Extra.codec
+        |> Codec.field "background" .background (Codec.list Codec.string)
+        |> Codec.field "name" .name Codec.string
+        |> Codec.field "pixelScale" .pixelScale Codec.int
+        |> Codec.field "sheet" .sheet Codec.string
         |> Codec.field "layers" .layers (Codec.list layerCodec)
-        |> Codec.field "objects" .objects (Codec.list objectEntryCodec)
-        |> Codec.field "size" .size Vector2.codec
-        |> Codec.field "scaling" .scaling scalingCodec
-        |> Codec.field "walkboxes" .walkboxes (Codec.list Engine.Walkbox.codec)
         -- Optional: a scene with no lights at all (DeloresDev's own Bathroom,
         -- QuickiePal, ...) has no `lights` key -- same `optionalField` +
         -- `nonEmpty` shape `objectEntryCodec` uses for `animations`.
         |> Codec.optionalField "lights" (Engine.Helpers.nonEmpty (.lighting >> .lights)) (Codec.list Lighting.lightCodec)
+        |> Codec.field "objects" .objects (Codec.list objectEntryCodec)
+        |> Codec.field "size" .size Vector2.codec
+        |> Codec.field "scaling" (\scene -> ( scene.scaling, scene.scalingTriggers )) scalingCodec
+        |> Codec.field "walkboxes" .walkboxes (Codec.list Engine.Walkbox.codec)
         |> Codec.buildObject
 
 
@@ -449,18 +481,39 @@ A lambda constructor instead of `ObjectEntry` directly, because
 objectEntryCodec : Codec ObjectEntry
 objectEntryCodec =
     Codec.object
-        (\name kind position usePosition hotspot useDirection zOrder animations ->
-            ObjectEntry name kind position usePosition hotspot useDirection zOrder (Maybe.withDefault [] animations)
+        (\layer name kind useDirection usedir2 zOrder animations hotspot position usePosition usepos2 ->
+            ObjectEntry name kind position usePosition hotspot useDirection zOrder (Maybe.withDefault [] animations) layer usepos2 usedir2
         )
+        |> Codec.optionalField "layer" .layer Codec.int
         |> Codec.field "name" .name Codec.string
         |> Codec.field "kind" .kind objectKindCodec
-        |> Codec.field "position" .position Vector2.codec
-        |> Codec.optionalField "usePosition" .usePosition Vector2.codec
-        |> Codec.optionalField "hotspot" .hotspot Rect.codec
         |> Codec.optionalField "useDirection" .useDirection Direction.codec
+        |> Codec.optionalField "usedir2" .usedir2 Direction.codec
         |> Codec.optionalField "zOrder" .zOrder Codec.int
         |> Codec.optionalField "animations" (Engine.Helpers.nonEmpty .animations) (Codec.list Animation.animationCodec)
+        |> Codec.optionalField "hotspot" .hotspot Rect.codec
+        |> Codec.field "position" .position Vector2.codec
+        |> Codec.optionalField "usePosition" .usePosition Vector2.codec
+        |> Codec.optionalField "usepos2" .usepos2 pairCodec
         |> Codec.buildObject
+
+
+{-| A point written as a `[x, y]` array (`usepos2`), unlike the `{x, y}`
+objects everything else uses.
+-}
+pairCodec : Codec Vec2
+pairCodec =
+    Codec.list Codec.float
+        |> Codec.andThen
+            (\list ->
+                case list of
+                    [ x, y ] ->
+                        Codec.succeed (Vector2.vec2 x y)
+
+                    _ ->
+                        Codec.fail "expected an [x, y] pair"
+            )
+            (\v -> [ v.x, v.y ])
 
 
 {-| `"Default"`/`"Prop"`/`"Trigger"`/`"Spot"`, matching each constructor's
@@ -524,6 +577,7 @@ make name =
     , objects = []
     , size = Vector2.vec2 320 defaultHeight
     , scaling = []
+    , scalingTriggers = []
     , walkboxes = []
     , walkRegions = []
     , zakBehavior = Nothing

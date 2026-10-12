@@ -107,7 +107,7 @@ zone =
 
 entry : String -> ObjectKind -> Vec2 -> ObjectEntry
 entry name kind position =
-    ObjectEntry name kind position Nothing (Just zone) Nothing Nothing []
+    ObjectEntry name kind position Nothing (Just zone) Nothing Nothing [] Nothing Nothing Nothing
 
 
 mainStreet : Scene

@@ -1138,7 +1138,7 @@ suite =
         , describe "the current animation (Actor.animation): always one, unless there's no render data" <|
             let
                 flat name loop =
-                    Animation name Nothing Nothing loop (Frames [])
+                    Animation name Nothing Nothing loop (Frames []) Nothing
 
                 currentName actor =
                     Maybe.map .name actor.animation
@@ -1209,17 +1209,17 @@ suite =
 
                 -- 3 frames at the 10 fps default: 300 ms to play through.
                 flare loop =
-                    Animation "flare" Nothing Nothing loop (Frames [ "a", "b", "c" ])
+                    Animation "flare" Nothing Nothing loop (Frames [ "a", "b", "c" ]) Nothing
 
                 layer fps frameCount =
                     Layer "layer" Nothing fps (List.repeat frameCount "f") [] []
 
                 -- One frame at 10 fps (100 ms) and three at 4 fps (750 ms).
                 layered =
-                    Animation "layered" Nothing Nothing False (Layers [ layer Nothing 1, layer (Just 4) 3 ])
+                    Animation "layered" Nothing Nothing False (Layers [ layer Nothing 1, layer (Just 4) 3 ]) Nothing
 
                 gone =
-                    Animation "gone" Nothing Nothing False (Frames [])
+                    Animation "gone" Nothing Nothing False (Frames []) Nothing
 
                 showing name loop =
                     Actor.make 3005 "fireball"

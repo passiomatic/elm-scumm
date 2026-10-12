@@ -22,6 +22,188 @@ import Test.Engine.HostEffects exposing (hostEffects)
 import Zak exposing (Error, Problem(..), Value(..), World)
 
 
+{-| A scene using every key the scene files have, written exactly as the
+encoder writes it (`JSON.stringify`, 4-space indent, the files' own key
+order) -- so encoding it after decoding must give back the same string.
+-}
+roundTripSample : String
+roundTripSample =
+    """{
+    "ambientLight": "#6097b2ff",
+    "background": [
+        "background_left",
+        "background_right"
+    ],
+    "name": "Sample",
+    "pixelScale": 3,
+    "sheet": "Sample",
+    "layers": [
+        {
+            "name": [
+                "sky"
+            ],
+            "parallax": 0.5,
+            "zOrder": 2
+        }
+    ],
+    "lights": [
+        {
+            "id": 0,
+            "position": {
+                "x": 10,
+                "y": 20
+            },
+            "color": "#fff5a8ff",
+            "innerRadius": 0,
+            "outerRadius": 40,
+            "flicker": {
+                "color": "#ffab32ff",
+                "rate": 0.5
+            }
+        },
+        {
+            "id": 1,
+            "position": {
+                "x": 30,
+                "y": 40
+            },
+            "color": "#d4d487ff",
+            "innerRadius": 10,
+            "outerRadius": 60,
+            "clipping": {
+                "x": -5,
+                "y": -5,
+                "width": 10,
+                "height": 10
+            }
+        }
+    ],
+    "objects": [
+        {
+            "layer": 2,
+            "name": "star",
+            "kind": "Prop",
+            "zOrder": 108,
+            "animations": [
+                {
+                    "layer": 2,
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 124,
+                "y": 24
+            }
+        },
+        {
+            "name": "door",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Left",
+            "zOrder": 90,
+            "animations": [
+                {
+                    "name": "gone",
+                    "frames": []
+                },
+                {
+                    "loop": 1,
+                    "name": "open",
+                    "frames": [
+                        "door1",
+                        "door2"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -14,
+                "y": -12,
+                "width": 27,
+                "height": 25
+            },
+            "position": {
+                "x": 218,
+                "y": 149
+            },
+            "usePosition": {
+                "x": -4,
+                "y": -79
+            },
+            "usepos2": [
+                9,
+                -90
+            ]
+        },
+        {
+            "name": "spot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 306,
+                "y": 84
+            }
+        }
+    ],
+    "size": {
+        "x": 2600,
+        "y": 240
+    },
+    "scaling": [
+        {
+            "scaling": [
+                "1.0@151",
+                "0.8@140"
+            ]
+        },
+        {
+            "trigger": "scalingPark",
+            "scaling": [
+                "1.0@151",
+                "0.7@140"
+            ]
+        }
+    ],
+    "walkboxes": [
+        {
+            "polygon": [
+                {
+                    "x": 0,
+                    "y": 0
+                },
+                {
+                    "x": 10,
+                    "y": 0
+                },
+                {
+                    "x": 10,
+                    "y": 10
+                }
+            ]
+        },
+        {
+            "name": "backroom",
+            "polygon": [
+                {
+                    "x": 20,
+                    "y": 0
+                },
+                {
+                    "x": 30,
+                    "y": 0
+                },
+                {
+                    "x": 30,
+                    "y": 10
+                }
+            ]
+        }
+    ]
+}"""
+
+
 decode : String -> Result String Scene
 decode input =
     Codec.decodeString Scene.codec input
@@ -192,9 +374,12 @@ suite =
                                         (Just (Rect -14 -12 27 25))
                                         (Just Back)
                                         (Just 142)
-                                        [ Animation "closed" Nothing Nothing False (Frames [ "bank_clock3", "bank_clock2", "bank_clock1" ])
-                                        , Animation "open" Nothing Nothing False (Frames [ "bank_clock1", "bank_clock2", "bank_clock3" ])
+                                        [ Animation "closed" Nothing Nothing False (Frames [ "bank_clock3", "bank_clock2", "bank_clock1" ]) Nothing
+                                        , Animation "open" Nothing Nothing False (Frames [ "bank_clock1", "bank_clock2", "bank_clock3" ]) Nothing
                                         ]
+                                        Nothing
+                                        Nothing
+                                        Nothing
                                     )
                                 )
                             )
@@ -203,13 +388,13 @@ suite =
                     decode sample
                         |> Result.map (.objects >> List.drop 1 >> List.head)
                         |> Expect.equal
-                            (Ok (Just (ObjectEntry "bankRope" Prop (Vec2 271 120) Nothing Nothing Nothing (Just 62) [])))
+                            (Ok (Just (ObjectEntry "bankRope" Prop (Vec2 271 120) Nothing Nothing Nothing (Just 62) [] Nothing Nothing Nothing)))
             , test "objects: a Spot entry has useDirection but no usePosition/hotspot -- not \"position-only\", and no zOrder either, matching Spot's own \"no rendering at all\"" <|
                 \_ ->
                     decode sample
                         |> Result.map (.objects >> List.drop 3 >> List.head)
                         |> Expect.equal
-                            (Ok (Just (ObjectEntry "bankTellerSpot" Spot (Vec2 306 84) Nothing Nothing (Just Front) Nothing [])))
+                            (Ok (Just (ObjectEntry "bankTellerSpot" Spot (Vec2 306 84) Nothing Nothing (Just Front) Nothing [] Nothing Nothing Nothing)))
             , test "size decodes via the same AltMath.Vector2.Extra.codec used everywhere else, no bespoke Vec2 codec needed" <|
                 \_ ->
                     decode sample
@@ -226,7 +411,20 @@ suite =
                         |> Result.map .walkboxes
                         |> Expect.equal (Ok [ Walkbox Nothing [ Vec2 266 75, Vec2 363 75 ] ])
             ]
-        , describe "codec: scaling tolerates MainStreet.json's own richer, per-trigger-region shape (a list of objects, not strings) -- decode-compatibility only, not the trigger-swapping feature itself" <|
+        , describe "codec: encoding an unedited scene gives back the same JSON (what Scene Studio's download relies on)" <|
+            [ test "every key survives, in the same order and format" <|
+                \_ ->
+                    decode roundTripSample
+                        |> Result.map (Codec.encodeToString 4 Scene.codec)
+                        |> Expect.equal (Ok roundTripSample)
+            , test "a flat scaling list stays flat" <|
+                \_ ->
+                    decode roundTripSample
+                        |> Result.map (\scene -> { scene | scalingTriggers = [] } |> Codec.encodeToValue Scene.codec)
+                        |> Result.andThen (Json.Decode.decodeValue (Json.Decode.field "scaling" (Json.Decode.list Json.Decode.string)) >> Result.mapError Json.Decode.errorToString)
+                        |> Expect.equal (Ok [ "1.0@151", "0.8@140" ])
+            ]
+        , describe "codec: scaling also comes in MainStreet.json's per-trigger-region shape (a list of objects, not strings) -- decoded and kept, though the game only uses the scene's own curve" <|
             let
                 minimalSceneWith scalingJson =
                     """
@@ -263,6 +461,25 @@ suite =
                         )
                         |> Result.map .scaling
                         |> Expect.equal (Ok [ "1.0@89", "0.8@100", "0.60@110" ])
+            , test "the entries with a trigger become scalingTriggers, in order" <|
+                \_ ->
+                    decode
+                        (minimalSceneWith
+                            """
+                            [
+                                {"scaling": ["1.0@89"]},
+                                {"trigger": "scalingParkLeft", "scaling": ["0.7@100"]},
+                                {"trigger": "scalingBank", "scaling": [".80@118"]}
+                            ]
+                            """
+                        )
+                        |> Result.map .scalingTriggers
+                        |> Expect.equal
+                            (Ok
+                                [ { trigger = "scalingParkLeft", scaling = [ "0.7@100" ] }
+                                , { trigger = "scalingBank", scaling = [ ".80@118" ] }
+                                ]
+                            )
             ]
         , describe "codec: extra top-level fields the codec doesn't know about are simply ignored" <|
             [ test "an unknown field alongside the known ones doesn't break decoding" <|
@@ -421,9 +638,12 @@ suite =
                                     (Just (Rect -14 -12 27 25))
                                     (Just Back)
                                     (Just 142)
-                                    [ Animation "closed" Nothing Nothing False (Frames [ "bank_clock3", "bank_clock2", "bank_clock1" ])
-                                    , Animation "open" Nothing Nothing False (Frames [ "bank_clock1", "bank_clock2", "bank_clock3" ])
+                                    [ Animation "closed" Nothing Nothing False (Frames [ "bank_clock3", "bank_clock2", "bank_clock1" ]) Nothing
+                                    , Animation "open" Nothing Nothing False (Frames [ "bank_clock1", "bank_clock2", "bank_clock3" ]) Nothing
                                     ]
+                                    Nothing
+                                    (Just (Vec2 9 -90))
+                                    (Just Back)
                                 ]
                             )
             , test "3 of the trimmed fixture's 5 objects have real animations, 5 animation entries total" <|

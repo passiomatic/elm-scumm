@@ -210,7 +210,7 @@ at =
 -}
 flat : String -> Bool -> Animation
 flat name loop =
-    Animation name Nothing Nothing loop (Frames [])
+    Animation name Nothing Nothing loop (Frames []) Nothing
 
 
 restingSuite : Test
@@ -271,7 +271,7 @@ playingSuite =
     let
         -- 3 frames at the 10 fps default: 100 ms a frame, 300 ms to play through.
         flare loop =
-            Animation "flare" Nothing Nothing loop (Frames [ "a", "b", "c" ])
+            Animation "flare" Nothing Nothing loop (Frames [ "a", "b", "c" ]) Nothing
 
         playing loop =
             Playing { startTime = at 1000, loop = loop }
@@ -293,13 +293,13 @@ playingSuite =
         [ describe "layers"
             [ test "a Layers animation draws its own layers" <|
                 \_ ->
-                    Animation "stand" Nothing Nothing False (Layers [ layer Nothing [ "a" ], layer (Just 4) [ "b" ] ])
+                    Animation "stand" Nothing Nothing False (Layers [ layer Nothing [ "a" ], layer (Just 4) [ "b" ] ]) Nothing
                         |> Animation.layers
                         |> List.map .fps
                         |> Expect.equal [ Nothing, Just 4 ]
             , test "a Frames animation is one layer, named after it, at its fps" <|
                 \_ ->
-                    Animation "open" (Just 12) Nothing False (Frames [ "a", "b" ])
+                    Animation "open" (Just 12) Nothing False (Frames [ "a", "b" ]) Nothing
                         |> Animation.layers
                         |> Expect.equal [ Layer "open" Nothing (Just 12) [ "a", "b" ] [] [] ]
             ]
@@ -331,7 +331,7 @@ playingSuite =
                 \_ ->
                     let
                         animation =
-                            Animation "stand" Nothing Nothing False (Layers [ layer Nothing [ "a", "b", "c" ], layer (Just 4) [ "d", "e" ] ])
+                            Animation "stand" Nothing Nothing False (Layers [ layer Nothing [ "a", "b", "c" ], layer (Just 4) [ "d", "e" ] ]) Nothing
                     in
                     Animation.layers animation
                         |> List.filterMap (Animation.frameAt (at 1260) (playing False) animation)

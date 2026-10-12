@@ -93,9 +93,8 @@ not this design-only reference asset): `loop: 1` appears 11 times there,
 across `hotDog1`-`4` and `fireball`/`fireball1`-`6`, and drives real
 ambient/default-animation looping now that objects render through the
 same live pipeline actors do (see `Engine.Actor.toEntity`).
-`layer` stays undecoded — still genuinely inexpressible without a field
-`Animation` doesn't otherwise need, and still only ever seen on debug
-pathfinding markers, not real rendered content.
+`layer` is decoded too (`Animation.layer`), only so Scene Studio can save
+a scene without losing it; nothing reads it yet.
 
 **Also found while checking the real data, independent of the flattening
 question**: a top-level animation entry can carry `flags` too (e.g.
@@ -187,12 +186,16 @@ type alias Costume =
     }
 
 
+{-| `layer` is a scene object animation's own `layer` key, kept only so
+saving a scene doesn't lose it -- nothing reads it yet.
+-}
 type alias Animation =
     { name : String
     , fps : Maybe Int
     , flags : Maybe Int
     , loop : Bool
     , content : Content
+    , layer : Maybe Int
     }
 
 
@@ -238,25 +241,40 @@ animationCodec =
 
 
 type alias RawAnimation =
-    { name : String
+    { layer : Maybe Int
+    , loop : Bool
+    , name : String
     , fps : Maybe Int
     , flags : Maybe Int
     , frames : List String
     , layers : List Layer
-    , loop : Bool
     }
 
 
+{-| Fields in the order the scene files write them, so encoding an
+unedited scene gives back the same bytes. `frames` is written whenever
+there are no `layers`, even empty (`{"name": "gone", "frames": []}` is
+a real object state).
+-}
 rawAnimationCodec : Codec RawAnimation
 rawAnimationCodec =
     Codec.object
-        (\name fps flags frames layerList loop -> RawAnimation name fps flags (Maybe.withDefault [] frames) (Maybe.withDefault [] layerList) (Maybe.withDefault False loop))
+        (\layer loop name fps flags frames layerList -> RawAnimation layer (Maybe.withDefault False loop) name fps flags (Maybe.withDefault [] frames) (Maybe.withDefault [] layerList))
+        |> Codec.optionalField "layer" .layer Codec.int
+        |> Codec.optionalField "loop" (\a -> if a.loop then Just True else Nothing) loopCodec
         |> Codec.field "name" .name Codec.string
         |> Codec.optionalField "fps" .fps Codec.int
         |> Codec.optionalField "flags" .flags Codec.int
-        |> Codec.optionalField "frames" (Engine.Helpers.nonEmpty .frames) (Codec.list Codec.string)
+        |> Codec.optionalField "frames"
+            (\a ->
+                if List.isEmpty a.layers then
+                    Just a.frames
+
+                else
+                    Nothing
+            )
+            (Codec.list Codec.string)
         |> Codec.optionalField "layers" (Engine.Helpers.nonEmpty .layers) (Codec.list layerCodec)
-        |> Codec.optionalField "loop" (\a -> if a.loop then Just True else Nothing) loopCodec
         |> Codec.buildObject
 
 
@@ -264,7 +282,7 @@ fromRaw : RawAnimation -> Codec Animation
 fromRaw raw =
     let
         animation content =
-            Codec.succeed (Animation raw.name raw.fps raw.flags raw.loop content)
+            Codec.succeed (Animation raw.name raw.fps raw.flags raw.loop content raw.layer)
     in
     case ( raw.frames, raw.layers ) of
         ( _ :: _, _ :: _ ) ->
@@ -288,7 +306,7 @@ toRaw animation =
                 Layers list ->
                     ( [], list )
     in
-    RawAnimation animation.name animation.fps animation.flags frames layerList animation.loop
+    RawAnimation animation.layer animation.loop animation.name animation.fps animation.flags frames layerList
 
 
 {-| Real per-object animation JSON entries carry `loop` as the integer

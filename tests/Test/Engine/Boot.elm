@@ -3,7 +3,8 @@ module Test.Engine.Boot exposing (suite)
 import AltMath.Vector2 as Vector2
 import Dict exposing (Dict)
 import Engine exposing (ActorId, WorldChange(..))
-import Engine.Actor as Actor exposing (Actor, Playback(..))
+import Engine.Actor as Actor exposing (Actor)
+import Engine.Animation exposing (Playback(..))
 import Engine.Boot as Boot exposing (BootError)
 import Engine.Rect as Rect
 import Engine.Natives as Natives

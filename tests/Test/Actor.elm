@@ -6,6 +6,7 @@ import Color
 import Dict exposing (Dict)
 import Engine exposing (ActorId, WorldChange(..))
 import Engine.Actor as Actor exposing (Actor)
+import Engine.Animation as Animation
 import Engine.Direction exposing (Direction(..))
 import Engine.Natives as Natives
 import Engine.Pathfinding as Pathfinding
@@ -1447,7 +1448,7 @@ queryStateSuite =
                         Actor.refreshLiveState (Dict.singleton 3002 actor) state
                             |> (\newState -> Zak.getField "_state" value newState)
                 in
-                ( stateField door, stateField (Actor.setState "open" Actor.Settled door) )
+                ( stateField door, stateField (Actor.setState "open" Animation.Settled door) )
                     |> Expect.equal ( Just Nil, Just (String "open") )
         , test "stamps _is_interactive from the object's interactive flag" <|
             \_ ->
@@ -1954,13 +1955,13 @@ threadHelpersSuite =
                     resting =
                         Actor.make 3005 "fireball"
                             |> Actor.setZakBehavior fireballValue
-                            |> Actor.setAnimation "gone" Actor.Settled
+                            |> Actor.setAnimation "gone" Animation.Settled
 
                     flaring =
-                        Actor.setAnimation "flare_up_down" (Actor.Playing { startTime = Time.millisToPosix 0, loop = False }) resting
+                        Actor.setAnimation "flare_up_down" (Animation.Playing { startTime = Time.millisToPosix 0, loop = False }) resting
 
                     settled =
-                        Actor.setAnimation "flare_up_down" Actor.Settled resting
+                        Actor.setAnimation "flare_up_down" Animation.Settled resting
 
                     ( _, dispatchState ) =
                         callGlobal "flare_and_wait" [ fireballValue ] (context (Actor.refreshLiveState (Dict.singleton 3005 resting) state0) (Dict.singleton 3005 resting))

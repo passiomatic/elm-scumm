@@ -1842,7 +1842,7 @@ applyChangesHelp dt changes model =
                 ActorPlayAnimation actorId animationName loop ->
                     let
                         newActors =
-                            updateActor actorId (Actor.setAnimation animationName (Actor.Playing { startTime = model.lastFrameTime, loop = loop })) model.actors
+                            updateActor actorId (Actor.setAnimation animationName (Animation.Playing { startTime = model.lastFrameTime, loop = loop })) model.actors
                     in
                     -- Fire-and-continue, same as ActorSay/ActorWalkToPosition --
                     -- Actor.play_animation/loop_animation have no
@@ -1853,10 +1853,10 @@ applyChangesHelp dt changes model =
                     let
                         playback =
                             if instant then
-                                Actor.Settled
+                                Animation.Settled
 
                             else
-                                Actor.Playing { startTime = model.lastFrameTime, loop = False }
+                                Animation.Playing { startTime = model.lastFrameTime, loop = False }
                     in
                     -- Fire-and-continue, like ActorPlayAnimation. Applies
                     -- to an object in any scene (all of them are actors from

@@ -3,7 +3,6 @@ module Engine.Actor exposing
     , CostumeAssets
     , Motor(..)
     , Place
-    , Playback(..)
     , UsePlace(..)
     , actorsInScene
     , absAnchor
@@ -12,14 +11,11 @@ module Engine.Actor exposing
     , actorZOrder
     , costumeName
     , findAt
-    , frameIndexAt
-    , frameNameAt
     , get
     , getWalking
     , isCloseTo
     , isTalking
     , isWalking
-    , layerOffset
     , make
     , natives
     , objectActors
@@ -27,9 +23,7 @@ module Engine.Actor exposing
     , placeIntoScene
     , refreshLiveState
     , renderScale
-    , resolveAnimationName
     , resolveUsePlace
-    , restingAnimation
     , say
     , sayLine
     , talkColor
@@ -60,7 +54,7 @@ module Engine.Actor exposing
     )
 
 {-| The `Actor` type -- characters and scene objects alike -- and
-everything about it: its parts (`Motor`, `CurrentAnimation`, `Playback`),
+everything about it: its parts (`Motor`, the `Engine.Animation.Current` it shows),
 what it does over time (`update`, walking, talking, animations), where it
 is and how it's drawn (`toEntity`), the actors in a scene
 (`actorsInScene`), and its side of Zak: the live state stamped on its
@@ -75,7 +69,7 @@ import Color exposing (Color)
 import Color.Extra
 import Dict exposing (Dict)
 import Engine exposing (ActorId, SceneId)
-import Engine.Animation exposing (Animation, Content(..), Layer)
+import Engine.Animation as Animation exposing (Animation, Layer, Playback(..))
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
@@ -126,13 +120,13 @@ type alias Actor =
     , motors : List Motor
     , zakBehavior : Maybe Value
 
-    {- What this actor shows right now (`CurrentAnimation`). `Nothing`
+    {- What this actor shows right now (`Engine.Animation.Current`). `Nothing`
        means it has no render data at all: a trigger, a spot, or a
        hotspot-only object like a street exit (`Engine.Actor.objectActor`).
        Everything else always has one: a character starts on `"stand"`, an
        object on its default or `initial_state` animation.
     -}
-    , animation : Maybe CurrentAnimation
+    , animation : Maybe Animation.Current
 
     {- The object's current state label, DeloresDev's `objectState`
        (`Actor.set_state`/`Actor.state`). Usually also the name of the
@@ -278,41 +272,6 @@ type alias Place =
 type UsePlace
     = Relative { offset : Vec2, facing : Direction }
     | Fixed Place
-
-
-{-| The animation an actor is showing: its name (a bare `"stand"`/`"walk"`
-gets the facing suffix at draw time, `Engine.Actor.resolveAnimationName`)
-and how it plays.
-
-Set by the engine when a walk starts and ends (`"walk"`/`"stand"`), by
-`Actor.play_animation`, and by `Actor.set_state`. Not a `Motor`: an
-animation blocks nothing and needs no per-tick advancement, the frame is
-computed from `playback` at draw time (`Engine.Actor.frameNameAt`).
--}
-type alias CurrentAnimation =
-    { name : String
-    , playback : Playback
-    }
-
-
-{-| How a `CurrentAnimation` plays.
-
-  - `Playing` runs from `startTime`. With `loop = False` it holds the
-    last frame once played through, no revert to idle, until `Main`
-    settles it (`Engine.Actor.settleIfFinished`). Looping idles
-    (`"stand"`/`"walk"`) start at the epoch (`Engine.Actor.sharedClock`),
-    so every actor's cycle runs on the same wall clock, as before.
-  - `Settled` shows the last frame, and is done: nothing plays any more
-    (`Engine.Actor.isAnimating`). Where a non-looping animation ends up
-    once played through (TWP's `Anim::disable()`), and where
-    DeloresDev's `INSTANT` starts one: an object's resting state
-    (`Actor.set_state(obj, s, true)`, `initial_state`, and objects at
-    load).
-
--}
-type Playback
-    = Playing { startTime : Posix, loop : Bool }
-    | Settled
 
 
 {-| Something an actor is currently doing that plays out over time. An actor
@@ -470,46 +429,6 @@ setState state playback actor =
         |> setAnimation state playback
 
 
-{-| A looping animation on the shared wall clock (the epoch), the way
-idle and walk cycles have always run: every actor's cycle stays in step
-with the frame time alone, whenever it started.
--}
-looping : Playback
-looping =
-    Playing { startTime = Time.millisToPosix 0, loop = True }
-
-
-{-| What an object shows before anything plays on it: DeloresDev's
-"`default` animation, else the first one", held `Settled` (its resting
-frame, the last one, as `objectState(obj, state, INSTANT)` does on scene
-entry), or `looping` when the animation is authored to loop (hot dogs,
-fireballs). `Nothing` for an object with no animations at all.
--}
-restingAnimation : List Animation -> Maybe CurrentAnimation
-restingAnimation animations =
-    let
-        resting =
-            case List.filter (\animation -> animation.name == "default") animations of
-                animation :: _ ->
-                    Just animation
-
-                [] ->
-                    List.head animations
-    in
-    resting
-        |> Maybe.map
-            (\animation ->
-                { name = animation.name
-                , playback =
-                    if animation.loop then
-                        looping
-
-                    else
-                        Settled
-                }
-            )
-
-
 {-| How long a line stays up, in seconds: TWP's `TalkingBase::setDuration`,
 
     (sayLineBaseTime + sayLineCharTime * characters) / (0.2 + sayLineSpeed)
@@ -603,7 +522,7 @@ instead. Backs `Actor.stop_walking(actor)`.
 stopWalking : Actor -> Actor
 stopWalking actor =
     if isWalking actor then
-        removeWalking actor |> setAnimation "stand" looping
+        removeWalking actor |> setAnimation "stand" Animation.looping
 
     else
         actor
@@ -797,7 +716,7 @@ objectActor id sceneId object =
                 }
             )
         |> setZOrder (Maybe.withDefault (objectZOrder 0) (Maybe.map objectZOrder object.zOrder))
-        |> (\actor -> { actor | animation = restingAnimation object.animations })
+        |> (\actor -> { actor | animation = Animation.resting object.animations })
 
 
 absHotspot : Actor -> Rect
@@ -867,7 +786,7 @@ make id name =
     , sceneId = Nothing
     , motors = []
     , zakBehavior = Nothing
-    , animation = Just { name = "stand", playback = looping }
+    , animation = Just { name = "stand", playback = Animation.looping }
     , state = Nothing
     , currentCostume = Nothing
     , costumeSize = Nothing
@@ -1123,60 +1042,6 @@ setZOrder zOrder actor =
     { actor | zOrder = zOrder }
 
 
-{-| Maps `Actor.direction` (`Engine.Direction`, `Front/Right/Back/Left`
--- the same vocabulary `Engine.Scene.ObjectEntry.useDirection` already
-used, and the only `Direction` type left in this codebase now that
-`Actor.direction` itself was migrated onto it) onto DeloresDev's own
-real animation-name suffix and whether it needs mirroring. `Front`
-(moving toward camera)/`Back` (away) line up directly; `Right` is
-`"right"`. **`Left` has no real art at all** -- checked directly against
-every one of the 98 real entries in `Animation/DeloresAnimation.json`:
-exactly three directional suffixes exist per verb (`_front`/`_back`/
-`_right`), never `_left` -- so `Left` reuses the real `_right` frame
-with `flip = True` (`Engine.Sprite.toEntity`'s own `flip` parameter mirrors
-it in place).
--}
-poseSuffix : Direction -> ( String, Bool )
-poseSuffix direction =
-    case direction of
-        Front ->
-            ( "front", False )
-
-        Back ->
-            ( "back", False )
-
-        Right ->
-            ( "right", False )
-
-        Left ->
-            ( "right", True )
-
-
-{-| Resolves a `play_animation`-requested name against a
-costume's own real animation list, exactly matching the real reference
-engine's own two-step rule (`engines/twp/object.cpp`'s `Object::play`/
-`suffix()`, checked directly against the real ScummVM source): try `name`
-as a **literal exact match first** (covers a full name like `"kick_back"`);
-only if no such `Animation.name` exists does it append the actor's
-current-direction suffix (`poseSuffix`) and use that instead (covers a
-bare convenience name like `"kick"`/`"stand"`/`"reach_med"`). Doesn't
-itself guarantee the suffixed fallback exists either -- `layerFrame`
-already fails soft on an unresolvable name, same as any other missing
-animation/layer.
--}
-resolveAnimationName : List Animation -> Direction -> String -> String
-resolveAnimationName animations direction name =
-    if List.any (\animation -> animation.name == name) animations then
-        name
-
-    else
-        let
-            ( suffix, _ ) =
-                poseSuffix direction
-        in
-        name ++ "_" ++ suffix
-
-
 {-| The one additional layer composited on top of the base head layer
 (`head1`) --
 DeloresDev's own idle "blink" behavior (`watchBlink` in the real engine: a
@@ -1184,8 +1049,8 @@ scripted layer-visibility toggle, not baked into any animation's frame
 data). **Not universal** -- checked directly against
 `Animation/DeloresAnimation.json`: present for `stand_front`/`stand_right`,
 absent for `stand_back` (no eyes visible from behind) and every `walk_*`
-(never authored for walking) -- `layerFrame` naturally resolves to
-`Nothing` wherever it doesn't exist, same as any other missing layer.
+(never authored for walking) -- where it doesn't exist there's simply
+no such layer to draw.
 -}
 blinkLayerName : String
 blinkLayerName =
@@ -1196,7 +1061,7 @@ blinkLayerName =
 up -- picked, not measured: no real timing data exists for this (it's a
 runtime script behavior in the original engine, not animation data).
 Both are plain milliseconds so `isBlinking` can stay a pure function of
-the wall clock, matching `layerFrame`'s own frame-cycling style -- no
+the wall clock, as frames are (`Engine.Animation.frameAt`) -- no
 stored timer, no `Msg`, no subscription.
 -}
 blinkPeriodMs : Int
@@ -1219,85 +1084,31 @@ isBlinking time =
     modBy blinkPeriodMs (Time.posixToMillis time) < blinkDurationMs
 
 
-{-| Playback rate when neither the layer nor the animation itself sets
-`fps`: TWP's `DEFAULT_FPS` (`engines/twp/scenegraph.cpp`). DeloresDev's
-own value is inside its engine.
--}
-defaultAnimationFps : Float
-defaultAnimationFps =
-    10
-
-
-{-| Which frame of `frames` is current: the arithmetic `toEntity` uses for
-a `Frames` animation and for each layer of a `Layers` one. See
-`frameIndexAt` for the rules.
--}
-frameNameAt : Posix -> Playback -> Bool -> Maybe Int -> List String -> Maybe String
-frameNameAt time playback authoredLoop fps frames =
-    frameIndexAt time playback authoredLoop fps (List.length frames)
-        |> Maybe.andThen (\index -> frames |> List.drop index |> List.head)
-
-
-{-| How long one frame stays up, in milliseconds, at `fps` (or
-`defaultAnimationFps` when it's not set).
--}
-frameDurationMs : Maybe Int -> Int
-frameDurationMs fps =
-    round (1000 / (fps |> Maybe.map toFloat |> Maybe.withDefault defaultAnimationFps))
-
-
-{-| How long `animation` takes to play through once, in milliseconds: its
-frames, or its slowest layer, each at its own fps.
--}
-playDurationMs : Animation -> Int
-playDurationMs animation =
-    case animation.content of
-        Frames frames ->
-            List.length frames * frameDurationMs animation.fps
-
-        Layers layers ->
-            layers
-                |> List.map (\layer -> List.length layer.frames * frameDurationMs layer.fps)
-                |> List.maximum
-                |> Maybe.withDefault 0
-
-
 {-| Turns a non-looping animation that has played through into `Settled`,
-TWP's `Anim::disable()` (`engines/twp/scenegraph.cpp`). What's drawn
+TWP's `Anim::disable()` (`Engine.Animation.isFinished`). What's drawn
 doesn't change, the last frame either way; what changes is that the actor
 is no longer animating (`isAnimating`). `animations` are the actor's own
 (its costume's, or its scene object's); a name that isn't one of them
 settles too, as TWP has no animation to play then.
-
-Looping ones (asked to, or authored to) never settle.
 -}
 settleIfFinished : Posix -> List Animation -> Actor -> Actor
 settleIfFinished time animations actor =
     case actor.animation of
-        Just ({ playback } as current) ->
-            case playback of
-                Playing { startTime, loop } ->
-                    let
-                        name =
-                            resolveAnimationName animations (shownDirection actor) current.name
+        Just current ->
+            let
+                finished =
+                    case Animation.resolve (shownDirection actor) current.name animations of
+                        Just animation ->
+                            Animation.isFinished time current.playback animation
 
-                        finished =
-                            case List.filter (\animation -> animation.name == name) animations of
-                                animation :: _ ->
-                                    not (loop || animation.loop)
-                                        && (Time.posixToMillis time - Time.posixToMillis startTime >= playDurationMs animation)
+                        Nothing ->
+                            True
+            in
+            if finished then
+                { actor | animation = Just { current | playback = Settled } }
 
-                                [] ->
-                                    True
-                    in
-                    if finished then
-                        { actor | animation = Just { current | playback = Settled } }
-
-                    else
-                        actor
-
-                Settled ->
-                    actor
+            else
+                actor
 
         Nothing ->
             actor
@@ -1321,68 +1132,6 @@ isAnimating actor =
 
         Nothing ->
             False
-
-
-{-| The index of the current frame, out of `frameCount` (`Nothing` when
-there are none). The index, not just the name, since a layer's per-frame
-`offsets` line up with it (`layerOffset`).
-
-  - `Settled` is the last frame (DeloresDev's `INSTANT`).
-  - `Playing` counts frames from `startTime`. Looping wraps (`modBy`),
-    otherwise it holds the last frame once played through. The effective
-    loop is `loop || authoredLoop`, the TWP rule (`engines/twp/
-    scenegraph.cpp:344`, `Anim::setAnim`: `_loop = loop || anim->loop;`):
-    a script can add a loop, never suppress an authored one.
-
--}
-frameIndexAt : Posix -> Playback -> Bool -> Maybe Int -> Int -> Maybe Int
-frameIndexAt time playback authoredLoop fps frameCount =
-    if frameCount <= 0 then
-        Nothing
-
-    else
-        let
-            frameDuration =
-                frameDurationMs fps
-        in
-        Just
-            (case playback of
-                Settled ->
-                    frameCount - 1
-
-                Playing { startTime, loop } ->
-                    let
-                        rawIndex =
-                            (Time.posixToMillis time - Time.posixToMillis startTime) // frameDuration
-                    in
-                    if loop || authoredLoop then
-                        modBy frameCount rawIndex
-
-                    else
-                        clamp 0 (frameCount - 1) rawIndex
-            )
-
-
-{-| How far a layer's frame `index` is moved from the actor's position, in
-scene space: its `offsets[index]` (none past the end of the list), as TWP's
-`Anim::update` applies it (`engines/twp/scenegraph.cpp:387-392`), with the
-x mirrored when the actor faces left, like the sprite itself. The data is
-already top-down (`scripts/convert_animation.py` flips DeloresDev's y-up
-offsets once). Applied before scaling, so the offset shrinks with the
-actor.
--}
-layerOffset : Direction -> Int -> Layer -> Vec2
-layerOffset direction index layer =
-    case layer.offsets |> List.drop index |> List.head of
-        Just offset ->
-            if direction == Left then
-                vec2 -offset.x offset.y
-
-            else
-                offset
-
-        Nothing ->
-            Vector2.zero
 
 
 {-| Which of a layered animation's own layers should draw this frame,
@@ -1442,20 +1191,18 @@ renderScale scale actor =
 
 {-| An actor's own entities for this frame, one path for every actor:
 
-  - the animation named by `actor.animation` is looked up in
-    `costumeAssets.animations`, exact name first, else with the facing
-    suffix (`resolveAnimationName`);
-  - its `content` says which frames to draw: a `Frames` animation is one
-    sprite at `actor.zOrder`; a `Layers` one is a sprite per visible layer
-    (`visibleLayers`: `actor.hiddenLayers`, the blink), at
-    `actor.zOrder + index`, each moved by its frame's own offset
-    (`layerOffset`);
-  - every sprite shares the same placement: flipped when the actor faces
-    left (`poseSuffix`; scene objects always face right), and scaled by
-    `renderScale` around `pivot`.
+  - `actor.animation` is looked up in `costumeAssets.animations` for the
+    direction the actor is shown facing (`Engine.Animation.resolve`);
+  - each of its visible layers (`Engine.Animation.layers`, `visibleLayers`:
+    `actor.hiddenLayers`, the blink) is a sprite of its current frame
+    (`Engine.Animation.frameAt`), at `actor.zOrder + index`, moved by the
+    frame's own offset (`Engine.Animation.offsetAt`);
+  - every sprite shares the same placement: mirrored when the actor faces
+    left (scene objects always face right), and scaled by `renderScale`
+    around `pivot`.
 
 `[]` for an actor with no render data (`actor.animation` is `Nothing`), or
-when the resolved name doesn't match a real animation or frame.
+when the name doesn't resolve to one of its animations.
 
 `scale` is the scene's scale curve at the actor's feet (`Main.elm`'s
 `actorEntities`, `Engine.Scene.scaleAt`), and `pivot` the point it scales
@@ -1472,11 +1219,12 @@ toEntity projectionMatrix camera ambientColor time costumeAssets scale pivot act
 
         Just current ->
             let
-                ( _, flip ) =
-                    poseSuffix (shownDirection actor)
+                direction =
+                    shownDirection actor
 
-                animationName_ =
-                    resolveAnimationName costumeAssets.animations (shownDirection actor) current.name
+                -- There's no left-facing art (`Engine.Animation.suffix`).
+                flipped =
+                    direction == Left
 
                 -- `offset` moves the whole sprite, the pivot it scales
                 -- around included.
@@ -1485,36 +1233,19 @@ toEntity projectionMatrix camera ambientColor time costumeAssets scale pivot act
                         |> Maybe.map
                             (\geometry ->
                                 ( zOrder
-                                , Sprite.toEntity projectionMatrix camera ambientColor costumeAssets.texture (Vector2.add position actor.offset) (Vector2.add pivot actor.offset) (renderScale scale actor) flip geometry
+                                , Sprite.toEntity projectionMatrix camera ambientColor costumeAssets.texture (Vector2.add position actor.offset) (Vector2.add pivot actor.offset) (renderScale scale actor) flipped geometry
                                 )
                             )
 
                 layerSprite animation ( index, layer ) =
-                    frameIndexAt time current.playback animation.loop layer.fps (List.length layer.frames)
+                    Animation.frameAt time current.playback animation layer
                         |> Maybe.andThen
-                            (\frameIndex ->
-                                layer.frames
-                                    |> List.drop frameIndex
-                                    |> List.head
-                                    |> Maybe.andThen (sprite (actor.zOrder + index) (Vector2.add actor.position (layerOffset actor.direction frameIndex layer)))
+                            (\frame ->
+                                sprite (actor.zOrder + index) (Vector2.add actor.position (Animation.offsetAt flipped frame.index layer)) frame.name
                             )
-
-                entities animation =
-                    case animation.content of
-                        Frames frames ->
-                            frameNameAt time current.playback animation.loop animation.fps frames
-                                |> Maybe.andThen (sprite actor.zOrder actor.position)
-                                |> Maybe.map List.singleton
-                                |> Maybe.withDefault []
-
-                        Layers layers ->
-                            visibleLayers time actor layers
-                                |> List.filterMap (layerSprite animation)
             in
-            costumeAssets.animations
-                |> List.filter (\animation -> animation.name == animationName_)
-                |> List.head
-                |> Maybe.map entities
+            Animation.resolve direction current.name costumeAssets.animations
+                |> Maybe.map (\animation -> visibleLayers time actor (Animation.layers animation) |> List.filterMap (layerSprite animation))
                 |> Maybe.withDefault []
 
 
@@ -1628,7 +1359,7 @@ walkTo sourceSize regions target facing actor =
 
         firstLeg :: remaining ->
             { actor | direction = Vector2.toDirection (Vector2.direction firstLeg actor.position) }
-                |> setAnimation "walk" looping
+                |> setAnimation "walk" Animation.looping
                 |> replaceMotor (Walking { target = firstLeg, remaining = remaining, facing = facing })
 
 
@@ -1845,7 +1576,7 @@ updateWalking dt actor =
                     [] ->
                         ( True
                         , removeMotor (Walking data) onTarget
-                            |> setAnimation "stand" looping
+                            |> setAnimation "stand" Animation.looping
                             |> faceIfAny data.facing
                         )
 
@@ -2225,7 +1956,7 @@ walkToPositionEffect state actorValue actorId targetValue extra =
 `"play_animation"` effect naming `actor`'s id, the raw `animation` name
 as given, and whether it loops. Not resolved here -- `animation` is only
 matched against the actor's own real costume data (exact name first,
-else direction-suffixed, see `resolveAnimationName`) once it's actually
+else direction-suffixed, see `Engine.Animation.resolve`) once it's actually
 applied, at render time (`Actor.toEntity`), since that's the only place
 the costume's own animation list is in scope.
 

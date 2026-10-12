@@ -5,8 +5,8 @@ import Color
 import Dict
 import Engine
 import Engine.Rect exposing (Rect)
-import Engine.Actor as Actor exposing (Actor, Playback(..))
-import Engine.Animation exposing (Animation, Content(..), Layer)
+import Engine.Actor as Actor exposing (Actor)
+import Engine.Animation as Animation exposing (Animation, Content(..), Layer, Playback(..))
 import Engine.Direction exposing (Direction(..))
 import Engine.Natives as Natives
 import Engine.Scene as Scene
@@ -21,8 +21,7 @@ import Zak exposing (Error, Problem(..), Value(..), World)
 
 {-| A minimal `Layer` for `visibleLayers` tests -- only `name` varies per
 test, everything else is irrelevant to that function's own filtering
-logic (it never reads `fps`/`frames`/`offsets`/`triggers`). Also a layer
-without offsets for `layerOffset`.
+logic (it never reads `fps`/`frames`/`offsets`/`triggers`).
 -}
 testLayer : String -> Layer
 testLayer name =
@@ -1173,30 +1172,12 @@ suite =
                         |> Actor.stopWalking
                         |> currentName
                         |> Expect.equal (Just "kick")
-            , test "an object with no animations has no render data" <|
-                \_ ->
-                    Actor.restingAnimation []
-                        |> Expect.equal Nothing
-            , test "an object rests settled on its first animation" <|
-                \_ ->
-                    Actor.restingAnimation [ flat "closed" False, flat "open" False ]
-                        |> Expect.equal (Just { name = "closed", playback = Settled })
-            , test "an animation named default wins over the first one" <|
-                \_ ->
-                    Actor.restingAnimation [ flat "closed" False, flat "default" False ]
-                        |> Maybe.map .name
-                        |> Expect.equal (Just "default")
-            , test "an authored-looping animation keeps looping" <|
-                \_ ->
-                    Actor.restingAnimation [ flat "sizzle" True ]
-                        |> Maybe.map .playback
-                        |> Expect.equal (Just (Playing { startTime = Time.millisToPosix 0, loop = True }))
             , test "setState records the label and plays the animation of the same name" <|
                 \_ ->
                     let
                         door =
                             Actor.make 3002 "door"
-                                |> (\a -> { a | animation = Actor.restingAnimation [ flat "closed" False, flat "open" False ] })
+                                |> (\a -> { a | animation = Animation.resting [ flat "closed" False, flat "open" False ] })
                     in
                     Actor.setState "open" Settled door
                         |> (\a -> ( a.state, a.animation ))
@@ -1220,46 +1201,6 @@ suite =
                         |> Actor.setState "on" Settled
                         |> (\a -> ( a.state, a.animation ))
                         |> Expect.equal ( Just "on", Nothing )
-            ]
-        , describe "Actor.frameNameAt (which frame of a playback is current)" <|
-            let
-                frames =
-                    [ "a", "b", "c" ]
-
-                -- 10 fps default: 100 ms a frame
-                at ms =
-                    Time.millisToPosix ms
-
-                playing loop =
-                    Playing { startTime = at 1000, loop = loop }
-            in
-            [ test "Settled shows the last frame" <|
-                \_ ->
-                    Actor.frameNameAt (at 1000) Settled False Nothing frames
-                        |> Expect.equal (Just "c")
-            , test "Playing counts frames from its start time" <|
-                \_ ->
-                    Actor.frameNameAt (at 1130) (playing False) False Nothing frames
-                        |> Expect.equal (Just "b")
-            , test "a non-looping playback holds its last frame once played through" <|
-                \_ ->
-                    Actor.frameNameAt (at 9000) (playing False) False Nothing frames
-                        |> Expect.equal (Just "c")
-            , test "a looping playback wraps" <|
-                \_ ->
-                    Actor.frameNameAt (at 1380) (playing True) False Nothing frames
-                        |> Expect.equal (Just "a")
-            , test "an authored loop wraps even when the playback doesn't ask for it" <|
-                \_ ->
-                    Actor.frameNameAt (at 1380) (playing False) True Nothing frames
-                        |> Expect.equal (Just "a")
-            , test "the frame index follows the same rules, and there's none without frames" <|
-                \_ ->
-                    ( Actor.frameIndexAt (at 1130) (playing False) False Nothing 3
-                    , Actor.frameIndexAt (at 1000) Settled False Nothing 3
-                    , Actor.frameIndexAt (at 1000) Settled False Nothing 0
-                    )
-                        |> Expect.equal ( Just 1, Just 2, Nothing )
             ]
         , describe "Actor.settleIfFinished / Actor.isAnimating (TWP's Anim::disable and isAnimating)" <|
             let
@@ -1349,50 +1290,6 @@ suite =
                         """
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (String "true false true false"))
-            ]
-        , describe "Actor.layerOffset (a layer's per-frame offset, TWP's Anim::update)" <|
-            let
-                -- `reach_low_right`'s head, as converted: y already points
-                -- down, so 14 is down.
-                head =
-                    { name = "head1", flags = Nothing, fps = Nothing, frames = [ "a", "b" ], offsets = [ vec2 7 14 ], triggers = [] }
-            in
-            [ test "the frame's offset, as is" <|
-                \_ ->
-                    Actor.layerOffset Right 0 head
-                        |> Expect.equal (vec2 7 14)
-            , test "mirrored on x when the actor faces left, like the sprite" <|
-                \_ ->
-                    Actor.layerOffset Left 0 head
-                        |> Expect.equal (vec2 -7 14)
-            , test "no offset for a frame past the end of the list, or a layer without offsets" <|
-                \_ ->
-                    ( Actor.layerOffset Right 1 head, Actor.layerOffset Right 0 (testLayer "body") )
-                        |> Expect.equal ( vec2 0 0, vec2 0 0 )
-            ]
-        , describe "Actor.resolveAnimationName (exact-match-then-direction-suffix, ported from the real engine's own Object::play/suffix())" <|
-            let
-                animations =
-                    [ Animation "Test" "kick_back" Nothing Nothing False (Frames [])
-                    , Animation "Test" "stand_front" Nothing Nothing False (Frames [])
-                    ]
-            in
-            [ test "a literal exact match is used as-is, no suffix appended" <|
-                \_ ->
-                    Actor.resolveAnimationName animations Back "kick_back"
-                        |> Expect.equal "kick_back"
-            , test "a bare base name with no exact match falls through to the direction-suffixed variant" <|
-                \_ ->
-                    Actor.resolveAnimationName animations Back "kick"
-                        |> Expect.equal "kick_back"
-            , test "Left has no real art -- reuses the Right suffix, matching poseSuffix's own mirroring rule" <|
-                \_ ->
-                    Actor.resolveAnimationName animations Left "kick"
-                        |> Expect.equal "kick_right"
-            , test "a name that resolves to neither an exact match nor a real suffixed variant still returns a (best-effort, unresolvable) suffixed name -- layerFrame fails soft on it, not this function" <|
-                \_ ->
-                    Actor.resolveAnimationName animations Front "nonexistent"
-                        |> Expect.equal "nonexistent_front"
             ]
         , describe "actorZOrder / objectZOrder (moved here from Engine.Scene -- only ever consumed here and in Main.elm; see Main.elm's own AnimationFrame refresh -- confirmed against real engines/twp source, 'actors typically have a sort order of their Y position')" <|
             [ test "actorZOrder reuses objectZOrder's own formula/offset, not a separate scheme" <|

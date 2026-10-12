@@ -110,7 +110,7 @@ sample each other's `u`. Mirroring only the pixels would leave an
 asymmetrically trimmed frame on the wrong side of the box, off by a
 different amount each frame -- a walk cycle's body visibly shakes facing
 left (DeloresDev has no `_left` art, only a runtime mirror of `_right`:
-see `Engine.Actor.poseSuffix`).
+see `Engine.Animation.suffix`).
 -}
 spriteRects : Float -> Float -> Vec2 -> Bool -> FrameGeometry -> { destRect : Vec4, uvRect : Vec4 }
 spriteRects atlasWidth atlasHeight center flip geometry =

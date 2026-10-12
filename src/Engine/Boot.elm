@@ -53,9 +53,10 @@ resolvable everywhere else once the function returns; plain Zak `let` is
 properly lexically scoped and couldn't do this alone.
 -}
 
-import Engine.Actor as Actor exposing (Actor, Playback(..))
+import Engine.Actor as Actor exposing (Actor)
 import Dict exposing (Dict)
 import Engine exposing (ActorId, SceneId, WorldChange(..))
+import Engine.Animation as Animation
 import Engine.Scene as Scene exposing (Scene)
 import List.Zipper as Zipper exposing (Zipper)
 import Zak exposing (Value(..), World)
@@ -293,13 +294,13 @@ table entries state =
 
 {-| A definition's authored `initial_state = "..."`: the object starts in
 that state, settled on its last frame (`Actor.set_state(obj, s, true)`),
-instead of on its default animation (`Engine.Actor.restingAnimation`).
+instead of on its default animation (`Engine.Animation.resting`).
 -}
 applyInitialState : World -> Value -> Actor -> Actor
 applyInitialState state value actor =
     case Zak.getField "initial_state" value state of
         Just (String initialState) ->
-            Actor.setState initialState Settled actor
+            Actor.setState initialState Animation.Settled actor
 
         _ ->
             actor

@@ -1,6 +1,13 @@
-module Engine.Animation exposing (Animation, Content(..), Layer, animationCodec, codec)
+module Engine.Animation exposing
+    ( Animation, Content(..), Layer, animationCodec, codec
+    , Current, Playback(..), looping, resting
+    , find, resolve, suffix
+    , layers, frameAt, offsetAt, isFinished
+    )
 
-{-| DeloresDev's real "Actor animation rig" format — `Animation/<Name>.json`
+{-| Animations, and playing them.
+
+The data is DeloresDev's real "Actor animation rig" format — `Animation/<Name>.json`
 (confirmed against the real, complete `Animation/DeloresAnimation.json`,
 101 named animations; matches `design/DeloresDev Engine Overview.md`'s own
 documented shape, lines 187-215). Despite the `.json` extension this file
@@ -9,6 +16,14 @@ a bare (unwrapped) pair of top-level fields instead of one root object,
 and `NULL` instead of `null` — so each costume in `Game/Animation/` is
 converted to real JSON by `scripts/convert_animation.py`; this module
 only ever decodes real JSON.
+
+**Playing an animation is TWP's `Anim` (`engines/twp/scenegraph.cpp`).**
+`Current` is what an actor shows, by name, and `Playback` how it plays.
+Nothing advances per tick: `frameAt` works the frame out from the time,
+`isFinished` says when a non-looping one has played through, and
+`offsetAt` gives a layer frame's offset. A `Frames` animation plays as
+one layer (`layers`), as TWP's `Anim` plays an animation's own frames and
+its child layers alike.
 
 **Flattened to one `Animation` type — no separate file-level wrapper.**
 The JSON root is `{"sheet": "...", "animations": [...]}`; rather than a
@@ -93,7 +108,7 @@ writes the object shape instead, letting `offsets` reuse the one shared
 into scene space (top-down), as the scene converter does for object
 offsets: DeloresDev's point y up (`reach_low_front` moves its head by
 y = -13, down), so a converted offset is used as is at draw time
-(`Engine.Actor.layerOffset`).
+(`offsetAt`).
 
 **What `triggers`/`flags` actually mean, for later study — traced
 through the real `engines/twp` source, not yet acted on here:**
@@ -132,12 +147,14 @@ through the real `engines/twp` source, not yet acted on here:**
         metadata as far as the engine's own logic goes.
 -}
 
-import AltMath.Vector2 exposing (Vec2)
+import AltMath.Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
+import Engine.Direction exposing (Direction(..))
 import Engine.Helpers
 import Json.Decode as Decode
 import Json.Encode as Encode
+import Time exposing (Posix)
 
 
 type alias Animation =
@@ -221,7 +238,7 @@ type alias RawAnimation =
 rawAnimationCodec : Codec RawAnimation
 rawAnimationCodec =
     Codec.object
-        (\name fps flags frames layers loop -> RawAnimation name fps flags (Maybe.withDefault [] frames) (Maybe.withDefault [] layers) (Maybe.withDefault False loop))
+        (\name fps flags frames layerList loop -> RawAnimation name fps flags (Maybe.withDefault [] frames) (Maybe.withDefault [] layerList) (Maybe.withDefault False loop))
         |> Codec.field "name" .name Codec.string
         |> Codec.optionalField "fps" .fps Codec.int
         |> Codec.optionalField "flags" .flags Codec.int
@@ -251,7 +268,7 @@ fromRaw sheet raw =
 toRaw : Animation -> RawAnimation
 toRaw animation =
     let
-        ( frames, layers ) =
+        ( frames, layerList ) =
             case animation.content of
                 Frames list ->
                     ( list, [] )
@@ -259,7 +276,7 @@ toRaw animation =
                 Layers list ->
                     ( [], list )
     in
-    RawAnimation animation.name animation.fps animation.flags frames layers animation.loop
+    RawAnimation animation.name animation.fps animation.flags frames layerList animation.loop
 
 
 {-| Real per-object animation JSON entries carry `loop` as the integer
@@ -288,3 +305,261 @@ layerCodec =
         |> Codec.optionalField "offsets" (Engine.Helpers.nonEmpty .offsets) (Codec.list Vector2.codec)
         |> Codec.optionalField "triggers" (Engine.Helpers.nonEmpty .triggers) (Codec.list (Codec.nullable Codec.string))
         |> Codec.buildObject
+
+
+
+-- PLAYING
+
+
+{-| The animation an actor shows: its name, and how it plays.
+
+The name is the one asked for: a bare `"stand"`/`"walk"` gets the facing
+suffix every time it's looked up (`resolve`), so it follows the actor as
+it turns. Set by the engine when a walk starts and ends, by
+`Actor.play_animation` and by `Actor.set_state`.
+
+-}
+type alias Current =
+    { name : String
+    , playback : Playback
+    }
+
+
+{-| How an animation plays.
+
+  - `Playing` runs from `startTime`. With `loop = False` it holds the
+    last frame once played through, until it's settled (`isFinished`,
+    `Engine.Actor.settleIfFinished`).
+  - `Settled` shows the last frame, and is done: TWP's `Anim::disable()`,
+    where a non-looping animation ends up, and where DeloresDev's
+    `INSTANT` starts one (an object's resting state, `initial_state`,
+    `Actor.set_state(obj, s, true)`).
+
+-}
+type Playback
+    = Playing { startTime : Posix, loop : Bool }
+    | Settled
+
+
+{-| A looping animation on the shared wall clock (the epoch): every actor's
+idle and walk cycles stay in step with the frame time alone, whenever
+they started.
+-}
+looping : Playback
+looping =
+    Playing { startTime = Time.millisToPosix 0, loop = True }
+
+
+{-| What an object shows before anything plays on it: DeloresDev's
+"`default` animation, else the first one", `Settled` on its last frame
+(as `objectState(obj, state, INSTANT)` does on scene entry), or `looping`
+when it's authored to loop (hot dogs, fireballs). `Nothing` for an object
+with no animations.
+-}
+resting : List Animation -> Maybe Current
+resting animations =
+    (case find "default" animations of
+        Just animation ->
+            Just animation
+
+        Nothing ->
+            List.head animations
+    )
+        |> Maybe.map
+            (\animation ->
+                { name = animation.name
+                , playback =
+                    if animation.loop then
+                        looping
+
+                    else
+                        Settled
+                }
+            )
+
+
+{-| The animation called `name`, exactly.
+-}
+find : String -> List Animation -> Maybe Animation
+find name animations =
+    animations
+        |> List.filter (\animation -> animation.name == name)
+        |> List.head
+
+
+{-| The animation `name` stands for when facing `direction`, TWP's
+`Object::play`/`suffix()` (`engines/twp/object.cpp`): `name` exactly if
+there is one (`"kick_back"`), else `name` with the facing's `suffix`
+(`"kick"` facing back is `"kick_back"`). `Nothing` when neither exists.
+-}
+resolve : Direction -> String -> List Animation -> Maybe Animation
+resolve direction name animations =
+    case find name animations of
+        Just animation ->
+            Just animation
+
+        Nothing ->
+            find (name ++ "_" ++ suffix direction) animations
+
+
+{-| The animation name suffix for a facing. There's no `_left` art in any
+DeloresDev costume (only `_front`/`_back`/`_right`), so facing left uses
+the `_right` animation, drawn mirrored (`Engine.Actor.toEntity`).
+-}
+suffix : Direction -> String
+suffix direction =
+    case direction of
+        Front ->
+            "front"
+
+        Back ->
+            "back"
+
+        Right ->
+            "right"
+
+        Left ->
+            "right"
+
+
+{-| What `animation` draws, as layers: its own, or its frames as a single
+layer, named after the animation, at the animation's `fps`. So a `Frames`
+and a `Layers` animation play, draw and finish the same way.
+-}
+layers : Animation -> List Layer
+layers animation =
+    case animation.content of
+        Frames frames ->
+            [ { name = animation.name
+              , flags = animation.flags
+              , fps = animation.fps
+              , frames = frames
+              , offsets = []
+              , triggers = []
+              }
+            ]
+
+        Layers list ->
+            list
+
+
+{-| The frame `layer` of `animation` shows at `time`: its index (a layer's
+`offsets` line up with it, `offsetAt`) and its name. `Nothing` for a layer
+with no frames.
+
+  - `Settled` shows the last frame.
+  - `Playing` counts frames from `startTime`, at the layer's `fps`. A
+    looping one wraps; otherwise it holds the last frame once played
+    through.
+
+-}
+frameAt : Posix -> Playback -> Animation -> Layer -> Maybe { index : Int, name : String }
+frameAt time playback animation layer =
+    let
+        frameCount =
+            List.length layer.frames
+    in
+    if frameCount <= 0 then
+        Nothing
+
+    else
+        let
+            index =
+                case playback of
+                    Settled ->
+                        frameCount - 1
+
+                    Playing { startTime } ->
+                        let
+                            elapsedFrames =
+                                (Time.posixToMillis time - Time.posixToMillis startTime) // frameDurationMs layer.fps
+                        in
+                        if loops playback animation then
+                            modBy frameCount elapsedFrames
+
+                        else
+                            clamp 0 (frameCount - 1) elapsedFrames
+        in
+        layer.frames
+            |> List.drop index
+            |> List.head
+            |> Maybe.map (\name -> { index = index, name = name })
+
+
+{-| How far a layer's frame `index` is moved from the actor, in scene space:
+its `offsets[index]` (none past the end of the list), with x mirrored
+when the actor is drawn `flipped`, like the sprite, as TWP's
+`Anim::update` applies it (`engines/twp/scenegraph.cpp`). The data is
+already top-down (`scripts/convert_animation.py` flips DeloresDev's y-up
+offsets once).
+-}
+offsetAt : Bool -> Int -> Layer -> Vec2
+offsetAt flipped index layer =
+    case layer.offsets |> List.drop index |> List.head of
+        Just offset ->
+            if flipped then
+                vec2 -offset.x offset.y
+
+            else
+                offset
+
+        Nothing ->
+            Vector2.zero
+
+
+{-| Whether `animation`, played as `playback`, is done at `time`: settled,
+or not looping and played through, that is its slowest layer has shown
+its last frame for a frame's time (TWP's `Anim` disables itself once all
+its layers are). A looping one never is.
+-}
+isFinished : Posix -> Playback -> Animation -> Bool
+isFinished time playback animation =
+    case playback of
+        Settled ->
+            True
+
+        Playing { startTime } ->
+            not (loops playback animation)
+                && (Time.posixToMillis time - Time.posixToMillis startTime >= playDurationMs animation)
+
+
+{-| Whether a playback loops: asked to, or authored to. TWP's
+`Anim::setAnim`, `_loop = loop || anim->loop`: a script can add a loop,
+never take an authored one away.
+-}
+loops : Playback -> Animation -> Bool
+loops playback animation =
+    case playback of
+        Playing { loop } ->
+            loop || animation.loop
+
+        Settled ->
+            False
+
+
+{-| How long `animation` takes to play through once, in milliseconds: its
+slowest layer, each at its own fps.
+-}
+playDurationMs : Animation -> Int
+playDurationMs animation =
+    layers animation
+        |> List.map (\layer -> List.length layer.frames * frameDurationMs layer.fps)
+        |> List.maximum
+        |> Maybe.withDefault 0
+
+
+{-| How long one frame stays up, in milliseconds, at `fps`, or at
+`defaultFps` when it isn't set.
+-}
+frameDurationMs : Maybe Int -> Int
+frameDurationMs fps =
+    round (1000 / (fps |> Maybe.map toFloat |> Maybe.withDefault defaultFps))
+
+
+{-| Playback rate when neither the layer nor the animation sets `fps`:
+TWP's `DEFAULT_FPS` (`engines/twp/scenegraph.cpp`). DeloresDev's own value
+is inside its engine.
+-}
+defaultFps : Float
+defaultFps =
+    10

@@ -805,25 +805,27 @@ sceneFileDecoder =
         |> Decode.map DroppedSceneFile
 
 
-{-| Today's toolbar+stage+sidebar layout -- only reachable once both
-`scene` and `spriteSheet` are `Loaded` (see `view`'s own `case`), same
-markup as before this module accepted drops at all.
+{-| The toolbar across the whole window, and below it the objects panel,
+the stage and the inspector side by side -- only reachable once both
+`scene` and `spriteSheet` are `Loaded` (see `view`'s own `case`).
+`min-height: 0` on the row lets the panels scroll inside it rather than
+stretch the page past the window.
 -}
 viewLoadedLayout : Model -> Scene -> SpriteSheet -> List (Html Msg)
 viewLoadedLayout model scene sheet =
     [ div
         [ style "display" "flex"
+        , style "flex-direction" "column"
         , style "flex" "1"
         , style "min-width" "0"
         ]
-        [ viewObjectsListPanel model scene
+        [ viewToolbar model scene
         , div
-            [ style "flex" "1"
-            , style "min-width" "0"
-            , style "display" "flex"
-            , style "flex-direction" "column"
+            [ style "display" "flex"
+            , style "flex" "1"
+            , style "min-height" "0"
             ]
-            [ viewToolbar model scene
+            [ viewObjectsListPanel model scene
             , div
                 [ -- The scene is almost always wider (and can be taller) than
                   -- the browser window at `zoom`, so this is a real scrollable
@@ -845,6 +847,7 @@ viewLoadedLayout model scene sheet =
                   -- scene.
                   id sceneViewportId
                 , style "flex" "1"
+                , style "min-width" "0"
                 , style "display" "flex"
                 , style "align-items" "center"
                 , style "justify-content" "center"
@@ -852,8 +855,8 @@ viewLoadedLayout model scene sheet =
                 , style "background" "#1e1e1e"
                 ]
                 [ viewScene model.zoom model.selectedObjectName model.hiddenLayerZOrders model.ambientLightEnabled model.lightsVisible model.walkboxesVisible scene sheet ]
+            , viewInspector model
             ]
-        , viewInspector model
         ]
     ]
 

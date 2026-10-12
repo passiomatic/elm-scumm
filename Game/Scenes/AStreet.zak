@@ -1,71 +1,247 @@
 # ----------------------------------------------------------------------------
 #
-#  Tentative: same treatment `src/Game/Diner.zak` already got -- a real
-#  scene's geometry (src/Game/AStreet.json, decoded by Engine.Scene) paired
-#  with Zak-defined scene behavior (this file), attached the same way via
-#  Engine.Boot.attachBehaviors and Scene.runEnter/runExit.
+#  AStreet: the street with the Nickel News, the Post Office and Madame
+#  Morena's bookstore, reached from MainStreet's `AStreetDoor`. Ported from
+#  DeloresDev's `Scripts/Rooms/AStreet.dinky`; every line is the real
+#  game's own text.
 #
-#  This is NOT a faithful port of the real src/Game/AStreet.dinky -- checked
-#  that file directly first, and its real `enter` depends entirely on
-#  subsystems this engine doesn't have yet:
-#    - a localized "note headline" system (TEXT/SAY string-table macros,
-#      assignHeadline's random-per-playthrough text assignment to the 12
-#      nickelNoteN objects) driven from preEnter -- there's no `preEnter`
-#      hook at all here either (Scene.runEnter/runExit only ever look for
-#      `enter`/`exit`, see Scene.elm's own zakHook), so it's dropped, not
-#      just simplified.
-#    - two startthread'd loops (saleSign, flashPhone) built on
-#      objectState/roomLightEnable/breaktime-in-a-loop and the story-state
-#      natives heardAbout/randomodds/SETTING -- none of which exist yet
-#      (Engine.Actor's natives are only say_line/shut_up/walk_to so far).
-#    - GLOBAL(hired_lenore_state)-conditional actor placement/animation
-#      (actorAt/actorUsePos/actorLockFacing/playAnimation) swapping Peter,
-#      Chuckie and Lenore in or out along with the trashcan/leatherChair --
-#      there's no GLOBAL/story-state storage yet, and no way to spawn an
-#      Elm Actor from a Zak script at all.
-#    - a 53-object (43 "star" + 10 "starB") objectOffset/twinkleStar
-#      lighting loop -- twinkleStar has no equivalent native here.
-#  So, matching Diner.zak's own precedent: `enter`/`exit` below are a
-#  minimal stand-in that proves the mechanism, not a recreation of
-#  AStreet's real content. Its 30+ other DEFINE_OBJECTs (doors, signs,
-#  the phone booth, the dumpster, the bottle, ...) aren't ported at all --
-#  same reasoning Diner.zak already gave: turning a bound object into a
-#  real, renderable, clickable Actor needs work Engine.Scene.BoundObject's
-#  own doc already flags as separately out of scope.
+#  Not ported, and why:
+#    - photos and stories (`for_story`, `bad_story`, `is_trash`,
+#      `photo_name`, `photo_reach`, `no_photo`) and `article`: no story
+#      system yet.
+#    - `ONCE(...)` lines: only the first line is said, as elsewhere in the
+#      port, until `ONCE` itself is ported.
+#    - sounds (`playSoundAt`, `door_sound`, `trashFire`), scene lights
+#      (`roomLightEnable`), `objectUseLighting` and the stars' `twinkleStar`:
+#      kept as commented lines where they belong.
+#    - Peter and Chuckie sitting by the trash can fire, and Lenore: the
+#      characters aren't defined yet. `GLOBAL(hired_lenore_state)` doesn't
+#      exist either, so `enter` always takes its `== 0` branch, the game's
+#      start.
+#    - `heardAbout` (the flashbacks' clue): no story globals yet. The
+#      flashbacks' glitch itself is ported.
+#    - The Post Office, the Nickel News and the bookstore don't exist yet,
+#      so their doors open and close but don't lead anywhere (no `to_door`).
 #
-#  Correction: AStreet does NOT connect directly to Diner -- an earlier
-#  version of this comment claimed otherwise and was wrong. The real
-#  dinky content's own scene graph is Diner <-> MainStreet <-> AStreet:
-#  Diner's front door (src/Game/Diner.dinky's MainStreetDoor) goes to
-#  `@MainStreet.dinerDoor`, and MainStreet's own `AStreetDoor` object is
-#  what goes to `@AStreet.mainStreetDoor` (`src/Game/MainStreet.dinky`,
-#  now added alongside its own tentative `MainStreet.zak`). AStreet's own
-#  `mainStreetDoor` object (a plain walkto, no `to_door`) is the door back
-#  the other way. So this scene's real neighbor is MainStreet, not Diner.
-#
-#  `enter`/`exit`, the street exit back to MainStreet (`mainStreetDoor`)
-#  and the `bottle` Delores can pick up are defined.
-#
-#  Wired into the live game via Engine.Boot -- this file is fetched for
-#  real (Engine.Assets.fetchText, per Engine.Boot.sourceUrls), not a
-#  compiled-in copy. AStreet <-> MainStreet is wired both ways.
+#  The other objects in `AStreet.json` (`aStreetBarDoor`, the bulletin
+#  board, the spots, `triggerGrass`, `pergolaTrigger`, ...) have no script
+#  in the real game either; they stay JSON-only.
 #
 # ----------------------------------------------------------------------------
 
-# Deferred into a function, called from `Boot.zak`'s own `main()` --
-# same reasoning as `Diner.zak`'s own `defineDiner` (see its header):
-# `define_scene` registers its own result as a global itself
-# (`Engine.Natives`' own `bindGlobal`), so `AStreet` stays resolvable
-# everywhere else despite being defined from inside this function.
+# Deferred into a function, called from `Boot.zak`'s own `main()` -- same
+# reasoning as the other scenes: `define_scene` registers `AStreet` as a
+# global itself.
 let defineAStreet = function():
     let AStreet = define_scene("AStreet", {
+        # Real `_noteHeadlines`: what the Nickel News notes say, given out by
+        # `assign_headline`. The real comment: keep the ThimbleCon ad first,
+        # since logic must be done when it is read out.
+        note_headlines = [
+            { name = "ThimbleCon advertisement", lines = [
+                "It's time to do the ThimbleCon with ThimbleCon '88!",
+                "Sci-fi shows and movies, comic books, and the latest computer and video game technology!",
+                "Get your tickets before they are all gone." ] },
+            { name = "official notice", lines = [
+                "Please stop throwing your old cans and bottles into the backyard of my bookstore.",
+                "I know how to curse you!" ] },
+            { name = "personals advertisement", lines = [
+                "Wanted - Clothes Donations",
+                "Help Lenore out with some classy clothes.",
+                "I'd rather you hadn't worn them, but I guess I can't be picky." ] },
+            { name = "banking advertisement", lines = [
+                "Safely First Savings - Where saving safely is saving smartly!",
+                "The stock market is soaring, we don't see it coming down anytime soon!" ] },
+            { name = "public service announcement", lines = [
+                "Your sheriff wants you to be green and clean-a-reno!",
+                "Don't litter on the highway or vandalize the storefronts!" ] },
+            { name = "PillowBear™ advertisement", lines = [
+                "The latest PillowBears™ are almost here!",
+                "New colors for 1988!" ] },
+            { name = "plumbing advertisement", lines = [
+                "Pigeon Sisters Plumbing",
+                "'So let us fix your leaking waters'",
+                "'Nothing is faster'",
+                "'than the Pigeon daughters'" ] },
+            { name = "missed connection ad", lines = [
+                "Looking for Love",
+                "Seeking the person hanging out at the Vista last night.",
+                "I think we might have a connection." ] },
+            { name = "old advertisement", lines = [
+                "Razor and the Scummettes playing live at The Hitchin' Post!",
+                "Support by GT and the Suction Cups.",
+                "Mechanical bull rides free all night!" ] },
+            { name = "weathered advertisement", lines = [
+                "Stupendous Brothers Traveling Circus",
+                "Headline Act - Ransome the Clown!",
+                "Family show starts at 2pm." ] },
+            { name = "radio advertisement", lines = [
+                "Turn your dials to KSCUM 198.7 FM for the gnarliest hits from local artists!",
+                "DJ Cassie says 'I hope you like Tuna Head!'" ] },
+            { name = "official announcement", lines = [
+                "Ceremony at City Hall",
+                "City Hall is being renamed the Chuck E. Edmund City Hall...",
+                "...in honor of everything Chuck has done for the town.",
+                "Get better Chuck. We miss you." ] }
+        ],
+
+        # Real `assignHeadline(obj, headline)`: `headline` counts from 1.
+        assign_headline = function(self, note, headline):
+            let index = headline - 1
+            if index < 0 or index >= Array.length(self.note_headlines):
+                return nil
+            end
+            let headline_text = Array.get(self.note_headlines, index)
+            note.name = headline_text.name
+            note.verb_read = function(note_self):
+                Actor.say_line(Delores, headline_text.lines)
+                return nil
+            end
+            return nil
+        end,
+
+        # Real `saleSign`: the bookstore's sale sign blinks for as long as
+        # Delores is here. Its thread belongs to the scene.
+        sale_sign = function(self):
+            let sign = self.bookStoreSaleSign
+            Thread.start(function():
+                while true:
+                    Actor.set_state(sign, ON)
+                    # roomLightEnable(1, YES) -- not ported: lights can't be switched on and off yet (design/Lighting.md)
+                    Thread.wait_for(0.5)
+                    Actor.set_state(sign, OFF)
+                    # roomLightEnable(1, NO) -- not ported: lights can't be switched on and off yet
+                    Thread.wait_for(0.5)
+                end
+                return nil
+            end)
+            return nil
+        end,
+
+        # Real `flashPhone`: most of the time nothing; otherwise a flashback,
+        # the phone and its phone book flickering in and out.
+        flash_phone = function(self):
+            if Random.odds(FLASHBACK_ODDS):
+                return nil
+            end
+            # heardAbout("phone", YES, YES) -- not ported: no story globals yet
+            let phone = self.phone
+            let phone_book = self.phoneBook
+            Thread.start(function():
+                # playSoundAt(SOUNDID(quiet_glitch), phone) -- not ported: no audio yet
+                for i in Array.range(1, 5):
+                    Actor.set_state(phone, Random.pick([HERE, GONE]))
+                    Actor.set_state(phone_book, Random.pick([HERE, GONE]))
+                    Thread.wait_for(0.1)
+                end
+                Actor.set_state(phone, GONE)
+                Actor.set_state(phone_book, GONE)
+                return nil
+            end)
+            return nil
+        end,
+
+        # Real `preEnter`'s headlines are given out here, at the start of
+        # `enter`: there's no `preEnter` hook. Nothing can be clicked before
+        # `enter` runs, so the notes are named in time either way.
         enter = function(self, from_door):
-            Actor.say_line(Delores, "Looks like the Nickel News is still open.")
+            for i in Array.range(1, 12):
+                self.assign_headline(self, Table.get(self, String.format("nickelNote%d", [i])), i)
+            end
+
+            self.sale_sign(self)
+            Actor.set_state(self.phoneBook, GONE)
+            Actor.set_state(self.phone, GONE)
+
+            # The real `GLOBAL(hired_lenore_state) == 0` branch, the game's
+            # start. Peter and Chuckie sitting here (`actorAt`,
+            # `actorUsePos`, `actorLockFacing`, `playAnimation(..., "sit")`)
+            # aren't ported: they aren't defined yet.
+            Actor.set_state(self.trashcan, "fire")
+            Actor.set_state(self.trashcanFire, "fire")
+            Actor.set_state(self.leatherChair, HERE)
+
+            # objectUseLighting(leatherChair, YES) -- not ported: lighting can't be switched per object yet
+
+            # The stars are drawn 815 px further right than their positions.
+            # twinkleStar(...) -- not ported: no twinkling yet
+            for i in Array.range(1, 43):
+                Actor.set_offset(Table.get(self, String.format("star%d", [i])), { x = 815, y = 0 })
+            end
+            for i in Array.range(1, 10):
+                Actor.set_offset(Table.get(self, String.format("starB%d", [i])), { x = 815, y = 0 })
+            end
+
+            Actor.set_state(self.willie, GONE)
             return nil
         end,
         exit = function(self):
             return nil
         end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        # door_sound = { open=SOUNDID(slidingDoorOpen), close=SOUNDID(slidingDoorClose) } -- not ported: no audio yet
+        # to_door = @PostOffice.door -- not ported: the Post Office isn't a scene yet
+        postOfficeDoor = define_object("postOfficeDoor", {
+            name = "Post Office door",
+            is_door = true,
+            verb_use_desc = "Enter Post Office"
+        }),
+
+        # to_door = @Nickel.door -- not ported: the Nickel News isn't a scene yet
+        nickelDoor = define_object("nickelDoor", {
+            name = "Nickel News door",
+            is_door = true,
+            verb_use_desc = "Enter Nickel News"
+        }),
+
+        # Real `nickelNote1`..`12`: plain tables named "note", until
+        # `assign_headline` renames them and gives them `verb_read`.
+        nickelNote1 = define_object("nickelNote1", { name = "note" }),
+        nickelNote2 = define_object("nickelNote2", { name = "note" }),
+        nickelNote3 = define_object("nickelNote3", { name = "note" }),
+        nickelNote4 = define_object("nickelNote4", { name = "note" }),
+        nickelNote5 = define_object("nickelNote5", { name = "note" }),
+        nickelNote6 = define_object("nickelNote6", { name = "note" }),
+        nickelNote7 = define_object("nickelNote7", { name = "note" }),
+        nickelNote8 = define_object("nickelNote8", { name = "note" }),
+        nickelNote9 = define_object("nickelNote9", { name = "note" }),
+        nickelNote10 = define_object("nickelNote10", { name = "note" }),
+        nickelNote11 = define_object("nickelNote11", { name = "note" }),
+        nickelNote12 = define_object("nickelNote12", { name = "note" }),
+
+        # Bare `{}`s in the real game; here they need `define_object` so the
+        # scene stamps their ids (`Actor.set_state` in `enter`).
+        trashcanFire = define_object("trashcanFire", {}),
+        leatherChair = define_object("leatherChair", {}),
+        phone = define_object("phone", {}),
+        phoneBook = define_object("phoneBook", {}),
+        willie = define_object("willie", {}),
+
+        # Real `stateChange` plays the fire sound and turns light 0 on while
+        # it burns -- not ported: no audio, and lights can't be switched yet.
+        trashcan = define_object("trashcan", {
+            name = "trash can",
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "It's a burning trash can!")
+                return nil
+            end,
+            verb_kick = function(self):
+                Thread.with_input_off(function():
+                    Actor.play_animation(Delores, "kick")
+                    Thread.wait_for(0.5)
+                    Actor.say_line(Delores, "Ouch! My toe!")
+                    return nil
+                end)
+                return nil
+            end,
+            verb_pick_up = function(self):
+                Actor.say_line(Delores, "That's too hot to put in my inventory-hole.")
+                return nil
+            end
+        }),
 
         # Real `mainStreetDoor` (AStreet.dinky:258-265): a street exit back
         # to MainStreet, the mirror of MainStreet's `AStreetDoor`.
@@ -78,9 +254,7 @@ let defineAStreet = function():
             end
         }),
 
-        # Real `bottle` (AStreet.dinky:268-285). Only the first line of its
-        # look-at is said: the second is a `ONCE(...)` line, not ported
-        # (as in `Alleyway.zak`).
+        # Real `bottle` (AStreet.dinky:268-285).
         bottle = define_object("bottle", {
             name = "bottle",
             reach = REACH_LOW,
@@ -91,6 +265,77 @@ let defineAStreet = function():
             verb_pick_up = function(self):
                 pickup_object(Inventory.bottle)
                 Actor.set_state(self, GONE)
+                return nil
+            end
+        }),
+
+        bookStoreSaleSign = define_object("bookStoreSaleSign", {
+            name = "sign",
+            looked_at = false,
+            verb_look_at = function(self):
+                self.looked_at = true
+                Actor.say_line(Delores, "Looks like Madame Morena is having one of her never ending occult sales.")
+                return nil
+            end
+        }),
+
+        # to_door = @BookStore.outsideDoor -- not ported: the bookstore isn't a scene yet
+        bookStoreDoor = define_object("bookStoreDoor", {
+            name = "bookstore door",
+            is_door = true,
+            verb_use_desc = "Enter Occult Bookstore"
+        }),
+
+        # The real one says its lines the first time only, with
+        # `ONCE(YES)`; a `once` trigger does the same by turning itself off.
+        bookStoreTrigger = define_object("bookStoreTrigger", {
+            once = true,
+            trigger_enter = function(self, actor):
+                Actor.say_line(Delores, "Looks like Madame Morena turned off her “spooky” motion sensors.", "She wasn't fooling anyone with those.", "And yes, I was using air-quotes.")
+                return nil
+            end
+        }),
+
+        phoneTrigger = define_object("phoneTrigger", {
+            trigger_leave = function(self, actor):
+                AStreet.flash_phone(AStreet)
+                return nil
+            end
+        }),
+
+        dumpster = define_object("dumpster", {
+            name = "dumpster",
+            reach = REACH_HIGH,
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "Filled to the brim with smelly trash.")
+                return nil
+            end
+        }),
+
+        # Real `willieTrigger`: a flashback of Willie in Peter's leather
+        # chair. `GLOBAL(hired_lenore_state)` would stop it once Lenore is
+        # hired; it's always 0 here.
+        willieTrigger = define_object("willieTrigger", {
+            trigger_leave = function(self, actor):
+                if Random.odds(FLASHBACK_ODDS):
+                    return nil
+                end
+                # heardAbout("willie1", YES, YES) -- not ported: no story globals yet
+                let chair = AStreet.leatherChair
+                let willie = AStreet.willie
+                Thread.start(function():
+                    # playSoundAt(SOUNDID(quiet_glitch), willie) -- not ported: no audio yet
+                    for i in Array.range(1, 7):
+                        # actorHidden(lenore/peter/chuckie, randomfrom(YES, YES, YES, NO)) -- not ported: the characters aren't defined yet
+                        Actor.set_state(chair, Random.pick([HERE, GONE]))
+                        Actor.set_state(willie, Random.pick([HERE, GONE]))
+                        Thread.wait_for(0.1)
+                    end
+                    # actorHidden(lenore/peter/chuckie, NO) -- not ported: the characters aren't defined yet
+                    Actor.set_state(chair, HERE)
+                    Actor.set_state(willie, GONE)
+                    return nil
+                end)
                 return nil
             end
         })

@@ -2108,7 +2108,9 @@ natives =
 {-| `Actor.say_line(actor, line, ...)` — queues a `"say_line"` effect naming
 `actor`'s id and its lines, said one after the other (TWP's
 `sayLine(actor, text, ...)`). A `nil` line is skipped, as DeloresDev's
-`sayLine` does, and with no lines left nothing is queued. When something
+`sayLine` does, and with no lines left nothing is queued. The lines can
+also come as one array (`Actor.say_line(actor, ["One", "Two"])`), as
+TWP's `sayOrMumbleLine` takes them (`actorlib.cpp`). When something
 is queued, `actor._is_talking` turns `true` at once (`expectLiveState`).
 `actor` must
 already be a table with an `id` field (i.e. one `define_actor` produced) —
@@ -2121,7 +2123,7 @@ sayLine : List Value -> World -> Result Problem ( Value, World )
 sayLine args world =
     case args of
         actorValue :: ((_ :: _) as lineValues) ->
-            case ( Engine.actorId world actorValue, sayLineTexts lineValues ) of
+            case ( Engine.actorId world actorValue, sayLineTexts (sayLineValues world lineValues) ) of
                 ( Nothing, _ ) ->
                     Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
 
@@ -2141,6 +2143,19 @@ sayLine args world =
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| The lines `say_line` was given: an array's items when the first one is
+an array, as TWP reads them, otherwise the arguments themselves.
+-}
+sayLineValues : World -> List Value -> List Value
+sayLineValues world values =
+    case values of
+        ((Array _) as lines) :: _ ->
+            Zak.items lines world |> Maybe.withDefault []
+
+        _ ->
+            values
 
 
 {-| `say_line`'s lines with the `nil`s dropped, or the first value that is

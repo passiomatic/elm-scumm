@@ -92,6 +92,11 @@ const CLOSED = "closed"
 const ON = "on"
 const OFF = "off"
 const GONE = "gone"
+const HERE = "here"
+
+# Real `SETTING(flashback_odds)` (`Settings.dinky`): how often a flashback
+# trigger does nothing. Read with `Random.odds`, as the real `randomodds`.
+const FLASHBACK_ODDS = 0.95
 
 # How high an actor reaches for an object (its `reach` field) before a
 # verb runs, and for how long (`Defines.dinky:76-83`); an object with no

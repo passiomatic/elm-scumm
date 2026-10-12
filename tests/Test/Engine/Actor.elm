@@ -108,6 +108,11 @@ suite =
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nActor.say_line(taylor, nil, nil)\nreturn nil"
                         |> Result.map (Tuple.second >> hostEffects >> List.filter (\e -> e.name == "say_line"))
                         |> Expect.equal (Ok [])
+            , test "an array of lines says its items, as TWP's sayLine takes them" <|
+                \_ ->
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nActor.say_line(taylor, [\"One\", nil, \"Two\"])\nreturn nil"
+                        |> Result.map (Tuple.second >> hostEffects >> List.filter (\e -> e.name == "say_line"))
+                        |> Expect.equal (Ok [ { name = "say_line", args = [ Number 1000, String "One", String "Two" ] } ])
             , test "wrong line type" <|
                 \_ ->
                     runWithState "let taylor = define_actor(\"Taylor\", {})\nreturn Actor.say_line(taylor, 1)"

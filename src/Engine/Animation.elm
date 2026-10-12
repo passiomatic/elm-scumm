@@ -9,6 +9,7 @@ module Engine.Animation exposing
     , codec
     , find
     , frameAt
+    , frameDurationMs
     , isFinished
     , layers
     , looping

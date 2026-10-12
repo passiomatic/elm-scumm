@@ -58,6 +58,10 @@ include("SystemHelpers.zak")
 include("InventoryHelpers.zak")
 include("Inventory.zak")
 
+# The story system: the assignment's stories and which are photographed
+# (real `Note.dinky`, a room there, a plain table here).
+include("Note.zak")
+
 # Every character (real `DefineActors.dinky`). Like the scenes below, the
 # file only defines `define_all_actors`; `main()` calls it.
 include("Actors.zak")
@@ -117,6 +121,11 @@ include("Scenes/MainStreet.zak")
 # "Blow up mansion" (the strange device).
 const DEBUG_SCENARIO = nil
 
+# Real `DEBUG(force_story)`: a story name adds it to the assignment as a
+# sixth story (unless it was dealt anyway), to test photographing it;
+# `nil` deals the usual five.
+const FORCE_STORY = nil
+
 let start_debug_scenario = function(name):
     if name == "Photograph Ransome Poster":
         # Bathroom.has_power/tried_switch, its light switch on and its
@@ -135,6 +144,8 @@ let main = function():
     print("Boot.zak: main() running...")
     define_all_actors()
     Actor.select(Delores)
+    # Real `Boot.dinky:132`, right after selecting Delores.
+    Note.create_stories(FORCE_STORY)
     defineDiner()
     defineAStreet()
     defineAlleyway()

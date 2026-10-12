@@ -1,0 +1,86 @@
+# Stories
+
+How DeloresDev's story system works, what we port, and where the work stands. It's a working design log, like the other `design/` docs. For which puzzles lead to which story, see `design/Puzzle Dependencies.md`.
+
+**Sources:** DeloresDev's scripts in the local checkout (`~/Projects/DeloresDev/Scripts/`):
+- `Rooms/Note.dinky` (**Note**): the story state and the assignment close-up;
+- `Inventory.dinky`: the camera's `takePhoto`, the photo item and the assignment;
+- `Rooms/Nickel.dinky` (`checkPhotos`) and `Yacks/Natalie.yack`: Natalie's review and the turn-in;
+- `Boot.dinky` and `Settings.dinky`: the call at boot and the debug settings.
+
+## How it works
+
+The game is a photography job:
+1. **The assignment.** Natalie's assignment lists **5 stories** for this session.
+2. **Shooting.** A photo counts when its subject's `for_story` names one of them; the story is then ticked off.
+3. **Turning in.** With 5 ticked, Delores turns the assignment in to Natalie. The ticked stories are saved as completed, and the session ends.
+4. **The next session** deals 5 of the stories not completed yet.
+5. **The ending.** There are 30 stories, so it takes six sessions. The turn-in that leaves none uncompleted plays the ending.
+
+Most puzzles exist to make a story's subject photographable.
+
+### The story state (`Note.dinky`)
+- **Data.** `story_master_list` holds the 30 story keys "in order of difficulty", in six groups of five. `story_data` maps each key to its line on the assignment. `old_timey` has a line but isn't in the list, so it's never dealt.
+- **Three arrays:**
+  - `completed_stories`: every session's, persistent;
+  - `active_stories`: this session's;
+  - `active_photos_taken`: the active ones photographed so far.
+- **`createStories`** (Note:103-159) runs once at boot (`Boot.dinky:132`):
+  1. A ripple shuffle: each neighboring pair swaps on a coin flip, so a story moves at most one place earlier.
+  2. The completed stories are filtered out, and the first 5 left are kept and shuffled. A session therefore deals roughly from the easiest stories left.
+  3. Fewer than 5 left (a safety net) tops the deal up with random completed ones.
+  4. All 30 completed (a crash before the ending) starts over.
+- **Queries:**
+  - `isActiveStory(list)` and `isStoryIn(story, list)` take a comma-separated list, since a `for_story` can name several stories (`"thimbleweed_county,videogames"`);
+  - `isStoryPhotographed`;
+  - `isDone`: 5 photographed, counting stories, not the photos Delores holds;
+  - `totalLeftToTurnin`.
+- **Updates:**
+  - `takePhoto(story)` records an active story;
+  - `saveGame` is "the only place data is saved": it merges the photographed stories into `completed_stories` and saves them, with `bathroom_power`, as private prefs.
+
+### Taking a photo (`Inventory.dinky:98-231`)
+1. **Refusals:** no film left; the dark Bathroom; a duplicate shot (keyed on the subject's key, scene, name and story).
+2. **A new photo** clones `Inventory.photo`, with `photo_of` (article plus `photo_name` or name), `photo_good` (its story is active) and `keep_photo`.
+3. **The shot:** Delores walks to the subject's `usepos2`, its `<key>PhotoSpot` or the subject itself, or just turns (`photo_no_move`/`photo_dir`). She plays the `take_photo_*` animations at the subject's `photo_reach`. There's a flash, and the photo is picked up.
+4. **Scoring:** every story in `for_story` goes to `Note.takePhoto`. If one is active, the assignment icon bounces and she says a "good shot" line. Otherwise the subject's `bad_story` gives a hint: either one `[story, line]` pair or a list of them, the first whose story is active and not photographed yet.
+
+### The photo item (`Inventory.dinky:261-288`)
+- "It's a photo of %s."
+- It can be tossed into an `is_trash` object, unless it's good or `keep_photo` ("I'd better hold onto this one.").
+
+### Natalie (`Nickel.dinky:118-186`, `Natalie.yack`)
+- **The review** ("Want to see my work so far?") grades each photo, then throws away the photos that are neither good nor kept.
+- **"I think I'm done"** (when `isDone`) calls `saveGame`. Then comes either the ending or "The prototype is now over."
+- **Film:** she gives +3 shots when 2 or fewer are left.
+
+## Plan and status
+
+| Phase | What | Status |
+|---|---|---|
+| 1 | Story state: `Game/Note.zak`, `String.split` in elm-zak, `FORCE_STORY`, reading the assignment as a stand-in | done |
+| 2 | Photos: `Inventory.photo`, the rest of `camera.take_photo` | |
+| 3 | Content: the story fields (`for_story`, `bad_story`, `photo_name`, `photo_reach`, `no_photo`, `article`, `is_trash`, `keep_photo`) on the four ported scenes' objects and actors, and the MainStreet subjects they need | |
+| later | With the Nickel: Natalie's review and turn-in, persisting `completed_stories`, the real assignment close-up | |
+
+### Phase 1: what's where
+- **`Game/Note.zak`.** A plain `Note` table (DeloresDev's Note is a close-up room, which we don't have), so calls keep DeloresDev's shape: `Note.is_active_story(...)`. Its state is private, in `_`-prefixed globals.
+  - **Functions:** `create_stories(force_story)`, `active_stories()` (a copy), `story_text(story)`, `is_active_story`, `is_story_photographed`, `is_story_in`, `take_photo`, `is_done`, `total_completed_count`, `total_tasks_count`, `total_left_to_turn_in`, `save_game`.
+  - **`is_active_story(nil)`** is `false`, for a subject without a story.
+- **`String.split(string, separator)`** (elm-zak) splits the comma lists. Dinky's `strsplit` takes a single-character marker; ours takes any separator.
+- **`Game/Boot.zak`:**
+  - `include("Note.zak")`;
+  - `main()` calls `Note.create_stories(FORCE_STORY)` right after `Actor.select(Delores)`, as `Boot.dinky:132` does.
+- **`FORCE_STORY`** (DeloresDev's `DEBUG(force_story)`) adds a sixth story, to test a story that isn't dealt. A misspelled name stops boot with `FORCE_STORY: '<name>' is not a valid story.`
+- **Reading the assignment** (`Inventory.assignment`'s `verb_read`) is a stand-in for the close-up: Delores says each active story's line, with "Got it." after the photographed ones (our text).
+
+### Divergences, deliberate
+- **Persistence.** `completed_stories` lasts until the page reloads, and nothing calls `save_game` until the turn-in exists. When it does, the prefs need a store (localStorage), which the engine doesn't have yet.
+- **Forcing an already-dealt story** leaves the assignment alone. DeloresDev appends it anyway and lists it twice.
+- **Array stand-ins.** `arrayresize` and `arrayfindremove` are written in Zak (`_first_of`, `_without`) until elm-zak has `Array.slice` and `Array.remove` (elm-zak's `design/Array API Gaps.md`).
+
+### Not ported
+- `bathroom_power`, saved and restored with the stories: no Bathroom yet.
+- `DEBUG(watch_ending)`, `DEBUG(unlimited_photos)`, `DEBUG(retake_photos)`.
+- `debugCompleteAllAssignments`.
+- **Deferred from phase 2:** the flash (`overlayFlashColor`), the assignment's bounce (`bounceInventory`), the shutter sound, and the dark-Bathroom refusal.

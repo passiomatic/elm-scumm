@@ -27,6 +27,7 @@ sources =
     , ( "Helpers.zak", "Helpers.zak" )
     , ( "Inventory.zak", "Inventory.zak" )
     , ( "InventoryHelpers.zak", "InventoryHelpers.zak" )
+    , ( "Note.zak", "Note.zak" )
     , ( "Scenes/AStreet.zak", "Scenes/AStreet.zak" )
     , ( "Scenes/Alleyway.zak", "Scenes/Alleyway.zak" )
     , ( "Scenes/Diner.zak", "Scenes/Diner.zak" )
@@ -125,4 +126,4 @@ costumes =
 
 totalFiles : Int
 totalFiles =
-    79
+    80

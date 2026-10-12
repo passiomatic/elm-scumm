@@ -170,7 +170,7 @@ The five severities were chosen to match the handful of `console.*` methods a br
 
 ## String
 
-A namespace for string-related functions. `from` was the seed of it; `length`, `is_empty`, `reverse`, `replace`, and `append` are its first real *manipulation* functions — Zak's counterparts to Elm's `String.length`/`String.isEmpty`/`String.reverse`/`String.replace`/`String.append` — added the same "small, evidence-backed core, extended later" way `Array`'s own build-out already followed. `slice` landed the same way, once porting real DeloresDev's `VERB_OK` mechanism needed to derive a name like `"verb_ok_dance"` from `"verb_dance"` — inserting text after a known prefix, not something any whole-string function above can do.
+A namespace for string-related functions. `from` was the seed of it; `length`, `is_empty`, `reverse`, `replace`, and `append` are its first real *manipulation* functions — Zak's counterparts to Elm's `String.length`/`String.isEmpty`/`String.reverse`/`String.replace`/`String.append` — added the same "small, evidence-backed core, extended later" way `Array`'s own build-out already followed. `slice` landed the same way, once porting real DeloresDev's `VERB_OK` mechanism needed to derive a name like `"verb_ok_dance"` from `"verb_dance"` — inserting text after a known prefix, not something any whole-string function above can do. `split` came with the story system: a subject's `for_story` can name several stories, comma-separated.
 
 Every function below is pure, with no mutating form and no `!` suffix for any of them — not a per-function naming choice, but because a `String` has no identity to mutate in the first place: unlike `Array`/`Table`, a `String` value carries its own contents directly rather than referencing a shared, mutable heap cell (see "Strings" in the language reference). The mutate-vs-derive question "Arrays" describes simply doesn't arise here.
 
@@ -182,6 +182,7 @@ Every function below is pure, with no mutating form and no `!` suffix for any of
 | `String.reverse(string)` | `string`, reversed. Inherited directly from Elm's own `String.reverse`: surrogate-pair aware (an emoji reverses as one whole unit, not two swapped halves), but not grapheme-cluster aware (a base character plus a separate combining-diacritic code point can still come back scrambled). | pure; returns a new string |
 | `String.replace(string, needle, replacement)` | `string`, with every occurrence of `needle` swapped for `replacement`. Subject first, matching `String.append`/`String.format` and real precedent (Lua's `string.gsub(s, pattern, repl)`) — not target-last the way this used to read, back when `Array`/`Table` put their own target last too (see "Arrays" in the language reference for that history). | pure; returns a new string |
 | `String.slice(string, start, end)` | `string`, from `start` up to but not including `end` (half-open, 0-based). `end` is optional, defaulting to `string`'s own length — matching Lua's own `string.sub(s, i, j=-1)`. See below for the two deliberate divergences from Lua/Squirrel's own `sub`/`.slice()`. | pure; returns a new string |
+| `String.split(string, separator)` | A new array of the pieces of `string` between each occurrence of `separator`, in order — Elm's own `String.split`. DeloresDev's `strsplit(string, marker)` takes a single-character marker; this takes any separator, a single character being the common case (`for_story`'s comma lists, `"thimbleweed_county,videogames"`). Adjacent or edge separators give empty pieces; an empty separator splits into single characters. | pure; returns a new array |
 | `String.append(a, b)` | `a`, with `b` appended. A callable spelling of `a ++ b` — its main reason to exist is that Zak operators aren't reified as callable values, so this is the one way to pass string-concatenation as a function argument, e.g. `Array.foldr(list_of_strings, String.append, "")` (note: `foldr`, not `foldl` — `foldl`'s `fn(element, accumulator)` order builds the result backwards). | pure; returns a new string |
 | `String.format(format, args)` | Substitutes each `%s`/`%d`/`%f`/`%%` in `format`, in order, with values from `args` (an `Array`). See "String.format" below for the full rules. | pure; returns a new string |
 
@@ -204,6 +205,8 @@ String.slice("verb_dance", 5, 10)    -- "dance"
 String.slice("verb_dance", 5)        -- "dance" (end omitted -- through the end of the string)
 String.slice("abc", 0, 999)          -- "abc" (end past the string's length clamps, no error)
 String.slice("abc", 2, 1)            -- "" (start >= end, no error)
+String.split("a,b", ",")             -- ["a", "b"]
+String.split(",a,", ",")             -- ["", "a", ""] (edge separators give empty pieces)
 String.append("foo", "bar")          -- "foobar", same as "foo" ++ "bar"
 ```
 

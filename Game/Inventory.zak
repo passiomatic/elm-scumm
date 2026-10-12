@@ -22,10 +22,19 @@ const Inventory = {
         # No `default_verb`, as in the real one: `_default_verb` picks
         # `verb_read`, the first of its chain this item has.
 
-        # Placeholder: the real one opens the `Note` scene (the assignment
-        # sheet close-up), which doesn't exist here yet.
+        # Stand-in: the real one opens the `Note` close-up, the assignment
+        # sheet listing this session's stories with a check mark on the
+        # photographed ones. There are no close-ups yet, so Delores reads
+        # the list out; "Got it." stands in for the check mark (our text,
+        # not DeloresDev's). Not ported: "It's too dark to read in here."
+        # in the dark Bathroom.
         verb_read = function(self):
-            Actor.say_line(Actor.current(), "I know it by heart: find a good story, take a good photo.")
+            Actor.say_line(Actor.current(), Array.map(Note.active_stories(), function(story):
+                if Note.is_story_photographed(story):
+                    return String.format("%s. Got it.", [Note.story_text(story)])
+                end
+                return String.format("%s.", [Note.story_text(story)])
+            end))
             return nil
         end
     }),

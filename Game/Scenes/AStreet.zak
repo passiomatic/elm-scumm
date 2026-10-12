@@ -15,8 +15,7 @@
 #    - `GLOBAL(hired_lenore_state)` doesn't exist, so `enter` always takes
 #      its `== 0` branch, the game's start: Lenore, Peter and Chuckie by
 #      the trash can fire. Their idle animations (`startActorIdle`) aren't
-#      ported, and neither is hiding them in Willie's flashback
-#      (`actorHidden`): there's no native to hide an actor yet.
+#      ported.
 #    - `heardAbout` (the flashbacks' clue): no story globals yet. The
 #      flashbacks' glitch itself is ported.
 #    - The Post Office, the Nickel News and the bookstore don't exist yet,
@@ -331,12 +330,18 @@ let defineAStreet = function():
                 Thread.start(function():
                     # playSoundAt(SOUNDID(quiet_glitch), willie) -- not ported: no audio yet
                     for i in Array.range(1, 7):
-                        # actorHidden(lenore/peter/chuckie, randomfrom(YES, YES, YES, NO)) -- not ported: no native to hide an actor yet
+                        # Hidden three times out of four, as DeloresDev's
+                        # `randomfrom(YES, YES, YES, NO)`.
+                        Actor.set_visible(Lenore, Random.pick([false, false, false, true]))
+                        Actor.set_visible(Peter, Random.pick([false, false, false, true]))
+                        Actor.set_visible(Chuckie, Random.pick([false, false, false, true]))
                         Actor.set_state(chair, Random.pick([HERE, GONE]))
                         Actor.set_state(willie, Random.pick([HERE, GONE]))
                         Thread.wait_for(0.1)
                     end
-                    # actorHidden(lenore/peter/chuckie, NO) -- not ported: no native to hide an actor yet
+                    Actor.set_visible(Lenore, true)
+                    Actor.set_visible(Peter, true)
+                    Actor.set_visible(Chuckie, true)
                     Actor.set_state(chair, HERE)
                     Actor.set_state(willie, GONE)
                     return nil

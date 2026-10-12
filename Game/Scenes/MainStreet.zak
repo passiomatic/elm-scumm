@@ -33,7 +33,6 @@
 #    - a 78-object (66 "star" + 12 "starB") objectOffset/twinkleStar
 #      lighting loop -- twinkleStar has no equivalent native here, same
 #      gap AStreet.zak's own header already flags.
-#    - objectHidden(greenFireHydrant, YES) -- no objectHidden native yet.
 #  So, matching the established precedent: `enter`/`exit` below are a
 #  minimal stand-in that proves the mechanism, not a recreation of
 #  MainStreet's real content. Its 25+ other DEFINE_OBJECTs (the fire
@@ -53,10 +52,11 @@
 #  are both dead ends by design in the real game (`sayLine`-only, no
 #  `to_door`).
 #
-#  Only `enter`/`exit` are defined, same shape as the others. Two of its
-#  triggers are ported (`fireHydrantTrigger`, `gasOffTrigger`, see
-#  design/Triggers.md); the flashback ones and `WillieMeetTrigger` need
-#  `heardAbout` and Willie first.
+#  Only `enter`/`exit` are defined, same shape as the others. Three of its
+#  triggers are ported (`fireHydrantTrigger`, `greenFireHydrantTrigger`,
+#  `gasOffTrigger`, see design/Triggers.md); `willieTrigger`'s flashback,
+#  `flashBulletHole` and `WillieMeetTrigger` need Willie's and the bullet
+#  hole's content first.
 #
 #  Wired into the live game via Engine.Boot -- this file is fetched for
 #  real (Engine.Assets.fetchText, per Engine.Boot.sourceUrls), not a
@@ -82,6 +82,8 @@ let defineMainStreet = function():
             # Bank.open ? YES : NO)`. Objects get no `enter` call here, and
             # there's no Bank.zak (or `Bank.open`) yet, so it's always shut.
             Actor.set_interactive(self.bankDoor, false)
+            # The green hydrant only shows up in its flashback.
+            Actor.set_visible(self.greenFireHydrant, false)
             return nil
         end,
         exit = function(self):
@@ -125,6 +127,40 @@ let defineMainStreet = function():
             is_door = true,
             verb_use_desc = "Enter bank",
             to_door = function(): return Bank.frontDoor end
+        }),
+
+        # Real `fireHydrantWater` and `greenFireHydrant`: plain tables, so
+        # scripts can reach them.
+        fireHydrantWater = define_object("fireHydrantWater", {}),
+        greenFireHydrant = define_object("greenFireHydrant", {}),
+
+        # Real `greenFireHydrantTrigger` (MainStreet.dinky:210-226): leaving
+        # its zone sometimes flashes back to the green hydrant, the real one
+        # and its water flickering with it.
+        greenFireHydrantTrigger = define_object("greenFireHydrantTrigger", {
+            trigger_leave = function(self, actor):
+                if Random.odds(FLASHBACK_ODDS):
+                    return nil
+                end
+                # heardAbout("hydrant", YES, YES) -- not ported: no story globals yet
+                let hydrant = MainStreet.fireHydrant
+                let water = MainStreet.fireHydrantWater
+                let green = MainStreet.greenFireHydrant
+                Thread.start(function():
+                    # playSoundAt(SOUNDID(quiet_glitch), greenFireHydrant) -- not ported: no audio yet
+                    for i in Array.range(1, 7):
+                        Actor.set_visible(hydrant, Random.pick([true, false]))
+                        Actor.set_visible(water, Random.pick([true, false]))
+                        Actor.set_visible(green, Random.pick([true, false]))
+                        Thread.wait_for(0.1)
+                    end
+                    Actor.set_visible(hydrant, true)
+                    Actor.set_visible(water, true)
+                    Actor.set_visible(green, false)
+                    return nil
+                end)
+                return nil
+            end
         }),
 
         # Real `fireHydrant` (MainStreet.dinky:99-198), only its name, its

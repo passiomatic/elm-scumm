@@ -15,7 +15,7 @@
 #    - verbs that need inventory items and two-object verbs (Inventory
 #      phase 3): thimbleconPoster's `dissolve`/`scrape` (glass,
 #      screwdriver) and its unstuck `pull_down` branch (picks up
-#      `Inventory.thimbleconPoster`, needs `objectHidden`); the valve's
+#      `Inventory.thimbleconPoster` and hides the poster); the valve's
 #      `loosen`/`tighten` (screwdriver).
 #    - MainStreet's `enter` reads `Alleyway.thimbleconPoster.state` to show
 #      its own ransome poster: MainStreet content, not ported yet.
@@ -149,7 +149,8 @@ let defineAlleyway = function():
                 end
                 # The unstuck branch (pickupObject(Inventory.thimbleconPoster),
                 # objectHidden, ...) -- not ported: only reachable after
-                # `dissolve`, which needs Inventory.glass.
+                # `dissolve`, which needs Inventory.glass. Its `objectHidden`
+                # is `Actor.set_visible(self, false)`.
                 return nil
             end
         }),

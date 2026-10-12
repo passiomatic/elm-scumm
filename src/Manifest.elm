@@ -22,6 +22,7 @@ baseFolder =
 sources : List ( String, String )
 sources =
     [ ( "ActorHelpers.zak", "ActorHelpers.zak" )
+    , ( "Actors.zak", "Actors.zak" )
     , ( "Boot.zak", "Boot.zak" )
     , ( "Helpers.zak", "Helpers.zak" )
     , ( "Inventory.zak", "Inventory.zak" )
@@ -49,13 +50,26 @@ spriteSheetData =
     [ ( "AStreet", "SpriteSheets/AStreet.json" )
     , ( "Alleyway", "SpriteSheets/Alleyway.json" )
     , ( "Bank", "SpriteSheets/Bank.json" )
+    , ( "Chuckie", "SpriteSheets/Chuckie.json" )
     , ( "Coroner", "SpriteSheets/Coroner.json" )
     , ( "Dave", "SpriteSheets/Dave.json" )
     , ( "Delores", "SpriteSheets/Delores.json" )
+    , ( "DeloresDancing", "SpriteSheets/DeloresDancing.json" )
+    , ( "DeloresGetHit", "SpriteSheets/DeloresGetHit.json" )
+    , ( "DeloresVomit", "SpriteSheets/DeloresVomit.json" )
     , ( "Diner", "SpriteSheets/Diner.json" )
     , ( "Inventory", "SpriteSheets/Inventory.json" )
+    , ( "Lenore", "SpriteSheets/Lenore.json" )
+    , ( "Leonard", "SpriteSheets/Leonard.json" )
     , ( "MainStreet", "SpriteSheets/MainStreet.json" )
+    , ( "Morena", "SpriteSheets/Morena.json" )
+    , ( "Natalie", "SpriteSheets/Natalie.json" )
+    , ( "Peter", "SpriteSheets/Peter.json" )
+    , ( "PostalWorker", "SpriteSheets/PostalWorker.json" )
+    , ( "Ransome", "SpriteSheets/Ransome.json" )
     , ( "Sandy", "SpriteSheets/Sandy.json" )
+    , ( "Sheriff", "SpriteSheets/Sheriff.json" )
+    , ( "Willie", "SpriteSheets/Willie.json" )
     ]
 
 
@@ -64,25 +78,51 @@ textures =
     [ ( "AStreet", "SpriteSheets/AStreet.png" )
     , ( "Alleyway", "SpriteSheets/Alleyway.png" )
     , ( "Bank", "SpriteSheets/Bank.png" )
+    , ( "Chuckie", "SpriteSheets/Chuckie.png" )
     , ( "Coroner", "SpriteSheets/Coroner.png" )
     , ( "Dave", "SpriteSheets/Dave.png" )
     , ( "Delores", "SpriteSheets/Delores.png" )
+    , ( "DeloresDancing", "SpriteSheets/DeloresDancing.png" )
+    , ( "DeloresGetHit", "SpriteSheets/DeloresGetHit.png" )
+    , ( "DeloresVomit", "SpriteSheets/DeloresVomit.png" )
     , ( "Diner", "SpriteSheets/Diner.png" )
     , ( "Inventory", "SpriteSheets/Inventory.png" )
+    , ( "Lenore", "SpriteSheets/Lenore.png" )
+    , ( "Leonard", "SpriteSheets/Leonard.png" )
     , ( "MainStreet", "SpriteSheets/MainStreet.png" )
+    , ( "Morena", "SpriteSheets/Morena.png" )
+    , ( "Natalie", "SpriteSheets/Natalie.png" )
+    , ( "Peter", "SpriteSheets/Peter.png" )
+    , ( "PostalWorker", "SpriteSheets/PostalWorker.png" )
+    , ( "Ransome", "SpriteSheets/Ransome.png" )
     , ( "Sandy", "SpriteSheets/Sandy.png" )
+    , ( "Sheriff", "SpriteSheets/Sheriff.png" )
+    , ( "Willie", "SpriteSheets/Willie.png" )
     ]
 
 
 costumes : List ( String, String )
 costumes =
-    [ ( "CoronerAnimation", "Costumes/CoronerAnimation.json" )
+    [ ( "ChuckieAnimation", "Costumes/ChuckieAnimation.json" )
+    , ( "CoronerAnimation", "Costumes/CoronerAnimation.json" )
     , ( "DaveAnimation", "Costumes/DaveAnimation.json" )
     , ( "DeloresAnimation", "Costumes/DeloresAnimation.json" )
+    , ( "DeloresDancingAnimation", "Costumes/DeloresDancingAnimation.json" )
+    , ( "DeloresGetHitAnimation", "Costumes/DeloresGetHitAnimation.json" )
+    , ( "DeloresVomitAnimation", "Costumes/DeloresVomitAnimation.json" )
+    , ( "LenoreAnimation", "Costumes/LenoreAnimation.json" )
+    , ( "LeonardAnimation", "Costumes/LeonardAnimation.json" )
+    , ( "MorenaAnimation", "Costumes/MorenaAnimation.json" )
+    , ( "NatalieAnimation", "Costumes/NatalieAnimation.json" )
+    , ( "PeterAnimation", "Costumes/PeterAnimation.json" )
+    , ( "PostalWorkerAnimation", "Costumes/PostalWorkerAnimation.json" )
+    , ( "RansomeAnimation", "Costumes/RansomeAnimation.json" )
     , ( "SandyAnimation", "Costumes/SandyAnimation.json" )
+    , ( "SheriffAnimation", "Costumes/SheriffAnimation.json" )
+    , ( "WillieAnimation", "Costumes/WillieAnimation.json" )
     ]
 
 
 totalFiles : Int
 totalFiles =
-    39
+    79

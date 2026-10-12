@@ -1,0 +1,232 @@
+# ----------------------------------------------------------------------------
+#
+#  Every character in the game: DeloresDev's `DefineActors.dinky`, whose
+#  `defineAllActors()` becomes `define_all_actors()` here, called from
+#  `Boot.zak`'s `main()`. Defining an actor doesn't place it in a scene;
+#  the scenes do that (`Actor.place_at`), as each one is ported.
+#
+#  What ports from each `DEFINE_ACTOR`:
+#  - `name`, `talk_color` (`0xbd8cbf` becomes `"#bd8cbfff"`),
+#    `default_costume`, `default_verb` (`"verb_talkto"` becomes
+#    `"verb_talk_to"`);
+#  - plain data the game logic reads: `article`, `photo_name`,
+#    `for_story`, `bad_story`, `gave_toy`;
+#  - `init()`'s hotspots and hidden layers;
+#  - verbs that only say lines.
+#
+#  What doesn't port yet:
+#  - `init()`'s `actorAt`/`actorUsePos`: the scenes place their actors;
+#  - `actorUseWalkboxSet`;
+#  - sounds: `jibber_sid`, `footstep_sound`, `triggerSound`;
+#  - yacks (dialogues): `no_yack_face`, `beginYack`/`endYack`, and every
+#    talk-to that starts one;
+#  - give verbs (`takefrom`, `show`) and Chuckie's `takephoto`;
+#  - Lenore's `photo_name`/`for_story`, which DeloresDev computes when read
+#    (`=@`).
+#
+#  `init()` hotspots are converted the same way `define_actor` converts the
+#  default one: DeloresDev's are relative to the feet with y pointing up,
+#  ours relative to the 64x100 frame's center with y pointing down, so
+#  `(x1, y1), (x2, y2)` becomes `{ x = x1, y = 45 - y2 }, { x = x2, y = 45 - y1 }`.
+#
+# ----------------------------------------------------------------------------
+
+let define_all_actors = function():
+    define_actor("Delores", {
+        name = "Delores",
+        talk_color = "#bd8cbfff",
+        default_costume = "DeloresAnimation"
+    })
+
+    define_actor("Willie", {
+        name = "Willie",
+        talk_color = "#c69c6dff",
+        default_costume = "WillieAnimation",
+        article = "",
+
+        # DeloresDev's `VERB(lookat) {}`: looking at him says nothing.
+        verb_look_at = function(self):
+            return nil
+        end
+    })
+
+    define_actor("Natalie", {
+        name = "Natalie",
+        talk_color = "#aaaaaaff",
+        default_costume = "NatalieAnimation",
+        default_verb = "verb_talk_to",
+        article = "",
+        for_story = "editor"
+    })
+
+    define_actor("Ransome", {
+        name = "Ransome",
+        talk_color = "#ff5f75ff",
+        default_costume = "RansomeAnimation",
+
+        init = function(self):
+            Actor.hide_layer(self, "head_nm")
+            Actor.hide_layer(self, "head_nm1")
+            Actor.hide_layer(self, "head_nm2")
+            Actor.hide_layer(self, "head_nm3")
+            Actor.hide_layer(self, "head_nm4")
+            Actor.hide_layer(self, "head_nm5")
+            Actor.hide_layer(self, "head_nm6")
+            return nil
+        end
+    })
+
+    define_actor("Leonard", {
+        name = "Leonard",
+        talk_color = "#f8941dff",
+        default_costume = "LeonardAnimation",
+        default_verb = "verb_talk_to",
+        article = "",
+
+        # DeloresDev: `actorHotspot(leonard, point(-14,28), point(14,68))`.
+        init = function(self):
+            Actor.set_hotspot(self, { x = -14, y = -23 }, { x = 14, y = 17 })
+            return nil
+        end
+    })
+
+    define_actor("Sheriff", {
+        name = "Sheriff",
+        talk_color = "#fff845ff",
+        default_costume = "SheriffAnimation",
+        default_verb = "verb_talk_to",
+        article = "the",
+        bad_story = [
+            ["danger_job", "The last time the Sheriff did anything dangerous was looking in the mirror."],
+            ["seeing_double", "A photo of the Sheriff by himself won't work for Natalie."]
+        ]
+    })
+
+    define_actor("Coroner", {
+        name = "Coroner",
+        talk_color = "#dbd64aff",
+        default_costume = "CoronerAnimation",
+        default_verb = "verb_talk_to",
+        article = "the",
+        bad_story = ["seeing_double", "A photo of the Coroner by himself won't work for Natalie."]
+    })
+
+    define_actor("Dave", {
+        name = "Dave",
+        talk_color = "#d17b00ff",
+        default_costume = "DaveAnimation",
+        default_verb = "verb_talk_to",
+        article = "",
+        for_story = "",
+        photo_name = "Dave",
+
+        # Placeholder until yacks exist: DeloresDev's talk-to starts one.
+        # It keeps Dave hoverable, since the hover text only shows a
+        # default verb the actor has (`_create_hover_name`,
+        # SystemHelpers.zak).
+        verb_talk_to = function(self):
+            Actor.say_line(Actor.current(), "I don't think he wants to chat right now.")
+            return nil
+        end
+    })
+
+    define_actor("Sandy", {
+        name = "Sandy",
+        talk_color = "#fcfc54ff",
+        default_costume = "SandyAnimation",
+        default_verb = "verb_talk_to",
+        article = "",
+
+        # Placeholder until yacks exist, as for Dave.
+        verb_talk_to = function(self):
+            Actor.say_line(Actor.current(), "I don't think she wants to chat right now.")
+            return nil
+        end
+    })
+
+    define_actor("Morena", {
+        name = "Madame Morena",
+        talk_color = "#80bdb8ff",
+        default_costume = "MorenaAnimation",
+        default_verb = "verb_talk_to",
+        article = ""
+    })
+
+    define_actor("PostalWorker", {
+        name = "George",
+        talk_color = "#9bcee4ff",
+        default_costume = "PostalWorkerAnimation",
+        default_verb = "verb_talk_to",
+        article = "",
+
+        # DeloresDev: `actorHotspot(postalworker, point(-15,25), point(15,55))`.
+        init = function(self):
+            Actor.set_hotspot(self, { x = -15, y = -10 }, { x = 15, y = 20 })
+            return nil
+        end,
+
+        verb_talk_to = function(self):
+            Actor.say_line(self, Random.pick([
+                "Sorry, too busy now. I'm behind on my sorting.",
+                "Too busy to stop, it's all these PillowBear™ orders!",
+                "A postman's work is never done, can't stop.",
+                "Have to keep sorting these PillowBear™ orders, can't stop.",
+                "Can't help you now."
+            ]))
+            return nil
+        end
+    })
+
+    define_actor("Lenore", {
+        name = "Lenore",
+        talk_color = "#f8941dff",
+        default_costume = "LenoreAnimation",
+        default_verb = "verb_talk_to",
+        bad_story = ["ransome", "My sister might think she's a celebrity, but no one else does."]
+    })
+
+    define_actor("Peter", {
+        name = "Peter",
+        talk_color = "#b7905cff",
+        default_costume = "PeterAnimation",
+        default_verb = "verb_talk_to",
+        article = "",
+        tried_to_talk = false,
+
+        # DeloresDev: `actorHotspot(peter, point(-20,0), point(13,70))`.
+        init = function(self):
+            Actor.set_hotspot(self, { x = -20, y = -25 }, { x = 13, y = 45 })
+            return nil
+        end,
+
+        # Lenore answers for him. DeloresDev first turns Delores towards
+        # Lenore (`actorTurnTo(delores, lenore)`); `Actor.face` takes only
+        # a direction so far.
+        verb_talk_to = function(self):
+            if self.tried_to_talk:
+                Actor.say_line(Lenore, "I told you to talk to me, not what's-his-face.")
+            else:
+                Actor.say_line(Lenore, "You want to talk to him, you talk to me!")
+            end
+            self.tried_to_talk = true
+            return nil
+        end
+    })
+
+    define_actor("Chuckie", {
+        name = "Chuckie",
+        talk_color = "#00aeefff",
+        default_costume = "ChuckieAnimation",
+        default_verb = "verb_talk_to",
+        article = "",
+        gave_toy = false,
+        for_story = "poverty",
+
+        # DeloresDev: `actorHotspot(chuckie, point(-10,0), point(10,43))`.
+        init = function(self):
+            Actor.set_hotspot(self, { x = -10, y = 2 }, { x = 10, y = 45 })
+            return nil
+        end
+    })
+    return nil
+end

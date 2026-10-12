@@ -300,6 +300,35 @@ end
 
 # ----------------------------------------------------------------------------
 #
+#  Real `ONCE(thing)` (`Defines.dinky:47`, `_once` in
+#  `SystemHelpers.dinky:1173-1178`): `thing` the first time, `default`
+#  every time after, so `Actor.say_line(Delores, "A", once(key, "B"))`
+#  says B only once (`say_line` skips `nil`).
+#
+#  The real one keys each call by its place in the source, `__LOC__` (the
+#  function and the line), which its macro adds for you. Zak has no
+#  macros, so the key is written out, as "Scene.object.verb". A written
+#  key also stays the same when the script around it changes, which a
+#  line number doesn't.
+#
+#  `thing` is worked out before the call either way, as in the real one.
+#  The real one stores the time of the first call; nothing reads it, so
+#  here it's just `true`.
+#
+# ----------------------------------------------------------------------------
+
+let _once_checks = {}
+
+let once = function(key, thing, default = nil):
+    if key in _once_checks:
+        return default
+    end
+    Table.set(_once_checks, key, true)
+    return thing
+end
+
+# ----------------------------------------------------------------------------
+#
 #  Ported from real DeloresDev source: `exec_sentence`/`_on_actor_arrived`/
 #  `_call_verb` here mirror `SystemHelpers.dinky`'s own `execSentence`/
 #  `_actorArrived`/`_callVerb` -- the "click a verb on an object, walk

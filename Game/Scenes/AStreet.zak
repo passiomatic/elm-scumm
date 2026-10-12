@@ -9,8 +9,6 @@
 #    - photos and stories (`for_story`, `bad_story`, `is_trash`,
 #      `photo_name`, `photo_reach`, `no_photo`) and `article`: no story
 #      system yet.
-#    - `ONCE(...)` lines: only the first line is said, as elsewhere in the
-#      port, until `ONCE` itself is ported.
 #    - sounds (`playSoundAt`, `door_sound`, `trashFire`), scene lights
 #      (`roomLightEnable`), `objectUseLighting` and the stars' `twinkleStar`:
 #      kept as commented lines where they belong.
@@ -259,7 +257,7 @@ let defineAStreet = function():
             name = "bottle",
             reach = REACH_LOW,
             verb_look_at = function(self):
-                Actor.say_line(Delores, "I wish people would recycle.")
+                Actor.say_line(Delores, "I wish people would recycle.", once("AStreet.bottle.look_at", "I know any planet-wide ecological catastrophe is a hundred or more years away, but still."))
                 return nil
             end,
             verb_pick_up = function(self):
@@ -286,12 +284,13 @@ let defineAStreet = function():
             verb_use_desc = "Enter Occult Bookstore"
         }),
 
-        # The real one says its lines the first time only, with
-        # `ONCE(YES)`; a `once` trigger does the same by turning itself off.
         bookStoreTrigger = define_object("bookStoreTrigger", {
-            once = true,
             trigger_enter = function(self, actor):
-                Actor.say_line(Delores, "Looks like Madame Morena turned off her “spooky” motion sensors.", "She wasn't fooling anyone with those.", "And yes, I was using air-quotes.")
+                # Real `ONCE(YES)`: its `null` afterwards is `false` here, since a
+                # Zak condition has to be a Bool.
+                if once("AStreet.bookStoreTrigger.trigger_enter", true, false):
+                    Actor.say_line(Delores, "Looks like Madame Morena turned off her “spooky” motion sensors.", "She wasn't fooling anyone with those.", "And yes, I was using air-quotes.")
+                end
                 return nil
             end
         }),

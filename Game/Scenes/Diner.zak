@@ -53,10 +53,6 @@
 #    - `daveCooking` and `animateFireball` are ported (`dave_cooking`,
 #      `animate_fireball`), the latter without its "valve cranked" branch
 #      (crazy fireballs, Dave shouting) -- see `animate_fireball`.
-#    - menu's/fireballsObject's real ONCE(...)-gated second line (shown
-#      only the first playthrough in the real game) -- this engine has no
-#      persisted "seen before" tracking, so both lines just always show,
-#      one after the other (one `Actor.say_line` call with both lines).
 #
 #  Only `enter`/`exit` are defined on the scene itself -- Scene.runEnter/
 #  runExit call them; a scene without one does nothing on entry or exit.
@@ -266,7 +262,7 @@ let Diner = define_scene("Diner", {
     menu = define_object("menu", {
         name = "menu",
         verb_look_at = function(self):
-            Actor.say_line(Delores, "Fancy stuff! All kinds of gourmet hot dogs.", "Quality sure has gone up since Dave and Sandy won all those awards.")
+            Actor.say_line(Delores, "Fancy stuff! All kinds of gourmet hot dogs.", once("Diner.menu.look_at", "Quality sure has gone up since Dave and Sandy won all those awards."))
             return nil
         end
     }),
@@ -274,7 +270,7 @@ let Diner = define_scene("Diner", {
     fireballsObject = define_object("fireballsObject", {
         name = "fireballs",
         verb_look_at = function(self):
-            Actor.say_line(Delores, "That's a lot of fire!", "Looks dangerous! Anything for a story.")
+            Actor.say_line(Delores, "That's a lot of fire!", once("Diner.fireballsObject.look_at", "Looks dangerous! Anything for a story."))
             return nil
         end
     })

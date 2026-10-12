@@ -165,15 +165,14 @@ let defineMainStreet = function():
 
         # Real `door_verbs = YES`/`to_door = @Diner.MainStreetDoor`
         # (MainStreet.dinky:244-255): open, close and use come from
-        # `is_door` (Game/SystemHelpers.zak's `_base_door`). The real
-        # look-at's second, `ONCE` line isn't ported.
+        # `is_door` (Game/SystemHelpers.zak's `_base_door`).
         dinerDoor = define_object("dinerDoor", {
             name = "door",
             is_door = true,
             verb_use_desc = "Enter Diner",
             to_door = function(): return Diner.MainStreetDoor end,
             verb_look_at = function(self):
-                Actor.say_line(Delores, "The Diner is open for business.")
+                Actor.say_line(Delores, "The Diner is open for business.", once("MainStreet.dinerDoor.look_at", "They have amazing food, and a perfect health record!"))
                 return nil
             end
         })

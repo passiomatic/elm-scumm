@@ -411,6 +411,25 @@ suite =
                     Zak.run "Thread.with_input_off(function(): return nil end)" (inputOffWorld "return nil")
                         |> Expect.err
             ]
+        , describe "once(key, thing, default), the real ONCE" <|
+            [ test "the first call gives thing, every later one nil" <|
+                \_ ->
+                    run "return String.format(\"%s %s %s\", [once(\"a\", \"B\"), once(\"a\", \"B\"), once(\"a\", \"B\")])"
+                        |> Expect.equal (Ok (String "B nil nil"))
+            , test "after the first call, the default if there is one" <|
+                \_ ->
+                    run "once(\"a\", true, false)\nreturn once(\"a\", true, false)"
+                        |> Expect.equal (Ok (Bool False))
+            , test "each key is its own once" <|
+                \_ ->
+                    run "once(\"a\", \"A\")\nreturn once(\"b\", \"B\")"
+                        |> Expect.equal (Ok (String "B"))
+            , test "a second line given with once is said the first time only (say_line skips nil)" <|
+                \_ ->
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nlet look = function(): Actor.say_line(taylor, \"A\", once(\"look\", \"B\")) end\nlook()\nlook()\nreturn nil"
+                        |> Result.map (Tuple.second >> hostEffects >> List.filter (\effect -> effect.name == "say_line") >> List.map .args)
+                        |> Expect.equal (Ok [ [ Number 1000, String "A", String "B" ], [ Number 1000, String "A" ] ])
+            ]
         ]
 
 

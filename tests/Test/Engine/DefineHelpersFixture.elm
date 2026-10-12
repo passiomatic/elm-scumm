@@ -326,6 +326,16 @@ systemHelpersSource =
         return nil
     end
 
+    let _once_checks = {}
+
+    let once = function(key, thing, default = nil):
+        if key in _once_checks:
+            return default
+        end
+        Table.set(_once_checks, key, true)
+        return thing
+    end
+
     const MIN_USE_DIST = 5
 
     const verb_not_close = ["verb_look_at"]

@@ -7,8 +7,8 @@
 #  Not ported, and why:
 #    - photos and stories (`for_story`, `bad_story`, `photo_name`,
 #      `photo_reach`, `no_photo`) and `article`: no camera/story system.
-#    - second lines of look-ats and `ONCE(...)` lines: only the first line
-#      is said, as elsewhere in the port.
+#    - second lines of look-ats: only the first line is said, as
+#      elsewhere in the port.
 #    - sounds (`playSoundAt`, `breakwhilesound`), scene lights
 #      (`roomLightEnable`) and `inputOff`: kept as commented lines where
 #      they belong.
@@ -64,7 +64,7 @@ let defineAlleyway = function():
         RansomePoster = define_object("RansomePoster", {
             name = "poster",
             verb_look_at = function(self):
-                Actor.say_line(Delores, "It's an old Ransome the Clown poster.")
+                Actor.say_line(Delores, "It's an old Ransome the Clown poster.", once("Alleyway.RansomePoster.look_at", "I think I miss his brilliant performance satire most of all."))
                 self.name = "Ransome the Clown poster"
                 return nil
             end
@@ -162,7 +162,13 @@ let defineAlleyway = function():
             default_verb = "verb_turn",
             verb_look_at = function(self):
                 if self.moved and self.position == "normal":
-                    Actor.say_line(Delores, "It's back to its original setting.")
+                    # The real second line is `""` when Delores tightened it
+                    # herself; `nil` here, which `say_line` skips.
+                    let second = nil
+                    if not self.delores_tightened:
+                        second = once("Alleyway.valve.look_at", "Guess Sandy or Dave figured it out.")
+                    end
+                    Actor.say_line(Delores, "It's back to its original setting.", second)
                 else:
                     if self.position == "cranked":
                         Actor.say_line(Delores, "The valve is set to full on!")

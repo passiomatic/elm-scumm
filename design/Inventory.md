@@ -10,7 +10,7 @@ How DeloresDev's inventory works, what this engine has decided to port, and wher
 |---|---|
 | Item store, per actor | `Game/InventoryHelpers.zak`: `const _inventory` (actor `_id` → array of item tables), `define_inventory`, `get_inventory`/`set_inventory`, `in_inventory`, `pickup_object`, `remove_inventory` |
 | Items | `Game/Inventory.zak`: `const Inventory = { assignment, camera, glass, thimbleconPoster, bottle }`, with DeloresDev's names and icons. The glass's icon and name follow what it holds (`get_value`) |
-| Start items | `Game/Boot.zak` `main()`: picks up the assignment and the camera (DeloresDev's `StartScreen.dinky` start) |
+| Start items | `Game/Boot.zak` `main()`: picks up the assignment and the camera (DeloresDev's `StartScreen.dinky` start). `DEBUG_SCENARIO = "Photograph Ransome Poster"` also gives the full glass, as DeloresDev's debug scenario does, since its real source, Sandy's dialogue, isn't ported |
 | Engine view of the inventory | Main.elm `refreshInventory`: calls the ENGINE-CALLED `_inventory_view()` **every frame** (read-only, like the hover text) |
 | Layout / hit-test / drawing | `src/Engine/Ui/Inventory.elm` (`layout`, `hitTest`, `entities`), in **screen pixels** |
 | Sprite drawing | `src/Engine/Sprite.elm` (`toEntity`), shared with actors |

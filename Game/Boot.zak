@@ -105,6 +105,32 @@ include("Scenes/MainStreet.zak")
 # (`Engine.Boot.callMain`), so it can wait, but the first scene has to be
 # entered before its first wait: boot fails if it's still in `Scene.void`
 # once `main()` first waits or returns.
+# Debug scenarios: real `Boot.dinky`'s `DEBUG(scenario)`, picked from its
+# `SETTING(debugScenarioList)`. Set `DEBUG_SCENARIO` to one of the names
+# `start_debug_scenario` knows to start the game in that state, to try a
+# puzzle without playing up to it; `nil` plays the game normally.
+#
+# Ported: "Photograph Ransome Poster" (only the glass part: the Bathroom
+# isn't a scene yet). The others need what isn't ported yet: "Opening"
+# (the intro), "Nickel w/Camera" and "Lenore in bank" (their scenes),
+# "Bathroom Power On" (the Bathroom), "Rotate Valve" (the screwdriver),
+# "Blow up mansion" (the strange device).
+const DEBUG_SCENARIO = nil
+
+let start_debug_scenario = function(name):
+    if name == "Photograph Ransome Poster":
+        # Bathroom.has_power/tried_switch, its light switch on and its
+        # door open -- not ported: no Bathroom scene yet.
+        # Sandy's dialogue gives the glass, empty; this one is full, ready
+        # for the Alleyway poster.
+        pickup_object(Inventory.glass, Delores)
+        Inventory.glass.fill_with(Inventory.glass, "water")
+    else:
+        Debug.log_warning(String.format("Unknown debug scenario: %s", [name]))
+    end
+    return nil
+end
+
 let main = function():
     print("Boot.zak: main() running...")
     define_all_actors()
@@ -117,6 +143,9 @@ let main = function():
     # assignment (and, when skipping the intro, the camera).
     pickup_object(Inventory.assignment, Delores)
     pickup_object(Inventory.camera, Delores)
+    if DEBUG_SCENARIO != nil:
+        start_debug_scenario(DEBUG_SCENARIO)
+    end
     Scene.enter_from(Diner.MainStreetDoor)
     return nil
 end

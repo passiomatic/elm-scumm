@@ -22,7 +22,7 @@
                 "x": 298,
                 "y": 113
             },
-            "color": "#9962a5",
+            "color": "#9962a5ff",
             "innerRadius": 0,
             "outerRadius": 190,
             "clipping": {
@@ -38,7 +38,7 @@
                 "x": 298,
                 "y": 113
             },
-            "color": "#9c81f0",
+            "color": "#9c81f0ff",
             "innerRadius": 0,
             "outerRadius": 190,
             "clipping": {
@@ -54,7 +54,7 @@
                 "x": 150,
                 "y": 91
             },
-            "color": "#638764",
+            "color": "#638764ff",
             "innerRadius": 14,
             "outerRadius": 36,
             "clipping": {

@@ -43,7 +43,7 @@
                 "x": 64,
                 "y": 67
             },
-            "color": "#fffc91",
+            "color": "#fffc91ff",
             "innerRadius": 41,
             "outerRadius": 60
         },
@@ -53,7 +53,7 @@
                 "x": 305,
                 "y": 47
             },
-            "color": "#fffc91",
+            "color": "#fffc91ff",
             "innerRadius": 50,
             "outerRadius": 73
         },
@@ -63,7 +63,7 @@
                 "x": 449,
                 "y": 53
             },
-            "color": "#fffc91",
+            "color": "#fffc91ff",
             "innerRadius": 46,
             "outerRadius": 60
         },
@@ -73,7 +73,7 @@
                 "x": 574,
                 "y": 53
             },
-            "color": "#fffc91",
+            "color": "#fffc91ff",
             "innerRadius": 53,
             "outerRadius": 79
         },
@@ -83,11 +83,11 @@
                 "x": 417,
                 "y": 88
             },
-            "color": "#fff5a8",
+            "color": "#fff5a8ff",
             "innerRadius": 35,
             "outerRadius": 88,
             "flicker": {
-                "color": "#ffab32",
+                "color": "#ffab32ff",
                 "rate": 0.0105
             }
         }

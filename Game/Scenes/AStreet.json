@@ -39,11 +39,11 @@
                 "x": 1599,
                 "y": 104
             },
-            "color": "#fff5a8",
+            "color": "#fff5a8ff",
             "innerRadius": 81,
             "outerRadius": 151,
             "flicker": {
-                "color": "#ffab32",
+                "color": "#ffab32ff",
                 "rate": 0.0105
             }
         },
@@ -53,7 +53,7 @@
                 "x": 1790,
                 "y": 114
             },
-            "color": "#9c9c77",
+            "color": "#9c9c77ff",
             "innerRadius": 52,
             "outerRadius": 94
         },
@@ -63,7 +63,7 @@
                 "x": 160,
                 "y": 155
             },
-            "color": "#d4d487",
+            "color": "#d4d487ff",
             "innerRadius": 23,
             "outerRadius": 100
         },
@@ -73,7 +73,7 @@
                 "x": 526,
                 "y": 157
             },
-            "color": "#d4d487",
+            "color": "#d4d487ff",
             "innerRadius": 23,
             "outerRadius": 74
         },
@@ -83,7 +83,7 @@
                 "x": 870,
                 "y": 156
             },
-            "color": "#d4d487",
+            "color": "#d4d487ff",
             "innerRadius": 23,
             "outerRadius": 100
         },
@@ -93,7 +93,7 @@
                 "x": 630,
                 "y": 102
             },
-            "color": "#d4d487",
+            "color": "#d4d487ff",
             "innerRadius": 45,
             "outerRadius": 71,
             "clipping": {
@@ -109,7 +109,7 @@
                 "x": 1315,
                 "y": 154
             },
-            "color": "#7fd0b6",
+            "color": "#7fd0b6ff",
             "innerRadius": 63,
             "outerRadius": 134
         },
@@ -119,7 +119,7 @@
                 "x": 2175,
                 "y": 138
             },
-            "color": "#d4d487",
+            "color": "#d4d487ff",
             "innerRadius": 23,
             "outerRadius": 100,
             "clipping": {
@@ -135,7 +135,7 @@
                 "x": 2327,
                 "y": 158
             },
-            "color": "#9b9b66",
+            "color": "#9b9b66ff",
             "innerRadius": 23,
             "outerRadius": 37,
             "clipping": {
@@ -151,7 +151,7 @@
                 "x": 720,
                 "y": 122
             },
-            "color": "#ccd7da",
+            "color": "#ccd7daff",
             "innerRadius": 27,
             "outerRadius": 51,
             "clipping": {

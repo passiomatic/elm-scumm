@@ -114,13 +114,13 @@ thumbnailSize =
     32
 
 
-{-| Playback rate when the picked animation itself doesn't set `fps` —
-see this module's own doc for why per-layer `fps` isn't respected yet
-either.
+{-| Playback rate when the picked animation itself doesn't set `fps`:
+TWP's `DEFAULT_FPS`, as in the game (`Engine.Actor`). See this module's
+own doc for why per-layer `fps` isn't respected yet either.
 -}
 defaultFps : Float
 defaultFps =
-    8
+    10
 
 
 main : Program (Maybe String) Model Msg

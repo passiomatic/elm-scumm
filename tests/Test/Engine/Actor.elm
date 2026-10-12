@@ -1226,7 +1226,7 @@ suite =
                 frames =
                     [ "a", "b", "c" ]
 
-                -- 8 fps default: 125 ms a frame
+                -- 10 fps default: 100 ms a frame
                 at ms =
                     Time.millisToPosix ms
 
@@ -1266,14 +1266,14 @@ suite =
                 at ms =
                     Time.millisToPosix ms
 
-                -- 3 frames at the 8 fps default: 375 ms to play through.
+                -- 3 frames at the 10 fps default: 300 ms to play through.
                 flare loop =
                     Animation "Test" "flare" Nothing Nothing loop (Frames [ "a", "b", "c" ])
 
                 layer fps frameCount =
                     Layer "layer" Nothing fps (List.repeat frameCount "f") [] []
 
-                -- One frame at 8 fps (125 ms) and three at 4 fps (750 ms).
+                -- One frame at 10 fps (100 ms) and three at 4 fps (750 ms).
                 layered =
                     Animation "Test" "layered" Nothing Nothing False (Layers [ layer Nothing 1, layer (Just 4) 3 ])
 
@@ -1289,8 +1289,8 @@ suite =
             in
             [ test "a non-looping animation keeps playing until played through, then settles" <|
                 \_ ->
-                    ( showing "flare" False |> Actor.settleIfFinished (at 1374) [ flare False ] |> playback
-                    , showing "flare" False |> Actor.settleIfFinished (at 1375) [ flare False ] |> playback
+                    ( showing "flare" False |> Actor.settleIfFinished (at 1299) [ flare False ] |> playback
+                    , showing "flare" False |> Actor.settleIfFinished (at 1300) [ flare False ] |> playback
                     )
                         |> Expect.equal ( Just (Playing { startTime = at 1000, loop = False }), Just Settled )
             , test "a looping one never settles, asked to loop or authored to" <|

@@ -1220,12 +1220,12 @@ isBlinking time =
 
 
 {-| Playback rate when neither the layer nor the animation itself sets
-`fps` -- same fallback, and same value, `Tools/AnimationStudio.elm`'s own
-`defaultFps` already uses for the identical gap.
+`fps`: TWP's `DEFAULT_FPS` (`engines/twp/scenegraph.cpp`). DeloresDev's
+own value is inside its engine.
 -}
 defaultAnimationFps : Float
 defaultAnimationFps =
-    8
+    10
 
 
 {-| Which frame of `frames` is current: the arithmetic `toEntity` uses for

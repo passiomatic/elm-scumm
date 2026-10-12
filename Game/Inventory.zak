@@ -423,6 +423,8 @@ const Inventory = {
     bottle = define_inventory("bottle", {
         icon = "bottle",
         name = "bottle",
+        article = "a",
+        for_story = "trash",
 
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "Smells like bum.")

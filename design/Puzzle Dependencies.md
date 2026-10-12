@@ -20,7 +20,7 @@ How to read it:
 - **Shapes:** a hexagon is a story, an oval is an item or state, and *italics* name the scene.
 - **Status:**
   - green: ported and playable;
-  - amber: present, but reached through a stand-in;
+  - amber: present, but reached through a stand-in, or not complete yet (a story that can be photographed but not turned in);
   - grey: not ported.
 
 ```mermaid
@@ -85,7 +85,7 @@ flowchart TB
     BOTTLE --> NICKEL
 
     %% ---------- Lenore and the Bank ----------
-    SIGN["Photograph the bank's Help Wanted sign<br/>Natalie never throws this photo away<br/><i>MainStreet</i>"]:::todo
+    SIGN["Photograph the bank's Help Wanted sign<br/>Natalie never throws this photo away<br/><i>MainStreet</i>"]:::done
     HIRE["Show the photo to Lenore: she takes the job,<br/>the Bank opens, her family leaves AStreet<br/><i>AStreet</i>"]:::todo
     BANK["Enter the Bank: Lenore works as the teller<br/><i>Bank</i>"]:::todo
     SHOOT --> SIGN --> HIRE --> BANK
@@ -124,10 +124,10 @@ flowchart TB
     %% ---------- Stories ----------
     subgraph STORIES["The 30 stories: photograph 5 active ones per session"]
         direction TB
-        FREE{{"13 stories that only need the subject reached:<br/>editor, patriotic, trash, thimbleweed_county, bones,<br/>road_safety, videogames, hotel, pillow_bears, poetry,<br/>history_of_phone, tiny_clock, gambling"}}:::todo
-        S_BADWATER{{"bad_water"}}:::todo
-        S_THIMBLECON{{"thimblecon"}}:::todo
-        S_RANSOME{{"ransome"}}:::todo
+        FREE{{"13 stories that only need the subject reached:<br/>editor, patriotic, trash, thimbleweed_county, bones,<br/>road_safety, videogames, hotel, pillow_bears, poetry,<br/>history_of_phone, tiny_clock, gambling<br/>photographable now: trash, poetry, thimbleweed_county,<br/>videogames, road_safety, pillow_bears, tiny_clock"}}:::partial
+        S_BADWATER{{"bad_water"}}:::partial
+        S_THIMBLECON{{"thimblecon"}}:::partial
+        S_RANSOME{{"ransome"}}:::partial
         S_WILDLIFE{{"wildlife"}}:::todo
         S_JEFFERSON{{"jefferson"}}:::todo
         S_SELFIE{{"selfie"}}:::todo
@@ -221,17 +221,19 @@ These need the subject's scene and the story to be active, nothing else.
 - picking up the bottle;
 - filling the glass at the hydrant;
 - dissolving the glue;
-- pulling the ThimbleCon poster down.
+- pulling the ThimbleCon poster down;
+- photographing the bank's job posting (a kept photo, marked for Lenore).
 
 **Stand-ins (amber):**
 - the camera and the assignment are handed out by `Boot.zak`;
 - the glass comes from the "Photograph Ransome Poster" debug scenario;
-- taking a photo makes the photo and scores it against the stories, but has no flash or sound, and the subjects in our scenes don't have their story fields yet (phase 3 of `design/Stories.md`).
+- taking a photo has no flash or sound, and Delores shoots from the subject's use position, not DeloresDev's photo spot (`usepos2`);
+- 10 stories can be photographed in the four ported scenes (trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, thimblecon, ransome, bad_water), but not turned in yet.
 
 **Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet. Bank has geometry only. Not started: Nickel, Bathroom, QuickiePal, QuickiePalOutside, Vista, SheriffsOffice, CoronersOffice, CityHall, BookStore, PostOffice, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending).
 
 **What blocks the most:**
-- **The story system:** `Note` and the photo item are in; the story fields on our scenes' subjects, and Natalie's review and turn-in, are not. Every hexagon waits on it. With the fields, 10 stories become completable in the four ported scenes: trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, thimblecon, ransome and bad_water.
+- **Turning in:** Natalie's review and turn-in, which need the Nickel and her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.
 - **Yacks:** Sandy's glass, Leonard's letter, Natalie's stamps, film and turn-in, Lenore's job, and the Sheriff/Coroner errand are all dialogue.
 - **The screwdriver:** it unlocks the most steps of any item (scrape, valve, mailbox, faucet, shock), and it sits at the end of the longest chain (switch, letter, stamps, mail, lights).
 

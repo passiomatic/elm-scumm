@@ -35,10 +35,11 @@
 #
 #  What's deliberately NOT ported, and why (all pre-existing engine gaps,
 #  not new ones this creates):
-#    - MainStreetDoor's `photo_name`/`verb_use_text` (no photos, no verb
-#      menu yet). Its door itself is ported (`is_door`/`to_door`); its
-#      look-at line is flavor text repurposed from the real `photo_name`,
-#      the real object has no `verb_look_at` of its own.
+#    - MainStreetDoor's `verb_use_text`. Its door itself is ported
+#      (`is_door`/`to_door`); its look-at line is our own flavor text, the
+#      real object has no `verb_look_at` of its own.
+#    - Dave's `for_story`/`photo_name` switch to "danger_job"/"Dave and
+#      the fireballs" with the valve cranked: that branch isn't ported.
 #    - radio's real VERB(empty) (needs Inventory.glass/.screwdriver -- no
 #      inventory-item system) -- neither VERB_OK(empty) nor VERB(empty) are
 #      ported, unlike dance below, since there's no Inventory.glass to
@@ -160,6 +161,7 @@ let Diner = define_scene("Diner", {
 
     hotDog1 = define_object("hotDog1", {
         name = "hot dog",
+        article = "a",
         verb_look_at = function(self):
             Actor.say_line(Delores, "It's a Kobe beef hot dog.")
             return nil
@@ -168,6 +170,7 @@ let Diner = define_scene("Diner", {
 
     hotDog2 = define_object("hotDog2", {
         name = "hot dog",
+        article = "a",
         verb_look_at = function(self):
             Actor.say_line(Delores, "It's a Swiss pork hot dog.")
             return nil
@@ -176,6 +179,7 @@ let Diner = define_scene("Diner", {
 
     hotDog3 = define_object("hotDog3", {
         name = "hot dog",
+        article = "a",
         verb_look_at = function(self):
             Actor.say_line(Delores, "It's a herb and chicken hot dog.")
             return nil
@@ -184,6 +188,7 @@ let Diner = define_scene("Diner", {
 
     hotDog4 = define_object("hotDog4", {
         name = "hot dog",
+        article = "a",
         verb_look_at = function(self):
             Actor.say_line(Delores, "It's a French mustard and kale veggie dog.")
             return nil
@@ -195,6 +200,7 @@ let Diner = define_scene("Diner", {
     # (Game/SystemHelpers.zak's `_base_door`).
     MainStreetDoor = define_object("MainStreetDoor", {
         name = "door",
+        photo_name = "the Diner door",
         is_door = true,
         verb_use_desc = "Leave the Diner",
         to_door = function(): return MainStreet.dinerDoor end,
@@ -206,6 +212,7 @@ let Diner = define_scene("Diner", {
 
     radio = define_object("radio", {
         name = "radio",
+        article = "a",
         initial_state = OFF,
         default_verb = "verb_use",
         verb_look_at = function(self):
@@ -261,6 +268,7 @@ let Diner = define_scene("Diner", {
 
     menu = define_object("menu", {
         name = "menu",
+        photo_name = "the Diner menu",
         verb_look_at = function(self):
             Actor.say_line(Delores, "Fancy stuff! All kinds of gourmet hot dogs.", once("Diner.menu.look_at", "Quality sure has gone up since Dave and Sandy won all those awards."))
             return nil
@@ -269,6 +277,8 @@ let Diner = define_scene("Diner", {
 
     fireballsObject = define_object("fireballsObject", {
         name = "fireballs",
+        photo_name = "Dave and the fireballs",
+        for_story = "danger_job",
         verb_look_at = function(self):
             Actor.say_line(Delores, "That's a lot of fire!", once("Diner.fireballsObject.look_at", "Looks dangerous! Anything for a story."))
             return nil

@@ -6,9 +6,6 @@
 #  game's own text.
 #
 #  Not ported, and why:
-#    - photos and stories (`for_story`, `bad_story`, `is_trash`,
-#      `photo_name`, `photo_reach`, `no_photo`) and `article`: no story
-#      system yet.
 #    - sounds (`playSoundAt`, `door_sound`, `trashFire`), scene lights
 #      (`roomLightEnable`), `objectUseLighting` and the stars' `twinkleStar`:
 #      kept as commented lines where they belong.
@@ -36,47 +33,47 @@ let defineAStreet = function():
         # `assign_headline`. The real comment: keep the ThimbleCon ad first,
         # since logic must be done when it is read out.
         note_headlines = [
-            { name = "ThimbleCon advertisement", lines = [
+            { name = "ThimbleCon advertisement", article = "a", lines = [
                 "It's time to do the ThimbleCon with ThimbleCon '88!",
                 "Sci-fi shows and movies, comic books, and the latest computer and video game technology!",
                 "Get your tickets before they are all gone." ] },
-            { name = "official notice", lines = [
+            { name = "official notice", article = "an", lines = [
                 "Please stop throwing your old cans and bottles into the backyard of my bookstore.",
                 "I know how to curse you!" ] },
-            { name = "personals advertisement", lines = [
+            { name = "personals advertisement", article = "a", lines = [
                 "Wanted - Clothes Donations",
                 "Help Lenore out with some classy clothes.",
                 "I'd rather you hadn't worn them, but I guess I can't be picky." ] },
-            { name = "banking advertisement", lines = [
+            { name = "banking advertisement", article = "a", lines = [
                 "Safely First Savings - Where saving safely is saving smartly!",
                 "The stock market is soaring, we don't see it coming down anytime soon!" ] },
-            { name = "public service announcement", lines = [
+            { name = "public service announcement", article = "a", lines = [
                 "Your sheriff wants you to be green and clean-a-reno!",
                 "Don't litter on the highway or vandalize the storefronts!" ] },
-            { name = "PillowBear™ advertisement", lines = [
+            { name = "PillowBear™ advertisement", article = "a", lines = [
                 "The latest PillowBears™ are almost here!",
                 "New colors for 1988!" ] },
-            { name = "plumbing advertisement", lines = [
+            { name = "plumbing advertisement", article = "a", lines = [
                 "Pigeon Sisters Plumbing",
                 "'So let us fix your leaking waters'",
                 "'Nothing is faster'",
                 "'than the Pigeon daughters'" ] },
-            { name = "missed connection ad", lines = [
+            { name = "missed connection ad", article = "a", lines = [
                 "Looking for Love",
                 "Seeking the person hanging out at the Vista last night.",
                 "I think we might have a connection." ] },
-            { name = "old advertisement", lines = [
+            { name = "old advertisement", article = "an", lines = [
                 "Razor and the Scummettes playing live at The Hitchin' Post!",
                 "Support by GT and the Suction Cups.",
                 "Mechanical bull rides free all night!" ] },
-            { name = "weathered advertisement", lines = [
+            { name = "weathered advertisement", article = "a", lines = [
                 "Stupendous Brothers Traveling Circus",
                 "Headline Act - Ransome the Clown!",
                 "Family show starts at 2pm." ] },
-            { name = "radio advertisement", lines = [
+            { name = "radio advertisement", article = "a", lines = [
                 "Turn your dials to KSCUM 198.7 FM for the gnarliest hits from local artists!",
                 "DJ Cassie says 'I hope you like Tuna Head!'" ] },
-            { name = "official announcement", lines = [
+            { name = "official announcement", article = "an", lines = [
                 "Ceremony at City Hall",
                 "City Hall is being renamed the Chuck E. Edmund City Hall...",
                 "...in honor of everything Chuck has done for the town.",
@@ -91,6 +88,7 @@ let defineAStreet = function():
             end
             let headline_text = Array.get(self.note_headlines, index)
             note.name = headline_text.name
+            note.article = headline_text.article
             note.verb_read = function(note_self):
                 Actor.say_line(Delores, headline_text.lines)
                 return nil
@@ -189,6 +187,7 @@ let defineAStreet = function():
         # to_door = @PostOffice.door -- not ported: the Post Office isn't a scene yet
         postOfficeDoor = define_object("postOfficeDoor", {
             name = "Post Office door",
+            photo_name = "the Post Office door",
             is_door = true,
             verb_use_desc = "Enter Post Office"
         }),
@@ -196,22 +195,23 @@ let defineAStreet = function():
         # to_door = @Nickel.door -- not ported: the Nickel News isn't a scene yet
         nickelDoor = define_object("nickelDoor", {
             name = "Nickel News door",
+            photo_name = "the Nickel News door",
             is_door = true,
             verb_use_desc = "Enter Nickel News"
         }),
 
         # Real `nickelNote1`..`12`: plain tables named "note", until
         # `assign_headline` renames them and gives them `verb_read`.
-        nickelNote1 = define_object("nickelNote1", { name = "note" }),
-        nickelNote2 = define_object("nickelNote2", { name = "note" }),
+        nickelNote1 = define_object("nickelNote1", { name = "note", bad_story = ["thimblecon", "This is just text. I need something more impressive for a good photo."] }),
+        nickelNote2 = define_object("nickelNote2", { name = "note", for_story = "trash" }),
         nickelNote3 = define_object("nickelNote3", { name = "note" }),
         nickelNote4 = define_object("nickelNote4", { name = "note" }),
-        nickelNote5 = define_object("nickelNote5", { name = "note" }),
-        nickelNote6 = define_object("nickelNote6", { name = "note" }),
-        nickelNote7 = define_object("nickelNote7", { name = "note" }),
+        nickelNote5 = define_object("nickelNote5", { name = "note", for_story = "trash" }),
+        nickelNote6 = define_object("nickelNote6", { name = "note", bad_story = ["pillow_bears", "I need something more photographic than a note."] }),
+        nickelNote7 = define_object("nickelNote7", { name = "note", for_story = "poetry" }),
         nickelNote8 = define_object("nickelNote8", { name = "note" }),
         nickelNote9 = define_object("nickelNote9", { name = "note" }),
-        nickelNote10 = define_object("nickelNote10", { name = "note" }),
+        nickelNote10 = define_object("nickelNote10", { name = "note", bad_story = ["ransome", "It's too badly weathered for a good photo."] }),
         nickelNote11 = define_object("nickelNote11", { name = "note" }),
         nickelNote12 = define_object("nickelNote12", { name = "note" }),
 
@@ -227,6 +227,10 @@ let defineAStreet = function():
         # it burns -- not ported: no audio, and lights can't be switched yet.
         trashcan = define_object("trashcan", {
             name = "trash can",
+            article = "a",
+            for_story = "trash",
+            is_trash = true,
+            bad_story = ["disgusting", "It's a bit scary, but not really disgusting."],
             verb_look_at = function(self):
                 Actor.say_line(Delores, "It's a burning trash can!")
                 return nil
@@ -250,6 +254,7 @@ let defineAStreet = function():
         # to MainStreet, the mirror of MainStreet's `AStreetDoor`.
         mainStreetDoor = define_object("mainStreetDoor", {
             name = "Main Street",
+            no_photo = true,
             default_verb = "verb_walk_to",
             verb_walk_to = function(self):
                 exit_scene_from_door(self, MainStreet.AStreetDoor)
@@ -260,7 +265,10 @@ let defineAStreet = function():
         # Real `bottle` (AStreet.dinky:268-285).
         bottle = define_object("bottle", {
             name = "bottle",
+            article = "a",
             reach = REACH_LOW,
+            for_story = "trash",
+            photo_reach = REACH_LOW,
             verb_look_at = function(self):
                 Actor.say_line(Delores, "I wish people would recycle.", once("AStreet.bottle.look_at", "I know any planet-wide ecological catastrophe is a hundred or more years away, but still."))
                 return nil
@@ -274,6 +282,8 @@ let defineAStreet = function():
 
         bookStoreSaleSign = define_object("bookStoreSaleSign", {
             name = "sign",
+            photo_name = "the bookstore sale sign",
+            photo_reach = REACH_LOW,
             looked_at = false,
             verb_look_at = function(self):
                 self.looked_at = true
@@ -285,6 +295,7 @@ let defineAStreet = function():
         # to_door = @BookStore.outsideDoor -- not ported: the bookstore isn't a scene yet
         bookStoreDoor = define_object("bookStoreDoor", {
             name = "bookstore door",
+            photo_name = "the bookstore door",
             is_door = true,
             verb_use_desc = "Enter Occult Bookstore"
         }),
@@ -309,7 +320,12 @@ let defineAStreet = function():
 
         dumpster = define_object("dumpster", {
             name = "dumpster",
+            article = "a",
             reach = REACH_HIGH,
+            for_story = "trash",
+            photo_reach = REACH_HIGH,
+            is_trash = true,
+            bad_story = ["disgusting", "I don't think this is disgusting enough for Natalie."],
             verb_look_at = function(self):
                 Actor.say_line(Delores, "Filled to the brim with smelly trash.")
                 return nil

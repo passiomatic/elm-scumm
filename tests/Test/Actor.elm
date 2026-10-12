@@ -303,15 +303,36 @@ useWithSuite =
         , test "_on_item_dropped, an item onto a character: walks to the character, the item's verb pending with the item as noun1" <|
             \_ ->
                 let
-                    -- Taylor gets nothing he accepts from the bottle: only the bottle's own give_to fits.
+                    -- Taylor has no give_to of his own: only the bottle's fits.
                     ( changes, world, ctx ) =
-                        drop "taylor.verb_ok_give_to = function(self, noun2): return false end" "bottle" "taylor"
+                        drop "taylor.verb_ok_give_to = nil\ntaylor.verb_give_to = nil" "bottle" "taylor"
 
                     exec name =
                         Zak.getField "_exec" (ctx.value "hero") world |> Maybe.andThen (\e -> Zak.getField name e world)
                 in
                 ( changes, ( exec "verb", exec "noun1", exec "walk_to" ) )
                     |> Expect.equal ( [ ActorWalkToPosition 1000 (vec2 90 20) Nothing ], ( Just (String "verb_give_to"), Just (ctx.value "bottle"), Just (ctx.value "taylor") ) )
+        , test "_on_item_dropped: the target runs the verb whenever it has one, even when only the item's verb_ok_* accepted (DeloresDev's dragInventory: the camera on Chuckie)" <|
+            \_ ->
+                let
+                    -- Taylor refuses the bottle, the bottle accepts Taylor: the sentence is
+                    -- the bottle's, but Taylor has a give_to, so his runs.
+                    ( _, world, ctx ) =
+                        drop "taylor.verb_ok_give_to = function(self, noun2): return false end" "bottle" "taylor"
+
+                    exec name =
+                        Zak.getField "_exec" (ctx.value "hero") world |> Maybe.andThen (\e -> Zak.getField name e world)
+                in
+                ( exec "noun1", exec "noun2" )
+                    |> Expect.equal ( Just (ctx.value "taylor"), Just (ctx.value "bottle") )
+        , test "_on_item_dropped: a target with the verb and no verb_ok_* runs it, as real _callVerb allows (Chuckie's own take_photo)" <|
+            \_ ->
+                let
+                    ( changes, _, _ ) =
+                        drop "taylor.verb_take_photo = function(self, noun2):\nActor.say_line(self, \"No pictures!\")\nreturn nil\nend" "camera" "taylor"
+                in
+                changes
+                    |> Expect.equal [ ActorSetDirection 1000 Right, ActorSay 1001 "No pictures!" [] ]
         , test "_on_item_dropped, a verb_no_walk_to verb: no walk, the actor turns to the noun in the scene and the verb runs" <|
             \_ ->
                 let

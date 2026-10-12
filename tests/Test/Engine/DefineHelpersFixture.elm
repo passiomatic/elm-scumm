@@ -81,6 +81,7 @@ actorHelpersSource : String
 actorHelpersSource =
     """
     let _base_actor = {
+        _is_actor = true,
         talkColor = function(self):
             if Table.contains(self, "talk_color"):
                 return self.talk_color
@@ -104,6 +105,13 @@ actorHelpersSource =
             return nil
         end
     }
+
+    let is_actor = function(value):
+        if not is_table(value):
+            return false
+        end
+        return Table.get_default(value, "_is_actor", false)
+    end
 
     let define_actor = function(name, table):
         let actor = Table.clone(_base_actor)
@@ -608,11 +616,20 @@ systemHelpersSource =
 
     let _drag_sentence = function(item, target):
         for verb in verb_use_with_list:
+            let sentence = nil
             if _use_with_ok(target, verb, item):
-                return _use_with_sentence(verb, target, item)
+                sentence = _use_with_sentence(verb, target, item)
+            else:
+                if _use_with_ok(item, verb, target):
+                    sentence = _use_with_sentence(verb, item, target)
+                end
             end
-            if _use_with_ok(item, verb, target):
-                return _use_with_sentence(verb, item, target)
+            if sentence != nil:
+                if is_function(Table.get_default(target, verb, nil)):
+                    sentence.noun1 = target
+                    sentence.noun2 = item
+                end
+                return sentence
             end
         end
         return nil
@@ -713,7 +730,7 @@ systemHelpersSource =
     end
 
     let _call_verb = function(actor, noun1, verb, noun2):
-        if noun2 != nil and not _use_with_ok(noun1, verb, noun2):
+        if noun2 != nil and not _verb_ok(noun1, verb, noun2):
             return nil
         end
         _reach_for(actor, verb, noun1, noun2)

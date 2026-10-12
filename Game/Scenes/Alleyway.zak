@@ -5,8 +5,6 @@
 #  every line is the real game's own text.
 #
 #  Not ported, and why:
-#    - photos and stories (`for_story`, `bad_story`, `photo_name`,
-#      `photo_reach`, `no_photo`) and `article`: no camera/story system.
 #    - sounds (`playSoundAt`, `breakwhilesound`), scene lights
 #      (`roomLightEnable`) and `inputOff`: kept as commented lines where
 #      they belong.
@@ -58,6 +56,9 @@ let defineAlleyway = function():
 
         RansomePoster = define_object("RansomePoster", {
             name = "poster",
+            article = "a",
+            for_story = "ransome",
+            photo_reach = REACH_HIGH,
             verb_look_at = function(self):
                 Actor.say_line(Delores, "It's an old Ransome the Clown poster.", once("Alleyway.RansomePoster.look_at", "I think I miss his brilliant performance satire most of all."))
                 self.name = "Ransome the Clown poster"
@@ -67,9 +68,12 @@ let defineAlleyway = function():
 
         coveredRansomePoster = define_object("coveredRansomePoster", {
             name = "poster edge",
+            article = "a",
+            bad_story = ["ransome", "Kind of artsy, but I don't think Natalie will want this one."],
             verb_look_at = function(self):
                 Actor.say_line(Delores, "It's a Ransome the Clown poster!")
                 self.name = "Ransome the Clown poster"
+                self.bad_story = ["ransome", "That's a pretty crappy photo. No one's going to know it's Ransome."]
                 Alleyway.RansomePoster.name = "Ransome the Clown poster"
                 return nil
             end
@@ -77,8 +81,15 @@ let defineAlleyway = function():
 
         trashCan = define_object("trashCan", {
             name = "trash can",
+            article = "a",
             reach = REACH_NONE,
             looked_at = false,
+            for_story = "trash",
+            is_trash = true,
+            bad_story = [
+                ["round", "I don't think this is round enough."],
+                ["disgusting", "It's actually pretty clean for a trash can. Not disgusting at all."]
+            ],
             verb_look_at = function(self):
                 self.looked_at = true
                 Actor.say_line(Delores, "This is the second cleanest trash can I've ever seen.")
@@ -96,6 +107,9 @@ let defineAlleyway = function():
 
         box = define_object("box", {
             name = "box",
+            article = "a",
+            photo_reach = REACH_LOW,
+            bad_story = ["cats", "Nothing funny about a cat in a box. Or no cat in a box."],
             verb_look_at = function(self):
                 Actor.say_line(Delores, "It's still just an empty box.")
                 return nil
@@ -105,6 +119,7 @@ let defineAlleyway = function():
         # A street exit back to MainStreet, like MainStreet's `AStreetDoor`.
         MainStreetDoor = define_object("MainStreetDoor", {
             name = "Main Street",
+            no_photo = true,
             default_verb = "verb_walk_to",
             verb_walk_to = function(self):
                 exit_scene_from_door(self, MainStreet.alleywayDoor)
@@ -115,6 +130,7 @@ let defineAlleyway = function():
         # Always locked: a plain object, not an `is_door`, as in the real game.
         dinerBackDoor = define_object("dinerBackDoor", {
             name = "door",
+            photo_name = "the Diner back door",
             verb_look_at = function(self):
                 Actor.say_line(Delores, "It's the back door to the Diner. It's always locked.")
                 return nil
@@ -131,6 +147,8 @@ let defineAlleyway = function():
 
         thimbleconPoster = define_object("thimbleconPoster", {
             name = "poster",
+            article = "a",
+            for_story = "thimblecon",
             reach = REACH_HIGH,
             stuck = true,
             verb_look_at = function(self):
@@ -168,6 +186,7 @@ let defineAlleyway = function():
 
         valve = define_object("valve", {
             name = "valve",
+            article = "a",
             moved = false,
             position = "normal",
             delores_tightened = false,

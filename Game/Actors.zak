@@ -19,9 +19,9 @@
 #  - sounds: `jibber_sid`, `footstep_sound`, `triggerSound`;
 #  - yacks (dialogues): `no_yack_face`, `beginYack`/`endYack`, and every
 #    talk-to that starts one;
-#  - give verbs (`takefrom`, `show`) and Chuckie's `takephoto`;
-#  - Lenore's `photo_name`/`for_story`, which DeloresDev computes when read
-#    (`=@`).
+#  - give verbs (`takefrom`, `show`), so Chuckie's `gave_toy` never
+#    turns true yet;
+#  - Lenore's `photo_name`/`for_story` in the Bank, once she has the job.
 #
 #  `init()` hotspots are converted the same way `define_actor` converts the
 #  default one: DeloresDev's are relative to the feet with y pointing up,
@@ -183,6 +183,10 @@ let define_all_actors = function():
         default_costume = "LenoreAnimation",
         default_verb = "verb_talk_to",
         bad_story = ["ransome", "My sister might think she's a celebrity, but no one else does."],
+        # DeloresDev computes both: "Lenore working" and "bankteller" in
+        # the Bank once she has the job. No Bank yet, so always these.
+        photo_name = "Lenore",
+        for_story = nil,
 
         init = function(self):
             Actor.use_walkbox_set(self, false)
@@ -232,6 +236,19 @@ let define_all_actors = function():
         init = function(self):
             Actor.use_walkbox_set(self, false)
             Actor.set_hotspot(self, { x = -10, y = 2 }, { x = 10, y = 45 })
+            return nil
+        end,
+
+        # Real `VERB(takephoto)`: no photo before he gets a present
+        # (`gave_toy`, the Ransome candy). The camera dropped on him runs
+        # this one, not the camera's (`_drag_sentence`).
+        verb_take_photo = function(self, noun2):
+            if not self.gave_toy:
+                Actor.say_line(self, once("Chuckie.take_photo", "Not so fast Aunt Delores."), "Gotta give me a present if you want to take my picture.")
+                return nil
+            end
+            Actor.say_line(Actor.current(), "Smile!")
+            noun2.verb_take_photo(noun2, self)
             return nil
         end
     })

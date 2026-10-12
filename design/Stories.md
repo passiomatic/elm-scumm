@@ -60,7 +60,7 @@ Most puzzles exist to make a story's subject photographable.
 |---|---|---|
 | 1 | Story state: `Game/Note.zak`, `String.split` in elm-zak, `FORCE_STORY`, reading the assignment as a stand-in | done |
 | 2 | Photos: `Inventory.photo`, the rest of `camera.take_photo` | done |
-| 3 | Content: the story fields (`for_story`, `bad_story`, `photo_name`, `photo_reach`, `no_photo`, `article`, `is_trash`, `keep_photo`) on the four ported scenes' objects and actors, and the MainStreet subjects they need | |
+| 3 | Content: the story fields (`for_story`, `bad_story`, `photo_name`, `photo_reach`, `no_photo`, `article`, `is_trash`, `keep_photo`) on the four ported scenes' objects and actors, and the MainStreet subjects they need | done |
 | later | With the Nickel: Natalie's review and turn-in, persisting `completed_stories`, the real assignment close-up | |
 
 ### Phase 1: what's where
@@ -83,6 +83,18 @@ Most puzzles exist to make a story's subject photographable.
   - **film:** the "two shots left" and "one shot left" warnings wait for her current line to finish.
 - **`Inventory.photo`:** "It's a photo of %s."; `verb_toss` into anything `is_trash`. A good or kept photo stays.
 - **`is_actor(value)`** (`Game/ActorHelpers.zak`, DeloresDev's `isActor`): `_base_actor` now carries `_is_actor = true`, as items carry `_is_inventory`.
+
+### Phase 3: what's where
+- **The four scenes** carry DeloresDev's story fields on every object that has them. The full list is in each scene's file, next to the object.
+  - **Alleyway:** the Ransome poster ("ransome"), the poster edge (two "ransome" hints, the second after looking at it), the trash can ("trash", `is_trash`, the "round" and "disgusting" hints), the box (the "cats" hint), the ThimbleCon poster ("thimblecon").
+  - **AStreet:** notes 2 and 5 ("trash"), note 7 ("poetry"), notes 1, 6 and 10 (hints), the burning trash can and the dumpster ("trash", `is_trash`, "disgusting" hints), the bottle ("trash"). Each note's headline now carries its article ("an official notice").
+  - **MainStreet,** with 15 objects added: the Thimbleweed sign ("thimbleweed_county,videogames"), Willie's watch sign ("tiny_clock"), the PillowBear door and sign ("pillow_bears"), three traffic cones ("road_safety"), the bank's job posting (`keep_photo`, marks its photo `bank_sign_photo`), the realtor's office (the "mansion" hint), the hydrant's hints, and the shops and exits with their names and lines.
+  - **Diner:** photo names, and the fireballs' "danger_job". Dave's switch to "danger_job" comes with the cranked valve, which isn't ported.
+- **Items:** the bottle is "trash" too.
+- **Characters:** Lenore's photo name; Chuckie refuses a photo until he gets a present (his own `verb_take_photo`).
+- **Two-object verbs,** two fixes to match DeloresDev, both needed by Chuckie:
+  - `_drag_sentence`: the label comes from the noun whose `verb_ok_` accepted, but the target runs the verb whenever it has it (real `dragInventory`, `UIHelpers.dinky:227-260`). The camera on Chuckie reads "Take photo of Chuckie" and runs Chuckie's verb.
+  - `_call_verb`: `noun1` runs a two-object verb when it has no `verb_ok_*`, or one that accepts `noun2` (real `_callVerb`). Only the drag's search requires a `verb_ok_*`.
 
 ### Divergences, deliberate
 - **Persistence.** `completed_stories` lasts until the page reloads, and nothing calls `save_game` until the turn-in exists. When it does, the prefs need a store (localStorage), which the engine doesn't have yet.

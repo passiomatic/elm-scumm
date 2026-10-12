@@ -84,6 +84,15 @@ let defineMainStreet = function():
             Actor.set_interactive(self.bankDoor, false)
             # The green hydrant only shows up in its flashback.
             Actor.set_visible(self.greenFireHydrant, false)
+            # The real fireHydrant's own `enter()`: its water drips while
+            # it leaks. Objects get no `enter` call here, so the scene's
+            # does it.
+            if self.fireHydrant.isWaterSource:
+                Actor.set_state(self.fireHydrantWater, "open")
+            else:
+                Actor.set_state(self.fireHydrantWater, "closed")
+            end
+            # dripping_sid = playSoundAt(SOUNDID(water_dripping), this) -- not ported: no audio yet
             return nil
         end,
         exit = function(self):
@@ -163,13 +172,32 @@ let defineMainStreet = function():
             end
         }),
 
-        # Real `fireHydrant` (MainStreet.dinky:99-198), only its name, its
-        # look-at and the `smell_count` its trigger reads. Its loosen,
-        # tighten, smell and fill verbs aren't ported (no screwdriver or
-        # glass yet), so it always leaks (`isWaterSource`).
+        # Real `fireHydrant` (MainStreet.dinky:99-198): its name, its
+        # look-at, the `smell_count` its trigger reads, and filling the
+        # glass. Its loosen, tighten and smell verbs aren't ported (no
+        # screwdriver yet), so it always leaks (`isWaterSource`).
         fireHydrant = define_object("fireHydrant", {
             name = "fire hydrant",
             smell_count = 0,
+            isWaterSource = true,
+            verb_ok_fill = function(self, noun2 = nil):
+                return noun2 == Inventory.glass and Inventory.glass.filled_with == nil and self.isWaterSource
+            end,
+            verb_fill = function(self, noun2):
+                if noun2 == Inventory.glass:
+                    Thread.with_input_off(function():
+                        Actor.play_animation(Delores, "reach_med")
+                        Thread.wait_for(0.25)
+                        # playSoundAt(SOUNDID(water_fill_glass), this) -- not ported: no audio yet
+                        Thread.wait_for(1.5)
+                        Inventory.glass.fill_with(Inventory.glass, "water")
+                        Actor.play_animation(Delores, "stand")
+                        Actor.say_line(Delores, "That should do it.")
+                        return nil
+                    end)
+                end
+                return nil
+            end,
             verb_look_at = function(self):
                 Actor.say_line(Delores, "It's a very leaky fire hydrant.")
                 return nil

@@ -7,16 +7,11 @@
 #  Not ported, and why:
 #    - photos and stories (`for_story`, `bad_story`, `photo_name`,
 #      `photo_reach`, `no_photo`) and `article`: no camera/story system.
-#    - second lines of look-ats: only the first line is said, as
-#      elsewhere in the port.
 #    - sounds (`playSoundAt`, `breakwhilesound`), scene lights
 #      (`roomLightEnable`) and `inputOff`: kept as commented lines where
 #      they belong.
-#    - verbs that need inventory items and two-object verbs (Inventory
-#      phase 3): thimbleconPoster's `dissolve`/`scrape` (glass,
-#      screwdriver) and its unstuck `pull_down` branch (picks up
-#      `Inventory.thimbleconPoster` and hides the poster); the valve's
-#      `loosen`/`tighten` (screwdriver).
+#    - verbs that need the screwdriver: thimbleconPoster's `scrape` and
+#      the valve's `loosen`/`tighten`.
 #    - MainStreet's `enter` reads `Alleyway.thimbleconPoster.state` to show
 #      its own ransome poster: MainStreet content, not ported yet.
 #
@@ -139,18 +134,34 @@ let defineAlleyway = function():
             reach = REACH_HIGH,
             stuck = true,
             verb_look_at = function(self):
-                Actor.say_line(Delores, "Ooh, a ThimbleCon 88 poster!")
+                Actor.say_line(Delores, "Ooh, a ThimbleCon 88 poster!", "This would look great in my MMucasFlem office, if Jay Bane will let me put it up.")
                 self.name = "ThimbleCon poster"
                 return nil
             end,
             verb_pull_down = function(self):
                 if self.stuck:
                     Actor.say_line(Delores, "It's glued on and I can't pull it off.")
+                else:
+                    pickup_object(Inventory.thimbleconPoster)
+                    Actor.set_interactive(Alleyway.coveredRansomePoster, false)
+                    Actor.set_state(self, "off")
+                    Actor.set_visible(self, false)
+                    Actor.say_line(Delores, "Hi Ransome!")
+                    Alleyway.RansomePoster.name = "Ransome the Clown poster"
                 end
-                # The unstuck branch (pickupObject(Inventory.thimbleconPoster),
-                # objectHidden, ...) -- not ported: only reachable after
-                # `dissolve`, which needs Inventory.glass. Its `objectHidden`
-                # is `Actor.set_visible(self, false)`.
+                return nil
+            end,
+            # Real `VERB_OK(dissolve)`/`VERB(dissolve)`: the polluted water
+            # from Main Street's hydrant loosens the glue.
+            verb_ok_dissolve = function(self, noun2 = nil):
+                return noun2 == Inventory.glass and Inventory.glass.filled_with != nil
+            end,
+            verb_dissolve = function(self, noun2):
+                if noun2 == Inventory.glass:
+                    Inventory.glass.fill_with(Inventory.glass, nil)
+                    Actor.say_line(Delores, "Maybe the water will dissolve the glue.")
+                    self.stuck = false
+                end
                 return nil
             end
         }),

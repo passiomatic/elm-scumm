@@ -9,8 +9,8 @@
 #
 #  Ported so far: the two items Delores starts with (real
 #  `StartScreen.dinky`: the assignment, plus the camera, which takes
-#  photos), and the bottle she can pick up in AStreet -- see
-#  `design/Inventory.md` for the phases.
+#  photos), the bottle she can pick up in AStreet, the glass and the
+#  ThimbleCon poster -- see `design/Inventory.md` for the phases.
 #
 # ----------------------------------------------------------------------------
 
@@ -103,6 +103,134 @@ const Inventory = {
             if self.shots_left == 1:
                 Actor.say_line(actor, "I only have one shot left, I better make it count.")
             end
+            return nil
+        end
+    }),
+
+    # Real `glass` (`Inventory.dinky:15-87`). Sandy gives it to Delores,
+    # empty, in her dialogue; Main Street's hydrant fills it with polluted
+    # water (`verb_fill`), which dissolves the Alleyway poster's glue.
+    # Not ported: `for_story`/`bad_story`'s use (no stories yet).
+    glass = define_inventory("glass", {
+        filled_with = nil,
+        looked_at = false,
+        drink_count = 0,
+        for_story = function(self):
+            if self.filled_with == "water":
+                return "bad_water"
+            end
+            return nil
+        end,
+        bad_story = ["bad_water", "A photo of an empty glass isn't good enough."],
+
+        icon = function(self):
+            if self.filled_with != nil:
+                return "glass_with_water"
+            end
+            return "glass"
+        end,
+        name = function(self):
+            if self.filled_with == "water":
+                if self.looked_at:
+                    return "glass of polluted water"
+                end
+                return "glass of water"
+            end
+            return "empty glass"
+        end,
+        photo_name = function(self):
+            if self.filled_with == "water":
+                if self.looked_at:
+                    return "a glass of polluted water"
+                end
+                return "a glass of water"
+            end
+            return "an empty glass"
+        end,
+
+        verb_look_at = function(self):
+            if self.filled_with != nil:
+                self.looked_at = true
+                Actor.say_line(Actor.current(), "It's a glass of polluted water!")
+            else:
+                Actor.say_line(Actor.current(), "It's an empty glass.")
+            end
+            return nil
+        end,
+
+        verb_ok_drink = function(self, noun2 = nil):
+            return self.filled_with != nil and not Table.get_default(Actor.current(), "on_ladder", false)
+        end,
+
+        # The fourth time, she drinks it. DeloresDev runs that part as a
+        # cutscene; here it runs with input off until cutscenes exist.
+        verb_drink = function(self):
+            let actor = Actor.current()
+            self.drink_count = self.drink_count + 1
+            if self.drink_count < 4:
+                Actor.face(actor, FRONT)
+                Actor.say_line(actor, Random.pick([
+                    "I don't think that's smart.",
+                    "I can barely stand the smell!",
+                    "That's not a good idea."
+                ]))
+                return nil
+            end
+            self.fill_with(self, nil)
+            Thread.with_input_off(function():
+                Actor.face(actor, BACK)
+                Actor.say_line(actor, "Ok, here goes.")
+                Thread.wait_for(0.25)
+                Thread.wait_while_talking(actor)
+                Actor.play_animation(actor, "drinking_start")
+                Thread.wait_while_animating(actor)
+                # delores.sid <- playSoundAt(SOUNDID(drinking), delores) -- not ported: no audio yet
+                Actor.play_animation(actor, "drinking_loop", true)
+                # breakwhilesound(delores.sid) -- not ported: no audio yet
+                Thread.wait_for(5.5)
+                Actor.play_animation(actor, "drinking_end")
+                Thread.wait_while_animating(actor)
+                Actor.face(actor, RIGHT)
+                Actor.set_costume(actor, "DeloresVomitAnimation")
+                Actor.play_animation(actor, "vomit")
+                Thread.wait_for(0.5)
+                # delores.sid = playSoundAt(SOUNDID(vomit), delores) -- not ported: no audio yet
+                Actor.say_line(actor, Random.pick(["*huurrrll*", "*bleeeuuurrrggghh*", "*raaaaaallllllllllffff*"]))
+                Thread.wait_while_animating(actor)
+                Actor.set_costume(actor, "DeloresAnimation")
+                Thread.wait_for(1)
+                Actor.say_line(actor, "*sigh*")
+                Thread.wait_for(2)
+                Actor.face(actor, FRONT)
+                Actor.say_line(actor, "I feel better now.")
+                return nil
+            end)
+            return nil
+        end,
+
+        # Real `filledWith(stuff)`: `nil` empties it. Renamed, since Zak
+        # can't have a field and a function both called `filled_with`.
+        fill_with = function(self, stuff):
+            self.filled_with = stuff
+            if stuff != nil:
+                self.bad_story = nil
+            else:
+                self.bad_story = ["bad_water", "A photo of an empty glass isn't good enough."]
+            end
+            return nil
+        end
+    }),
+
+    # Real `thimbleconPoster` (`Inventory.dinky:607-616`): what pulling the
+    # Alleyway poster down gives.
+    thimbleconPoster = define_inventory("thimbleconPoster", {
+        icon = "thimblecon_poster",
+        name = "ThimbleCon poster",
+        article = "a",
+        for_story = "thimblecon",
+
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "I'm sure it will be a collectible in 30 years.")
             return nil
         end
     }),

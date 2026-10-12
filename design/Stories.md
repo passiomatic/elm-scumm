@@ -59,7 +59,7 @@ Most puzzles exist to make a story's subject photographable.
 | Phase | What | Status |
 |---|---|---|
 | 1 | Story state: `Game/Note.zak`, `String.split` in elm-zak, `FORCE_STORY`, reading the assignment as a stand-in | done |
-| 2 | Photos: `Inventory.photo`, the rest of `camera.take_photo` | |
+| 2 | Photos: `Inventory.photo`, the rest of `camera.take_photo` | done |
 | 3 | Content: the story fields (`for_story`, `bad_story`, `photo_name`, `photo_reach`, `no_photo`, `article`, `is_trash`, `keep_photo`) on the four ported scenes' objects and actors, and the MainStreet subjects they need | |
 | later | With the Nickel: Natalie's review and turn-in, persisting `completed_stories`, the real assignment close-up | |
 
@@ -74,6 +74,16 @@ Most puzzles exist to make a story's subject photographable.
 - **`FORCE_STORY`** (DeloresDev's `DEBUG(force_story)`) adds a sixth story, to test a story that isn't dealt. A misspelled name stops boot with `FORCE_STORY: '<name>' is not a valid story.`
 - **Reading the assignment** (`Inventory.assignment`'s `verb_read`) is a stand-in for the close-up: Delores says each active story's line, with "Got it." after the photographed ones (our text).
 
+### Phase 2: what's where
+- **`Inventory.camera.verb_take_photo`** (`Game/Inventory.zak`) is DeloresDev's `takePhoto`:
+  - **refusals:** no film, or a subject already photographed (`_photos_taken`, keyed on the subject's `_key`, `_scene_id`, photo name and `for_story`), with "them" for an actor (`is_actor`);
+  - **the new photo:** a `Table.clone` of `Inventory.photo`, with `photo_of` (the article and `_photo_name`: `photo_name`, else `name`), `photo_of_key`, `photo_good`, `keep_photo` and `photo_for_story`;
+  - **the shot, with input off:** an item turns her around; `photo_no_move` turns her to `photo_dir` (a direction) or towards the subject (`_face_toward`); otherwise she walks to the subject. Then the `take_photo_*` animations at `photo_reach`, the `start_taking_photo`/`done_taking_photo` hooks (called as `subject.hook(subject, photo)`), and the photo goes into the inventory;
+  - **scoring:** each story of `for_story` goes to `Note.take_photo`. An active one says a "good shot" line. Otherwise she says the first `bad_story` hint (one pair or a list, told apart with `is_string`) whose story is active and not photographed yet;
+  - **film:** the "two shots left" and "one shot left" warnings wait for her current line to finish.
+- **`Inventory.photo`:** "It's a photo of %s."; `verb_toss` into anything `is_trash`. A good or kept photo stays.
+- **`is_actor(value)`** (`Game/ActorHelpers.zak`, DeloresDev's `isActor`): `_base_actor` now carries `_is_actor = true`, as items carry `_is_inventory`.
+
 ### Divergences, deliberate
 - **Persistence.** `completed_stories` lasts until the page reloads, and nothing calls `save_game` until the turn-in exists. When it does, the prefs need a store (localStorage), which the engine doesn't have yet.
 - **Forcing an already-dealt story** leaves the assignment alone. DeloresDev appends it anyway and lists it twice.
@@ -83,4 +93,8 @@ Most puzzles exist to make a story's subject photographable.
 - `bathroom_power`, saved and restored with the stories: no Bathroom yet.
 - `DEBUG(watch_ending)`, `DEBUG(unlimited_photos)`, `DEBUG(retake_photos)`.
 - `debugCompleteAllAssignments`.
-- **Deferred from phase 2:** the flash (`overlayFlashColor`), the assignment's bounce (`bounceInventory`), the shutter sound, and the dark-Bathroom refusal.
+- **From the camera:**
+  - the flash (`overlayFlashColor`), the assignment's bounce (`bounceInventory`), the shutter and toss sounds: deferred;
+  - the dark Bathroom's refusal: no Bathroom yet;
+  - where she shoots from: DeloresDev walks to the object's `usepos2`, or a `<key>PhotoSpot`, before its use position. That waits on the `usepos2` decision;
+  - `subject.photo_taken`, which DeloresDev sets: no script reads it.

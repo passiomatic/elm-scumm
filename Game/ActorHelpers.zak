@@ -23,6 +23,9 @@
 # ----------------------------------------------------------------------------
 
 let _base_actor = {
+    # Marks a table as an actor (`is_actor`), as `define_inventory` marks
+    # an item with `_is_inventory`.
+    _is_actor = true,
     talk_color = "#ffffff",
     enter = function(self): return nil end,
     exit = function(self): return nil end,
@@ -41,6 +44,15 @@ let _base_actor = {
         return nil
     end
 }
+
+# Real `isActor(value)`: whether `value` is a character's table (not an
+# object's, an item's or anything else).
+let is_actor = function(value):
+    if not is_table(value):
+        return false
+    end
+    return Table.get_default(value, "_is_actor", false)
+end
 
 let define_actor = function(name, table):
     let actor = Table.clone(_base_actor)

@@ -33,7 +33,7 @@ flowchart TB
     %% ---------- Start ----------
     OPEN["Opening: titles, Delores walks into the Nickel, gets the assignment<br/><i>StartScreen, TitleCards, Nickel</i>"]:::todo
     CAMERA["Open the file cabinet, take the camera;<br/>the Nickel's door won't open without it<br/><i>Nickel</i><br/>stand-in: Boot.zak hands it out"]:::partial
-    SHOOT["Take a photo: 10 shots, +3 from Natalie<br/>ported: walk, animation, shot count<br/>missing: the photo item and stories"]:::partial
+    SHOOT["Take a photo: 10 shots, +3 from Natalie<br/>ported: the photo item, stories, hints<br/>missing: flash, sound, the usepos2 spot"]:::partial
     OPEN --> CAMERA --> SHOOT
 
     %% ---------- Glass and water ----------
@@ -226,12 +226,12 @@ These need the subject's scene and the story to be active, nothing else.
 **Stand-ins (amber):**
 - the camera and the assignment are handed out by `Boot.zak`;
 - the glass comes from the "Photograph Ransome Poster" debug scenario;
-- taking a photo runs without the photo item or stories.
+- taking a photo makes the photo and scores it against the stories, but has no flash or sound, and the subjects in our scenes don't have their story fields yet (phase 3 of `design/Stories.md`).
 
 **Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet. Bank has geometry only. Not started: Nickel, Bathroom, QuickiePal, QuickiePalOutside, Vista, SheriffsOffice, CoronersOffice, CityHall, BookStore, PostOffice, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending).
 
 **What blocks the most:**
-- **The story system:** the photo item, `for_story`/`bad_story`, `Note`, and Natalie's review and turn-in. Every hexagon waits on it. With it, 10 stories become completable in the four ported scenes: trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, thimblecon, ransome and bad_water.
+- **The story system:** `Note` and the photo item are in; the story fields on our scenes' subjects, and Natalie's review and turn-in, are not. Every hexagon waits on it. With the fields, 10 stories become completable in the four ported scenes: trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, thimblecon, ransome and bad_water.
 - **Yacks:** Sandy's glass, Leonard's letter, Natalie's stamps, film and turn-in, Lenore's job, and the Sheriff/Coroner errand are all dialogue.
 - **The screwdriver:** it unlocks the most steps of any item (scrape, valve, mailbox, faucet, shock), and it sits at the end of the longest chain (switch, letter, stamps, mail, lights).
 

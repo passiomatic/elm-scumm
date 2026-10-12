@@ -39,8 +39,6 @@ button,hr,input{overflow:visible}progress,sub,sup{vertical-align:baseline}[type=
     --size-xsmall: .75rem;
 
     --base-font: system-ui, sans-serif;
-
-    --balloon-width: 20rem;
 }
 
 .text-yellow { color: var(--color-yellow); }
@@ -254,21 +252,20 @@ main{
     background: white
 }
 
-/* A speech balloon. `left`/`top` (set by `Engine.Actor.renderBalloon`) are
-   the middle of the actor's hotspot top edge; the balloon sits on it,
+/* The line an actor is saying. `left`/`top` (set by `Engine.Ui.SayLine`)
+   are the middle of the actor's hotspot top edge; the line sits on it,
    centered. */
-.balloon {
+.say-line {
     position: absolute;
     top: 0;
     left: 0;
     z-index: 10;
     translate: -50% -100%;
-    /* width: var(--balloon-width); */
     display: flex;    
     justify-content: center;
 }
 
-.balloon__content {
+.say-line__text {
     text-shadow: 3px 0 0px black, -3px 0 0px black, 0 3px 0px black, 0 -3px 0px black;
     font-family: NokiaSmallBold, sans-serif;
     font-size: 2.5rem;

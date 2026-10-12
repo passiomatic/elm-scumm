@@ -23,6 +23,7 @@ import Engine.Ui.DebugOverlay as DebugOverlay
 import Engine.Ui.Drag as Drag exposing (Drag)
 import Engine.Ui.HoverText as HoverText exposing (HoverText)
 import Engine.Ui.Inventory as Inventory
+import Engine.Ui.SayLine as SayLine
 import Engine.Ui.VerbMenu as VerbMenu exposing (VerbMenu)
 import Html as H exposing (Html)
 import Html.Attributes as A
@@ -2234,7 +2235,7 @@ sceneView model =
                     []
             , model.hoverText |> Maybe.map HoverText.view |> Maybe.map List.singleton |> Maybe.withDefault []
             , model.verbMenu |> Maybe.map VerbMenu.view |> Maybe.map List.singleton |> Maybe.withDefault []
-            , renderBalloons model
+            , viewSayLines model
             , if model.showDebugOverlay then
                 DebugOverlay.view
                     { scaling = scaling, translation = Camera.translation model.camera, actorSize = actorSize model }
@@ -2293,20 +2294,12 @@ webglLayer physicalWidth physicalHeight entities =
         entities
 
 
-renderBalloons : PlayingModel -> List (Html Msg)
-renderBalloons model =
-    let
-        scene =
-            Zipper.current model.scenes
-
-        scaling =
-            sceneScalingFor (loadedSceneAssets scene model)
-
-        translation =
-            Camera.translation model.camera
-    in
-    Actor.actorsInScene (Just scene.id) model.actors
-        |> List.map (\actor -> Actor.renderBalloon scaling model.currentActorId actor translation)
+viewSayLines : PlayingModel -> List (Html Msg)
+viewSayLines model =
+    SayLine.view
+        (sceneScalingFor (loadedSceneAssets (Zipper.current model.scenes) model))
+        (Camera.translation model.camera)
+        (Actor.actorsInScene (Just (Zipper.current model.scenes).id) model.actors)
 
 
 {-| The `d` key toggles the debug overlay (`Engine.Ui.DebugOverlay`):

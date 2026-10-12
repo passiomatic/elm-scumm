@@ -12,7 +12,7 @@ How DeloresDev's verb system works, where this engine's own verb pipeline stands
   - `_replace_object_item` (the `$NOUN1$/$NOUN2$` template filler) labels a drag's sentence (below). The old click-to-arm "Use X with" path is gone.
   - Content now carries DeloresDev's names: "door" + `verb_use_desc` "Leave the Diner"/"Enter Diner", "hot dog", "radio", "menu", "fireballs". Dave has a placeholder `verb_talk_to` until Yack.
   - The call is read-only: its returned state is dropped, except for `Debug.log*` output. An error is logged on every mouse move, on purpose.
-  - `Verb.line`/`Verb.name` are gone; the labels live in `master_verb_names`. `Actor.name` is now read only by `renderBalloon` and SaveGame.
+  - `Verb.line`/`Verb.name` are gone; the labels live in `master_verb_names`. `Actor.name` isn't shown on screen anymore (the say line dropped its "Name: " prefix); SaveGame still reads it.
 - **The default verb is resolved in Zak**, by `_default_verb(object)` (`Game/SystemHelpers.zak`). Hover and left-click both use it, so they always agree:
   - It uses `default_verb`, or else the first verb the object has from `registerVerbs`' chain (VH:238-261): `verb_look_at`, `verb_examine`, `verb_read`, `verb_look_at_far`, `verb_instant`, `verb_walk_to`.
   - Then it applies `_clickedDownAt`'s checks (SH:997): the object must have that verb as a function, and its `verb_ok_*` must say yes. Otherwise it returns `nil`.

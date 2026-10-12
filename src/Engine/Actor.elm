@@ -26,12 +26,12 @@ module Engine.Actor exposing
     , objectZOrder
     , placeIntoScene
     , refreshLiveState
-    , renderBalloon
     , renderScale
     , resolveAnimationName
     , resolveUsePlace
     , restingAnimation
     , say
+    , sayLine
     , talkColor
     , lineDuration
     , setDirection
@@ -82,8 +82,6 @@ import Engine.Scene as Scene exposing (ObjectEntry, Scene)
 import Engine.Sprite as Sprite
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.Rect as Rect exposing (Rect)
-import Html as H exposing (..)
-import Html.Attributes as A
 import List.Extra
 import Math.Matrix4 exposing (Mat4)
 import Set exposing (Set)
@@ -357,7 +355,7 @@ type alias TalkingData =
     -}
     , queued : List String
 
-    {- The balloon's text color, the actor's `talk_color` when the line
+    {- The line's text color, the actor's `talk_color` when the line
        started (`Engine.Actor.talkColor`).
     -}
     , color : Color
@@ -1058,67 +1056,6 @@ stampActor actor state =
 
         _ ->
             state
-
-
-
--- RENDERING
-
-
-{-| The actor's speech balloon, centered just above its hotspot
-(`absHotspot`): this gives the middle of the hotspot's top edge, in screen
-pixels, and `.balloon`'s CSS sits the balloon on that point.
-
-`sceneScaling` is the current scene's own pixels-per-unit factor
-(`Main.elm`'s `sceneScalingFor`, derived from `Engine.Scene.Scene.pixelScale`)
--- a parameter, not a hardcoded constant, since it varies per scene
-(Diner's is `4`, MainStreet/AStreet's `3`) and this balloon has to land
-at the same screen position the scene's own art/actors are scaled to.
-
-`selectedActorId` (`Main.elm`'s own `model.currentActorId`, the live
-selection `Actor.select` established) replaces what used to be a
-hardcoded `heroId` comparison -- still just a name-suppression check
-(the selected actor's own dialogue balloon never shows their name, same
-as the real reference), now driven by whoever is actually selected
-rather than a compile-time constant.
--}
-renderBalloon : Float -> Maybe ActorId -> Actor -> Vec2 -> Html msg
-renderBalloon sceneScaling selectedActorId actor translation =
-    case getTalking actor of
-        Just data ->
-            let
-                actorName =
-                    if Just actor.id == selectedActorId then
-                        ""
-
-                    else
-                        actor.name ++ ": "
-
-                hotspot =
-                    absHotspot actor
-
-                -- The middle of the hotspot's top edge: `.balloon` sits
-                -- on it, centered.
-                position =
-                    vec2 (hotspot.x + hotspot.width / 2) hotspot.y
-
-                p =
-                    Vector2.sub position translation
-                        |> Vector2.scale sceneScaling
-            in
-            H.div
-                [ A.class "balloon"
-                , A.style "top" (String.fromFloat p.y ++ "px")
-                , A.style "left" (String.fromFloat p.x ++ "px")
-                ]
-                [ H.div
-                    [ A.class "balloon__content"
-                    , A.style "color" (Color.toCssString data.color)
-                    ]
-                    [ H.text (actorName ++ data.text) ]
-                ]
-
-        Nothing ->
-            H.text ""
 
 
 
@@ -1857,7 +1794,7 @@ which is what actually resolves whatever verb call this actor might have
 deferred until arriving (`self._exec`, entirely Zak-side state now --
 see that function's own doc). `Talking`'s own completion needs no
 equivalent signal -- nothing external depends on it; waiting on a
-balloon's own duration is a script's explicit choice (`Thread.wait_for`
+line's own duration is a script's explicit choice (`Thread.wait_for`
 plus a `is_talking` poll), not something this engine derives from actor
 motors itself.
 -}
@@ -1995,6 +1932,15 @@ getWalking actor =
         |> List.head
 
 
+{-| What the actor is saying right now, and in which color, or `Nothing`
+when it isn't talking (`Engine.Ui.SayLine` puts it on screen).
+-}
+sayLine : Actor -> Maybe { text : String, color : Color }
+sayLine actor =
+    getTalking actor
+        |> Maybe.map (\data -> { text = data.text, color = data.color })
+
+
 getTalking : Actor -> Maybe TalkingData
 getTalking actor =
     List.filterMap
@@ -2070,7 +2016,7 @@ natives : List ( String, Zak.Native )
 natives =
     [ ( "Actor"
       , Zak.nativeTable
-            [ ( "say_line", Zak.nativeFunction sayLine )
+            [ ( "say_line", Zak.nativeFunction sayLineNative )
             , ( "shut_up", Zak.nativeFunction shutUp )
             , ( "walk_to", Zak.nativeFunction walkToNative )
             , ( "play_animation", Zak.nativeFunction playAnimation )
@@ -2119,8 +2065,8 @@ the table's shape beyond that one field. Actor first, matching
 `Array`/`Table`'s own "structure first" convention (`Array.get(array,
 index)`, `Table.set(table, key, value)`).
 -}
-sayLine : List Value -> World -> Result Problem ( Value, World )
-sayLine args world =
+sayLineNative : List Value -> World -> Result Problem ( Value, World )
+sayLineNative args world =
     case args of
         actorValue :: ((_ :: _) as lineValues) ->
             case ( Engine.actorId world actorValue, sayLineTexts (sayLineValues world lineValues) ) of

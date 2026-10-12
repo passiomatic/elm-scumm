@@ -1014,6 +1014,17 @@ motorsSuite =
                     , \_ -> actor.position |> Expect.equal (vec2 10 3)
                     ]
                     ()
+        , test "sayLine is the line being said and its color, not the queued ones" <|
+            \_ ->
+                Actor.make 1000 "Hero"
+                    |> Actor.say Color.red "One" [ "Two" ]
+                    |> Actor.sayLine
+                    |> Expect.equal (Just { text = "One", color = Color.red })
+        , test "sayLine is Nothing for an actor that isn't talking" <|
+            \_ ->
+                Actor.make 1000 "Hero"
+                    |> Actor.sayLine
+                    |> Expect.equal Nothing
         , test "a frame that doesn't reach the target moves walkSpeed * dt toward it" <|
             \_ ->
                 Actor.make 1000 "Hero"

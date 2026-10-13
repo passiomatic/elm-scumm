@@ -3,8 +3,7 @@
 #  MainStreet: the town's main street, between the Diner (`dinerDoor`),
 #  AStreet (`AStreetDoor`) and the Alleyway (`alleywayDoor`). Ported from
 #  DeloresDev's `Scripts/Rooms/MainStreet.dinky`; every line is the real
-#  game's own text, except `enter`'s "The diner's not far from here.",
-#  an early stand-in of ours.
+#  game's own text.
 #
 #  Ported: the doors and street exits; the fire hydrant (filling the glass,
 #  its smell, its green flashback); `gasOffTrigger`; and every story
@@ -43,7 +42,6 @@
 let defineMainStreet = function():
     let MainStreet = define_scene("MainStreet", {
         enter = function(self, from_door):
-            Actor.say_line(Delores, "The diner's not far from here.")
             # The real bankDoor's own `enter()`: `objectTouchable(this,
             # Bank.open ? YES : NO)`. Objects get no `enter` call here, and
             # there's no Bank.zak (or `Bank.open`) yet, so it's always shut.

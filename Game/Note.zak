@@ -112,18 +112,6 @@ let _active_stories = []
 # The active stories photographed so far, in the order they were taken.
 let _active_photos_taken = []
 
-# The first `count` elements of `array`, or all of them if it's shorter:
-# DeloresDev's `arrayresize(array, count)`, which the game only uses to
-# cut a list down. A stand-in until Zak has `Array.slice` (elm-zak's
-# `design/Array API Gaps.md`).
-let _first_of = function(array, count):
-    let first = []
-    for i in Array.range(0, Math.min(count, Array.length(array)) - 1):
-        Array.push(first, array[i])
-    end
-    return first
-end
-
 const Note = {
     # Real `createStories` (`Note.dinky:103-159`), called once from
     # `Boot.zak`'s `main()`: deals this session's stories. `force_story`
@@ -152,16 +140,15 @@ const Note = {
             return not (story in _completed_stories)
         end)
 
-        # Fewer than 5 left: fill up with random completed ones. "This
-        # will only happen for people playing old test builds, but also a
-        # good safety."
+        # Fewer than 5 left: fill up with random completed ones, the first
+        # 4 of a shuffled copy (DeloresDev's four `arrayremovefirst`).
+        # "This will only happen for people playing old test builds, but
+        # also a good safety."
         if Array.length(_active_stories) < _stories_per_session:
-            let completed = Random.shuffle(_completed_stories)
-            for i in Array.range(0, 3):
-                Array.push(_active_stories, completed[i])
-            end
+            Array.append(_active_stories, Array.slice(Random.shuffle(_completed_stories), 0, 4))
         end
-        _active_stories = Random.shuffle(_first_of(_active_stories, _stories_per_session))
+        # DeloresDev's `arrayresize(active_stories, 5)`: keep the first 5.
+        _active_stories = Random.shuffle(Array.slice(_active_stories, 0, _stories_per_session))
 
         # DeloresDev appends it even when it was dealt anyway, listing it
         # twice on the assignment; here a dealt one is left alone.

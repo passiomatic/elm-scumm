@@ -1,0 +1,623 @@
+{
+    "ambientLight": "#9e9fb7ff",
+    "background": [
+        "background"
+    ],
+    "name": "PostOffice",
+    "pixelScale": 4,
+    "sheet": "PostOffice",
+    "layers": [
+        {
+            "name": [
+                "foreground"
+            ],
+            "parallax": 1,
+            "zOrder": -2
+        }
+    ],
+    "lights": [
+        {
+            "id": 0,
+            "position": {
+                "x": 117,
+                "y": 63
+            },
+            "color": "#d6ffdcff",
+            "innerRadius": 55,
+            "outerRadius": 87
+        },
+        {
+            "id": 1,
+            "position": {
+                "x": 269,
+                "y": 79
+            },
+            "color": "#d6ffdcff",
+            "innerRadius": 39,
+            "outerRadius": 70
+        }
+    ],
+    "objects": [
+        {
+            "name": "counter",
+            "kind": "Prop",
+            "zOrder": 72,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "counter"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 123,
+                "y": 91
+            }
+        },
+        {
+            "name": "sideCounter",
+            "kind": "Prop",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "side_counter"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 283,
+                "y": 70
+            }
+        },
+        {
+            "name": "tape",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 72,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "tape"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -4,
+                "y": -6,
+                "width": 10,
+                "height": 11
+            },
+            "position": {
+                "x": 115,
+                "y": 81
+            },
+            "usePosition": {
+                "x": 1,
+                "y": 29
+            }
+        },
+        {
+            "name": "scale",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 72,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "scale"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -7,
+                "y": -10,
+                "width": 15,
+                "height": 18
+            },
+            "position": {
+                "x": 102,
+                "y": 78
+            },
+            "usePosition": {
+                "x": -1,
+                "y": 34
+            }
+        },
+        {
+            "name": "mailDrop",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 72,
+            "hotspot": {
+                "x": -20,
+                "y": -36,
+                "width": 23,
+                "height": 26
+            },
+            "position": {
+                "x": 178,
+                "y": 112
+            },
+            "usePosition": {
+                "x": -8,
+                "y": 1
+            }
+        },
+        {
+            "name": "notice",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 50,
+            "hotspot": {
+                "x": -40,
+                "y": -80,
+                "width": 14,
+                "height": 19
+            },
+            "position": {
+                "x": 213,
+                "y": 130
+            },
+            "usePosition": {
+                "x": -34,
+                "y": -19
+            }
+        },
+        {
+            "name": "mailBoxes",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 77,
+            "hotspot": {
+                "x": -25,
+                "y": -101,
+                "width": 52,
+                "height": 67
+            },
+            "position": {
+                "x": 213,
+                "y": 130
+            },
+            "usePosition": {
+                "x": 1,
+                "y": -21
+            }
+        },
+        {
+            "name": "boxes",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 160,
+            "hotspot": {
+                "x": 40,
+                "y": -79,
+                "width": 73,
+                "height": 34
+            },
+            "position": {
+                "x": 213,
+                "y": 130
+            },
+            "usePosition": {
+                "x": 48,
+                "y": -7
+            }
+        },
+        {
+            "name": "calendar",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 50,
+            "hotspot": {
+                "x": -126,
+                "y": -89,
+                "width": 17,
+                "height": 24
+            },
+            "position": {
+                "x": 213,
+                "y": 130
+            },
+            "usePosition": {
+                "x": -119,
+                "y": -18
+            }
+        },
+        {
+            "name": "door",
+            "kind": "Default",
+            "useDirection": "Left",
+            "zOrder": 71,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": [
+                        "doors_opening3",
+                        "doors_opening2",
+                        "doors_opening1",
+                        "doors_closed"
+                    ]
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "doors_opening1",
+                        "doors_opening2",
+                        "doors_opening3",
+                        "doors_open"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -15,
+                "y": -51,
+                "width": 28,
+                "height": 102
+            },
+            "position": {
+                "x": 42,
+                "y": 78
+            },
+            "usePosition": {
+                "x": 14,
+                "y": 42
+            }
+        },
+        {
+            "name": "brokenMailbox",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Back",
+            "zOrder": 76,
+            "animations": [
+                {
+                    "name": "damaged",
+                    "frames": [
+                        "damaged_mailbox"
+                    ]
+                },
+                {
+                    "name": "destroyed",
+                    "frames": [
+                        "destroyed_mailbox"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -9,
+                "y": -5,
+                "width": 19,
+                "height": 10
+            },
+            "position": {
+                "x": 229,
+                "y": 58
+            },
+            "usePosition": {
+                "x": -9,
+                "y": 54
+            },
+            "usepos2": [
+                2,
+                -55
+            ]
+        },
+        {
+            "name": "lamp",
+            "kind": "Prop",
+            "zOrder": 71,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "ceiling_lamp"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 120,
+                "y": 64
+            }
+        },
+        {
+            "name": "glass",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 58,
+            "animations": [
+                {
+                    "name": "glass",
+                    "frames": [
+                        "glass_empty"
+                    ]
+                },
+                {
+                    "name": "default",
+                    "frames": []
+                }
+            ],
+            "hotspot": {
+                "x": -3,
+                "y": -6,
+                "width": 8,
+                "height": 10
+            },
+            "position": {
+                "x": 313,
+                "y": 83
+            },
+            "usePosition": {
+                "x": -34,
+                "y": 48
+            }
+        },
+        {
+            "name": "postOfficeWallMask",
+            "kind": "Prop",
+            "zOrder": 78,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "right_wall_mask"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 203,
+                "y": 62
+            }
+        },
+        {
+            "name": "slotSpot1",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 123,
+                "y": 95
+            }
+        },
+        {
+            "name": "slotSpot2",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 136,
+                "y": 95
+            }
+        },
+        {
+            "name": "slotSpot3",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 150,
+                "y": 95
+            }
+        },
+        {
+            "name": "slotSpot4",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 166,
+                "y": 95
+            }
+        },
+        {
+            "name": "slotSpot5",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 188,
+                "y": 95
+            }
+        },
+        {
+            "name": "jumpSpot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 160,
+                "y": 114
+            }
+        },
+        {
+            "name": "star1",
+            "kind": "Prop",
+            "zOrder": 108,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_white"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 30,
+                "y": 14
+            }
+        },
+        {
+            "name": "star2",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 50,
+                "y": 28
+            }
+        },
+        {
+            "name": "star3",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 37,
+                "y": 26
+            }
+        },
+        {
+            "name": "star4",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 34,
+                "y": 41
+            }
+        },
+        {
+            "name": "star5",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_blue"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 35,
+                "y": 37
+            }
+        },
+        {
+            "name": "starB1",
+            "kind": "Prop",
+            "zOrder": 119,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "astar_cross1"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 44,
+                "y": 22
+            }
+        }
+    ],
+    "size": {
+        "x": 320,
+        "y": 180
+    },
+    "scaling": [
+        "1.7@180",
+        "0.75@109"
+    ],
+    "walkboxes": [
+        {
+            "polygon": [
+                {
+                    "x": 65,
+                    "y": 111
+                },
+                {
+                    "x": 192,
+                    "y": 111
+                },
+                {
+                    "x": 189,
+                    "y": 107
+                },
+                {
+                    "x": 276,
+                    "y": 107
+                },
+                {
+                    "x": 281,
+                    "y": 111
+                },
+                {
+                    "x": 237,
+                    "y": 111
+                },
+                {
+                    "x": 301,
+                    "y": 145
+                },
+                {
+                    "x": 301,
+                    "y": 153
+                },
+                {
+                    "x": 12,
+                    "y": 153
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 94,
+                    "y": 93
+                },
+                {
+                    "x": 219,
+                    "y": 93
+                },
+                {
+                    "x": 222,
+                    "y": 102
+                },
+                {
+                    "x": 167,
+                    "y": 102
+                },
+                {
+                    "x": 163,
+                    "y": 105
+                },
+                {
+                    "x": 164,
+                    "y": 107
+                },
+                {
+                    "x": 66,
+                    "y": 107
+                },
+                {
+                    "x": 66,
+                    "y": 105
+                },
+                {
+                    "x": 91,
+                    "y": 105
+                }
+            ]
+        }
+    ]
+}

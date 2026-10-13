@@ -32,6 +32,7 @@ sources =
     , ( "Scenes/Alleyway.zak", "Scenes/Alleyway.zak" )
     , ( "Scenes/Diner.zak", "Scenes/Diner.zak" )
     , ( "Scenes/MainStreet.zak", "Scenes/MainStreet.zak" )
+    , ( "Scenes/PostOffice.zak", "Scenes/PostOffice.zak" )
     , ( "SystemHelpers.zak", "SystemHelpers.zak" )
     ]
 
@@ -43,6 +44,7 @@ scenes =
     , ( "Bank", "Scenes/Bank.json" )
     , ( "Diner", "Scenes/Diner.json" )
     , ( "MainStreet", "Scenes/MainStreet.json" )
+    , ( "PostOffice", "Scenes/PostOffice.json" )
     ]
 
 
@@ -66,6 +68,7 @@ spriteSheetData =
     , ( "Morena", "SpriteSheets/Morena.json" )
     , ( "Natalie", "SpriteSheets/Natalie.json" )
     , ( "Peter", "SpriteSheets/Peter.json" )
+    , ( "PostOffice", "SpriteSheets/PostOffice.json" )
     , ( "PostalWorker", "SpriteSheets/PostalWorker.json" )
     , ( "Ransome", "SpriteSheets/Ransome.json" )
     , ( "Sandy", "SpriteSheets/Sandy.json" )
@@ -94,6 +97,7 @@ textures =
     , ( "Morena", "SpriteSheets/Morena.png" )
     , ( "Natalie", "SpriteSheets/Natalie.png" )
     , ( "Peter", "SpriteSheets/Peter.png" )
+    , ( "PostOffice", "SpriteSheets/PostOffice.png" )
     , ( "PostalWorker", "SpriteSheets/PostalWorker.png" )
     , ( "Ransome", "SpriteSheets/Ransome.png" )
     , ( "Sandy", "SpriteSheets/Sandy.png" )
@@ -126,4 +130,4 @@ costumes =
 
 totalFiles : Int
 totalFiles =
-    80
+    84

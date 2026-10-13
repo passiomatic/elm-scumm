@@ -15,8 +15,8 @@
 #      ported.
 #    - `heardAbout` (the flashbacks' clue): no story globals yet. The
 #      flashbacks' glitch itself is ported.
-#    - The Post Office, the Nickel News and the bookstore don't exist yet,
-#      so their doors open and close but don't lead anywhere (no `to_door`).
+#    - The Nickel News and the bookstore don't exist yet, so their doors
+#      open and close but don't lead anywhere (no `to_door`).
 #
 #  The other objects in `AStreet.json` (`aStreetBarDoor`, the bulletin
 #  board, the spots, `triggerGrass`, `pergolaTrigger`, ...) have no script
@@ -184,12 +184,12 @@ let defineAStreet = function():
         # Objects
 
         # door_sound = { open=SOUNDID(slidingDoorOpen), close=SOUNDID(slidingDoorClose) } -- not ported: no audio yet
-        # to_door = @PostOffice.door -- not ported: the Post Office isn't a scene yet
         postOfficeDoor = define_object("postOfficeDoor", {
             name = "Post Office door",
             photo_name = "the Post Office door",
             is_door = true,
-            verb_use_desc = "Enter Post Office"
+            verb_use_desc = "Enter Post Office",
+            to_door = function(): return PostOffice.door end
         }),
 
         # to_door = @Nickel.door -- not ported: the Nickel News isn't a scene yet

@@ -4,8 +4,8 @@ the same field conversions Bank.json/AStreet.json already went
 through: hex colors, {x,y} positions, hotspot corner-pair -> rect,
 explicit "kind", zsort -> zOrder, background/layer names always as a
 JSON array, lights normalized into Engine.Scene's `Light` shape
-(`convert_light`). Validated against Bank.wimpy (reproduces Bank.json
-byte-for-byte) and used to produce AStreet.json from AStreet.wimpy.
+(`convert_light`). Reproduces every committed Game/Scenes/*.json from
+its .wimpy byte-for-byte.
 
 Fields nothing in Engine.Scene decodes yet (usepos2/usedir2/loop/layer)
 are kept verbatim in the output JSON rather than stripped --
@@ -39,6 +39,15 @@ def color_to_hex(s):
 def vec2(t):
     x, y = t
     return OrderedDict([("x", x), ("y", y)])
+
+
+def point(value):
+    """A .wimpy point: a `(x,y)` tuple, or, in a few hand-edited objects
+    (PostOffice's stars), a `"{x,y}"` string."""
+    if isinstance(value, str):
+        x, y = value.strip("{}").split(",")
+        return int(x), int(y)
+    return value
 
 
 def strip_dir(s):
@@ -141,7 +150,7 @@ def convert_object(obj, room_height):
     # `Engine.Scene.objectPositionY`'s own `room_height - y` flip, once,
     # here, so `ObjectEntry.position.y` is already plain top-down room
     # space (`Actor.position`'s own convention) by the time Elm decodes it.
-    pos_x, pos_y = obj["pos"]
+    pos_x, pos_y = point(obj["pos"])
     out["position"] = vec2((pos_x, room_height - pos_y))
 
     if "usepos" in obj:
@@ -160,19 +169,20 @@ def convert_object(obj, room_height):
     return out
 
 
-def color_to_hex_rgb(s):
-    """`color_to_hex` without the alpha byte -- a light's own `color1`/
+def color_to_hex_opaque(s):
+    """`color_to_hex` with an opaque alpha byte -- a light's own `color1`/
     `color2` alpha is always 0 in every real room (61/61 lights), unused,
-    so it's dropped rather than baked into the JSON as a misleading
-    "fully transparent"."""
-    return color_to_hex(s)[:7]
+    so it's replaced rather than baked into the JSON as a misleading
+    "fully transparent". `#rrggbbff` is what Scene Studio's encoder
+    writes, so a downloaded scene diffs only where it was edited."""
+    return color_to_hex(s)[:7] + "ff"
 
 
 def convert_light(light, room_height):
     """Normalizes one `.wimpy` light into Engine.Scene's `Light` shape:
       - `pos` -> `position`, floor-up flipped to top-down (`room_height -
         y`), same as `convert_object`'s own `position`.
-      - `color1` -> `color`, rgb-only hex (`color_to_hex_rgb`).
+      - `color1` -> `color`, opaque hex (`color_to_hex_opaque`).
       - `color2`/`rate` -> one optional `flicker`, only when `rate > 0` --
         the two never appear without each other in any real room (only
         the two trashcan-fire lights, AStreet 0 and Bank 4, use them).
@@ -185,12 +195,12 @@ def convert_light(light, room_height):
     out["id"] = light["id"]
     pos_x, pos_y = light["pos"]
     out["position"] = vec2((pos_x, room_height - pos_y))
-    out["color"] = color_to_hex_rgb(light["color1"])
+    out["color"] = color_to_hex_opaque(light["color1"])
     out["innerRadius"] = light["iradius"]
     out["outerRadius"] = light["oradius"]
     if light["rate"]:
         out["flicker"] = OrderedDict(
-            [("color", color_to_hex_rgb(light["color2"])), ("rate", light["rate"])]
+            [("color", color_to_hex_opaque(light["color2"])), ("rate", light["rate"])]
         )
     (min_x, min_y), (max_x, max_y) = light["clipping"]
     if (min_x, min_y, max_x, max_y) != (0, 0, 0, 0):

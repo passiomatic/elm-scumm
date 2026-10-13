@@ -75,6 +75,7 @@ include("Scenes/Diner.zak")
 include("Scenes/AStreet.zak")
 include("Scenes/Alleyway.zak")
 include("Scenes/MainStreet.zak")
+include("Scenes/PostOffice.zak")
 
 # `master_verb_list` (and its `master_verb_names` labels) now live in
 # `SystemHelpers.zak`'s "Hover text" section, next to the code that reads
@@ -150,6 +151,7 @@ let main = function():
     defineAStreet()
     defineAlleyway()
     defineMainStreet()
+    definePostOffice()
     # Real `StartScreen.dinky`'s own start: Delores already has her
     # assignment (and, when skipping the intro, the camera).
     pickup_object(Inventory.assignment, Delores)

@@ -1,0 +1,50 @@
+# ----------------------------------------------------------------------------
+#
+#  PostOffice: George sorts PillowBear™ orders behind the counter; reached
+#  from AStreet's `postOfficeDoor`. Ported from DeloresDev's
+#  `Scripts/Rooms/PostOffice.dinky`; every line is the real game's own
+#  text.
+#
+#  Ported so far: the door. The objects and George's sorting come next.
+#
+#  Not ported, and why:
+#    - `music_pool`, `ambient_sound` and the door's `door_sound`: no audio
+#      yet.
+#    - the stars' `twinkleStar`. Their `objectOffset` is `point(0,0)`, a
+#      no-op, so it isn't ported either.
+#    - `test_foo = 1`: unused, a leftover.
+#
+#  The other objects in `PostOffice.json` (the counters, the lamp, the
+#  wall mask, `glass`, the slot spots, `jumpSpot`) have no script in the
+#  real game either; they stay JSON-only. `glass` has no frames in its
+#  default state, so it never shows.
+#
+# ----------------------------------------------------------------------------
+
+# Deferred into a function, called from `Boot.zak`'s own `main()` -- same
+# reasoning as the other scenes: `define_scene` registers `PostOffice` as a
+# global itself.
+let definePostOffice = function():
+    let PostOffice = define_scene("PostOffice", {
+        enter = function(self, from_door):
+            return nil
+        end,
+        exit = function(self):
+            return nil
+        end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        # door_sound = { open=SOUNDID(slidingDoorOpen), close=SOUNDID(slidingDoorClose) } -- not ported: no audio yet
+        door = define_object("door", {
+            name = "door",
+            photo_name = "the Post Office door",
+            is_door = true,
+            verb_use_text = "Leave",
+            verb_use_desc = "Leave the Post Office",
+            to_door = function(): return AStreet.postOfficeDoor end
+        })
+    })
+    return nil
+end

@@ -134,7 +134,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 
 | Item | DeloresDev source | Notes |
 |---|---|---|
-| **`registerVerbs`**: `_known_verbs`, ~~the default-verb priority order~~, warnings | VH:219-267 | The priority order is **done** as `_default_verb`, and `_known_verbs` as `_verbs_for`'s scan of `master_verb_list` (functions only), both resolved on every call. The warnings are still missing. The "starts with `verb_`" check can use `String.slice` |
+| ~~**`registerVerbs`**: `_known_verbs`, the default-verb priority order, warnings~~ | VH:219-267 | **Done.** The priority order is `_default_verb`, and `_known_verbs` is `_verbs_for`'s scan of `master_verb_list` (functions only), both resolved on every call. The warnings are `_check_verbs`, run by `define_scene` (for each object), `define_actor` and `define_inventory`: a verb or a `verb_ok_*` guard missing from `master_verb_list`, verbs but no default, a `default_verb` not defined. "Defined twice" can't happen in a Zak table |
 | **`verb_ok_*` checks** in `_call_verb` (left-click is done, through `_default_verb`); a `preverb` equivalent | SH:769-824, SH:997 | `verb_ok_<base>` is already the decided name; `preverb` still needs a name |
 | ~~**`verb_no_walkto`** (turn toward the object and act without walking)~~ | SH:680-712 | **Done** as `verb_no_walk_to` and `_face_toward` |
 | **Per-actor `min_use_dist`/`min_talk_dist`** and a **`cantReach()` hook** | `ActorHelpers.dinky:57-63`, SH:648-653 | Replaces the hard-coded string |

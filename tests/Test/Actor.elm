@@ -18,7 +18,7 @@ import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (hostEffects)
 import Time
-import Zak exposing (Effect(..), Error, Problem(..), Value(..), World)
+import Zak exposing (Effect(..), Error, LogLevel(..), Problem(..), Value(..), World)
 
 
 {-| A fresh world seeded with both `Engine.Natives.natives` (`_create_actor`/
@@ -155,8 +155,60 @@ useOffset offset facing =
 
 suite : Test
 suite =
-    Test.concat [ runScriptSuite, useWithSuite, reachSuite, motorsSuite, walkFacingSuite, approachSuite, offsetSuite, anchorSuite, queryStateSuite, walkboxPathfindingSuite, threadHelpersSuite ]
+    Test.concat [ runScriptSuite, checkVerbsSuite, useWithSuite, reachSuite, motorsSuite, walkFacingSuite, approachSuite, offsetSuite, anchorSuite, queryStateSuite, walkboxPathfindingSuite, threadHelpersSuite ]
 
+
+
+{-| The warnings `_check_verbs` gives for a table built from `fields` (a
+Zak table literal), labeled "Thing".
+-}
+checkVerbs : String -> List String
+checkVerbs fields =
+    let
+        ( value, world ) =
+            runWithState ("return " ++ fields)
+
+        warning change =
+            case change of
+                ScriptLog LogWarning message ->
+                    Just message
+
+                _ ->
+                    Nothing
+    in
+    Engine.callGlobal "_check_verbs" [ value, String "Thing" ] (Tuple.second (Zak.takeEffects world))
+        |> Tuple.first
+        |> List.filterMap warning
+
+
+checkVerbsSuite : Test
+checkVerbsSuite =
+    describe "_check_verbs (Game/SystemHelpers.zak: real registerVerbs' warnings)"
+        [ test "a verb missing from master_verb_list, like DeloresDev's own spelling, is flagged" <|
+            \_ ->
+                checkVerbs "{ default_verb = \"verb_lookat\", verb_lookat = function(self): return nil end }"
+                    |> Expect.equal [ "Thing: verb verb_lookat isn't in master_verb_list" ]
+        , test "a verb_ok_* guarding a verb missing from master_verb_list is flagged" <|
+            \_ ->
+                checkVerbs "{ verb_look_at = function(self): return nil end, verb_ok_pickup = function(self, noun2 = nil): return true end }"
+                    |> Expect.equal [ "Thing: verb_ok_pickup guards verb_pickup, which isn't in master_verb_list" ]
+        , test "verbs, but no default_verb and none of DEFAULT_VERB_CHAIN" <|
+            \_ ->
+                checkVerbs "{ verb_kick = function(self): return nil end }"
+                    |> Expect.equal [ "Thing has no default_verb, verb_instant, verb_walk_to, verb_look_at, verb_examine, or verb_read." ]
+        , test "a default_verb the object doesn't define" <|
+            \_ ->
+                checkVerbs "{ default_verb = \"verb_talk_to\", verb_look_at = function(self): return nil end }"
+                    |> Expect.equal [ "Default verb for Thing must be a defined verb." ]
+        , test "a well-formed object gives none: its guard, `_text`/`_desc` labels and other fields aren't verbs" <|
+            \_ ->
+                checkVerbs "{ name = \"door\", verb_open = function(self): return nil end, verb_ok_open = function(self, noun2 = nil): return true end, verb_open_text = \"Enter\", verb_use_desc = \"Enter bank\", verb_look_at = function(self): return nil end }"
+                    |> Expect.equal []
+        , test "no verbs at all: its default_verb isn't checked, as in the real one" <|
+            \_ ->
+                checkVerbs "{ name = \"Natalie\", default_verb = \"verb_talk_to\" }"
+                    |> Expect.equal []
+        ]
 
 
 {-| Delores (1000, selected, at (10, 20)) and Taylor (1001, at (100, 20),
@@ -652,6 +704,7 @@ runScriptSuite =
                             """
                             let hero = define_actor("Delores", {})
                             let taylor = define_actor("Taylor", {
+                                default_verb = "verb_use",
                                 verb_use = function(self): return nil end
                             })
                             hero._exec = { verb = "verb_use", noun1 = taylor, noun2 = nil, walk_to = taylor }
@@ -1582,6 +1635,7 @@ queryStateSuite =
                         runWithState
                             """
                             return define_actor("Taylor", {
+                                default_verb = "verb_talk_to",
                                 verb_talk_to = function(self):
                                     # Read before saying anything: say_line
                                     # sets is_talking at once.
@@ -1630,6 +1684,7 @@ queryStateSuite =
                             """
                             let coroner = define_actor("Coroner", { health = 100 })
                             let taylor = define_actor("Taylor", {
+                                default_verb = "verb_talk_to",
                                 verb_talk_to = function(self):
                                     if Actor.is_walking(coroner):
                                         Actor.say_line(self, "coroner walking")

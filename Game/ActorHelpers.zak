@@ -60,6 +60,7 @@ let define_actor = function(name, table):
         Table.set(actor, key, value)
         return nil
     end)
+    _check_verbs(actor, name)
     _create_actor(name, actor)
     actor.hide_default_layers(actor)
     # The real reference's own literal (`actorHotspot(actor, point(-18,0),

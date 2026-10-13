@@ -119,6 +119,7 @@ actorHelpersSource =
             Table.set(actor, key, value)
             return nil
         end)
+        _check_verbs(actor, name)
         _create_actor(name, actor)
         actor.hide_default_layers(actor)
         Actor.set_hotspot(actor, { x = -18, y = -25 }, { x = 18, y = 45 })
@@ -203,6 +204,7 @@ systemHelpersSource =
             table._id = scene.id
             Table.each(table, function(key, value):
                 if type(value) == "table" and "_key" in value:
+                    _check_verbs(value, String.format("%s.%s", [name, value._key]))
                     if value._key in scene.objects:
                         value._id = Table.get(scene.objects, value._key)
                         value._scene_id = scene.id
@@ -526,6 +528,46 @@ systemHelpersSource =
         "verb_instant", "verb_walk_to"
     ]
 
+    let _check_verbs = function(object, label):
+        let verbs = []
+        Table.each(object, function(key, value):
+            if not String.starts_with(key, "verb_") or String.ends_with(key, "_text") or String.ends_with(key, "_desc"):
+                return nil
+            end
+            if String.starts_with(key, "verb_ok_"):
+                let verb = String.format("verb_%s", [String.slice(key, 8)])
+                if not (verb in master_verb_list):
+                    Debug.log_warning(String.format("%s: %s guards %s, which isn't in master_verb_list", [label, key, verb]))
+                end
+                return nil
+            end
+            if not (key in master_verb_list):
+                Debug.log_warning(String.format("%s: verb %s isn't in master_verb_list", [label, key]))
+            end
+            Array.push(verbs, key)
+            return nil
+        end)
+        if Array.is_empty(verbs):
+            return nil
+        end
+        let default_verb = Table.get_default(object, "default_verb", nil)
+        if default_verb == nil:
+            let has_chain_verb = false
+            for verb in DEFAULT_VERB_CHAIN:
+                if verb in verbs:
+                    has_chain_verb = true
+                end
+            end
+            if not has_chain_verb:
+                Debug.log_warning(String.format("%s has no default_verb, verb_instant, verb_walk_to, verb_look_at, verb_examine, or verb_read.", [label]))
+            end
+        end
+        if is_string(default_verb) and not (default_verb in verbs):
+            Debug.log_warning(String.format("Default verb for %s must be a defined verb.", [label]))
+        end
+        return nil
+    end
+
     let _verb_ok = function(object, verb, other = nil):
         if not is_function(Table.get_default(object, verb, nil)):
             return false
@@ -767,6 +809,7 @@ inventoryHelpersSource =
         Array.push(_inventory_names, name)
         table._key = name
         table._is_inventory = true
+        _check_verbs(table, String.format("Inventory.%s", [name]))
         return table
     end
 

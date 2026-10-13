@@ -116,10 +116,10 @@ include("Scenes/PostOffice.zak")
 # puzzle without playing up to it; `nil` plays the game normally.
 #
 # Ported: "Photograph Ransome Poster" (only the glass part: the Bathroom
-# isn't a scene yet). The others need what isn't ported yet: "Opening"
-# (the intro), "Nickel w/Camera" and "Lenore in bank" (their scenes),
-# "Bathroom Power On" (the Bathroom), "Rotate Valve" (the screwdriver),
-# "Blow up mansion" (the strange device).
+# isn't a scene yet) and "Rotate Valve". The others need what isn't
+# ported yet: "Opening" (the intro), "Nickel w/Camera" and "Lenore in
+# bank" (their scenes), "Bathroom Power On" (the Bathroom), "Blow up
+# mansion" (the strange device).
 const DEBUG_SCENARIO = nil
 
 # Real `DEBUG(force_story)`: a story name adds it to the assignment as a
@@ -135,6 +135,9 @@ let start_debug_scenario = function(name):
         # for the Alleyway poster.
         pickup_object(Inventory.glass, Delores)
         Inventory.glass.fill_with(Inventory.glass, "water")
+    else if name == "Rotate Valve":
+        pickup_object(Inventory.screwdriver, Delores)
+        # Diner.first_time = NO -- not ported: it skips Sandy's first-visit yack, and yacks aren't ported
     else:
         Debug.log_warning(String.format("Unknown debug scenario: %s", [name]))
     end

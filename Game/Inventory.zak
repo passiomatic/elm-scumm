@@ -10,7 +10,8 @@
 #  Ported so far: the two items Delores starts with (real
 #  `StartScreen.dinky`: the assignment, plus the camera, which takes
 #  photos), the photos it takes, the bottle she can pick up in AStreet,
-#  the glass and the ThimbleCon poster -- see `design/Inventory.md` for
+#  the glass, the ThimbleCon poster and the screwdriver -- see
+#  `design/Inventory.md` for
 #  the phases, and `design/Stories.md` for the photos.
 #
 # ----------------------------------------------------------------------------
@@ -428,6 +429,25 @@ const Inventory = {
 
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "Smells like bum.")
+            return nil
+        end
+    }),
+
+    # Real `screwdriver` (`Inventory.dinky:444-489`). Found in the
+    # Bathroom, which isn't a scene yet: for now only the "Rotate Valve"
+    # debug scenario gives it (`Boot.zak`).
+    #
+    # Not ported: `verb_jab_with` and its `shock_count`. Its targets are
+    # the Diner and SheriffsOffice radios and the Bathroom's light switch;
+    # it turns the radio off (our radio has no on/off state yet) and can
+    # power the strange device, which isn't an item yet.
+    screwdriver = define_inventory("screwdriver", {
+        icon = "screwdriver",
+        name = "screwdriver",
+        article = "a",
+
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "It's a screwdriver.")
             return nil
         end
     })

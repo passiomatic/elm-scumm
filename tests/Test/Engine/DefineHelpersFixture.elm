@@ -807,7 +807,7 @@ inventoryHelpersSource =
         if actor == nil:
             actor = Actor.current()
         end
-        set_inventory(actor, Array.filter(get_inventory(actor), function(item): return item != object end))
+        Array.remove(get_inventory(actor), object)
         return nil
     end
 

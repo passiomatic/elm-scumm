@@ -99,7 +99,7 @@ Most puzzles exist to make a story's subject photographable.
 ### Divergences, deliberate
 - **Persistence.** `completed_stories` lasts until the page reloads, and nothing calls `save_game` until the turn-in exists. When it does, the prefs need a store (localStorage), which the engine doesn't have yet.
 - **Forcing an already-dealt story** leaves the assignment alone. DeloresDev appends it anyway and lists it twice.
-- **Array stand-ins.** `arrayresize` and `arrayfindremove` are written in Zak (`_first_of`, `_without`) until elm-zak has `Array.slice` and `Array.remove` (elm-zak's `design/Array API Gaps.md`).
+- **Array stand-in.** `arrayresize` is written in Zak (`_first_of`) until elm-zak has `Array.slice` (elm-zak's `design/Array API Gaps.md`). `arrayfindremove` is `Array.remove`.
 
 ### Not ported
 - `bathroom_power`, saved and restored with the stories: no Bathroom yet.

@@ -124,12 +124,6 @@ let _first_of = function(array, count):
     return first
 end
 
-# `array` without `value`: DeloresDev's `arrayfindremove`. A stand-in
-# until Zak has `Array.remove` (same doc).
-let _without = function(array, value):
-    return Array.filter(array, function(item): return item != value end)
-end
-
 const Note = {
     # Real `createStories` (`Note.dinky:103-159`), called once from
     # `Boot.zak`'s `main()`: deals this session's stories. `force_story`
@@ -223,7 +217,7 @@ const Note = {
     # to the end if it was already there) and says whether it was active.
     take_photo = function(for_story):
         if for_story in _active_stories:
-            _active_photos_taken = _without(_active_photos_taken, for_story)
+            Array.remove(_active_photos_taken, for_story)
             Array.push(_active_photos_taken, for_story)
             return true
         end
@@ -258,7 +252,7 @@ const Note = {
     # turn-in isn't ported.
     save_game = function():
         for story in _active_photos_taken:
-            _completed_stories = _without(_completed_stories, story)
+            Array.remove(_completed_stories, story)
             Array.push(_completed_stories, story)
         end
         return nil

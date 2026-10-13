@@ -5,12 +5,13 @@
 #  `Scripts/Rooms/PostOffice.dinky`; every line is the real game's own
 #  text.
 #
-#  Ported so far: the door and every object, with their photo fields.
-#  George's sorting comes next.
+#  Ported: the door, every object with its photo fields, and George
+#  sorting the mail behind the counter.
 #
 #  Not ported, and why:
-#    - `music_pool`, `ambient_sound`, the door's `door_sound` and the
-#      mailbox's break sound: no audio yet.
+#    - `music_pool`, `ambient_sound`, the door's `door_sound`, the
+#      mailbox's break sound and George's `package` sound (his costume's
+#      animation trigger): no audio yet.
 #    - the letter: the mail drop's look-at line for when Delores holds it,
 #      and mailing it there (`accepts_mail`, read by the letter).
 #    - the stars' `twinkleStar`. Their `objectOffset` is `point(0,0)`, a
@@ -30,9 +31,31 @@
 let definePostOffice = function():
     let PostOffice = define_scene("PostOffice", {
         enter = function(self, from_door):
+            self.postal_worker_working(self)
             return nil
         end,
         exit = function(self):
+            return nil
+        end,
+
+        # Real `postalWorkerWorking`: George goes from one sorting slot to
+        # another, putting mail in at the slot's height. Its thread
+        # belongs to the scene, so it stops when Delores leaves; DeloresDev
+        # stops the previous one by hand (`_workingTID`) instead.
+        postal_worker_working = function(self):
+            let spots = [self.slotSpot1, self.slotSpot2, self.slotSpot3, self.slotSpot4, self.slotSpot5]
+            Thread.start(function():
+                while true:
+                    Actor.walk_to(PostalWorker, Random.pick(spots))
+                    Thread.wait_while_walking(PostalWorker)
+                    Thread.wait_for(0.25)
+                    Actor.play_animation(PostalWorker, Random.pick(["reach_low_mail", "reach_med_mail", "reach_med_high_mail", "reach_high_mail"]))
+                    Thread.wait_for(0.1)
+                    Thread.wait_while_animating(PostalWorker)
+                    Thread.wait_for(0.1)
+                end
+                return nil
+            end)
             return nil
         end,
 
@@ -202,5 +225,10 @@ let definePostOffice = function():
             end
         })
     })
+
+    # George's `init()` (`DefineActors.dinky`): at the last sorting slot,
+    # and Delores talks to him from the tape, across the counter.
+    Actor.place_at(PostalWorker, PostOffice, PostOffice.slotSpot5)
+    Actor.set_use_position(PostalWorker, PostOffice.tape)
     return nil
 end

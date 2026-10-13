@@ -160,11 +160,15 @@ let define_all_actors = function():
         article = "",
 
         # DeloresDev: `actorHotspot(postalworker, point(-15,25), point(15,55))`.
+        # The rest of his `init()`, his spot and use position, is in
+        # `PostOffice.zak`, once the scene exists.
         init = function(self):
             Actor.set_hotspot(self, { x = -15, y = -10 }, { x = 15, y = 20 })
             return nil
         end,
 
+        # VERB_OK(takefrom)/VERB(takefrom), handing him the letter or the
+        # stamps -- not ported: neither is an item yet.
         verb_talk_to = function(self):
             Actor.say_line(self, Random.pick([
                 "Sorry, too busy now. I'm behind on my sorting.",

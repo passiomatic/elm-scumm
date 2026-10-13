@@ -358,7 +358,7 @@ systemHelpersSource =
         "verb_climb", "verb_smell", "verb_read", "verb_kick", "verb_dance", "verb_fill"
     ]
 
-    let _actor_quick_reach = function(actor, reach):
+    let actor_quick_reach = function(actor, reach):
         if Actor.is_walking(actor):
             return nil
         end
@@ -398,7 +398,7 @@ systemHelpersSource =
             end
         end
         if noun != nil:
-            _actor_quick_reach(actor, Table.get_default(noun, "reach", REACH_MED))
+            actor_quick_reach(actor, Table.get_default(noun, "reach", REACH_MED))
         end
         return nil
     end

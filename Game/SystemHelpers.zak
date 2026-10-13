@@ -362,7 +362,7 @@ end
 #  `okverb_*`/`preverb_*` gating in `_call_verb` for a one-object verb (a
 #  two-object one is re-checked there). `verb_not_close`, `verb_no_reach`
 #  and `verb_no_walk_to` (below) *are* ported, along with the reach
-#  animation itself (`_actor_quick_reach`). One flat `MIN_USE_DIST`-style
+#  animation itself (`actor_quick_reach`). One flat `MIN_USE_DIST`-style
 #  distance gate covers every verb still subject to it, not the real
 #  per-verb `min_use_dist`/`min_talk_dist` selection. A sentence about
 #  inventory items only (`InventoryHelpers.zak`) runs right away, no
@@ -436,7 +436,7 @@ const verb_no_reach = [
 # Divergence, deliberate: no `reach_tid`/`actorStopReach` to cut a reach
 # short. A walk replaces the reach animation anyway, and the thread
 # doesn't play `stand` over one.
-let _actor_quick_reach = function(actor, reach):
+let actor_quick_reach = function(actor, reach):
     if Actor.is_walking(actor):
         return nil
     end
@@ -479,7 +479,7 @@ let _reach_for = function(actor, verb, target, noun2):
         end
     end
     if noun != nil:
-        _actor_quick_reach(actor, Table.get_default(noun, "reach", REACH_MED))
+        actor_quick_reach(actor, Table.get_default(noun, "reach", REACH_MED))
     end
     return nil
 end

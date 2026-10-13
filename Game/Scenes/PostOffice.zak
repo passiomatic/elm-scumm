@@ -5,11 +5,14 @@
 #  `Scripts/Rooms/PostOffice.dinky`; every line is the real game's own
 #  text.
 #
-#  Ported so far: the door. The objects and George's sorting come next.
+#  Ported so far: the door and every object, with their photo fields.
+#  George's sorting comes next.
 #
 #  Not ported, and why:
-#    - `music_pool`, `ambient_sound` and the door's `door_sound`: no audio
-#      yet.
+#    - `music_pool`, `ambient_sound`, the door's `door_sound` and the
+#      mailbox's break sound: no audio yet.
+#    - the letter: the mail drop's look-at line for when Delores holds it,
+#      and mailing it there (`accepts_mail`, read by the letter).
 #    - the stars' `twinkleStar`. Their `objectOffset` is `point(0,0)`, a
 #      no-op, so it isn't ported either.
 #    - `test_foo = 1`: unused, a leftover.
@@ -44,6 +47,159 @@ let definePostOffice = function():
             verb_use_text = "Leave",
             verb_use_desc = "Leave the Post Office",
             to_door = function(): return AStreet.postOfficeDoor end
+        }),
+
+        tape = define_object("tape", {
+            name = "tape",
+            photo_name = "tape",
+            article = "",
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "Probably the solution to a puzzle in another game.")
+                return nil
+            end
+        }),
+
+        scale = define_object("scale", {
+            name = "scale",
+            article = "a",
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "It's for weighing mail.")
+                return nil
+            end
+        }),
+
+        # `accepts_mail` is what the letter's `verb_drop_in` checks; the
+        # letter isn't an item yet.
+        mailDrop = define_object("mailDrop", {
+            name = "mail drop",
+            article = "a",
+            accepts_mail = true,
+            verb_look_at = function(self):
+                # if (inInventory("letter")) sayLine("This is where I could mail Leonard's electricity bill.") -- not ported: no letter yet
+                Actor.say_line(Delores, "If I had any mail, this is where I'd put it.")
+                return nil
+            end
+        }),
+
+        calendar = define_object("calendar", {
+            name = "calendar",
+            article = "a",
+            for_story = "patriotic",
+            bad_story = ["jefferson", "An actual image of Jefferson would be much better."],
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "It's showing the month of July... That was a long time ago.")
+                return nil
+            end
+        }),
+
+        notice = define_object("notice", {
+            name = "important notice",
+            photo_name = "an important notice",
+            photo_reach = REACH_HIGH,
+            bad_story = ["vandalism", "Looks like government property vandalism really is a problem. I need to photograph an example of it."],
+            default_verb = "verb_read",
+            verb_read = function(self):
+                Actor.say_line(Delores, "“Please stop trying to break into the mailboxes.”")
+                return nil
+            end
+        }),
+
+        # Unlock only shows up once Delores has tried to open them.
+        mailBoxes = define_object("mailBoxes", {
+            name = "mailboxes",
+            photo_name = "mailboxes",
+            tried_to_open = false,
+            verb_open = function(self):
+                Actor.say_line(Delores, "They are locked.")
+                self.tried_to_open = true
+                return nil
+            end,
+            verb_ok_unlock = function(self, noun2 = nil):
+                return self.tried_to_open
+            end,
+            verb_unlock = function(self):
+                Actor.say_line(Delores, "I don't have the combination.")
+                return nil
+            end,
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "That's a lot of private mailboxes.")
+                return nil
+            end
+        }),
+
+        # Scuffed up until Delores vandalizes it with the screwdriver;
+        # only then is it a photo for `vandalism`.
+        brokenMailbox = define_object("brokenMailbox", {
+            name = function(self):
+                if self.broken:
+                    return "destroyed mailbox"
+                end
+                return "scuffed up mailbox"
+            end,
+            article = "a",
+            broken = false,
+            for_story = function(self):
+                if self.broken:
+                    return "vandalism"
+                end
+                return nil
+            end,
+            initial_state = "damaged",
+            bad_story = ["vandalism", "The mailbox damage is really minor. Not good enough for the photo."],
+            photo_reach = REACH_HIGH,
+
+            verb_ok_look_in = function(self, noun2 = nil):
+                return self.broken
+            end,
+            verb_look_in = function(self):
+                Actor.say_line(Delores, "It's dark in there!")
+                return nil
+            end,
+
+            verb_look_at = function(self):
+                if self.broken:
+                    Actor.say_line(Delores, "I'm going to get in so much trouble for this.")
+                else:
+                    Actor.say_line(Delores, "This mailbox looks a little scuffed up.")
+                end
+                return nil
+            end,
+
+            verb_ok_vandalize_with = function(self, noun2 = nil):
+                return not self.broken and noun2 == Inventory.screwdriver
+            end,
+            verb_vandalize_with = function(self, noun2):
+                self.broken = true
+                Thread.with_input_off(function():
+                    let actor = Actor.current()
+                    # local sid = playSound(SOUNDID(break_mailbox)) -- not ported: no audio yet
+                    self.bad_story = nil
+                    # Real `while(isSoundPlaying(sid))`: reaches for as long
+                    # as the break sound plays. No audio, so a fixed count
+                    # stands in for it.
+                    for i in Array.range(1, 3):
+                        actor_quick_reach(actor, REACH_HIGH)
+                        Thread.wait_for(Random.number(0.5, 0.75))
+                    end
+                    Actor.set_state(self, "destroyed")
+                    Actor.face(actor, FRONT)
+                    Thread.wait_for(0.25)
+                    Actor.walk_forward(actor, 8)
+                    Actor.say_line(actor, "I'm not so sure this was a smart idea.")
+                    return nil
+                end)
+                return nil
+            end
+        }),
+
+        boxes = define_object("boxes", {
+            name = "boxes",
+            photo_name = "boxes",
+            bad_story = ["pillow_bears", "No one cares about a bunch of boxes."],
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "It's a bunch of PillowBears™, waiting to be mailed out.", once("PostOffice.boxes.look_at", "That was Dad's idea!"))
+                return nil
+            end
         })
     })
     return nil

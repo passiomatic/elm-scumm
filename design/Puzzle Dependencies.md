@@ -1,6 +1,6 @@
 # Puzzle Dependencies
 
-Every puzzle in DeloresDev, what each one needs, and which ones our port already plays. Built from `~/Projects/DeloresDev/Scripts` (rooms, yacks, `Inventory.dinky`, `Rooms/Note.dinky`, `Boot.dinky`). Updated 2026-10-12.
+Every puzzle in DeloresDev, what each one needs, and which ones our port already plays. Built from `~/Projects/DeloresDev/Scripts` (rooms, yacks, `Inventory.dinky`, `Rooms/Note.dinky`, `Boot.dinky`). Updated 2026-10-13.
 
 ## How the game is won
 
@@ -67,7 +67,7 @@ flowchart TB
     SWITCH --> LETTER --> STAMPS --> STAMP
     LETTER --> STAMP --> MAIL --> LIGHTS
 
-    SCREW["Pick up the screwdriver<br/><i>Bathroom</i>"]:::todo
+    SCREW["Pick up the screwdriver<br/><i>Bathroom</i><br/>stand-in: debug scenario"]:::partial
     REPAIR["Repair the faucet with the screwdriver<br/><i>Bathroom</i>"]:::todo
     FLIP["Flip the toilet paper<br/><i>Bathroom</i>"]:::todo
     LIGHTS --> SCREW --> REPAIR --> FILLS
@@ -75,7 +75,7 @@ flowchart TB
     SCREW --> SCRAPE
 
     CRANK["Loosen the gas valve with the screwdriver:<br/>the Diner's fireballs go wild<br/><i>Alleyway, then Diner</i>"]:::todo
-    VANDAL["Vandalize the mailbox with the screwdriver<br/><i>PostOffice</i>"]:::todo
+    VANDAL["Vandalize the mailbox with the screwdriver<br/><i>PostOffice</i>"]:::done
     SCREW --> CRANK
     SCREW --> VANDAL
 
@@ -124,7 +124,7 @@ flowchart TB
     %% ---------- Stories ----------
     subgraph STORIES["The 30 stories: photograph 5 active ones per session"]
         direction TB
-        FREE{{"13 stories that only need the subject reached:<br/>editor, patriotic, trash, thimbleweed_county, bones,<br/>road_safety, videogames, hotel, pillow_bears, poetry,<br/>history_of_phone, tiny_clock, gambling<br/>photographable now: trash, poetry, thimbleweed_county,<br/>videogames, road_safety, pillow_bears, tiny_clock"}}:::partial
+        FREE{{"13 stories that only need the subject reached:<br/>editor, patriotic, trash, thimbleweed_county, bones,<br/>road_safety, videogames, hotel, pillow_bears, poetry,<br/>history_of_phone, tiny_clock, gambling<br/>photographable now: patriotic, trash, poetry, thimbleweed_county,<br/>videogames, road_safety, pillow_bears, tiny_clock"}}:::partial
         S_BADWATER{{"bad_water"}}:::partial
         S_THIMBLECON{{"thimblecon"}}:::partial
         S_RANSOME{{"ransome"}}:::partial
@@ -134,7 +134,7 @@ flowchart TB
         S_DISGUSTING{{"disgusting"}}:::todo
         S_CATS{{"cats"}}:::todo
         S_DANGER{{"danger_job"}}:::todo
-        S_VANDAL{{"vandalism"}}:::todo
+        S_VANDAL{{"vandalism"}}:::partial
         S_TELLER{{"bankteller"}}:::todo
         S_MANSION{{"mansion"}}:::todo
         S_POVERTY{{"poverty"}}:::todo
@@ -202,7 +202,7 @@ These need the subject's scene and the story to be active, nothing else.
 | Story | Subjects | Scenes ported? |
 |---|---|---|
 | editor | Natalie | Nickel: no |
-| patriotic | the calendar | PostOffice: no |
+| patriotic | the calendar | PostOffice: yes |
 | trash | notes 2 and 5, the trash can, the bottle, the dumpster; the Alleyway trash can; the Bathroom's and the Bank's trash cans | AStreet, Alleyway: yes |
 | thimbleweed_county | the Thimbleweed sign (also videogames); the Nickel's map and historic photos; City Hall's seal | MainStreet: yes |
 | bones | the skeleton | CoronersOffice: no |
@@ -222,20 +222,21 @@ These need the subject's scene and the story to be active, nothing else.
 - filling the glass at the hydrant;
 - dissolving the glue;
 - pulling the ThimbleCon poster down;
-- photographing the bank's job posting (a kept photo, marked for Lenore).
+- photographing the bank's job posting (a kept photo, marked for Lenore);
+- vandalizing the Post Office mailbox.
 
 **Stand-ins (amber):**
 - the camera and the assignment are handed out by `Boot.zak`;
-- the glass comes from the "Photograph Ransome Poster" debug scenario;
+- the glass comes from the "Photograph Ransome Poster" debug scenario, and the screwdriver from "Rotate Valve";
 - taking a photo has no flash or sound, and Delores shoots from the subject's use position, not DeloresDev's photo spot (`usepos2`);
-- 10 stories can be photographed in the four ported scenes (trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, thimblecon, ransome, bad_water), but not turned in yet.
+- 12 stories can be photographed in the five ported scenes (patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, thimblecon, ransome, bad_water, vandalism), but not turned in yet.
 
-**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet. PostOffice: the door only so far. Bank has geometry only. Not started: Nickel, Bathroom, QuickiePal, QuickiePalOutside, Vista, SheriffsOffice, CoronersOffice, CityHall, BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending).
+**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet. PostOffice: the door and the objects; George not yet. Bank has geometry only. Not started: Nickel, Bathroom, QuickiePal, QuickiePalOutside, Vista, SheriffsOffice, CoronersOffice, CityHall, BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending).
 
 **What blocks the most:**
 - **Turning in:** Natalie's review and turn-in, which need the Nickel and her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.
 - **Yacks:** Sandy's glass, Leonard's letter, Natalie's stamps, film and turn-in, Lenore's job, and the Sheriff/Coroner errand are all dialogue.
-- **The screwdriver:** it unlocks the most steps of any item (scrape, valve, mailbox, faucet, shock), and it sits at the end of the longest chain (switch, letter, stamps, mail, lights).
+- **The screwdriver:** it unlocks the most steps of any item (scrape, valve, mailbox, faucet, shock), and it sits at the end of the longest chain (switch, letter, stamps, mail, lights). The item itself is ported, and the mailbox uses it; the scrape, the valve, the faucet and the shock don't yet.
 
 ## Not in the chart
 

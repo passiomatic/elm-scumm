@@ -250,7 +250,7 @@ One phase at a time, with a review after each.
 - **A new sentence or a clicked walk** stops the selected actor's action (`Main.cancelAction`); a script's own walk doesn't.
 
 **`Thread.start` uses in `Game/`,** all real parallel work now:
-- the door autoclose and `_actor_quick_reach` in `SystemHelpers.zak` (the action's);
+- the door autoclose and `actor_quick_reach` in `SystemHelpers.zak` (the action's);
 - Dave's cooking and the fireball in Diner's `enter`, the neon flicker in Alleyway's (the scene's).
 
 **Known, not from this work:** `Main` ignores a click while `pendingChanges` isn't empty, and `tickZak`, the last step of a frame, can leave changes there from running threads (Dave's loop). A click right after such a frame is dropped.

@@ -1790,7 +1790,7 @@ object fields =
 
 reachSuite : Test
 reachSuite =
-    describe "The reach before a verb (Game/SystemHelpers.zak: _reach_for / _actor_quick_reach, real _callVerb + actorQuickReach)"
+    describe "The reach before a verb (Game/SystemHelpers.zak: _reach_for / actor_quick_reach, real _callVerb + actorQuickReach)"
         [ test "a reach verb on an object with reach = REACH_LOW plays reach_low, then stand after REACH_TIME" <|
             \_ ->
                 reachAnimations (object "{ reach = REACH_LOW, verb_pick_up = function(self): return nil end }") "verb_pick_up"

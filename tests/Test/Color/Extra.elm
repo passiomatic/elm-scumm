@@ -43,5 +43,39 @@ suite =
                         |> Color.toRgba
                         |> (\rgba -> ( rgba.red, rgba.blue, rgba.alpha ))
                         |> Expect.equal ( 1.0, 0.0, 1.0 )
+            , test "anything unparseable is black" <|
+                \_ ->
+                    Color.Extra.fromString "white"
+                        |> Color.Extra.toString
+                        |> Expect.equal "#000000ff"
+            ]
+        , describe "parse" <|
+            [ test "an 8-digit #rrggbbaa string" <|
+                \_ ->
+                    Color.Extra.parse "#aabbccdd"
+                        |> Maybe.map Color.Extra.toString
+                        |> Expect.equal (Just "#aabbccdd")
+            , test "a 6-digit #rrggbb string, alpha defaulted" <|
+                \_ ->
+                    Color.Extra.parse "#aabbcc"
+                        |> Maybe.map Color.Extra.toString
+                        |> Expect.equal (Just "#aabbccff")
+            , test "upper case digits" <|
+                \_ ->
+                    Color.Extra.parse "#AABBCC"
+                        |> Maybe.map Color.Extra.toString
+                        |> Expect.equal (Just "#aabbccff")
+            , test "no leading #" <|
+                \_ ->
+                    Color.Extra.parse "aabbcc"
+                        |> Expect.equal Nothing
+            , test "the wrong number of digits" <|
+                \_ ->
+                    Color.Extra.parse "#abc"
+                        |> Expect.equal Nothing
+            , test "a non-hex digit" <|
+                \_ ->
+                    Color.Extra.parse "#aabbcg"
+                        |> Expect.equal Nothing
             ]
         ]

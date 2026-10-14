@@ -1,10 +1,12 @@
 module Test.Engine exposing (suite)
 
 import AltMath.Vector2 as Vector2
+import Color
 import Engine exposing (WorldChange(..))
 import Engine.Actor as Actor
 import Engine.Direction exposing (Direction(..))
 import Engine.Natives as Natives
+import Engine.SceneFx as SceneFx
 import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
@@ -205,6 +207,14 @@ suite =
                 \_ ->
                     Engine.toWorldChange (Effect "walk_to_object" [ Number 1000, Number 3001 ])
                         |> Expect.equal (Just (ActorWalkToObject 1000 3001))
+            , test "flash" <|
+                \_ ->
+                    Engine.toWorldChange (Effect "flash" [ String "#ffffffff", Number 0.25 ])
+                        |> Expect.equal (Just (StartFx (SceneFx.flash Color.white 0.25)))
+            , test "flash with a bad color" <|
+                \_ ->
+                    Engine.toWorldChange (Effect "flash" [ String "white", Number 0.25 ])
+                        |> Expect.equal Nothing
             , test "shut_up" <|
                 \_ ->
                     Engine.toWorldChange (Effect "shut_up" [])

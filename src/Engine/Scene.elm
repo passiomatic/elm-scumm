@@ -679,7 +679,7 @@ stampCurrent scene world =
 -- ZAK NATIVES ("Scene.*")
 
 
-{-| `Scene.*` -- `enter_from`/`current`/`transition`/`enable_trigger`. Named after the Zak
+{-| `Scene.*` -- `enter_from`/`current`/`transition`/`flash`/`enable_trigger`. Named after the Zak
 table they feed, as `Engine.Actor`'s own `natives`. What they share with
 those (`Engine.currentActorId`, `Engine.idValue`) lives in `Engine`,
 since `Engine.Actor` imports this module and not the reverse.
@@ -691,6 +691,7 @@ natives =
             [ ( "enter_from", Zak.nativeFunction enterFromNative )
             , ( "current", Zak.nativeFunction (Engine.reservedGlobal "_current_scene") )
             , ( "transition", Zak.nativeFunction transitionNative )
+            , ( "flash", Zak.nativeFunction flashNative )
             , ( "enable_trigger", Zak.nativeFunction enableTriggerNative )
             ]
       )
@@ -831,6 +832,35 @@ transitionNative args world =
 
         [ other, _ ] ->
             Err (TypeError { expected = "an effect name string", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Scene.flash(color, time)`, DeloresDev's `overlayFlashColor`: queues a
+`"flash"` effect, which `Engine.toWorldChange` turns into a
+`SceneFx.flash`. `color` is a `"#rrggbb"` or `"#rrggbbaa"` string, like an
+actor's `talk_color`; `time` is how long it takes to fade, in seconds.
+Fire-and-continue, like `Scene.transition`.
+-}
+flashNative : List Value -> World -> Result Problem ( Value, World )
+flashNative args world =
+    case args of
+        [ String color, Number time ] ->
+            if Color.Extra.parse color == Nothing then
+                Err (Problem ("Scene.flash: not a #rrggbb or #rrggbbaa color: " ++ color))
+
+            else if time <= 0 then
+                Err (Problem "Scene.flash: the time must be more than 0")
+
+            else
+                Ok ( Nil, Zak.emitEffect "flash" [ String color, Number time ] world )
+
+        [ String _, other ] ->
+            Err (TypeError { expected = "a number (duration in seconds)", got = other })
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "a color string", got = other })
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })

@@ -1128,4 +1128,51 @@ suite =
                     runWithStateResult "return Scene.transition(\"blinds_down\")"
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
+        , describe "Scene.flash(color, time) -- queues a flash effect, bridged into Engine.WorldChange.StartFx" <|
+            [ test "queues a flash effect with the color and the time" <|
+                \_ ->
+                    case runWithStateResult "Scene.flash(\"#80ffffff\", 0.5)\nreturn nil" of
+                        Ok ( _, state ) ->
+                            hostEffects state
+                                |> Expect.equal [ { name = "flash", args = [ String "#80ffffff", Number 0.5 ] } ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "a color that isn't #rrggbb or #rrggbbaa is a Problem" <|
+                \_ ->
+                    case runWithStateResult "return Scene.flash(\"white\", 0.25)" of
+                        Err (Problem message) ->
+                            String.contains "white" message |> Expect.equal True
+
+                        other ->
+                            Expect.fail ("expected a Problem, got: " ++ Debug.toString other)
+            , test "a time of 0 is a Problem" <|
+                \_ ->
+                    case runWithStateResult "return Scene.flash(\"#ffffff\", 0)" of
+                        Err (Problem _) ->
+                            Expect.pass
+
+                        other ->
+                            Expect.fail ("expected a Problem, got: " ++ Debug.toString other)
+            , test "a non-string color is a TypeError" <|
+                \_ ->
+                    case runWithStateResult "return Scene.flash(1, 0.25)" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "a color string" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "a non-number time is a TypeError" <|
+                \_ ->
+                    case runWithStateResult "return Scene.flash(\"#ffffff\", \"fast\")" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "a number (duration in seconds)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithStateResult "return Scene.flash(\"#ffffff\")"
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
+            ]
         ]

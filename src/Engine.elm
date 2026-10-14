@@ -35,6 +35,7 @@ themselves are `Engine.Actor` and `Engine.Scene`.
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
+import Color.Extra
 import Engine.Direction as Direction exposing (Direction)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Rect exposing (Rect)
@@ -371,6 +372,9 @@ hostChange effectName args =
 
         ( "start_fx", [ String name, Number time ] ) ->
             SceneFx.fromName name time |> Maybe.map StartFx
+
+        ( "flash", [ String color, Number time ] ) ->
+            Color.Extra.parse color |> Maybe.map (\parsed -> StartFx (SceneFx.flash parsed time))
 
         ( "sound_play", [ Number handle, String event, Bool global, Number actor ] ) ->
             Just (SoundPlay { handle = round handle, event = event, global = global, attachedTo = Just (round actor) })

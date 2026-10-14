@@ -1,16 +1,18 @@
 module Engine.SceneFx exposing
     ( SceneFx
     , entitiesWithZOrder
+    , flash
     , fromName
     , none
     , update
     )
 
-{-| Whole-_scene_ screen effects ("blinds" wipe, black-overlay fade),
-rendered as real WebGL `Entity` values -- `entitiesWithZOrder` slots
-straight into the same combined, sorted entity list `Main.elm`'s
-`sceneView` already builds from `Engine.Scene.entitiesWithZOrder`/
-`Engine.Actor.toEntity`. Named `SceneFx`, not the bare `Fx` this module
+{-| Whole-_scene_ screen effects ("blinds" wipe, black-overlay fade,
+color flash), rendered as real WebGL `Entity` values --
+`entitiesWithZOrder` slots straight into the same combined, sorted
+entity list `Main.elm`'s `sceneView` already builds from
+`Engine.Scene.entitiesWithZOrder`/`Engine.Actor.toEntity`. Named
+`SceneFx`, not the bare `Fx` this module
 used to be (a top-level, non-`Engine`-namespaced module) -- moved under
 `Engine.*` now that it's driven directly by an `Engine.Scene` native
 (`Scene.transition`), matching every other engine-internal module's own
@@ -18,13 +20,14 @@ home (`Engine.Actor`, `Engine.Scene`, ...); "SceneFx"
 itself reads unambiguously as "an effect over an entire rendered scene"
 rather than some more general effects concept.
 
-Script-triggered only, via `Scene.transition(name, time)` (`Engine.Scene`'s
-own natives) -- nothing here fires automatically any more (see
-`Main.elm`'s `ChangeScene` handler, which used to start a blinds-up
-effect on every scene change unconditionally; real DeloresDev/`engines/
-twp` both confirm ordinary scene travel has no automatic transition at
-all, it's the calling script's own choice, paired with an explicit
-`Thread.wait_for` to wait out the effect's own duration).
+Script-triggered only, via `Scene.transition(name, time)` and
+`Scene.flash(color, time)` (`Engine.Scene`'s own natives) -- nothing
+here fires automatically any more (see `Main.elm`'s `ChangeScene`
+handler, which used to start a blinds-up effect on every scene change
+unconditionally; real DeloresDev/`engines/twp` both confirm ordinary
+scene travel has no automatic transition at all, it's the calling
+script's own choice, paired with an explicit `Thread.wait_for` to wait
+out the effect's own duration).
 
 Deliberately its own small shader pair, not a reuse of the textured ones
 in `Engine.Scene`/`Engine.Sprite`: an effect here is a flat color, no
@@ -83,10 +86,19 @@ is this exact same flat-color alpha ramp). Both are hardcoded to
 arbitrary color yet; a future `Scene.overlay_color(startColor, endColor,
 time)` could reuse `Overlay`/`overlayMesh` directly with a real color
 parameter instead.
+
+`Flash` is DeloresDev's `overlayFlashColor(color, time)`: `color` at its
+own alpha, fading linearly to clear over `time` (the camera's shot,
+`Inventory.zak`). The docs only say it "flashes an overlay color for
+time seconds"; the fade is our choice. It shares the one `fx` slot, so
+it replaces a running transition, unlike DeloresDev's, which is separate
+from its overlay color.
+
 -}
 type SceneFx
     = Blinds Timing
     | Overlay Timing
+    | Flash Color Timing
     | None
 
 
@@ -123,6 +135,14 @@ fromName name time =
             Nothing
 
 
+{-| `Scene.flash`'s effect: `color` fading to clear over `time`. Its
+`direction` is -1, so `overlayAlphaAt` ramps it 1 -> 0, as `"fade_in"`.
+-}
+flash : Color -> Float -> SceneFx
+flash color time =
+    Flash color (Timing -1 time time)
+
+
 {-| `Nothing` once `timing.timeout` runs out -- the caller (`update`,
 below) falls back to `None` at that point. No `runLock`/locking here any
 more -- `Scene.transition` is fire-and-continue like every other native
@@ -147,6 +167,9 @@ update dt model =
 
         Overlay timing ->
             { model | fx = tickTiming dt timing |> Maybe.map Overlay |> Maybe.withDefault None }
+
+        Flash color timing ->
+            { model | fx = tickTiming dt timing |> Maybe.map (Flash color) |> Maybe.withDefault None }
 
         None ->
             model
@@ -350,6 +373,17 @@ entitiesWithZOrder projection width height fx =
                     fragmentShader
                     (overlayMesh width height)
                     { projection = projection, color = toGLColor backgroundColor (overlayAlphaAt timing) }
+              )
+            ]
+
+        Flash color timing ->
+            [ ( fxZOrder
+              , WebGL.entityWith
+                    [ Blend.add Blend.srcAlpha Blend.oneMinusSrcAlpha ]
+                    vertexShader
+                    fragmentShader
+                    (overlayMesh width height)
+                    { projection = projection, color = toGLColor color ((Color.toRgba color).alpha * overlayAlphaAt timing) }
               )
             ]
 

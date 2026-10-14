@@ -92,9 +92,8 @@ const Inventory = {
         #      an active one, a "good shot" line; otherwise the subject's
         #      `bad_story` hint, if one fits.
         #
-        # Not ported yet: the flash (`overlayFlashColor`), the
-        # assignment's bounce (`bounceInventory`), the dark Bathroom's
-        # refusal, and `DEBUG(unlimited_photos)`/
+        # Not ported yet: the assignment's bounce (`bounceInventory`),
+        # the dark Bathroom's refusal, and `DEBUG(unlimited_photos)`/
         # `DEBUG(retake_photos)`. Delores walks to the subject's use
         # position, not to where DeloresDev shoots from (the object's
         # `usepos2`, or a `<key>PhotoSpot`): how to port `usepos2` is
@@ -175,7 +174,7 @@ const Inventory = {
                 Thread.wait_for(0.5)
                 Actor.play_animation(actor, String.format("take_photo_shot_%s", [height]))
                 Sound.play(Sounds.take_photo)
-                # overlayFlashColor(COLOR_WHITE, 0.25) -- not ported yet
+                Scene.flash(COLOR_WHITE, 0.25)
                 Thread.wait_while_animating(actor)
                 Actor.play_animation(actor, String.format("take_photo_into_%s", [height]))
                 Thread.wait_while_animating(actor)

@@ -1,4 +1,4 @@
-module Color.Extra exposing (codec, fromString, toString)
+module Color.Extra exposing (codec, fromString, parse, toString)
 
 {-| Extras for `avh4/elm-color`'s `Color`, like `AltMath.Vector2.Extra`
 for vectors: the CSS-style hex string round trip (`toString`/
@@ -62,21 +62,35 @@ no failure path of its own.
 -}
 fromString : String -> Color
 fromString value =
+    parse value |> Maybe.withDefault Color.black
+
+
+{-| The strict side of `fromString`: `Nothing` for anything that isn't
+`#rrggbb` or `#rrggbbaa`, for callers that report a bad color instead of
+drawing black (`Scene.flash`).
+-}
+parse : String -> Maybe Color
+parse value =
     let
         hexDigits =
             String.dropLeft 1 value
 
-        parsed =
-            Hex.fromString hexDigits |> Result.withDefault 0
-
-        byteAt shift =
+        byteAt parsed shift =
             Bitwise.shiftRightBy shift parsed
                 |> Bitwise.and 0xFF
                 |> toFloat
                 |> (\b -> b / 255)
     in
-    if String.length hexDigits == 8 then
-        Color.rgba (byteAt 24) (byteAt 16) (byteAt 8) (byteAt 0)
+    if not (String.startsWith "#" value) || not (String.all Char.isHexDigit hexDigits) then
+        Nothing
 
     else
-        Color.rgba (byteAt 16) (byteAt 8) (byteAt 0) 1.0
+        case ( String.length hexDigits, Hex.fromString (String.toLower hexDigits) ) of
+            ( 8, Ok parsed ) ->
+                Just (Color.rgba (byteAt parsed 24) (byteAt parsed 16) (byteAt parsed 8) (byteAt parsed 0))
+
+            ( 6, Ok parsed ) ->
+                Just (Color.rgba (byteAt parsed 16) (byteAt parsed 8) (byteAt parsed 0) 1.0)
+
+            _ ->
+                Nothing

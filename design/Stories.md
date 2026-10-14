@@ -106,7 +106,7 @@ Most puzzles exist to make a story's subject photographable.
 - `DEBUG(watch_ending)`, `DEBUG(unlimited_photos)`, `DEBUG(retake_photos)`.
 - `debugCompleteAllAssignments`.
 - **From the camera:**
-  - the flash (`overlayFlashColor`), the assignment's bounce (`bounceInventory`), the shutter and toss sounds: deferred;
+  - the assignment's bounce (`bounceInventory`): deferred. The flash is `Scene.flash`, and the shutter and toss sounds play;
   - the dark Bathroom's refusal: no Bathroom yet;
   - where she shoots from: DeloresDev walks to the object's `usepos2`, or a `<key>PhotoSpot`, before its use position. That waits on the `usepos2` decision;
   - `subject.photo_taken`, which DeloresDev sets: no script reads it.

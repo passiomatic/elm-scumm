@@ -112,7 +112,8 @@ const REACH_HIGH = 3
 # ----------------------------------------------------------------------------
 #
 #  Real `Defines.dinky`'s own COLOR_* block, ported as `"#rrggbbaa"` hex
-#  strings Chosen to match `Engine.Helpers.colorToString`/`stringToColor`'s 
+#  strings, the shape `Color.Extra.parse` reads (`Scene.flash`,
+#  `talk_color`).
 #
 # ----------------------------------------------------------------------------
 

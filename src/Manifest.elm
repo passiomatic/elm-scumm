@@ -3,7 +3,7 @@
 -- adding/removing/renaming a file under Game/.
 
 
-module Manifest exposing (baseFolder, costumes, scenes, sources, spriteSheetData, textures, totalFiles)
+module Manifest exposing (baseFolder, costumes, scenes, soundTable, sources, spriteSheetData, textures, totalFiles)
 
 {-| Every real game asset under `Game/`, as `( key, path )` pairs --
 `path` relative to `baseFolder`, used to build the real fetch URL; `key`
@@ -33,6 +33,8 @@ sources =
     , ( "Scenes/Diner.zak", "Scenes/Diner.zak" )
     , ( "Scenes/MainStreet.zak", "Scenes/MainStreet.zak" )
     , ( "Scenes/PostOffice.zak", "Scenes/PostOffice.zak" )
+    , ( "SoundHelpers.zak", "SoundHelpers.zak" )
+    , ( "Sounds.zak", "Sounds.zak" )
     , ( "SystemHelpers.zak", "SystemHelpers.zak" )
     ]
 
@@ -128,6 +130,12 @@ costumes =
     ]
 
 
+soundTable : List ( String, String )
+soundTable =
+    [ ( "Sounds", "Sounds/Sounds.json" )
+    ]
+
+
 totalFiles : Int
 totalFiles =
-    84
+    87

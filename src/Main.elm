@@ -2,10 +2,12 @@ port module Main exposing (main)
 
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
+import Audio exposing (Audio)
 import Browser
 import Browser.Events as E
 import Color exposing (Color)
 import Dict exposing (Dict)
+import Duration
 import Engine exposing (ActorId, SceneId, WorldChange(..))
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation exposing (Costume)
@@ -15,6 +17,7 @@ import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Lighting as Lighting
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Scene)
+import Engine.Sound as Sound exposing (SoundTable)
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Camera as Camera exposing (Camera)
@@ -30,6 +33,7 @@ import Html.Attributes as A
 import Html.Events.Extra.Mouse as Mouse exposing (Button(..), Event, EventOptions)
 import Http
 import Json.Decode as Decode
+import Json.Encode as Encode
 import List.Extra as List
 import List.Zipper as Zipper exposing (Zipper)
 import Manifest
@@ -75,6 +79,23 @@ screenWidth =
 screenHeight : Float
 screenHeight =
     720
+
+
+{-| The interface sounds, DeloresDev's `hover_beep` setting (on by
+default, `Settings.dinky:68`): a beep when the hover text moves to a new
+object, a dragged item's target included, and one when the verb pop-up
+opens. They're event paths, as `Game/Sounds.zak` defines them
+(`hover_object`, `open_verb_menu`): Elm plays them itself, since the hover
+text and the verb pop-up are Elm's (`playInterfaceSound`).
+-}
+hoverSound : String
+hoverSound =
+    "event:/ui/hover_object"
+
+
+verbMenuSound : String
+verbMenuSound =
+    "event:/ui/open_verb_menu"
 
 
 {-| The camera window in scene-space pixels: the screen divided by the
@@ -131,6 +152,14 @@ type alias PlayingModel =
     -- key toggles it (`debugToggleKey`).
     , showDebugOverlay : Bool
     , world : World
+
+    -- The sound table and the MP3s loaded so far: the small ones from
+    -- boot, the big ones as they're first played (`withSoundLoads`).
+    , soundAssets : SoundAssets
+
+    -- What's playing (`Engine.Sound`), pruned every frame and played by
+    -- `audio`.
+    , sounds : Sound.Sounds
 
     -- Rendering assets for every scene/costume in `Manifest`, all loaded
     -- upfront (see `LoadingModel`) before `Playing` is ever reached. The
@@ -325,6 +354,18 @@ setFx fx model =
     { model | fx = fx }
 
 
+{-| The sound table (`Sounds/Sounds.json`, in `Manifest.soundTable`) and
+the MP3s it lists, by file, as far as they've loaded. `NotAsked` for the
+table means the game has none (`Manifest.soundTable` is empty): it plays
+silently. Sounds never block the game: a table or file that fails to load
+is logged and stays silent.
+-}
+type alias SoundAssets =
+    { table : LoadStatus SoundTable
+    , files : Dict String (LoadStatus Audio.Source)
+    }
+
+
 type Model
     = Loading LoadingModel
     | Playing PlayingModel
@@ -357,7 +398,7 @@ type alias LoadingModel =
     , spriteSheetData : Dict String (LoadStatus SpriteSheet)
     , textures : Dict String (LoadStatus GLTexture.Texture)
     , costumes : Dict String (LoadStatus Costume)
-    , randomSeedMillis : Int
+    , soundAssets : SoundAssets
     }
 
 
@@ -386,6 +427,15 @@ init () =
         ( costumes, costumesCmd ) =
             Assets.startAll Manifest.costumes
                 (\key path -> Assets.fetchJson (assetUrl path) Animation.codec (CostumeReceived key))
+
+        -- At most one table; none for a game without sounds.
+        ( soundTable, soundTableCmd ) =
+            case Manifest.soundTable of
+                ( _, path ) :: _ ->
+                    ( Assets.Loading, Assets.fetchJson (assetUrl path) Sound.codec SoundTableReceived )
+
+                [] ->
+                    ( Assets.NotAsked, Cmd.none )
     in
     ( Loading
         { loaded = 0
@@ -394,15 +444,15 @@ init () =
         , spriteSheetData = spriteSheetData
         , textures = textures
         , costumes = costumes
-        , randomSeedMillis = 0
+        , soundAssets = { table = soundTable, files = Dict.empty }
         }
     , Cmd.batch
-        [ Task.perform GotRandomSeed Time.now
-        , sourcesCmd
+        [ sourcesCmd
         , scenesCmd
         , spriteSheetDataCmd
         , texturesCmd
         , costumesCmd
+        , soundTableCmd
         ]
     )
 
@@ -422,7 +472,7 @@ initPlaying : Dict String Scene -> Dict String SpriteSheet -> Dict String GLText
 initPlaying scenes spriteSheetData textures costumes sourceTexts =
     let
         world =
-            Zak.init (Natives.natives ++ Actor.natives ++ Scene.natives ++ Boot.natives sourceTexts)
+            Zak.init (Natives.natives ++ Actor.natives ++ Scene.natives ++ Sound.natives ++ Boot.natives sourceTexts)
                 |> Zak.setThreadOwner Engine.gameThreadsOwner
 
         -- A placeholder camera only: the first `ChangeScene` (from the
@@ -439,12 +489,17 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts =
     , currentActorId = Nothing
     , pendingChanges = []
     , consoleLogs = []
+    -- Replaced by the boot's real time in `startPlaying`.
     , lastFrameTime = Time.millisToPosix 0
     , camera = Camera.init width height width height
     , fx = SceneFx.none
     , triggers = Trigger.none
     , showDebugOverlay = True
     , world = world
+    , soundAssets = { table = Assets.NotAsked, files = Dict.empty }
+
+    -- Seeded for real in `startPlaying`.
+    , sounds = Sound.init (Random.initialSeed 0)
 
     -- Every scene/costume, not just the starting one, is already `Loaded`
     -- here -- `loading`'s own five dicts are the entirety of `Manifest`,
@@ -482,7 +537,9 @@ type Msg
     | SpriteSheetDataReceived String (Result Http.Error SpriteSheet)
     | TextureReceived String (Result GLTexture.Error GLTexture.Texture)
     | CostumeReceived String (Result Http.Error Costume)
-    | GotRandomSeed Posix
+    | SoundTableReceived (Result Http.Error SoundTable)
+    | SoundReceived String (Result Audio.LoadError Audio.Source)
+    | ReadyToPlay Posix
     | DebugOverlayToggled
 
 
@@ -493,6 +550,15 @@ came back in reverse order. `game.html` subscribes and iterates the list
 in order, calling `console[entry.level](entry.message)`.
 -}
 port logToConsole : List { level : String, message : String } -> Cmd msg
+
+
+{-| `elm-audio`'s two ports (the names are fixed by the package), served
+by `Misc/elm-audio.js`'s `startAudio(app)` in `game.html`.
+-}
+port audioPortToJS : Encode.Value -> Cmd msg
+
+
+port audioPortFromJS : (Decode.Value -> msg) -> Sub msg
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
@@ -538,6 +604,69 @@ withConsoleLogs ( model, cmd ) =
 
         _ ->
             ( model, cmd )
+
+
+{-| The game's sound loads, derived from the model after every `update`
+(like `withConsoleLogs`), so no branch of `update` has to ask for one:
+every MP3 the model wants and hasn't asked for yet is marked `Loading`
+and fetched (`Audio.loadAudio`, through `elm-audio`'s JS). Wanted are:
+
+  - while loading, the small sounds (`Sound.smallFiles`), once the table
+    is in; the boot waits for them (`soundsSettled`);
+  - while playing, the files of the sounds playing: a big one loads the
+    first time it's played, and joins in where it would be by then.
+
+-}
+withSoundLoads : ( Model, Cmd Msg ) -> ( Model, Cmd Msg, Audio.AudioCmd Msg )
+withSoundLoads ( model, cmd ) =
+    case model of
+        Loading loading ->
+            let
+                wanted =
+                    case loading.soundAssets.table of
+                        Assets.Loaded table ->
+                            Sound.smallFiles table
+
+                        _ ->
+                            []
+
+                ( sounds, audioCmd ) =
+                    requestSounds wanted loading.soundAssets
+            in
+            ( Loading { loading | soundAssets = sounds }, cmd, audioCmd )
+
+        Playing playing ->
+            let
+                ( sounds, audioCmd ) =
+                    requestSounds (Sound.files playing.sounds) playing.soundAssets
+            in
+            ( Playing { playing | soundAssets = sounds }, cmd, audioCmd )
+
+        BootFailed _ ->
+            ( model, cmd, Audio.cmdNone )
+
+
+requestSounds : List String -> SoundAssets -> ( SoundAssets, Audio.AudioCmd Msg )
+requestSounds wanted sounds =
+    let
+        new =
+            wanted
+                |> List.filter (\file -> not (Dict.member file sounds.files))
+                |> List.unique
+    in
+    ( { sounds | files = List.foldl (\file -> Dict.insert file Assets.Loading) sounds.files new }
+    , new
+        |> List.map (\file -> Audio.loadAudio (SoundReceived file) (soundUrl file))
+        |> Audio.cmdBatch
+    )
+
+
+{-| A table file's URL: the converter writes the MP3s next to the table,
+in `Sounds/`.
+-}
+soundUrl : String -> String
+soundUrl file =
+    Manifest.baseFolder ++ "/Sounds/" ++ file
 
 
 {-| One line as the record `logToConsole` sends: `game.html` calls
@@ -623,6 +752,42 @@ createHoverText hovered position model =
 
                 Err message ->
                     logError message { model | hoverText = Nothing }
+
+
+{-| DeloresDev's hover beep (`SystemHelpers.dinky:930-933`,
+`UIHelpers.dinky:259`): plays `hoverSound` when the hover text, `before`
+this mouse move, now shows for another object (`HoverText.target`), or
+for one again after the mouse left it. Hovering and dragging an item
+alike.
+-}
+beepOnNewHover : PlayingModel -> PlayingModel -> PlayingModel
+beepOnNewHover before after =
+    case after.hoverText of
+        Just { target } ->
+            if Maybe.map .target before.hoverText /= Just target then
+                playInterfaceSound hoverSound after
+
+            else
+                after
+
+        Nothing ->
+            after
+
+
+{-| Plays an interface sound (`hoverSound`, `verbMenuSound`) between two
+frames, at the last frame's time: `elm-audio`'s 50 ms offset still puts
+that in the future (`Sound.audioOffsetMs`), so it plays whole. Its handle
+comes from the scripts' own counter (`Sound.nextHandle`). Not queued as
+a change, as that would hold back the click that often follows a mouse
+move.
+-}
+playInterfaceSound : String -> PlayingModel -> PlayingModel
+playInterfaceSound event model =
+    let
+        ( handle, world ) =
+            Sound.nextHandle model.world
+    in
+    playSound model.lastFrameTime { handle = handle, event = event, global = False, attachedTo = Nothing } { model | world = world }
 
 
 {-| A string unique to a hovered object, keying its hover text: its engine
@@ -887,37 +1052,55 @@ loadingUpdate : Msg -> LoadingModel -> ( Model, Cmd Msg )
 loadingUpdate msg loading =
     case msg of
         SourceReceived key (Ok text) ->
-            tryStartPlaying { loading | loaded = loading.loaded + 1, sources = Dict.insert key (Assets.Loaded text) loading.sources }
+            tryStartPlaying Nothing { loading | loaded = loading.loaded + 1, sources = Dict.insert key (Assets.Loaded text) loading.sources }
 
         SourceReceived key (Err _) ->
             ( BootFailed ("Oops! Error while loading " ++ key), Cmd.none )
 
         SceneReceived key (Ok scene) ->
-            tryStartPlaying { loading | loaded = loading.loaded + 1, scenes = Dict.insert key (Assets.Loaded scene) loading.scenes }
+            tryStartPlaying Nothing { loading | loaded = loading.loaded + 1, scenes = Dict.insert key (Assets.Loaded scene) loading.scenes }
 
         SceneReceived key (Err _) ->
             ( BootFailed ("Oops! Error while loading scene " ++ key), Cmd.none )
 
         SpriteSheetDataReceived key (Ok spriteSheet) ->
-            tryStartPlaying { loading | loaded = loading.loaded + 1, spriteSheetData = Dict.insert key (Assets.Loaded spriteSheet) loading.spriteSheetData }
+            tryStartPlaying Nothing { loading | loaded = loading.loaded + 1, spriteSheetData = Dict.insert key (Assets.Loaded spriteSheet) loading.spriteSheetData }
 
         SpriteSheetDataReceived key (Err _) ->
             ( BootFailed ("Oops! Error while loading sprite sheet " ++ key), Cmd.none )
 
         TextureReceived key (Ok texture) ->
-            tryStartPlaying { loading | loaded = loading.loaded + 1, textures = Dict.insert key (Assets.Loaded texture) loading.textures }
+            tryStartPlaying Nothing { loading | loaded = loading.loaded + 1, textures = Dict.insert key (Assets.Loaded texture) loading.textures }
 
         TextureReceived key (Err _) ->
             ( BootFailed ("Oops! Error while loading atlas texture for " ++ key), Cmd.none )
 
         CostumeReceived key (Ok costume) ->
-            tryStartPlaying { loading | loaded = loading.loaded + 1, costumes = Dict.insert key (Assets.Loaded costume) loading.costumes }
+            tryStartPlaying Nothing { loading | loaded = loading.loaded + 1, costumes = Dict.insert key (Assets.Loaded costume) loading.costumes }
 
         CostumeReceived key (Err _) ->
             ( BootFailed ("Oops! Error while loading costume " ++ key), Cmd.none )
 
-        GotRandomSeed time ->
-            ( Loading { loading | randomSeedMillis = Time.posixToMillis time }, Cmd.none )
+        -- Sounds never fail the boot: a failure is logged and stays
+        -- silent (`SoundAssets`).
+        SoundTableReceived result ->
+            let
+                ( sounds, warning ) =
+                    receiveSoundTable result loading.soundAssets
+            in
+            tryStartPlaying Nothing { loading | loaded = loading.loaded + 1, soundAssets = sounds }
+                |> withWarning warning
+
+        SoundReceived file result ->
+            let
+                ( sounds, warning ) =
+                    receiveSound file result loading.soundAssets
+            in
+            tryStartPlaying Nothing { loading | loaded = loading.loaded + 1, soundAssets = sounds }
+                |> withWarning warning
+
+        ReadyToPlay time ->
+            tryStartPlaying (Just time) loading
 
         _ ->
             ( Loading loading, Cmd.none )
@@ -954,16 +1137,114 @@ firstFailure loading =
         |> List.head
 
 
+{-| Records the sound table's arrival, and a warning for the console if
+it failed.
+-}
+receiveSoundTable : Result Http.Error SoundTable -> SoundAssets -> ( SoundAssets, Maybe String )
+receiveSoundTable result sounds =
+    case result of
+        Ok table ->
+            ( { sounds | table = Assets.Loaded table }, Nothing )
+
+        Err _ ->
+            let
+                message =
+                    "Couldn't load the sound table: the game plays without sound"
+            in
+            ( { sounds | table = Assets.Failed message }, Just message )
+
+
+{-| Records an MP3's arrival, and a warning for the console if it failed.
+-}
+receiveSound : String -> Result Audio.LoadError Audio.Source -> SoundAssets -> ( SoundAssets, Maybe String )
+receiveSound file result sounds =
+    case result of
+        Ok source ->
+            ( { sounds | files = Dict.insert file (Assets.Loaded source) sounds.files }, Nothing )
+
+        Err error ->
+            let
+                message =
+                    "Couldn't load sound " ++ file ++ " (" ++ audioLoadErrorToString error ++ "): it stays silent"
+            in
+            ( { sounds | files = Dict.insert file (Assets.Failed message) sounds.files }, Just message )
+
+
+audioLoadErrorToString : Audio.LoadError -> String
+audioLoadErrorToString error =
+    case error of
+        Audio.FailedToDecode ->
+            "failed to decode"
+
+        Audio.NetworkError ->
+            "network error"
+
+        Audio.UnknownError ->
+            "unknown error"
+
+        Audio.ErrorThatHappensWhenYouLoadMoreThan1000SoundsDueToHackyWorkAroundToMakeThisPackageBehaveMoreLikeAnEffectPackage ->
+            "more than 1000 sounds loaded"
+
+
+{-| Sends `warning` to the browser console, while still loading (no
+`consoleLogs` to queue it in yet).
+-}
+withWarning : Maybe String -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+withWarning warning ( model, cmd ) =
+    case warning of
+        Just message ->
+            ( model, Cmd.batch [ cmd, logToConsole [ { level = consoleMethod LogWarning, message = message } ] ] )
+
+        Nothing ->
+            ( model, cmd )
+
+
+{-| Whether the boot can stop waiting for sounds: every small one
+(`Sound.smallFiles`) has loaded or failed. No table, or a failed one,
+means no sounds to wait for. The big ones load on first play.
+-}
+soundsSettled : SoundAssets -> Bool
+soundsSettled sounds =
+    case sounds.table of
+        Assets.Loaded table ->
+            Sound.smallFiles table
+                |> List.all
+                    (\file ->
+                        case Dict.get file sounds.files of
+                            Just (Assets.Loaded _) ->
+                                True
+
+                            Just (Assets.Failed _) ->
+                                True
+
+                            _ ->
+                                False
+                    )
+
+        Assets.Loading ->
+            False
+
+        Assets.NotAsked ->
+            True
+
+        Assets.Failed _ ->
+            True
+
+
 {-| Checked after every `*Received` message -- only actually starts the
 game once every one of `Manifest`'s files has landed `Loaded` in all
-five `loading` dicts; otherwise just keeps waiting, whichever ones
-arrived first. Unlike the old staged `Loading -> Booting -> Playing`
+five `loading` dicts (and the small sounds have settled); otherwise just
+keeps waiting, whichever ones arrived first. Once they have, it asks for
+the time (`ReadyToPlay`) and starts with it: the game's clock
+(`lastFrameTime`) begins there, so a sound the boot scripts start gets a
+real start time, not the epoch, and it seeds Zak's and the sounds'
+random generators. Unlike the old staged `Loading -> Booting -> Playing`
 flow, there's no second wait once this succeeds: every costume/texture
 `ActorPlaceAtPosition` could ever need is already real by the time boot's Zak
 `main()` runs, so `startPlaying` applies its `changes` immediately.
 -}
-tryStartPlaying : LoadingModel -> ( Model, Cmd Msg )
-tryStartPlaying loading =
+tryStartPlaying : Maybe Posix -> LoadingModel -> ( Model, Cmd Msg )
+tryStartPlaying startTime loading =
     case firstFailure loading of
         Just message ->
             ( BootFailed message, Cmd.none )
@@ -971,9 +1252,14 @@ tryStartPlaying loading =
         Nothing ->
             case ( Assets.allLoadedDict loading.sources, Assets.allLoadedDict loading.scenes, Assets.allLoadedDict loading.spriteSheetData ) of
                 ( Just sourceTexts, Just scenes, Just spriteSheetData ) ->
-                    case ( Assets.allLoadedDict loading.textures, Assets.allLoadedDict loading.costumes ) of
-                        ( Just textures, Just costumes ) ->
-                            startPlaying loading sourceTexts scenes spriteSheetData textures costumes
+                    case ( Assets.allLoadedDict loading.textures, Assets.allLoadedDict loading.costumes, soundsSettled loading.soundAssets ) of
+                        ( Just textures, Just costumes, True ) ->
+                            case startTime of
+                                Just time ->
+                                    startPlaying time loading sourceTexts scenes spriteSheetData textures costumes
+
+                                Nothing ->
+                                    ( Loading loading, Task.perform ReadyToPlay Time.now )
 
                         _ ->
                             ( Loading loading, Cmd.none )
@@ -989,8 +1275,8 @@ whole reason this can happen in one step, unlike the old
 `spriteSheetData`/`textures`/`costumes` by the time this runs: nothing
 is ever placed against a costume size of `vec2 0 0` and corrected later.
 -}
-startPlaying : LoadingModel -> Dict String String -> Dict String Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String Costume -> ( Model, Cmd Msg )
-startPlaying loading sourceTexts loadedScenes spriteSheetData textures costumes =
+startPlaying : Posix -> LoadingModel -> Dict String String -> Dict String Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String Costume -> ( Model, Cmd Msg )
+startPlaying time loading sourceTexts loadedScenes spriteSheetData textures costumes =
     let
         -- Scenes get their engine ids here: from `Engine.firstSceneId`, in
         -- name order (their own namespace, apart from actors).
@@ -1027,9 +1313,19 @@ startPlaying loading sourceTexts loadedScenes spriteSheetData textures costumes 
                 |> (\model ->
                         { model
                             | actors = allObjectActors
+                            , soundAssets = loading.soundAssets
+                            , sounds = Sound.init (Random.initialSeed (Time.posixToMillis time))
+                            , lastFrameTime = time
                             , world =
-                                reseedWorld loading.randomSeedMillis model.world
+                                reseedWorld (Time.posixToMillis time) model.world
                                     |> Boot.seedScenes model.scenes allObjectActors
+                                    |> (case loading.soundAssets.table of
+                                            Assets.Loaded table ->
+                                                Sound.seedEvents table
+
+                                            _ ->
+                                                identity
+                                       )
                         }
                    )
 
@@ -1110,11 +1406,8 @@ world's random seed always starts from the same fixed default -- harmless
 for loading itself (nothing in this game's boot-time `enter`/`exit`
 hooks calls a `Random.*` native), but real entropy for actual gameplay
 has to come from somewhere the interpreter itself can't reach. `millis`
-is `loading.randomSeedMillis`, populated by `GotRandomSeed`/`Time.now`
-(fired alongside every other `init` `Cmd`) well before either real
-`.zak` source or scene asset finishes its own HTTP round trip, so this
-almost always overwrites the fixed default with real entropy before the
-player can do anything that would call a `Random.*` native itself.
+is the boot's own time (`ReadyToPlay`), the same one the game's clock
+starts from, so real entropy is in place before any script runs.
 -}
 reseedWorld : Int -> World -> World
 reseedWorld millis world =
@@ -1126,16 +1419,15 @@ playingUpdate msg model =
     case msg of
         AnimationFrame time ->
             let
-                -- Turn into seconds, clamped to a sane maximum -- guards
-                -- against two real cases, not just a defensive nicety:
-                -- `initPlaying.lastFrameTime` starts at the Unix epoch, so
-                -- the very first tick would otherwise compute a dt of
-                -- literally billions of seconds (discovered live: it
-                -- froze the "blinds_up" fx fully "closed" forever, since its own
-                -- 0.4s duration is instantly blown through in one huge
-                -- step -- see SceneFx.update -- and sent every dt-driven actor
-                -- update just as far out); a backgrounded tab resuming
-                -- later would hit the same problem for the same reason.
+                -- Turn into seconds, clamped to a sane maximum: a
+                -- backgrounded tab resuming later would otherwise compute
+                -- one huge dt (discovered live, back when `lastFrameTime`
+                -- started at the Unix epoch, before `startPlaying` gave it
+                -- the boot's real time: it froze the "blinds_up" fx fully
+                -- "closed" forever, since its own 0.4s duration is
+                -- instantly blown through in one huge step -- see
+                -- SceneFx.update -- and sent every dt-driven actor update
+                -- just as far out).
                 dt =
                     min (1 / 15) (toFloat (Time.posixToMillis time - Time.posixToMillis model.lastFrameTime) / 1000)
 
@@ -1204,13 +1496,26 @@ playingUpdate msg model =
                         |> SceneFx.update dt
                         |> applyChanges dt
                         |> updateTriggers
+                        |> fireAnimationTriggers model.lastFrameTime time model.actors
                         |> settleAnimations time
                         |> Camera.update (actorSize model)
                         |> tickZak dt
                         |> dropInteractionsWhileLocked
                         |> refreshInventory
             in
-            ( { newModel | lastFrameTime = time }, Cmd.none )
+            let
+                -- A sound that ended (or was stopped) this frame reads as
+                -- stopped to scripts from the next (`Sound.is_playing`).
+                sounds =
+                    Sound.prune time newModel.sounds
+            in
+            ( { newModel
+                | lastFrameTime = time
+                , sounds = sounds
+                , world = Sound.syncPlaying model.sounds sounds newModel.world
+              }
+            , Cmd.none
+            )
 
         MouseMoved event ->
             if Engine.isInputLocked model.world then
@@ -1227,6 +1532,7 @@ playingUpdate msg model =
                         -- A dragged item previews what dropping it here
                         -- would do.
                         ( dragHoverText slot.item (dropTarget slot event moved) (screenPoint event) moved
+                            |> beepOnNewHover model
                         , Cmd.none
                         )
 
@@ -1243,6 +1549,7 @@ playingUpdate msg model =
                         -- first: the row is drawn on top) or a scene object alike --
                         -- and follows the mouse while it's over one.
                         ( createHoverText (hoveredTable event moved) (screenPoint event) moved
+                            |> beepOnNewHover model
                         , Cmd.none
                         )
 
@@ -1252,6 +1559,16 @@ playingUpdate msg model =
 
         DebugOverlayToggled ->
             ( { model | showDebugOverlay = not model.showDebugOverlay }, Cmd.none )
+
+        SoundReceived file result ->
+            let
+                ( sounds, warning ) =
+                    receiveSound file result model.soundAssets
+            in
+            ( { model | soundAssets = sounds }
+                |> (warning |> Maybe.map (logMessage LogWarning) |> Maybe.withDefault identity)
+            , Cmd.none
+            )
 
         MousePressed event ->
             if event.button /= MainButton || Engine.isInputLocked model.world then
@@ -1441,8 +1758,9 @@ nothingHappens model =
 {-| Opens the verb pop-up for `table` (a scene object's or an inventory
 item's Zak table), right-clicked at `clickPoint` (screen pixels): asks
 Zak's `_verbs_for` for the rows (read-only, like the hover text) and lays
-them out (`VerbMenu.open`). No verbs opens nothing. The hover text is
-cleared, as real `openVerbsFor` deletes it.
+them out (`VerbMenu.open`), with its beep (`verbMenuSound`). No verbs
+opens nothing. The hover text is cleared, as real `openVerbsFor` deletes
+it.
 -}
 openVerbMenu : Value -> Vec2 -> PlayingModel -> PlayingModel
 openVerbMenu table clickPoint model =
@@ -1462,11 +1780,15 @@ openVerbMenu table clickPoint model =
                         |> Maybe.withDefault []
                         |> List.filterMap entry
             in
-            { model
-                | verbMenu = VerbMenu.open screenWidth screenHeight table entries clickPoint
-                , hoverText = Nothing
-            }
-                |> keepLogs state
+            case VerbMenu.open screenWidth screenHeight table entries clickPoint of
+                Just menu ->
+                    { model | verbMenu = Just menu, hoverText = Nothing }
+                        |> keepLogs state
+                        |> playInterfaceSound verbMenuSound
+
+                Nothing ->
+                    { model | verbMenu = Nothing, hoverText = Nothing }
+                        |> keepLogs state
 
         Err message ->
             logError message model
@@ -1531,6 +1853,44 @@ callTrigger actor crossing model =
 
         _ ->
             model
+
+
+{-| Calls the Zak global `_on_animation_trigger(actor, name)` for every
+animation frame trigger an actor in the current scene reaches between the
+frame at `before` and this one at `now` (`Actor.triggersReached`),
+DeloresDev's `_triggerSound` callback: footsteps and other sounds timed
+to a frame. `previousActors` are the actors as they were at `before`, to
+tell an animation that just replaced another.
+
+Runs before `settleAnimations`, so a trigger on a non-looping
+animation's last frame still fires. What the scripts ask for is applied
+next frame, as for `_on_trigger`.
+
+-}
+fireAnimationTriggers : Posix -> Posix -> Dict ActorId Actor -> PlayingModel -> PlayingModel
+fireAnimationTriggers before now previousActors model =
+    let
+        scene =
+            Zipper.current model.scenes
+
+        fire actor accum =
+            case ( loadedSceneAssets scene accum |> Maybe.andThen (\sceneAssets -> resolveCostumeAssets accum sceneAssets actor), actor.zakBehavior ) of
+                ( Just assets, Just actorValue ) ->
+                    Actor.triggersReached before now (Dict.get actor.id previousActors |> Maybe.andThen .animation) assets.animations actor
+                        |> List.foldl
+                            (\name m ->
+                                let
+                                    ( changes, world ) =
+                                        callZak (Engine.sceneThreadsOwner scene.id) "_on_animation_trigger" [ actorValue, String name ] m
+                                in
+                                { m | world = world, pendingChanges = m.pendingChanges ++ changes }
+                            )
+                            accum
+
+                _ ->
+                    accum
+    in
+    List.foldl fire model (Actor.actorsInScene (Just scene.id) model.actors)
 
 
 {-| Settles every actor's finished animation (`Actor.settleIfFinished`),
@@ -1816,6 +2176,15 @@ applyChangesHelp dt changes model =
                                                     , actors = newActors
                                                     , world = world2
 
+                                                    -- Every sound not started as global stops, as
+                                                    -- DeloresDev's `_exitRoom` does before the old
+                                                    -- scene's `exit` (`stopLocalSounds()`): what
+                                                    -- `exit` and `enter` start plays on. The engine
+                                                    -- does it, not a script, so no scene change can
+                                                    -- skip it; scripts see it next frame
+                                                    -- (`Sound.syncPlaying`).
+                                                    , sounds = Sound.stopLocal model.sounds
+
                                                     -- Armed before the enter changes are applied, as
                                                     -- DeloresDev arms them before `room.enter()`: an
                                                     -- `enter` that disables one wins. The old scene's go
@@ -1959,9 +2328,52 @@ applyChangesHelp dt changes model =
                 StartFx fx ->
                     applyChangesHelp dt rest (setFx fx model)
 
+                SoundPlay request ->
+                    applyChangesHelp dt rest (playSound (soundTime dt model) request model)
+
+                SoundStop handle ->
+                    applyChangesHelp dt rest { model | sounds = Sound.stop handle model.sounds }
+
+                SoundFinish handle ->
+                    applyChangesHelp dt rest { model | sounds = Sound.finish handle (soundTime dt model) model.sounds }
+
         [] ->
             -- No more changes to apply
             { model | pendingChanges = [] }
+
+
+{-| When a change applied this frame takes effect: the frame's own time,
+not the last one's, or a sound would start a frame's worth into its file.
+-}
+soundTime : Float -> PlayingModel -> Posix
+soundTime dt model =
+    Time.millisToPosix (Time.posixToMillis model.lastFrameTime + round (dt * 1000))
+
+
+{-| Starts a sound a script asked for (`Sound.play`), or an interface one
+(`playInterfaceSound`). One that can't start (no table, an unknown event)
+is logged and marked stopped at once, so a script waiting on it doesn't
+wait forever.
+-}
+playSound : Posix -> { handle : Int, event : String, global : Bool, attachedTo : Maybe ActorId } -> PlayingModel -> PlayingModel
+playSound now request model =
+    let
+        failed message =
+            { model | world = Sound.markStopped request.handle model.world }
+                |> (message |> Maybe.map (logMessage LogWarning) |> Maybe.withDefault identity)
+    in
+    case model.soundAssets.table of
+        Assets.Loaded table ->
+            case Sound.play table request now model.sounds of
+                Ok sounds ->
+                    { model | sounds = sounds }
+
+                Err message ->
+                    failed (Just message)
+
+        -- No table: the game plays silently, already warned about.
+        _ ->
+            failed Nothing
 
 
 toScenePoint point scaling camera =
@@ -1979,13 +2391,26 @@ view model =
         Loading loading ->
             H.main_ []
                 [ H.div [ A.class "loading" ]
-                    [ H.text ("Loading " ++ String.fromInt loading.loaded ++ " / " ++ String.fromInt Manifest.totalFiles) ]
+                    [ H.text ("Loading " ++ String.fromInt loading.loaded ++ " / " ++ String.fromInt (loadingTotal loading)) ]
                 ]
 
         BootFailed message ->
             H.main_ []
                 [ H.div [ A.class "loading" ] [ H.text message ]
                 ]
+
+
+{-| Every file the loading screen waits for: `Manifest`'s, plus the
+small sounds once the table says which they are.
+-}
+loadingTotal : LoadingModel -> Int
+loadingTotal loading =
+    case loading.soundAssets.table of
+        Assets.Loaded table ->
+            Manifest.totalFiles + List.length (Sound.smallFiles table)
+
+        _ ->
+            Manifest.totalFiles
 
 
 playingView : PlayingModel -> Html Msg
@@ -2297,26 +2722,79 @@ viewSayLines model =
         (Actor.actorsInScene (Just (Zipper.current model.scenes).id) model.actors)
 
 
-{-| The `d` key toggles the debug overlay (`Engine.Ui.DebugOverlay`):
-only on its own, so a held key doesn't flicker it (`repeat`) and browser
-shortcuts like Cmd-D are left alone.
+{-| The debug keys, each only on its own, so a held key doesn't repeat
+it (`repeat`) and browser shortcuts like Cmd-D are left alone: `d`
+toggles the debug overlay (`Engine.Ui.DebugOverlay`).
 -}
-debugToggleKey : Decode.Decoder Msg
-debugToggleKey =
+debugKey : Decode.Decoder Msg
+debugKey =
     Decode.map5
-        (\key repeat ctrl meta alt -> key == "d" && not (repeat || ctrl || meta || alt))
+        (\key repeat ctrl meta alt ->
+            if repeat || ctrl || meta || alt then
+                Nothing
+
+            else
+                case key of
+                    "d" ->
+                        Just DebugOverlayToggled
+
+                    _ ->
+                        Nothing
+        )
         (Decode.field "key" Decode.string)
         (Decode.field "repeat" Decode.bool)
         (Decode.field "ctrlKey" Decode.bool)
         (Decode.field "metaKey" Decode.bool)
         (Decode.field "altKey" Decode.bool)
         |> Decode.andThen
-            (\isToggle ->
-                if isToggle then
-                    Decode.succeed DebugOverlayToggled
+            (\debugMsg ->
+                case debugMsg of
+                    Just msg ->
+                        Decode.succeed msg
+
+                    Nothing ->
+                        Decode.fail "not a debug key"
+            )
+
+
+{-| What `elm-audio` plays, declared like `view`: `Engine.Sound`'s playing
+sounds whose files have loaded, positional ones by their actor's distance
+from the camera.
+-}
+audio : Model -> Audio
+audio model =
+    case model of
+        Playing playing ->
+            Sound.toAudio
+                { source =
+                    \file ->
+                        case Dict.get file playing.soundAssets.files of
+                            Just (Assets.Loaded source) ->
+                                Just source
+
+                            _ ->
+                                Nothing
+                , distance = cameraDistance playing
+                }
+                playing.sounds
+
+        _ ->
+            Audio.silence
+
+
+{-| How far an actor is from the camera's center, across, in screen
+widths: `Nothing` if it isn't in the current scene.
+-}
+cameraDistance : PlayingModel -> ActorId -> Maybe Float
+cameraDistance model actorId =
+    Dict.get actorId model.actors
+        |> Maybe.andThen
+            (\actor ->
+                if actor.sceneId == Just (Zipper.current model.scenes).id then
+                    Just ((actor.position.x - model.camera.center.x) / model.camera.width)
 
                 else
-                    Decode.fail "not the debug toggle"
+                    Nothing
             )
 
 
@@ -2326,7 +2804,7 @@ subscriptions model =
         Playing _ ->
             Sub.batch
                 [ E.onAnimationFrame AnimationFrame
-                , E.onKeyDown debugToggleKey
+                , E.onKeyDown debugKey
                 ]
 
         Loading _ ->
@@ -2336,11 +2814,17 @@ subscriptions model =
             Sub.none
 
 
-main : Program () Model Msg
+{-| `Browser.element` plus `elm-audio`: the `audio` function declares what
+plays, and `withSoundLoads` fetches what it needs. Nothing else here
+reads `AudioData`: durations come from the sound table.
+-}
+main : Program () (Audio.Model Msg Model) (Audio.Msg Msg)
 main =
-    Browser.element
-        { init = init
-        , view = view
-        , update = update
-        , subscriptions = subscriptions
+    Audio.elementWithAudio
+        { init = init >> withSoundLoads
+        , view = \_ model -> view model
+        , update = \_ msg model -> update msg model |> withSoundLoads
+        , subscriptions = \_ model -> subscriptions model
+        , audio = \_ model -> audio model
+        , audioPort = { toJS = audioPortToJS, fromJS = audioPortFromJS }
         }

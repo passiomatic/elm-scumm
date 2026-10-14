@@ -5,8 +5,7 @@
 #  every line is the real game's own text.
 #
 #  Not ported, and why:
-#    - sounds (`playSoundAt`, `breakwhilesound`), scene lights
-#      (`roomLightEnable`) and `inputOff`: kept as commented lines where
+#    - scene lights (`roomLightEnable`): kept as commented lines where
 #      they belong.
 #    - verbs that need the screwdriver: thimbleconPoster's `scrape` and
 #      the valve's `loosen`/`tighten`.
@@ -23,6 +22,10 @@
 # global itself.
 let defineAlleyway = function():
     let Alleyway = define_scene("Alleyway", {
+        # Started on entry (`_on_enter_scene`, SystemHelpers.zak).
+        music_pool = "town",
+        ambient_sound = Sounds.ambient_town,
+
         enter = function(self, from_door):
             self.flicker_light(self)
             return nil
@@ -41,7 +44,7 @@ let defineAlleyway = function():
                     Thread.wait_for(Random.number(0.01, 0.2))
                     Actor.set_state(neon, ON)
                     # roomLightEnable(1, YES) -- not ported: lights can't be switched on and off yet (design/Lighting.md)
-                    # playSoundAt(SOUNDID(flicker_fluorescent), blueNeon) -- not ported: no audio yet
+                    Sound.play_at(Sounds.flicker_fluorescent, neon)
                     Thread.wait_for(Random.number(1.0, 4.0))
                     Actor.set_state(neon, OFF)
                     # roomLightEnable(1, NO) -- not ported: lights can't be switched on and off yet
@@ -213,7 +216,7 @@ let defineAlleyway = function():
             verb_turn = function(self):
                 Thread.with_input_off(function():
                     Actor.play_animation(Delores, "reach_med")
-                    # breakwhilesound(playSoundAt(SOUNDID(groan), delores)) -- not ported: no audio yet
+                    Thread.wait_while_sound(Sound.play_at(Sounds.groan, Delores))
                     Thread.wait_for(1.5)
                     Actor.play_animation(Delores, "stand", true)
                     if not self.moved:

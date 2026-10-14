@@ -6,9 +6,8 @@
 #  game's own text.
 #
 #  Not ported, and why:
-#    - sounds (`playSoundAt`, `door_sound`, `trashFire`), scene lights
-#      (`roomLightEnable`), `objectUseLighting` and the stars' `twinkleStar`:
-#      kept as commented lines where they belong.
+#    - scene lights (`roomLightEnable`), `objectUseLighting` and the
+#      stars' `twinkleStar`: kept as commented lines where they belong.
 #    - `GLOBAL(hired_lenore_state)` doesn't exist, so `enter` always takes
 #      its `== 0` branch, the game's start: Lenore, Peter and Chuckie by
 #      the trash can fire. Their idle animations (`startActorIdle`) aren't
@@ -29,6 +28,10 @@
 # global itself.
 let defineAStreet = function():
     let AStreet = define_scene("AStreet", {
+        # Started on entry (`_on_enter_scene`, SystemHelpers.zak).
+        music_pool = "town",
+        ambient_sound = Sounds.ambient_town,
+
         # Real `_noteHeadlines`: what the Nickel News notes say, given out by
         # `assign_headline`. The real comment: keep the ThimbleCon ad first,
         # since logic must be done when it is read out.
@@ -124,7 +127,7 @@ let defineAStreet = function():
             let phone = self.phone
             let phone_book = self.phoneBook
             Thread.start(function():
-                # playSoundAt(SOUNDID(quiet_glitch), phone) -- not ported: no audio yet
+                Sound.play_at(Sounds.quiet_glitch, phone)
                 for i in Array.range(1, 5):
                     Actor.set_state(phone, Random.pick([HERE, GONE]))
                     Actor.set_state(phone_book, Random.pick([HERE, GONE]))
@@ -155,6 +158,10 @@ let defineAStreet = function():
             # once, below `define_scene`.
             Actor.set_state(self.trashcan, "fire")
             Actor.set_state(self.trashcanFire, "fire")
+            # The trash can's own `stateChange` plays this once it burns;
+            # it isn't ported as a hook, and this is the only place it
+            # starts burning.
+            Sound.play_at(Sounds.trash_fire, self.trashcan)
             Actor.place_at(Peter, AStreet, self.PeterSpot)
             Actor.lock_facing(Peter, LEFT)
             Actor.play_animation(Peter, "sit")
@@ -183,9 +190,9 @@ let defineAStreet = function():
         # --------------------------------------------------------------
         # Objects
 
-        # door_sound = { open=SOUNDID(slidingDoorOpen), close=SOUNDID(slidingDoorClose) } -- not ported: no audio yet
         postOfficeDoor = define_object("postOfficeDoor", {
             name = "Post Office door",
+            door_sound = { open = Sounds.sliding_door_open, close = Sounds.sliding_door_close },
             photo_name = "the Post Office door",
             is_door = true,
             verb_use_desc = "Enter Post Office",
@@ -223,8 +230,9 @@ let defineAStreet = function():
         phoneBook = define_object("phoneBook", {}),
         willie = define_object("willie", {}),
 
-        # Real `stateChange` plays the fire sound and turns light 0 on while
-        # it burns -- not ported: no audio, and lights can't be switched yet.
+        # Real `stateChange` plays the fire sound (from `enter`, here) and
+        # turns light 0 on while it burns -- the light isn't ported: lights
+        # can't be switched yet.
         trashcan = define_object("trashcan", {
             name = "trash can",
             article = "a",
@@ -344,7 +352,7 @@ let defineAStreet = function():
                 let chair = AStreet.leatherChair
                 let willie = AStreet.willie
                 Thread.start(function():
-                    # playSoundAt(SOUNDID(quiet_glitch), willie) -- not ported: no audio yet
+                    Sound.play_at(Sounds.quiet_glitch, willie)
                     for i in Array.range(1, 7):
                         # Hidden three times out of four, as DeloresDev's
                         # `randomfrom(YES, YES, YES, NO)`.

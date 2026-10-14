@@ -25,7 +25,7 @@ already).
 
 .dinky/.wimpy (legacy SCUMM source, never fetched by the running game),
 .DS_Store and __pycache__ are skipped. Anything else under the game
-folder that doesn't match one of the five known patterns prints a
+folder that doesn't match one of the six known patterns prints a
 warning instead of disappearing silently -- likely a new asset kind this
 script doesn't know about yet, not something to just drop.
 
@@ -42,6 +42,11 @@ OUT_PATH = REPO_ROOT / "src" / "Manifest.elm"
 SKIPPED_NAMES = {".DS_Store"}
 SKIPPED_DIR_NAMES = {"__pycache__"}
 SKIPPED_SUFFIXES = {".dinky", ".wimpy"}
+
+# Sounds/*.mp3 (written by scripts/convert_sounds.py) aren't listed: the
+# event table, Sounds/Sounds.json, indexes them itself, and the game loads
+# them from it, small ones at boot and big ones on first play
+# (design/Sounds.md, "Loading").
 
 
 def bucket_for(path):
@@ -67,11 +72,14 @@ def bucket_for(path):
     if len(parts) == 2 and parts[0] == "Costumes" and suffix == ".json":
         return "costumes", stem
 
+    if parts == ("Sounds", "Sounds.json"):
+        return "soundTable", stem
+
     return None
 
 
 def collect(game_dir):
-    buckets = {"sources": [], "scenes": [], "spriteSheetData": [], "textures": [], "costumes": []}
+    buckets = {"sources": [], "scenes": [], "spriteSheetData": [], "textures": [], "costumes": [], "soundTable": []}
 
     for path in sorted(game_dir.rglob("*")):
         if path.is_dir():
@@ -84,6 +92,8 @@ def collect(game_dir):
             continue
 
         rel_path = path.relative_to(game_dir)
+        if rel_path.parts[0] == "Sounds" and rel_path.suffix == ".mp3":
+            continue
         result = bucket_for(rel_path)
         if result is None:
             print(f"warning: unrecognized asset, skipped: {game_dir.name}/{rel_path}", file=sys.stderr)
@@ -114,7 +124,7 @@ def render(buckets, game_folder):
 -- adding/removing/renaming a file under {game_folder}/.
 
 
-module Manifest exposing (baseFolder, costumes, scenes, sources, spriteSheetData, textures, totalFiles)
+module Manifest exposing (baseFolder, costumes, scenes, soundTable, sources, spriteSheetData, textures, totalFiles)
 
 {{-| Every real game asset under `{game_folder}/`, as `( key, path )` pairs --
 `path` relative to `baseFolder`, used to build the real fetch URL; `key`
@@ -153,6 +163,11 @@ textures =
 costumes : List ( String, String )
 costumes =
     {elm_pair_list(buckets["costumes"])}
+
+
+soundTable : List ( String, String )
+soundTable =
+    {elm_pair_list(buckets["soundTable"])}
 
 
 totalFiles : Int

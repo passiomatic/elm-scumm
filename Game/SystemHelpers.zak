@@ -145,9 +145,13 @@ end
 #  switches its own `default_verb` between open and use. That's what the
 #  real `stateChange` hook does too; it isn't ported as a hook.
 #
-#  Not ported: sounds (`door_sound`, `doorOpen`), `no_animation` doorways,
-#  `door_trigger` sliding doors, `reach`. The real close falls back to the
-#  *open* sound (`SystemHelpers.dinky:200`), a bug not carried over.
+#  Opening or closing plays the door's `door_sound` (`{ open = ...,
+#  close = ... }`), else `Sounds.door_open`/`door_close`. The real close
+#  falls back to the *open* sound (`SystemHelpers.dinky:200`), a bug not
+#  carried over.
+#
+#  Not ported: `no_animation` doorways, `door_trigger` sliding doors,
+#  `reach`.
 #
 # ----------------------------------------------------------------------------
 
@@ -163,6 +167,7 @@ let _base_door = {
                 Actor.set_state(to, OPEN)
                 to.default_verb = "verb_use"
             end
+            Sound.play(_door_sound(self, "open", Sounds.door_open))
         end
         self.default_verb = "verb_use"
         return nil
@@ -175,6 +180,7 @@ let _base_door = {
                 Actor.set_state(to, CLOSED)
                 to.default_verb = "verb_open"
             end
+            Sound.play(_door_sound(self, "close", Sounds.door_close))
         end
         self.default_verb = "verb_open"
         return nil
@@ -190,6 +196,16 @@ let _base_door = {
     verb_ok_close = function(self, noun2 = nil): return Actor.state(self) == OPEN end,
     verb_ok_use = function(self, noun2 = nil): return Actor.state(self) == OPEN end
 }
+
+# The door's own `door_sound` for `which` (`"open"`/`"close"`), else
+# `default`.
+let _door_sound = function(door, which, default):
+    let sounds = Table.get_default(door, "door_sound", nil)
+    if sounds == nil:
+        return default
+    end
+    return Table.get_default(sounds, which, default)
+end
 
 # Called with no arguments, like the real `to_door()` thunk -- unlike
 # `get_value`, which hands a computed field its owner.
@@ -255,7 +271,8 @@ end
 #  the same as in any other script.
 #
 #  `breakwhileanimating` is `Thread.wait_while_animating`, on the stamped
-#  `_is_animating`. `breakwhileyacking` isn't ported: the Yack
+#  `_is_animating`, and `breakwhilesound` is `Thread.wait_while_sound`,
+#  on `Sound.is_playing`. `breakwhileyacking` isn't ported: the Yack
 #  dialogue-tree system doesn't exist at all.
 #
 # ----------------------------------------------------------------------------
@@ -272,6 +289,13 @@ end
 
 Thread.wait_while_animating = function(actor):
     Thread.wait_while(function(): return Actor.is_animating(actor) end)
+    return nil
+end
+
+# Real `breakwhilesound(sid)`: waits while a sound from `Sound.play`
+# plays.
+Thread.wait_while_sound = function(sound):
+    Thread.wait_while(function(): return Sound.is_playing(sound) end)
     return nil
 end
 
@@ -1036,6 +1060,52 @@ let _on_trigger = function(trigger, actor, entered):
     end
     if callback != nil:
         callback(trigger, actor)
+    end
+    return nil
+end
+
+# ENGINE-CALLED -- `Engine.Scene.runEnter` invokes this when a scene is
+# entered, as a thread the scene owns, so `enter` can wait and what it
+# starts stops when the scene is left. Real `_enterRoom`'s stage 2
+# (`SystemHelpers.dinky:362-369`): the scene's `music_pool` and
+# `ambient_sound` start (SoundHelpers.zak), a scene with no ambience
+# stops the current one, and then its own `enter(self, from_door)` runs.
+let _on_enter_scene = function(scene, from_door):
+    let pool = Table.get_default(scene, "music_pool", nil)
+    if pool != nil:
+        start_music_pool(pool)
+    end
+    let ambient = Table.get_default(scene, "ambient_sound", nil)
+    if ambient != nil:
+        start_ambient(ambient)
+    else:
+        stop_ambient()
+    end
+    let enter = Table.get_default(scene, "enter", nil)
+    if enter != nil:
+        enter(scene, from_door)
+    end
+    return nil
+end
+
+# ENGINE-CALLED -- Main.elm invokes this (`callZak
+# "_on_animation_trigger" [...]`) when an actor's animation reaches a
+# frame with a trigger (`Engine.Animation.triggersReached`). Real
+# `_triggerSound` (`SystemHelpers.dinky:1186-1197`): `"step"` plays the
+# actor's `footstep_sound` at the actor (`nil` for none), any other name
+# goes to its `trigger_sound`, which ignores the ones it doesn't know
+# (`@1`, `@soundEyeDrop`: no script handles those either).
+let _on_animation_trigger = function(actor, name):
+    if name == "step":
+        let sound = Table.get_default(actor, "footstep_sound", nil)
+        if sound != nil:
+            Sound.play_at(sound, actor)
+        end
+    else:
+        let handler = Table.get_default(actor, "trigger_sound", nil)
+        if handler != nil:
+            handler(actor, name)
+        end
     end
     return nil
 end

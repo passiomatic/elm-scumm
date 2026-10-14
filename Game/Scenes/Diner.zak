@@ -7,8 +7,8 @@
 #
 #  This is NOT a faithful port of the real src/Game/Diner.dinky -- checked
 #  that file directly first: its real `enter` script depends entirely on
-#  subsystems this engine doesn't have yet (looping sound via playSoundAt,
-#  most of the fireball animation, a cross-scene global read of
+#  subsystems this engine doesn't have yet (most of the fireball
+#  animation, a cross-scene global read of
 #  Alleyway.valve.position, the same startYack dialogue-tree system found
 #  for Sheriff, and custom native helpers like twinkleStar/objectOffset).
 #  So, matching the same "tentative, prove the mechanism" precedent
@@ -80,9 +80,17 @@
 # thread blocks and risking a real mistake for no functional benefit.
 let defineDiner = function():
 let Diner = define_scene("Diner", {
+    # Started on entry (`_on_enter_scene`, SystemHelpers.zak).
+    music_pool = "town",
+    ambient_sound = Sounds.ambient_inside,
+
     enter = function(self, from_door):
         Thread.start(function(): self.dave_cooking(self) end)
         Thread.start(function(): self.animate_fireball(self) end)
+        # The grill's and the hot dog machine's loops, until Delores
+        # leaves.
+        Sound.play_at(Sounds.sizzle_loop, self.daveSpot2)
+        Sound.play_at(Sounds.hotdog_machine, self.hotDogMachine)
         Actor.say_line(Delores, "Something smells delicious.")
         return nil
     end,
@@ -118,9 +126,9 @@ let Diner = define_scene("Diner", {
     end,
 
     # DeloresDev's `animateFireball`, its "valve normal" branch: every 3 to
-    # 6 seconds the grill's flame flares up somewhere new between
-    # `flameMinSpot` and `flameMaxSpot`, and Dave goes there to cook
-    # (`dave_cooking`). Not ported: the sizzle sound, Dave's photo fields
+    # 6 seconds the grill's flame flares up, with a sizzle, somewhere new
+    # between `flameMinSpot` and `flameMaxSpot`, and Dave goes there to
+    # cook (`dave_cooking`). Not ported: Dave's photo fields
     # (`for_story`/`photo_name`), and the "valve cranked" branch (crazy
     # fireballs, Dave shouting), whose `breakwhiletalking()` waits while
     # anyone talks, which Zak can't see. The Alleyway valve can't be
@@ -148,6 +156,7 @@ let Diner = define_scene("Diner", {
                 self.flame_spot.x = Math.round(Random.number(min.x, max.x))
                 Actor.set_offset(self.fireball, { x = self.flame_spot.x - base_x, y = 0 })
                 Actor.set_state(self.fireball, "flare_up_down")
+                Sound.play_at(Sounds.sizzle_flare_up, self.fireball)
                 Thread.wait_while_animating(self.fireball)
             end
         end

@@ -1,0 +1,137 @@
+# ----------------------------------------------------------------------------
+#
+#  Sound ids -- ported from real DeloresDev's own
+#  `Scripts/Defines/DefineSounds.dinky`, one field per `SOUNDID(name) =
+#  defineSound(path)`: real `SOUNDID(doorOpen)` is `Sounds.door_open` here
+#  (names in snake_case). A sound id is its FMOD event path, checked
+#  against the sound table by `Sound.define` (a warning if it's missing),
+#  and played with `Sound.play`/`play_global`/`play_at`. See
+#  design/Sounds.md.
+#
+#  Dropped: the 14 `jibber_*` talk-blip sounds. Their audio exists only
+#  in DeloresDev's packed FMOD bank, not in the source project the sound
+#  table is baked from, and the shipped game has them off
+#  (`SETTING(jibber)`).
+#
+# ----------------------------------------------------------------------------
+
+const Sounds = {
+    # System + UI
+    hover_object = Sound.define("event:/ui/hover_object"),
+    open_verb_menu = Sound.define("event:/ui/open_verb_menu"),
+    open_inventory = Sound.define("event:/ui/open_inventory"),
+    close_inventory = Sound.define("event:/ui/close_inventory"),
+
+    # Game
+    # Generic pickup
+    pickup = Sound.define("event:/objects/misc/pickup"),
+
+    # Default sounds for doors
+    door_open = Sound.define("event:/objects/doors/door_open"),
+    door_close = Sound.define("event:/objects/doors/door_close"),
+    sliding_door_open = Sound.define("event:/objects/doors/sliding_door_open"),
+    sliding_door_close = Sound.define("event:/objects/doors/sliding_door_close"),
+    drawer_open = Sound.define("event:/objects/doors/drawer_open"),
+    drawer_close = Sound.define("event:/objects/doors/drawer_close"),
+    door_jiggle = Sound.define("event:/objects/doors/door_handle_jiggle"),
+    open_jail_door = Sound.define("event:/objects/doors/open_jail_door"),
+    close_jail_door = Sound.define("event:/objects/doors/close_jail_door"),
+    unlock_jail = Sound.define("event:/objects/misc/unlock_jail"),
+    jiggle_jail = Sound.define("event:/objects/misc/jiggle_jail"),
+
+    # Footsteps
+    footstep_normal = Sound.define("event:/foot_steps/normal"),
+    footstep_grass = Sound.define("event:/foot_steps/grass"),
+    footstep_water = Sound.define("event:/foot_steps/water"),
+    footstep_ransome = Sound.define("event:/foot_steps/ransome"),
+    dance_swish = Sound.define("event:/foot_steps/dance_swish"),
+    dance_cabbage_step1 = Sound.define("event:/foot_steps/dance_cabbage_step1"),
+    dance_cabbage_step2 = Sound.define("event:/foot_steps/dance_cabbage_step2"),
+    dance_cabbage_arms = Sound.define("event:/foot_steps/dance_cabbage_arms"),
+    dance_egyptian = Sound.define("event:/foot_steps/dance_egyptian"),
+
+    # PostalWorker sorting
+    mail_package = Sound.define("event:/misc/mail_package"),
+
+    # Ambients
+    sizzle_loop = Sound.define("event:/objects/ambients/sizzle_loop"),
+    sizzle_flare_up = Sound.define("event:/objects/ambients/sizzle_flare_up"),
+    hotdog_machine = Sound.define("event:/objects/ambients/hotdog_machine"),
+    flicker_fluorescent = Sound.define("event:/objects/ambients/flicker_fluorescent"),
+    neon_light_zap = Sound.define("event:/objects/ambients/neon_light_zap"),
+    neon_light2 = Sound.define("event:/objects/ambients/neon_light2"),
+    creepy_ambient = Sound.define("event:/objects/ambients/creepy_ambient"),
+    creepy_wind_loop = Sound.define("event:/objects/ambients/wind_loop"),
+    flicker_fluorescent_quick = Sound.define("event:/objects/ambients/flicker_fluorescent_quick"),
+    floppy_short = Sound.define("event:/misc/floppy_short"),
+    floppy_long = Sound.define("event:/misc/floppy_long"),
+    keyboard_typing_short = Sound.define("event:/misc/keyboard_typing_short"),
+    low_boom = Sound.define("event:/misc/low_boom"),
+    drone = Sound.define("event:/ambients/drone"),
+    ambient_town = Sound.define("event:/ambients/town"),
+    ambient_cityhall = Sound.define("event:/ambients/cityhall"),
+    ambient_inside = Sound.define("event:/ambients/inside"),
+    ambient_coroner = Sound.define("event:/ambients/coroner"),
+    ambient_county = Sound.define("event:/ambients/county"),
+
+    # Misc objects
+    mailbox_open = Sound.define("event:/objects/misc/mailbox_open"),
+    pry_open = Sound.define("event:/objects/misc/pry_open"),
+    trash_fire = Sound.define("event:/objects/misc/trash_fire"),
+    drop_coin = Sound.define("event:/objects/misc/drop_coin"),
+    repair_faucet = Sound.define("event:/objects/misc/repair_faucet"),
+    water_running = Sound.define("event:/objects/misc/water_running"),
+    water_dripping = Sound.define("event:/objects/misc/water_dripping"),
+    take_photo = Sound.define("event:/objects/misc/take_photo"),
+    load_film = Sound.define("event:/objects/misc/load_film"),
+    liquid_spill = Sound.define("event:/objects/misc/liquid_spill"),
+    typing = Sound.define("event:/misc/typing"),
+    typing_return = Sound.define("event:/misc/typing_return"),
+    typing_roll = Sound.define("event:/misc/typing_roll"),
+    plant_snapping = Sound.define("event:/objects/misc/plant_snapping"),
+    light_switch = Sound.define("event:/objects/misc/light_switch"),
+    spin_toilet_paper = Sound.define("event:/objects/misc/spin_toilet_paper"),
+    flip_toilet_paper = Sound.define("event:/objects/misc/flip_toilet_paper"),
+    flush_toilet = Sound.define("event:/objects/misc/flush_toilet"),
+    break_mailbox = Sound.define("event:/objects/misc/break_mailbox"),
+    flip_photo = Sound.define("event:/objects/misc/flip_photo"),
+    discard_photos = Sound.define("event:/misc/discard_photos"),
+    button_click = Sound.define("event:/objects/misc/button_click"),
+    rusty_metal_scrape = Sound.define("event:/objects/misc/rusty_metal_scrape"),
+    toss_trash = Sound.define("event:/objects/misc/toss_trash"),
+    kick_can = Sound.define("event:/objects/misc/kick_can"),
+    candy_crunch = Sound.define("event:/objects/misc/candy_crunch"),
+    water_pour = Sound.define("event:/objects/misc/water_pour"),
+    water_fill_glass = Sound.define("event:/objects/misc/water_fill_glass"),
+
+    # Misc sounds
+    small_splat = Sound.define("event:/objects/misc/small_splat"),
+    mailbox_drop = Sound.define("event:/objects/misc/mailbox_drop"),
+    quiet_glitch = Sound.define("event:/misc/quiet_glitch"),
+    glitch = Sound.define("event:/misc/glitch"),
+    electric_shock = Sound.define("event:/misc/electric_shock"),
+    big_distant_explosion = Sound.define("event:/misc/big_distant_explosion"),
+    coin_flip = Sound.define("event:/misc/coin_flip"),
+
+    # Vocalizations
+    drinking = Sound.define("event:/vocalizations/drinking"),
+    groan = Sound.define("event:/vocalizations/groan"),
+    vomit = Sound.define("event:/vocalizations/vomit"),
+
+    # Music
+    pause_music = Sound.define("event:/music/pause_music"),
+    startscreen_music = Sound.define("event:/music/startscreen"),
+    town_music = Sound.define("event:/music/town"),
+    vista_music = Sound.define("event:/music/vista"),
+    cityhall_music = Sound.define("event:/music/cityhall"),
+    quickiepal_music = Sound.define("event:/music/quickie_pal"),
+    bathroom_music = Sound.define("event:/music/bathroom"),
+    title_stabs = Sound.define("event:/music/title_stab"),
+    learn_clue = Sound.define("event:/music/learn_clue"),
+    kscum_music = Sound.define("event:/misc/kscum"),
+    credits_music = Sound.define("event:/music/credits"),
+
+    # Opening
+    title_stab = Sound.define("event:/misc/title_stab"),
+    title_hum = Sound.define("event:/misc/title_hum")
+}

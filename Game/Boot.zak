@@ -40,6 +40,15 @@
 # table is built, not when a door is used.
 include("Helpers.zak")
 
+# The sound ids (real `DefineSounds.dinky`, which real `Boot.dinky:19`
+# imports this early too, before the helpers), so any script can play
+# `Sounds.<name>`.
+include("Sounds.zak")
+
+# Music and ambience (real `SoundHelpers.dinky`), which every scene's
+# entry uses (`_on_enter_scene`, SystemHelpers.zak).
+include("SoundHelpers.zak")
+
 # `define_actor`/`define_scene`/`define_object` themselves used to be
 # hardcoded Elm string literals (`Engine.Natives`'s own `NativeZakExpr`
 # entries) -- now real Zak source, loaded like everything else, matching
@@ -133,10 +142,10 @@ let start_debug_scenario = function(name):
         # door open -- not ported: no Bathroom scene yet.
         # Sandy's dialogue gives the glass, empty; this one is full, ready
         # for the Alleyway poster.
-        pickup_object(Inventory.glass, Delores)
+        pickup_object(Inventory.glass, Delores, true)
         Inventory.glass.fill_with(Inventory.glass, "water")
     else if name == "Rotate Valve":
-        pickup_object(Inventory.screwdriver, Delores)
+        pickup_object(Inventory.screwdriver, Delores, true)
         # Diner.first_time = NO -- not ported: it skips Sandy's first-visit yack, and yacks aren't ported
     else:
         Debug.log_warning(String.format("Unknown debug scenario: %s", [name]))
@@ -156,9 +165,10 @@ let main = function():
     defineMainStreet()
     definePostOffice()
     # Real `StartScreen.dinky`'s own start: Delores already has her
-    # assignment (and, when skipping the intro, the camera).
-    pickup_object(Inventory.assignment, Delores)
-    pickup_object(Inventory.camera, Delores)
+    # assignment (and, when skipping the intro, the camera). Silent, as
+    # `Boot.dinky:145-146` picks them up when skipping it.
+    pickup_object(Inventory.assignment, Delores, true)
+    pickup_object(Inventory.camera, Delores, true)
     if DEBUG_SCENARIO != nil:
         start_debug_scenario(DEBUG_SCENARIO)
     end

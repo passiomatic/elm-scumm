@@ -592,27 +592,29 @@ defaultHeight =
 
 
 {-| Attaches the Zak table `define_scene` returned for this scene, the same
-role `Actor.setZakBehavior` plays for actors -- `runEnter`/`runExit` try a
-field on it (`"enter"`/`"exit"`).
+role `Actor.setZakBehavior` plays for actors -- `runEnter` hands it to
+`_on_enter_scene`, which runs its `"enter"`, and `runExit` tries its
+`"exit"`.
 -}
 setZakBehavior : Value -> Scene -> Scene
 setZakBehavior value scene =
     { scene | zakBehavior = Just value }
 
 
-{-| Runs this scene's `enter` hook, if its Zak table has one, as
-`enter(self, from_door)` (Dinky's `enter(from_door=null)`; `from_door` is
-always `nil` for now): as a thread the scene owns
-(`Engine.sceneThreadsOwner`), so `enter` can wait, and what it starts
-(Dave's cooking, the Alleyway neon) is the scene's and stops when the scene
-is left. What it queues before its first wait comes back as
-`WorldChange`s. A scene with no `enter` changes nothing.
+{-| Enters this scene: calls the Zak global `_on_enter_scene(self,
+from_door)` (`Game/SystemHelpers.zak`, DeloresDev's `_enterRoom`), which
+starts the scene's music and ambience and then runs its own `enter` hook,
+if it has one. `from_door` is always `nil` for now. It runs as a thread
+the scene owns (`Engine.sceneThreadsOwner`), so `enter` can wait, and what
+it starts (Dave's cooking, the Alleyway neon) is the scene's and stops
+when the scene is left. What it queues before its first wait comes back
+as `WorldChange`s. A scene with no Zak table changes nothing.
 -}
 runEnter : Scene -> World -> ( List WorldChange, World )
 runEnter scene world =
-    case zakHook "enter" scene world of
-        Just ( selfValue, fnValue ) ->
-            Engine.startThread (Engine.sceneThreadsOwner scene.id) fnValue [ selfValue, Nil ] world
+    case scene.zakBehavior of
+        Just selfValue ->
+            Engine.startGlobalThread (Engine.sceneThreadsOwner scene.id) "_on_enter_scene" [ selfValue, Nil ] world
 
         Nothing ->
             ( [], world )

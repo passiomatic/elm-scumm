@@ -33,7 +33,7 @@ flowchart TB
     %% ---------- Start ----------
     OPEN["Opening: titles, Delores walks into the Nickel, gets the assignment<br/><i>StartScreen, TitleCards, Nickel</i>"]:::todo
     CAMERA["Open the file cabinet, take the camera;<br/>the Nickel's door won't open without it<br/><i>Nickel</i><br/>stand-in: Boot.zak hands it out"]:::partial
-    SHOOT["Take a photo: 10 shots, +3 from Natalie<br/>ported: the photo item, stories, hints<br/>missing: flash, sound, the usepos2 spot"]:::partial
+    SHOOT["Take a photo: 10 shots, +3 from Natalie<br/>ported: the photo item, stories, hints<br/>missing: flash, the usepos2 spot"]:::partial
     OPEN --> CAMERA --> SHOOT
 
     %% ---------- Glass and water ----------
@@ -228,7 +228,7 @@ These need the subject's scene and the story to be active, nothing else.
 **Stand-ins (amber):**
 - the camera and the assignment are handed out by `Boot.zak`;
 - the glass comes from the "Photograph Ransome Poster" debug scenario, and the screwdriver from "Rotate Valve";
-- taking a photo has no flash or sound, and Delores shoots from the subject's use position, not DeloresDev's photo spot (`usepos2`);
+- taking a photo has no flash, and Delores shoots from the subject's use position, not DeloresDev's photo spot (`usepos2`);
 - 12 stories can be photographed in the five ported scenes (patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, thimblecon, ransome, bad_water, vandalism), but not turned in yet.
 
 **Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice. Bank has geometry only. Not started: Nickel, Bathroom, QuickiePal, QuickiePalOutside, Vista, SheriffsOffice, CoronersOffice, CityHall, BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending).

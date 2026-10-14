@@ -10,6 +10,7 @@ import Engine.Animation as Animation exposing (Animation, Content(..), Layer, Pl
 import Engine.Direction exposing (Direction(..))
 import Engine.Natives as Natives
 import Engine.Scene as Scene
+import Engine.Sound as Sound
 import Expect
 import Set
 import Test exposing (Test, describe, test)
@@ -41,15 +42,16 @@ hand-synced mirror (`elm-test` can't fetch the real file the way
 -}
 runWithState : String -> Result Problem ( Value, World )
 runWithState =
-    runWithNatives (Natives.natives ++ Actor.natives)
+    runWithNatives (Natives.natives ++ Actor.natives ++ Sound.natives)
 
 
-{-| `runWithState` plus the `Scene.*` natives, for the door tests
-(`exit_scene_from_door` calls `Scene.enter_from`).
+{-| `runWithState` plus the `Scene.*` and `Sound.*` natives, for the door
+tests (`exit_scene_from_door` calls `Scene.enter_from`, and opening and
+closing play a sound).
 -}
 runWithScene : String -> Result Problem ( Value, World )
 runWithScene =
-    runWithNatives (Natives.natives ++ Actor.natives ++ Scene.natives)
+    runWithNatives (Natives.natives ++ Actor.natives ++ Scene.natives ++ Sound.natives)
 
 
 {-| The walk effects a script queued (`walk_to_position`/`walk_to_object`),
@@ -464,7 +466,7 @@ suite =
                     runWithScene (setup ++ body)
 
                 doorEffects state =
-                    List.filter (\e -> List.member e.name [ "set_state", "enter_scene", "walk_forward" ]) (hostEffects state)
+                    List.filter (\e -> List.member e.name [ "set_state", "enter_scene", "walk_forward", "sound_play" ]) (hostEffects state)
 
                 returns body =
                     run body |> Result.map Tuple.first
@@ -483,7 +485,7 @@ suite =
                     runWithScene "let o = define_object(\"o\", { name = \"menu\" })\nreturn Table.contains(o, \"verb_open\")"
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (Bool False))
-            , test "opening a closed door opens its pair too, and both default to use" <|
+            , test "opening a closed door opens its pair too, plays the door sound, and both default to use" <|
                 \_ ->
                     case run "doors.street.verb_open(doors.street)\nreturn String.format(\"%s %s\", [doors.street.default_verb, doors.diner.default_verb])" of
                         Ok ( value, state ) ->
@@ -492,6 +494,7 @@ suite =
                                     ( String "verb_use verb_use"
                                     , [ { name = "set_state", args = [ Number 3010, String "open", Bool False ] }
                                       , { name = "set_state", args = [ Number 3011, String "open", Bool False ] }
+                                      , { name = "sound_play", args = [ Number 1, String "event:/objects/doors/door_open", Bool False, Nil ] }
                                       ]
                                     )
 
@@ -502,7 +505,7 @@ suite =
                     run "doors.street._state = \"open\"\ndoors.street.verb_open(doors.street)\nreturn nil"
                         |> Result.map (Tuple.second >> doorEffects)
                         |> Expect.equal (Ok [])
-            , test "closing an open door closes its pair too, and both default to open" <|
+            , test "closing an open door closes its pair too, plays the door sound, and both default to open" <|
                 \_ ->
                     case run "doors.street._state = \"open\"\ndoors.street.verb_close(doors.street)\nreturn String.format(\"%s %s\", [doors.street.default_verb, doors.diner.default_verb])" of
                         Ok ( value, state ) ->
@@ -511,11 +514,22 @@ suite =
                                     ( String "verb_open verb_open"
                                     , [ { name = "set_state", args = [ Number 3010, String "closed", Bool False ] }
                                       , { name = "set_state", args = [ Number 3011, String "closed", Bool False ] }
+                                      , { name = "sound_play", args = [ Number 1, String "event:/objects/doors/door_close", Bool False, Nil ] }
                                       ]
                                     )
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "a door's own door_sound plays instead of the default one" <|
+                \_ ->
+                    run "doors.street.door_sound = { open = \"event:/sliding_open\", close = \"event:/sliding_close\" }\ndoors.street.verb_open(doors.street)\ndoors.street._state = \"open\"\ndoors.street.verb_close(doors.street)\nreturn nil"
+                        |> Result.map (Tuple.second >> doorEffects >> List.filter (\e -> e.name == "sound_play") >> List.map .args)
+                        |> Expect.equal
+                            (Ok
+                                [ [ Number 1, String "event:/sliding_open", Bool False, Nil ]
+                                , [ Number 2, String "event:/sliding_close", Bool False, Nil ]
+                                ]
+                            )
             , test "the verb_ok checks follow the door's state" <|
                 \_ ->
                     returns "let d = doors.street\nlet closed = String.format(\"%s %s %s\", [String.from(d.verb_ok_open(d)), String.from(d.verb_ok_close(d)), String.from(d.verb_ok_use(d))])\nd._state = \"open\"\nreturn String.format(\"%s / %s %s %s\", [closed, String.from(d.verb_ok_open(d)), String.from(d.verb_ok_close(d)), String.from(d.verb_ok_use(d))])"
@@ -1161,7 +1175,7 @@ suite =
         , describe "the current animation (Actor.animation): always one, unless there's no render data" <|
             let
                 flat name loop =
-                    Animation name Nothing Nothing loop (Frames []) Nothing
+                    Animation name Nothing Nothing loop (Frames []) Nothing []
 
                 currentName actor =
                     Maybe.map .name actor.animation
@@ -1232,17 +1246,17 @@ suite =
 
                 -- 3 frames at the 10 fps default: 300 ms to play through.
                 flare loop =
-                    Animation "flare" Nothing Nothing loop (Frames [ "a", "b", "c" ]) Nothing
+                    Animation "flare" Nothing Nothing loop (Frames [ "a", "b", "c" ]) Nothing []
 
                 layer fps frameCount =
                     Layer "layer" Nothing fps (List.repeat frameCount "f") [] []
 
                 -- One frame at 10 fps (100 ms) and three at 4 fps (750 ms).
                 layered =
-                    Animation "layered" Nothing Nothing False (Layers [ layer Nothing 1, layer (Just 4) 3 ]) Nothing
+                    Animation "layered" Nothing Nothing False (Layers [ layer Nothing 1, layer (Just 4) 3 ]) Nothing []
 
                 gone =
-                    Animation "gone" Nothing Nothing False (Frames []) Nothing
+                    Animation "gone" Nothing Nothing False (Frames []) Nothing []
 
                 showing name loop =
                     Actor.make 3005 "fireball"
@@ -1283,6 +1297,35 @@ suite =
                         |> Actor.settleIfFinished (at 1200) [ { gone | name = "cooking_front", content = Frames [ "a", "b", "c" ] } ]
                         |> playback
                         |> Expect.equal (Just (Playing { startTime = at 1000, loop = False }))
+            , describe "triggersReached (which frames an animation that just replaced another fires)" <|
+                let
+                    -- `step` on the second of two frames, 100 ms each.
+                    walk =
+                        { gone | name = "walk_front", content = Frames [ "a", "b" ], triggers = [ Nothing, Just "step" ] }
+
+                    walking =
+                        Actor.make 1000 "Dave"
+                            |> Actor.setDirection Front
+                            |> Actor.setAnimation "walk" Animation.looping
+                in
+                [ test "the same animation as before fires the frame it moved on to" <|
+                    \_ ->
+                        walking
+                            |> Actor.triggersReached (at 1050) (at 1110) walking.animation [ walk ]
+                            |> Expect.equal [ "step" ]
+                , test "a shared-clock loop that just came in fires nothing on the frame it shows first" <|
+                    \_ ->
+                        walking
+                            |> Actor.triggersReached (at 1050) (at 1110) (Just { name = "stand", playback = Animation.looping }) [ walk ]
+                            |> Expect.equal []
+                , test "an animation played since before counts from its own start" <|
+                    \_ ->
+                        Actor.make 1000 "Dave"
+                            |> Actor.setDirection Front
+                            |> Actor.setAnimation "walk" (Playing { startTime = at 1000, loop = False })
+                            |> Actor.triggersReached (at 1000) (at 1110) (Just { name = "stand", playback = Animation.looping }) [ walk ]
+                            |> Expect.equal [ "step" ]
+                ]
             , test "isAnimating: playing is animating, settled isn't, nor stand, nor nothing" <|
                 \_ ->
                     [ showing "flare" False
@@ -1516,6 +1559,11 @@ suite =
                 \_ ->
                     run (setup ++ "pickup_object(key, hero)\nreturn Array.length(get_inventory(hero))")
                         |> Expect.equal (Ok (Number 1))
+            , test "picking up plays the pickup sound, unless silent" <|
+                \_ ->
+                    runWithState (setup ++ "pickup_object(key, hero)\npickup_object(key, sidekick, true)\nreturn nil")
+                        |> Result.map (Tuple.second >> hostEffects >> List.filter (\e -> e.name == "sound_play") >> List.map .args)
+                        |> Expect.equal (Ok [ [ Number 1, String "event:/objects/misc/pickup", Bool False, Nil ] ])
             , test "picking up the same item twice keeps one (the real pickupObject would duplicate it)" <|
                 \_ ->
                     run (setup ++ "pickup_object(key, hero)\npickup_object(key, hero)\nreturn Array.length(get_inventory(hero))")

@@ -194,10 +194,17 @@ suite =
                         |> Result.andThen (\animations -> decode (Codec.encodeToString 0 Animation.codec { sheet = "Test", animations = animations }))
                         |> Result.map (List.map (.content >> layersOrFrames))
                         |> Expect.equal (Ok [ "frames: a", "layers: body" ])
+            , test "a flat animation's own triggers decode, null included, and encode back" <|
+                \_ ->
+                    decodeEntry """{ "name": "vomit", "frames": [ "a", "b" ], "triggers": [ null, "liquid_spill" ] }"""
+                        |> Result.andThen (\animations -> decode (Codec.encodeToString 0 Animation.codec { sheet = "Test", animations = animations }))
+                        |> Result.map (List.map .triggers)
+                        |> Expect.equal (Ok [ [ Nothing, Just "liquid_spill" ] ])
             ]
         , restingSuite
         , resolveSuite
         , playingSuite
+        , triggersSuite
         ]
 
 
@@ -210,7 +217,7 @@ at =
 -}
 flat : String -> Bool -> Animation
 flat name loop =
-    Animation name Nothing Nothing loop (Frames []) Nothing
+    Animation name Nothing Nothing loop (Frames []) Nothing []
 
 
 restingSuite : Test
@@ -271,7 +278,7 @@ playingSuite =
     let
         -- 3 frames at the 10 fps default: 100 ms a frame, 300 ms to play through.
         flare loop =
-            Animation "flare" Nothing Nothing loop (Frames [ "a", "b", "c" ]) Nothing
+            Animation "flare" Nothing Nothing loop (Frames [ "a", "b", "c" ]) Nothing []
 
         playing loop =
             Playing { startTime = at 1000, loop = loop }
@@ -293,13 +300,13 @@ playingSuite =
         [ describe "layers"
             [ test "a Layers animation draws its own layers" <|
                 \_ ->
-                    Animation "stand" Nothing Nothing False (Layers [ layer Nothing [ "a" ], layer (Just 4) [ "b" ] ]) Nothing
+                    Animation "stand" Nothing Nothing False (Layers [ layer Nothing [ "a" ], layer (Just 4) [ "b" ] ]) Nothing []
                         |> Animation.layers
                         |> List.map .fps
                         |> Expect.equal [ Nothing, Just 4 ]
             , test "a Frames animation is one layer, named after it, at its fps" <|
                 \_ ->
-                    Animation "open" (Just 12) Nothing False (Frames [ "a", "b" ]) Nothing
+                    Animation "open" (Just 12) Nothing False (Frames [ "a", "b" ]) Nothing []
                         |> Animation.layers
                         |> Expect.equal [ Layer "open" Nothing (Just 12) [ "a", "b" ] [] [] ]
             ]
@@ -331,7 +338,7 @@ playingSuite =
                 \_ ->
                     let
                         animation =
-                            Animation "stand" Nothing Nothing False (Layers [ layer Nothing [ "a", "b", "c" ], layer (Just 4) [ "d", "e" ] ]) Nothing
+                            Animation "stand" Nothing Nothing False (Layers [ layer Nothing [ "a", "b", "c" ], layer (Just 4) [ "d", "e" ] ]) Nothing []
                     in
                     Animation.layers animation
                         |> List.filterMap (Animation.frameAt (at 1260) (playing False) animation)
@@ -381,3 +388,55 @@ layersOrFrames content =
 
         Layers layers ->
             "layers: " ++ String.join "," (List.map .name layers)
+
+
+triggersSuite : Test
+triggersSuite =
+    let
+        -- 3 frames at the 10 fps default, 100 ms each, from 1000 ms on.
+        flare loop =
+            Animation "flare" Nothing Nothing loop (Frames [ "a", "b", "c" ]) Nothing [ Just "start", Nothing, Just "end" ]
+
+        playing loop =
+            Playing { startTime = at 1000, loop = loop }
+
+        reached before now loop =
+            Animation.triggersReached (at before) (at now) (playing loop) (flare False)
+
+        layer name =
+            Layer "layer" Nothing Nothing [ "a", "b" ] [] [ Nothing, Just name ]
+    in
+    describe "triggersReached (TWP's Anim::trigSound)"
+        [ test "moving on to a frame fires its trigger" <|
+            \_ ->
+                reached 1150 1210 False
+                    |> Expect.equal [ "end" ]
+        , test "a frame without a trigger, or staying on a frame, fires nothing" <|
+            \_ ->
+                ( reached 1050 1110 False, reached 1210 1290 False )
+                    |> Expect.equal ( [], [] )
+        , test "a fresh start doesn't fire its first frame, even counted from before it" <|
+            \_ ->
+                ( reached 1000 1050 False, reached 900 1050 False )
+                    |> Expect.equal ( [], [] )
+        , test "a loop wrapping back fires its first frame" <|
+            \_ ->
+                reached 1290 1310 True
+                    |> Expect.equal [ "start" ]
+        , test "a non-looping one holding its last frame doesn't fire it again" <|
+            \_ ->
+                reached 1300 1900 False
+                    |> Expect.equal []
+        , test "a layer fires at most once per call, its frame at now" <|
+            \_ ->
+                reached 1000 1520 True
+                    |> Expect.equal [ "end" ]
+        , test "a settled animation fires nothing" <|
+            \_ ->
+                Animation.triggersReached (at 1150) (at 1210) Settled (flare False)
+                    |> Expect.equal []
+        , test "each layer fires its own, in order" <|
+            \_ ->
+                Animation.triggersReached (at 1050) (at 1110) (playing False) (Animation "stand" Nothing Nothing False (Layers [ layer "body", layer "head" ]) Nothing [])
+                    |> Expect.equal [ "body", "head" ]
+        ]

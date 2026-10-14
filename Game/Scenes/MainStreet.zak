@@ -12,8 +12,8 @@
 #
 #  Not ported, and why:
 #    - the neon and Diner sign loops (`flickerNeonLight`,
-#      `flashDinerSign`), the stars' `twinkleStar` and every sound: no
-#      audio, and no light switching yet.
+#      `flashDinerSign`), with their sounds, and the stars'
+#      `twinkleStar`: no light switching yet.
 #    - `enter`'s `SheriffsOffice.resetSheriffCoronerPuzzle()` and the
 #      bank door and sign following `Bank.open`: no SheriffsOffice or
 #      Bank yet. The bank door stays shut, the sign stays up.
@@ -41,6 +41,10 @@
 # everywhere else despite being defined from inside this function.
 let defineMainStreet = function():
     let MainStreet = define_scene("MainStreet", {
+        # Started on entry (`_on_enter_scene`, SystemHelpers.zak).
+        music_pool = "town",
+        ambient_sound = Sounds.ambient_town,
+
         enter = function(self, from_door):
             # The real bankDoor's own `enter()`: `objectTouchable(this,
             # Bank.open ? YES : NO)`. Objects get no `enter` call here, and
@@ -49,14 +53,14 @@ let defineMainStreet = function():
             # The green hydrant only shows up in its flashback.
             Actor.set_visible(self.greenFireHydrant, false)
             # The real fireHydrant's own `enter()`: its water drips while
-            # it leaks. Objects get no `enter` call here, so the scene's
-            # does it.
+            # it leaks, and you hear it. Objects get no `enter` call here,
+            # so the scene's does it.
             if self.fireHydrant.isWaterSource:
                 Actor.set_state(self.fireHydrantWater, "open")
+                Sound.play_at(Sounds.water_dripping, self.fireHydrant)
             else:
                 Actor.set_state(self.fireHydrantWater, "closed")
             end
-            # dripping_sid = playSoundAt(SOUNDID(water_dripping), this) -- not ported: no audio yet
             return nil
         end,
         exit = function(self):
@@ -123,7 +127,7 @@ let defineMainStreet = function():
                 let water = MainStreet.fireHydrantWater
                 let green = MainStreet.greenFireHydrant
                 Thread.start(function():
-                    # playSoundAt(SOUNDID(quiet_glitch), greenFireHydrant) -- not ported: no audio yet
+                    Sound.play_at(Sounds.quiet_glitch, green)
                     for i in Array.range(1, 7):
                         Actor.set_visible(hydrant, Random.pick([true, false]))
                         Actor.set_visible(water, Random.pick([true, false]))
@@ -162,7 +166,7 @@ let defineMainStreet = function():
                     Thread.with_input_off(function():
                         Actor.play_animation(Delores, "reach_med")
                         Thread.wait_for(0.25)
-                        # playSoundAt(SOUNDID(water_fill_glass), this) -- not ported: no audio yet
+                        Sound.play_at(Sounds.water_fill_glass, self)
                         Thread.wait_for(1.5)
                         Inventory.glass.fill_with(Inventory.glass, "water")
                         Actor.play_animation(Delores, "stand")

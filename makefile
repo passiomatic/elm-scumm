@@ -1,6 +1,13 @@
-.PHONY: manifest
+.PHONY: manifest sounds
 
 all: dev
+
+# The DeloresDev checkout the sounds are baked from. Not part of `build`:
+# Game/Sounds is committed, so only re-run this to change the conversion.
+DELORESDEV ?= ../DeloresDev
+
+sounds:
+	python3 scripts/convert_sounds.py $(DELORESDEV)/Source/FMODSound Game/Sounds
 
 clean:
 	rm -rf build/

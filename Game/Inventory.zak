@@ -93,8 +93,8 @@ const Inventory = {
         #      `bad_story` hint, if one fits.
         #
         # Not ported yet: the flash (`overlayFlashColor`), the
-        # assignment's bounce (`bounceInventory`), the shutter sound, the
-        # dark Bathroom's refusal, and `DEBUG(unlimited_photos)`/
+        # assignment's bounce (`bounceInventory`), the dark Bathroom's
+        # refusal, and `DEBUG(unlimited_photos)`/
         # `DEBUG(retake_photos)`. Delores walks to the subject's use
         # position, not to where DeloresDev shoots from (the object's
         # `usepos2`, or a `<key>PhotoSpot`): how to port `usepos2` is
@@ -174,7 +174,7 @@ const Inventory = {
                 end
                 Thread.wait_for(0.5)
                 Actor.play_animation(actor, String.format("take_photo_shot_%s", [height]))
-                # playSound(SOUNDID(take_photo)) -- not ported: no audio yet
+                Sound.play(Sounds.take_photo)
                 # overlayFlashColor(COLOR_WHITE, 0.25) -- not ported yet
                 Thread.wait_while_animating(actor)
                 Actor.play_animation(actor, String.format("take_photo_into_%s", [height]))
@@ -267,7 +267,6 @@ const Inventory = {
             return get_value(noun2, Table.get_default(noun2, "is_trash", false))
         end,
 
-        # Not ported: the `toss_trash` sound.
         verb_toss = function(self, noun2):
             let actor = Actor.current()
             if self.photo_good or self.keep_photo:
@@ -285,6 +284,7 @@ const Inventory = {
                 end
             else:
                 remove_inventory(self)
+                Sound.play_at(Sounds.toss_trash, noun2)
             end
             return nil
         end
@@ -367,9 +367,9 @@ const Inventory = {
                 Thread.wait_while_talking(actor)
                 Actor.play_animation(actor, "drinking_start")
                 Thread.wait_while_animating(actor)
-                # delores.sid <- playSoundAt(SOUNDID(drinking), delores) -- not ported: no audio yet
+                let drinking = Sound.play_at(Sounds.drinking, actor)
                 Actor.play_animation(actor, "drinking_loop", true)
-                # breakwhilesound(delores.sid) -- not ported: no audio yet
+                Thread.wait_while_sound(drinking)
                 Thread.wait_for(5.5)
                 Actor.play_animation(actor, "drinking_end")
                 Thread.wait_while_animating(actor)
@@ -377,7 +377,7 @@ const Inventory = {
                 Actor.set_costume(actor, "DeloresVomitAnimation")
                 Actor.play_animation(actor, "vomit")
                 Thread.wait_for(0.5)
-                # delores.sid = playSoundAt(SOUNDID(vomit), delores) -- not ported: no audio yet
+                Sound.play_at(Sounds.vomit, actor)
                 Actor.say_line(actor, Random.pick(["*huurrrll*", "*bleeeuuurrrggghh*", "*raaaaaallllllllllffff*"]))
                 Thread.wait_while_animating(actor)
                 Actor.set_costume(actor, "DeloresAnimation")

@@ -11,6 +11,7 @@ import Engine.Direction exposing (Direction(..))
 import Engine.Natives as Natives
 import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (Scene)
+import Engine.Sound as Sound
 import Engine.Walkbox as Walkbox
 import Expect
 import List.Zipper as Zipper exposing (Zipper)
@@ -37,7 +38,7 @@ runWithState : String -> ( Value, World )
 runWithState source =
     let
         state0 =
-            (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedScenes)
+            (Zak.init (Natives.natives ++ Actor.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
 
         state1 =
             DefineHelpersFixture.loadHelpers state0
@@ -888,7 +889,7 @@ runScriptSuite =
             \_ ->
                 let
                     state1 =
-                        (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedScenes)
+                        (Zak.init (Natives.natives ++ Actor.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
                 in
                 case Zak.run "return Actor.current()" state1 of
                     Err error ->

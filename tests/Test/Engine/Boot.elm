@@ -9,6 +9,7 @@ import Engine.Boot as Boot exposing (BootError)
 import Engine.Rect as Rect
 import Engine.Natives as Natives
 import Engine.Scene as Scene
+import Engine.Sound as Sound
 import Expect
 import List.Zipper as Zipper
 import Set
@@ -46,6 +47,8 @@ hand-synced mirror, since `elm-test` can't fetch the real files the way
 defineHelperFiles : List ( String, String )
 defineHelperFiles =
     [ ( "Helpers.zak", DefineHelpersFixture.helpersSource )
+    , ( "Sounds.zak", DefineHelpersFixture.soundsSource )
+    , ( "SoundHelpers.zak", DefineHelpersFixture.soundHelpersSource )
     , ( "ActorHelpers.zak", DefineHelpersFixture.actorHelpersSource )
     , ( "SystemHelpers.zak", DefineHelpersFixture.systemHelpersSource )
     , ( "InventoryHelpers.zak", DefineHelpersFixture.inventoryHelpersSource )
@@ -123,6 +126,8 @@ testSources =
             ++ [ ( "Boot.zak"
                  , """
             include("Helpers.zak")
+            include("Sounds.zak")
+            include("SoundHelpers.zak")
             include("ActorHelpers.zak")
             include("SystemHelpers.zak")
             include("InventoryHelpers.zak")
@@ -157,7 +162,7 @@ testSources =
             let defineDiner = function():
                 let Diner = define_scene("Diner", {
                     enter = function(self, from_door):
-                        Actor.say_line(Hero, "Something smells delicious.")
+                        Actor.say_line(Sheriff, "Something smells delicious.")
                         return nil
                     end,
                     exit = function(self):
@@ -185,7 +190,7 @@ testSources =
 freshWorld actors =
     let
         state =
-            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives testSources) |> DefineHelpersFixture.seedScenes)
+            (Zak.init (Natives.natives ++ Actor.natives ++ Sound.natives ++ Boot.natives testSources) |> DefineHelpersFixture.seedScenes)
 
         scenes =
             Zipper.singleton (Scene.make "Diner")
@@ -371,7 +376,17 @@ suite =
                             ( sayLineChanges, _ ) =
                                 Scene.runEnter diner result.state
                         in
-                        sayLineChanges |> Expect.notEqual []
+                        sayLineChanges
+                            |> List.any
+                                (\change ->
+                                    case change of
+                                        ActorSay _ "Something smells delicious." _ ->
+                                            True
+
+                                        _ ->
+                                            False
+                                )
+                            |> Expect.equal True
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)

@@ -65,7 +65,7 @@ Removed from Elm: the `$Inventory` pseudo-room (`Engine.inventoryId`/`Engine.inv
    - Not yet played through end to end: Delores can't walk to the bottle's end of AStreet (see the known issue below).
 3. ~~**Drag-and-drop:**~~ **Done** (2026-10-09): mouse down/drag/up input and a port of `dragInventory`, without the stale drop target and with one `verb_ok` rule for drags and their dispatch, dropping onto an item or a room object/actor. First use: the camera's `verb_take_photo`, a minimal `takePhoto` (walk up to the subject, the `take_photo_*` animations, the film count). Not yet: the photo item it adds, the "already took a photo" check, stories, the flash and the sound.
 
-Later: the `i` toggle and slide-in, and sounds.
+Later: the `i` toggle and slide-in, with their open and close sounds. Pickups play their sound since the sound work's phase 6 (`design/Sounds.md`), silent at boot.
 
 ## Don't port: likely DeloresDev bugs
 

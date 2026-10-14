@@ -1,4 +1,4 @@
-module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, inventoryHelpersSource, loadHelpers, seedScenes, systemHelpersSource)
+module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, inventoryHelpersSource, loadHelpers, seedScenes, soundHelpersSource, soundsSource, systemHelpersSource)
 
 {-| Hand-synced mirrors of `Game/ActorHelpers.zak`/`Game/SystemHelpers.zak`/
 `Game/Helpers.zak`'s own functional Zak code -- same shape as
@@ -25,6 +25,13 @@ walk → verb-dispatch orchestration (`exec_sentence`/`_on_actor_arrived`/
 `resolvePendingVerb`/`dispatchVerb`) before it moved into `Game/
 SystemHelpers.zak` for real.
 
+`soundHelpersSource` mirrors `Game/SoundHelpers.zak`, which
+`_on_enter_scene` calls; `soundsSource` stands in for `Game/Sounds.zak`
+ahead of it (see its own doc). Entering a scene stops the ambience and
+opening a door and picking up an item play a sound, so a test that does
+any of these needs
+`Engine.Sound.natives` in its world.
+
 `inventoryHelpersSource` mirrors `Game/InventoryHelpers.zak` -- import it
 after `systemHelpersSource`, like `Boot.zak` does: `exec_sentence` calls
 its `in_inventory`.
@@ -40,7 +47,7 @@ import Engine.Boot as Boot
 import Zak exposing (World)
 
 
-{-| `world` with the four helper sources run into it, in `Boot.zak`'s
+{-| `world` with the helper sources run into it, in `Boot.zak`'s
 order. A source that fails is a bug in this fixture, so it stops the
 test run.
 -}
@@ -49,7 +56,7 @@ loadHelpers world =
     List.foldl
         (\source result -> Result.andThen (Zak.run source >> Result.map Tuple.second) result)
         (Ok (Zak.setThreadOwner Engine.gameThreadsOwner world))
-        [ helpersSource, actorHelpersSource, systemHelpersSource, inventoryHelpersSource ]
+        [ helpersSource, soundsSource, soundHelpersSource, actorHelpersSource, systemHelpersSource, inventoryHelpersSource ]
         |> Result.mapError (Zak.errorToString "")
         |> (\result ->
                 case result of
@@ -127,6 +134,75 @@ actorHelpersSource =
             actor.init(actor)
         end
         return actor
+    end
+    """
+
+
+{-| Stands in for `Game/Sounds.zak`: only the ids the other sources read,
+as the plain paths `Sound.define` returns, so loading the helpers needs
+no `Sound` natives.
+-}
+soundsSource : String
+soundsSource =
+    """
+    const Sounds = {
+        town_music = "event:/music/town",
+        vista_music = "event:/music/vista",
+        cityhall_music = "event:/music/cityhall",
+        quickiepal_music = "event:/music/quickie_pal",
+        bathroom_music = "event:/music/bathroom",
+        door_open = "event:/objects/doors/door_open",
+        door_close = "event:/objects/doors/door_close",
+        pickup = "event:/objects/misc/pickup"
+    }
+    """
+
+
+soundHelpersSource : String
+soundHelpersSource =
+    """
+    const MUSIC_POOLS = {
+        town = Sounds.town_music,
+        quickiepal = Sounds.quickiepal_music,
+        bathroom = Sounds.bathroom_music,
+        cityhall = Sounds.cityhall_music,
+        vista = Sounds.vista_music
+    }
+
+    let _music_sid = nil
+    let _playing_pool = nil
+    let _ambient_sid = nil
+    let _ambient_sound = nil
+
+    let start_music_pool = function(pool):
+        if pool == _playing_pool:
+            return nil
+        end
+        _music_sid = Sound.stop(_music_sid)
+        _playing_pool = pool
+        let music = Table.get_default(MUSIC_POOLS, pool, nil)
+        if music == nil:
+            Debug.log_warning(String.format("Unknown music pool: %s", [pool]))
+            return nil
+        end
+        _music_sid = Sound.play_global(music)
+        return nil
+    end
+
+    let start_ambient = function(sound):
+        if sound == _ambient_sound:
+            return nil
+        end
+        _ambient_sid = Sound.stop(_ambient_sid)
+        _ambient_sound = sound
+        _ambient_sid = Sound.play_global(sound)
+        return nil
+    end
+
+    let stop_ambient = function():
+        _ambient_sid = Sound.stop(_ambient_sid)
+        _ambient_sound = nil
+        return nil
     end
     """
 
@@ -259,6 +335,7 @@ systemHelpersSource =
                     Actor.set_state(to, OPEN)
                     to.default_verb = "verb_use"
                 end
+                Sound.play(_door_sound(self, "open", Sounds.door_open))
             end
             self.default_verb = "verb_use"
             return nil
@@ -271,6 +348,7 @@ systemHelpersSource =
                     Actor.set_state(to, CLOSED)
                     to.default_verb = "verb_open"
                 end
+                Sound.play(_door_sound(self, "close", Sounds.door_close))
             end
             self.default_verb = "verb_open"
             return nil
@@ -286,6 +364,14 @@ systemHelpersSource =
         verb_ok_close = function(self, noun2 = nil): return Actor.state(self) == OPEN end,
         verb_ok_use = function(self, noun2 = nil): return Actor.state(self) == OPEN end
     }
+
+    let _door_sound = function(door, which, default):
+        let sounds = Table.get_default(door, "door_sound", nil)
+        if sounds == nil:
+            return default
+        end
+        return Table.get_default(sounds, which, default)
+    end
 
     let _to_door = function(door):
         let to = Table.get_default(door, "to_door", nil)
@@ -771,6 +857,24 @@ systemHelpersSource =
         return nil
     end
 
+    let _on_enter_scene = function(scene, from_door):
+        let pool = Table.get_default(scene, "music_pool", nil)
+        if pool != nil:
+            start_music_pool(pool)
+        end
+        let ambient = Table.get_default(scene, "ambient_sound", nil)
+        if ambient != nil:
+            start_ambient(ambient)
+        else:
+            stop_ambient()
+        end
+        let enter = Table.get_default(scene, "enter", nil)
+        if enter != nil:
+            enter(scene, from_door)
+        end
+        return nil
+    end
+
     let _call_verb = function(actor, noun1, verb, noun2):
         if noun2 != nil and not _verb_ok(noun1, verb, noun2):
             return nil
@@ -832,7 +936,7 @@ inventoryHelpersSource =
         return Array.contains(get_inventory(actor), object)
     end
 
-    let pickup_object = function(object, actor = nil):
+    let pickup_object = function(object, actor = nil, silent = false):
         if actor == nil:
             actor = Actor.current()
         end
@@ -842,6 +946,9 @@ inventoryHelpersSource =
         end
         if not in_inventory(object, actor):
             Array.push(get_inventory(actor), object)
+        end
+        if not silent:
+            Sound.play(Sounds.pickup)
         end
         return nil
     end

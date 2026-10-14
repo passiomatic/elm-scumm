@@ -256,6 +256,9 @@ type WorldChange
     | ScriptLog LogLevel String
     | StartFx SceneFx
     | SilenceAllActors
+    | SoundPlay { handle : Int, event : String, global : Bool, attachedTo : Maybe ActorId }
+    | SoundStop Int
+    | SoundFinish Int
 
 
 {-| The `WorldChange` an `Effect` describes, once taken out of the world
@@ -369,6 +372,17 @@ hostChange effectName args =
         ( "start_fx", [ String name, Number time ] ) ->
             SceneFx.fromName name time |> Maybe.map StartFx
 
+        ( "sound_play", [ Number handle, String event, Bool global, Number actor ] ) ->
+            Just (SoundPlay { handle = round handle, event = event, global = global, attachedTo = Just (round actor) })
+
+        ( "sound_play", [ Number handle, String event, Bool global, Nil ] ) ->
+            Just (SoundPlay { handle = round handle, event = event, global = global, attachedTo = Nothing })
+
+        ( "sound_stop", [ Number handle ] ) ->
+            Just (SoundStop (round handle))
+
+        ( "sound_finish", [ Number handle ] ) ->
+            Just (SoundFinish (round handle))
         _ ->
             Nothing
 

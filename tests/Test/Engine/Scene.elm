@@ -11,6 +11,7 @@ import Engine.Animation exposing (Animation, Content(..))
 import Engine.Direction exposing (Direction(..))
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
+import Engine.Sound as Sound
 import Engine.Walkbox exposing (Walkbox)
 import Engine.Rect as Rect exposing (Rect)
 import Expect
@@ -240,7 +241,7 @@ runWithStateResult : String -> Result Problem ( Value, World )
 runWithStateResult source =
     let
         state0 =
-            (Zak.init (Natives.natives ++ EngineActor.natives ++ Scene.natives) |> DefineHelpersFixture.seedScenes)
+            (Zak.init (Natives.natives ++ EngineActor.natives ++ Scene.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
 
         state1 =
             DefineHelpersFixture.loadHelpers state0
@@ -374,8 +375,8 @@ suite =
                                         (Just (Rect -14 -12 27 25))
                                         (Just Back)
                                         (Just 142)
-                                        [ Animation "closed" Nothing Nothing False (Frames [ "bank_clock3", "bank_clock2", "bank_clock1" ]) Nothing
-                                        , Animation "open" Nothing Nothing False (Frames [ "bank_clock1", "bank_clock2", "bank_clock3" ]) Nothing
+                                        [ Animation "closed" Nothing Nothing False (Frames [ "bank_clock3", "bank_clock2", "bank_clock1" ]) Nothing []
+                                        , Animation "open" Nothing Nothing False (Frames [ "bank_clock1", "bank_clock2", "bank_clock3" ]) Nothing []
                                         ]
                                         Nothing
                                         Nothing
@@ -638,8 +639,8 @@ suite =
                                     (Just (Rect -14 -12 27 25))
                                     (Just Back)
                                     (Just 142)
-                                    [ Animation "closed" Nothing Nothing False (Frames [ "bank_clock3", "bank_clock2", "bank_clock1" ]) Nothing
-                                    , Animation "open" Nothing Nothing False (Frames [ "bank_clock1", "bank_clock2", "bank_clock3" ]) Nothing
+                                    [ Animation "closed" Nothing Nothing False (Frames [ "bank_clock3", "bank_clock2", "bank_clock1" ]) Nothing []
+                                    , Animation "open" Nothing Nothing False (Frames [ "bank_clock1", "bank_clock2", "bank_clock3" ]) Nothing []
                                     ]
                                     Nothing
                                     (Just (Vec2 9 -90))
@@ -804,6 +805,51 @@ suite =
                     , ( Zak.hasThreads (Engine.sceneThreadsOwner 3) entered, said (Tuple.second (Zak.tick 1 entered)) )
                     )
                         |> Expect.equal ( ( False, 2 ), ( True, 1 ) )
+            , test "entering starts the scene's music and ambience, global; entering another with the same music leaves it, and one with no ambience stops it" <|
+                \_ ->
+                    let
+                        -- `define_scene` makes each scene a global.
+                        ( _, state ) =
+                            runWithState
+                                """
+                                define_scene("Diner", { music_pool = "town", ambient_sound = "event:/ambients/inside" })
+                                define_scene("AStreet", { music_pool = "town" })
+                                return nil
+                                """
+
+                        scenes =
+                            [ "Diner", "AStreet" ]
+                                |> List.filterMap (\name -> Zak.getGlobal name state |> Maybe.map (\value -> Scene.make name |> Scene.setZakBehavior value))
+
+                        enterAll =
+                            List.foldl
+                                (\scene ( changes, world ) ->
+                                    Scene.runEnter scene world |> Tuple.mapFirst ((++) changes)
+                                )
+                                ( [], state )
+                                scenes
+
+                        sounds =
+                            Tuple.first enterAll
+                                |> List.filterMap
+                                    (\change ->
+                                        case change of
+                                            SoundPlay { handle, event, global } ->
+                                                Just ( "play", handle, ( event, global ) )
+
+                                            SoundStop handle ->
+                                                Just ( "stop", handle, ( "", True ) )
+
+                                            _ ->
+                                                Nothing
+                                    )
+                    in
+                    sounds
+                        |> Expect.equal
+                            [ ( "play", 1, ( "event:/music/town", True ) )
+                            , ( "play", 2, ( "event:/ambients/inside", True ) )
+                            , ( "stop", 2, ( "", True ) )
+                            ]
             , test "runExit stops the scene's threads, those its exit starts included" <|
                 \_ ->
                     let
@@ -927,7 +973,7 @@ suite =
             \_ ->
                 let
                     state1 =
-                        (Zak.init (Natives.natives ++ EngineActor.natives ++ Scene.natives) |> DefineHelpersFixture.seedScenes)
+                        (Zak.init (Natives.natives ++ EngineActor.natives ++ Scene.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
 
                     ( sceneTable, state2 ) =
                         Zak.newTable [] state1

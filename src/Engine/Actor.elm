@@ -49,6 +49,7 @@ module Engine.Actor exposing
     , shownDirection
     , stopWalking
     , toEntity
+    , triggersReached
     , update
     , visibleLayers
     , walkTo
@@ -1159,6 +1160,47 @@ settleIfFinished time animations actor =
 
         Nothing ->
             actor
+
+
+{-| The animation triggers the actor reaches between the frame shown at
+`before` and the one at `now` (`Animation.triggersReached`), `previous`
+being the animation it showed at `before`. `animations` are its own, as
+for `settleIfFinished`.
+
+An animation that replaced another since `before` fires as a fresh
+start, never on the first frame it shows: one just played starts at
+`before` (`Main`'s `ActorPlayAnimation`), so it counts from its own
+start; the stand and walk loops run on the shared clock
+(`Animation.looping`), long started, so one that just came in fires from
+its next frame on.
+
+-}
+triggersReached : Posix -> Posix -> Maybe Animation.Current -> List Animation -> Actor -> List String
+triggersReached before now previous animations actor =
+    case actor.animation of
+        Just current ->
+            let
+                from =
+                    case current.playback of
+                        Playing { startTime } ->
+                            if previous /= Just current && Time.posixToMillis startTime < Time.posixToMillis before then
+                                now
+
+                            else
+                                before
+
+                        Settled ->
+                            now
+            in
+            case Animation.resolve (shownDirection actor) current.name animations of
+                Just animation ->
+                    Animation.triggersReached from now current.playback animation
+
+                Nothing ->
+                    []
+
+        Nothing ->
+            []
 
 
 {-| Whether the actor is playing an animation, TWP's `isAnimating`

@@ -12,16 +12,21 @@
 #  - plain data the game logic reads: `article`, `photo_name`,
 #    `for_story`, `bad_story`, `gave_toy`;
 #  - `init()`'s hotspots, hidden layers and `actorUseWalkboxSet`;
-#  - verbs that only say lines.
+#  - verbs that only say lines;
+#  - `footstep_sound`, and `triggerSound` as `trigger_sound(self, name)`:
+#    `_on_animation_trigger` (SystemHelpers.zak) plays the one on a
+#    `"step"` and calls the other for any other animation trigger.
 #
 #  What doesn't port yet:
 #  - `init()`'s `actorAt`/`actorUsePos`: the scenes place their actors;
-#  - sounds: `jibber_sid`, `footstep_sound`, `triggerSound`;
 #  - yacks (dialogues): `no_yack_face`, `beginYack`/`endYack`, and every
 #    talk-to that starts one;
 #  - give verbs (`takefrom`, `show`), so Chuckie's `gave_toy` never
 #    turns true yet;
 #  - Lenore's `photo_name`/`for_story` in the Bank, once she has the job.
+#
+#  Dropped: `jibber_sid`, the talk-blips. There's no audio for them, and
+#  the shipped game has them off (design/Sounds.md).
 #
 #  `init()` hotspots are converted the same way `define_actor` converts the
 #  default one: DeloresDev's are relative to the feet with y pointing up,
@@ -34,7 +39,17 @@ let define_all_actors = function():
     define_actor("Delores", {
         name = "Delores",
         talk_color = "#bd8cbfff",
-        default_costume = "DeloresAnimation"
+        default_costume = "DeloresAnimation",
+        footstep_sound = Sounds.footstep_normal,
+
+        # Each of these triggers is named after its sound, which isn't
+        # positional (`playSound`).
+        trigger_sound = function(self, name):
+            if Array.contains(["low_boom", "liquid_spill", "kick_can", "dance_swish", "dance_cabbage_step1", "dance_cabbage_step2", "dance_cabbage_arms", "dance_egyptian"], name):
+                Sound.play(Table.get_default(Sounds, name, nil))
+            end
+            return nil
+        end
     })
 
     define_actor("Willie", {
@@ -62,6 +77,7 @@ let define_all_actors = function():
         name = "Ransome",
         talk_color = "#ff5f75ff",
         default_costume = "RansomeAnimation",
+        footstep_sound = Sounds.footstep_ransome,
 
         init = function(self):
             Actor.use_walkbox_set(self, false)
@@ -99,7 +115,14 @@ let define_all_actors = function():
         bad_story = [
             ["danger_job", "The last time the Sheriff did anything dangerous was looking in the mirror."],
             ["seeing_double", "A photo of the Sheriff by himself won't work for Natalie."]
-        ]
+        ],
+
+        trigger_sound = function(self, name):
+            if name == "coin_flip":
+                Sound.play_at(Sounds.coin_flip, self)
+            end
+            return nil
+        end
     })
 
     define_actor("Coroner", {
@@ -108,7 +131,14 @@ let define_all_actors = function():
         default_costume = "CoronerAnimation",
         default_verb = "verb_talk_to",
         article = "the",
-        bad_story = ["seeing_double", "A photo of the Coroner by himself won't work for Natalie."]
+        bad_story = ["seeing_double", "A photo of the Coroner by himself won't work for Natalie."],
+
+        trigger_sound = function(self, name):
+            if name == "coin_flip":
+                Sound.play_at(Sounds.coin_flip, self)
+            end
+            return nil
+        end
     })
 
     define_actor("Dave", {
@@ -158,6 +188,7 @@ let define_all_actors = function():
         default_costume = "PostalWorkerAnimation",
         default_verb = "verb_talk_to",
         article = "",
+        footstep_sound = Sounds.footstep_normal,
 
         # DeloresDev: `actorHotspot(postalworker, point(-15,25), point(15,55))`.
         # The rest of his `init()`, his spot and use position, is in
@@ -177,6 +208,14 @@ let define_all_actors = function():
                 "Have to keep sorting these PillowBear™ orders, can't stop.",
                 "Can't help you now."
             ]))
+            return nil
+        end,
+
+        # Putting mail in a sorting slot (`PostOffice.zak`).
+        trigger_sound = function(self, name):
+            if name == "package":
+                Sound.play_at(Sounds.mail_package, self)
+            end
             return nil
         end
     })

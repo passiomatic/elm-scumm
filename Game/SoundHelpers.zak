@@ -1,0 +1,69 @@
+# ----------------------------------------------------------------------------
+#
+#  Music and ambience: DeloresDev's `SoundHelpers.dinky`. A scene names
+#  its `music_pool` and `ambient_sound`, and `_on_enter_scene`
+#  (SystemHelpers.zak) starts them on entry, before the scene's `enter`.
+#  Both play global, so they carry on across scenes: entering one with
+#  the same pool or ambience leaves it playing, and a scene with no
+#  `music_pool` leaves the music alone.
+#
+#  Not ported yet, until a scene needs them: `playMusic`/`stopMusic`,
+#  `playRoomMusic`/`stopRoomMusic` (the Bathroom ducks the town music
+#  under its own) and the `suspendMusic`/`suspendAmbients` flags (the
+#  Ending).
+#
+# ----------------------------------------------------------------------------
+
+# Each pool is one music event, not a playlist: `music/town` plays its
+# variations back to back itself (design/Sounds.md).
+const MUSIC_POOLS = {
+    town = Sounds.town_music,
+    quickiepal = Sounds.quickiepal_music,
+    bathroom = Sounds.bathroom_music,
+    cityhall = Sounds.cityhall_music,
+    vista = Sounds.vista_music
+}
+
+# DeloresDev's `global_music_sid`/`playing_pool`/`ambient_sid`/
+# `ambient_sound`. `nil` for none, not 0.
+let _music_sid = nil
+let _playing_pool = nil
+let _ambient_sid = nil
+let _ambient_sound = nil
+
+# Real `startMusicPool(pool)`: plays the pool's music, unless it's
+# already playing.
+let start_music_pool = function(pool):
+    if pool == _playing_pool:
+        return nil
+    end
+    _music_sid = Sound.stop(_music_sid)
+    _playing_pool = pool
+    let music = Table.get_default(MUSIC_POOLS, pool, nil)
+    if music == nil:
+        Debug.log_warning(String.format("Unknown music pool: %s", [pool]))
+        return nil
+    end
+    _music_sid = Sound.play_global(music)
+    return nil
+end
+
+# Real `startAmbient(sound)`, minus its `-1` form (stopping), which
+# `stop_ambient` does: plays `sound` as the ambience, unless it already
+# is.
+let start_ambient = function(sound):
+    if sound == _ambient_sound:
+        return nil
+    end
+    _ambient_sid = Sound.stop(_ambient_sid)
+    _ambient_sound = sound
+    _ambient_sid = Sound.play_global(sound)
+    return nil
+end
+
+# Real `stopAmbient()`.
+let stop_ambient = function():
+    _ambient_sid = Sound.stop(_ambient_sid)
+    _ambient_sound = nil
+    return nil
+end

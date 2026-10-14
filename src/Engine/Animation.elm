@@ -17,6 +17,7 @@ module Engine.Animation exposing
     , resolve
     , resting
     , suffix
+    , triggersReached
     )
 
 {-| Animations, and playing them.
@@ -120,21 +121,20 @@ offsets: DeloresDev's point y up (`reach_low_front` moves its head by
 y = -13, down), so a converted offset is used as is at draw time
 (`offsetAt`).
 
-**What `triggers`/`flags` actually mean, for later study — traced
-through the real `engines/twp` source, not yet acted on here:**
+**`triggers` fire as frames are reached (`triggersReached`).** A
+layer's `triggers` are a per-frame array, aligned with its `frames`; so
+are a flat animation's own (`Animation.triggers`, only
+`DeloresVomitAnimation`'s `vomit_right` has any). As playback reaches
+frame `i`, TWP's `Anim::trigSound` (`scenegraph.cpp`) fires
+`triggers[i]` unless it's `null`, and DeloresDev's engine hands the name
+to the script callback `_triggerSound` (`SystemHelpers.dinky`): footstep
+and foley sounds timed to a frame (`"step"`, `"kick_can"`). The engine
+gives the names no meaning of its own; `Main` passes them to the Zak
+callback `_on_animation_trigger`.
 
-  - `Layer.triggers` is a per-frame array, aligned with `frames[i]`: as
-    playback advances to frame `i`, the real engine's `Anim::trigSound`
-    (`scenegraph.cpp:358-364`) checks `triggers[frameIndex]`, and if it's
-    a real string (not `null`), calls `Object::trig(name)`
-    (`object.cpp:250-266`), firing a sound/event tied to that exact
-    frame. Our own real values (`"step"`, `"kick_can"`) fit exactly —
-    footstep/foley sounds timed to a specific animation frame. Caveat:
-    `Object::trig`'s exact string-parsing convention (a `"@3"`-style
-    numeric-index form vs. a script-global-name lookup) is `engines/twp`'s
-    own implementation detail — not confirmed to be how DeloresDev's
-    original Dinky-based engine resolves the same strings, just that the
-    *mechanism* (a per-frame indexed trigger) is real and shared.
+**What `flags` actually means, for later study — traced through the real
+`engines/twp` source, not yet acted on here:**
+
   - `flags` is two different things under one name, and only one is
     understood:
       - On a top-level `Animation`, `flags` gets copied onto the actor as
@@ -188,6 +188,11 @@ type alias Costume =
 
 {-| `layer` is a scene object animation's own `layer` key, kept only so
 saving a scene doesn't lose it -- nothing reads it yet.
+
+`triggers` are a flat animation's own, aligned with its `Frames` as a
+layer's are with its frames (`Layer.triggers`, `triggersReached`). A
+`Layers` animation's are its layers'.
+
 -}
 type alias Animation =
     { name : String
@@ -196,6 +201,7 @@ type alias Animation =
     , loop : Bool
     , content : Content
     , layer : Maybe Int
+    , triggers : List (Maybe String)
     }
 
 
@@ -247,6 +253,7 @@ type alias RawAnimation =
     , fps : Maybe Int
     , flags : Maybe Int
     , frames : List String
+    , triggers : List (Maybe String)
     , layers : List Layer
     }
 
@@ -259,7 +266,7 @@ a real object state).
 rawAnimationCodec : Codec RawAnimation
 rawAnimationCodec =
     Codec.object
-        (\layer loop name fps flags frames layerList -> RawAnimation layer (Maybe.withDefault False loop) name fps flags (Maybe.withDefault [] frames) (Maybe.withDefault [] layerList))
+        (\layer loop name fps flags frames triggers layerList -> RawAnimation layer (Maybe.withDefault False loop) name fps flags (Maybe.withDefault [] frames) (Maybe.withDefault [] triggers) (Maybe.withDefault [] layerList))
         |> Codec.optionalField "layer" .layer Codec.int
         |> Codec.optionalField "loop" (\a -> if a.loop then Just True else Nothing) loopCodec
         |> Codec.field "name" .name Codec.string
@@ -274,6 +281,7 @@ rawAnimationCodec =
                     Nothing
             )
             (Codec.list Codec.string)
+        |> Codec.optionalField "triggers" (Engine.Helpers.nonEmpty .triggers) (Codec.list (Codec.nullable Codec.string))
         |> Codec.optionalField "layers" (Engine.Helpers.nonEmpty .layers) (Codec.list layerCodec)
         |> Codec.buildObject
 
@@ -282,7 +290,7 @@ fromRaw : RawAnimation -> Codec Animation
 fromRaw raw =
     let
         animation content =
-            Codec.succeed (Animation raw.name raw.fps raw.flags raw.loop content raw.layer)
+            Codec.succeed (Animation raw.name raw.fps raw.flags raw.loop content raw.layer raw.triggers)
     in
     case ( raw.frames, raw.layers ) of
         ( _ :: _, _ :: _ ) ->
@@ -306,7 +314,7 @@ toRaw animation =
                 Layers list ->
                     ( [], list )
     in
-    RawAnimation animation.layer animation.loop animation.name animation.fps animation.flags frames layerList
+    RawAnimation animation.layer animation.loop animation.name animation.fps animation.flags frames animation.triggers layerList
 
 
 {-| Real per-object animation JSON entries carry `loop` as the integer
@@ -452,9 +460,10 @@ suffix direction =
             "right"
 
 
-{-| What `animation` draws, as layers: its own, or its frames as a single
-layer, named after the animation, at the animation's `fps`. So a `Frames`
-and a `Layers` animation play, draw and finish the same way.
+{-| What `animation` draws, as layers: its own, or its frames (and their
+triggers) as a single layer, named after the animation, at the
+animation's `fps`. So a `Frames` and a `Layers` animation play, draw,
+finish and fire triggers the same way.
 -}
 layers : Animation -> List Layer
 layers animation =
@@ -465,7 +474,7 @@ layers animation =
               , fps = animation.fps
               , frames = frames
               , offsets = []
-              , triggers = []
+              , triggers = animation.triggers
               }
             ]
 
@@ -500,20 +509,87 @@ frameAt time playback animation layer =
                         frameCount - 1
 
                     Playing { startTime } ->
-                        let
-                            elapsedFrames =
-                                (Time.posixToMillis time - Time.posixToMillis startTime) // frameDurationMs layer.fps
-                        in
-                        if loops playback animation then
-                            modBy frameCount elapsedFrames
-
-                        else
-                            clamp 0 (frameCount - 1) elapsedFrames
+                        frameIndex frameCount playback animation (stepAt time startTime layer playback animation)
         in
         layer.frames
             |> List.drop index
             |> List.head
             |> Maybe.map (\name -> { index = index, name = name })
+
+
+{-| How many frames a playing `layer` has moved on by `time`, counting
+from 0 at `startTime`: a looping one keeps counting past its last frame
+(its frame is this modulo its frame count, `frameIndex`), a non-looping
+one stops at its last frame. Never negative.
+-}
+stepAt : Posix -> Posix -> Layer -> Playback -> Animation -> Int
+stepAt time startTime layer playback animation =
+    let
+        elapsedFrames =
+            max 0 (Time.posixToMillis time - Time.posixToMillis startTime) // frameDurationMs layer.fps
+    in
+    if loops playback animation then
+        elapsedFrames
+
+    else
+        min (List.length layer.frames - 1) elapsedFrames
+
+
+{-| The frame a layer of `frameCount` frames shows after `step` steps
+(`stepAt`).
+-}
+frameIndex : Int -> Playback -> Animation -> Int -> Int
+frameIndex frameCount playback animation step =
+    if loops playback animation then
+        modBy frameCount step
+
+    else
+        clamp 0 (frameCount - 1) step
+
+
+{-| The triggers `animation`, played as `playback`, reaches after the
+frame shown at `before`, up to the one shown at `now`: for each layer
+whose frame changed, the trigger of the frame it shows at `now`, unless
+it has none. Layers are listed in order, hidden ones too.
+
+As TWP's `Anim::update` (`engines/twp/scenegraph.cpp`):
+
+  - a layer fires when it moves on to a frame, and on a loop's wrap back
+    to its first one, but not on the first frame of a fresh start (the
+    count starts at `startTime`, so `before` can be earlier);
+  - at most once per layer per call, like TWP's at most one frame per
+    update, so a long gap (a tab back from the background) doesn't fire
+    every step it skipped;
+  - a `Settled` animation fires nothing, nor does a `null` trigger
+    (DeloresDev's `NULL`, `scripts/convert_animation.py`).
+
+-}
+triggersReached : Posix -> Posix -> Playback -> Animation -> List String
+triggersReached before now playback animation =
+    case playback of
+        Settled ->
+            []
+
+        Playing { startTime } ->
+            layers animation
+                |> List.filterMap
+                    (\layer ->
+                        let
+                            frameCount =
+                                List.length layer.frames
+
+                            step =
+                                stepAt now startTime layer playback animation
+                        in
+                        if frameCount > 0 && step > stepAt before startTime layer playback animation then
+                            layer.triggers
+                                |> List.drop (frameIndex frameCount playback animation step)
+                                |> List.head
+                                |> Maybe.andThen identity
+
+                        else
+                            Nothing
+                    )
 
 
 {-| How far a layer's frame `index` is moved from the actor, in scene space:

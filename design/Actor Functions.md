@@ -33,7 +33,7 @@ Side by side for direct comparison: the real Dinky function against whatever Zak
 | `actorStopWalking(actor)` | `Actor.stop_walking(actor)` | Stops a walking actor. | 3 |
 | `actorScaleTo(object,scale,time[,curve])` | — (automatic room-driven scaling shipped instead — see build order §5) | Animates scale to a target value over time. | 3 |
 | `actorRemapAnimation(actor,remap_table\|null)` | — | Remaps animation names (e.g. `walk` → `climb`); one level only, no chaining. | 3 |
-| `actorFastWalk(actor,state)` | — | Gets/sets fast-walk mode. | 3 |
+| `actorFastWalk(actor,state)` | — (the engine has it, `Engine.Actor.setFastWalk`, for the player's double-click; no native until a ported script needs one, the Coroner's yack) | Gets/sets fast-walk mode. | 3 |
 | `actorAlphaTo(object,alpha,time[,curve])` | — | Animates alpha (transparency) over time. | 3 |
 | `actorOffsetTo(object,point,time[,curve])` | — | Animates a render offset over time. | 2 |
 | `actorOffset(actor,point)` | — | Sets a render offset instantly; doesn't affect render/sort order. | 2 |

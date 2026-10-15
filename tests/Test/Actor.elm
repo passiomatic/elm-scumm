@@ -1110,6 +1110,74 @@ motorsSuite =
                     |> .position
                     |> .x
                     |> Expect.within (Expect.Absolute 1.0e-6) 8.6
+        , describe "fast walking (DeloresDev's actorFastWalk)"
+            [ test "moves 70/30 times faster sideways" <|
+                \_ ->
+                    Actor.make 1000 "Hero"
+                        |> Actor.walkTo (vec2 0 0) [] (vec2 100 0) Nothing
+                        |> Actor.setFastWalk True
+                        |> Actor.update 0.1
+                        |> Tuple.second
+                        |> .position
+                        |> .x
+                        |> Expect.within (Expect.Absolute 1.0e-6) (8.6 * 70 / 30)
+            , test "and as much faster toward the camera" <|
+                \_ ->
+                    Actor.make 1000 "Hero"
+                        |> Actor.walkTo (vec2 0 0) [] (vec2 0 100) Nothing
+                        |> Actor.setFastWalk True
+                        |> Actor.update 0.1
+                        |> Tuple.second
+                        |> .position
+                        |> .y
+                        |> Expect.within (Expect.Absolute 1.0e-6) (8.6 * 70 / 30)
+            , test "turned on while standing, it applies to the next walk" <|
+                \_ ->
+                    Actor.make 1000 "Hero"
+                        |> Actor.setFastWalk True
+                        |> Actor.walkTo (vec2 0 0) [] (vec2 100 0) Nothing
+                        |> Actor.update 0.1
+                        |> Tuple.second
+                        |> .position
+                        |> .x
+                        |> Expect.within (Expect.Absolute 1.0e-6) (8.6 * 70 / 30)
+            , test "ends when the actor arrives" <|
+                \_ ->
+                    Actor.make 1000 "Hero"
+                        |> Actor.walkTo (vec2 0 0) [] (vec2 5 0) Nothing
+                        |> Actor.setFastWalk True
+                        |> Actor.update 1
+                        |> Expect.all
+                            [ Tuple.first >> Expect.equal True
+                            , Tuple.second >> .fastWalk >> Expect.equal False
+                            ]
+            , test "ends when the walk is stopped" <|
+                \_ ->
+                    Actor.make 1000 "Hero"
+                        |> Actor.walkTo (vec2 0 0) [] (vec2 100 0) Nothing
+                        |> Actor.setFastWalk True
+                        |> Actor.stopWalking
+                        |> .fastWalk
+                        |> Expect.equal False
+            , test "a new destination mid-walk doesn't end it" <|
+                \_ ->
+                    Actor.make 1000 "Hero"
+                        |> Actor.walkTo (vec2 0 0) [] (vec2 100 0) Nothing
+                        |> Actor.setFastWalk True
+                        |> Actor.update 0.1
+                        |> Tuple.second
+                        |> Actor.walkTo (vec2 0 0) [] (vec2 0 100) Nothing
+                        |> .fastWalk
+                        |> Expect.equal True
+            , test "the walk animation keeps its pace" <|
+                \_ ->
+                    let
+                        walking =
+                            Actor.make 1000 "Hero" |> Actor.walkTo (vec2 0 0) [] (vec2 100 0) Nothing
+                    in
+                    (Actor.setFastWalk True walking).animation
+                        |> Expect.equal walking.animation
+            ]
         , test "a multi-leg walk lands on every waypoint and turns toward the next one" <|
             -- An L-shaped route through two walkboxes sharing an edge:
             -- right along the first, then down into the second.

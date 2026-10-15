@@ -30,6 +30,7 @@ module Engine.Actor exposing
     , lineDuration
     , setDirection
     , setFacingLock
+    , setFastWalk
     , setHotspot
     , setInteractive
     , setVisible
@@ -115,11 +116,25 @@ inside the engine, so it was measured from screen recordings of the real
 game: 62.5 px/s walking sideways along MainStreet (both ways), and 62 px/s
 walking straight down the Diner floor, about 61 px in 0.98 s. The same
 speed in every direction, and no sign of it changing with the actor's
-scale.
+scale. Raised to 86 px/s by hand afterwards, as the measured speed felt
+too slow here.
 -}
 walkSpeed : Vec2
 walkSpeed =
     vec2 86 86
+
+
+{-| How much faster an actor walks while fast walking (`fastWalk`),
+DeloresDev's `actorFastWalk`. DeloresDev keeps this inside the engine
+too; the ratio is TWP's, whose `run(state)` (`DefineActors.nut`) raises
+the walk speed from `(30, 15)` to `(70, 15)`. TWP only speeds up the
+sideways part, but in DeloresDev walking down the Diner floor is faster
+too, so here it applies on both axes, like `walkSpeed` itself. The walk
+animation keeps its pace, as in both games.
+-}
+fastWalkFactor : Float
+fastWalkFactor =
+    70 / 30
 
 
 {-| How far short of a character `approach` stops: TWP's `minDistX` and
@@ -341,6 +356,13 @@ type alias Actor =
        (`Engine.Actor.placeIntoScene`), as TWP's `Object::setRoom` does.
     -}
     , offset : Vec2
+
+    {- Whether the actor walks `fastWalkFactor` times faster, DeloresDev's
+       `actorFastWalk` (`Engine.Actor.setFastWalk`). It lasts until the
+       actor stops: arriving, or `stopWalking`. A new destination mid-walk
+       doesn't stop it, so it keeps going fast.
+    -}
+    , fastWalk : Bool
     }
 
 
@@ -619,10 +641,18 @@ instead. Backs `Actor.stop_walking(actor)`.
 stopWalking : Actor -> Actor
 stopWalking actor =
     if isWalking actor then
-        removeWalking actor |> setAnimation "stand" Animation.looping
+        { actor | fastWalk = False } |> removeWalking |> setAnimation "stand" Animation.looping
 
     else
         actor
+
+
+{-| Turns fast walking on or off (see the `fastWalk` field). Turned on,
+it also speeds up a walk already under way.
+-}
+setFastWalk : Bool -> Actor -> Actor
+setFastWalk on actor =
+    { actor | fastWalk = on }
 
 
 removeWalking : Actor -> Actor
@@ -876,6 +906,7 @@ make id name =
     , facingLock = Nothing
     , useLighting = Engine.isCharacter id
     , offset = Vector2.zero
+    , fastWalk = False
     }
 
 
@@ -1609,13 +1640,14 @@ update dt actor =
 
 
 {-| One frame of a walk, as TWP's `WalkTo::onUpdate` (`engines/twp/
-motor.cpp`): the actor moves toward the leg's `target` at `walkSpeed`, but
-never past it -- a step that would reach it lands exactly on it instead.
-On the target, the next waypoint in `remaining` starts a new leg (the
-actor turning toward it, as `walkTo` does for the first one); with none
-left the walk ends, the actor turns to `facing` if there is one, and it
-reports `True` (`update`'s own doc). So a walk
-always ends exactly on its target, whatever the frame rate.
+motor.cpp`): the actor moves toward the leg's `target` at `walkSpeed`
+(`fastWalkFactor` times that while fast walking), but never past it -- a
+step that would reach it lands exactly on it instead. On the target, the
+next waypoint in `remaining` starts a new leg (the actor turning toward
+it, as `walkTo` does for the first one); with none left the walk ends,
+fast walking with it, the actor turns to `facing` if there is one, and it
+reports `True` (`update`'s own doc). So a walk always ends exactly on its
+target, whatever the frame rate.
 -}
 updateWalking : Float -> Actor -> ( Bool, Actor )
 updateWalking dt actor =
@@ -1628,8 +1660,15 @@ updateWalking dt actor =
                 distance =
                     Vector2.length toTarget
 
+                speed =
+                    if actor.fastWalk then
+                        Vector2.scale fastWalkFactor walkSpeed
+
+                    else
+                        walkSpeed
+
                 step =
-                    Vector2.length (Vector2.scale dt (Vector2.mul walkSpeed (Vector2.normalize toTarget)))
+                    Vector2.length (Vector2.scale dt (Vector2.mul speed (Vector2.normalize toTarget)))
             in
             if distance <= step || distance < arrivalDistance then
                 let
@@ -1645,7 +1684,7 @@ updateWalking dt actor =
 
                     [] ->
                         ( True
-                        , removeMotor (Walking data) onTarget
+                        , removeMotor (Walking data) { onTarget | fastWalk = False }
                             |> setAnimation "stand" Animation.looping
                             |> faceIfAny data.facing
                         )

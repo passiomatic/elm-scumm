@@ -300,6 +300,17 @@ warnings =
         )
 
 
+{-| The handles in `_sounds_playing`, the keys scripts read
+`Sound.is_playing` from.
+-}
+playingHandles : World -> List String
+playingHandles world =
+    Zak.getGlobal "_sounds_playing" world
+        |> Maybe.andThen (\playing -> Zak.fields playing world)
+        |> Maybe.map Dict.keys
+        |> Maybe.withDefault []
+
+
 nativesSuite : Test
 nativesSuite =
     describe "natives"
@@ -373,21 +384,44 @@ nativesSuite =
                 runNatives True "Sound.play(3)"
                     |> value
                     |> Expect.equal (Err (TypeError { expected = "a sound (from Sounds)", got = Number 3 }))
-        , test "the engine clears a handle once its sound has ended" <|
+        , test "the engine removes a handle once its sound has ended" <|
             \_ ->
                 case runNatives True "return Sound.play(\"event:/coin\")" of
                     Ok ( _, world ) ->
                         let
-                            before =
-                                start 1 coin 0 none
-
                             synced =
-                                Sound.syncPlaying before (Sound.prune (at 2) before) world
+                                Sound.syncPlaying (Sound.prune (at 2) (start 1 coin 0 none)) [] world
                         in
-                        Zak.run "return Sound.is_playing(1)" synced
-                            |> Result.map Tuple.first
-                            |> Expect.equal (Ok (Bool False))
+                        ( Zak.run "return Sound.is_playing(1)" synced |> Result.map Tuple.first, playingHandles synced )
+                            |> Expect.equal ( Ok (Bool False), [] )
 
                     Err problem ->
                         Expect.fail (Debug.toString problem)
+        , test "stop removes the handle at once" <|
+            \_ ->
+                runNatives True "let sid = Sound.play(\"event:/coin\")\nSound.stop(sid)"
+                    |> Result.map (Tuple.second >> playingHandles)
+                    |> Expect.equal (Ok [])
+        , describe "syncPlaying keeps a handle only while its sound plays, or its play is queued"
+            [ test "a sound still playing keeps its handle" <|
+                \_ ->
+                    runNatives True "Sound.play(\"event:/coin\")"
+                        |> Result.map (Tuple.second >> Sound.syncPlaying (start 1 coin 0 none) [] >> playingHandles)
+                        |> Expect.equal (Ok [ "1" ])
+            , test "a play still queued keeps its handle: this frame's Sound.play, not in Sounds yet" <|
+                \_ ->
+                    runNatives True "Sound.play(\"event:/coin\")"
+                        |> Result.map (Tuple.second >> Sound.syncPlaying none [ 1 ] >> playingHandles)
+                        |> Expect.equal (Ok [ "1" ])
+            , test "a handle neither playing nor queued is removed: started and stopped in one frame, or dropped from the queue" <|
+                \_ ->
+                    runNatives True "Sound.play(\"event:/coin\")"
+                        |> Result.map (Tuple.second >> Sound.syncPlaying none [] >> playingHandles)
+                        |> Expect.equal (Ok [])
+            , test "only the ended sounds go, the others stay" <|
+                \_ ->
+                    runNatives True "Sound.play(\"event:/coin\")\nSound.play(\"event:/coin\")\nSound.play(\"event:/coin\")"
+                        |> Result.map (Tuple.second >> Sound.syncPlaying (start 2 coin 0 none) [ 3 ] >> playingHandles)
+                        |> Expect.equal (Ok [ "2", "3" ])
+            ]
         ]

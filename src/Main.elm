@@ -1512,7 +1512,7 @@ playingUpdate msg model =
             ( { newModel
                 | lastFrameTime = time
                 , sounds = sounds
-                , world = Sound.syncPlaying model.sounds sounds newModel.world
+                , world = Sound.syncPlaying sounds (queuedSoundHandles newModel.pendingChanges) newModel.world
               }
             , Cmd.none
             )
@@ -2340,6 +2340,23 @@ applyChangesHelp dt changes model =
         [] ->
             -- No more changes to apply
             { model | pendingChanges = [] }
+
+
+{-| The handles of the sounds waiting in `changes` to start: a script
+already holds them, and they count as playing (`Sound.syncPlaying`).
+-}
+queuedSoundHandles : List WorldChange -> List Int
+queuedSoundHandles changes =
+    List.filterMap
+        (\change ->
+            case change of
+                SoundPlay request ->
+                    Just request.handle
+
+                _ ->
+                    Nothing
+        )
+        changes
 
 
 {-| When a change applied this frame takes effect: the frame's own time,

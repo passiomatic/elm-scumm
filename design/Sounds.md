@@ -473,10 +473,10 @@ Not yet: volumes, pausing, `stopLocalSounds`, `stopAllSounds`, and the getters.
 **State shared with the engine,** declared as natives so `Sound.define`'s Zak source sees them:
 - **`_sound_events`:** the table's event paths, set once before the boot scripts run (`Sound.seedEvents`). It's `nil` without a table, when `define` accepts everything.
 - **`_next_sound_handle`:** the next handle `play` hands out.
-- **`_sounds_playing`:** a `true`/`false` per handle, keyed by its string.
-  - **`play` and `stop` set it at once.** Their effects only reach `Sounds` on the next frame, the way `_is_walking` turns true at once.
-  - **Every frame, `Sound.syncPlaying` clears the handles that left `Sounds`.** A play that can't start (an unknown event, no table) is cleared at once, so nothing waits on it forever.
-  - **It grows by one key per sound played,** because Zak can't remove a key. Accepted for now (2026-10-14); the ways out are in [`_sounds_playing` grows without limit](#_sounds_playing-grows-without-limit).
+- **`_sounds_playing`:** the handles still playing, as keys (the handle as a string, set to `true`).
+  - **`play` adds a key and `stop` removes it at once.** Their effects only reach `Sounds` on the next frame, the way `_is_walking` turns true at once.
+  - **Every frame, `Sound.syncPlaying` removes the handles that ended.** A play that can't start (an unknown event, no table) is removed at once, so nothing waits on it forever.
+  - **It only holds live sounds** since 2026-10-15; until then it grew by one key per sound played. See [`_sounds_playing` holds only live sounds](#_sounds_playing-holds-only-live-sounds-done).
 
 **Effects:** `sound_play`, `sound_stop` and `sound_finish` become three flat `WorldChange`s next to the actor ones: `SoundPlay`, `SoundStop`, `SoundFinish`. No wrapper type for now (decided 2026-10-14): that refactoring waits until the whole picture is clear, actors included.
 
@@ -565,6 +565,35 @@ Planned and decided 2026-10-14: music and ambience through a scene-entry hook, t
 
 **Found on the way:** our `elm-audio` loop patch compared the loop end with the decoded buffer exactly, and Chromium's 48 kHz decoding made every looping file up to 0.02 ms shorter, so each loop was still copied with 10 s of silence (see phase 2's patch note, now with a one-sample tolerance).
 
+### `_sounds_playing` holds only live sounds (done)
+
+**The problem.** `Sound.is_playing` reads `_sounds_playing` (phase 4), which gained a key for every sound ever played: handles only count up, and Zak couldn't remove a key (setting `nil` keeps it). Footsteps alone add thousands per hour. Zak has no garbage collection, so nothing reclaimed them, and once save games exist they'd carry the dead entries too.
+
+**Elm already owns the truth.** `PlayingModel.sounds` holds the playing sounds by handle and prunes ended ones every frame. `_sounds_playing` is only a read-only copy for scripts, the way `Actor.refreshLiveState` copies actor state. Natives can't read `PlayingModel` themselves: they only get the Zak `World` and their arguments.
+
+**Why the `refreshLiveState` approach isn't enough on its own.** Actors are a fixed set of tables: `stampActor` overwrites fields that are always there, and reuses its point tables. Live sounds are a set whose members keep changing, so copying it into Zak leaves two choices:
+- reuse one table, and drop ended handles from it, which needs key removal;
+- build a fresh table each frame, which leaks one heap cell per frame instead of one key per sound.
+
+**Recycling handles** to keep the table small isn't an option either: a script still holding an old handle would see `is_playing` turn `true` when its number goes to a new sound. Handles that only count up are what make a stale handle safe.
+
+**The ways out** (listed 2026-10-15):
+1. **Key removal in elm-zak** (chosen): a host-side `Zak.removeField`, and `Table.remove` for scripts.
+2. **Copy into a plain value, not a table:** each frame Elm writes the live handles into a String global, and `is_playing` searches it. Strings take no heap cell, so nothing leaks and elm-zak doesn't change. It works, but it's a hack.
+3. **Host data natives can read:** the `World` carries host state that natives read directly, so `is_playing` asks Elm's sounds with no copy at all. The cleanest version, but an elm-zak API design question for its API cleanup, not a quick fix.
+
+**Done (2026-10-15):**
+- **elm-zak** (`dev`, 2a63396): `Table.remove(table, name)` returns `true` if the field was there and `false` if not, like `Array.remove`; `Zak.removeField` is the host's counterpart of `setField`. Lua's rule (assigning `nil` removes) doesn't fit Zak, where reading a missing field is an error, and Squirrel's `delete` would be a new keyword.
+- **`Sound.markStopped` removes the key** (`Sound.stop`, a play that can't start).
+- **`Sound.syncPlaying` checks every key, every frame,** and keeps one only while `Sounds` plays it or a `SoundPlay` in `pendingChanges` will start it (`Main.queuedSoundHandles`). The previous version only cleared the handles that left `Sounds` during the frame, so a handle in neither list kept its `true` forever: a local sound started and stopped by a scene change in one frame, or a play dropped when a failed scene change replaces the queue. No script was found doing either, but they'd be the keys that never go away. It only ever removes, so a handle `stop` took out can't come back.
+- **Interface beeps no longer add keys:** they never set one, and ending used to set `false`.
+
+Not done: the "synced up to" refinement (Elm sets the last handle it has seen, and `is_playing` counts every later handle as playing, so `play` writes nothing). It would only save `play` one write.
+
+Checks:
+- 6 new or updated tests in `tests/Test/Engine/Sound.elm` (696 in all).
+- **In Chromium, in the PostOffice** (a temporary thread logging the keys every second): music and ambience (1, 2) stay; George's footsteps and `package` sounds come and go; the mailbox's break (32) stays for its 14 s while Delores reaches, then goes, and she turns and walks forward as before. 66 handles were handed out, and the table never held more than five.
+
 ### Later
 
 - **Pause menu and options:** group pause, `pause_music` on the `paused` group, volume sliders and saving them, and the `hover_beep` toggle (the interface beeps are always on until then). This waits until the engine has a pause or options screen.
@@ -573,23 +602,4 @@ Planned and decided 2026-10-14: music and ambience through a scene-entry hook, t
 
 ## Open questions
 
-The missing talk-blip audio was one, until talk-blips were dropped (see [Talk-blips](#talk-blips-jibber)).
-
-### `_sounds_playing` grows without limit
-
-**The problem.** `Sound.is_playing` reads `_sounds_playing` (phase 4), which gains a key for every sound ever played: handles only count up, and Zak can't remove a key (`../elm-zak/guide/language/Tables.md`: setting `nil` keeps it). Footsteps alone add thousands per hour. Zak has no garbage collection, so nothing reclaims them, and once save games exist they'd carry the dead entries too.
-
-**Elm already owns the truth.** `PlayingModel.sounds` holds the playing sounds by handle and prunes ended ones every frame. `_sounds_playing` is only a read-only copy for scripts, the way `Actor.refreshLiveState` copies actor state, and `Sound.syncPlaying` keeps it up to date. Natives can't read `PlayingModel` themselves: they only get the Zak `World` and their arguments.
-
-**Why the `refreshLiveState` approach isn't enough on its own.** Actors are a fixed set of tables: `stampActor` overwrites fields that are always there, and reuses its point tables. Live sounds are a set whose members keep changing, so copying it into Zak leaves two choices:
-- reuse one table, and drop ended handles from it, which needs key removal;
-- build a fresh table each frame, which leaks one heap cell per frame instead of one key per sound.
-
-**Recycling handles** to keep the table small isn't an option either: a script still holding an old handle would see `is_playing` turn `true` when its number goes to a new sound. Handles that only count up are what make a stale handle safe.
-
-**Ways out** (listed 2026-10-15, not decided):
-1. **Key removal in elm-zak** (recommended): a host-side `Zak.removeField`, and `Table.remove` for scripts. `syncPlaying` deletes ended handles, so the copy matches `Sounds` exactly and only holds live sounds. A small language change, parked with the other elm-zak changes behind the API cleanup.
-2. **Copy into a plain value, not a table:** each frame Elm writes the live handles into a String global, and `is_playing` searches it. Strings take no heap cell, so nothing leaks and elm-zak doesn't change. It works today, but it's a hack.
-3. **Host data natives can read:** the `World` carries host state that natives read directly, so `is_playing` asks Elm's sounds with no copy at all. The cleanest version, but an elm-zak API design question for its API cleanup, not a quick fix.
-
-**A refinement for any of them:** since handles only count up, Elm could set a "synced up to" handle each frame, and `is_playing` would count every handle after it as playing. Then `play` wouldn't need to write ahead of Elm at all; only `stop` would still need its immediate write.
+None right now. The missing talk-blip audio was one, until talk-blips were dropped (see [Talk-blips](#talk-blips-jibber)), and so was `_sounds_playing`'s growth, until [it was fixed](#_sounds_playing-holds-only-live-sounds-done).

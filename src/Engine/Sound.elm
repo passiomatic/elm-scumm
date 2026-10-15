@@ -686,11 +686,11 @@ phase 4), and the world state they share with the engine:
     about a mistyped one (`seedEvents`); `nil` without a table, when
     everything is accepted and nothing is heard;
   - `_next_sound_handle`: the next handle `Sound.play` hands out;
-  - `_sounds_playing`: whether each handle still plays, by handle (as a
-    string). A native sets it at once, since its effect only reaches
-    `Sounds` on the next frame; the engine clears it when a sound ends
-    (`syncPlaying`). Zak can't remove a key, so it grows by one per
-    sound played.
+  - `_sounds_playing`: the handles still playing, as keys (the handle as
+    a string, set to `true`). A native adds or removes one at once, since
+    its effect only reaches `Sounds` on the next frame; every frame the
+    engine removes the rest that have ended (`syncPlaying`). So it only
+    ever holds live sounds.
 
 A native only queues an effect (`sound_play`, `sound_stop`,
 `sound_finish`); `Engine.toWorldChange` turns it into a `WorldChange` the
@@ -781,7 +781,7 @@ start path global actor world =
     in
     ( Number (toFloat handle)
     , world1
-        |> setPlaying handle True
+        |> markPlaying handle
         |> Zak.emitEffect "sound_play" [ Number (toFloat handle), String path, Bool global, actor ]
     )
 
@@ -869,32 +869,60 @@ isPlayingNative args world =
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-setPlaying : Int -> Bool -> World -> World
-setPlaying handle playing world =
+markPlaying : Handle -> World -> World
+markPlaying handle world =
     case Zak.getGlobal "_sounds_playing" world of
         Just table ->
-            Zak.setField (String.fromInt handle) (Bool playing) table world
+            Zak.setField (String.fromInt handle) (Bool True) table world
 
         Nothing ->
             world
 
 
-{-| A handle that will never play: its sound failed to start (an
-unknown event, no table).
+{-| A handle that won't play anymore: `Sound.stop`, or its sound failed
+to start (an unknown event, no table).
 -}
 markStopped : Handle -> World -> World
-markStopped handle =
-    setPlaying handle False
+markStopped handle world =
+    case Zak.getGlobal "_sounds_playing" world of
+        Just table ->
+            Zak.removeField (String.fromInt handle) table world
+
+        Nothing ->
+            world
 
 
-{-| Clears `_sounds_playing` for every handle `before` had and `after`
-doesn't: the sounds that ended, or were stopped, in between.
+{-| Keeps a handle in `_sounds_playing` only while `sounds` plays it, or
+a `SoundPlay` still in the queue (`queued`) will start it: a script's
+`Sound.play` this frame, which `Sounds` only sees next frame.
+
+Every key is checked, not just the sounds that ended this frame, so none
+is left behind by a sound that started and stopped in the same frame (a
+local sound and a scene change), or by a play dropped from the queue.
+Only ever removes, so a handle `Sound.stop` took out stays out.
+
 -}
-syncPlaying : Sounds -> Sounds -> World -> World
-syncPlaying (Sounds before) (Sounds after) world =
-    Dict.diff before.playing after.playing
-        |> Dict.keys
-        |> List.foldl markStopped world
+syncPlaying : Sounds -> List Handle -> World -> World
+syncPlaying (Sounds sounds) queued world =
+    let
+        live key =
+            case String.toInt key of
+                Just handle ->
+                    Dict.member handle sounds.playing || List.member handle queued
+
+                Nothing ->
+                    False
+    in
+    case Zak.getGlobal "_sounds_playing" world of
+        Just table ->
+            Zak.fields table world
+                |> Maybe.map Dict.keys
+                |> Maybe.withDefault []
+                |> List.filter (not << live)
+                |> List.foldl (\key -> Zak.removeField key table) world
+
+        Nothing ->
+            world
 
 
 {-| Gives `Sound.define` the table's event paths (`_sound_events`), once,

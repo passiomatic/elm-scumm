@@ -495,7 +495,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts =
     , camera = Camera.init width height width height
     , fx = SceneFx.none
     , triggers = Trigger.none
-    , showDebugOverlay = True
+    , showDebugOverlay = False
     , world = world
     , soundAssets = { table = Assets.NotAsked, files = Dict.empty }
 

@@ -54,7 +54,7 @@ flowchart TB
     PULL -.-> POSTER
     SCRAPE -.-> POSTER
 
-    POISON["Pour it on the snapping plant:<br/>it keeps snapping<br/><i>QuickiePal</i>"]:::todo
+    POISON["Pour it on the snapping plant:<br/>it keeps snapping<br/><i>QuickiePal</i>"]:::done
     FULL --> POISON
 
     %% ---------- Bathroom power ----------
@@ -98,7 +98,7 @@ flowchart TB
     SCREW -.-> SHOCK
 
     %% ---------- Chuckie ----------
-    CANDY["Look at the candy display, take a Ransome candy<br/><i>QuickiePal</i>"]:::todo
+    CANDY["Look at the candy display, take a Ransome candy<br/><i>QuickiePal</i>"]:::done
     CHUCKIE["Give the candy to Chuckie<br/><i>AStreet, or the Bank later</i>"]:::todo
     CANDY --> CHUCKIE
 
@@ -124,11 +124,11 @@ flowchart TB
     %% ---------- Stories ----------
     subgraph STORIES["The 30 stories: photograph 5 active ones per session"]
         direction TB
-        FREE{{"13 stories that only need the subject reached:<br/>editor, patriotic, trash, thimbleweed_county, bones,<br/>road_safety, videogames, hotel, pillow_bears, poetry,<br/>history_of_phone, tiny_clock, gambling<br/>photographable now: patriotic, trash, poetry, thimbleweed_county,<br/>videogames, road_safety, pillow_bears, tiny_clock"}}:::partial
+        FREE{{"13 stories that only need the subject reached:<br/>editor, patriotic, trash, thimbleweed_county, bones,<br/>road_safety, videogames, hotel, pillow_bears, poetry,<br/>history_of_phone, tiny_clock, gambling<br/>photographable now: patriotic, trash, poetry, thimbleweed_county,<br/>videogames, road_safety, pillow_bears, tiny_clock, gambling"}}:::partial
         S_BADWATER{{"bad_water"}}:::partial
         S_THIMBLECON{{"thimblecon"}}:::partial
         S_RANSOME{{"ransome"}}:::partial
-        S_WILDLIFE{{"wildlife"}}:::todo
+        S_WILDLIFE{{"wildlife"}}:::partial
         S_JEFFERSON{{"jefferson"}}:::todo
         S_SELFIE{{"selfie"}}:::todo
         S_DISGUSTING{{"disgusting"}}:::todo
@@ -213,7 +213,7 @@ These need the subject's scene and the story to be active, nothing else.
 | poetry | note 7; the BookStore's poem (on the lower ladder's level) | AStreet: yes |
 | history_of_phone | the phones in the Sheriff's office and the Bank | no |
 | tiny_clock | Willie's watch repair sign | MainStreet: yes |
-| gambling | the lotto | QuickiePal: no |
+| gambling | the lotto | QuickiePal: yes |
 
 ## Where the port stands
 
@@ -223,15 +223,17 @@ These need the subject's scene and the story to be active, nothing else.
 - dissolving the glue;
 - pulling the ThimbleCon poster down;
 - photographing the bank's job posting (a kept photo, marked for Lenore);
-- vandalizing the Post Office mailbox.
+- vandalizing the Post Office mailbox;
+- poisoning the snapping plant;
+- taking a Ransome candy dispenser.
 
 **Stand-ins (amber):**
 - the camera and the assignment are handed out by `Boot.zak`;
 - the glass comes from the "Photograph Ransome Poster" debug scenario, and the screwdriver from "Rotate Valve";
 - taking a photo has no flash, and Delores shoots from the subject's use position, not DeloresDev's photo spot (`usepos2`);
-- 12 stories can be photographed in the five ported scenes (patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, thimblecon, ransome, bad_water, vandalism), but not turned in yet.
+- 14 stories can be photographed in the seven ported scenes (patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, thimblecon, ransome, bad_water, vandalism, wildlife), but not turned in yet.
 
-**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside. Bank has geometry only. Not started: Nickel, Bathroom, QuickiePal, Vista, SheriffsOffice, CoronersOffice, CityHall, BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending).
+**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal. Bank has geometry only. Not started: Nickel, Bathroom, Vista, SheriffsOffice, CoronersOffice, CityHall, BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending).
 
 **What blocks the most:**
 - **Turning in:** Natalie's review and turn-in, which need the Nickel and her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.

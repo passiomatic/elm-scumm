@@ -33,6 +33,7 @@ sources =
     , ( "Scenes/Diner.zak", "Scenes/Diner.zak" )
     , ( "Scenes/MainStreet.zak", "Scenes/MainStreet.zak" )
     , ( "Scenes/PostOffice.zak", "Scenes/PostOffice.zak" )
+    , ( "Scenes/QuickiePal.zak", "Scenes/QuickiePal.zak" )
     , ( "Scenes/QuickiePalOutside.zak", "Scenes/QuickiePalOutside.zak" )
     , ( "SoundHelpers.zak", "SoundHelpers.zak" )
     , ( "Sounds.zak", "Sounds.zak" )
@@ -48,6 +49,7 @@ scenes =
     , ( "Diner", "Scenes/Diner.json" )
     , ( "MainStreet", "Scenes/MainStreet.json" )
     , ( "PostOffice", "Scenes/PostOffice.json" )
+    , ( "QuickiePal", "Scenes/QuickiePal.json" )
     , ( "QuickiePalOutside", "Scenes/QuickiePalOutside.json" )
     ]
 
@@ -74,6 +76,7 @@ spriteSheetData =
     , ( "Peter", "SpriteSheets/Peter.json" )
     , ( "PostOffice", "SpriteSheets/PostOffice.json" )
     , ( "PostalWorker", "SpriteSheets/PostalWorker.json" )
+    , ( "QuickiePal", "SpriteSheets/QuickiePal.json" )
     , ( "QuickiePalOutside", "SpriteSheets/QuickiePalOutside.json" )
     , ( "Ransome", "SpriteSheets/Ransome.json" )
     , ( "Sandy", "SpriteSheets/Sandy.json" )
@@ -104,6 +107,7 @@ textures =
     , ( "Peter", "SpriteSheets/Peter.png" )
     , ( "PostOffice", "SpriteSheets/PostOffice.png" )
     , ( "PostalWorker", "SpriteSheets/PostalWorker.png" )
+    , ( "QuickiePal", "SpriteSheets/QuickiePal.png" )
     , ( "QuickiePalOutside", "SpriteSheets/QuickiePalOutside.png" )
     , ( "Ransome", "SpriteSheets/Ransome.png" )
     , ( "Sandy", "SpriteSheets/Sandy.png" )
@@ -142,4 +146,4 @@ soundTable =
 
 totalFiles : Int
 totalFiles =
-    91
+    95

@@ -103,6 +103,12 @@ let define_all_actors = function():
         init = function(self):
             Actor.set_hotspot(self, { x = -14, y = -23 }, { x = 14, y = 17 })
             return nil
+        end,
+
+        # Placeholder until yacks exist, as for Dave.
+        verb_talk_to = function(self):
+            Actor.say_line(Actor.current(), "I don't think he wants to chat right now.")
+            return nil
         end
     })
 

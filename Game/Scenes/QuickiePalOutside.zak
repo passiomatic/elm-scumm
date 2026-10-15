@@ -6,14 +6,13 @@
 #  line is the real game's own text.
 #
 #  Ported: the street exit back to MainStreet, the Quickie Pal's sliding
-#  door (opened and closed by `doorTrigger`), the bathroom door, the
-#  MovieTron, the two neon signs with their sounds, the stars' offset,
-#  the music and the ambience.
+#  door (`door_trigger`), the bathroom door, the MovieTron, the two neon
+#  signs with their sounds, the stars' offset, the music and the ambience.
 #
 #  Not ported, and why:
-#    - where the doors lead: QuickiePal, the Bathroom and the Vista aren't
-#      scenes yet. The two doors open and close but lead nowhere (no
-#      `to_door`), and `vistaDoor` isn't an exit yet.
+#    - where the bathroom door and `vistaDoor` lead: the Bathroom and the
+#      Vista aren't scenes yet. The door opens and closes but leads
+#      nowhere (no `to_door`), and `vistaDoor` isn't an exit yet.
 #    - scene lights (`roomLightEnable`): kept as commented lines where
 #      they belong. Light 3, the open sign's, stays on.
 #    - the stars' `twinkleStar`: no twinkling yet.
@@ -107,31 +106,17 @@ let defineQuickiePalOutside = function():
         quickiePalOutsideMainSign = define_object("quickiePalOutsideMainSign", {}),
         openSign = define_object("openSign", {}),
 
-        # Real `door_trigger = @doorTrigger` on `quickiePalDoor`: DeloresDev's
-        # `_initObject` (`SystemHelpers.dinky:136-147`) gives the trigger a
-        # callback that opens the door when Delores walks up to it and
-        # closes it when she walks away. Written out here instead.
-        doorTrigger = define_object("doorTrigger", {
-            trigger_enter = function(self, actor):
-                let door = QuickiePalOutside.quickiePalDoor
-                door.verb_open(door)
-                return nil
-            end,
-            trigger_leave = function(self, actor):
-                let door = QuickiePalOutside.quickiePalDoor
-                door.verb_close(door)
-                return nil
-            end
-        }),
+        # The real door's `door_trigger = @doorTrigger`.
+        doorTrigger = door_trigger("doorTrigger", function(): return QuickiePalOutside.quickiePalDoor end),
 
-        # to_door = @QuickiePal.quickiePalDoor -- not ported: the Quickie Pal isn't a scene yet
         quickiePalDoor = define_object("quickiePalDoor", {
             name = "Quickie Pal door",
             door_sound = { open = Sounds.sliding_door_open, close = Sounds.sliding_door_close },
             photo_name = "the Quickie Pal door",
             is_door = true,
             verb_use_text = "Enter",
-            verb_use_desc = "Enter the Quickie Pal"
+            verb_use_desc = "Enter the Quickie Pal",
+            to_door = function(): return QuickiePal.quickiePalDoor end
         }),
 
         mainStreetDoor = define_object("mainStreetDoor", {

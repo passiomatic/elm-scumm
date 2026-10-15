@@ -10,7 +10,8 @@
 #  Ported so far: the two items Delores starts with (real
 #  `StartScreen.dinky`: the assignment, plus the camera, which takes
 #  photos), the photos it takes, the bottle she can pick up in AStreet,
-#  the glass, the ThimbleCon poster and the screwdriver -- see
+#  the glass, the ThimbleCon poster, the Ransome candy dispenser and the
+#  screwdriver -- see
 #  `design/Inventory.md` for
 #  the phases, and `design/Stories.md` for the photos.
 #
@@ -428,6 +429,45 @@ const Inventory = {
 
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "Smells like bum.")
+            return nil
+        end
+    }),
+
+    # Real `ransomeCandy` (`Inventory.dinky:619-648`): Leonard gives them
+    # away at the Quickie Pal (`QuickiePal.ransomeCandyDisplay`).
+    ransomeCandy = define_inventory("ransomeCandy", {
+        icon = "ransome_dispenser",
+        name = "candy dispenser",
+        article = "a",
+        bad_story = [
+            ["pillow_bears", "Definitely not a new toy craze. I had one when I was a kid."],
+            ["ransome", "It's a celebrity's head, but kind of demeaning being a candy dispenser. I need a better photo."]
+        ],
+        eaten = 0,
+
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "I sure loved these when I was a kid.")
+            return nil
+        end,
+        verb_ok_eat = function(self, noun2 = nil):
+            return self.eaten < 2 and not Table.get_default(Actor.current(), "on_ladder", false)
+        end,
+        verb_eat = function(self):
+            self.eaten = self.eaten + 1
+            if self.eaten > 1:
+                Actor.say_line(Actor.current(), "No way. One broken tooth is enough.")
+                return nil
+            end
+            Thread.with_input_off(function():
+                Actor.face(Delores, BACK)
+                Thread.wait_for(0.25)
+                actor_quick_reach(Delores, REACH_MED)
+                Thread.wait_for(0.75)
+                Sound.play_at(Sounds.candy_crunch, Delores)
+                Thread.wait_for(1.0)
+                Actor.say_line(Actor.current(), "Ouch!! My tooth!")
+                return nil
+            end)
             return nil
         end
     }),

@@ -60,6 +60,14 @@ A door walks through this sequence:
 7. **Street exits go through `exit_scene_from_door` too.** The arrival exit is only set open if it's a door (`"verb_open" in to`, DeloresDev's `to_door?.verb_open` check), and it only closes behind if it autocloses. An exit states `default_verb = "verb_walk_to"` itself, standing in for `registerVerbs`.
 8. **`Actor.state` reads a stamped field.** Like `Actor.position`, it reflects a `set_state` from the next engine call on, not later in the same call. Doors only read it on later clicks and hovers.
 
+## Sliding doors
+
+DeloresDev's two Quickie Pal doors open by themselves: a door with `door_trigger = @doorTrigger` gets callbacks on that trigger from `_initObject` (`SystemHelpers.dinky:136-147`), which open the door when the selected actor walks in and close it when she walks out. Those callbacks call the door's ordinary `verb_open`/`verb_close`, so the door on the other side and the sliding sound follow too. TWP has no such thing: its sliding doors open with the Open verb (`openSlidingDoors`).
+
+Here a scene defines the trigger with `door_trigger(name, door)` (`SystemHelpers.zak`), `door` being a zero-argument function like `to_door`, and the trigger arms itself on entry like any trigger with `trigger_enter`/`trigger_leave`. DeloresDev's callbacks move `quickiePalDoor` by name, whichever door set them up; it works only because both doors have that name. Here each trigger moves its own door.
+
+Arriving through a sliding door, the actor lands inside its trigger: enter fires on the first frame (the door is already open), then the autoclose shuts it 0.1 s later while she still stands there. It opens again once she walks out and back in. DeloresDev arrives through the same `exitRoomFromDoor`, so it likely does the same; not checked against it.
+
 ## Leaving a scene stops its threads
 
 TWP's `exitRoom` stops every thread not started as global ("stop all local threads", `engines/twp/twp.cpp:1725`). A room's endless loops, like Alleyway's neon flicker, therefore end when you leave, and don't stack up on every visit.
@@ -71,7 +79,6 @@ Here every thread has an owner (`design/Cutscene.md`). A scene owns its `enter` 
 ## Deferred
 
 - `no_animation` doorways and `reach`.
-- `door_trigger` sliding doors as a door field. QuickiePalOutside writes out its `doorTrigger`'s `trigger_enter`/`trigger_leave` instead, which is what DeloresDev's `_initObject` builds from the field; QuickiePal will need the same.
 - Sounds: there's no audio engine.
 - **Saves don't keep object state** (`SaveGame.ActorState` has no `state`): a door left open comes back closed.
 - **The hover text isn't cleared on a room change**: the last sentence stays until the mouse moves (DeloresDev clears it through `_cancleAllHovers`).

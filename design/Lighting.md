@@ -47,7 +47,7 @@ The survey covered **61 lights in 13 of 22 rooms**. Rooms with none are Bathroom
 | Call | Where it's used | What it tells us |
 |---|---|---|
 | `roomLightEnable(id, YES/NO)` | AStreet 0/1, Alleyway 1, Bank 4, CoronersOffice 0, QuickiePalOutside 3 | Toggles a `.wimpy` light by `id` in the current room |
-| `ambientLight(room, 0xAARRGGBB)` / `ambientLight(0xAARRGGBB)` | Bathroom `adjustLights`, QuickiePal `exit` | Ambient is runtime state that scripts change, not a constant |
+| `ambientLight(room, 0xAARRGGBB)` / `ambientLight(0xAARRGGBB)` | Bathroom `adjustLights`, QuickiePal `flashFlourescentLight` (the light flickering) | Ambient is runtime state that scripts change, not a constant |
 | `roomLightPosition(id, pos\|object)` | documented ("Set the position of a light for a room"), never called | Not needed for the ported content |
 | `objectUseLighting(obj, YES)` | AStreet and Bank (`leatherChair`) | Room objects **opt in** to lighting |
 | `actorUseLighting(actor\|object, state)` | documented ("Sets an actor to be lit by room lighting"), never called | Suggests actors are **lit by default** (inferred) |

@@ -150,9 +150,9 @@ end
 #  falls back to the *open* sound (`SystemHelpers.dinky:200`), a bug not
 #  carried over.
 #
-#  Not ported: `no_animation` doorways, `door_trigger` sliding doors (a
-#  scene writes out the trigger's callbacks, QuickiePalOutside.zak),
-#  `reach`.
+#  A sliding door's trigger is defined with `door_trigger` (below).
+#
+#  Not ported: `no_animation` doorways, `reach`.
 #
 # ----------------------------------------------------------------------------
 
@@ -216,6 +216,29 @@ let _to_door = function(door):
         return to()
     end
     return to
+end
+
+# Real `door_trigger = @doorTrigger` (`_initObject`, `SystemHelpers.dinky:
+# 136-147`): a sliding door that opens when the actor walks into its
+# trigger and closes when she walks out. DeloresDev hangs the callbacks
+# on the trigger from the door's side; here the trigger is defined with
+# them, and names its door as a zero-argument function, like `to_door`.
+# The real callbacks move `quickiePalDoor` by name, whichever door set
+# them up, which only works because both sliding doors have that name;
+# these move their own door.
+let door_trigger = function(name, door):
+    return define_object(name, {
+        trigger_enter = function(self, actor):
+            let opened = door()
+            opened.verb_open(opened)
+            return nil
+        end,
+        trigger_leave = function(self, actor):
+            let closed = door()
+            closed.verb_close(closed)
+            return nil
+        end
+    })
 end
 
 # Real `exitRoomFromDoor` (`SystemHelpers.dinky:1143-1171`): arrive through

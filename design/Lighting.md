@@ -9,6 +9,7 @@ What we know about room lighting in DeloresDev (and, for comparison, ScummVM's `
 | Room `ambientLight` | **Applied to lit actors** (`Engine.Lighting.tintAt`). Background tiles, objects that aren't lit, and inventory icons stay pure white. |
 | Room lights | **Applied to lit actors**: `Engine.Lighting.tintAt` computes one tint per actor at its feet (`Main.actorEntities`), and the existing shader multiplies every pixel by it (`min(tint, 1)`). The model is the measured one (see "Measured against DeloresDev screenshots"). No limit on the number of lights, since nothing is passed to the shader per light. **SceneStudio also shows them** as outlines (the "Lights" toggle in the Scene section): outer radius solid, inner dashed, a cross and the `id` at the position, the clipping rect dotted, plus a read-only list (id, color, radii, clipped/flickers). No glow there: in DeloresDev a light tints actors, not the room. |
 | Converter | `scripts/convert_wimpy.py` (`convert_light`) normalizes lights into the engine's shape once, at conversion time. The 4 rooms in `Game/Scenes/` have been regenerated. |
+| Fire flicker | **Done**: a light with `color2`/`rate` picks a new color every `rate` seconds, each channel at random between its two colors (`Engine.Lighting.colorAt`). See "The fire's flicker". |
 | On/off state | Not modeled. It will be runtime scene state, not data, since lights start on (see below). |
 | Script API | None yet: no `roomLightEnable`, `ambientLight`, `objectUseLighting` or `actorUseLighting`. |
 | Which things get lit | `Actor.useLighting`, set by `Actor.make`: on for characters, off for objects. No native switches it yet. |
@@ -36,7 +37,7 @@ The survey covered **61 lights in 13 of 22 rooms**. Rooms with none are Bathroom
 | `pos` | room pixels | Light center, **floor-up** like every other `.wimpy` position | **Confirmed** against DeloresDev's own dev build (see "DeloresDev's dev-build light panel"): MainStreet's street-lamp lights sit on the sidewalk at the foot of each lamp. |
 | `color1` | alpha is 0 on all 61 | Light color; alpha unused | High (TWP reads rgb only too) |
 | `iradius` / `oradius` | inner < outer always; ratio 0.0–0.95; 3 lights have `iradius = 0` | Radial falloff: inner radius to outer radius, reaching 0 at `oradius` | Medium: the exact curve is unknown |
-| `color2` + `rate` | non-zero on only 2 lights (AStreet 0, Bank 4), both `rate 0.0105` with the same orange; never one without the other | A fire's shimmer between `color1` and `color2`. Both are trashcan fires. | Medium-high on purpose; `rate`'s unit is **unknown** |
+| `color2` + `rate` | non-zero on only 2 lights (AStreet 0, Bank 4), both `rate 0.0105` with the same orange; never one without the other | A fire's flicker between `color1` and `color2`. Both are trashcan fires. | **Measured** (see "The fire's flicker"); `rate` read as seconds between picks, an inference |
 | `clipping` | `((0,0),(0,0))` on 46; a rect on 15. Every rect contains the origin and has min < max; most extend well below the light and barely above | Rectangle relative to `pos` limiting where the light reaches; all zeros means "no clipping" | Medium: consistent in all 15, but undocumented |
 
 **Lights start on.** Scripts only ever switch 6 of the 61 lights (below). If lights started off, the other 55 would never be visible.
@@ -53,7 +54,7 @@ The survey covered **61 lights in 13 of 22 rooms**. Rooms with none are Bathroom
 
 There are two kinds of flicker:
 - **Neon flicker is scripted:** loops that toggle `roomLightEnable` with `breaktime`s (Alleyway and CoronersOffice `flickerLight`, QuickiePalOutside `flashOpenSign`, AStreet's sale sign).
-- **Fire shimmer is data-driven:** `color2`/`rate`. A fire's `stateChange` also switches its light on and off with the fire (`AStreet.dinky:217`, `Bank.dinky:182`).
+- **Fire flicker is data-driven:** `color2`/`rate`. A fire's `stateChange` also switches its light on and off with the fire (`AStreet.dinky:217`, `Bank.dinky:182`).
 
 ## DeloresDev's dev-build light panel
 
@@ -86,12 +87,28 @@ What follows from it:
   - Overlapping lights: the second Diner shot has Dave under lights #2 and #4, but in a different pose, so his pixels can't be matched to the raw art reliably. The ratios I got exceed 1 in green and blue, which hints that overlapping lights add, but that's too weak to rely on.
 - **An aside, camera:** the dev build's Room Info panel shows the Diner's camera center at 170,90, with bounds 170–310 in a 480-px room: DeloresDev's camera stops 10 px short of each edge. Ours goes to 160–320.
 
+## The fire's flicker
+
+Measured from a screen recording of DeloresDev's AStreet (2026-10-15, `fire light.mp4`, 8.8 s at about 59 fps): Delores and Lenore by the burning trash can, with the game paused for the first second. The average color of patches on Lenore (face, dress) was tracked frame by frame, with a patch of fence as a control.
+
+- **Only the lit characters change;** the fence never does.
+- **Nothing changes while the game is paused.** Lenore then shows `color1`, the pale yellow: her face sits at the top of both its green and blue ranges.
+- **A new color nearly every frame:** 83% of frames differ from the one before, and a frame's value hardly predicts the next (lag-1 correlation 0.13 for the face's green, about 0 for the dress's blue).
+- **Each channel is picked on its own:** green and blue correlate at only 0.25, so it isn't one mix between the two colors.
+- **Each channel stays between the two colors' values,** spread evenly. Red never moves: both fire colors have full red (`#fff5a8`, `#ffab32`). No brightness swing beyond the two colors, unlike TWP's script.
+
+So: every `rate` seconds, each channel is a random value between `color1`'s and `color2`'s (`Engine.Lighting.colorAt`). `rate = 0.0105` s is under a frame, which gives a new pick every frame, as recorded; reading `rate` as the time between picks is an inference, since both fires share the one value.
+
+Checked in our game (Chromium, 12 screenshots by the AStreet fire): Lenore's face keeps a fixed red, green ranges 69–90 and blue 16–47, against the recording's 56–84 and 16–48; the fence never changes. Her red level differs from the recording (139 against about 121), which is the base lighting, not the flicker.
+
+Not done: holding `color1` while paused (we have no pause screen yet).
+
 ## How `engines/twp` does it
 
 - **Different light model.** TWP never reads lights from the room file (`room.cpp` has no light parsing). Lights are created by script with `createLight(color, x, y)` and shaped with `lightBrightness`, `lightConeDirection`, `lightConeAngle`, `lightConeFalloff`, `lightCutOffRadius`, `lightHalfRadius` and `lightTurnOn`. That's a spotlight/cone model; DeloresDev's lights are omnidirectional. Ambient is set by script (`setAmbientLight`).
 - **What gets lit.** Only objects with `_lit = true` (default `false`, set via `objectLit`) are drawn with the lighting shader. Room tiles (`ParallaxNode`) use it **only in debug mode** (`scenegraph.cpp:303`, `434`). So in TWP, ambient and lights never touch the background art.
 - **The shader** (`lighting.cpp`) computes `final = texture × min(ambient + Σ lights, 1)` per pixel, rgb only, alpha untouched. Each light's falloff is piecewise-linear: 1 at the center, 0.5 at `cutoff × halfRadius`, 0 at `cutoff`. Up to 50 lights.
-- **Mapping to DeloresDev fields.** `oradius` ≈ `cutOffRadius`; `iradius / oradius` ≈ `halfRadius`, which TWP clamps to `0.01..0.99`. There is no brightness field in DeloresDev (so presumably 1) and no cone (omnidirectional). `color2`/`rate`/`clipping` have **no TWP equivalent**.
+- **Mapping to DeloresDev fields.** `oradius` ≈ `cutOffRadius`; `iradius / oradius` ≈ `halfRadius`, which TWP clamps to `0.01..0.99`. There is no brightness field in DeloresDev (so presumably 1) and no cone (omnidirectional). `color2`/`rate`/`clipping` have **no TWP equivalent**. TWP flickers a fire from a script instead: its own AStreet trash fire runs `williesFireLighting`, which sets `lightBrightness(light, random(0.4, 3.0))` every 2 frames (`AStreet.nut:246-251`, in TWP's game data); the BookRoom candles and MansionEntry's fire do the same.
 
 ## Engine data model
 
@@ -137,7 +154,7 @@ type alias Flicker = { color : Color, rate : Float }
 
 1. ~~**Is `pos` floor-up?**~~ **Yes, confirmed.** SceneStudio's overlay put MainStreet's lamp lights on the sidewalk at each lamp post's foot, and DeloresDev's own dev build draws them in the same place (see "DeloresDev's dev-build light panel").
 2. **The falloff curve** between `innerRadius` and `outerRadius`. **Measured:** 1 inside the inner radius, linear to 0 at the outer one, taken at the actor's feet (see "Measured against DeloresDev screenshots"). Not TWP's curve.
-3. **The unit of `rate`**, and the exact fire-shimmer behavior.
+3. ~~**The unit of `rate`**, and the exact fire-shimmer behavior.~~ **Measured** (see "The fire's flicker"): a new random color every frame, each channel on its own. `rate` read as seconds between picks.
 4. **How `clipping` applies.** **Measured:** a floor zone that the actor's feet must be inside (implemented as a hard edge).
 5. **Actors lit by default?** Inferred from `actorUseLighting` never being called; Dave, Delores and Sandy are all visibly lit in the screenshots.
 6. **How overlapping lights combine.** No reliable measurement yet; summed pulls are assumed (see "Decided").
@@ -147,4 +164,4 @@ type alias Flicker = { color : Color, rate : Float }
 
 1. ~~Render lights for lit things only~~ **Done** (`Engine.Lighting`). Checked live: Dave behind the Diner's kitchen window gets the same green as in DeloresDev ((114, 122, 75) against its (113, 122, 75)).
 2. Runtime on/off state plus `Scene.light_enable(id, on)`-style natives (DeloresDev's `roomLightEnable`), script-settable ambient, and `objectUseLighting`/`actorUseLighting` setting `Actor.useLighting`.
-3. Fire flicker (`Flicker`), once `rate`'s behavior is understood well enough.
+3. ~~Fire flicker (`Flicker`)~~ **Done** (`Engine.Lighting.colorAt`).

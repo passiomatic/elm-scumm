@@ -2575,7 +2575,7 @@ actorEntities projectionMatrix camera model sceneAssets actor =
                 -- the art unchanged, for an actor that isn't lit.
                 tint =
                     if actor.useLighting then
-                        Lighting.tintAt sceneAssets.scene.lighting pivot
+                        Lighting.tintAt model.lastFrameTime sceneAssets.scene.lighting pivot
 
                     else
                         Color.white

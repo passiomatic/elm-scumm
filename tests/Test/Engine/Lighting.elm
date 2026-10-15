@@ -14,6 +14,7 @@ import Engine.Rect exposing (Rect)
 import Engine.Lighting as Lighting exposing (Light, Lighting)
 import Expect
 import Test exposing (Test, describe, test)
+import Time exposing (Posix)
 
 
 light : Int -> Vec2 -> String -> Float -> Float -> Maybe Rect -> Light
@@ -44,6 +45,37 @@ diner =
 mainStreet : Lighting
 mainStreet =
     sceneLighting "#6097b2ff" [ light 2 (vec2 1752 156) "#d4d487" 23 100 Nothing ]
+
+
+{-| AStreet's trash-can fire (#0), as in `Game/Scenes/AStreet.json`: it
+flickers between pale yellow and orange.
+-}
+fire : Light
+fire =
+    { id = 0
+    , position = vec2 1599 104
+    , color = Color.Extra.fromString "#fff5a8"
+    , innerRadius = 81
+    , outerRadius = 151
+    , flicker = Just { color = Color.Extra.fromString "#ffab32", rate = 0.0105 }
+    , clipping = Nothing
+    }
+
+
+{-| The tint of an actor standing right on the fire, at `millis`: the
+fire's own color then, since inside the inner radius a light replaces
+the ambient.
+-}
+fireColorAt : Int -> ( Float, Float, Float )
+fireColorAt millis =
+    Lighting.tintAt (Time.millisToPosix millis) (sceneLighting "#7d6557ff" [ fire ]) fire.position |> rgb
+
+
+{-| Any time works for a light that doesn't flicker.
+-}
+noon : Posix
+noon =
+    Time.millisToPosix (12 * 60 * 60 * 1000)
 
 
 sceneLighting : String -> List Light -> Lighting
@@ -84,17 +116,17 @@ suite =
             )
         , test "away from every light: the scene's ambient (Delores mid-floor in the Diner)" <|
             \_ ->
-                Lighting.tintAt diner (vec2 200 160)
+                Lighting.tintAt noon diner (vec2 200 160)
                     |> rgb
                     |> Expect.equal (rgb (Color.Extra.fromString "#cc9c7e"))
         , test "feet inside a light's inner radius and clipping rect: that light's color, no ambient (Dave behind the kitchen window)" <|
             \_ ->
-                Lighting.tintAt diner (vec2 255 85)
+                Lighting.tintAt noon diner (vec2 255 85)
                     |> rgb
                     |> Expect.equal (rgb (Color.Extra.fromString "#94f4d8"))
         , test "inside a light's radius but outside its clipping rect: no light (the window's light doesn't reach the floor in front)" <|
             \_ ->
-                Lighting.tintAt diner (vec2 268 120)
+                Lighting.tintAt noon diner (vec2 268 120)
                     |> rgb
                     |> Expect.equal (rgb (Color.Extra.fromString "#cc9c7e"))
         , test "between the radii: the ambient mixed toward the light (Delores between MainStreet's lamps)" <|
@@ -112,7 +144,7 @@ suite =
                     lamp =
                         Color.toRgba (Color.Extra.fromString "#d4d487")
                 in
-                Lighting.tintAt mainStreet (vec2 1804 156)
+                Lighting.tintAt noon mainStreet (vec2 1804 156)
                     |> rgb
                     |> Expect.equal (rgb (Color.rgb (mixed ambient.red lamp.red) (mixed ambient.green lamp.green) (mixed ambient.blue lamp.blue)))
         , test "two lights at full strength add their pulls, clamped to 0..1 (an assumption, not yet measured)" <|
@@ -121,9 +153,68 @@ suite =
                     [ light 0 (vec2 0 0) "#ff8080" 10 20 Nothing
                     , light 1 (vec2 0 0) "#80ff80" 10 20 Nothing
                     ]
-                    |> (\lighting -> Lighting.tintAt lighting (vec2 0 0))
+                    |> (\lighting -> Lighting.tintAt noon lighting (vec2 0 0))
                     |> rgb
                     |> Expect.equal (rgb (Color.rgb 1 1 (128 / 255)))
+        , describe "a fire's flicker (measured from a recording of DeloresDev's AStreet fire)"
+            (let
+                slots =
+                    -- Two seconds of 10.5 ms slots, one time in each.
+                    List.range 0 190 |> List.map (\slot -> round (toFloat slot * 10.5) + 5)
+
+                yellow =
+                    rgb (Color.Extra.fromString "#fff5a8")
+
+                orange =
+                    rgb (Color.Extra.fromString "#ffab32")
+
+                within ( r, g, b ) =
+                    let
+                        ( r1, g1, b1 ) =
+                            yellow
+
+                        ( r2, g2, b2 ) =
+                            orange
+
+                        between x a c =
+                            min a c <= x && x <= max a c
+                    in
+                    between r r1 r2 && between g g1 g2 && between b b1 b2
+
+                share ( _, g, b ) =
+                    let
+                        ( _, g1, b1 ) =
+                            yellow
+
+                        ( _, g2, b2 ) =
+                            orange
+                    in
+                    ( (g - g1) / (g2 - g1), (b - b1) / (b2 - b1) )
+             in
+             [ test "every channel stays between the fire's two colors" <|
+                \_ ->
+                    slots
+                        |> List.map fireColorAt
+                        |> List.filter (not << within)
+                        |> Expect.equal []
+             , test "the same color all through a rate-long slot" <|
+                \_ -> [ fireColorAt 0, fireColorAt 5, fireColorAt 10 ] |> Expect.equal [ fireColorAt 0, fireColorAt 0, fireColorAt 0 ]
+             , test "a new color from one slot to the next" <|
+                \_ -> fireColorAt 11 |> Expect.notEqual (fireColorAt 0)
+             , test "green and blue are picked independently, not as one mix" <|
+                \_ ->
+                    slots
+                        |> List.map (fireColorAt >> share)
+                        |> List.filter (\( g, b ) -> abs (g - b) > 0.3)
+                        |> List.length
+                        |> Expect.greaterThan 20
+             , test "a light without a flicker keeps its color at any time" <|
+                \_ ->
+                    [ 0, 11, 5000 ]
+                        |> List.map (\millis -> Lighting.tintAt (Time.millisToPosix millis) diner (vec2 255 85) |> rgb)
+                        |> Expect.equal (List.repeat 3 (rgb (Color.Extra.fromString "#94f4d8")))
+             ]
+            )
         , test "characters use lighting by default, objects don't" <|
             \_ ->
                 [ Actor.make Engine.firstCharacterId "Delores", Actor.make Engine.firstObjectId "hotDog1" ]

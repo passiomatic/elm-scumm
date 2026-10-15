@@ -31,8 +31,10 @@ TWP's per-pixel `ambient + Σ lights`:
     `0..1` per channel -- **an assumption**: no screenshot has shown two
     lights on one actor yet.
 
-Not here yet: per-light on/off state (every light is on), script-set
-ambient, and the fire shimmer (`Light.flicker`: only `color` is used).
+A fire's light flickers (`Light.flicker`, `colorAt`).
+
+Not here yet: per-light on/off state (every light is on), and
+script-set ambient.
 
 -}
 
@@ -42,6 +44,8 @@ import Codec exposing (Codec)
 import Color exposing (Color)
 import Color.Extra
 import Engine.Rect as Rect exposing (Rect)
+import Random
+import Time exposing (Posix)
 
 
 {-| The scene's ambient color, and its lights.
@@ -78,9 +82,9 @@ never read from the scene file at all:
     `innerRadius` can be `0` (3 real lights). The exact curve between the
     two is unknown.
   - `flicker`: `color2`/`rate` in the source, present only on the two
-    trashcan-fire lights (AStreet 0, Bank 4) -- a data-driven shimmer.
-    Neon-style flicker is something else entirely: script loops toggling
-    `roomLightEnable`. `rate`'s unit is unknown.
+    trashcan-fire lights (AStreet 0, Bank 4) -- a data-driven flicker
+    (`colorAt`). Neon-style flicker is something else entirely: script
+    loops toggling `roomLightEnable`.
   - `clipping`: a rect relative to `position`, same top-down-additive
     shape as `ObjectEntry.hotspot` (every real one contains the origin);
     `Nothing` where the source has its `((0,0),(0,0))` "no clipping"
@@ -102,8 +106,9 @@ type alias Light =
     }
 
 
-{-| A light's shimmer: the second color it flickers toward, and how fast
-(unit unknown -- both real flickering lights use `0.0105`).
+{-| A light's flicker: the second color its color is picked against, and
+the seconds between picks (`colorAt`; both real flickering lights use
+`0.0105`).
 -}
 type alias Flicker =
     { color : Color
@@ -136,11 +141,11 @@ flickerCodec =
         |> Codec.buildObject
 
 
-{-| The tint for an actor whose feet are at `feet` (scene pixels), lit by
-`lighting`.
+{-| The tint at `time` for an actor whose feet are at `feet` (scene
+pixels), lit by `lighting`.
 -}
-tintAt : Lighting -> Vec2 -> Color
-tintAt lighting feet =
+tintAt : Posix -> Lighting -> Vec2 -> Color
+tintAt time lighting feet =
     let
         ambient =
             Color.toRgba lighting.ambient
@@ -155,7 +160,7 @@ tintAt lighting feet =
                         0
 
                 color =
-                    Color.toRgba light.color
+                    Color.toRgba (colorAt time light)
             in
             { red = f * (color.red - ambient.red)
             , green = f * (color.green - ambient.green)
@@ -172,6 +177,62 @@ tintAt lighting feet =
         (channel ambient.red .red)
         (channel ambient.green .green)
         (channel ambient.blue .blue)
+
+
+{-| `light`'s color at `time`. A flickering light (`flicker`) picks a new
+color every `rate` seconds: each channel a random value between its
+`color`'s and its `flicker.color`'s, picked on its own.
+
+That's what a recording of DeloresDev's AStreet fire shows
+(`design/Lighting.md`, "The fire's flicker"): the lit characters' colors
+change on almost every frame, the green and blue channels hardly move
+together, each spreads evenly between the two colors' values, and
+nothing goes beyond them. `rate` is 0.0105 s on both fires, under a
+frame, so a new pick every frame. Reading `rate` as the time between
+picks is an inference: one value can't confirm it.
+
+The picks are seeded from the light's `id` and the `rate`-long slot
+`time` falls in, so the color is a function of the time alone, like an
+animation's frame: no stored state.
+
+-}
+colorAt : Posix -> Light -> Color
+colorAt time light =
+    case light.flicker of
+        Just flicker ->
+            if flicker.rate > 0 then
+                let
+                    slot =
+                        floor (toFloat (Time.posixToMillis time) / (flicker.rate * 1000))
+
+                    ( picks, _ ) =
+                        Random.step
+                            (Random.map3 (\r g b -> { red = r, green = g, blue = b })
+                                (Random.float 0 1)
+                                (Random.float 0 1)
+                                (Random.float 0 1)
+                            )
+                            (Random.initialSeed (slot * 128 + light.id))
+
+                    from =
+                        Color.toRgba light.color
+
+                    to =
+                        Color.toRgba flicker.color
+
+                    between a b t =
+                        a + (b - a) * t
+                in
+                Color.rgb
+                    (between from.red to.red picks.red)
+                    (between from.green to.green picks.green)
+                    (between from.blue to.blue picks.blue)
+
+            else
+                light.color
+
+        Nothing ->
+            light.color
 
 
 {-| How strongly `light` reaches a point `distance` scene pixels from its

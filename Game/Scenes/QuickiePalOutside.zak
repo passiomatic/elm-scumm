@@ -1,0 +1,173 @@
+# ----------------------------------------------------------------------------
+#
+#  QuickiePalOutside: the Quickie Pal's parking lot, out on the edge of
+#  town; reached from MainStreet's `quickiePalDoor` (the "outskirts").
+#  Ported from DeloresDev's `Scripts/Rooms/QuickiePalOutside.dinky`; every
+#  line is the real game's own text.
+#
+#  Ported: the street exit back to MainStreet, the Quickie Pal's sliding
+#  door (opened and closed by `doorTrigger`), the bathroom door, the
+#  MovieTron, the two neon signs with their sounds, the stars' offset,
+#  the music and the ambience.
+#
+#  Not ported, and why:
+#    - where the doors lead: QuickiePal, the Bathroom and the Vista aren't
+#      scenes yet. The two doors open and close but lead nowhere (no
+#      `to_door`), and `vistaDoor` isn't an exit yet.
+#    - scene lights (`roomLightEnable`): kept as commented lines where
+#      they belong. Light 3, the open sign's, stays on.
+#    - the stars' `twinkleStar`: no twinkling yet.
+#
+#  The other objects in `QuickiePalOutside.json` (the entrance, the
+#  vacuum tubes, the grate, the bathroom sign, the hint flyer, the banner,
+#  the lit walls and lights, `openSignSound`) have no script in the real
+#  game either; they stay JSON-only.
+#
+# ----------------------------------------------------------------------------
+
+# Deferred into a function, called from `Boot.zak`'s own `main()` -- same
+# reasoning as the other scenes: `define_scene` registers
+# `QuickiePalOutside` as a global itself.
+let defineQuickiePalOutside = function():
+    let QuickiePalOutside = define_scene("QuickiePalOutside", {
+        # Started on entry (`_on_enter_scene`, SystemHelpers.zak).
+        music_pool = "town",
+        ambient_sound = Sounds.ambient_county,
+
+        enter = function(self, from_door):
+            self.flash_quickie_pal(self)
+            self.flash_open_sign(self)
+
+            # The stars are drawn 159 px further right than their positions.
+            # twinkleStar(...) -- not ported: no twinkling yet
+            for i in Array.range(1, 22):
+                Actor.set_offset(Table.get(self, String.format("star%d", [i])), { x = 159, y = 0 })
+            end
+            for i in Array.range(1, 6):
+                Actor.set_offset(Table.get(self, String.format("starB%d", [i])), { x = 159, y = 0 })
+            end
+            return nil
+        end,
+        exit = function(self):
+            return nil
+        end,
+
+        # Real `flashQuickiePal`: the big sign lights up letter by letter,
+        # blinks twice, goes dark, and starts over. Its thread belongs to
+        # the scene, so it stops when Delores leaves.
+        flash_quickie_pal = function(self):
+            let sign = self.quickiePalOutsideMainSign
+            Thread.start(function():
+                Actor.set_state(sign, "sign0")
+                Thread.wait_for(1.0)
+                while true:
+                    for x in Array.range(1, 8):
+                        Actor.set_state(sign, String.format("sign%d", [x]))
+                        Sound.play_at(Sounds.neon_light_zap, sign)
+                        Thread.wait_for(1.0)
+                    end
+                    for x in Array.range(1, 2):
+                        Actor.set_state(sign, "sign0")
+                        Thread.wait_for(1.0)
+                        Actor.set_state(sign, "sign8")
+                        Sound.play_at(Sounds.neon_light_zap, sign)
+                        Thread.wait_for(1.0)
+                    end
+                    Actor.set_state(sign, "sign0")
+                    Thread.wait_for(2.0)
+                end
+                return nil
+            end)
+            return nil
+        end,
+
+        # Real `flashOpenSign`: the "open" sign blinks on and off.
+        flash_open_sign = function(self):
+            let sign = self.openSign
+            let sound_spot = self.openSignSound
+            Actor.set_state(sign, OFF)
+            Thread.start(function():
+                while true:
+                    Thread.wait_for(0.3)
+                    Actor.set_state(sign, ON)
+                    # roomLightEnable(3, YES) -- not ported: lights can't be switched on and off yet (design/Lighting.md)
+                    Sound.play_at(Sounds.neon_light2, sound_spot)
+                    Thread.wait_for(1.5)
+                    Actor.set_state(sign, OFF)
+                    # roomLightEnable(3, NO) -- not ported: lights can't be switched on and off yet
+                end
+                return nil
+            end)
+            return nil
+        end,
+
+        # --------------------------------------------------------------
+        # Objects
+
+        quickiePalOutsideMainSign = define_object("quickiePalOutsideMainSign", {}),
+        openSign = define_object("openSign", {}),
+
+        # Real `door_trigger = @doorTrigger` on `quickiePalDoor`: DeloresDev's
+        # `_initObject` (`SystemHelpers.dinky:136-147`) gives the trigger a
+        # callback that opens the door when Delores walks up to it and
+        # closes it when she walks away. Written out here instead.
+        doorTrigger = define_object("doorTrigger", {
+            trigger_enter = function(self, actor):
+                let door = QuickiePalOutside.quickiePalDoor
+                door.verb_open(door)
+                return nil
+            end,
+            trigger_leave = function(self, actor):
+                let door = QuickiePalOutside.quickiePalDoor
+                door.verb_close(door)
+                return nil
+            end
+        }),
+
+        # to_door = @QuickiePal.quickiePalDoor -- not ported: the Quickie Pal isn't a scene yet
+        quickiePalDoor = define_object("quickiePalDoor", {
+            name = "Quickie Pal door",
+            door_sound = { open = Sounds.sliding_door_open, close = Sounds.sliding_door_close },
+            photo_name = "the Quickie Pal door",
+            is_door = true,
+            verb_use_text = "Enter",
+            verb_use_desc = "Enter the Quickie Pal"
+        }),
+
+        mainStreetDoor = define_object("mainStreetDoor", {
+            name = "Main Street",
+            no_photo = true,
+            default_verb = "verb_walk_to",
+            verb_walk_to = function(self):
+                exit_scene_from_door(self, MainStreet.quickiePalDoor)
+                return nil
+            end
+        }),
+
+        # to_door = @Bathroom.bathroomDoor -- not ported: the Bathroom isn't a scene yet
+        bathroomDoor = define_object("bathroomDoor", {
+            name = "bathroom door",
+            photo_name = "the bathroom door",
+            is_door = true,
+            verb_use_text = "Enter",
+            verb_use_desc = "Enter bathroom"
+        }),
+
+        # Real `vistaDoor`: a street exit to `Vista.quickiePalDoor1`. Not
+        # wired: the Vista isn't a scene yet.
+        vistaDoor = define_object("vistaDoor", {
+            name = "vista",
+            no_photo = true
+        }),
+
+        quickiePalMovietron = define_object("quickiePalMovietron", {
+            name = "MovieTron 3000™",
+            photo_name = "the MovieTron 3000™",
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "These things were creepy. I'm glad they were deactivated.", once("QuickiePalOutside.quickiePalMovietron.look_at", "I heard they actually tracked your movie rentals and shared the information with unknown companies. **SHIVER**"))
+                return nil
+            end
+        })
+    })
+    return nil
+end

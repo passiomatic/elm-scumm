@@ -150,7 +150,8 @@ end
 #  falls back to the *open* sound (`SystemHelpers.dinky:200`), a bug not
 #  carried over.
 #
-#  Not ported: `no_animation` doorways, `door_trigger` sliding doors,
+#  Not ported: `no_animation` doorways, `door_trigger` sliding doors (a
+#  scene writes out the trigger's callbacks, QuickiePalOutside.zak),
 #  `reach`.
 #
 # ----------------------------------------------------------------------------

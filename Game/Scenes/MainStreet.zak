@@ -24,9 +24,8 @@
 #    - Willie: `meetWillie`/`WillieMeetTrigger`, his shop's flashback
 #      (`willieTrigger`), and the bullet hole's (`flashBulletHole`).
 #    - `heardAbout`, the flashbacks' clue.
-#    - where `quickiePalDoor` and `cityHallDoor` lead: QuickiePalOutside
-#      and City Hall aren't scenes yet. `BStreetDoor` and `highwayDoor`
-#      are dead ends by design.
+#    - where `cityHallDoor` leads: City Hall isn't a scene yet.
+#      `BStreetDoor` and `highwayDoor` are dead ends by design.
 #
 #  Objects with no script in the real game either (the stars, the spots,
 #  `bulletHole`, `alleyBlueNeon`, `dinerSign`, `pillowStore`, ...) stay
@@ -346,10 +345,15 @@ let defineMainStreet = function():
         }),
 
         # Real `quickiePalDoor` (MainStreet.dinky:436-443): a street exit to
-        # the outskirts. Not wired: QuickiePalOutside isn't a scene yet.
+        # the outskirts, the Quickie Pal's parking lot.
         quickiePalDoor = define_object("quickiePalDoor", {
             name = "outskirts",
-            no_photo = true
+            no_photo = true,
+            default_verb = "verb_walk_to",
+            verb_walk_to = function(self):
+                exit_scene_from_door(self, QuickiePalOutside.mainStreetDoor)
+                return nil
+            end
         }),
 
         # Real `cityHallDoor` (MainStreet.dinky:446-453). `to_door =

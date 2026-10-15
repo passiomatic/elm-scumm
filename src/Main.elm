@@ -30,6 +30,7 @@ import Engine.Ui.SayLine as SayLine
 import Engine.Ui.VerbMenu as VerbMenu exposing (VerbMenu)
 import Html as H exposing (Html)
 import Html.Attributes as A
+import Html.Events as Events
 import Html.Events.Extra.Mouse as Mouse exposing (Button(..), Event, EventOptions)
 import Http
 import Json.Decode as Decode
@@ -527,7 +528,9 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts =
 
 type Msg
     = AnimationFrame Posix
-    | MousePressed Event
+      -- With the browser's click count (`MouseEvent.detail`): 2 on a
+      -- double-click's second press.
+    | MousePressed Event Int
     | MouseReleased Event
     | MouseRightClicked Event
     | MouseMoved Event
@@ -1570,7 +1573,7 @@ playingUpdate msg model =
             , Cmd.none
             )
 
-        MousePressed event ->
+        MousePressed event clickCount ->
             if event.button /= MainButton || Engine.isInputLocked model.world then
                 -- The right button goes through `contextmenu`
                 -- (`MouseRightClicked`).
@@ -1582,6 +1585,24 @@ playingUpdate msg model =
                         -- An item waits for the release: a click, or a
                         -- drag (`Engine.Ui.Drag`).
                         ( { model | drag = Drag.press slot (screenPoint event) }, Cmd.none )
+
+                    ( Nothing, Nothing ) ->
+                        if clickCount >= 2 then
+                            -- A double-click's second press, in the scene:
+                            -- the walk the first one started goes fast, and
+                            -- nothing else happens, as in DeloresDev's
+                            -- `_clickedDownAt` (`SystemHelpers.dinky:982`).
+                            ( case model.currentActorId of
+                                Just actorId ->
+                                    { model | actors = updateActor actorId (Actor.setFastWalk True) model.actors }
+
+                                Nothing ->
+                                    model
+                            , Cmd.none
+                            )
+
+                        else
+                            pressed event model
 
                     _ ->
                         -- Anything else acts on the press, as DeloresDev's
@@ -2446,6 +2467,17 @@ mouseOptions =
     }
 
 
+{-| `Mouse.onDown MousePressed`, plus the browser's click count
+(`MouseEvent.detail`), which `Mouse.Event` leaves out: the system's own
+double-click timing decides when a press is a double-click's second one.
+-}
+onMousePressed : H.Attribute Msg
+onMousePressed =
+    Decode.map2 MousePressed Mouse.eventDecoder (Decode.field "detail" Decode.int)
+        |> Decode.map (\msg -> { message = msg, stopPropagation = False, preventDefault = True })
+        |> Events.custom "mousedown"
+
+
 {-| Resolves an actor's own costume assets for this frame, from whichever
 source its kind uses (`Engine.isObject`, the id range):
 
@@ -2606,7 +2638,7 @@ sceneView model =
         , A.style "width" (String.fromInt physicalWidth ++ "px")
         , A.style "height" (String.fromInt physicalHeight ++ "px")
         , A.tabindex 0
-        , Mouse.onDown MousePressed
+        , onMousePressed
         , Mouse.onUp MouseReleased
         , Mouse.onWithOptions "contextmenu" mouseOptions MouseRightClicked
         , Mouse.onMove MouseMoved

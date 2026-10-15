@@ -81,6 +81,7 @@ import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.Rect as Rect exposing (Rect)
 import List.Extra
 import Math.Matrix4 exposing (Mat4)
+import Random
 import Set exposing (Set)
 import Time exposing (Posix)
 import WebGL exposing (Entity)
@@ -183,6 +184,32 @@ blinkPeriodMs =
 blinkDurationMs : Int
 blinkDurationMs =
     120
+
+
+{-| A character's alternative heads, one mouth shape each: DeloresDev's
+`hideDefaultLayers` (`ActorHelpers.dinky`) shows `head1`, the closed
+mouth, and hides the rest. `head1` comes first.
+-}
+headLayerNames : List String
+headLayerNames =
+    [ "head1", "head2", "head3", "head4", "head5", "head6" ]
+
+
+{-| The heads a talking character's mouth picks from, and how long each
+pick lasts. DeloresDev has no lip-sync data, and makes the mouth up:
+measured from two recordings of its characters talking (Natalie, and
+Leonard under the QuickiePal's changing light; `design/Talking.md`),
+every 6 or 7 frames, about 0.11 s, it shows one of `head1` to `head5`,
+evenly at random, repeats allowed. `head6` never shows.
+-}
+talkingHeads : ( String, List String )
+talkingHeads =
+    ( "head1", [ "head2", "head3", "head4", "head5" ] )
+
+
+mouthBeatMs : Int
+mouthBeatMs =
+    110
 
 
 
@@ -1163,6 +1190,37 @@ isBlinking time =
     modBy blinkPeriodMs (Time.posixToMillis time) < blinkDurationMs
 
 
+{-| The head layer a talking actor shows at `time`, out of `layerNames`
+(the current animation's): one of `talkingHeads`, picked again every
+`mouthBeatMs`, or `head1` when the animation doesn't have the one
+picked.
+
+The pick is seeded from the actor's id and the `mouthBeatMs`-long slot
+`time` falls in, so it's a function of the time alone, like a frame
+(`Engine.Animation.frameAt`), and two actors talking at once don't move
+their mouths together. Ids stay well under 65536, so no two actors share
+a seed.
+
+-}
+talkingHead : Posix -> Actor -> List String -> String
+talkingHead time actor layerNames =
+    let
+        slot =
+            Time.posixToMillis time // mouthBeatMs
+
+        ( first, rest ) =
+            talkingHeads
+
+        ( picked, _ ) =
+            Random.step (Random.uniform first rest) (Random.initialSeed (slot * 65536 + actor.id))
+    in
+    if List.member picked layerNames then
+        picked
+
+    else
+        first
+
+
 {-| Turns a non-looping animation that has played through into `Settled`,
 TWP's `Anim::disable()` (`Engine.Animation.isFinished`). What's drawn
 doesn't change, the last frame either way; what changes is that the actor
@@ -1262,8 +1320,12 @@ hiddenLayers` -- `Actor.hide_layer`/`Actor.show_layer`'s whole reason to
 exist -- with one surviving special case: `blinkLayerName` additionally
 needs its own existing timing gate (a real, scripted idle behavior in
 DeloresDev, `watchBlink` -- not something author-controlled visibility
-alone should govern). Every other layer only ever depends on
-`hiddenLayers`.
+alone should govern). And while the actor talks, the mouth: of the
+head layers (`headLayerNames`), only `talkingHead`'s draws, whatever
+`hiddenLayers` says, since the scripts hide every head but `head1`.
+Unless the scripts hid `head1` itself: that actor rests on another head
+set (Ransome's `head_nm`), so its heads keep following `hiddenLayers`.
+Every other layer only ever depends on `hiddenLayers`.
 
 Pure and `SpriteSheet`/WebGL-free on purpose, unlike `toEntity`
 itself -- direct unit tests can hand this hand-built layers and an
@@ -1271,13 +1333,30 @@ itself -- direct unit tests can hand this hand-built layers and an
 -}
 visibleLayers : Posix -> Actor -> List Layer -> List ( Int, Layer )
 visibleLayers time actor layers =
+    let
+        shownByScripts layer =
+            not (Set.member layer.name actor.hiddenLayers)
+                && (layer.name /= blinkLayerName || (isBlinking time && Maybe.map .name actor.animation == Just "stand"))
+
+        draws =
+            if isTalking actor && not (Set.member (Tuple.first talkingHeads) actor.hiddenLayers) then
+                let
+                    head =
+                        talkingHead time actor (List.map .name layers)
+                in
+                \layer ->
+                    if List.member layer.name headLayerNames then
+                        layer.name == head
+
+                    else
+                        shownByScripts layer
+
+            else
+                shownByScripts
+    in
     layers
         |> List.indexedMap Tuple.pair
-        |> List.filter
-            (\( _, layer ) ->
-                not (Set.member layer.name actor.hiddenLayers)
-                    && (layer.name /= blinkLayerName || (isBlinking time && Maybe.map .name actor.animation == Just "stand"))
-            )
+        |> List.filter (\( _, layer ) -> draws layer)
 
 
 {-| An actor's own animation bundle for this frame: the animation list it

@@ -1049,6 +1049,93 @@ suite =
                     Actor.visibleLayers (Time.millisToPosix 0) actor layers
                         |> List.map Tuple.first
                         |> Expect.equal [ 0, 2 ]
+            , describe "a talking actor's mouth (measured from DeloresDev: one of head1-head5 every 0.11 s, at random)" <|
+                let
+                    headLayers =
+                        List.map (\n -> testLayer ("head" ++ String.fromInt n)) (List.range 1 6)
+
+                    layers =
+                        testLayer "body" :: headLayers
+
+                    -- What DeloresDev's `hideDefaultLayers` leaves: head1 shown.
+                    resting actor =
+                        List.foldl (\n -> Actor.setLayerVisible ("head" ++ String.fromInt n) False) actor (List.range 2 6)
+
+                    talking id =
+                        Actor.make id "Taylor" |> resting |> Actor.say Color.white "Hello there, how are you?" []
+
+                    shown millis actor layerList =
+                        Actor.visibleLayers (Time.millisToPosix millis) actor layerList
+                            |> List.map (\( _, layer ) -> layer.name)
+
+                    -- The head shown in each of `count` consecutive 110 ms slots.
+                    headsOver count actor layerList =
+                        List.range 0 (count - 1)
+                            |> List.map (\slot -> shown (slot * 110 + 55) actor layerList |> List.filter (String.startsWith "head"))
+                in
+                [ test "exactly one head draws, and the body still does" <|
+                    \_ ->
+                        shown 500 (talking 1000) layers
+                            |> Expect.all
+                                [ List.member "body" >> Expect.equal True
+                                , List.filter (String.startsWith "head") >> List.length >> Expect.equal 1
+                                ]
+                , test "only head1 to head5, each about a fifth of the time" <|
+                    \_ ->
+                        let
+                            picks =
+                                headsOver 500 (talking 1000) layers |> List.concat
+
+                            share name =
+                                toFloat (List.length (List.filter ((==) name) picks)) / 500
+                        in
+                        ( List.length picks, List.map share [ "head1", "head2", "head3", "head4", "head5", "head6" ] |> List.map (\s -> s > 0.12 && s < 0.28) )
+                            |> Expect.equal ( 500, [ True, True, True, True, True, False ] )
+                , test "the same head all through a slot" <|
+                    \_ ->
+                        List.map (\millis -> shown millis (talking 1000) layers) [ 2210, 2260, 2309 ]
+                            |> (\all -> List.map ((==) (shown 2210 (talking 1000) layers)) all)
+                            |> Expect.equal [ True, True, True ]
+                , test "picked again from slot to slot, repeats allowed" <|
+                    \_ ->
+                        let
+                            heads =
+                                headsOver 200 (talking 1000) layers
+
+                            changes =
+                                List.map2 (/=) heads (List.drop 1 heads) |> List.filter identity |> List.length
+                        in
+                        -- An even pick out of five changes 80% of the time.
+                        Expect.all [ Expect.greaterThan 140, Expect.lessThan 180 ] changes
+                , test "two actors talking at once move their mouths differently" <|
+                    \_ ->
+                        headsOver 50 (talking 1000) layers |> Expect.notEqual (headsOver 50 (talking 1001) layers)
+                , test "a head the animation lacks shows as head1" <|
+                    \_ ->
+                        let
+                            fewer =
+                                [ testLayer "body", testLayer "head1", testLayer "head2" ]
+
+                            picks =
+                                headsOver 200 (talking 1000) fewer |> List.concat
+                        in
+                        ( List.all (\name -> name == "head1" || name == "head2") picks
+                        , List.length (List.filter ((==) "head1") picks) > 120
+                        )
+                            |> Expect.equal ( True, True )
+                , test "a silent actor shows the scripts' heads: head1" <|
+                    \_ ->
+                        shown 500 (Actor.make 1000 "Taylor" |> resting) layers
+                            |> Expect.equal [ "body", "head1" ]
+                , test "when the scripts hid head1 (another head set), the heads keep following hiddenLayers" <|
+                    \_ ->
+                        let
+                            otherSet =
+                                talking 1000 |> Actor.setLayerVisible "head1" False
+                        in
+                        shown 500 otherSet (layers ++ [ testLayer "head_nm1" ])
+                            |> Expect.equal [ "body", "head_nm1" ]
+                ]
             ]
         , describe "Actor.renderScale (the scene's scale curve applies by kind, not by the animation's shape)"
             [ test "a character follows the scene's scale" <|

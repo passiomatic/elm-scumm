@@ -1,6 +1,6 @@
 # Sounds
 
-How DeloresDev and TWP handle audio, what the Dinky scripts actually use, and the requirements that follow for this engine. It's a working design log, like the other `design/` docs. Nothing here is implemented yet: the engine has no audio at all, and every sound call in `Game/` is a comment marked `-- not ported: no audio yet`.
+How DeloresDev and TWP handle audio, what the Dinky scripts actually use, and the requirements that follow for this engine. It's a working design log, like the other `design/` docs. Phases 1 to 6 of the [roadmap](#roadmap) are done; what's left is under [Later](#later) and [Open questions](#open-questions).
 
 **Sources:**
 - DeloresDev, local checkout `~/Projects/DeloresDev`:
@@ -476,7 +476,7 @@ Not yet: volumes, pausing, `stopLocalSounds`, `stopAllSounds`, and the getters.
 - **`_sounds_playing`:** a `true`/`false` per handle, keyed by its string.
   - **`play` and `stop` set it at once.** Their effects only reach `Sounds` on the next frame, the way `_is_walking` turns true at once.
   - **Every frame, `Sound.syncPlaying` clears the handles that left `Sounds`.** A play that can't start (an unknown event, no table) is cleared at once, so nothing waits on it forever.
-  - **It grows by one key per sound played,** because Zak can't remove a key. Accepted for now (2026-10-14); key removal in elm-zak is the fix.
+  - **It grows by one key per sound played,** because Zak can't remove a key. Accepted for now (2026-10-14); the ways out are in [`_sounds_playing` grows without limit](#_sounds_playing-grows-without-limit).
 
 **Effects:** `sound_play`, `sound_stop` and `sound_finish` become three flat `WorldChange`s next to the actor ones: `SoundPlay`, `SoundStop`, `SoundFinish`. No wrapper type for now (decided 2026-10-14): that refactoring waits until the whole picture is clear, actors included.
 
@@ -573,4 +573,23 @@ Planned and decided 2026-10-14: music and ambience through a scene-entry hook, t
 
 ## Open questions
 
-None right now. The missing talk-blip audio was one, until talk-blips were dropped (see [Talk-blips](#talk-blips-jibber)).
+The missing talk-blip audio was one, until talk-blips were dropped (see [Talk-blips](#talk-blips-jibber)).
+
+### `_sounds_playing` grows without limit
+
+**The problem.** `Sound.is_playing` reads `_sounds_playing` (phase 4), which gains a key for every sound ever played: handles only count up, and Zak can't remove a key (`../elm-zak/guide/language/Tables.md`: setting `nil` keeps it). Footsteps alone add thousands per hour. Zak has no garbage collection, so nothing reclaims them, and once save games exist they'd carry the dead entries too.
+
+**Elm already owns the truth.** `PlayingModel.sounds` holds the playing sounds by handle and prunes ended ones every frame. `_sounds_playing` is only a read-only copy for scripts, the way `Actor.refreshLiveState` copies actor state, and `Sound.syncPlaying` keeps it up to date. Natives can't read `PlayingModel` themselves: they only get the Zak `World` and their arguments.
+
+**Why the `refreshLiveState` approach isn't enough on its own.** Actors are a fixed set of tables: `stampActor` overwrites fields that are always there, and reuses its point tables. Live sounds are a set whose members keep changing, so copying it into Zak leaves two choices:
+- reuse one table, and drop ended handles from it, which needs key removal;
+- build a fresh table each frame, which leaks one heap cell per frame instead of one key per sound.
+
+**Recycling handles** to keep the table small isn't an option either: a script still holding an old handle would see `is_playing` turn `true` when its number goes to a new sound. Handles that only count up are what make a stale handle safe.
+
+**Ways out** (listed 2026-10-15, not decided):
+1. **Key removal in elm-zak** (recommended): a host-side `Zak.removeField`, and `Table.remove` for scripts. `syncPlaying` deletes ended handles, so the copy matches `Sounds` exactly and only holds live sounds. A small language change, parked with the other elm-zak changes behind the API cleanup.
+2. **Copy into a plain value, not a table:** each frame Elm writes the live handles into a String global, and `is_playing` searches it. Strings take no heap cell, so nothing leaks and elm-zak doesn't change. It works today, but it's a hack.
+3. **Host data natives can read:** the `World` carries host state that natives read directly, so `is_playing` asks Elm's sounds with no copy at all. The cleanest version, but an elm-zak API design question for its API cleanup, not a quick fix.
+
+**A refinement for any of them:** since handles only count up, Elm could set a "synced up to" handle each frame, and `is_playing` would count every handle after it as playing. Then `play` wouldn't need to write ahead of Elm at all; only `stop` would still need its immediate write.

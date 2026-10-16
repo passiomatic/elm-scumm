@@ -89,12 +89,7 @@ actorHelpersSource =
     """
     let _base_actor = {
         _is_actor = true,
-        talkColor = function(self):
-            if Table.contains(self, "talk_color"):
-                return self.talk_color
-            end
-            return "#ffffffff"
-        end,
+        talk_color = "#ffffff",
         enter = function(self): return nil end,
         exit = function(self): return nil end,
         hide_default_layers = function(self):
@@ -117,7 +112,7 @@ actorHelpersSource =
         if not is_table(value):
             return false
         end
-        return Table.get_default(value, "_is_actor", false)
+        return "_is_actor" in value
     end
 
     let define_actor = function(name, table):
@@ -130,7 +125,7 @@ actorHelpersSource =
         _create_actor(name, actor)
         actor.hide_default_layers(actor)
         Actor.set_hotspot(actor, { x = -18, y = -25 }, { x = 18, y = 45 })
-        if Table.contains(actor, "init") and type(actor.init) == "function":
+        if Table.contains(actor, "init") and is_function(actor.init):
             actor.init(actor)
         end
         return actor
@@ -278,7 +273,7 @@ systemHelpersSource =
             Debug.log_warning(String.format("%s has no scene data", [name]))
         else:
             table._id = scene.id
-            Table.each(table, function(key, value):
+            Table.each(table, function(_, value):
                 if type(value) == "table" and "_key" in value:
                     _check_verbs(value, String.format("%s.%s", [name, value._key]))
                     if value._key in scene.objects:
@@ -310,17 +305,35 @@ systemHelpersSource =
     end
 
     let define_object = function(name, table):
-        if Table.get_default(table, "is_door", false):
-            let door = Table.clone(_base_door)
-            Table.each(table, function(key, value):
-                Table.set(door, key, value)
-                return nil
-            end)
+        if "is_door" in table:
+            let door = _with_base(_base_door, table)
+            if "no_animation" in table:
+                if not ("default_verb" in table):
+                    door.default_verb = "verb_use"
+                end
+                if not ("initial_state" in table):
+                    door.initial_state = "default"
+                end
+            end
             door._key = name
             return door
         end
+        if "is_drawer" in table:
+            let drawer = _with_base(_base_drawer, table)
+            drawer._key = name
+            return drawer
+        end
         table._key = name
         return table
+    end
+
+    let _with_base = function(base, table):
+        let object = Table.clone(base)
+        Table.each(table, function(key, value):
+            Table.set(object, key, value)
+            return nil
+        end)
+        return object
     end
 
     let _base_door = {
@@ -329,10 +342,14 @@ systemHelpersSource =
         autoclose = true,
         verb_open = function(self, noun2 = nil):
             if Actor.state(self) != OPEN:
-                Actor.set_state(self, OPEN)
+                if not ("no_animation" in self):
+                    Actor.set_state(self, OPEN)
+                end
                 let to = _to_door(self)
                 if to != nil:
-                    Actor.set_state(to, OPEN)
+                    if not ("no_animation" in to):
+                        Actor.set_state(to, OPEN)
+                    end
                     to.default_verb = "verb_use"
                 end
                 Sound.play(_door_sound(self, "open", Sounds.door_open))
@@ -342,28 +359,75 @@ systemHelpersSource =
         end,
         verb_close = function(self, noun2 = nil):
             if Actor.state(self) != CLOSED:
-                Actor.set_state(self, CLOSED)
+                if not ("no_animation" in self):
+                    Actor.set_state(self, CLOSED)
+                end
                 let to = _to_door(self)
                 if to != nil:
-                    Actor.set_state(to, CLOSED)
-                    to.default_verb = "verb_open"
+                    if "no_animation" in to:
+                        to.default_verb = "verb_use"
+                    else:
+                        Actor.set_state(to, CLOSED)
+                        to.default_verb = "verb_open"
+                    end
                 end
                 Sound.play(_door_sound(self, "close", Sounds.door_close))
             end
-            self.default_verb = "verb_open"
+            if "no_animation" in self:
+                self.default_verb = "verb_use"
+            else:
+                self.default_verb = "verb_open"
+            end
             return nil
         end,
         verb_use = function(self, noun2 = nil):
             let to = _to_door(self)
-            if Actor.state(self) == OPEN and to != nil:
+            if (Actor.state(self) == OPEN or "no_animation" in self) and to != nil:
                 exit_scene_from_door(self, to)
             end
             return nil
         end,
-        verb_ok_open = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
-        verb_ok_close = function(self, noun2 = nil): return Actor.state(self) == OPEN end,
-        verb_ok_use = function(self, noun2 = nil): return Actor.state(self) == OPEN end
+        verb_ok_open = function(self, noun2 = nil): return Actor.state(self) != OPEN and not ("no_animation" in self) end,
+        verb_ok_close = function(self, noun2 = nil): return Actor.state(self) == OPEN and not ("no_animation" in self) end,
+        verb_ok_use = function(self, noun2 = nil): return Actor.state(self) == OPEN or "no_animation" in self end
     }
+
+    let _base_drawer = {
+        name = "drawer",
+        initial_state = CLOSED,
+        default_verb = "verb_open",
+        verb_open = function(self, noun2 = nil):
+            if Actor.state(self) != OPEN:
+                Actor.set_state(self, OPEN)
+                Sound.play(Sounds.drawer_open)
+            end
+            _drawer_default_verb(self, "verb_close")
+            return nil
+        end,
+        verb_close = function(self, noun2 = nil):
+            if Actor.state(self) != CLOSED:
+                Actor.set_state(self, CLOSED)
+                Sound.play(Sounds.drawer_close)
+            end
+            _drawer_default_verb(self, "verb_open")
+            return nil
+        end,
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "It's just a drawer.")
+            return nil
+        end,
+        verb_ok_look_in = function(self, noun2 = nil): return Actor.state(self) == OPEN end,
+        verb_ok_look_at = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
+        verb_ok_open = function(self, noun2 = nil): return Actor.state(self) != OPEN end,
+        verb_ok_close = function(self, noun2 = nil): return Actor.state(self) == OPEN end
+    }
+
+    let _drawer_default_verb = function(drawer, verb):
+        if drawer.default_verb == "verb_open" or drawer.default_verb == "verb_close":
+            drawer.default_verb = verb
+        end
+        return nil
+    end
 
     let _door_sound = function(door, which, default):
         let sounds = Table.get_default(door, "door_sound", nil)
@@ -382,7 +446,8 @@ systemHelpersSource =
     end
 
     let exit_scene_from_door = function(from, to):
-        if "verb_open" in to:
+        let no_animation = "no_animation" in to
+        if "verb_open" in to and not no_animation:
             Actor.set_state(to, OPEN, true)
         end
         Scene.enter_from(to)
@@ -393,7 +458,11 @@ systemHelpersSource =
             Actor.walk_forward(Actor.current(), Table.get_default(to, "walk_forward", 4))
         end
         if Table.get_default(to, "autoclose", false):
-            to.default_verb = "verb_open"
+            if no_animation:
+                to.default_verb = "verb_use"
+            else:
+                to.default_verb = "verb_open"
+            end
             Thread.start(function():
                 Thread.wait_for(0.1)
                 to.verb_close(to)
@@ -844,7 +913,7 @@ systemHelpersSource =
     end
 
     let _on_trigger = function(trigger, actor, entered):
-        if Table.get_default(trigger, "once", false):
+        if "once" in trigger:
             Scene.enable_trigger(trigger, false)
         end
         let callback = Table.get_default(trigger, "trigger_leave", nil)
@@ -940,7 +1009,7 @@ inventoryHelpersSource =
         if actor == nil:
             actor = Actor.current()
         end
-        if not Table.get_default(object, "_is_inventory", false):
+        if not ("_is_inventory" in object):
             Debug.log_warning(String.format("pickup_object: %s is not an inventory item", [String.from(Table.get_default(object, "_key", "?"))]))
             return nil
         end

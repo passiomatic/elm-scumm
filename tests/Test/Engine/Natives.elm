@@ -119,18 +119,18 @@ suite =
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "gets talkColor/enter/exit from _base_actor even though the caller's table didn't define them" <|
+            , test "gets talk_color from _base_actor when the caller's table didn't set one" <|
                 \_ ->
                     run """
                         let a = define_actor("Taylor", { health = 100 })
-                        return a.talkColor(a)
+                        return a.talk_color
                         """
-                        |> Expect.equal (Ok (String "#ffffffff"))
-            , test "talkColor reads the actor's own talk_color when it set one" <|
+                        |> Expect.equal (Ok (String "#ffffff"))
+            , test "the actor's own talk_color wins over _base_actor's" <|
                 \_ ->
                     run """
                         let a = define_actor("Taylor", { talk_color = "#bd8cbfff" })
-                        return a.talkColor(a)
+                        return a.talk_color
                         """
                         |> Expect.equal (Ok (String "#bd8cbfff"))
             , test "the caller's own field of the same name as a _base_actor field wins -- Table.each runs after the clone, overwriting the template's copy" <|
@@ -170,7 +170,7 @@ suite =
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "an actor's own hide_default_layers override wins -- same override semantics as enter/talkColor" <|
+            , test "an actor's own hide_default_layers override wins -- same override semantics as enter/talk_color" <|
                 \_ ->
                     case
                         runWithState
@@ -332,12 +332,13 @@ suite =
                 \_ ->
                     run "return define_object(\"hotDog1\")"
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
-            , test "a non-table second argument is a NotATable, same as define_actor/define_scene -- nothing bespoke" <|
+            , test "a non-table second argument is an error -- nothing bespoke" <|
                 \_ ->
-                    -- The first field define_object reads is `is_door` (doors
-                    -- start from `_base_door`), before it stamps `_id`.
+                    -- The first thing define_object does is look for
+                    -- `"is_door" in table` (doors start from `_base_door`),
+                    -- before it stamps `_id`; `in` takes an array or a table.
                     run "return define_object(\"hotDog1\", 1)"
-                        |> Expect.equal (Err (NotATable (Number 1) "is_door"))
+                        |> Expect.equal (Err (TypeError { expected = "Array or Table", got = Number 1 }))
             , test "define_object is not part of the language's own stdlib either" <|
                 \_ ->
                     (Zak.init [] |> Zak.run "return define_object(\"hotDog1\", { name = \"hot dog\" })" |> Result.map Tuple.first)

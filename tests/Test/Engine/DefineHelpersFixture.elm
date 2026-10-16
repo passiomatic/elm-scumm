@@ -184,6 +184,25 @@ soundHelpersSource =
         return nil
     end
 
+    let _room_music_sid = nil
+
+    let play_room_music = function(music):
+        _music_sid = Sound.stop(_music_sid)
+        _room_music_sid = Sound.stop(_room_music_sid)
+        _room_music_sid = Sound.play_global(music)
+        return nil
+    end
+
+    let stop_room_music = function():
+        _room_music_sid = Sound.stop(_room_music_sid)
+        if _music_sid == nil and _playing_pool != nil:
+            let pool = _playing_pool
+            _playing_pool = nil
+            start_music_pool(pool)
+        end
+        return nil
+    end
+
     let start_ambient = function(sound):
         if sound == _ambient_sound:
             return nil
@@ -343,12 +362,12 @@ systemHelpersSource =
         verb_open = function(self, noun2 = nil):
             if Actor.state(self) != OPEN:
                 if not ("no_animation" in self):
-                    Actor.set_state(self, OPEN)
+                    _set_door_state(self, OPEN)
                 end
                 let to = _to_door(self)
                 if to != nil:
                     if not ("no_animation" in to):
-                        Actor.set_state(to, OPEN)
+                        _set_door_state(to, OPEN)
                     end
                     to.default_verb = "verb_use"
                 end
@@ -360,14 +379,14 @@ systemHelpersSource =
         verb_close = function(self, noun2 = nil):
             if Actor.state(self) != CLOSED:
                 if not ("no_animation" in self):
-                    Actor.set_state(self, CLOSED)
+                    _set_door_state(self, CLOSED)
                 end
                 let to = _to_door(self)
                 if to != nil:
                     if "no_animation" in to:
                         to.default_verb = "verb_use"
                     else:
-                        Actor.set_state(to, CLOSED)
+                        _set_door_state(to, CLOSED)
                         to.default_verb = "verb_open"
                     end
                 end
@@ -429,6 +448,14 @@ systemHelpersSource =
         return nil
     end
 
+    let _set_door_state = function(door, state, instant = false):
+        Actor.set_state(door, state, instant)
+        if "state_change" in door:
+            door.state_change(door)
+        end
+        return nil
+    end
+
     let _door_sound = function(door, which, default):
         let sounds = Table.get_default(door, "door_sound", nil)
         if sounds == nil:
@@ -448,7 +475,7 @@ systemHelpersSource =
     let exit_scene_from_door = function(from, to):
         let no_animation = "no_animation" in to
         if "verb_open" in to and not no_animation:
-            Actor.set_state(to, OPEN, true)
+            _set_door_state(to, OPEN, true)
         end
         Scene.enter_from(to)
         let entered = Table.get_default(to, "entered_using", nil)

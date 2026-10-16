@@ -164,8 +164,10 @@ end
 #  defined yet when this one is, the reason the real one is a lazy `@`.
 #
 #  Opening or closing a door does the same to its `to_door`, and each one
-#  switches its own `default_verb` between open and use. That's what the
-#  real `stateChange` hook does too; it isn't ported as a hook.
+#  switches its own `default_verb` between open and use, as the real
+#  `stateChange` wrapper does. A door's own `state_change(self)` runs after
+#  each of its state changes (`_set_door_state`), as the real `stateChange`
+#  it wraps.
 #
 #  Opening or closing plays the door's `door_sound` (`{ open = ...,
 #  close = ... }`), else `Sounds.door_open`/`door_close`. The real close
@@ -190,12 +192,12 @@ let _base_door = {
     verb_open = function(self, noun2 = nil):
         if Actor.state(self) != OPEN:
             if not ("no_animation" in self):
-                Actor.set_state(self, OPEN)
+                _set_door_state(self, OPEN)
             end
             let to = _to_door(self)
             if to != nil:
                 if not ("no_animation" in to):
-                    Actor.set_state(to, OPEN)
+                    _set_door_state(to, OPEN)
                 end
                 to.default_verb = "verb_use"
             end
@@ -207,14 +209,14 @@ let _base_door = {
     verb_close = function(self, noun2 = nil):
         if Actor.state(self) != CLOSED:
             if not ("no_animation" in self):
-                Actor.set_state(self, CLOSED)
+                _set_door_state(self, CLOSED)
             end
             let to = _to_door(self)
             if to != nil:
                 if "no_animation" in to:
                     to.default_verb = "verb_use"
                 else:
-                    Actor.set_state(to, CLOSED)
+                    _set_door_state(to, CLOSED)
                     to.default_verb = "verb_open"
                 end
             end
@@ -290,6 +292,18 @@ let _drawer_default_verb = function(drawer, verb):
     return nil
 end
 
+# Sets a door's state, then runs its own `state_change(door)`, if it has
+# one: the real `stateChange`, which DeloresDev calls whenever an object's
+# state changes. The Bathroom relights itself through it as its door
+# opens or closes, from either side.
+let _set_door_state = function(door, state, instant = false):
+    Actor.set_state(door, state, instant)
+    if "state_change" in door:
+        door.state_change(door)
+    end
+    return nil
+end
+
 # The door's own `door_sound` for `which` (`"open"`/`"close"`), else
 # `default`.
 let _door_sound = function(door, which, default):
@@ -344,7 +358,7 @@ end
 let exit_scene_from_door = function(from, to):
     let no_animation = "no_animation" in to
     if "verb_open" in to and not no_animation:
-        Actor.set_state(to, OPEN, true)
+        _set_door_state(to, OPEN, true)
     end
     Scene.enter_from(to)
     let entered = Table.get_default(to, "entered_using", nil)

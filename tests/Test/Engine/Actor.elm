@@ -506,6 +506,19 @@ suite =
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "a door's own state_change runs when its pair opens it from the other side, and sees the new state" <|
+                \_ ->
+                    returns "let seen = []\ndoors.diner.state_change = function(self):\n    Array.push(seen, Actor.state(self))\n    return nil\nend\ndoors.street.verb_open(doors.street)\nreturn String.join(seen, \",\")"
+                        |> Expect.equal (Ok (String "open"))
+            , test "a door's own state_change runs when it closes itself too" <|
+                \_ ->
+                    returns "let seen = []\ndoors.street._state = \"open\"\ndoors.street.state_change = function(self):\n    Array.push(seen, Actor.state(self))\n    return nil\nend\ndoors.street.verb_close(doors.street)\nreturn String.join(seen, \",\")"
+                        |> Expect.equal (Ok (String "closed"))
+            , test "a no_animation door starts in its default state, defaults to use, and can't be opened or closed" <|
+                \_ ->
+                    runWithScene "let d = define_object(\"d\", { is_door = true, no_animation = true })\nreturn String.format(\"%s %s %s %s\", [d.initial_state, d.default_verb, String.from(d.verb_ok_open(d)), String.from(d.verb_ok_use(d))])"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (String "default verb_use false true"))
             , test "opening an already open door changes nothing" <|
                 \_ ->
                     run "doors.street._state = \"open\"\ndoors.street.verb_open(doors.street)\nreturn nil"

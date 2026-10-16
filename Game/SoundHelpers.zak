@@ -48,6 +48,32 @@ let start_music_pool = function(pool):
     return nil
 end
 
+# DeloresDev's `local_music_sid`: a scene's own music, over the pool's.
+let _room_music_sid = nil
+
+# Real `playRoomMusic(music)`: a scene's own music instead of the pool's
+# (the Bathroom's, while its lights are off). The real one mutes the
+# pool's music (`soundVolume(global_music_sid, 0.0)`) and lets it play on
+# underneath; there's no volume control here, so it stops, and
+# `stop_room_music` starts it again from the top.
+let play_room_music = function(music):
+    _music_sid = Sound.stop(_music_sid)
+    _room_music_sid = Sound.stop(_room_music_sid)
+    _room_music_sid = Sound.play_global(music)
+    return nil
+end
+
+# Real `stopRoomMusic()`: the pool's music back.
+let stop_room_music = function():
+    _room_music_sid = Sound.stop(_room_music_sid)
+    if _music_sid == nil and _playing_pool != nil:
+        let pool = _playing_pool
+        _playing_pool = nil
+        start_music_pool(pool)
+    end
+    return nil
+end
+
 # Real `startAmbient(sound)`, minus its `-1` form (stopping), which
 # `stop_ambient` does: plays `sound` as the ambience, unless it already
 # is.

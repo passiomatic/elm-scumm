@@ -229,7 +229,7 @@ array.
 -}
 type alias LayerEntry =
     { name : List String
-    , parallax : Float
+    , parallax : Vec2
     , zOrder : Int
     }
 
@@ -460,9 +460,33 @@ layerCodec : Codec LayerEntry
 layerCodec =
     Codec.object LayerEntry
         |> Codec.field "name" .name (Codec.list Codec.string)
-        |> Codec.field "parallax" .parallax Codec.float
+        |> Codec.field "parallax" .parallax parallaxCodec
         |> Codec.field "zOrder" .zOrder Codec.int
         |> Codec.buildObject
+
+
+{-| How fast a layer pans with the camera, per axis. A plain number `p`
+is `(p, 1)`: it pans sideways at `p` and vertically with the background,
+as TWP's `parseParallax` reads a number (`room.cpp:54-62`). An `{ x, y }`
+pair sets both, from `.wimpy`'s `(x,y)` (CityHall's and BookStore's
+layers, both taller than the screen). Written back the same way: a
+number when `y` is 1.
+-}
+parallaxCodec : Codec Vec2
+parallaxCodec =
+    Codec.build
+        (\parallax ->
+            if parallax.y == 1 then
+                Codec.encodeToValue Codec.float parallax.x
+
+            else
+                Codec.encodeToValue Vector2.codec parallax
+        )
+        (Decode.oneOf
+            [ Decode.float |> Decode.map (\x -> Vector2.vec2 x 1)
+            , Codec.decoder Vector2.codec
+            ]
+        )
 
 
 {-| Still an ordinary `Codec.object` composition — `kind` is one explicit
@@ -1003,7 +1027,7 @@ scaleFrom previous rest y =
 -- GEOMETRY / Z-ORDER HELPERS (shared by the WebGL renderer below)
 
 
-{-| `background` treated as one more `LayerEntry` (`parallax = 1`, the
+{-| `background` treated as one more `LayerEntry` (`parallax = (1, 1)`, the
 same "pans at the normal rate" default every real per-object parallax
 value already falls back to when absent) at `zOrder = 0`, sorting it in
 alongside `scene.layers` -- matching `Tools/SceneStudio.elm`'s own
@@ -1011,7 +1035,7 @@ alongside `scene.layers` -- matching `Tools/SceneStudio.elm`'s own
 -}
 allSceneLayers : Scene -> List LayerEntry
 allSceneLayers scene =
-    LayerEntry scene.background 1 0
+    LayerEntry scene.background (Vector2.vec2 1 1) 0
         :: scene.layers
         |> List.sortBy .zOrder
 
@@ -1109,7 +1133,7 @@ needs at draw time (`layerZOrder`'s sort key, the parallax uniform).
 -}
 type alias LayerMesh =
     { sortKey : Int
-    , parallax : Float
+    , parallax : Vec2
     , mesh : Mesh Vertex
     }
 
@@ -1180,15 +1204,15 @@ type alias Vertex =
 (post camera/parallax) to clip space -- see `Main.elm`'s own projection
 builder for why `top`/`bottom` are swapped (flips Y so "down" stays
 "down" instead of WebGL's own Y-up clip space). `cameraOffset`/
-`parallax` together compute `-camera.x * layer.parallax` in the vertex
-shader. `atlas` is the loaded sprite-sheet texture every entity built
+`parallax` together compute `-camera * layer.parallax`, per axis, in the
+vertex shader. `atlas` is the loaded sprite-sheet texture every entity built
 here samples from. No lighting: tile art is never lit, it's already
 painted with the scene's light (`Engine.Lighting`).
 -}
 type alias Uniforms =
     { projection : Mat4
     , cameraOffset : V2.Vec2
-    , parallax : Float
+    , parallax : V2.Vec2
     , atlas : Texture
     }
 
@@ -1201,7 +1225,7 @@ attribute vec2 position;
 attribute vec2 uv;
 uniform mat4 projection;
 uniform vec2 cameraOffset;
-uniform float parallax;
+uniform vec2 parallax;
 varying vec2 vUv;
 
 void main () {
@@ -1235,7 +1259,7 @@ void main () {
 {-| One layer's entity: its prebuilt mesh, drawn with the camera and the
 layer's parallax as uniforms.
 -}
-layerEntity : Mat4 -> Vec2 -> Float -> Texture -> Mesh Vertex -> Entity
+layerEntity : Mat4 -> Vec2 -> Vec2 -> Texture -> Mesh Vertex -> Entity
 layerEntity projection camera parallax atlas mesh =
     WebGL.entityWith
         [ Blend.add Blend.srcAlpha Blend.oneMinusSrcAlpha ]
@@ -1244,7 +1268,7 @@ layerEntity projection camera parallax atlas mesh =
         mesh
         { projection = projection
         , cameraOffset = toGL camera
-        , parallax = parallax
+        , parallax = toGL parallax
         , atlas = atlas
         }
 

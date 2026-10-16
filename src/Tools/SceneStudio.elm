@@ -90,9 +90,9 @@ sum of every earlier tile's own `sourceSize.width`; the trimmed frame
 within each tile still sits at its own `offset`, exactly like the
 single-tile case already worked.
 
-`LayerEntry.parallax` staying a single `Float` (rather than a 2D
-vector) is still fine — no real data here (`Bank.json` or
-`AStreet.wimpy`) ever sets a distinct vertical parallax rate.
+`LayerEntry.parallax` is a 2D vector, as in TWP: CityHall's and
+BookStore's layers set a vertical rate too. The studio's camera never
+moves vertically, so only its `x` shows here.
 
 **Objects are anchored at their sprite's _center_, not their top-left —
 confirmed against `engines/twp/scenegraph.cpp`'s `Anim::drawCore`**:
@@ -2103,7 +2103,7 @@ layer regardless of visibility.
 -}
 allSceneLayers : Scene -> List LayerEntry
 allSceneLayers scene =
-    LayerEntry scene.background 1 0
+    LayerEntry scene.background (Vector2.vec2 1 1) 0
         :: scene.layers
         |> List.sortBy .zOrder
 
@@ -2119,7 +2119,7 @@ viewParallaxLayer imageUrl sheet layer =
         , style "left" "0"
         , style "top" "0"
         , style "z-index" (zIndexFor layer.zOrder)
-        , style "transform" ("translateX(" ++ px (-cameraX * layer.parallax) ++ ")")
+        , style "transform" ("translateX(" ++ px (-cameraX * layer.parallax.x) ++ ")")
         ]
         (viewTiles imageUrl sheet layer.name)
 

@@ -65,11 +65,20 @@ def names_list(value):
     return [value]
 
 
+def parallax(value):
+    """A layer's `parallax`: a plain number stays one (Engine.Scene reads
+    it as `(p, 1)`, as TWP does); an `(x,y)` pair (CityHall, BookStore)
+    becomes `{x, y}`."""
+    if isinstance(value, (list, tuple)):
+        return vec2(value)
+    return value
+
+
 def convert_layer(layer):
     return OrderedDict(
         [
             ("name", names_list(layer["name"])),
-            ("parallax", layer["parallax"]),
+            ("parallax", parallax(layer["parallax"])),
             ("zOrder", layer["zsort"]),
         ]
     )

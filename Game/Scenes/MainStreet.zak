@@ -24,8 +24,7 @@
 #    - Willie: `meetWillie`/`WillieMeetTrigger`, his shop's flashback
 #      (`willieTrigger`), and the bullet hole's (`flashBulletHole`).
 #    - `heardAbout`, the flashbacks' clue.
-#    - where `cityHallDoor` leads: City Hall isn't a scene yet.
-#      `BStreetDoor` and `highwayDoor` are dead ends by design.
+#    - `BStreetDoor` and `highwayDoor` are dead ends by design.
 #
 #  Objects with no script in the real game either (the stars, the spots,
 #  `bulletHole`, `alleyBlueNeon`, `dinerSign`, `pillowStore`, ...) stay
@@ -356,14 +355,14 @@ let defineMainStreet = function():
             end
         }),
 
-        # Real `cityHallDoor` (MainStreet.dinky:446-453). `to_door =
-        # @CityHall.mainStreetDoor` -- not ported: City Hall isn't a scene
-        # yet, so the door opens and closes but leads nowhere.
+        # Real `cityHallDoor` (MainStreet.dinky:446-453).
         cityHallDoor = define_object("cityHallDoor", {
             name = "City Hall door",
             photo_name = "the City Hall door",
             is_door = true,
-            verb_use_desc = "Enter City Hall"
+            verb_use_text = "Enter",
+            verb_use_desc = "Enter City Hall",
+            to_door = function(): return CityHall.mainStreetDoor end
         }),
 
         # Real `trafficCone1`..`3` (MainStreet.dinky:456-489): the other two

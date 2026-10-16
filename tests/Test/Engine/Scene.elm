@@ -17,6 +17,7 @@ import Engine.Walkbox exposing (Walkbox)
 import Engine.Rect as Rect exposing (Rect)
 import Expect
 import Json.Decode
+import Json.Encode
 import Test exposing (Test, describe, test)
 import Test.Engine.BankFixture as BankFixture
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
@@ -352,11 +353,29 @@ suite =
                                 , ambientLight = Color.Extra.fromString "#a18993ff"
                                 }
                             )
-            , test "layers" <|
+            , test "layers: a plain-number parallax pans sideways only, (p, 1), as TWP reads it" <|
                 \_ ->
                     decode sample
                         |> Result.map .layers
-                        |> Expect.equal (Ok [ LayerEntry [ "near_foreground" ] 1.35 -2 ])
+                        |> Expect.equal (Ok [ LayerEntry [ "near_foreground" ] (Vec2 1.35 1) -2 ])
+            , test "layers: an { x, y } parallax sets both axes (CityHall's, BookStore's)" <|
+                \_ ->
+                    decode (String.replace "\"parallax\": 1.35" "\"parallax\": {\"x\": 1.35, \"y\": 1.2}" sample)
+                        |> Result.map .layers
+                        |> Expect.equal (Ok [ LayerEntry [ "near_foreground" ] (Vec2 1.35 1.2) -2 ])
+            , test "layers: a parallax is written back as it was read, a number or { x, y }" <|
+                \_ ->
+                    let
+                        withPair =
+                            String.replace "\"parallax\": 1.35" "\"parallax\": {\"x\": 1.35, \"y\": 1.35}" sample
+
+                        roundTrip source =
+                            decode source
+                                |> Result.map (Codec.encodeToValue Scene.codec >> Json.Decode.decodeValue (Json.Decode.at [ "layers" ] (Json.Decode.index 0 (Json.Decode.field "parallax" Json.Decode.value))))
+                                |> Result.map (Result.map (Json.Encode.encode 0))
+                    in
+                    ( roundTrip sample, roundTrip withPair )
+                        |> Expect.equal ( Ok (Ok "1.35"), Ok (Ok "{\"x\":1.35,\"y\":1.35}") )
             , test "objects: kind is derived from prop/trigger/spot presence, not decoded from one JSON key" <|
                 \_ ->
                     decode sample
@@ -604,10 +623,10 @@ suite =
                         |> Result.map .layers
                         |> Expect.equal
                             (Ok
-                                [ LayerEntry [ "near_foreground" ] 1.35 -2
-                                , LayerEntry [ "foreground" ] 1.2 -1
-                                , LayerEntry [ "sky" ] 0.25 2
-                                , LayerEntry [ "hills" ] 0.75 1
+                                [ LayerEntry [ "near_foreground" ] (Vec2 1.35 1) -2
+                                , LayerEntry [ "foreground" ] (Vec2 1.2 1) -1
+                                , LayerEntry [ "sky" ] (Vec2 0.25 1) 2
+                                , LayerEntry [ "hills" ] (Vec2 0.75 1) 1
                                 ]
                             )
             , test "the trimmed fixture's 5 real objects, by kind -- one of each ObjectKind, plus a second Default" <|

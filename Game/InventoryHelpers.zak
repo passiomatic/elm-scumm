@@ -80,7 +80,7 @@ let pickup_object = function(object, actor = nil, silent = false):
     if actor == nil:
         actor = Actor.current()
     end
-    if not Table.get_default(object, "_is_inventory", false):
+    if not ("_is_inventory" in object):
         Debug.log_warning(String.format("pickup_object: %s is not an inventory item", [String.from(Table.get_default(object, "_key", "?"))]))
         return nil
     end

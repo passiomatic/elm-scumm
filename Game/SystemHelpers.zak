@@ -115,7 +115,7 @@ end
 # The object's `_id` is stamped by the scene it's defined in
 # (`define_scene`); here it only gets its name.
 let define_object = function(name, table):
-    if Table.get_default(table, "is_door", false):
+    if "is_door" in table:
         let door = _with_base(_base_door, table)
         # Real `_initObject`: a door with no open/closed art stays in its
         # `default` state and is used, never opened.
@@ -130,7 +130,7 @@ let define_object = function(name, table):
         door._key = name
         return door
     end
-    if Table.get_default(table, "is_drawer", false):
+    if "is_drawer" in table:
         let drawer = _with_base(_base_drawer, table)
         drawer._key = name
         return drawer
@@ -1172,7 +1172,7 @@ end
 # callback in a thread of its own, so the callback can wait and stops when
 # the scene is left.
 let _on_trigger = function(trigger, actor, entered):
-    if Table.get_default(trigger, "once", false):
+    if "once" in trigger:
         Scene.enable_trigger(trigger, false)
     end
     let callback = Table.get_default(trigger, "trigger_leave", nil)

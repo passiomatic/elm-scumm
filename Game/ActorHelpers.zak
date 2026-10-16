@@ -51,7 +51,7 @@ let is_actor = function(value):
     if not is_table(value):
         return false
     end
-    return Table.get_default(value, "_is_actor", false)
+    return "_is_actor" in value
 end
 
 let define_actor = function(name, table):

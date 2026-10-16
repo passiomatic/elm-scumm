@@ -48,6 +48,18 @@ mainStreet =
     sceneLighting "#6097b2ff" [ light 2 (vec2 1752 156) "#d4d487" 23 100 Nothing ]
 
 
+{-| The Alleyway's ambient and its two neon lights, as in
+`Game/Scenes/Alleyway.json`: same position and radii, a dim purple (#0)
+and the brighter one that flickers with the sign (#1).
+-}
+alleyway : Lighting
+alleyway =
+    sceneLighting "#575757ff"
+        [ light 0 (vec2 298 113) "#9962a5" 0 190 (Just (Rect -198 -5 222 47))
+        , light 1 (vec2 298 113) "#9c81f0" 0 190 (Just (Rect -198 -5 222 47))
+        ]
+
+
 {-| AStreet's trash-can fire (#0), as in `Game/Scenes/AStreet.json`: it
 flickers between pale yellow and orange.
 -}
@@ -171,15 +183,41 @@ suite =
                     Lighting.enableLight 7 False diner
                         |> Expect.equal diner
             ]
-        , test "two lights at full strength add their pulls, clamped to 0..1 (an assumption, not yet measured)" <|
-            \_ ->
-                sceneLighting "#808080ff"
-                    [ light 0 (vec2 0 0) "#ff8080" 10 20 Nothing
-                    , light 1 (vec2 0 0) "#80ff80" 10 20 Nothing
-                    ]
-                    |> (\lighting -> Lighting.tintAt noon lighting (vec2 0 0))
-                    |> rgb
-                    |> Expect.equal (rgb (Color.rgb 1 1 (128 / 255)))
+        , describe "overlapping lights mix one after another, in id order (measured from a recording of DeloresDev's Alleyway neon)"
+            [ test "the Alleyway neon going out dims Delores by the recorded ratio" <|
+                \_ ->
+                    let
+                        -- 87.4 px left of the lights: f = 0.54, the fit to the recording.
+                        feet =
+                            vec2 210.6 113
+
+                        lit =
+                            Lighting.tintAt noon alleyway feet |> rgb
+
+                        out =
+                            Lighting.tintAt noon (Lighting.enableLight 1 False alleyway) feet |> rgb
+
+                        ratio ( r1, g1, b1 ) ( r2, g2, b2 ) =
+                            [ r1 / r2, g1 / g2, b1 / b2 ]
+                    in
+                    ratio out lit
+                        |> List.map2 (\measured value -> abs (measured - value) < 0.01) [ 0.865, 0.828, 0.682 ]
+                        |> Expect.equal [ True, True, True ]
+            , test "at full strength, the light with the higher id wins" <|
+                \_ ->
+                    sceneLighting "#808080ff"
+                        [ light 0 (vec2 0 0) "#ff8080" 10 20 Nothing
+                        , light 1 (vec2 0 0) "#80ff80" 10 20 Nothing
+                        ]
+                        |> (\lighting -> Lighting.tintAt noon lighting (vec2 0 0))
+                        |> rgb
+                        |> Expect.equal (rgb (Color.Extra.fromString "#80ff80"))
+            , test "id order, not list order" <|
+                \_ ->
+                    Lighting.tintAt noon { alleyway | lights = List.reverse alleyway.lights } (vec2 210.6 113)
+                        |> rgb
+                        |> Expect.equal (Lighting.tintAt noon alleyway (vec2 210.6 113) |> rgb)
+            ]
         , describe "a fire's flicker (measured from a recording of DeloresDev's AStreet fire)"
             (let
                 slots =

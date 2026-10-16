@@ -28,9 +28,10 @@ TWP's per-pixel `ambient + Σ lights`:
     `outerRadius`, by the distance from the light to the actor's feet;
   - a light with a clipping rect only counts when the feet are inside it
     (the rects are floor zones);
-  - several lights add their pulls toward their own colors, clamped to
-    `0..1` per channel -- **an assumption**: no screenshot has shown two
-    lights on one actor yet.
+  - several lights mix one after another, in `id` order: each moves the
+    tint so far toward its own color by its own `f`. Measured from a
+    recording of the Alleyway's neon, whose lights 0 and 1 overlap
+    (`design/Lighting.md`, "Overlapping lights").
 
 A fire's light flickers (`Light.flicker`, `colorAt`).
 
@@ -149,15 +150,13 @@ flickerCodec =
 
 
 {-| The tint at `time` for an actor whose feet are at `feet` (scene
-pixels), lit by `lighting`.
+pixels), lit by `lighting`: the ambient, mixed toward each light that's
+on, in `id` order.
 -}
 tintAt : Posix -> Lighting -> Vec2 -> Color
 tintAt time lighting feet =
     let
-        ambient =
-            Color.toRgba lighting.ambient
-
-        pull light =
+        mixToward light tint =
             let
                 f =
                     if inClip feet light then
@@ -168,22 +167,25 @@ tintAt time lighting feet =
 
                 color =
                     Color.toRgba (colorAt time light)
+
+                between from to =
+                    from + (to - from) * f
             in
-            { red = f * (color.red - ambient.red)
-            , green = f * (color.green - ambient.green)
-            , blue = f * (color.blue - ambient.blue)
+            { red = between tint.red color.red
+            , green = between tint.green color.green
+            , blue = between tint.blue color.blue
             }
 
-        pulls =
-            List.map pull (List.filter .on lighting.lights)
+        ambient =
+            Color.toRgba lighting.ambient
 
-        channel ambientValue part =
-            clamp 0 1 (ambientValue + List.sum (List.map part pulls))
+        tinted =
+            lighting.lights
+                |> List.filter .on
+                |> List.sortBy .id
+                |> List.foldl mixToward { red = ambient.red, green = ambient.green, blue = ambient.blue }
     in
-    Color.rgb
-        (channel ambient.red .red)
-        (channel ambient.green .green)
-        (channel ambient.blue .blue)
+    Color.rgb tinted.red tinted.green tinted.blue
 
 
 {-| Turns the light `id` on or off: DeloresDev's `roomLightEnable(id,

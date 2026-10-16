@@ -84,7 +84,7 @@ What follows from it:
 - **The clipping rects are floor zones, tested at the feet.** The dev build draws them: lights #3–#5's cover the floor in front of the stools (room y 106–154), light #2's the strip behind the counter where Dave stands (y 73–105). A floor-only rect tested per pixel would light only actors' legs.
 - **Not settled:**
   - Delores near the Diner door measures about 90% where the model predicts 100%. Her feet are right at light #0's inner radius (62), and my estimate of their position is rough.
-  - Overlapping lights: the second Diner shot has Dave under lights #2 and #4, but in a different pose, so his pixels can't be matched to the raw art reliably. The ratios I got exceed 1 in green and blue, which hints that overlapping lights add, but that's too weak to rely on.
+  - Overlapping lights: the second Diner shot has Dave under lights #2 and #4, but in a different pose, so his pixels can't be matched to the raw art reliably. The ratios I got exceed 1 in green and blue, which hinted that overlapping lights add; a later recording settled it the other way (see "Overlapping lights").
 - **An aside, camera:** the dev build's Room Info panel shows the Diner's camera center at 170,90, with bounds 170–310 in a 480-px room: DeloresDev's camera stops 10 px short of each edge. Ours goes to 160–320.
 
 ## The fire's flicker
@@ -124,12 +124,31 @@ Checked in our game (Chromium, 20 screenshots inside the QuickiePal): the same t
 
 DeloresDev's `roomLightEnable(id, YES/NO)` is `Scene.enable_light(scene, id, on)` here (`Engine.Scene.enableLight`, `Engine.Lighting.enableLight`):
 
-- **The scene is named**, as in `Scene.set_ambient_light`: `Scene.enable_light(Alleyway, 1, true)`. DeloresDev's call has no room argument and acts on the current room. Every real call runs in the room's own script while Delores is there, so the two agree.
+- **The scene is an argument**, as in `Scene.set_ambient_light`. DeloresDev's call has no room argument and acts on the current room; every real call runs in the room's own `enter` or in a thread it starts, so the ported calls pass `Scene.current()`: `Scene.enable_light(Scene.current(), 1, true)`. That's always the right scene there: a scene's threads stop as soon as a scene change is asked for, and the current scene is set before the new scene's `enter` runs.
 - **The state is `Light.on`**, kept on the scene like the ambient: it lasts until a script switches the light again, isn't reset when the scene is entered again, and saves don't keep it. The scene's file doesn't have it, so SceneStudio's saves never change it.
 - **An id the scene has no light for changes nothing.** Scripts can't see a scene's lights (they're loaded from its file), so the native only checks that the id is a whole number of 0 or more. Every call in DeloresDev names a real light.
 - **What it shows:** a light that's off drops out of `tintAt`. Lights never tint the background art, so only the lit characters standing in that light change.
 
-The Alleyway is worth watching: its lights 0 and 1 share their position and radii (a dim purple and a brighter one), and only light 1 flickers, so with the neon lit Delores stands in two lights at full strength. That's the first real case of open question 6.
+Checked in our game (Chromium, bursts of screenshots): in the Alleyway, outside the QuickiePal and on AStreet, Delores switches between two tints in step with the neon, the open sign and the sale sign, and the background never changes.
+
+## Overlapping lights
+
+The Alleyway's lights 0 and 1 share their position, radii and clipping rect: a dim purple (`#9962a5`) and a brighter one (`#9c81f0`). Only light 1 flickers with the neon, so with the neon lit Delores stands in both.
+
+Measured from a screen recording of DeloresDev's Alleyway (2026-10-16, `neon.mp4`, 16.7 s at about 30 fps), Delores standing still about 97 px left of the lights (f ≈ 0.5 from the falloff), the neon going out five times for 2–4 frames. Every pixel on her dims by the same ratio each time: (0.865, 0.828, 0.682) on her jacket, (0.925, 0.843, 0.691) on her jeans, whose dark red is the least reliable channel.
+
+Four ways of combining two lights, each fitted for `f`, against the jacket:
+
+| Combination | Best fit | Error |
+|---|---|---|
+| **Mixed one after another, in id order:** `t = mix(mix(ambient, L0, f0), L1, f1)` | (0.872, 0.827, 0.683) at f = 0.54 | **0.009** |
+| Pulls added (what we did): `ambient + f0·(L0 − ambient) + f1·(L1 − ambient)` | (0.820, 0.861, 0.681) at f = 0.35 | 0.079 |
+| Mixed one after another, reverse order | (0.872, 0.899, 0.763) at f = 0.44 | 0.159 |
+| The brighter light per channel | (0.986, 0.828, 0.742) at f = 0.63 | 0.181 |
+
+So each light moves the tint so far toward its own color by its own `f`, in id order (`Engine.Lighting.tintAt`). With one light it's the same `mix(ambient, light, f)` as before, so the single-light measurements still hold. At full strength the light with the higher id wins. The order is only confirmed for this one pair; id order is also the order of the lights in every scene file.
+
+Checked in our game (Chromium, Delores walked to the same spot): the neon going out dims her by (0.869, 0.839, 0.689).
 
 ## How `engines/twp` does it
 
@@ -173,7 +192,7 @@ type alias Flicker = { color : Color, rate : Float }
 
 ## Decided
 
-- **Lighting follows DeloresDev's measured behavior, not TWP's shader.** One tint per actor, at the feet: `tint = ambient + Σ fᵢ × (lightᵢ − ambient)`, clamped to `0..1`, where `fᵢ` is 1 inside the light's inner radius, linear to 0 at its outer radius, and 0 when the feet are outside its clipping rect. With one light that's exactly the measured `mix(ambient, light, f)`. How several lights combine is an assumption (open question 6). An earlier draft followed TWP's per-pixel additive shader with a 10-light limit; the screenshots ruled it out.
+- **Lighting follows DeloresDev's measured behavior, not TWP's shader.** One tint per actor, at the feet: the ambient, mixed toward each light in id order, `tint = mix(tint, lightᵢ, fᵢ)`, where `fᵢ` is 1 inside the light's inner radius, linear to 0 at its outer radius, and 0 when the feet are outside its clipping rect or the light is off. With one light that's the measured `mix(ambient, light, f)`; with two, the recording in "Overlapping lights". An earlier draft followed TWP's per-pixel additive shader with a 10-light limit; the screenshots ruled it out.
 - **Characters are lit, objects opt in** (`Actor.useLighting`).
 
 - **Ambient doesn't tint background tiles.** As in TWP, where only lit objects use the lighting shader, and as the DeloresDev screenshots show. DeloresDev's ambient values (e.g. Diner `#cc9c7e`) are meant to tint *actors* to match a background already painted with its lighting; applying them to the tiles darkened backgrounds by roughly 20–40%.
@@ -185,7 +204,7 @@ type alias Flicker = { color : Color, rate : Float }
 3. ~~**The unit of `rate`**, and the exact fire-shimmer behavior.~~ **Measured** (see "The fire's flicker"): a new random color every frame, each channel on its own. `rate` read as seconds between picks.
 4. **How `clipping` applies.** **Measured:** a floor zone that the actor's feet must be inside (implemented as a hard edge).
 5. **Actors lit by default?** Inferred from `actorUseLighting` never being called; Dave, Delores and Sandy are all visibly lit in the screenshots.
-6. **How overlapping lights combine.** No reliable measurement yet; summed pulls are assumed (see "Decided").
+6. ~~**How overlapping lights combine.**~~ **Measured:** mixed one after another, in id order (see "Overlapping lights").
 7. **Delores by the Diner door** measures about 3% darker in DeloresDev than the model gives (our (156, 62, 9) against its (152, 60, 9) on her hair). Her feet are right at light #0's inner radius, so the exact anchor point may differ slightly.
 
 ## Next steps (proposed, in order)

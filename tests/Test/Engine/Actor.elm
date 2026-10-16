@@ -363,6 +363,11 @@ suite =
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "Actor.state reads a state set in the same call at once, as DeloresDev's objectState does" <|
+                \_ ->
+                    runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nActor.set_state(door, \"open\")\nreturn Actor.state(door)"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (String "open"))
             , test "Actor.state reads the engine-stamped state" <|
                 \_ ->
                     runWithState "return Actor.state({ _state = \"open\" })"

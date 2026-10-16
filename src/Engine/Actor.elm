@@ -2383,15 +2383,17 @@ setUsePositionNative args world =
 `objectState(object, state[, INSTANT])`: queues a `"set_state"` effect.
 Once applied (`Main.elm`, `ActorSetState`) the object's state label is
 `state`, and it plays the animation of the same name, or, with `instant`,
-shows that animation's last frame right away. An object with no render
-data only gets the label.
+shows that animation's last frame right away.
 
-Like `play_animation`, the name isn't checked against the object's
-animations here: an unknown one draws nothing.
+The name isn't checked against the object's animations here: an unknown
+one draws nothing, with a console warning when the effect is applied
+(`stateWarning`).
 
-Read back with `Actor.state(object)`, a stamped field like
-`Actor.position`: it reflects the set from the next engine call on, not
-later in the same one.
+`Actor.state(object)` reads the new state at once, as DeloresDev's
+`objectState` sets it at once: a script that changes a state and then
+reads it, like the Bathroom's `adjustLights`, sees the change. The field
+is stamped right away (as `expectLiveState` does for the motion flags),
+and the engine stamps it again once the effect is applied.
 -}
 setStateNative : List Value -> World -> Result Problem ( Value, World )
 setStateNative args world =
@@ -2424,6 +2426,7 @@ setStateEffect state objectValue name instant =
                 , state
                     |> Zak.emitEffect "set_state" [ Engine.idValue actorId, String name, Bool instant ]
                     |> expectLiveState "_is_animating" (not instant) objectValue
+                    |> Zak.setField "_state" (String name) objectValue
                 )
 
         Nothing ->

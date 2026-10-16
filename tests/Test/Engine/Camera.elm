@@ -96,7 +96,7 @@ suite =
                         |> updateFor 3 (vec2 1540 90)
                         |> Camera.translation
                         |> Expect.equal (vec2 1380 0)
-            , test "once she stops, it settles centered on her feet, vertically too" <|
+            , test "once she stops, it settles within a pixel of her feet, vertically too, and stops there" <|
                 \_ ->
                     let
                         tall =
@@ -110,8 +110,18 @@ suite =
                         center =
                             Vector2.add (Camera.translation settled) (vec2 160 90)
                     in
-                    ( round center.x, round center.y )
-                        |> Expect.equal ( 1540, 120 )
+                    ( ( abs (center.x - 1540) < 1, abs (center.y - 120) < 1 )
+                    , Camera.translation (updateWith (vec2 1540 120) settled) == Camera.translation settled
+                    )
+                        |> Expect.equal ( ( True, True ), True )
+            , test "closer than a pixel, it doesn't move at all" <|
+                \_ ->
+                    wideScene
+                        |> Camera.at (vec2 1500 90)
+                        |> Camera.follow 1000
+                        |> updateFor 0.5 (vec2 1500.8 90.9)
+                        |> Camera.translation
+                        |> Expect.equal (vec2 1340 0)
             , test "past the margin, the center sits exactly one margin behind her" <|
                 \_ ->
                     -- margin: 320 / 6

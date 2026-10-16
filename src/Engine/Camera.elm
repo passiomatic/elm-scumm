@@ -28,6 +28,17 @@ import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 
 
+{-| How close, in scene pixels, a following camera's center has to come to
+the actor's feet, on an axis, to stop easing toward them (`update`). TWP's
+camera never stops: it keeps creeping by ever smaller steps, which shows
+as the odd one-pixel shift long after she stopped. 1 px is what TWP's own
+`Camera::update` counts as having reached an actor (`fabs(pos - x) < 1`).
+-}
+settleDistance : Float
+settleDistance =
+    1
+
+
 type alias Camera =
     { width : Float
     , height : Float
@@ -97,7 +108,7 @@ follow actorId camera =
     toward them, by their distance times `dt` (seconds) each frame, never
     past them: about a second's time constant, so once she stops, the
     camera settles centered on her feet (unless the scene's edge stops
-    it). DeloresDev does the same: on CityHall's upper floor its camera
+    it). Unlike TWP's, it stops for good once within `settleDistance`. DeloresDev does the same: on CityHall's upper floor its camera
     sits centered on Delores's feet, at y 154.7 for feet at 154 (measured
     from a DeloresDev screenshot, 2026-10-16).
 
@@ -150,7 +161,10 @@ track dt target ({ center, width, height } as camera) =
                     step =
                         distance * dt
                 in
-                if distance > 0 then
+                if abs distance < settleDistance then
+                    centerValue
+
+                else if distance > 0 then
                     centerValue + min step distance
 
                 else

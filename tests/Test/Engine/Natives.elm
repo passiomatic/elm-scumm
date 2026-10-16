@@ -70,7 +70,7 @@ suite =
                 \_ ->
                     run "let a = define_actor(\"Taylor\", { health = 100 })\nreturn a.health"
                         |> Expect.equal (Ok (Number 100))
-            , test "a hook function on the table is preserved and callable, self-style, matching design/Overview.md's own example" <|
+            , test "a hook function on the table is preserved and callable, self-style" <|
                 \_ ->
                     run """
                         let a = define_actor("Taylor", {
@@ -94,7 +94,7 @@ suite =
                         return clock.verb_lookat(clock)
                         """
                         |> Expect.equal (Ok (String "clock"))
-            , test "the returned table is a real, ordinary Zak table -- dot-assignment to add yet another field later still works, matching design/Overview.md's own point about this" <|
+            , test "the returned table is a real, ordinary Zak table -- dot-assignment to add yet another field later still works" <|
                 \_ ->
                     run """
                         let a = define_actor("Taylor", { health = 100 })

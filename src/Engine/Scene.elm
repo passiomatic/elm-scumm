@@ -25,8 +25,8 @@ module Engine.Scene exposing
 decoded from a `.wimpy`-derived JSON asset (see `design/Engine
 Implementation.md`'s "Geometry vs. behavior" split, and `Game/Bank.json`
 for a real, complete example ported from DeloresDev's own `Bank.wimpy`).
-"Scene" rather than "Room": the same generalization `design/Overview.md`
-already uses elsewhere, not tied to indoor/room-shaped spaces specifically.
+"Scene" rather than "Room": a more general term, not tied to
+indoor/room-shaped spaces specifically.
 
 Uses `miniBill/elm-codec` (`Codec.object`/`Codec.field`/`Codec.buildObject`),
 matching this codebase's own established convention — see `SaveGame.elm`

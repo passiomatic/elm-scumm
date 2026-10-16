@@ -2129,6 +2129,18 @@ applyChangesHelp dt changes model =
                 SceneEnableLight sceneId lightId on ->
                     applyChangesHelp dt rest { model | scenes = Scene.enableLight sceneId lightId on model.scenes }
 
+                SceneSetLayerVisible sceneId layer visible ->
+                    let
+                        -- A layer number the scene doesn't have: most
+                        -- likely a typo.
+                        warnings =
+                            Scene.find sceneId model.scenes
+                                |> Maybe.andThen (Zipper.current >> Scene.layerWarning layer)
+                                |> Maybe.map (\warning -> [ ScriptLog LogWarning ("Scene.set_layer_visible: " ++ warning) ])
+                                |> Maybe.withDefault []
+                    in
+                    applyChangesHelp dt (warnings ++ rest) { model | scenes = Scene.setLayerVisible sceneId layer visible model.scenes }
+
                 ChangeScene actorId doorId ->
                     let
                         -- Captured before `scene` below is reassigned to
@@ -2706,7 +2718,7 @@ sceneView model =
                         -- (`actorEntities`, `Engine.Lighting`).
                         entities =
                             sortedEntities
-                                (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture assets.layerMeshes
+                                (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture (Scene.shownLayerMeshes scene assets.layerMeshes)
                                     ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (List.filter .visible (Actor.actorsInScene (Just scene.id) model.actors))
                                 )
                                 ++ inventoryEntities

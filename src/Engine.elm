@@ -256,6 +256,7 @@ type WorldChange
     | TriggerDisabled ActorId
     | SceneSetAmbientLight SceneId Color
     | SceneEnableLight SceneId Int Bool
+    | SceneSetLayerVisible SceneId Int Bool
     | ScriptError String
     | ScriptLog LogLevel String
     | StartFx SceneFx
@@ -375,6 +376,9 @@ hostChange effectName args =
 
         ( "enable_light", [ Number id, Number lightId, Bool on ] ) ->
             Just (SceneEnableLight (round id) (round lightId) on)
+
+        ( "set_scene_layer_visible", [ Number id, Number layer, Bool visible ] ) ->
+            Just (SceneSetLayerVisible (round id) (round layer) visible)
 
         ( "enter_scene", [ Number subjectId, Number doorId ] ) ->
             Just (ChangeScene (round subjectId) (round doorId))

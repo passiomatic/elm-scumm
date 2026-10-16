@@ -17,6 +17,9 @@ module Engine.Scene exposing
     , runExit
     , scaleAt
     , setAmbientLight
+    , setLayerVisible
+    , layerWarning
+    , shownLayerMeshes
     , setZakBehavior
     , stampCurrent
     , void
@@ -163,6 +166,7 @@ import Engine.Walkbox exposing (Walkbox)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Engine.Rect as Rect exposing (Rect)
 import Json.Decode as Decode
+import Set exposing (Set)
 import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 as Mat4 exposing (Mat4)
 import Math.Vector2 as V2
@@ -211,6 +215,12 @@ type alias Scene =
     -}
     , walkRegions : List Pathfinding.Region
     , zakBehavior : Maybe Value
+
+    {- The layers a script has hidden (`Scene.set_layer_visible`), by their
+       number (`LayerEntry.zOrder`). Runtime state, not in the scene's
+       file: every layer starts shown.
+    -}
+    , hiddenLayers : Set Int
     }
 
 
@@ -438,6 +448,7 @@ codec =
             , walkboxes = walkboxes
             , walkRegions = Pathfinding.regions walkboxes
             , zakBehavior = Nothing
+            , hiddenLayers = Set.empty
             }
         )
         |> Codec.field "ambientLight" (.lighting >> .ambient) Color.Extra.codec
@@ -608,6 +619,7 @@ make name =
     , walkboxes = []
     , walkRegions = []
     , zakBehavior = Nothing
+    , hiddenLayers = Set.empty
     }
 
 
@@ -706,7 +718,7 @@ stampCurrent scene world =
 -- ZAK NATIVES ("Scene.*")
 
 
-{-| `Scene.*` -- `enter_from`/`current`/`transition`/`flash`/`enable_trigger`/`set_ambient_light`/`enable_light`. Named after the Zak
+{-| `Scene.*` -- `enter_from`/`current`/`transition`/`flash`/`enable_trigger`/`set_ambient_light`/`enable_light`/`set_layer_visible`. Named after the Zak
 table they feed, as `Engine.Actor`'s own `natives`. What they share with
 those (`Engine.currentActorId`, `Engine.idValue`) lives in `Engine`,
 since `Engine.Actor` imports this module and not the reverse.
@@ -722,6 +734,7 @@ natives =
             , ( "enable_trigger", Zak.nativeFunction enableTriggerNative )
             , ( "set_ambient_light", Zak.nativeFunction setAmbientLightNative )
             , ( "enable_light", Zak.nativeFunction enableLightNative )
+            , ( "set_layer_visible", Zak.nativeFunction setLayerVisibleNative )
             ]
       )
     ]
@@ -969,6 +982,47 @@ enableLightNative args world =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
+{-| `Scene.set_layer_visible(scene, layer, visible)`: DeloresDev's
+`roomLayer(room, layer, state)`, TWP's too, which shows or hides one of
+the scene's layers. `layer` is its number in the scene's file
+(`LayerEntry.zOrder`, DeloresDev's `zsort`), as in both engines: the
+Bathroom swaps its foreground art with its lighting,
+`Scene.set_layer_visible(Bathroom, -1, true)`. Queues a
+`"set_scene_layer_visible"` effect, which `Engine.toWorldChange` turns into
+a `SceneSetLayerVisible` (`setLayerVisible`).
+
+Scripts can't see a scene's layers (they're in its file), so a number the
+scene has no layer for is only caught when the change is applied: a
+console warning there.
+-}
+setLayerVisibleNative : List Value -> World -> Result Problem ( Value, World )
+setLayerVisibleNative args world =
+    case args of
+        [ sceneValue, Number layer, Bool visible ] ->
+            case Engine.sceneId world sceneValue of
+                Just id ->
+                    if not (isScene world id) then
+                        Err (TypeError { expected = "a scene table", got = sceneValue })
+
+                    else if layer /= toFloat (round layer) then
+                        Err (Problem ("Scene.set_layer_visible: not a layer number: " ++ String.fromFloat layer))
+
+                    else
+                        Ok ( Nil, Zak.emitEffect "set_scene_layer_visible" [ Engine.idValue id, Number layer, Bool visible ] world )
+
+                Nothing ->
+                    Err (TypeError { expected = "a scene table", got = sceneValue })
+
+        [ _, Number _, other ] ->
+            Err (TypeError { expected = "a boolean", got = other })
+
+        [ _, other, _ ] ->
+            Err (TypeError { expected = "a layer number", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
 {-| Whether `id` is a scene's, one of `_scenes` (`Engine.Boot.seedScenes`):
 an object's table has an `_id` too.
 -}
@@ -1001,11 +1055,54 @@ enableLight id lightId on =
 
 
 updateLighting : SceneId -> (Lighting -> Lighting) -> Zipper Scene -> Zipper Scene
-updateLighting id update scenes =
+updateLighting id update =
+    updateScene id (\scene -> { scene | lighting = update scene.lighting })
+
+
+{-| The scene `id`'s layer `layer` shows or hides (`Scene.set_layer_visible`)
+until a script switches it again. Like the lights, it isn't reset when the
+scene is entered again, and saves don't keep it.
+-}
+setLayerVisible : SceneId -> Int -> Bool -> Zipper Scene -> Zipper Scene
+setLayerVisible id layer visible =
+    updateScene id
+        (\scene ->
+            { scene
+                | hiddenLayers =
+                    if visible then
+                        Set.remove layer scene.hiddenLayers
+
+                    else
+                        Set.insert layer scene.hiddenLayers
+            }
+        )
+
+
+{-| A warning for a layer number `scene` has no layer for: the background
+is 0, the others are in its file. `Nothing` when it has one.
+-}
+layerWarning : Int -> Scene -> Maybe String
+layerWarning layer scene =
+    if List.member layer (List.map .zOrder (allSceneLayers scene)) then
+        Nothing
+
+    else
+        Just
+            (scene.name
+                ++ " has no layer "
+                ++ String.fromInt layer
+                ++ " (its layers: "
+                ++ String.join ", " (List.map (.zOrder >> String.fromInt) (allSceneLayers scene))
+                ++ ")"
+            )
+
+
+updateScene : SceneId -> (Scene -> Scene) -> Zipper Scene -> Zipper Scene
+updateScene id update scenes =
     Zipper.map
         (\scene ->
             if scene.id == id then
-                { scene | lighting = update scene.lighting }
+                update scene
 
             else
                 scene
@@ -1183,7 +1280,8 @@ single mesh, plus the two per-layer values `entitiesWithZOrder` still
 needs at draw time (`layerZOrder`'s sort key, the parallax uniform).
 -}
 type alias LayerMesh =
-    { sortKey : Int
+    { zOrder : Int
+    , sortKey : Int
     , parallax : Vec2
     , mesh : Mesh Vertex
     }
@@ -1199,11 +1297,20 @@ layerMeshes atlas sheet scene =
     allSceneLayers scene
         |> List.map
             (\layer ->
-                { sortKey = layerZOrder layer.zOrder
+                { zOrder = layer.zOrder
+                , sortKey = layerZOrder layer.zOrder
                 , parallax = layer.parallax
                 , mesh = tilesMesh atlas sheet layer.name
                 }
             )
+
+
+{-| The layer meshes `scene` shows: every one but those a script has
+hidden (`hiddenLayers`).
+-}
+shownLayerMeshes : Scene -> List LayerMesh -> List LayerMesh
+shownLayerMeshes scene meshes =
+    List.filter (\mesh -> not (Set.member mesh.zOrder scene.hiddenLayers)) meshes
 
 
 {-| Lays out a layer's frame names left-to-right, into one combined mesh:

@@ -26,7 +26,7 @@ Zak counterpart column: illustrative only, same caveat `Actor Functions.md` alre
 | `enableTrigger(trigger_id, state)` | Enables/disables a trigger — the runtime on/off toggle, not initial registration (see finding above). | 9 | `Scene.enable_trigger(id, state)` |
 | `enterRoom(room\|object[,door])` | Enters a new room; an `object` argument uses its own room, a `door` argument positions the camera there. | 9 | `Scene.enter(destination[, door])` — moves `heroId` implicitly, matching the real API's own "no explicit actor argument" shape and this engine's existing single-hero simplification |
 | `ambientLight([room,]color)` | Sets the ambient light for a room. | 6 | `Scene.set_ambient_light(scene, color)` — **shipped**; the scene is always named (`design/Lighting.md`, "The fluorescent flicker") |
-| `roomLayer(room, layer, state)` | Shows or hides a room layer. | 5 | `Scene.set_layer(scene, layer_name, state)` |
+| `roomLayer(room, layer, state)` | Shows or hides a room layer. | 5 | `Scene.set_layer_visible(scene, layer, visible)` — **shipped**; `layer` is the layer's number in the scene's file (`zOrder`, DeloresDev's `zsort`), as in DeloresDev and TWP; a number the scene has no layer for logs a warning |
 | `roomToScreen(point)` | Room coordinates → screen coordinates. | 4 | `Scene.to_screen(x, y)` → `{ x = ..., y = ... }` |
 | `findRoom(name\|id\|room)` | Returns a room from its name, id, or table. | 3 | `Scene.find(name)` |
 | `roomSize(room)` | Returns a room's size, based on its image size. | 3 | `Scene.size(scene)` → `{ x = ..., y = ... }` |
@@ -59,7 +59,7 @@ This page's first pass ranked by raw usage alone, on the assumption "nothing her
 ### Real use, mechanism half-built (needs a live state field + wiring, not just a wrapper)
 
 - **`walkboxHidden`** — the actual filtering logic (`Engine.Walkbox.visible : Set String -> List Walkbox -> List Walkbox`) already exists and is unit-tested, but is completely unwired today: no `hiddenWalkboxes`-style state field exists anywhere on the room/model, nothing calls `Walkbox.visible` from `Main.elm` at all (confirmed: zero call sites), so it currently affects neither rendering nor pathfinding. Needs: a mutable per-room hidden-name set, threading it into both the walkbox-outline debug rendering and `Pathfinding.findPath`'s own walkbox list, plus a native to mutate it.
-- **`roomLayer`** — same shape as `walkboxHidden`, for background art layers instead of walkboxes: `Engine.Scene.allSceneLayers`/`entitiesWithZOrder` render every layer unconditionally today, no hidden-layer state exists at all. Needs the same three pieces (state field, filtering, native).
+- ~~**`roomLayer`**~~ **Update: shipped** as `Scene.set_layer_visible(scene, layer, visible)`: a scene's `hiddenLayers` set, filtered when its layer meshes are drawn (`Engine.Scene.shownLayerMeshes`). Only the Bathroom calls it, swapping its foreground art with its lighting. The original note follows. — same shape as `walkboxHidden`, for background art layers instead of walkboxes: `Engine.Scene.allSceneLayers`/`entitiesWithZOrder` render every layer unconditionally today, no hidden-layer state exists at all. Needs the same three pieces (state field, filtering, native).
 
 ### Blocked on a genuinely missing engine subsystem (real follow-up work, not a wrapper)
 

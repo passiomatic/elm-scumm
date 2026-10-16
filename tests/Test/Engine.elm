@@ -227,6 +227,10 @@ suite =
                 \_ ->
                     Engine.toWorldChange (Effect "enable_light" [ Number 3, Number 1, Bool False ])
                         |> Expect.equal (Just (SceneEnableLight 3 1 False))
+            , test "set_scene_layer_visible" <|
+                \_ ->
+                    Engine.toWorldChange (Effect "set_scene_layer_visible" [ Number 4, Number -1, Bool True ])
+                        |> Expect.equal (Just (SceneSetLayerVisible 4 -1 True))
             , test "shut_up" <|
                 \_ ->
                     Engine.toWorldChange (Effect "shut_up" [])

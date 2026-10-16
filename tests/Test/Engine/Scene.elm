@@ -18,10 +18,12 @@ import Engine.Rect as Rect exposing (Rect)
 import Expect
 import Json.Decode
 import Json.Encode
+import Set
 import Test exposing (Test, describe, test)
 import Test.Engine.BankFixture as BankFixture
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (hostEffects)
+import WebGL
 import Zak exposing (Error, Problem(..), Value(..), World)
 
 
@@ -1316,6 +1318,106 @@ suite =
                     runWithStateResult "return Scene.enable_light(2, true)"
                         |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
             ]
+        , describe "Scene.set_layer_visible(scene, layer, visible) -- queues a set_scene_layer_visible effect, bridged into Engine.WorldChange.SceneSetLayerVisible" <|
+            [ test "queues the effect with the scene's id, the layer number and the state" <|
+                \_ ->
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nScene.set_layer_visible(diner, -1, false)\nreturn nil" of
+                        Ok ( _, state ) ->
+                            hostEffects state
+                                |> List.filter (\effect -> effect.name == "set_scene_layer_visible")
+                                |> Expect.equal [ { name = "set_scene_layer_visible", args = [ Number 3, Number -1, Bool False ] } ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "an object of the scene isn't a scene: a TypeError" <|
+                \_ ->
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_layer_visible(diner.radio, -1, true)" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "a scene table" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "a fractional layer number is a Problem" <|
+                \_ ->
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_layer_visible(diner, -1.5, true)" of
+                        Err (Problem _) ->
+                            Expect.pass
+
+                        other ->
+                            Expect.fail ("expected a Problem, got: " ++ Debug.toString other)
+            , test "a layer named instead of numbered is a TypeError" <|
+                \_ ->
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_layer_visible(diner, \"foreground_light\", true)" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "a layer number" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "a non-boolean state is a TypeError" <|
+                \_ ->
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_layer_visible(diner, -1, 1)" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "a boolean" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithStateResult "return Scene.set_layer_visible(-1, true)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
+            ]
+        , describe "setLayerVisible / layerWarning / shownLayerMeshes"
+            (let
+                bathroom =
+                    Scene.make "Bathroom"
+
+                lit =
+                    { bathroom
+                        | id = 4
+                        , layers =
+                            [ LayerEntry [ "foreground_light" ] (Vec2 1 1) -1
+                            , LayerEntry [ "foreground_dim" ] (Vec2 1 1) -2
+                            , LayerEntry [ "foreground_dark" ] (Vec2 1 1) -3
+                            ]
+                    }
+
+                diner =
+                    Scene.make "Diner"
+
+                scenes =
+                    Zipper.fromCons lit [ { diner | id = 3 } ]
+
+                hiddenIn name zipper =
+                    Zipper.toList zipper
+                        |> List.filter (\scene -> scene.name == name)
+                        |> List.concatMap (.hiddenLayers >> Set.toList)
+
+                mesh zOrder =
+                    { zOrder = zOrder, sortKey = 0, parallax = Vec2 1 1, mesh = WebGL.triangles [] }
+             in
+             [ test "hiding layers of one scene leaves the others alone, and showing one again unhides it" <|
+                \_ ->
+                    scenes
+                        |> Scene.setLayerVisible 4 -1 False
+                        |> Scene.setLayerVisible 4 -2 False
+                        |> Scene.setLayerVisible 4 -1 True
+                        |> (\result -> ( hiddenIn "Bathroom" result, hiddenIn "Diner" result, Zipper.current result |> .name ))
+                        |> Expect.equal ( [ -2 ], [], "Bathroom" )
+             , test "every layer starts shown" <|
+                \_ -> lit.hiddenLayers |> Set.isEmpty |> Expect.equal True
+             , test "a layer the scene has, and the background (0): no warning" <|
+                \_ -> [ Scene.layerWarning -2 lit, Scene.layerWarning 0 lit ] |> Expect.equal [ Nothing, Nothing ]
+             , test "a layer number the scene doesn't have: a warning listing the ones it has" <|
+                \_ ->
+                    Scene.layerWarning -4 lit
+                        |> Expect.equal (Just "Bathroom has no layer -4 (its layers: -3, -2, -1, 0)")
+             , test "shownLayerMeshes drops the hidden layers' meshes" <|
+                \_ ->
+                    Scene.shownLayerMeshes { lit | hiddenLayers = Set.fromList [ -1, -3 ] } [ mesh -3, mesh -2, mesh -1, mesh 0 ]
+                        |> List.map .zOrder
+                        |> Expect.equal [ -2, 0 ]
+             ]
+            )
         , describe "enableLight" <|
             [ test "switches only that scene's light, and keeps the current scene" <|
                 \_ ->

@@ -90,11 +90,16 @@ follow actorId camera =
 {-| Moves the camera for this frame.
 
   - `WithPosition`: it stays at its point.
-  - `Follow`: TWP's rule (`Camera::update`, `engines/twp/camera.cpp`). The
-    actor's feet may move within a margin of 1/6 of the camera around its
-    center; once they cross it, the center moves so they sit exactly on the
-    margin. So the camera keeps up without lagging behind, and where it
-    comes to rest doesn't depend on frame timing.
+  - `Follow`: TWP's rule (`Camera::update`, `engines/twp/camera.cpp`), on
+    each axis. Once the actor's feet cross a margin of 1/6 of the camera
+    around its center, the center moves so they sit exactly on the margin,
+    so the camera never lags further behind. Inside the margin it eases
+    toward them, by their distance times `dt` (seconds) each frame, never
+    past them: about a second's time constant, so once she stops, the
+    camera settles centered on her feet (unless the scene's edge stops
+    it). DeloresDev does the same: on CityHall's upper floor its camera
+    sits centered on Delores's feet, at y 154.7 for feet at 154 (measured
+    from a DeloresDev screenshot, 2026-10-16).
 
 `actorSize` resolves an actor's own rendered costume size (pixels), needed
 for `Actor.absAnchor` -- supplied by the caller (`Main.elm`'s own
@@ -102,13 +107,13 @@ for `Actor.absAnchor` -- supplied by the caller (`Main.elm`'s own
 know about costume assets/`PlayingModel` at all.
 
 -}
-update : (Actor -> Vec2) -> { a | actors : Dict ActorId Actor, camera : Camera } -> { a | actors : Dict ActorId Actor, camera : Camera }
-update actorSize ({ camera, actors } as model) =
+update : Float -> (Actor -> Vec2) -> { a | actors : Dict ActorId Actor, camera : Camera } -> { a | actors : Dict ActorId Actor, camera : Camera }
+update dt actorSize ({ camera, actors } as model) =
     case camera.mode of
         Follow actorId ->
             case Actor.get actorId actors of
                 Just actor ->
-                    { model | camera = track (Actor.absAnchor (actorSize actor) actor) camera }
+                    { model | camera = track dt (Actor.absAnchor (actorSize actor) actor) camera }
 
                 Nothing ->
                     -- Do not move camera at all
@@ -118,11 +123,11 @@ update actorSize ({ camera, actors } as model) =
             model
 
 
-{-| The center after following `target` (the actor's feet) for one frame --
-see `update`.
+{-| The center after following `target` (the actor's feet) for one frame
+of `dt` seconds -- see `update`.
 -}
-track : Vec2 -> Camera -> Camera
-track target ({ center, width, height } as camera) =
+track : Float -> Vec2 -> Camera -> Camera
+track dt target ({ center, width, height } as camera) =
     let
         marginX =
             width / 6
@@ -138,7 +143,18 @@ track target ({ center, width, height } as camera) =
                 position + margin
 
             else
-                centerValue
+                let
+                    distance =
+                        position - centerValue
+
+                    step =
+                        distance * dt
+                in
+                if distance > 0 then
+                    centerValue + min step distance
+
+                else
+                    centerValue + max step distance
     in
     clampCenter { camera | center = vec2 (axis target.x center.x marginX) (axis target.y center.y marginY) }
 

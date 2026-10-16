@@ -1501,7 +1501,7 @@ playingUpdate msg model =
                         |> updateTriggers
                         |> fireAnimationTriggers model.lastFrameTime time model.actors
                         |> settleAnimations time
-                        |> Camera.update (actorSize model)
+                        |> Camera.update dt (actorSize model)
                         |> tickZak dt
                         |> dropInteractionsWhileLocked
                         |> refreshInventory

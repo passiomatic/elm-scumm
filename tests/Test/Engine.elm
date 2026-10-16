@@ -223,6 +223,10 @@ suite =
                 \_ ->
                     Engine.toWorldChange (Effect "set_ambient_light" [ Number 3, String "green" ])
                         |> Expect.equal Nothing
+            , test "enable_light" <|
+                \_ ->
+                    Engine.toWorldChange (Effect "enable_light" [ Number 3, Number 1, Bool False ])
+                        |> Expect.equal (Just (SceneEnableLight 3 1 False))
             , test "shut_up" <|
                 \_ ->
                     Engine.toWorldChange (Effect "shut_up" [])

@@ -10,8 +10,8 @@ What we know about room lighting in DeloresDev (and, for comparison, ScummVM's `
 | Room lights | **Applied to lit actors**: `Engine.Lighting.tintAt` computes one tint per actor at its feet (`Main.actorEntities`), and the existing shader multiplies every pixel by it (`min(tint, 1)`). The model is the measured one (see "Measured against DeloresDev screenshots"). No limit on the number of lights, since nothing is passed to the shader per light. **SceneStudio also shows them** as outlines (the "Lights" toggle in the Scene section): outer radius solid, inner dashed, a cross and the `id` at the position, the clipping rect dotted, plus a read-only list (id, color, radii, clipped/flickers). No glow there: in DeloresDev a light tints actors, not the room. |
 | Converter | `scripts/convert_wimpy.py` (`convert_light`) normalizes lights into the engine's shape once, at conversion time. The 4 rooms in `Game/Scenes/` have been regenerated. |
 | Fire flicker | **Done**: a light with `color2`/`rate` picks a new color every `rate` seconds, each channel at random between its two colors (`Engine.Lighting.colorAt`). See "The fire's flicker". |
-| On/off state | Not modeled. It will be runtime scene state, not data, since lights start on (see below). |
-| Script API | `Scene.set_ambient_light(scene, color)`, DeloresDev's `ambientLight`. Not yet: `roomLightEnable`, `objectUseLighting`, `actorUseLighting`. |
+| On/off state | **Done**: `Light.on`, runtime scene state rather than data. Every light loads on, scripts switch it (`Scene.enable_light`), and a light that's off doesn't tint anyone. See "Turning lights on and off". |
+| Script API | `Scene.set_ambient_light(scene, color)`, DeloresDev's `ambientLight`, and `Scene.enable_light(scene, id, on)`, its `roomLightEnable`. Not yet: `objectUseLighting`, `actorUseLighting`, `roomLightPosition` (never called). |
 | Which things get lit | `Actor.useLighting`, set by `Actor.make`: on for characters, off for objects. No native switches it yet. |
 
 ## Sources
@@ -120,6 +120,17 @@ So it's the script as written. `Scene.set_ambient_light(scene, color)` sets a sc
 
 Checked in our game (Chromium, 20 screenshots inside the QuickiePal): the same two states, out in 15 of 20; Delores's shirt dims by (0.747, 0.725, 0.737) and her jeans by (0.673, 0.686, 0.713), the same pattern as the recording, since our cone is drawn in front of her too.
 
+## Turning lights on and off
+
+DeloresDev's `roomLightEnable(id, YES/NO)` is `Scene.enable_light(scene, id, on)` here (`Engine.Scene.enableLight`, `Engine.Lighting.enableLight`):
+
+- **The scene is named**, as in `Scene.set_ambient_light`: `Scene.enable_light(Alleyway, 1, true)`. DeloresDev's call has no room argument and acts on the current room. Every real call runs in the room's own script while Delores is there, so the two agree.
+- **The state is `Light.on`**, kept on the scene like the ambient: it lasts until a script switches the light again, isn't reset when the scene is entered again, and saves don't keep it. The scene's file doesn't have it, so SceneStudio's saves never change it.
+- **An id the scene has no light for changes nothing.** Scripts can't see a scene's lights (they're loaded from its file), so the native only checks that the id is a whole number of 0 or more. Every call in DeloresDev names a real light.
+- **What it shows:** a light that's off drops out of `tintAt`. Lights never tint the background art, so only the lit characters standing in that light change.
+
+The Alleyway is worth watching: its lights 0 and 1 share their position and radii (a dim purple and a brighter one), and only light 1 flickers, so with the neon lit Delores stands in two lights at full strength. That's the first real case of open question 6.
+
 ## How `engines/twp` does it
 
 - **Different light model.** TWP never reads lights from the room file (`room.cpp` has no light parsing). Lights are created by script with `createLight(color, x, y)` and shaped with `lightBrightness`, `lightConeDirection`, `lightConeAngle`, `lightConeFalloff`, `lightCutOffRadius`, `lightHalfRadius` and `lightTurnOn`. That's a spotlight/cone model; DeloresDev's lights are omnidirectional. Ambient is set by script (`setAmbientLight`).
@@ -180,5 +191,5 @@ type alias Flicker = { color : Color, rate : Float }
 ## Next steps (proposed, in order)
 
 1. ~~Render lights for lit things only~~ **Done** (`Engine.Lighting`). Checked live: Dave behind the Diner's kitchen window gets the same green as in DeloresDev ((114, 122, 75) against its (113, 122, 75)).
-2. Runtime on/off state plus `Scene.light_enable(id, on)`-style natives (DeloresDev's `roomLightEnable`), and `objectUseLighting`/`actorUseLighting` setting `Actor.useLighting`. Script-settable ambient is **done** (`Scene.set_ambient_light`).
+2. ~~Runtime on/off state and `roomLightEnable`~~ **Done** (`Scene.enable_light`). Script-settable ambient is **done** too (`Scene.set_ambient_light`). Still open: `objectUseLighting`/`actorUseLighting` setting `Actor.useLighting`.
 3. ~~Fire flicker (`Flicker`)~~ **Done** (`Engine.Lighting.colorAt`).

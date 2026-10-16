@@ -5,6 +5,7 @@ module Engine.Scene exposing
     , ObjectKind(..)
     , Scene
     , codec
+    , enableLight
     , entitiesWithZOrder
     , find
     , isVoid
@@ -705,7 +706,7 @@ stampCurrent scene world =
 -- ZAK NATIVES ("Scene.*")
 
 
-{-| `Scene.*` -- `enter_from`/`current`/`transition`/`flash`/`enable_trigger`/`set_ambient_light`. Named after the Zak
+{-| `Scene.*` -- `enter_from`/`current`/`transition`/`flash`/`enable_trigger`/`set_ambient_light`/`enable_light`. Named after the Zak
 table they feed, as `Engine.Actor`'s own `natives`. What they share with
 those (`Engine.currentActorId`, `Engine.idValue`) lives in `Engine`,
 since `Engine.Actor` imports this module and not the reverse.
@@ -720,6 +721,7 @@ natives =
             , ( "flash", Zak.nativeFunction flashNative )
             , ( "enable_trigger", Zak.nativeFunction enableTriggerNative )
             , ( "set_ambient_light", Zak.nativeFunction setAmbientLightNative )
+            , ( "enable_light", Zak.nativeFunction enableLightNative )
             ]
       )
     ]
@@ -929,6 +931,44 @@ setAmbientLightNative args world =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
+{-| `Scene.enable_light(scene, id, on)`: DeloresDev's `roomLightEnable(id,
+state)`, which turns the light `id` from the scene's file on or off. Queues
+an `"enable_light"` effect, which `Engine.toWorldChange` turns into a
+`SceneEnableLight` (`enableLight`).
+
+The scene is named, as in `Scene.set_ambient_light`; DeloresDev's form
+always acts on the current scene. Whether the scene has a light `id` is
+only known once the effect is applied, from the scene's file: an `id` it
+has no light for changes nothing.
+-}
+enableLightNative : List Value -> World -> Result Problem ( Value, World )
+enableLightNative args world =
+    case args of
+        [ sceneValue, Number lightId, Bool on ] ->
+            case Engine.sceneId world sceneValue of
+                Just id ->
+                    if not (isScene world id) then
+                        Err (TypeError { expected = "a scene table", got = sceneValue })
+
+                    else if lightId < 0 || lightId /= toFloat (round lightId) then
+                        Err (Problem ("Scene.enable_light: not a light id: " ++ String.fromFloat lightId))
+
+                    else
+                        Ok ( Nil, Zak.emitEffect "enable_light" [ Engine.idValue id, Number lightId, Bool on ] world )
+
+                Nothing ->
+                    Err (TypeError { expected = "a scene table", got = sceneValue })
+
+        [ _, Number _, other ] ->
+            Err (TypeError { expected = "a boolean", got = other })
+
+        [ _, other, _ ] ->
+            Err (TypeError { expected = "a light id (a number)", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
 {-| Whether `id` is a scene's, one of `_scenes` (`Engine.Boot.seedScenes`):
 an object's table has an `_id` too.
 -}
@@ -946,15 +986,26 @@ entered again, as in TWP, whose rooms keep what `setAmbientLight` set; the
 scene's file only gives its first value. Not kept by saves.
 -}
 setAmbientLight : SceneId -> Color -> Zipper Scene -> Zipper Scene
-setAmbientLight id color scenes =
-    let
-        withAmbient lighting =
-            { lighting | ambient = color }
-    in
+setAmbientLight id color =
+    updateLighting id (\lighting -> { lighting | ambient = color })
+
+
+{-| The scene `id`'s light `lightId` turns on or off
+(`Scene.enable_light`, `Lighting.enableLight`), until a script switches it
+again. Like the ambient, it isn't reset when the scene is entered again,
+and saves don't keep it.
+-}
+enableLight : SceneId -> Int -> Bool -> Zipper Scene -> Zipper Scene
+enableLight id lightId on =
+    updateLighting id (Lighting.enableLight lightId on)
+
+
+updateLighting : SceneId -> (Lighting -> Lighting) -> Zipper Scene -> Zipper Scene
+updateLighting id update scenes =
     Zipper.map
         (\scene ->
             if scene.id == id then
-                { scene | lighting = withAmbient scene.lighting }
+                { scene | lighting = update scene.lighting }
 
             else
                 scene

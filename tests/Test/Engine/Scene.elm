@@ -562,6 +562,7 @@ suite =
                                     , outerRadius = 44
                                     , flicker = Nothing
                                     , clipping = Just (Rect -34 -15 77 32)
+                                    , on = True
                                     }
                                 )
                             )
@@ -604,6 +605,7 @@ suite =
                                   , outerRadius = 60
                                   , flicker = Nothing
                                   , clipping = Nothing
+                                  , on = True
                                   }
                                 ]
                             )
@@ -1242,6 +1244,92 @@ suite =
                 \_ ->
                     runWithStateResult "return Scene.set_ambient_light(\"#97b3a5\")"
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
+            ]
+        , describe "Scene.enable_light(scene, id, on) -- queues an enable_light effect, bridged into Engine.WorldChange.SceneEnableLight" <|
+            [ test "queues the effect with the scene's id, the light's id and the state" <|
+                \_ ->
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nScene.enable_light(diner, 2, false)\nreturn nil" of
+                        Ok ( _, state ) ->
+                            hostEffects state
+                                |> List.filter (\effect -> effect.name == "enable_light")
+                                |> Expect.equal [ { name = "enable_light", args = [ Number 3, Number 2, Bool False ] } ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "an object of the scene isn't a scene: a TypeError" <|
+                \_ ->
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.enable_light(diner.radio, 2, true)" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "a scene table" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "a fractional or negative id is a Problem" <|
+                \_ ->
+                    [ "1.5", "-1" ]
+                        |> List.map
+                            (\id ->
+                                case runWithStateResult ("let diner = define_scene(\"Diner\", {})\nreturn Scene.enable_light(diner, " ++ id ++ ", true)") of
+                                    Err (Problem _) ->
+                                        True
+
+                                    _ ->
+                                        False
+                            )
+                        |> Expect.equal [ True, True ]
+            , test "a non-number id is a TypeError" <|
+                \_ ->
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.enable_light(diner, \"2\", true)" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "a light id (a number)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "a non-boolean state is a TypeError" <|
+                \_ ->
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.enable_light(diner, 2, 1)" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "a boolean" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithStateResult "return Scene.enable_light(2, true)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
+            ]
+        , describe "enableLight" <|
+            [ test "switches only that scene's light, and keeps the current scene" <|
+                \_ ->
+                    let
+                        lamp id =
+                            { id = id
+                            , position = Vec2 0 0
+                            , color = Color.white
+                            , innerRadius = 10
+                            , outerRadius = 20
+                            , flicker = Nothing
+                            , clipping = Nothing
+                            , on = True
+                            }
+
+                        lit scene =
+                            { scene | lighting = { ambient = Color.white, lights = [ lamp 0, lamp 1 ] } }
+
+                        diner =
+                            Scene.make "Diner"
+
+                        aStreet =
+                            Scene.make "AStreet"
+
+                        scenes =
+                            Zipper.fromCons (lit { diner | id = 3 }) [ lit { aStreet | id = 1 } ]
+                                |> Scene.enableLight 3 1 False
+                    in
+                    ( Zipper.current scenes |> .name
+                    , Zipper.toList scenes |> List.map (\scene -> ( scene.name, List.map .on scene.lighting.lights ))
+                    )
+                        |> Expect.equal ( "Diner", [ ( "Diner", [ True, False ] ), ( "AStreet", [ True, True ] ) ] )
             ]
         , describe "setAmbientLight" <|
             [ test "changes only that scene's ambient light, and keeps the current scene" <|

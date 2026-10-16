@@ -2126,6 +2126,9 @@ applyChangesHelp dt changes model =
                 SceneSetAmbientLight sceneId color ->
                     applyChangesHelp dt rest { model | scenes = Scene.setAmbientLight sceneId color model.scenes }
 
+                SceneEnableLight sceneId lightId on ->
+                    applyChangesHelp dt rest { model | scenes = Scene.enableLight sceneId lightId on model.scenes }
+
                 ChangeScene actorId doorId ->
                     let
                         -- Captured before `scene` below is reassigned to

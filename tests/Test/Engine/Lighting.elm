@@ -26,6 +26,7 @@ light id position color inner outer clipping =
     , outerRadius = outer
     , flicker = Nothing
     , clipping = clipping
+    , on = True
     }
 
 
@@ -59,6 +60,7 @@ fire =
     , outerRadius = 151
     , flicker = Just { color = Color.Extra.fromString "#ffab32", rate = 0.0105 }
     , clipping = Nothing
+    , on = True
     }
 
 
@@ -147,6 +149,28 @@ suite =
                 Lighting.tintAt noon mainStreet (vec2 1804 156)
                     |> rgb
                     |> Expect.equal (rgb (Color.rgb (mixed ambient.red lamp.red) (mixed ambient.green lamp.green) (mixed ambient.blue lamp.blue)))
+        , describe "enableLight: a light that's off doesn't count (DeloresDev's roomLightEnable)"
+            [ test "Dave behind the kitchen window, its light off: the scene's ambient" <|
+                \_ ->
+                    Lighting.tintAt noon (Lighting.enableLight 2 False diner) (vec2 255 85)
+                        |> rgb
+                        |> Expect.equal (rgb (Color.Extra.fromString "#cc9c7e"))
+            , test "turned back on: the light's color again" <|
+                \_ ->
+                    Lighting.tintAt noon (diner |> Lighting.enableLight 2 False |> Lighting.enableLight 2 True) (vec2 255 85)
+                        |> rgb
+                        |> Expect.equal (rgb (Color.Extra.fromString "#94f4d8"))
+            , test "only that light: the door light (#0) stays on" <|
+                \_ ->
+                    Lighting.enableLight 2 False diner
+                        |> .lights
+                        |> List.map (\each -> ( each.id, each.on ))
+                        |> Expect.equal [ ( 0, True ), ( 2, False ) ]
+            , test "an id the scene has no light for changes nothing" <|
+                \_ ->
+                    Lighting.enableLight 7 False diner
+                        |> Expect.equal diner
+            ]
         , test "two lights at full strength add their pulls, clamped to 0..1 (an assumption, not yet measured)" <|
             \_ ->
                 sceneLighting "#808080ff"

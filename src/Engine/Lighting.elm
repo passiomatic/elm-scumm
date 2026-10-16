@@ -2,6 +2,7 @@ module Engine.Lighting exposing
     ( Light
     , Lighting
     , default
+    , enableLight
     , falloff
     , lightCodec
     , tintAt
@@ -33,8 +34,9 @@ TWP's per-pixel `ambient + Σ lights`:
 
 A fire's light flickers (`Light.flicker`, `colorAt`).
 
-Not here yet: per-light on/off state (every light is on), and
-script-set ambient.
+A light that's off (`Light.on`, switched by scripts through `enableLight`)
+doesn't count at all. A script can also change the ambient
+(`Engine.Scene.setAmbientLight`).
 
 -}
 
@@ -90,9 +92,9 @@ never read from the scene file at all:
     `Nothing` where the source has its `((0,0),(0,0))` "no clipping"
     sentinel.
 
-No `on` flag here: whether a light is on is runtime state
-(`roomLightEnable`), not authored data -- and lights start **on** (scripts
-only ever toggle 6 of the 61; the other 55 would never show otherwise).
+  - `on`: whether the light is on (`enableLight`). Not in the scene's
+    file: it's runtime state, and every light starts on (scripts only
+    ever switch 6 of the 61; the other 55 would never show otherwise).
 
 -}
 type alias Light =
@@ -103,6 +105,7 @@ type alias Light =
     , outerRadius : Float
     , flicker : Maybe Flicker
     , clipping : Maybe Rect
+    , on : Bool
     }
 
 
@@ -118,11 +121,15 @@ type alias Flicker =
 
 {-| `flicker`/`clipping` are genuinely absent (not `null`) on lights that
 don't have them -- `Codec.optionalField`, same reasoning as
-`objectEntryCodec`'s own doc.
+`objectEntryCodec`'s own doc. `on` isn't in the file: every light decodes
+on, and switching one never changes what's saved.
 -}
 lightCodec : Codec Light
 lightCodec =
-    Codec.object Light
+    Codec.object
+        (\id position color innerRadius outerRadius flicker clipping ->
+            Light id position color innerRadius outerRadius flicker clipping True
+        )
         |> Codec.field "id" .id Codec.int
         |> Codec.field "position" .position Vector2.codec
         |> Codec.field "color" .color Color.Extra.codec
@@ -168,7 +175,7 @@ tintAt time lighting feet =
             }
 
         pulls =
-            List.map pull lighting.lights
+            List.map pull (List.filter .on lighting.lights)
 
         channel ambientValue part =
             clamp 0 1 (ambientValue + List.sum (List.map part pulls))
@@ -177,6 +184,26 @@ tintAt time lighting feet =
         (channel ambient.red .red)
         (channel ambient.green .green)
         (channel ambient.blue .blue)
+
+
+{-| Turns the light `id` on or off: DeloresDev's `roomLightEnable(id,
+state)`. An `id` the scene has no light for changes nothing; every call in
+DeloresDev's scripts names a real one.
+-}
+enableLight : Int -> Bool -> Lighting -> Lighting
+enableLight id on lighting =
+    { lighting
+        | lights =
+            List.map
+                (\light ->
+                    if light.id == id then
+                        { light | on = on }
+
+                    else
+                        light
+                )
+                lighting.lights
+    }
 
 
 {-| `light`'s color at `time`. A flickering light (`flicker`) picks a new

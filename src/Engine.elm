@@ -255,6 +255,7 @@ type WorldChange
     | ActorSetOffset ActorId Vec2
     | TriggerDisabled ActorId
     | SceneSetAmbientLight SceneId Color
+    | SceneEnableLight SceneId Int Bool
     | ScriptError String
     | ScriptLog LogLevel String
     | StartFx SceneFx
@@ -371,6 +372,9 @@ hostChange effectName args =
 
         ( "set_ambient_light", [ Number id, String color ] ) ->
             Color.Extra.parse color |> Maybe.map (SceneSetAmbientLight (round id))
+
+        ( "enable_light", [ Number id, Number lightId, Bool on ] ) ->
+            Just (SceneEnableLight (round id) (round lightId) on)
 
         ( "enter_scene", [ Number subjectId, Number doorId ] ) ->
             Just (ChangeScene (round subjectId) (round doorId))

@@ -6,8 +6,8 @@
 #  game's own text.
 #
 #  Not ported, and why:
-#    - scene lights (`roomLightEnable`), `objectUseLighting` and the
-#      stars' `twinkleStar`: kept as commented lines where they belong.
+#    - `objectUseLighting` and the stars' `twinkleStar`: kept as
+#      commented lines where they belong.
 #    - `GLOBAL(hired_lenore_state)` doesn't exist, so `enter` always takes
 #      its `== 0` branch, the game's start: Lenore, Peter and Chuckie by
 #      the trash can fire. Their idle animations (`startActorIdle`) aren't
@@ -106,10 +106,10 @@ let defineAStreet = function():
             Thread.start(function():
                 while true:
                     Actor.set_state(sign, ON)
-                    # roomLightEnable(1, YES) -- not ported: lights can't be switched on and off yet (design/Lighting.md)
+                    Scene.enable_light(Scene.current(), 1, true)
                     Thread.wait_for(0.5)
                     Actor.set_state(sign, OFF)
-                    # roomLightEnable(1, NO) -- not ported: lights can't be switched on and off yet
+                    Scene.enable_light(Scene.current(), 1, false)
                     Thread.wait_for(0.5)
                 end
                 return nil
@@ -158,10 +158,11 @@ let defineAStreet = function():
             # once, below `define_scene`.
             Actor.set_state(self.trashcan, "fire")
             Actor.set_state(self.trashcanFire, "fire")
-            # The trash can's own `stateChange` plays this once it burns;
-            # it isn't ported as a hook, and this is the only place it
-            # starts burning.
+            # The trash can's own `stateChange` plays this and turns its
+            # light on once it burns; it isn't ported as a hook, and this
+            # is the only place it starts burning.
             Sound.play_at(Sounds.trash_fire, self.trashcan)
+            Scene.enable_light(Scene.current(), 0, true)
             Actor.place_at(Peter, AStreet, self.PeterSpot)
             Actor.lock_facing(Peter, LEFT)
             Actor.play_animation(Peter, "sit")
@@ -230,9 +231,8 @@ let defineAStreet = function():
         phoneBook = define_object("phoneBook", {}),
         willie = define_object("willie", {}),
 
-        # Real `stateChange` plays the fire sound (from `enter`, here) and
-        # turns light 0 on while it burns -- the light isn't ported: lights
-        # can't be switched yet.
+        # Real `stateChange` plays the fire sound and turns light 0 on while
+        # it burns (both from `enter`, here); nothing puts the fire out yet.
         trashcan = define_object("trashcan", {
             name = "trash can",
             article = "a",

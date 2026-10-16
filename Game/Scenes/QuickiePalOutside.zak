@@ -13,8 +13,6 @@
 #  Not ported, and why:
 #    - where the bathroom door leads: the Bathroom isn't a scene yet. The
 #      door opens and closes but leads nowhere (no `to_door`).
-#    - scene lights (`roomLightEnable`): kept as commented lines where
-#      they belong. Light 3, the open sign's, stays on.
 #    - the stars' `twinkleStar`: no twinkling yet.
 #
 #  The other objects in `QuickiePalOutside.json` (the entrance, the
@@ -89,11 +87,11 @@ let defineQuickiePalOutside = function():
                 while true:
                     Thread.wait_for(0.3)
                     Actor.set_state(sign, ON)
-                    # roomLightEnable(3, YES) -- not ported: lights can't be switched on and off yet (design/Lighting.md)
+                    Scene.enable_light(Scene.current(), 3, true)
                     Sound.play_at(Sounds.neon_light2, sound_spot)
                     Thread.wait_for(1.5)
                     Actor.set_state(sign, OFF)
-                    # roomLightEnable(3, NO) -- not ported: lights can't be switched on and off yet
+                    Scene.enable_light(Scene.current(), 3, false)
                 end
                 return nil
             end)

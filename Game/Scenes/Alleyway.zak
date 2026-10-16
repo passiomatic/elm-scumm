@@ -5,8 +5,6 @@
 #  every line is the real game's own text.
 #
 #  Not ported, and why:
-#    - scene lights (`roomLightEnable`): kept as commented lines where
-#      they belong.
 #    - verbs that need the screwdriver: thimbleconPoster's `scrape` and
 #      the valve's `loosen`/`tighten`.
 #    - MainStreet's `enter` reads `Alleyway.thimbleconPoster.state` to show
@@ -43,11 +41,11 @@ let defineAlleyway = function():
                 while true:
                     Thread.wait_for(Random.number(0.01, 0.2))
                     Actor.set_state(neon, ON)
-                    # roomLightEnable(1, YES) -- not ported: lights can't be switched on and off yet (design/Lighting.md)
+                    Scene.enable_light(Scene.current(), 1, true)
                     Sound.play_at(Sounds.flicker_fluorescent, neon)
                     Thread.wait_for(Random.number(1.0, 4.0))
                     Actor.set_state(neon, OFF)
-                    # roomLightEnable(1, NO) -- not ported: lights can't be switched on and off yet
+                    Scene.enable_light(Scene.current(), 1, false)
                 end
                 return nil
             end)

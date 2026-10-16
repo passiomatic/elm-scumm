@@ -35,6 +35,7 @@ sources =
     , ( "Scenes/CoronersOffice.zak", "Scenes/CoronersOffice.zak" )
     , ( "Scenes/Diner.zak", "Scenes/Diner.zak" )
     , ( "Scenes/MainStreet.zak", "Scenes/MainStreet.zak" )
+    , ( "Scenes/Nickel.zak", "Scenes/Nickel.zak" )
     , ( "Scenes/PostOffice.zak", "Scenes/PostOffice.zak" )
     , ( "Scenes/QuickiePal.zak", "Scenes/QuickiePal.zak" )
     , ( "Scenes/QuickiePalOutside.zak", "Scenes/QuickiePalOutside.zak" )
@@ -55,6 +56,7 @@ scenes =
     , ( "CoronersOffice", "Scenes/CoronersOffice.json" )
     , ( "Diner", "Scenes/Diner.json" )
     , ( "MainStreet", "Scenes/MainStreet.json" )
+    , ( "Nickel", "Scenes/Nickel.json" )
     , ( "PostOffice", "Scenes/PostOffice.json" )
     , ( "QuickiePal", "Scenes/QuickiePal.json" )
     , ( "QuickiePalOutside", "Scenes/QuickiePalOutside.json" )
@@ -84,6 +86,7 @@ spriteSheetData =
     , ( "MainStreet", "SpriteSheets/MainStreet.json" )
     , ( "Morena", "SpriteSheets/Morena.json" )
     , ( "Natalie", "SpriteSheets/Natalie.json" )
+    , ( "Nickel", "SpriteSheets/Nickel.json" )
     , ( "Peter", "SpriteSheets/Peter.json" )
     , ( "PostOffice", "SpriteSheets/PostOffice.json" )
     , ( "PostalWorker", "SpriteSheets/PostalWorker.json" )
@@ -119,6 +122,7 @@ textures =
     , ( "MainStreet", "SpriteSheets/MainStreet.png" )
     , ( "Morena", "SpriteSheets/Morena.png" )
     , ( "Natalie", "SpriteSheets/Natalie.png" )
+    , ( "Nickel", "SpriteSheets/Nickel.png" )
     , ( "Peter", "SpriteSheets/Peter.png" )
     , ( "PostOffice", "SpriteSheets/PostOffice.png" )
     , ( "PostalWorker", "SpriteSheets/PostalWorker.png" )
@@ -162,4 +166,4 @@ soundTable =
 
 totalFiles : Int
 totalFiles =
-    111
+    115

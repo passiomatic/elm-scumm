@@ -70,7 +70,37 @@ let define_all_actors = function():
         default_costume = "NatalieAnimation",
         default_verb = "verb_talk_to",
         article = "",
-        for_story = "editor"
+        for_story = "editor",
+        # Whether she's typing (`Nickel.start_typing`).
+        typing = false,
+
+        # Placeholder until yacks exist, as for Leonard.
+        verb_talk_to = function(self):
+            Actor.say_line(Actor.current(), "I don't think she wants to chat right now.")
+            return nil
+        end,
+
+        # Real `VERB(takefrom)`: giving her the assignment or a photo. Its
+        # yacks aren't ported: "see_work" runs `Nickel.check_photos`, and
+        # so does this, with input off as in a yack; "assignment_done"
+        # leads to the ending, which isn't ported.
+        verb_ok_take_from = function(self, noun2 = nil):
+            return noun2 == Inventory.assignment or (noun2 != nil and "is_photo" in noun2)
+        end,
+        verb_take_from = function(self, noun2):
+            if Note.is_done():
+                Actor.say_line(Actor.current(), "I think I'm done with the assignment.")
+                # startYack(selectedActor, natalie, "Natalie:assignment_done") -- not ported: yacks aren't ported
+            else:
+                Actor.say_line(Actor.current(), "Want to take a look at my work so far?")
+                Thread.wait_while_talking(Actor.current())
+                Thread.with_input_off(function():
+                    Nickel.check_photos(Nickel)
+                    return nil
+                end)
+            end
+            return nil
+        end
     })
 
     define_actor("Ransome", {

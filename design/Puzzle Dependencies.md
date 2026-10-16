@@ -1,6 +1,6 @@
 # Puzzle Dependencies
 
-Every puzzle in DeloresDev, what each one needs, and which ones our port already plays. Built from `~/Projects/DeloresDev/Scripts` (rooms, yacks, `Inventory.dinky`, `Rooms/Note.dinky`, `Boot.dinky`). Updated 2026-10-13.
+Every puzzle in DeloresDev, what each one needs, and which ones our port already plays. Built from `~/Projects/DeloresDev/Scripts` (rooms, yacks, `Inventory.dinky`, `Rooms/Note.dinky`, `Boot.dinky`). Updated 2026-10-16.
 
 ## How the game is won
 
@@ -32,7 +32,7 @@ flowchart TB
 
     %% ---------- Start ----------
     OPEN["Opening: titles, Delores walks into the Nickel, gets the assignment<br/><i>StartScreen, TitleCards, Nickel</i>"]:::todo
-    CAMERA["Open the file cabinet, take the camera;<br/>the Nickel's door won't open without it<br/><i>Nickel</i><br/>stand-in: Boot.zak hands it out"]:::partial
+    CAMERA["Open the file cabinet, take the camera;<br/>the Nickel's door won't open without it<br/><i>Nickel</i><br/>ported, but Boot.zak hands it out,<br/>as when the intro is skipped"]:::partial
     SHOOT["Take a photo: 10 shots, +3 from Natalie<br/>ported: the photo item, stories, hints<br/>missing: flash, the usepos2 spot"]:::partial
     OPEN --> CAMERA --> SHOOT
 
@@ -201,7 +201,7 @@ These need the subject's scene and the story to be active, nothing else.
 
 | Story | Subjects | Scenes ported? |
 |---|---|---|
-| editor | Natalie | Nickel: no |
+| editor | Natalie | Nickel: yes |
 | patriotic | the calendar | PostOffice: yes |
 | trash | notes 2 and 5, the trash can, the bottle, the dumpster; the Alleyway trash can; the Bathroom's and the Bank's trash cans | AStreet, Alleyway: yes |
 | thimbleweed_county | the Thimbleweed sign (also videogames); the Nickel's map and historic photos; City Hall's seal | MainStreet, CityHall: yes |
@@ -229,16 +229,17 @@ These need the subject's scene and the story to be active, nothing else.
 - in the Bathroom: flipping the dead light switch, picking up the screwdriver, repairing the faucet, filling the glass at the sink, flipping the toilet paper.
 
 **Stand-ins (amber):**
-- the camera and the assignment are handed out by `Boot.zak`;
+- the camera and the assignment are handed out by `Boot.zak`, as DeloresDev does when the intro is skipped; the Nickel's file cabinet and door are ported, but only reached once the intro is;
+- Natalie's photo review (`check_photos`) runs when Delores gives her a photo or the assignment, its yack's "see work"; the film, the stamps and the turn-in are in her yack;
 - the glass comes from the "Photograph Ransome Poster" debug scenario, and the screwdriver from "Rotate Valve";
 - the Bathroom's power comes from the "Bathroom Power On" or "Photograph Ransome Poster" debug scenario, since mailing Leonard's bill needs his and Natalie's yacks;
 - taking a photo has no flash, and Delores shoots from the subject's use position, not DeloresDev's photo spot (`usepos2`);
-- 19 stories can be photographed in the eleven ported scenes (patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats), but not turned in yet.
+- 20 stories can be photographed in the twelve ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats), but not turned in yet.
 
-**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom. Bank has geometry only. Not started: Nickel, SheriffsOffice, BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending).
+**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel. Bank has geometry only. Not started: SheriffsOffice, BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending).
 
 **What blocks the most:**
-- **Turning in:** Natalie's review and turn-in, which need the Nickel and her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.
+- **Turning in:** Natalie's turn-in, which needs her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.
 - **Yacks:** Sandy's glass, Leonard's letter, Natalie's stamps, film and turn-in, Lenore's job, and the Sheriff/Coroner errand are all dialogue.
 - **The screwdriver:** it unlocks the most steps of any item (scrape, valve, mailbox, faucet, shock), and it sits at the end of the longest chain (switch, letter, stamps, mail, lights). The item itself is ported, and the mailbox uses it; the scrape, the valve, the faucet and the shock don't yet.
 

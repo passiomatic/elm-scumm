@@ -40,7 +40,7 @@ Related: showing and hiding a whole layer (`roomLayer`) is listed in `design/Roo
 | Vista | `((0,0),(890,240))` | 900×240: 10 px inside the right edge |
 | Nickel | `((1,1),(398,180))` | 400×180 |
 | QuickiePal, CoronersOffice, SheriffsOffice, BookStore, Book, Note | start at `(1,1)` | the bounds otherwise match the size |
-| Bathroom | `((0,0),(320,240))` | 320×180: 60 px *taller* than the scene |
+| Bathroom | `((0,0),(320,240))` | 320×180: 60 px *taller* than the scene; no effect, the view doesn't move |
 | the other 11 | equal to `room_size` | |
 
 The `(1,1)` corners look like an editor artifact rather than a design choice; only the Diner, the Vista and the Nickel have a real inset. Inventory's is a string, `"{{10,10},{300,200}}"`, with no `room_size` at all.
@@ -51,5 +51,5 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 
 - The converter keeps the rect, as a `bounds` field in the scene JSON, and `Engine.Scene`'s codec reads and writes it (optional, defaulting to the scene's size, so the scene files stay as they are until reconverted).
 - `Camera.init` takes the bounds, and `clampCenter` clamps to them minus half the view, then to the scene's size, as TWP's `Camera::clamp` does.
-- The Bathroom's bounds are larger than the scene. The converter used to refuse them; it now drops them like any other room's (the Bathroom is exactly one screen, so our camera can't move there). Confirm in DeloresDev that its Bathroom view doesn't scroll either.
+- The Bathroom's bounds are larger than the scene. The converter used to refuse them; it now drops them like any other room's. They have no effect in DeloresDev either: its Bathroom is exactly one screen and the view doesn't move (checked in the game). The camera should still clamp to the scene's size after the bounds, as TWP's `Camera::clamp` does.
 - A `cameraBounds`-style native only if ported content needs one; DeloresDev's scripts never call one.

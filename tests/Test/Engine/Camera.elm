@@ -80,20 +80,33 @@ suite =
                         |> Expect.equal (vec2 0 0)
             ]
         , describe "Follow: the actor may move within 1/6 of the camera around its center, which eases toward her"
-            [ test "inside the margin, the center moves by her distance times dt" <|
+            [ test "inside the margin, the center moves by her distance times the follow rate (3.85 per second) times dt" <|
                 \_ ->
                     wideScene
                         |> Camera.at (vec2 1500 90)
                         |> Camera.follow 1000
-                        |> updateFor 0.5 (vec2 1540 90)
+                        |> updateFor 0.1 (vec2 1540 90)
                         |> Camera.translation
-                        |> Expect.equal (vec2 (1340 + 40 * 0.5) 0)
+                        |> Expect.equal (vec2 (1340 + 40 * 3.85 * 0.1) 0)
+            , test "at 60 fps, a 40 px gap is down to about a third after 0.26 s, as in DeloresDev" <|
+                \_ ->
+                    let
+                        after =
+                            List.foldl (\_ camera -> updateWith (vec2 1540 90) camera)
+                                (wideScene |> Camera.at (vec2 1500 90) |> Camera.follow 1000)
+                                (List.range 1 16)
+
+                        gap =
+                            1540 - ((Camera.translation after).x + 160)
+                    in
+                    ( gap > 13, gap < 16 )
+                        |> Expect.equal ( True, True )
             , test "it never passes her, however long the frame" <|
                 \_ ->
                     wideScene
                         |> Camera.at (vec2 1500 90)
                         |> Camera.follow 1000
-                        |> updateFor 3 (vec2 1540 90)
+                        |> updateFor 1 (vec2 1540 90)
                         |> Camera.translation
                         |> Expect.equal (vec2 1380 0)
             , test "once she stops, it settles within a pixel of her feet, vertically too, and stops there" <|

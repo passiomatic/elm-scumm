@@ -28,11 +28,26 @@ import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 
 
+{-| How fast a following camera eases toward the actor's feet (`update`):
+each second it covers this many times the remaining distance, so the gap
+shrinks to about a third every 0.26 s. Measured from a recording of
+DeloresDev's MainStreet (2026-10-16, `camera-run.mp4`): after each of three
+stops, the gap shrank at 3.92, 3.75 and 3.81 per second. 3.85 is also what
+moving 1/16 of the gap per 60 fps frame gives, which DeloresDev may well
+do. TWP's (`Camera::update`) is 1 per second, about four times slower.
+-}
+followRate : Float
+followRate =
+    3.85
+
+
 {-| How close, in scene pixels, a following camera's center has to come to
 the actor's feet, on an axis, to stop easing toward them (`update`). TWP's
 camera never stops: it keeps creeping by ever smaller steps, which shows
-as the odd one-pixel shift long after she stopped. 1 px is what TWP's own
-`Camera::update` counts as having reached an actor (`fabs(pos - x) < 1`).
+as the odd one-pixel shift long after she stopped. DeloresDev's does stop:
+in the recording (`followRate`), it holds still within a second of each
+stop. 1 px is what TWP's own `Camera::update` counts as having reached an
+actor (`fabs(pos - x) < 1`).
 -}
 settleDistance : Float
 settleDistance =
@@ -105,10 +120,10 @@ follow actorId camera =
     each axis. Once the actor's feet cross a margin of 1/6 of the camera
     around its center, the center moves so they sit exactly on the margin,
     so the camera never lags further behind. Inside the margin it eases
-    toward them, by their distance times `dt` (seconds) each frame, never
-    past them: about a second's time constant, so once she stops, the
-    camera settles centered on her feet (unless the scene's edge stops
-    it). Unlike TWP's, it stops for good once within `settleDistance`. DeloresDev does the same: on CityHall's upper floor its camera
+    toward them, by their distance times `followRate` times `dt`
+    (seconds) each frame, never past them, so once she stops, the camera
+    settles centered on her feet (unless the scene's edge stops it). It
+    stops for good once within `settleDistance`, as DeloresDev's does. DeloresDev does the same: on CityHall's upper floor its camera
     sits centered on Delores's feet, at y 154.7 for feet at 154 (measured
     from a DeloresDev screenshot, 2026-10-16).
 
@@ -159,7 +174,7 @@ track dt target ({ center, width, height } as camera) =
                         position - centerValue
 
                     step =
-                        distance * dt
+                        distance * followRate * dt
                 in
                 if abs distance < settleDistance then
                     centerValue

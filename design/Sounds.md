@@ -602,4 +602,6 @@ Checks:
 
 ## Open questions
 
-None right now. The missing talk-blip audio was one, until talk-blips were dropped (see [Talk-blips](#talk-blips-jibber)), and so was `_sounds_playing`'s growth, until [it was fixed](#_sounds_playing-holds-only-live-sounds-done).
+- **Simplify the sound model once every scene is ported** (decided 2026-10-16). Sounds, groups, mix volume, runtime volume and music pools have grown into more concepts than the game seems to need. Rather than add more now, wait until all the scenes are ported, so the whole picture of what the game really uses is known, then simplify. Known gap meanwhile: scripts can't change a sound's volume (`Engine.Sound.setVolume`/`setGroupVolume` exist but no native exposes them), so `play_room_music` (the Bathroom) stops the pool's music and restarts it instead of muting it, and the radios' music muting (`playRadio`'s `soundVolume("music", 0.0)`) isn't ported.
+
+Otherwise none. The missing talk-blip audio was one, until talk-blips were dropped (see [Talk-blips](#talk-blips-jibber)), and so was `_sounds_playing`'s growth, until [it was fixed](#_sounds_playing-holds-only-live-sounds-done).

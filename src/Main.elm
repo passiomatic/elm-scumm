@@ -2123,6 +2123,9 @@ applyChangesHelp dt changes model =
                 TriggerDisabled triggerId ->
                     applyChangesHelp dt rest { model | triggers = Trigger.disable triggerId model.triggers }
 
+                SceneSetAmbientLight sceneId color ->
+                    applyChangesHelp dt rest { model | scenes = Scene.setAmbientLight sceneId color model.scenes }
+
                 ChangeScene actorId doorId ->
                     let
                         -- Captured before `scene` below is reassigned to

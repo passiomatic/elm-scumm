@@ -35,6 +35,7 @@ themselves are `Engine.Actor` and `Engine.Scene`.
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
+import Color exposing (Color)
 import Color.Extra
 import Engine.Direction as Direction exposing (Direction)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
@@ -253,6 +254,7 @@ type WorldChange
     | ActorSetVisible ActorId Bool
     | ActorSetOffset ActorId Vec2
     | TriggerDisabled ActorId
+    | SceneSetAmbientLight SceneId Color
     | ScriptError String
     | ScriptLog LogLevel String
     | StartFx SceneFx
@@ -366,6 +368,9 @@ hostChange effectName args =
 
         ( "disable_trigger", [ Number id ] ) ->
             Just (TriggerDisabled (round id))
+
+        ( "set_ambient_light", [ Number id, String color ] ) ->
+            Color.Extra.parse color |> Maybe.map (SceneSetAmbientLight (round id))
 
         ( "enter_scene", [ Number subjectId, Number doorId ] ) ->
             Just (ChangeScene (round subjectId) (round doorId))

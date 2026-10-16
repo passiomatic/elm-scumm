@@ -215,6 +215,14 @@ suite =
                 \_ ->
                     Engine.toWorldChange (Effect "flash" [ String "white", Number 0.25 ])
                         |> Expect.equal Nothing
+            , test "set_ambient_light" <|
+                \_ ->
+                    Engine.toWorldChange (Effect "set_ambient_light" [ Number 3, String "#97b3a5" ])
+                        |> Expect.equal (Just (SceneSetAmbientLight 3 (Color.rgb255 0x97 0xB3 0xA5)))
+            , test "set_ambient_light with a bad color" <|
+                \_ ->
+                    Engine.toWorldChange (Effect "set_ambient_light" [ Number 3, String "green" ])
+                        |> Expect.equal Nothing
             , test "shut_up" <|
                 \_ ->
                     Engine.toWorldChange (Effect "shut_up" [])

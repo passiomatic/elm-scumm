@@ -7,13 +7,12 @@
 #
 #  Ported: the sliding door (`door_trigger`), Leonard greeting Delores and
 #  rambling while he wanders behind the counter, the flickering
-#  fluorescent light and its sound, the snapping plant and poisoning it
-#  with the glass, the Ransome candy dispensers, the mail drop, the bottle
-#  sign, the boxes, the Lotto, the music and the ambience.
+#  fluorescent light with its sound and its dimming of the characters,
+#  the snapping plant and poisoning it with the glass, the Ransome candy
+#  dispensers, the mail drop, the bottle sign, the boxes, the Lotto, the
+#  music and the ambience.
 #
 #  Not ported, and why:
-#    - the light's `ambientLight` flicker: scripts can't set the ambient
-#      light yet (design/Lighting.md); kept as commented lines.
 #    - mailing the letter at the mail drop (`accepts_mail`, read by the
 #      letter), and giving Leonard the bottle: the letter isn't ported,
 #      and give verbs aren't.
@@ -99,7 +98,13 @@ let defineQuickiePal = function():
             return nil
         end,
 
-        # Real `flashFlourescentLight`: the fluorescent light flickers.
+        # Real `flashFlourescentLight`: the fluorescent tube over the counter
+        # keeps going out, dimming the characters with the ambient light.
+        # The state names are the reverse of what they show: `ON` is the
+        # tube out (its `flicker_light_off` frame), `OFF` the tube lit with
+        # its cone of light (`flicker_light_on`). A recording of DeloresDev
+        # (design/Lighting.md) shows it lit for 0.03-0.2 s and out for
+        # 0.1-1 s, so out about 80% of the time, as written here.
         flash_fluorescent_light = function(self):
             let light = self.flickerLight
             Thread.start(function():
@@ -107,11 +112,11 @@ let defineQuickiePal = function():
                 while true:
                     Thread.wait_for(Random.number(0.05, 0.2))
                     Actor.set_state(light, ON)
-                    # ambientLight(0xFF97B3A5) -- not ported: scripts can't set the ambient light yet (design/Lighting.md)
+                    Scene.set_ambient_light(QuickiePal, "#97b3a5")
                     Sound.play(Sounds.flicker_fluorescent_quick)
                     Thread.wait_for(Random.number(0.1, 1))
                     Actor.set_state(light, OFF)
-                    # ambientLight(0xFFCBFAE3) -- not ported
+                    Scene.set_ambient_light(QuickiePal, "#cbfae3")
                 end
                 return nil
             end)

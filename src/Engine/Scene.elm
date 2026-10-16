@@ -15,6 +15,7 @@ module Engine.Scene exposing
     , runEnter
     , runExit
     , scaleAt
+    , setAmbientLight
     , setZakBehavior
     , stampCurrent
     , void
@@ -147,6 +148,7 @@ through, rather than a scene-specific merge step of its own.
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
+import Color exposing (Color)
 import Color.Extra
 import Dict exposing (Dict)
 import Engine.Animation as Animation exposing (Animation)
@@ -679,7 +681,7 @@ stampCurrent scene world =
 -- ZAK NATIVES ("Scene.*")
 
 
-{-| `Scene.*` -- `enter_from`/`current`/`transition`/`flash`/`enable_trigger`. Named after the Zak
+{-| `Scene.*` -- `enter_from`/`current`/`transition`/`flash`/`enable_trigger`/`set_ambient_light`. Named after the Zak
 table they feed, as `Engine.Actor`'s own `natives`. What they share with
 those (`Engine.currentActorId`, `Engine.idValue`) lives in `Engine`,
 since `Engine.Actor` imports this module and not the reverse.
@@ -693,6 +695,7 @@ natives =
             , ( "transition", Zak.nativeFunction transitionNative )
             , ( "flash", Zak.nativeFunction flashNative )
             , ( "enable_trigger", Zak.nativeFunction enableTriggerNative )
+            , ( "set_ambient_light", Zak.nativeFunction setAmbientLightNative )
             ]
       )
     ]
@@ -864,6 +867,75 @@ flashNative args world =
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Scene.set_ambient_light(scene, color)`: DeloresDev's
+`ambientLight(room, color)`, TWP's `setAmbientLight`. Queues a
+`"set_ambient_light"` effect, which `Engine.toWorldChange` turns into a
+`SceneSetAmbientLight` (`setAmbientLight`). `color` is a `"#rrggbb"` or
+`"#rrggbbaa"` string, like an actor's `talk_color`.
+
+`scene` is any scene, not only the current one: DeloresDev's Bathroom sets
+its own while Delores is outside, when the door is opened from the
+QuickiePalOutside side. DeloresDev's form without a room (the current one)
+isn't offered; a script names its scene.
+-}
+setAmbientLightNative : List Value -> World -> Result Problem ( Value, World )
+setAmbientLightNative args world =
+    case args of
+        [ sceneValue, String color ] ->
+            case Engine.sceneId world sceneValue of
+                Just id ->
+                    if not (isScene world id) then
+                        Err (TypeError { expected = "a scene table", got = sceneValue })
+
+                    else if Color.Extra.parse color == Nothing then
+                        Err (Problem ("Scene.set_ambient_light: not a #rrggbb or #rrggbbaa color: " ++ color))
+
+                    else
+                        Ok ( Nil, Zak.emitEffect "set_ambient_light" [ Engine.idValue id, String color ] world )
+
+                Nothing ->
+                    Err (TypeError { expected = "a scene table", got = sceneValue })
+
+        [ _, other ] ->
+            Err (TypeError { expected = "a color string", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| Whether `id` is a scene's, one of `_scenes` (`Engine.Boot.seedScenes`):
+an object's table has an `_id` too.
+-}
+isScene : World -> SceneId -> Bool
+isScene world id =
+    Zak.getGlobal "_scenes" world
+        |> Maybe.andThen (\scenes -> Zak.fields scenes world)
+        |> Maybe.map (Dict.values >> List.any (\entry -> Zak.getField "id" entry world == Just (Engine.idValue id)))
+        |> Maybe.withDefault False
+
+
+{-| The scene `id`'s ambient light becomes `color`, until a script changes
+it again (`Scene.set_ambient_light`). It isn't reset when the scene is
+entered again, as in TWP, whose rooms keep what `setAmbientLight` set; the
+scene's file only gives its first value. Not kept by saves.
+-}
+setAmbientLight : SceneId -> Color -> Zipper Scene -> Zipper Scene
+setAmbientLight id color scenes =
+    let
+        withAmbient lighting =
+            { lighting | ambient = color }
+    in
+    Zipper.map
+        (\scene ->
+            if scene.id == id then
+                { scene | lighting = withAmbient scene.lighting }
+
+            else
+                scene
+        )
+        scenes
 
 
 {-| Parses `Scene.scaling`'s `"<scale>@<y>"` strings (e.g. `"1.304@166"`,

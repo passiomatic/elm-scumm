@@ -6,12 +6,12 @@ What we know about room lighting in DeloresDev (and, for comparison, ScummVM's `
 
 | Piece | Status |
 |---|---|
-| Room `ambientLight` | **Applied to lit actors** (`Engine.Lighting.tintAt`). Background tiles, objects that aren't lit, and inventory icons stay pure white. |
+| Room `ambientLight` | **Applied to lit actors** (`Engine.Lighting.tintAt`). Background tiles, objects that aren't lit, and inventory icons stay pure white. **Scripts can change it** (`Scene.set_ambient_light`, see "The fluorescent flicker"). |
 | Room lights | **Applied to lit actors**: `Engine.Lighting.tintAt` computes one tint per actor at its feet (`Main.actorEntities`), and the existing shader multiplies every pixel by it (`min(tint, 1)`). The model is the measured one (see "Measured against DeloresDev screenshots"). No limit on the number of lights, since nothing is passed to the shader per light. **SceneStudio also shows them** as outlines (the "Lights" toggle in the Scene section): outer radius solid, inner dashed, a cross and the `id` at the position, the clipping rect dotted, plus a read-only list (id, color, radii, clipped/flickers). No glow there: in DeloresDev a light tints actors, not the room. |
 | Converter | `scripts/convert_wimpy.py` (`convert_light`) normalizes lights into the engine's shape once, at conversion time. The 4 rooms in `Game/Scenes/` have been regenerated. |
 | Fire flicker | **Done**: a light with `color2`/`rate` picks a new color every `rate` seconds, each channel at random between its two colors (`Engine.Lighting.colorAt`). See "The fire's flicker". |
 | On/off state | Not modeled. It will be runtime scene state, not data, since lights start on (see below). |
-| Script API | None yet: no `roomLightEnable`, `ambientLight`, `objectUseLighting` or `actorUseLighting`. |
+| Script API | `Scene.set_ambient_light(scene, color)`, DeloresDev's `ambientLight`. Not yet: `roomLightEnable`, `objectUseLighting`, `actorUseLighting`. |
 | Which things get lit | `Actor.useLighting`, set by `Actor.make`: on for characters, off for objects. No native switches it yet. |
 
 ## Sources
@@ -103,6 +103,23 @@ Checked in our game (Chromium, 12 screenshots by the AStreet fire): Lenore's fac
 
 Not done: holding `color1` while paused (we have no pause screen yet).
 
+## The fluorescent flicker
+
+QuickiePal's `flashFlourescentLight` (`QuickiePal.dinky:83-95`) keeps the tube over the counter going out, and sets the ambient with it: `0xFF97B3A5` while it's out, `0xFFCBFAE3` (the scene's own, `#ccfae3`, give or take one step) once it relights.
+
+**The state names are the reverse of what they show.** The script's `on` shows the frame `flicker_light_off`, a dull 8-px tube; its `off` shows `flicker_light_on`, the lit tube with a cone of light over most of the room. So `on` means "flickering": the tube is out.
+
+Measured from a screen recording of DeloresDev's QuickiePal (2026-10-16, `flicker.mp4`, 19.7 s at about 30 fps), Delores standing still while Leonard talks, the game paused for the first second:
+
+- **Two clean states,** the tube's brightness either about 240 or about 123, and nothing in between.
+- **Lit for 0.03–0.2 s** (28 runs, mean 0.14 s) **and out for 0.1–0.97 s** (28 runs, mean 0.52 s): out about 79% of the time. That's the script's `breaktime(0.05,0.2)` and `breaktime(0.1,1)` read as a random wait between the two; at 30 fps a 0.05 s wait can show as one frame.
+- **The characters dim on the same frame as the tube,** every time.
+- **How much:** fitting `lit = out / ρ + k` on her shirt and jeans gives ρ = 0.754 for red and 0.722 for green, against the script's ambient ratio of 0.744 and 0.716. Blue gives 0.80 against 0.73, but h264 keeps color at half resolution, so it's the least reliable channel. `k` is a few levels: the cone overlay is drawn in front of her, which is why darker parts of her dim more (jeans 0.68, shirt 0.72).
+
+So it's the script as written. `Scene.set_ambient_light(scene, color)` sets a scene's ambient (`Engine.Scene.setAmbientLight`). It applies to any scene, not only the current one: DeloresDev's Bathroom sets its own while Delores is outside. It keeps its value until changed, as TWP's `setAmbientLight` does; the scene's file only gives the first value. Saves don't keep it, which doesn't show: the Bathroom sets its ambient on every entry, and QuickiePal on every flicker.
+
+Checked in our game (Chromium, 20 screenshots inside the QuickiePal): the same two states, out in 15 of 20; Delores's shirt dims by (0.747, 0.725, 0.737) and her jeans by (0.673, 0.686, 0.713), the same pattern as the recording, since our cone is drawn in front of her too.
+
 ## How `engines/twp` does it
 
 - **Different light model.** TWP never reads lights from the room file (`room.cpp` has no light parsing). Lights are created by script with `createLight(color, x, y)` and shaped with `lightBrightness`, `lightConeDirection`, `lightConeAngle`, `lightConeFalloff`, `lightCutOffRadius`, `lightHalfRadius` and `lightTurnOn`. That's a spotlight/cone model; DeloresDev's lights are omnidirectional. Ambient is set by script (`setAmbientLight`).
@@ -163,5 +180,5 @@ type alias Flicker = { color : Color, rate : Float }
 ## Next steps (proposed, in order)
 
 1. ~~Render lights for lit things only~~ **Done** (`Engine.Lighting`). Checked live: Dave behind the Diner's kitchen window gets the same green as in DeloresDev ((114, 122, 75) against its (113, 122, 75)).
-2. Runtime on/off state plus `Scene.light_enable(id, on)`-style natives (DeloresDev's `roomLightEnable`), script-settable ambient, and `objectUseLighting`/`actorUseLighting` setting `Actor.useLighting`.
+2. Runtime on/off state plus `Scene.light_enable(id, on)`-style natives (DeloresDev's `roomLightEnable`), and `objectUseLighting`/`actorUseLighting` setting `Actor.useLighting`. Script-settable ambient is **done** (`Scene.set_ambient_light`).
 3. ~~Fire flicker (`Flicker`)~~ **Done** (`Engine.Lighting.colorAt`).

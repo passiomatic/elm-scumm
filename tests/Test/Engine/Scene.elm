@@ -1,6 +1,7 @@
 module Test.Engine.Scene exposing (suite)
 
 import AltMath.Vector2 exposing (Vec2)
+import Color
 import Color.Extra
 import Codec
 import Dict
@@ -1174,5 +1175,75 @@ suite =
                 \_ ->
                     runWithStateResult "return Scene.flash(\"#ffffff\")"
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
+            ]
+        , describe "Scene.set_ambient_light(scene, color) -- queues a set_ambient_light effect, bridged into Engine.WorldChange.SceneSetAmbientLight" <|
+            [ test "queues the effect with the scene's id and the color" <|
+                \_ ->
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nScene.set_ambient_light(diner, \"#97b3a5\")\nreturn nil" of
+                        Ok ( _, state ) ->
+                            hostEffects state
+                                |> List.filter (\effect -> effect.name == "set_ambient_light")
+                                |> Expect.equal [ { name = "set_ambient_light", args = [ Number 3, String "#97b3a5" ] } ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "an object of the scene isn't a scene: a TypeError" <|
+                \_ ->
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_ambient_light(diner.radio, \"#97b3a5\")" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "a scene table" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "a table with no id is a TypeError" <|
+                \_ ->
+                    case runWithStateResult "return Scene.set_ambient_light({}, \"#97b3a5\")" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "a scene table" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "a color that isn't #rrggbb or #rrggbbaa is a Problem" <|
+                \_ ->
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_ambient_light(diner, \"green\")" of
+                        Err (Problem message) ->
+                            String.contains "green" message |> Expect.equal True
+
+                        other ->
+                            Expect.fail ("expected a Problem, got: " ++ Debug.toString other)
+            , test "a non-string color is a TypeError" <|
+                \_ ->
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_ambient_light(diner, 1)" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "a color string" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithStateResult "return Scene.set_ambient_light(\"#97b3a5\")"
+                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
+            ]
+        , describe "setAmbientLight" <|
+            [ test "changes only that scene's ambient light, and keeps the current scene" <|
+                \_ ->
+                    let
+                        diner =
+                            Scene.make "Diner"
+
+                        aStreet =
+                            Scene.make "AStreet"
+
+                        dark =
+                            Color.rgb255 0x97 0xB3 0xA5
+
+                        scenes =
+                            Zipper.fromCons { diner | id = 3 } [ { aStreet | id = 1 } ]
+                                |> Scene.setAmbientLight 3 dark
+                    in
+                    ( Zipper.current scenes |> .name
+                    , Zipper.toList scenes |> List.map (\scene -> ( scene.name, scene.lighting.ambient ))
+                    )
+                        |> Expect.equal ( "Diner", [ ( "Diner", dark ), ( "AStreet", Color.white ) ] )
             ]
         ]

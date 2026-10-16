@@ -1,0 +1,667 @@
+{
+    "ambientLight": "#8d5367ff",
+    "background": [
+        "background"
+    ],
+    "name": "Vista",
+    "pixelScale": 3,
+    "sheet": "Vista",
+    "layers": [
+        {
+            "name": [
+                "foreground"
+            ],
+            "parallax": 1.25,
+            "zOrder": -1
+        },
+        {
+            "name": [
+                "background1"
+            ],
+            "parallax": 1,
+            "zOrder": 1
+        },
+        {
+            "name": [
+                "valley"
+            ],
+            "parallax": 0.75,
+            "zOrder": 2
+        },
+        {
+            "name": [
+                "distant_hills"
+            ],
+            "parallax": 0.5,
+            "zOrder": 3
+        },
+        {
+            "name": [
+                "sky"
+            ],
+            "parallax": 0.25,
+            "zOrder": 4
+        }
+    ],
+    "lights": [
+        {
+            "id": 0,
+            "position": {
+                "x": 456,
+                "y": 240
+            },
+            "color": "#d97da5ff",
+            "innerRadius": 364,
+            "outerRadius": 445
+        }
+    ],
+    "objects": [
+        {
+            "name": "quickiePalDoor1",
+            "kind": "Default",
+            "useDirection": "Left",
+            "zOrder": 118,
+            "hotspot": {
+                "x": -219,
+                "y": -124,
+                "width": 58,
+                "height": 255
+            },
+            "position": {
+                "x": 213,
+                "y": 122
+            },
+            "usePosition": {
+                "x": -193,
+                "y": 99
+            }
+        },
+        {
+            "name": "quickiePalDoor2",
+            "kind": "Default",
+            "useDirection": "Left",
+            "zOrder": 76,
+            "hotspot": {
+                "x": -164,
+                "y": -5,
+                "width": 225,
+                "height": 93
+            },
+            "position": {
+                "x": 215,
+                "y": 164
+            },
+            "usePosition": {
+                "x": -195,
+                "y": 57
+            }
+        },
+        {
+            "name": "countyExit",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 90,
+            "hotspot": {
+                "x": -70,
+                "y": -177,
+                "width": 85,
+                "height": 158
+            },
+            "position": {
+                "x": 707,
+                "y": 173
+            },
+            "usePosition": {
+                "x": -32,
+                "y": -13
+            }
+        },
+        {
+            "name": "vistaRightBush",
+            "kind": "Prop",
+            "zOrder": 64,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "bush"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 856,
+                "y": 96
+            }
+        },
+        {
+            "name": "triggerPath",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 118,
+            "hotspot": {
+                "x": 596,
+                "y": -124,
+                "width": 105,
+                "height": 179
+            },
+            "position": {
+                "x": 213,
+                "y": 122
+            },
+            "usePosition": {
+                "x": 554,
+                "y": 40
+            }
+        },
+        {
+            "name": "spotSheriff1",
+            "kind": "Spot",
+            "useDirection": "Left",
+            "position": {
+                "x": 919,
+                "y": 158
+            }
+        },
+        {
+            "name": "spotSheriff2",
+            "kind": "Spot",
+            "useDirection": "Left",
+            "position": {
+                "x": 767,
+                "y": 162
+            }
+        },
+        {
+            "name": "spotPlayer",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 726,
+                "y": 162
+            }
+        },
+        {
+            "name": "vistaGrass",
+            "kind": "Prop",
+            "zOrder": 66,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "grass"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 444,
+                "y": 204
+            }
+        },
+        {
+            "name": "trafficCone",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Right",
+            "zOrder": 89,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "traffic_cone"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -13,
+                "y": -18,
+                "width": 27,
+                "height": 33
+            },
+            "position": {
+                "x": 679,
+                "y": 139
+            },
+            "usePosition": {
+                "x": -4,
+                "y": 21
+            },
+            "usepos2": [
+                -87,
+                -31
+            ]
+        },
+        {
+            "layer": 2,
+            "name": "radioTowerLight",
+            "kind": "Prop",
+            "zOrder": 177,
+            "animations": [
+                {
+                    "loop": 1,
+                    "name": "default",
+                    "frames": [
+                        "radio_tower_light_on",
+                        "null"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 313,
+                "y": 21
+            }
+        },
+        {
+            "layer": 2,
+            "name": "radioStationArrow",
+            "kind": "Prop",
+            "zOrder": 156,
+            "animations": [
+                {
+                    "loop": 1,
+                    "name": "default",
+                    "frames": [
+                        "neon_arrow",
+                        "neon_arrow",
+                        "null",
+                        "neon_arrow",
+                        "neon_arrow",
+                        "null",
+                        "neon_arrow",
+                        "neon_arrow",
+                        "null",
+                        "neon_arrow",
+                        "neon_arrow",
+                        "null"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 279,
+                "y": 70
+            }
+        },
+        {
+            "layer": 2,
+            "name": "radioStationSign",
+            "kind": "Prop",
+            "zOrder": 155,
+            "animations": [
+                {
+                    "loop": 1,
+                    "name": "default",
+                    "frames": [
+                        "call_letters",
+                        "null",
+                        "call_letters",
+                        "null",
+                        "call_letters",
+                        "null",
+                        "call_letters",
+                        "null"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 278,
+                "y": 73
+            }
+        },
+        {
+            "layer": 2,
+            "name": "hotelO",
+            "kind": "Prop",
+            "zOrder": 123,
+            "animations": [
+                {
+                    "loop": 1,
+                    "name": "default",
+                    "frames": [
+                        "letter_o",
+                        "null"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 482,
+                "y": 81
+            }
+        },
+        {
+            "layer": 2,
+            "name": "vistaFactoryLights",
+            "kind": "Prop",
+            "zOrder": 123,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": []
+                },
+                {
+                    "name": "default",
+                    "frames": [
+                        "factory_lights_on"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 711,
+                "y": 105
+            }
+        },
+        {
+            "layer": 2,
+            "name": "mansion",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 235,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "mansion_explosion1"
+                    ]
+                },
+                {
+                    "name": "explode",
+                    "frames": [
+                        "mansion_explosion1",
+                        "mansion_explosion1",
+                        "mansion_explosion2",
+                        "mansion_explosion3",
+                        "mansion_explosion4",
+                        "mansion_explosion5",
+                        "mansion_explosion6",
+                        "mansion_explosion7",
+                        "mansion_explosion8",
+                        "mansion_explosion9",
+                        "mansion_explosion10",
+                        "mansion_explosion11",
+                        "mansion_explosion12",
+                        "mansion_explosion13",
+                        "mansion_explosion14",
+                        "mansion_explosion15",
+                        "mansion_explosion16",
+                        "mansion_explosion17",
+                        "mansion_explosion18",
+                        "mansion_explosion19",
+                        "mansion_explosion20",
+                        "mansion_explosion21",
+                        "mansion_explosion22",
+                        "mansion_explosion23",
+                        "mansion_explosion24",
+                        "mansion_explosion25",
+                        "mansion_explosion26",
+                        "mansion_explosion27"
+                    ]
+                },
+                {
+                    "loop": 1,
+                    "name": "smoking",
+                    "frames": [
+                        "mansion_explosion21",
+                        "mansion_explosion22",
+                        "mansion_explosion23",
+                        "mansion_explosion24",
+                        "mansion_explosion25",
+                        "mansion_explosion26",
+                        "mansion_explosion27",
+                        "mansion_explosion27",
+                        "mansion_explosion27",
+                        "mansion_explosion27"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -17,
+                "y": -16,
+                "width": 48,
+                "height": 25
+            },
+            "position": {
+                "x": 754,
+                "y": 22
+            },
+            "usePosition": {
+                "x": -19,
+                "y": 139
+            }
+        },
+        {
+            "layer": 2,
+            "name": "circus",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 85,
+            "hotspot": {
+                "x": -162,
+                "y": -85,
+                "width": 25,
+                "height": 44
+            },
+            "position": {
+                "x": 388,
+                "y": 155
+            },
+            "usePosition": {
+                "x": -187,
+                "y": 6
+            }
+        },
+        {
+            "layer": 2,
+            "name": "circus2",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 85,
+            "hotspot": {
+                "x": -247,
+                "y": -67,
+                "width": 85,
+                "height": 26
+            },
+            "position": {
+                "x": 388,
+                "y": 155
+            },
+            "usePosition": {
+                "x": -187,
+                "y": 6
+            }
+        },
+        {
+            "layer": 2,
+            "name": "hotel",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 120,
+            "hotspot": {
+                "x": -7,
+                "y": -7,
+                "width": 99,
+                "height": 34
+            },
+            "position": {
+                "x": 450,
+                "y": 120
+            },
+            "usePosition": {
+                "x": 32,
+                "y": 45
+            }
+        },
+        {
+            "layer": 2,
+            "name": "hotelTop",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 120,
+            "hotspot": {
+                "x": 17,
+                "y": -47,
+                "width": 41,
+                "height": 46
+            },
+            "position": {
+                "x": 450,
+                "y": 120
+            },
+            "usePosition": {
+                "x": 32,
+                "y": 45
+            }
+        },
+        {
+            "layer": 2,
+            "name": "factory",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 120,
+            "hotspot": {
+                "x": 221,
+                "y": -54,
+                "width": 108,
+                "height": 69
+            },
+            "position": {
+                "x": 450,
+                "y": 120
+            },
+            "usePosition": {
+                "x": 271,
+                "y": 43
+            }
+        },
+        {
+            "layer": 2,
+            "name": "radioStation",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 120,
+            "hotspot": {
+                "x": -176,
+                "y": -108,
+                "width": 47,
+                "height": 68
+            },
+            "position": {
+                "x": 450,
+                "y": 120
+            },
+            "usePosition": {
+                "x": -149,
+                "y": 31
+            }
+        }
+    ],
+    "size": {
+        "x": 900,
+        "y": 240
+    },
+    "scaling": [],
+    "walkboxes": [
+        {
+            "polygon": [
+                {
+                    "x": 161,
+                    "y": 173
+                },
+                {
+                    "x": 222,
+                    "y": 173
+                },
+                {
+                    "x": 1,
+                    "y": 239
+                },
+                {
+                    "x": -1,
+                    "y": 218
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 231,
+                    "y": 150
+                },
+                {
+                    "x": 276,
+                    "y": 145
+                },
+                {
+                    "x": 290,
+                    "y": 169
+                },
+                {
+                    "x": 222,
+                    "y": 173
+                },
+                {
+                    "x": 161,
+                    "y": 173
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 276,
+                    "y": 145
+                },
+                {
+                    "x": 386,
+                    "y": 160
+                },
+                {
+                    "x": 530,
+                    "y": 168
+                },
+                {
+                    "x": 532,
+                    "y": 173
+                },
+                {
+                    "x": 290,
+                    "y": 169
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 530,
+                    "y": 168
+                },
+                {
+                    "x": 603,
+                    "y": 168
+                },
+                {
+                    "x": 639,
+                    "y": 163
+                },
+                {
+                    "x": 659,
+                    "y": 159
+                },
+                {
+                    "x": 693,
+                    "y": 159
+                },
+                {
+                    "x": 897,
+                    "y": 153
+                },
+                {
+                    "x": 898,
+                    "y": 171
+                },
+                {
+                    "x": 532,
+                    "y": 173
+                }
+            ]
+        }
+    ]
+}

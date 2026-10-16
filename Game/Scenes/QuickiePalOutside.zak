@@ -5,14 +5,14 @@
 #  Ported from DeloresDev's `Scripts/Rooms/QuickiePalOutside.dinky`; every
 #  line is the real game's own text.
 #
-#  Ported: the street exit back to MainStreet, the Quickie Pal's sliding
-#  door (`door_trigger`), the bathroom door, the MovieTron, the two neon
-#  signs with their sounds, the stars' offset, the music and the ambience.
+#  Ported: the street exits to MainStreet and the Vista, the Quickie
+#  Pal's sliding door (`door_trigger`), the bathroom door, the MovieTron,
+#  the two neon signs with their sounds, the stars' offset, the music and
+#  the ambience.
 #
 #  Not ported, and why:
-#    - where the bathroom door and `vistaDoor` lead: the Bathroom and the
-#      Vista aren't scenes yet. The door opens and closes but leads
-#      nowhere (no `to_door`), and `vistaDoor` isn't an exit yet.
+#    - where the bathroom door leads: the Bathroom isn't a scene yet. The
+#      door opens and closes but leads nowhere (no `to_door`).
 #    - scene lights (`roomLightEnable`): kept as commented lines where
 #      they belong. Light 3, the open sign's, stays on.
 #    - the stars' `twinkleStar`: no twinkling yet.
@@ -138,11 +138,14 @@ let defineQuickiePalOutside = function():
             verb_use_desc = "Enter bathroom"
         }),
 
-        # Real `vistaDoor`: a street exit to `Vista.quickiePalDoor1`. Not
-        # wired: the Vista isn't a scene yet.
         vistaDoor = define_object("vistaDoor", {
             name = "vista",
-            no_photo = true
+            no_photo = true,
+            default_verb = "verb_walk_to",
+            verb_walk_to = function(self):
+                exit_scene_from_door(self, Vista.quickiePalDoor1)
+                return nil
+            end
         }),
 
         quickiePalMovietron = define_object("quickiePalMovietron", {

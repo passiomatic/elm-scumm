@@ -87,6 +87,7 @@ include("Scenes/MainStreet.zak")
 include("Scenes/PostOffice.zak")
 include("Scenes/QuickiePalOutside.zak")
 include("Scenes/QuickiePal.zak")
+include("Scenes/Vista.zak")
 
 # `master_verb_list` (and its `master_verb_names` labels) now live in
 # `SystemHelpers.zak`'s "Hover text" section, next to the code that reads
@@ -168,6 +169,7 @@ let main = function():
     definePostOffice()
     defineQuickiePalOutside()
     defineQuickiePal()
+    defineVista()
     # Real `StartScreen.dinky`'s own start: Delores already has her
     # assignment (and, when skipping the intro, the camera). Silent, as
     # `Boot.dinky:145-146` picks them up when skipping it.

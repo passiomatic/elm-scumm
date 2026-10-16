@@ -11,6 +11,7 @@ import Engine.Actor as EngineActor
 import Engine.Animation exposing (Animation, Content(..))
 import Engine.Direction exposing (Direction(..))
 import Engine.Natives as Natives
+import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
 import Engine.Sound as Sound
 import Engine.Walkbox exposing (Walkbox)
@@ -1416,6 +1417,115 @@ suite =
                     Scene.shownLayerMeshes { lit | hiddenLayers = Set.fromList [ -1, -3 ] } [ mesh -3, mesh -2, mesh -1, mesh 0 ]
                         |> List.map .zOrder
                         |> Expect.equal [ -2, 0 ]
+             ]
+            )
+        , describe "Scene.set_walkbox_visible(scene, name, visible) -- queues a set_scene_walkbox_visible effect, bridged into Engine.WorldChange.SceneSetWalkboxVisible" <|
+            [ test "queues the effect with the scene's id, the walkbox name and the state" <|
+                \_ ->
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nScene.set_walkbox_visible(diner, \"jail_door\", false)\nreturn nil" of
+                        Ok ( _, state ) ->
+                            hostEffects state
+                                |> List.filter (\effect -> effect.name == "set_scene_walkbox_visible")
+                                |> Expect.equal [ { name = "set_scene_walkbox_visible", args = [ Number 3, String "jail_door", Bool False ] } ]
+
+                        Err err ->
+                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+            , test "an object of the scene isn't a scene: a TypeError" <|
+                \_ ->
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_walkbox_visible(diner.radio, \"jail_door\", true)" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "a scene table" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "a walkbox numbered instead of named is a TypeError" <|
+                \_ ->
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_walkbox_visible(diner, 2, true)" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "a walkbox name" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "a non-boolean state is a TypeError" <|
+                \_ ->
+                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_walkbox_visible(diner, \"jail_door\", 1)" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "a boolean" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithStateResult "return Scene.set_walkbox_visible(\"jail_door\", true)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
+            ]
+        , describe "setWalkboxVisible / walkboxWarning"
+            (let
+                box name x0 x1 =
+                    Walkbox name [ Vec2 x0 0, Vec2 x1 0, Vec2 x1 50, Vec2 x0 50 ]
+
+                -- The SheriffsOffice's shape: the jail touches the office
+                -- floor only through the small doorway walkbox.
+                sheriffsOffice =
+                    Scene.make "SheriffsOffice"
+
+                office =
+                    let
+                        walkboxes =
+                            [ box Nothing 0 100, box (Just "jail_door") 100 110, box (Just "jail") 110 200 ]
+                    in
+                    { sheriffsOffice | id = 5, walkboxes = walkboxes, walkRegions = Pathfinding.regions walkboxes }
+
+                diner =
+                    Scene.make "Diner"
+
+                scenes =
+                    Zipper.fromCons office [ { diner | id = 3 } ]
+
+                inOffice zipper =
+                    Zipper.toList zipper
+                        |> List.filter (\scene -> scene.name == "SheriffsOffice")
+                        |> List.map (\scene -> ( Set.toList scene.hiddenWalkboxes, List.length scene.walkRegions ))
+             in
+             [ test "every walkbox starts shown, and the doorway joins the office and the jail in one region" <|
+                \_ -> inOffice scenes |> Expect.equal [ ( [], 1 ) ]
+             , test "hiding the doorway cuts the jail off: two regions" <|
+                \_ ->
+                    scenes
+                        |> Scene.setWalkboxVisible 5 "jail_door" False
+                        |> inOffice
+                        |> Expect.equal [ ( [ "jail_door" ], 2 ) ]
+             , test "showing it again joins them back, and leaves the current scene alone" <|
+                \_ ->
+                    scenes
+                        |> Scene.setWalkboxVisible 5 "jail_door" False
+                        |> Scene.setWalkboxVisible 5 "jail_door" True
+                        |> (\result -> ( inOffice result, Zipper.current result |> .name ))
+                        |> Expect.equal ( [ ( [], 1 ) ], "SheriffsOffice" )
+             , test "hiding one that's already hidden changes nothing" <|
+                \_ ->
+                    let
+                        hidden =
+                            Scene.setWalkboxVisible 5 "jail_door" False scenes
+                    in
+                    Scene.setWalkboxVisible 5 "jail_door" False hidden
+                        |> Expect.equal hidden
+             , test "another scene's walkboxes are left alone" <|
+                \_ ->
+                    scenes
+                        |> Scene.setWalkboxVisible 3 "jail_door" False
+                        |> inOffice
+                        |> Expect.equal [ ( [], 1 ) ]
+             , test "a named walkbox the scene has: no warning" <|
+                \_ -> Scene.walkboxWarning "jail" office |> Expect.equal Nothing
+             , test "a name it doesn't have: a warning listing the named ones" <|
+                \_ ->
+                    Scene.walkboxWarning "jail_dor" office
+                        |> Expect.equal (Just "SheriffsOffice has no walkbox named \"jail_dor\" (its named walkboxes: jail_door, jail)")
+             , test "a scene with no named walkboxes says so" <|
+                \_ ->
+                    Scene.walkboxWarning "jail_door" diner
+                        |> Expect.equal (Just "Diner has no walkbox named \"jail_door\" (none of its walkboxes has a name)")
              ]
             )
         , describe "enableLight" <|

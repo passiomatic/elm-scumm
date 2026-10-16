@@ -257,6 +257,7 @@ type WorldChange
     | SceneSetAmbientLight SceneId Color
     | SceneEnableLight SceneId Int Bool
     | SceneSetLayerVisible SceneId Int Bool
+    | SceneSetWalkboxVisible SceneId String Bool
     | ScriptError String
     | ScriptLog LogLevel String
     | StartFx SceneFx
@@ -379,6 +380,9 @@ hostChange effectName args =
 
         ( "set_scene_layer_visible", [ Number id, Number layer, Bool visible ] ) ->
             Just (SceneSetLayerVisible (round id) (round layer) visible)
+
+        ( "set_scene_walkbox_visible", [ Number id, String name, Bool visible ] ) ->
+            Just (SceneSetWalkboxVisible (round id) name visible)
 
         ( "enter_scene", [ Number subjectId, Number doorId ] ) ->
             Just (ChangeScene (round subjectId) (round doorId))

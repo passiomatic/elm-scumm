@@ -20,6 +20,8 @@ module Engine.Scene exposing
     , setLayerVisible
     , layerWarning
     , shownLayerMeshes
+    , setWalkboxVisible
+    , walkboxWarning
     , setZakBehavior
     , stampCurrent
     , void
@@ -208,10 +210,10 @@ type alias Scene =
     , scalingTriggers : List ScalingTrigger
     , walkboxes : List Walkbox
 
-    {- The walkboxes' regions and visibility graphs, built once here
-       (`Engine.Pathfinding.regions`) for every walk in this scene to
-       reuse. Walkboxes don't change while the game runs; once
-       `walkboxHidden` is ported, hiding one will have to rebuild these.
+    {- The shown walkboxes' regions and visibility graphs
+       (`Engine.Pathfinding.regions`), for every walk in this scene to
+       reuse. Built when the scene loads, and again only when a script
+       hides or shows a walkbox (`setWalkboxVisible`).
     -}
     , walkRegions : List Pathfinding.Region
     , zakBehavior : Maybe Value
@@ -221,6 +223,12 @@ type alias Scene =
        file: every layer starts shown.
     -}
     , hiddenLayers : Set Int
+
+    {- The walkboxes a script has hidden (`Scene.set_walkbox_visible`), by
+       name (`Walkbox.name`). Runtime state, not in the scene's file: every
+       walkbox starts shown.
+    -}
+    , hiddenWalkboxes : Set String
     }
 
 
@@ -449,6 +457,7 @@ codec =
             , walkRegions = Pathfinding.regions walkboxes
             , zakBehavior = Nothing
             , hiddenLayers = Set.empty
+            , hiddenWalkboxes = Set.empty
             }
         )
         |> Codec.field "ambientLight" (.lighting >> .ambient) Color.Extra.codec
@@ -620,6 +629,7 @@ make name =
     , walkRegions = []
     , zakBehavior = Nothing
     , hiddenLayers = Set.empty
+    , hiddenWalkboxes = Set.empty
     }
 
 
@@ -718,7 +728,7 @@ stampCurrent scene world =
 -- ZAK NATIVES ("Scene.*")
 
 
-{-| `Scene.*` -- `enter_from`/`current`/`transition`/`flash`/`enable_trigger`/`set_ambient_light`/`enable_light`/`set_layer_visible`. Named after the Zak
+{-| `Scene.*` -- `enter_from`/`current`/`transition`/`flash`/`enable_trigger`/`set_ambient_light`/`enable_light`/`set_layer_visible`/`set_walkbox_visible`. Named after the Zak
 table they feed, as `Engine.Actor`'s own `natives`. What they share with
 those (`Engine.currentActorId`, `Engine.idValue`) lives in `Engine`,
 since `Engine.Actor` imports this module and not the reverse.
@@ -735,6 +745,7 @@ natives =
             , ( "set_ambient_light", Zak.nativeFunction setAmbientLightNative )
             , ( "enable_light", Zak.nativeFunction enableLightNative )
             , ( "set_layer_visible", Zak.nativeFunction setLayerVisibleNative )
+            , ( "set_walkbox_visible", Zak.nativeFunction setWalkboxVisibleNative )
             ]
       )
     ]
@@ -1023,6 +1034,45 @@ setLayerVisibleNative args world =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
+{-| `Scene.set_walkbox_visible(scene, name, visible)`: DeloresDev's
+`walkboxHidden(name, state)`, TWP's too, with the scene named and the
+state turned around, as `Scene.set_layer_visible`. A hidden walkbox can't
+be walked into, nor can the walkboxes that only connect through it: the
+SheriffsOffice hides the small `jail_door` walkbox while the jail door is
+shut, `Scene.set_walkbox_visible(SheriffsOffice, "jail_door", false)`.
+Queues a `"set_scene_walkbox_visible"` effect, which
+`Engine.toWorldChange` turns into a `SceneSetWalkboxVisible`
+(`setWalkboxVisible`).
+
+DeloresDev's returns how many walkboxes changed, which no script reads;
+this returns nil. A name the scene has no walkbox for is caught when the
+change is applied, with a console warning, as a layer number is.
+-}
+setWalkboxVisibleNative : List Value -> World -> Result Problem ( Value, World )
+setWalkboxVisibleNative args world =
+    case args of
+        [ sceneValue, String name, Bool visible ] ->
+            case Engine.sceneId world sceneValue of
+                Just id ->
+                    if isScene world id then
+                        Ok ( Nil, Zak.emitEffect "set_scene_walkbox_visible" [ Engine.idValue id, String name, Bool visible ] world )
+
+                    else
+                        Err (TypeError { expected = "a scene table", got = sceneValue })
+
+                Nothing ->
+                    Err (TypeError { expected = "a scene table", got = sceneValue })
+
+        [ _, String _, other ] ->
+            Err (TypeError { expected = "a boolean", got = other })
+
+        [ _, other, _ ] ->
+            Err (TypeError { expected = "a walkbox name", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
 {-| Whether `id` is a scene's, one of `_scenes` (`Engine.Boot.seedScenes`):
 an object's table has an `_id` too.
 -}
@@ -1095,6 +1145,57 @@ layerWarning layer scene =
                 ++ String.join ", " (List.map (.zOrder >> String.fromInt) (allSceneLayers scene))
                 ++ ")"
             )
+
+
+{-| The scene `id`'s walkbox `name` shows or hides
+(`Scene.set_walkbox_visible`) until a script switches it again, and its
+walk regions are rebuilt from the shown walkboxes, as TWP rebuilds its
+merged walkbox polygon. Walks already under way keep their path, as in
+TWP. Setting what's already set rebuilds nothing, so an `enter` that hides
+the same walkboxes on every visit costs nothing. Like the layers, it isn't
+reset when the scene is entered again, and saves don't keep it.
+-}
+setWalkboxVisible : SceneId -> String -> Bool -> Zipper Scene -> Zipper Scene
+setWalkboxVisible id name visible =
+    updateScene id
+        (\scene ->
+            let
+                hidden =
+                    if visible then
+                        Set.remove name scene.hiddenWalkboxes
+
+                    else
+                        Set.insert name scene.hiddenWalkboxes
+            in
+            if hidden == scene.hiddenWalkboxes then
+                scene
+
+            else
+                { scene
+                    | hiddenWalkboxes = hidden
+                    , walkRegions = Pathfinding.regions (Engine.Walkbox.visible hidden scene.walkboxes)
+                }
+        )
+
+
+{-| A warning for a walkbox name `scene` has none called: most walkboxes
+have no name, and only the named ones can be hidden. `Nothing` when it has
+one.
+-}
+walkboxWarning : String -> Scene -> Maybe String
+walkboxWarning name scene =
+    let
+        names =
+            List.filterMap .name scene.walkboxes
+    in
+    if List.member name names then
+        Nothing
+
+    else if List.isEmpty names then
+        Just (scene.name ++ " has no walkbox named \"" ++ name ++ "\" (none of its walkboxes has a name)")
+
+    else
+        Just (scene.name ++ " has no walkbox named \"" ++ name ++ "\" (its named walkboxes: " ++ String.join ", " names ++ ")")
 
 
 updateScene : SceneId -> (Scene -> Scene) -> Zipper Scene -> Zipper Scene

@@ -8,7 +8,8 @@ engine is working with, so it can be checked by eye against the art.
     area against where it's authored.
   - **Walkboxes:** the scene's walkboxes in green (`scene.walkboxes`, the
     same polygons `Engine.Actor.walkTo` and `Engine.Pathfinding` route
-    through), every walking actor's remaining legs as a dashed red line,
+    through), the ones a script has hidden (`Scene.set_walkbox_visible`)
+    in dashed gray, every walking actor's remaining legs as a dashed red line,
     and every actor's anchor point (`Actor.absAnchor`, its feet) as a
     small blue cross, like the reference engine's own debug view.
 
@@ -25,6 +26,7 @@ import Engine.Rect as Rect
 import Engine.Scene exposing (Scene)
 import Html as H exposing (Html)
 import Html.Attributes as A
+import Set
 import Svg
 import Svg.Attributes as SvgA
 
@@ -102,12 +104,16 @@ walkboxes { scaling, translation, actorSize } scene actors =
             scene.walkboxes
                 |> List.map
                     (\walkbox ->
+                        let
+                            style =
+                                if Maybe.map (\name -> Set.member name scene.hiddenWalkboxes) walkbox.name == Just True then
+                                    [ SvgA.fill "none", SvgA.stroke "gray", SvgA.strokeDasharray "4 3" ]
+
+                                else
+                                    [ SvgA.fill "rgba(0, 255, 0, 0.08)", SvgA.stroke "lime" ]
+                        in
                         Svg.polygon
-                            [ SvgA.points (pointsAttr (List.map toScreen walkbox.polygon))
-                            , SvgA.fill "rgba(0, 255, 0, 0.08)"
-                            , SvgA.stroke "lime"
-                            , SvgA.strokeWidth "1"
-                            ]
+                            (SvgA.points (pointsAttr (List.map toScreen walkbox.polygon)) :: SvgA.strokeWidth "1" :: style)
                             []
                     )
 

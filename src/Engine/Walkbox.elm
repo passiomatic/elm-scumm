@@ -176,12 +176,10 @@ clampToWalkable point walkboxes =
             |> Maybe.withDefault point
 
 
-{-| Filters out any walkbox whose `name` is in `hidden` -- `Engine.
-Pathfinding` and `containsAny`/`contains` callers alike are expected to run
-their scene's walkboxes through this first wherever hidden walkboxes should
-stop counting (`design/Room Functions.md`'s `walkboxHidden`'s own real
-effect). A nameless walkbox can never be hidden this way -- there's nothing
-a `walkboxHidden(name, ...)` call could have named it with.
+{-| Filters out any walkbox whose `name` is in `hidden`: the walkboxes a
+scene's walk regions are built from (`Engine.Scene.setWalkboxVisible`,
+`Scene.set_walkbox_visible`). A nameless walkbox can never be hidden --
+there's nothing a script could name it with.
 -}
 visible : Set String -> List Walkbox -> List Walkbox
 visible hidden walkboxes =

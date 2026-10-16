@@ -231,6 +231,10 @@ suite =
                 \_ ->
                     Engine.toWorldChange (Effect "set_scene_layer_visible" [ Number 4, Number -1, Bool True ])
                         |> Expect.equal (Just (SceneSetLayerVisible 4 -1 True))
+            , test "set_scene_walkbox_visible" <|
+                \_ ->
+                    Engine.toWorldChange (Effect "set_scene_walkbox_visible" [ Number 6, String "jail_door", Bool False ])
+                        |> Expect.equal (Just (SceneSetWalkboxVisible 6 "jail_door" False))
             , test "shut_up" <|
                 \_ ->
                     Engine.toWorldChange (Effect "shut_up" [])

@@ -2141,6 +2141,18 @@ applyChangesHelp dt changes model =
                     in
                     applyChangesHelp dt (warnings ++ rest) { model | scenes = Scene.setLayerVisible sceneId layer visible model.scenes }
 
+                SceneSetWalkboxVisible sceneId name visible ->
+                    let
+                        -- A name the scene has no walkbox for: most likely
+                        -- a typo.
+                        warnings =
+                            Scene.find sceneId model.scenes
+                                |> Maybe.andThen (Zipper.current >> Scene.walkboxWarning name)
+                                |> Maybe.map (\warning -> [ ScriptLog LogWarning ("Scene.set_walkbox_visible: " ++ warning) ])
+                                |> Maybe.withDefault []
+                    in
+                    applyChangesHelp dt (warnings ++ rest) { model | scenes = Scene.setWalkboxVisible sceneId name visible model.scenes }
+
                 ChangeScene actorId doorId ->
                     let
                         -- Captured before `scene` below is reassigned to

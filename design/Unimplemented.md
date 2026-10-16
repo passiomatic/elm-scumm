@@ -27,3 +27,29 @@ Work that is still being designed or built belongs in its own design doc; this l
 - A native for `objectAttachToLayer`, only if ported content needs one.
 
 Related: showing and hiding a whole layer (`roomLayer`) is listed in `design/Room Functions.md`.
+
+## Camera bounds (`room_bounds`)
+
+**What it is.** Every `.wimpy` file has a `room_bounds` rect next to its `room_size`, and DeloresDev's camera stays inside it. The evidence is the Diner: its `room_bounds` is `((10,10),(470,170))`, a 10 px inset on every side of its 480×180 size, and DeloresDev's dev-build Room Info panel shows the Diner's camera center ranging over 170–310. That's exactly the bounds minus half the 320 px view (`design/Lighting.md`, the aside on the camera). TWP has no such field in its data; scripts set bounds with `cameraBounds(xMin, xMax, yMin, yMax)` (`genlib.cpp:135`), and `Camera::clamp` (`camera.cpp:30-40`) clamps to those bounds first, then to the room's size.
+
+**Where Delores uses it.**
+
+| Scene | `room_bounds` | `room_size` |
+|---|---|---|
+| Diner | `((10,10),(470,170))` | 480×180: 10 px inside every edge |
+| Vista | `((0,0),(890,240))` | 900×240: 10 px inside the right edge |
+| Nickel | `((1,1),(398,180))` | 400×180 |
+| QuickiePal, CoronersOffice, SheriffsOffice, BookStore, Book, Note | start at `(1,1)` | the bounds otherwise match the size |
+| Bathroom | `((0,0),(320,240))` | 320×180: 60 px *taller* than the scene |
+| the other 11 | equal to `room_size` | |
+
+The `(1,1)` corners look like an editor artifact rather than a design choice; only the Diner, the Vista and the Nickel have a real inset. Inventory's is a string, `"{{10,10},{300,200}}"`, with no `room_size` at all.
+
+**What we do.** `scripts/convert_wimpy.py` drops `room_bounds` (`convert`), and its comment says the real engine never reads it, which the Diner contradicts. `Engine.Camera` clamps its center to the scene's size only (`clampCenter`). So in the Diner and the Vista our camera can go up to 10 px further toward the edge than DeloresDev's.
+
+**What it takes.**
+
+- The converter keeps the rect, as a `bounds` field in the scene JSON, and `Engine.Scene`'s codec reads and writes it (optional, defaulting to the scene's size, so the scene files stay as they are until reconverted). Its comment gets corrected.
+- `Camera.init` takes the bounds, and `clampCenter` clamps to them minus half the view, then to the scene's size, as TWP's `Camera::clamp` does.
+- The converter's sanity check refuses bounds larger than the scene, which the Bathroom's are. When the Bathroom is ported, find out what DeloresDev does with them (likely nothing, since the scene's size clamps the camera anyway) before relaxing the check.
+- A `cameraBounds`-style native only if ported content needs one; DeloresDev's scripts never call one.

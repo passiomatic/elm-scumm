@@ -31,6 +31,7 @@ sources =
     , ( "Scenes/AStreet.zak", "Scenes/AStreet.zak" )
     , ( "Scenes/Alleyway.zak", "Scenes/Alleyway.zak" )
     , ( "Scenes/CityHall.zak", "Scenes/CityHall.zak" )
+    , ( "Scenes/CoronersOffice.zak", "Scenes/CoronersOffice.zak" )
     , ( "Scenes/Diner.zak", "Scenes/Diner.zak" )
     , ( "Scenes/MainStreet.zak", "Scenes/MainStreet.zak" )
     , ( "Scenes/PostOffice.zak", "Scenes/PostOffice.zak" )
@@ -49,6 +50,7 @@ scenes =
     , ( "Alleyway", "Scenes/Alleyway.json" )
     , ( "Bank", "Scenes/Bank.json" )
     , ( "CityHall", "Scenes/CityHall.json" )
+    , ( "CoronersOffice", "Scenes/CoronersOffice.json" )
     , ( "Diner", "Scenes/Diner.json" )
     , ( "MainStreet", "Scenes/MainStreet.json" )
     , ( "PostOffice", "Scenes/PostOffice.json" )
@@ -66,6 +68,7 @@ spriteSheetData =
     , ( "Chuckie", "SpriteSheets/Chuckie.json" )
     , ( "CityHall", "SpriteSheets/CityHall.json" )
     , ( "Coroner", "SpriteSheets/Coroner.json" )
+    , ( "CoronersOffice", "SpriteSheets/CoronersOffice.json" )
     , ( "Dave", "SpriteSheets/Dave.json" )
     , ( "Delores", "SpriteSheets/Delores.json" )
     , ( "DeloresDancing", "SpriteSheets/DeloresDancing.json" )
@@ -99,6 +102,7 @@ textures =
     , ( "Chuckie", "SpriteSheets/Chuckie.png" )
     , ( "CityHall", "SpriteSheets/CityHall.png" )
     , ( "Coroner", "SpriteSheets/Coroner.png" )
+    , ( "CoronersOffice", "SpriteSheets/CoronersOffice.png" )
     , ( "Dave", "SpriteSheets/Dave.png" )
     , ( "Delores", "SpriteSheets/Delores.png" )
     , ( "DeloresDancing", "SpriteSheets/DeloresDancing.png" )
@@ -154,4 +158,4 @@ soundTable =
 
 totalFiles : Int
 totalFiles =
-    103
+    107

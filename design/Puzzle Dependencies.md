@@ -124,7 +124,7 @@ flowchart TB
     %% ---------- Stories ----------
     subgraph STORIES["The 30 stories: photograph 5 active ones per session"]
         direction TB
-        FREE{{"13 stories that only need the subject reached:<br/>editor, patriotic, trash, thimbleweed_county, bones,<br/>road_safety, videogames, hotel, pillow_bears, poetry,<br/>history_of_phone, tiny_clock, gambling<br/>photographable now: patriotic, trash, poetry, thimbleweed_county,<br/>videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel"}}:::partial
+        FREE{{"13 stories that only need the subject reached:<br/>editor, patriotic, trash, thimbleweed_county, bones,<br/>road_safety, videogames, hotel, pillow_bears, poetry,<br/>history_of_phone, tiny_clock, gambling<br/>photographable now: patriotic, trash, poetry, thimbleweed_county,<br/>videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones"}}:::partial
         S_BADWATER{{"bad_water"}}:::partial
         S_THIMBLECON{{"thimblecon"}}:::partial
         S_RANSOME{{"ransome"}}:::partial
@@ -205,7 +205,7 @@ These need the subject's scene and the story to be active, nothing else.
 | patriotic | the calendar | PostOffice: yes |
 | trash | notes 2 and 5, the trash can, the bottle, the dumpster; the Alleyway trash can; the Bathroom's and the Bank's trash cans | AStreet, Alleyway: yes |
 | thimbleweed_county | the Thimbleweed sign (also videogames); the Nickel's map and historic photos; City Hall's seal | MainStreet, CityHall: yes |
-| bones | the skeleton | CoronersOffice: no |
+| bones | the skeleton | CoronersOffice: yes |
 | road_safety | three traffic cones; another at Vista | MainStreet, Vista: yes |
 | videogames | the Thimbleweed sign; the BookStore's mummy | MainStreet: yes |
 | hotel | the hotel | Vista: yes |
@@ -231,9 +231,9 @@ These need the subject's scene and the story to be active, nothing else.
 - the camera and the assignment are handed out by `Boot.zak`;
 - the glass comes from the "Photograph Ransome Poster" debug scenario, and the screwdriver from "Rotate Valve";
 - taking a photo has no flash, and Delores shoots from the subject's use position, not DeloresDev's photo spot (`usepos2`);
-- 15 stories can be photographed in the nine ported scenes (patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, thimblecon, ransome, bad_water, vandalism, wildlife), but not turned in yet.
+- 16 stories can be photographed in the ten ported scenes (patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, thimblecon, ransome, bad_water, vandalism, wildlife), but not turned in yet.
 
-**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall. Bank has geometry only. Not started: Nickel, Bathroom, SheriffsOffice, CoronersOffice, BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending).
+**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice. Bank has geometry only. Not started: Nickel, Bathroom, SheriffsOffice, BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending).
 
 **What blocks the most:**
 - **Turning in:** Natalie's review and turn-in, which need the Nickel and her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.

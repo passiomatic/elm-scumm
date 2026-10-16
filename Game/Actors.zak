@@ -139,6 +139,12 @@ let define_all_actors = function():
         article = "the",
         bad_story = ["seeing_double", "A photo of the Coroner by himself won't work for Natalie."],
 
+        # Placeholder until yacks exist, as for Leonard.
+        verb_talk_to = function(self):
+            Actor.say_line(Actor.current(), "I don't think he wants to chat right now.")
+            return nil
+        end,
+
         trigger_sound = function(self, name):
             if name == "coin_flip":
                 Sound.play_at(Sounds.coin_flip, self)

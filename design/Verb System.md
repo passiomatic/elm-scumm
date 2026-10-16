@@ -139,7 +139,7 @@ if (is_function(object?[default_verb]) and (!object?[okverb] or object[okverb](n
 | ~~**`verb_no_walkto`** (turn toward the object and act without walking)~~ | SH:680-712 | **Done** as `verb_no_walk_to` and `_face_toward` |
 | **Per-actor `min_use_dist`/`min_talk_dist`** and a **`cantReach()` hook** | `ActorHelpers.dinky:57-63`, SH:648-653 | Replaces the hard-coded string |
 | ~~**`door_verbs` + `to_door` + `exit_scene_from_door`**, including `autoclose`, `walk_forward` and `entered_using`~~ | SH:132-223, SH:1143-1171 | **Done** as `is_door` / `_base_door` on top of the engine's `Actor.set_state` (`design/Doors.md`). Sounds skipped |
-| **`on_off_verbs`, `open_close_verbs`, `drawer_verbs`** | SH:225-335 | Same pattern |
+| **`on_off_verbs`, `open_close_verbs`**, ~~`drawer_verbs`~~ | SH:225-335 | Same pattern. `drawer_verbs` is **done** as `is_drawer` / `_base_drawer` (the CoronersOffice's drawers); its own `sound` isn't ported, since no drawer sets one |
 | ~~**`master_verb_names`**, `verb_X_desc`, a `get_value(name)` helper~~ | VH:73-134, SH:43-49 | **Done in phase 1**, and `verb_X_text` with the pop-up |
 
 ### 2. Needs a small engine change first

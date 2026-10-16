@@ -1,0 +1,1579 @@
+{
+    "ambientLight": "#91c1baff",
+    "background": [
+        "background"
+    ],
+    "name": "CoronersOffice",
+    "pixelScale": 4,
+    "sheet": "CoronersOffice",
+    "layers": [
+        {
+            "name": [
+                "webs"
+            ],
+            "parallax": 1.25,
+            "zOrder": -2
+        }
+    ],
+    "lights": [
+        {
+            "id": 0,
+            "position": {
+                "x": 251,
+                "y": 87
+            },
+            "color": "#d7fff7ff",
+            "innerRadius": 55,
+            "outerRadius": 198
+        }
+    ],
+    "objects": [
+        {
+            "name": "coronersGurney",
+            "kind": "Prop",
+            "zOrder": 56,
+            "animations": [
+                {
+                    "name": "off",
+                    "frames": [
+                        "gurney"
+                    ]
+                },
+                {
+                    "name": "on",
+                    "frames": [
+                        "gurney_lit"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 252,
+                "y": 107
+            }
+        },
+        {
+            "name": "fingerTron",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Back",
+            "zOrder": 69,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "fingertron"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -25,
+                "y": -27,
+                "width": 47,
+                "height": 73
+            },
+            "position": {
+                "x": 376,
+                "y": 66
+            },
+            "usePosition": {
+                "x": 1,
+                "y": 51
+            },
+            "usepos2": [
+                7,
+                -69
+            ]
+        },
+        {
+            "name": "faceTron",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Back",
+            "zOrder": 71,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "facetron"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -33,
+                "y": -25,
+                "width": 47,
+                "height": 71
+            },
+            "position": {
+                "x": 439,
+                "y": 66
+            },
+            "usePosition": {
+                "x": -6,
+                "y": 51
+            },
+            "usepos2": [
+                -3,
+                -69
+            ]
+        },
+        {
+            "name": "bloodTron",
+            "kind": "Default",
+            "useDirection": "Back",
+            "usedir2": "Back",
+            "zOrder": 70,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "bloodtron"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -26,
+                "y": -27,
+                "width": 49,
+                "height": 73
+            },
+            "position": {
+                "x": 322,
+                "y": 66
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 51
+            },
+            "usepos2": [
+                1,
+                -69
+            ]
+        },
+        {
+            "name": "door",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 72,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "doorway"
+                    ]
+                },
+                {
+                    "name": "state1",
+                    "frames": [
+                        "doorway"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -34,
+                "y": -57,
+                "width": 62,
+                "height": 107
+            },
+            "position": {
+                "x": 173,
+                "y": 57
+            },
+            "usePosition": {
+                "x": 35,
+                "y": 21
+            }
+        },
+        {
+            "name": "fingerTronLight",
+            "kind": "Prop",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "on",
+                    "frames": [
+                        "fingertron_light"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 370,
+                "y": 29
+            }
+        },
+        {
+            "name": "faceTronLight",
+            "kind": "Prop",
+            "zOrder": 66,
+            "animations": [
+                {
+                    "name": "on",
+                    "frames": [
+                        "fingertron_light"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 425,
+                "y": 29
+            }
+        },
+        {
+            "name": "bloodTronLight",
+            "kind": "Prop",
+            "zOrder": 69,
+            "animations": [
+                {
+                    "name": "on",
+                    "frames": [
+                        "fingertron_light"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 315,
+                "y": 29
+            }
+        },
+        {
+            "name": "spot1",
+            "kind": "Spot",
+            "useDirection": "Left",
+            "position": {
+                "x": 446,
+                "y": 121
+            }
+        },
+        {
+            "name": "spot2",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 399,
+                "y": 122
+            }
+        },
+        {
+            "name": "spot3",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 347,
+                "y": 118
+            }
+        },
+        {
+            "name": "bloodTronLabel",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 68,
+            "hotspot": {
+                "x": -33,
+                "y": -20,
+                "width": 13,
+                "height": 17
+            },
+            "position": {
+                "x": 347,
+                "y": 84
+            },
+            "usePosition": {
+                "x": -25,
+                "y": 32
+            }
+        },
+        {
+            "name": "fingerTronLabel",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 68,
+            "hotspot": {
+                "x": -29,
+                "y": -21,
+                "width": 14,
+                "height": 18
+            },
+            "position": {
+                "x": 398,
+                "y": 84
+            },
+            "usePosition": {
+                "x": -21,
+                "y": 33
+            }
+        },
+        {
+            "name": "faceTronLabel",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 68,
+            "hotspot": {
+                "x": -27,
+                "y": -23,
+                "width": 14,
+                "height": 19
+            },
+            "position": {
+                "x": 452,
+                "y": 86
+            },
+            "usePosition": {
+                "x": -19,
+                "y": 31
+            }
+        },
+        {
+            "name": "cabinetD1",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": []
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "top_drawer_open"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -10,
+                "y": -9,
+                "width": 22,
+                "height": 16
+            },
+            "position": {
+                "x": 106,
+                "y": 66
+            },
+            "usePosition": {
+                "x": -5,
+                "y": 50
+            }
+        },
+        {
+            "name": "cabinetD2",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": []
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "middle_drawer_open"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -10,
+                "y": -11,
+                "width": 22,
+                "height": 16
+            },
+            "position": {
+                "x": 106,
+                "y": 83
+            },
+            "usePosition": {
+                "x": -5,
+                "y": 33
+            }
+        },
+        {
+            "name": "cabinetD3",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "closed",
+                    "frames": []
+                },
+                {
+                    "name": "open",
+                    "frames": [
+                        "bottom_drawer_open"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -11,
+                "y": -9,
+                "width": 23,
+                "height": 16
+            },
+            "position": {
+                "x": 106,
+                "y": 99
+            },
+            "usePosition": {
+                "x": -5,
+                "y": 17
+            }
+        },
+        {
+            "name": "coronersOfficeFilingCabinet",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 97,
+            "hotspot": {
+                "x": -74,
+                "y": -12,
+                "width": 27,
+                "height": 56
+            },
+            "position": {
+                "x": 173,
+                "y": 67
+            },
+            "usePosition": {
+                "x": -63,
+                "y": 48
+            }
+        },
+        {
+            "name": "skeleton",
+            "kind": "Default",
+            "useDirection": "Left",
+            "usedir2": "Back",
+            "zOrder": 55,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "skeleton"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": 18,
+                "y": -32,
+                "width": 23,
+                "height": 81
+            },
+            "position": {
+                "x": 57,
+                "y": 82
+            },
+            "usePosition": {
+                "x": 58,
+                "y": 46
+            },
+            "usepos2": [
+                29,
+                -61
+            ]
+        },
+        {
+            "name": "bloodTronTube",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 78,
+            "hotspot": {
+                "x": 82,
+                "y": -79,
+                "width": 11,
+                "height": 15
+            },
+            "position": {
+                "x": 219,
+                "y": 102
+            },
+            "usePosition": {
+                "x": 86,
+                "y": 13
+            }
+        },
+        {
+            "name": "faceTronTube",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 78,
+            "hotspot": {
+                "x": 82,
+                "y": -79,
+                "width": 11,
+                "height": 15
+            },
+            "position": {
+                "x": 329,
+                "y": 102
+            },
+            "usePosition": {
+                "x": 86,
+                "y": 13
+            }
+        },
+        {
+            "name": "fingerTronTube",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 78,
+            "hotspot": {
+                "x": 82,
+                "y": -79,
+                "width": 11,
+                "height": 15
+            },
+            "position": {
+                "x": 272,
+                "y": 102
+            },
+            "usePosition": {
+                "x": 86,
+                "y": 13
+            }
+        },
+        {
+            "name": "officeLight",
+            "kind": "Prop",
+            "zOrder": 46,
+            "animations": [
+                {
+                    "name": "off",
+                    "frames": [
+                        "ceiling_lamp_off"
+                    ]
+                },
+                {
+                    "name": "on",
+                    "frames": [
+                        "ceiling_lamp_on"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 248,
+                "y": 64
+            }
+        },
+        {
+            "name": "chart",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 103,
+            "hotspot": {
+                "x": -20,
+                "y": -20,
+                "width": 35,
+                "height": 42
+            },
+            "position": {
+                "x": 230,
+                "y": 51
+            },
+            "usePosition": {
+                "x": -3,
+                "y": 59
+            }
+        },
+        {
+            "name": "certificate",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 103,
+            "hotspot": {
+                "x": -20,
+                "y": -20,
+                "width": 23,
+                "height": 17
+            },
+            "position": {
+                "x": 268,
+                "y": 57
+            },
+            "usePosition": {
+                "x": -9,
+                "y": 53
+            }
+        },
+        {
+            "name": "coronersOfficeBookshelf",
+            "kind": "Default",
+            "useDirection": "Right",
+            "zOrder": 57,
+            "animations": [
+                {
+                    "name": "default",
+                    "frames": [
+                        "bookshelf"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -41,
+                "y": -53,
+                "width": 50,
+                "height": 99
+            },
+            "position": {
+                "x": 558,
+                "y": 83
+            },
+            "usePosition": {
+                "x": -45,
+                "y": 46
+            }
+        },
+        {
+            "name": "skeletonSpot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 97,
+                "y": 117
+            }
+        },
+        {
+            "name": "doorWalkToSpot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 164,
+                "y": 105
+            }
+        },
+        {
+            "name": "detSpot1",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 162,
+                "y": 122
+            }
+        },
+        {
+            "name": "detSpot2",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 127,
+                "y": 120
+            }
+        },
+        {
+            "name": "coronersFingerprintKit1",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 67,
+            "hotspot": {
+                "x": -62,
+                "y": -35,
+                "width": 19,
+                "height": 11
+            },
+            "position": {
+                "x": 160,
+                "y": 90
+            },
+            "usePosition": {
+                "x": -57,
+                "y": 25
+            }
+        },
+        {
+            "name": "coronersFingerprintKit2",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 67,
+            "hotspot": {
+                "x": -60,
+                "y": -17,
+                "width": 16,
+                "height": 9
+            },
+            "position": {
+                "x": 160,
+                "y": 90
+            },
+            "usePosition": {
+                "x": -59,
+                "y": 25
+            }
+        },
+        {
+            "name": "coronersFingerprintKit3",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 67,
+            "hotspot": {
+                "x": -61,
+                "y": -1,
+                "width": 18,
+                "height": 9
+            },
+            "position": {
+                "x": 160,
+                "y": 90
+            },
+            "usePosition": {
+                "x": -59,
+                "y": 25
+            }
+        },
+        {
+            "name": "spotCoronerHide",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 142,
+                "y": 101
+            }
+        },
+        {
+            "name": "spotCoronerWelcome",
+            "kind": "Spot",
+            "useDirection": "Left",
+            "position": {
+                "x": 266,
+                "y": 127
+            }
+        },
+        {
+            "name": "coronersBody",
+            "kind": "Default",
+            "useDirection": "Left",
+            "zOrder": 90,
+            "hotspot": {
+                "x": 40,
+                "y": -18,
+                "width": 96,
+                "height": 32
+            },
+            "position": {
+                "x": 160,
+                "y": 90
+            },
+            "usePosition": {
+                "x": 158,
+                "y": 31
+            }
+        },
+        {
+            "name": "bloodTronLight1_On",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 65,
+            "animations": [
+                {
+                    "name": "state1",
+                    "frames": [
+                        "green_light_lit"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -7,
+                "y": -6,
+                "width": 17,
+                "height": 14
+            },
+            "position": {
+                "x": 305,
+                "y": 69
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "bloodTronLight2_On",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 65,
+            "animations": [
+                {
+                    "name": "state1",
+                    "frames": [
+                        "green_light_lit"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -7,
+                "y": -6,
+                "width": 17,
+                "height": 14
+            },
+            "position": {
+                "x": 305,
+                "y": 77
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "fingerTronLight1_On",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 65,
+            "animations": [
+                {
+                    "name": "state1",
+                    "frames": [
+                        "green_light_lit"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -7,
+                "y": -6,
+                "width": 17,
+                "height": 14
+            },
+            "position": {
+                "x": 360,
+                "y": 69
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "fingerTronLight2_On",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 65,
+            "animations": [
+                {
+                    "name": "state1",
+                    "frames": [
+                        "green_light_lit"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -7,
+                "y": -6,
+                "width": 17,
+                "height": 14
+            },
+            "position": {
+                "x": 360,
+                "y": 77
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "faceTronLight1_On",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 65,
+            "animations": [
+                {
+                    "name": "state1",
+                    "frames": [
+                        "green_light_lit"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -7,
+                "y": -6,
+                "width": 17,
+                "height": 14
+            },
+            "position": {
+                "x": 416,
+                "y": 69
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "faceTronLight2_On",
+            "kind": "Default",
+            "useDirection": "Front",
+            "zOrder": 65,
+            "animations": [
+                {
+                    "name": "state1",
+                    "frames": [
+                        "green_light_lit"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -7,
+                "y": -6,
+                "width": 17,
+                "height": 14
+            },
+            "position": {
+                "x": 416,
+                "y": 77
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "bloodTronReport",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "bloodtron_report"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -10,
+                "y": -8,
+                "width": 20,
+                "height": 14
+            },
+            "position": {
+                "x": 320,
+                "y": 102
+            },
+            "usePosition": {
+                "x": -6,
+                "y": 12
+            }
+        },
+        {
+            "name": "fingerTronReport",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "fingertron_report"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -9,
+                "y": -8,
+                "width": 19,
+                "height": 14
+            },
+            "position": {
+                "x": 375,
+                "y": 102
+            },
+            "usePosition": {
+                "x": -6,
+                "y": 12
+            }
+        },
+        {
+            "name": "faceTronReport",
+            "kind": "Default",
+            "useDirection": "Back",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "state0",
+                    "frames": [
+                        "facetron_report"
+                    ]
+                }
+            ],
+            "hotspot": {
+                "x": -10,
+                "y": -7,
+                "width": 20,
+                "height": 13
+            },
+            "position": {
+                "x": 431,
+                "y": 102
+            },
+            "usePosition": {
+                "x": -6,
+                "y": 12
+            }
+        },
+        {
+            "name": "bloodTronFlashingLights",
+            "kind": "Prop",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "state1",
+                    "frames": [
+                        "lights1",
+                        "lights2",
+                        "lights3",
+                        "lights4",
+                        "lights5",
+                        "lights6",
+                        "lights7",
+                        "lights8",
+                        "lights9",
+                        "lights10"
+                    ]
+                },
+                {
+                    "name": "state2",
+                    "frames": [
+                        "lights10",
+                        "lights9",
+                        "lights8",
+                        "lights7",
+                        "lights6",
+                        "lights5",
+                        "lights4",
+                        "lights3",
+                        "lights2",
+                        "lights1"
+                    ]
+                },
+                {
+                    "name": "state3",
+                    "frames": [
+                        "lights4",
+                        "lights1",
+                        "lights8",
+                        "lights3",
+                        "lights9",
+                        "lights6",
+                        "lights10",
+                        "lights5",
+                        "lights2",
+                        "lights7"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 337,
+                "y": 73
+            }
+        },
+        {
+            "name": "fingerTronFlashingLights",
+            "kind": "Prop",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "state1",
+                    "frames": [
+                        "lights1",
+                        "lights2",
+                        "lights3",
+                        "lights4",
+                        "lights5",
+                        "lights6",
+                        "lights7",
+                        "lights8",
+                        "lights9",
+                        "lights10"
+                    ]
+                },
+                {
+                    "name": "state2",
+                    "frames": [
+                        "lights10",
+                        "lights9",
+                        "lights8",
+                        "lights7",
+                        "lights6",
+                        "lights5",
+                        "lights4",
+                        "lights3",
+                        "lights2",
+                        "lights1"
+                    ]
+                },
+                {
+                    "name": "state3",
+                    "frames": [
+                        "lights4",
+                        "lights1",
+                        "lights8",
+                        "lights3",
+                        "lights9",
+                        "lights6",
+                        "lights10",
+                        "lights5",
+                        "lights2",
+                        "lights7"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 392,
+                "y": 73
+            }
+        },
+        {
+            "name": "faceTronFlashingLights",
+            "kind": "Prop",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "state1",
+                    "frames": [
+                        "lights1",
+                        "lights2",
+                        "lights3",
+                        "lights4",
+                        "lights5",
+                        "lights6",
+                        "lights7",
+                        "lights8",
+                        "lights9",
+                        "lights10"
+                    ]
+                },
+                {
+                    "name": "state2",
+                    "frames": [
+                        "lights10",
+                        "lights9",
+                        "lights8",
+                        "lights7",
+                        "lights6",
+                        "lights5",
+                        "lights4",
+                        "lights3",
+                        "lights2",
+                        "lights1"
+                    ]
+                },
+                {
+                    "name": "state3",
+                    "frames": [
+                        "lights4",
+                        "lights1",
+                        "lights8",
+                        "lights3",
+                        "lights9",
+                        "lights6",
+                        "lights10",
+                        "lights5",
+                        "lights2",
+                        "lights7"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 448,
+                "y": 73
+            }
+        },
+        {
+            "name": "bloodTronHalEyeLit",
+            "kind": "Prop",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "state1",
+                    "frames": [
+                        "hal_eye_lit"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 337,
+                "y": 52
+            }
+        },
+        {
+            "name": "fingerTronHalEyeLit",
+            "kind": "Prop",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "state1",
+                    "frames": [
+                        "hal_eye_lit"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 392,
+                "y": 52
+            }
+        },
+        {
+            "name": "faceTronHalEyeLit",
+            "kind": "Prop",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "off",
+                    "frames": []
+                },
+                {
+                    "name": "on",
+                    "frames": [
+                        "hal_eye_lit"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 448,
+                "y": 52
+            }
+        },
+        {
+            "name": "spotWakeup1",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 235,
+                "y": 113
+            }
+        },
+        {
+            "name": "spotWakeup2",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 273,
+                "y": 113
+            }
+        },
+        {
+            "name": "spotAgent1",
+            "kind": "Spot",
+            "useDirection": "Right",
+            "position": {
+                "x": 222,
+                "y": 131
+            }
+        },
+        {
+            "name": "spotAgent2",
+            "kind": "Spot",
+            "useDirection": "Left",
+            "position": {
+                "x": 278,
+                "y": 132
+            }
+        },
+        {
+            "name": "faceTronMask",
+            "kind": "Prop",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "state1",
+                    "frames": [
+                        "facetron_mask"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 432,
+                "y": 84
+            }
+        },
+        {
+            "name": "fingerTronMask",
+            "kind": "Prop",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "state1",
+                    "frames": [
+                        "fingertron_mask"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 376,
+                "y": 84
+            }
+        },
+        {
+            "name": "bloodTronMask",
+            "kind": "Prop",
+            "zOrder": 67,
+            "animations": [
+                {
+                    "name": "state1",
+                    "frames": [
+                        "bloodtron_mask"
+                    ]
+                }
+            ],
+            "position": {
+                "x": 321,
+                "y": 84
+            }
+        },
+        {
+            "name": "tronTrigger",
+            "kind": "Trigger",
+            "useDirection": "Front",
+            "zOrder": 90,
+            "hotspot": {
+                "x": -20,
+                "y": -7,
+                "width": 27,
+                "height": 102
+            },
+            "position": {
+                "x": 300,
+                "y": 90
+            },
+            "usePosition": {
+                "x": 0,
+                "y": 30
+            }
+        },
+        {
+            "name": "coronerSpot",
+            "kind": "Spot",
+            "useDirection": "Front",
+            "position": {
+                "x": 479,
+                "y": 112
+            }
+        },
+        {
+            "name": "coronerTalkSpot",
+            "kind": "Spot",
+            "useDirection": "Back",
+            "position": {
+                "x": 466,
+                "y": 126
+            }
+        }
+    ],
+    "size": {
+        "x": 600,
+        "y": 180
+    },
+    "scaling": [
+        "1.2@148",
+        ".90@100"
+    ],
+    "walkboxes": [
+        {
+            "polygon": [
+                {
+                    "x": 99,
+                    "y": 114
+                },
+                {
+                    "x": 126,
+                    "y": 114
+                },
+                {
+                    "x": 196,
+                    "y": 117
+                },
+                {
+                    "x": 189,
+                    "y": 126
+                },
+                {
+                    "x": 320,
+                    "y": 126
+                },
+                {
+                    "x": 323,
+                    "y": 148
+                },
+                {
+                    "x": 31,
+                    "y": 147
+                },
+                {
+                    "x": 64,
+                    "y": 131
+                },
+                {
+                    "x": 99,
+                    "y": 131
+                },
+                {
+                    "x": 104,
+                    "y": 124
+                },
+                {
+                    "x": 73,
+                    "y": 124
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 131,
+                    "y": 110
+                },
+                {
+                    "x": 152,
+                    "y": 110
+                },
+                {
+                    "x": 154,
+                    "y": 105
+                },
+                {
+                    "x": 122,
+                    "y": 104
+                },
+                {
+                    "x": 123,
+                    "y": 100
+                },
+                {
+                    "x": 169,
+                    "y": 100
+                },
+                {
+                    "x": 169,
+                    "y": 102
+                },
+                {
+                    "x": 169,
+                    "y": 104
+                },
+                {
+                    "x": 189,
+                    "y": 104
+                },
+                {
+                    "x": 187,
+                    "y": 109
+                },
+                {
+                    "x": 191,
+                    "y": 110
+                },
+                {
+                    "x": 207,
+                    "y": 110
+                },
+                {
+                    "x": 213,
+                    "y": 109
+                },
+                {
+                    "x": 282,
+                    "y": 109
+                },
+                {
+                    "x": 286,
+                    "y": 114
+                },
+                {
+                    "x": 285,
+                    "y": 117
+                },
+                {
+                    "x": 196,
+                    "y": 117
+                },
+                {
+                    "x": 126,
+                    "y": 114
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 507,
+                    "y": 114
+                },
+                {
+                    "x": 522,
+                    "y": 122
+                },
+                {
+                    "x": 505,
+                    "y": 122
+                },
+                {
+                    "x": 532,
+                    "y": 135
+                },
+                {
+                    "x": 531,
+                    "y": 148
+                },
+                {
+                    "x": 323,
+                    "y": 148
+                },
+                {
+                    "x": 320,
+                    "y": 126
+                },
+                {
+                    "x": 313,
+                    "y": 117
+                },
+                {
+                    "x": 285,
+                    "y": 117
+                },
+                {
+                    "x": 286,
+                    "y": 114
+                }
+            ]
+        },
+        {
+            "polygon": [
+                {
+                    "x": 169,
+                    "y": 100
+                },
+                {
+                    "x": 195,
+                    "y": 84
+                },
+                {
+                    "x": 196,
+                    "y": 86
+                },
+                {
+                    "x": 169,
+                    "y": 102
+                }
+            ]
+        },
+        {
+            "name": "stairs",
+            "polygon": [
+                {
+                    "x": 195,
+                    "y": 84
+                },
+                {
+                    "x": 208,
+                    "y": 77
+                },
+                {
+                    "x": 209,
+                    "y": 78
+                },
+                {
+                    "x": 196,
+                    "y": 86
+                }
+            ]
+        }
+    ]
+}

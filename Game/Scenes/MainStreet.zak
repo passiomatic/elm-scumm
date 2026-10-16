@@ -27,8 +27,7 @@
 #    - `BStreetDoor` and `highwayDoor` are dead ends by design.
 #
 #  Objects with no script in the real game either (the stars, the spots,
-#  `bulletHole`, `alleyBlueNeon`, `dinerSign`, `pillowStore`, ...) stay
-#  JSON-only.
+#  `bulletHole`, `pillowStore`, ...) stay JSON-only.
 #
 # ----------------------------------------------------------------------------
 
@@ -48,6 +47,8 @@ let defineMainStreet = function():
             # Bank.open ? YES : NO)`. Objects get no `enter` call here, and
             # there's no Bank.zak (or `Bank.open`) yet, so it's always shut.
             Actor.set_interactive(self.bankDoor, false)
+            self.flicker_neon_light(self)
+            self.flash_diner_sign(self)
             # The green hydrant only shows up in its flashback.
             Actor.set_visible(self.greenFireHydrant, false)
             # The real fireHydrant's own `enter()`: its water drips while
@@ -62,6 +63,43 @@ let defineMainStreet = function():
             return nil
         end,
         exit = function(self):
+            return nil
+        end,
+
+        # Real `flickerNeonLight`: the alley's blue neon blinks at random.
+        # Its thread belongs to the scene, so it stops when Delores leaves.
+        flicker_neon_light = function(self):
+            let neon = self.alleyBlueNeon
+            Actor.set_state(neon, OFF)
+            Thread.start(function():
+                while true:
+                    Thread.wait_for(Random.number(0.01, 0.2))
+                    Actor.set_state(neon, ON)
+                    Sound.play_at(Sounds.flicker_fluorescent, neon)
+                    Thread.wait_for(Random.number(1.0, 4.0))
+                    Actor.set_state(neon, OFF)
+                end
+                return nil
+            end)
+            return nil
+        end,
+
+        # Real `flashDinerSign`: the Diner's sign flashes on and off, its
+        # buzz cut off each time it goes out.
+        flash_diner_sign = function(self):
+            let sign = self.dinerSign
+            Actor.set_state(sign, OFF)
+            Thread.start(function():
+                while true:
+                    Thread.wait_for(0.3)
+                    Actor.set_state(sign, ON)
+                    let sid = Sound.play_at(Sounds.neon_light2, sign)
+                    Thread.wait_for(1.5)
+                    Actor.set_state(sign, OFF)
+                    Sound.stop(sid)
+                end
+                return nil
+            end)
             return nil
         end,
 
@@ -111,6 +149,11 @@ let defineMainStreet = function():
         # scripts can reach them.
         fireHydrantWater = define_object("fireHydrantWater", {}),
         greenFireHydrant = define_object("greenFireHydrant", {}),
+
+        # Bare `{}`s in the real game; here they need `define_object` so the
+        # scene stamps their ids (`flicker_neon_light`, `flash_diner_sign`).
+        alleyBlueNeon = define_object("alleyBlueNeon", {}),
+        dinerSign = define_object("dinerSign", {}),
 
         # Real `greenFireHydrantTrigger` (MainStreet.dinky:210-226): leaving
         # its zone sometimes flashes back to the green hydrant, the real one

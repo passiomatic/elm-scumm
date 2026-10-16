@@ -227,7 +227,7 @@ attachAll state actors scenes =
                     (\value accActors ->
                         case Engine.actorId state value of
                             Just id ->
-                                Dict.update id (Maybe.map (Actor.setZakBehavior value >> applyInitialState state value)) accActors
+                                Dict.update id (Maybe.map (\actor -> actor |> Actor.setZakBehavior value |> applyInitialState state value (objectAnimations scenes actor))) accActors
 
                             Nothing ->
                                 accActors
@@ -292,17 +292,37 @@ table entries state =
 
 
 {-| A definition's authored `initial_state = "..."`: the object starts in
-that state, settled on its last frame (`Actor.set_state(obj, s, true)`),
-instead of on its default animation (`Engine.Animation.resting`).
+that state instead of on its `"default"` animation, at rest
+(`Engine.Animation.resting`): settled on its last frame, as
+`Actor.set_state(obj, s, true)` leaves it, or looping when it's authored
+to loop (the Diner's hot dogs). `animations` are the object's own.
 -}
-applyInitialState : World -> Value -> Actor -> Actor
-applyInitialState state value actor =
+applyInitialState : World -> Value -> List Animation.Animation -> Actor -> Actor
+applyInitialState state value animations actor =
     case Zak.getField "initial_state" value state of
         Just (String initialState) ->
-            Actor.setState initialState Animation.Settled actor
+            let
+                playback =
+                    Animation.resting initialState animations
+                        |> Maybe.map .playback
+                        |> Maybe.withDefault Animation.Settled
+            in
+            Actor.setState initialState playback actor
 
         _ ->
             actor
+
+
+{-| The animations `actor` has as an object of its scene, from the scene's
+file: none for a character.
+-}
+objectAnimations : Zipper Scene -> Actor -> List Animation.Animation
+objectAnimations scenes actor =
+    Zipper.toList scenes
+        |> List.filter (\scene -> Just scene.id == actor.sceneId)
+        |> List.concatMap .objects
+        |> List.filter (\object -> object.name == actor.name)
+        |> List.concatMap .animations
 
 
 {-| `value` itself, plus every `Table` reachable by recursively walking

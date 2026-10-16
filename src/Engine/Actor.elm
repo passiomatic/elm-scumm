@@ -254,11 +254,12 @@ type alias Actor =
     , motors : List Motor
     , zakBehavior : Maybe Value
 
-    {- What this actor shows right now (`Engine.Animation.Current`). `Nothing`
-       means it has no render data at all: a trigger, a spot, or a
-       hotspot-only object like a street exit (`Engine.Actor.objectActor`).
-       Everything else always has one: a character starts on `"stand"`, an
-       object on its default or `initial_state` animation.
+    {- What this actor shows right now (`Engine.Animation.Current`). A
+       character starts on `"stand"`; an object on its `"default"`
+       animation, or the `initial_state` its definition gives
+       (`Engine.Animation.resting`). `Nothing` when it shows nothing: a
+       trigger, a spot, a hotspot-only object like a street exit, or an
+       object with neither, until a script gives it a state.
     -}
     , animation : Maybe Animation.Current
 
@@ -547,18 +548,16 @@ setZakBehavior value actor =
     { actor | zakBehavior = Just value }
 
 
-{-| Replaces what the actor shows. An actor with no render data
-(`animation = Nothing`: a trigger, a spot, a hotspot-only object) has
-nothing to play it on, so it stays as it is.
+{-| Replaces what the actor shows. A name its art doesn't have draws
+nothing (`toEntity`).
 -}
 setAnimation : String -> Playback -> Actor -> Actor
 setAnimation name playback actor =
-    { actor | animation = Maybe.map (\_ -> { name = name, playback = playback }) actor.animation }
+    { actor | animation = Just { name = name, playback = playback } }
 
 
 {-| DeloresDev's `objectState`: records `state` and shows the animation
-of the same name (`setAnimation`, so an actor with no render data only
-gets the label). `Settled` for its `INSTANT` form.
+of the same name (`setAnimation`). `Settled` for its `INSTANT` form.
 
 `"gone"` (`GONE` in `Game/Helpers.zak`) also makes the object
 non-interactive, as in DeloresDev and TWP ("Once an object is set to
@@ -870,7 +869,7 @@ objectActor id sceneId object =
                 }
             )
         |> setZOrder (Maybe.withDefault (objectZOrder 0) (Maybe.map objectZOrder object.zOrder))
-        |> (\actor -> { actor | animation = Animation.resting object.animations })
+        |> (\actor -> { actor | animation = Animation.resting "default" object.animations })
 
 
 absHotspot : Actor -> Rect
@@ -1400,7 +1399,7 @@ renderScale scale actor =
     left (scene objects always face right), and scaled by `renderScale`
     around `pivot`.
 
-`[]` for an actor with no render data (`actor.animation` is `Nothing`), or
+`[]` for an actor showing nothing (`actor.animation` is `Nothing`), or
 when the name doesn't resolve to one of its animations.
 
 `scale` is the scene's scale curve at the actor's feet (`Main.elm`'s
@@ -1413,7 +1412,8 @@ toEntity : Mat4 -> Vec2 -> Color -> Posix -> CostumeAssets -> Float -> Vec2 -> A
 toEntity projectionMatrix camera ambientColor time costumeAssets scale pivot actor =
     case actor.animation of
         Nothing ->
-            -- No render data (a trigger, a spot, a hotspot-only object).
+            -- Nothing to show: a trigger, a spot, a hotspot-only object, or
+            -- an object with no `default` art and no state yet.
             []
 
         Just current ->

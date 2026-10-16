@@ -1259,7 +1259,7 @@ suite =
                 (Zak.init [] |> Zak.run "return Actor.say_line(nil, \"Hi\")" |> Result.map Tuple.first)
                     |> Result.mapError Zak.errorProblem
                     |> Expect.equal (Err (UndefinedName "Actor"))
-        , describe "the current animation (Actor.animation): always one, unless there's no render data" <|
+        , describe "the current animation (Actor.animation): one, unless the actor shows nothing" <|
             let
                 flat name loop =
                     Animation name Nothing Nothing loop (Frames []) Nothing []
@@ -1301,7 +1301,7 @@ suite =
                     let
                         door =
                             Actor.make 3002 "door"
-                                |> (\a -> { a | animation = Animation.resting [ flat "closed" False, flat "open" False ] })
+                                |> (\a -> { a | animation = Animation.resting "closed" [ flat "closed" False, flat "open" False ] })
                     in
                     Actor.setState "open" Settled door
                         |> (\a -> ( a.state, a.animation ))
@@ -1318,13 +1318,13 @@ suite =
                 \_ ->
                     (Actor.make 3002 "door" |> Actor.setState "open" Settled).interactive
                         |> Expect.equal True
-            , test "setState on an object with no render data only records the label" <|
+            , test "setState on an object showing nothing (no default art) shows that state" <|
                 \_ ->
-                    Actor.make 3004 "trigger"
+                    Actor.make 3004 "poster"
                         |> (\a -> { a | animation = Nothing })
                         |> Actor.setState "on" Settled
                         |> (\a -> ( a.state, a.animation ))
-                        |> Expect.equal ( Just "on", Nothing )
+                        |> Expect.equal ( Just "on", Just { name = "on", playback = Settled } )
             ]
         , describe "Actor.settleIfFinished / Actor.isAnimating (TWP's Anim::disable and isAnimating)" <|
             let

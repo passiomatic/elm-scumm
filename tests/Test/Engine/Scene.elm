@@ -280,6 +280,24 @@ suite =
                                     |> Expect.equal ( True, first, True )
                             )
                         |> Result.withDefault (Expect.fail "BankFixture failed to decode")
+            , test "an object starts on its default animation, or shows nothing without one (no first-animation fallback)" <|
+                \_ ->
+                    decode BankFixture.json
+                        |> Result.map
+                            (\bank ->
+                                let
+                                    ( actors, _ ) =
+                                        EngineActor.objectActors 3000 { bank | id = 2 }
+
+                                    showing name =
+                                        Dict.values actors
+                                            |> List.filter (\actor -> actor.name == name)
+                                            |> List.map (.animation >> Maybe.map .name)
+                                in
+                                ( showing "bankRope", showing "wallClock" )
+                                    |> Expect.equal ( [ Just "default" ], [ Nothing ] )
+                            )
+                        |> Result.withDefault (Expect.fail "BankFixture failed to decode")
             , test "the same names in two scenes get distinct ids" <|
                 \_ ->
                     decode BankFixture.json

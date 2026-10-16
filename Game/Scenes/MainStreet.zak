@@ -277,7 +277,9 @@ let defineMainStreet = function():
         # and marked `bank_sign_photo`, which Lenore's yack looks for. It
         # goes away once the Bank opens (its `enter`), which can't happen
         # yet: no Bank.
+        # No `default` art: `here` and `gone` (`Engine.Animation.resting`).
         bankDoorSign = define_object("bankDoorSign", {
+            initial_state = HERE,
             name = "sign",
             seen = false,
             photo_name = "a job posting",
@@ -410,7 +412,9 @@ let defineMainStreet = function():
 
         # Real `trafficCone1`..`3` (MainStreet.dinky:456-489): the other two
         # say the first one's line.
+        # The cones have no `default` art either: they start `here`.
         trafficCone1 = define_object("trafficCone1", {
+            initial_state = HERE,
             name = "traffic cone",
             article = "a",
             seen = false,
@@ -422,6 +426,7 @@ let defineMainStreet = function():
             end
         }),
         trafficCone2 = define_object("trafficCone2", {
+            initial_state = HERE,
             name = "traffic cone",
             article = "a",
             for_story = "road_safety",

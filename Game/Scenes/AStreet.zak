@@ -218,7 +218,8 @@ let defineAStreet = function():
         nickelNote6 = define_object("nickelNote6", { name = "note", bad_story = ["pillow_bears", "I need something more photographic than a note."] }),
         nickelNote7 = define_object("nickelNote7", { name = "note", for_story = "poetry" }),
         nickelNote8 = define_object("nickelNote8", { name = "note" }),
-        nickelNote9 = define_object("nickelNote9", { name = "note" }),
+        # Its only art is `state1` (no `default`, `Engine.Animation.resting`).
+        nickelNote9 = define_object("nickelNote9", { name = "note", initial_state = "state1" }),
         nickelNote10 = define_object("nickelNote10", { name = "note", bad_story = ["ransome", "It's too badly weathered for a good photo."] }),
         nickelNote11 = define_object("nickelNote11", { name = "note" }),
         nickelNote12 = define_object("nickelNote12", { name = "note" }),

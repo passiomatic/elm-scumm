@@ -168,7 +168,10 @@ let Diner = define_scene("Diner", {
     # why. Nested here, as direct sibling fields of the scene's own table,
     # matching Diner.dinky's real structure.
 
+    # The hot dogs' only art is `state0`, rolling on the grill: no
+    # `default`, so it's their `initial_state` (`Engine.Animation.resting`).
     hotDog1 = define_object("hotDog1", {
+        initial_state = "state0",
         name = "hot dog",
         article = "a",
         verb_look_at = function(self):
@@ -178,6 +181,7 @@ let Diner = define_scene("Diner", {
     }),
 
     hotDog2 = define_object("hotDog2", {
+        initial_state = "state0",
         name = "hot dog",
         article = "a",
         verb_look_at = function(self):
@@ -187,6 +191,7 @@ let Diner = define_scene("Diner", {
     }),
 
     hotDog3 = define_object("hotDog3", {
+        initial_state = "state0",
         name = "hot dog",
         article = "a",
         verb_look_at = function(self):
@@ -196,6 +201,7 @@ let Diner = define_scene("Diner", {
     }),
 
     hotDog4 = define_object("hotDog4", {
+        initial_state = "state0",
         name = "hot dog",
         article = "a",
         verb_look_at = function(self):

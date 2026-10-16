@@ -253,7 +253,8 @@ let defineQuickiePal = function():
             end
         }),
 
-        ransomeCandy = define_object("ransomeCandy", {}),
+        # No `default` art: it starts `here` (`Engine.Animation.resting`).
+        ransomeCandy = define_object("ransomeCandy", { initial_state = HERE }),
 
         # Leonard gives one away, once Delores has looked at them.
         ransomeCandyDisplay = define_object("ransomeCandyDisplay", {

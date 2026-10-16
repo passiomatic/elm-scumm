@@ -4,7 +4,7 @@ import AltMath.Vector2 as Vector2
 import Dict exposing (Dict)
 import Engine exposing (ActorId, WorldChange(..))
 import Engine.Actor as Actor exposing (Actor)
-import Engine.Animation exposing (Playback(..))
+import Engine.Animation as Animation exposing (Animation, Content(..), Playback(..))
 import Engine.Boot as Boot exposing (BootError)
 import Engine.Rect as Rect
 import Engine.Natives as Natives
@@ -487,6 +487,77 @@ suite =
                                     |> Expect.equal (Just Nothing)
                             ]
                             ()
+
+                    Err err ->
+                        Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+        , test "an initial_state authored to loop keeps looping (the Diner's hot dogs), one that isn't settles" <|
+            \_ ->
+                let
+                    animation name loop =
+                        Animation name Nothing Nothing loop (Frames []) Nothing []
+
+                    entry name animations =
+                        { name = name
+                        , kind = Scene.Default
+                        , position = Vector2.vec2 0 0
+                        , usePosition = Nothing
+                        , hotspot = Nothing
+                        , useDirection = Nothing
+                        , zOrder = Nothing
+                        , animations = animations
+                        , layer = Nothing
+                        , usepos2 = Nothing
+                        , usedir2 = Nothing
+                        }
+
+                    diner =
+                        Scene.make "Diner"
+
+                    scenes =
+                        Zipper.singleton
+                            { diner
+                                | id = 3
+                                , objects =
+                                    [ entry "hotDog1" [ animation "state0" True ]
+                                    , entry "radio" [ animation "off" False, animation "on" False ]
+                                    ]
+                            }
+
+                    inDiner actor =
+                        { actor | sceneId = Just 3 }
+
+                    actors =
+                        Dict.fromList
+                            [ ( 1000, Actor.make 1000 "The hero" )
+                            , ( 1001, Actor.make 1001 "Sheriff" )
+                            , ( 3000, Actor.make 3000 "hotDog1" |> inDiner )
+                            , ( 3001, Actor.make 3001 "radio" |> inDiner )
+                            ]
+
+                    state =
+                        Zak.init (Natives.natives ++ Actor.natives ++ Sound.natives ++ Boot.natives hotDogSources) |> DefineHelpersFixture.seedScenes
+
+                    hotDogSources =
+                        Dict.insert "Scenes/Diner.zak"
+                            """
+                            let defineDiner = function():
+                                let Diner = define_scene("Diner", {
+                                    hotDog1 = define_object("hotDog1", { initial_state = "state0" }),
+                                    radio = define_object("radio", { initial_state = "on" })
+                                })
+                                return nil
+                            end
+                            """
+                            testSources
+                in
+                case Boot.attachBehaviors hotDogSources state actors scenes of
+                    Ok result ->
+                        [ 3000, 3001 ]
+                            |> List.map (\id -> Dict.get id result.actors |> Maybe.andThen .animation)
+                            |> Expect.equal
+                                [ Just { name = "state0", playback = Animation.looping }
+                                , Just { name = "on", playback = Settled }
+                                ]
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)

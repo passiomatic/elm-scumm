@@ -222,23 +222,22 @@ flat name loop =
 
 restingSuite : Test
 restingSuite =
-    describe "resting (what an object shows before anything plays on it)"
-        [ test "an object with no animations has no render data" <|
+    describe "resting (an animation as an object shows it before anything plays on it)"
+        [ test "an object with no animations shows nothing" <|
             \_ ->
-                Animation.resting []
+                Animation.resting "default" []
                     |> Expect.equal Nothing
-        , test "an object rests settled on its first animation" <|
+        , test "it rests settled on the named animation's last frame" <|
             \_ ->
-                Animation.resting [ flat "closed" False, flat "open" False ]
-                    |> Expect.equal (Just { name = "closed", playback = Settled })
-        , test "an animation named default wins over the first one" <|
+                Animation.resting "default" [ flat "closed" False, flat "default" False ]
+                    |> Expect.equal (Just { name = "default", playback = Settled })
+        , test "no falling back to the first animation: art never asked for shows nothing" <|
             \_ ->
-                Animation.resting [ flat "closed" False, flat "default" False ]
-                    |> Maybe.map .name
-                    |> Expect.equal (Just "default")
+                Animation.resting "default" [ flat "state0" False, flat "state1" False ]
+                    |> Expect.equal Nothing
         , test "an authored-looping animation keeps looping" <|
             \_ ->
-                Animation.resting [ flat "sizzle" True ]
+                Animation.resting "state0" [ flat "state0" True ]
                     |> Maybe.map .playback
                     |> Expect.equal (Just Animation.looping)
         ]

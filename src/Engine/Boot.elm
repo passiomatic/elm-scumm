@@ -58,7 +58,7 @@ import Engine exposing (ActorId, SceneId, WorldChange(..))
 import Engine.Animation as Animation
 import Engine.Scene as Scene exposing (Scene)
 import List.Zipper as Zipper exposing (Zipper)
-import Zak exposing (Value(..), World)
+import Zak exposing (LogLevel(..), Value(..), World)
 
 
 {-| The one file `attachBehaviors` actually runs via `runIncremental` --
@@ -191,14 +191,14 @@ attachBehaviors sourceTexts state actors scenes =
                             bootChanges =
                                 List.filterMap Engine.toWorldChange effects
 
-                            ( newActors, newScenes, attachedState ) =
+                            ( ( newActors, warnings ), newScenes, attachedState ) =
                                 attachAll drainedState actors scenes
                         in
-                        { changes = bootChanges, actors = newActors, scenes = newScenes, state = attachedState }
+                        { changes = bootChanges ++ List.map (ScriptLog LogWarning) warnings, actors = newActors, scenes = newScenes, state = attachedState }
                     )
 
 
-attachAll : World -> Dict ActorId Actor -> Zipper Scene -> ( Dict ActorId Actor, Zipper Scene, World )
+attachAll : World -> Dict ActorId Actor -> Zipper Scene -> ( ( Dict ActorId Actor, List String ), Zipper Scene, World )
 attachAll state actors scenes =
     let
         worldFrame =
@@ -224,15 +224,21 @@ attachAll state actors scenes =
             Dict.values worldFrame
                 |> List.concatMap (collectNested state [])
                 |> List.foldl
-                    (\value accActors ->
-                        case Engine.actorId state value of
-                            Just id ->
-                                Dict.update id (Maybe.map (\actor -> actor |> Actor.setZakBehavior value |> applyInitialState state value (objectAnimations scenes actor))) accActors
+                    (\value ( accActors, warnings ) ->
+                        case Engine.actorId state value |> Maybe.andThen (\id -> Dict.get id accActors) of
+                            Just actor ->
+                                let
+                                    ( attached, warning ) =
+                                        actor
+                                            |> Actor.setZakBehavior value
+                                            |> applyInitialState state value scenes
+                                in
+                                ( Dict.insert attached.id attached accActors, warnings ++ List.filterMap identity [ warning ] )
 
                             Nothing ->
-                                accActors
+                                ( accActors, warnings )
                     )
-                    actors
+                    ( actors, [] )
     in
     ( newActors, newScenes, state )
 
@@ -295,34 +301,25 @@ table entries state =
 that state instead of on its `"default"` animation, at rest
 (`Engine.Animation.resting`): settled on its last frame, as
 `Actor.set_state(obj, s, true)` leaves it, or looping when it's authored
-to loop (the Diner's hot dogs). `animations` are the object's own.
+to loop (the Diner's hot dogs). With a warning when its art has no such
+animation (`Actor.stateWarning`).
 -}
-applyInitialState : World -> Value -> List Animation.Animation -> Actor -> Actor
-applyInitialState state value animations actor =
+applyInitialState : World -> Value -> Zipper Scene -> Actor -> ( Actor, Maybe String )
+applyInitialState state value scenes actor =
     case Zak.getField "initial_state" value state of
         Just (String initialState) ->
             let
                 playback =
-                    Animation.resting initialState animations
+                    Animation.resting initialState (Actor.objectAnimations scenes actor)
                         |> Maybe.map .playback
                         |> Maybe.withDefault Animation.Settled
             in
-            Actor.setState initialState playback actor
+            ( Actor.setState initialState playback actor
+            , Actor.stateWarning scenes initialState actor |> Maybe.map (\warning -> "initial_state: " ++ warning)
+            )
 
         _ ->
-            actor
-
-
-{-| The animations `actor` has as an object of its scene, from the scene's
-file: none for a character.
--}
-objectAnimations : Zipper Scene -> Actor -> List Animation.Animation
-objectAnimations scenes actor =
-    Zipper.toList scenes
-        |> List.filter (\scene -> Just scene.id == actor.sceneId)
-        |> List.concatMap .objects
-        |> List.filter (\object -> object.name == actor.name)
-        |> List.concatMap .animations
+            ( actor, Nothing )
 
 
 {-| `value` itself, plus every `Table` reachable by recursively walking

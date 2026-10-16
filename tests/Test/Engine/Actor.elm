@@ -12,6 +12,7 @@ import Engine.Natives as Natives
 import Engine.Scene as Scene
 import Engine.Sound as Sound
 import Expect
+import List.Zipper as Zipper
 import Set
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
@@ -1306,6 +1307,43 @@ suite =
                     Actor.setState "open" Settled door
                         |> (\a -> ( a.state, a.animation ))
                         |> Expect.equal ( Just "open", Just { name = "open", playback = Settled } )
+            , describe "stateWarning (a state the object's art has no animation for)"
+                (let
+                    poster =
+                        { name = "poster"
+                        , kind = Scene.Default
+                        , position = vec2 0 0
+                        , usePosition = Nothing
+                        , hotspot = Nothing
+                        , useDirection = Nothing
+                        , zOrder = Nothing
+                        , animations = [ flat "on" False, flat "off" False ]
+                        , layer = Nothing
+                        , usepos2 = Nothing
+                        , usedir2 = Nothing
+                        }
+
+                    alleyway =
+                        Scene.make "Alleyway"
+
+                    scenes =
+                        Zipper.singleton { alleyway | id = 2, objects = [ poster, { poster | name = "exit", animations = [] } ] }
+
+                    inAlleyway name =
+                        Actor.make 3000 name |> (\a -> { a | sceneId = Just 2 })
+                 in
+                 [ test "a state its art has: no warning" <|
+                    \_ -> Actor.stateWarning scenes "on" (inAlleyway "poster") |> Expect.equal Nothing
+                 , test "a state its art lacks: a warning naming the art it has" <|
+                    \_ ->
+                        Actor.stateWarning scenes "lit" (inAlleyway "poster")
+                            |> Expect.equal (Just "poster has no \"lit\" animation, so it shows nothing (its art has: on, off)")
+                 , test "an object with no art at all: its state is plain data, no warning" <|
+                    \_ -> Actor.stateWarning scenes "open" (inAlleyway "exit") |> Expect.equal Nothing
+                 , test "a character (not one of the scene's objects): no warning" <|
+                    \_ -> Actor.stateWarning scenes "lit" (inAlleyway "Delores") |> Expect.equal Nothing
+                 ]
+                )
             , test "setState to gone makes the object non-interactive, and another state doesn't undo it" <|
                 \_ ->
                     let

@@ -2248,11 +2248,19 @@ applyChangesHelp dt changes model =
 
                             else
                                 Animation.Playing { startTime = model.lastFrameTime, loop = False }
+
+                        -- A state its art has no animation for shows
+                        -- nothing: most likely a typo (`design/Objects.md`).
+                        warnings =
+                            Dict.get actorId model.actors
+                                |> Maybe.andThen (Actor.stateWarning model.scenes state)
+                                |> Maybe.map (\warning -> [ ScriptLog LogWarning ("Actor.set_state: " ++ warning) ])
+                                |> Maybe.withDefault []
                     in
                     -- Fire-and-continue, like ActorPlayAnimation. Applies
                     -- to an object in any scene (all of them are actors from
                     -- load time), so a door's pair can change while unseen.
-                    applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setState state playback) model.actors }
+                    applyChangesHelp dt (warnings ++ rest) { model | actors = updateActor actorId (Actor.setState state playback) model.actors }
 
                 CreateActor id name value ->
                     -- Boot's own `main()` is the one real caller today

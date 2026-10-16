@@ -490,7 +490,7 @@ suite =
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
-        , test "an initial_state authored to loop keeps looping (the Diner's hot dogs), one that isn't settles" <|
+        , test "an initial_state authored to loop keeps looping (the Diner's hot dogs), one that isn't settles, one the art lacks warns" <|
             \_ ->
                 let
                     animation name loop =
@@ -520,6 +520,7 @@ suite =
                                 , objects =
                                     [ entry "hotDog1" [ animation "state0" True ]
                                     , entry "radio" [ animation "off" False, animation "on" False ]
+                                    , entry "daveSpot1" [ animation "on" False, animation "off" False ]
                                     ]
                             }
 
@@ -532,6 +533,7 @@ suite =
                             , ( 1001, Actor.make 1001 "Sheriff" )
                             , ( 3000, Actor.make 3000 "hotDog1" |> inDiner )
                             , ( 3001, Actor.make 3001 "radio" |> inDiner )
+                            , ( 3002, Actor.make 3002 "daveSpot1" |> inDiner )
                             ]
 
                     state =
@@ -543,7 +545,8 @@ suite =
                             let defineDiner = function():
                                 let Diner = define_scene("Diner", {
                                     hotDog1 = define_object("hotDog1", { initial_state = "state0" }),
-                                    radio = define_object("radio", { initial_state = "on" })
+                                    radio = define_object("radio", { initial_state = "on" }),
+                                    daveSpot1 = define_object("daveSpot1", { initial_state = "lit" })
                                 })
                                 return nil
                             end
@@ -552,12 +555,30 @@ suite =
                 in
                 case Boot.attachBehaviors hotDogSources state actors scenes of
                     Ok result ->
-                        [ 3000, 3001 ]
-                            |> List.map (\id -> Dict.get id result.actors |> Maybe.andThen .animation)
-                            |> Expect.equal
-                                [ Just { name = "state0", playback = Animation.looping }
-                                , Just { name = "on", playback = Settled }
-                                ]
+                        Expect.all
+                            [ \_ ->
+                                [ 3000, 3001 ]
+                                    |> List.map (\id -> Dict.get id result.actors |> Maybe.andThen .animation)
+                                    |> Expect.equal
+                                        [ Just { name = "state0", playback = Animation.looping }
+                                        , Just { name = "on", playback = Settled }
+                                        ]
+                            , \_ ->
+                                -- An initial_state its art has no animation for: a warning.
+                                result.changes
+                                    |> List.filter
+                                        (\change ->
+                                            case change of
+                                                ScriptLog _ message ->
+                                                    String.contains "daveSpot1 has no \"lit\" animation" message
+
+                                                _ ->
+                                                    False
+                                        )
+                                    |> List.length
+                                    |> Expect.equal 1
+                            ]
+                            ()
 
                     Err err ->
                         Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)

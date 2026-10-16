@@ -40,10 +40,12 @@ module Engine.Actor exposing
     , settleIfFinished
     , isAnimating
     , setCostume
+    , objectAnimations
     , setAnimation
     , setPosition
     , setScene
     , setState
+    , stateWarning
     , setUsePlace
     , setZakBehavior
     , silence
@@ -80,6 +82,7 @@ import Engine.Sprite as Sprite
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
 import Engine.Rect as Rect exposing (Rect)
 import List.Extra
+import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 exposing (Mat4)
 import Random
 import Set exposing (Set)
@@ -572,6 +575,44 @@ setState state playback actor =
         , interactive = actor.interactive && state /= "gone"
     }
         |> setAnimation state playback
+
+
+{-| A warning for giving `actor` the state `state` when its art has no
+animation of that name, so it would show nothing: likely a typo, since a
+state is the name of the animation shown (`design/Objects.md`). `Nothing`
+when the art has it, and for an object with no art at all (a spot, a
+hotspot-only street exit), whose state is plain data.
+-}
+stateWarning : Zipper Scene -> String -> Actor -> Maybe String
+stateWarning scenes state actor =
+    let
+        animations =
+            objectAnimations scenes actor
+    in
+    if List.isEmpty animations || Animation.find state animations /= Nothing then
+        Nothing
+
+    else
+        Just
+            (actor.name
+                ++ " has no \""
+                ++ state
+                ++ "\" animation, so it shows nothing (its art has: "
+                ++ String.join ", " (List.map .name animations)
+                ++ ")"
+            )
+
+
+{-| The animations `actor` has as an object of its scene, from the scene's
+file: none for a character.
+-}
+objectAnimations : Zipper Scene -> Actor -> List Animation
+objectAnimations scenes actor =
+    Zipper.toList scenes
+        |> List.filter (\scene -> Just scene.id == actor.sceneId)
+        |> List.concatMap .objects
+        |> List.filter (\object -> object.name == actor.name)
+        |> List.concatMap .animations
 
 
 {-| How long a line stays up, in seconds: TWP's `TalkingBase::setDuration`,

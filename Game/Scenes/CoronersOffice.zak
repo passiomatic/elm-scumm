@@ -83,14 +83,16 @@ let defineCoronersOffice = function():
 
         # Real `flickerLight`: the office light is on for 1 to 8 seconds,
         # then out for a moment. The gurney's lit art follows it, which the
-        # light's own `stateChange` does in the real game; `"unlit"`, which
-        # the gurney has no art for, lasts until the first flicker. Its
-        # thread belongs to the scene, so it stops when Delores leaves it.
+        # light's own `stateChange` does in the real game. The real one
+        # starts the gurney `"unlit"`, which it has no art for (nothing
+        # drawn until the first flicker); here it starts `OFF`, as the
+        # light does. Its thread belongs to the scene, so it stops when
+        # Delores leaves it.
         flicker_light = function(self):
             let light = self.officeLight
             let gurney = self.coronersGurney
             Actor.set_state(light, OFF)
-            Actor.set_state(gurney, "unlit")
+            Actor.set_state(gurney, OFF)
             Thread.start(function():
                 while true:
                     Thread.wait_for(Random.number(0.05, 0.1))

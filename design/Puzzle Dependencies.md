@@ -39,7 +39,7 @@ flowchart TB
     %% ---------- Glass and water ----------
     GLASS["Order water from Sandy; Delores drinks it<br/>and keeps the empty glass<br/><i>Diner, Sandy yack</i><br/>stand-in: debug scenario"]:::partial
     FILLH["Fill the glass at the leaking hydrant<br/><i>MainStreet</i>"]:::done
-    FILLS["Fill the glass at the repaired sink<br/><i>Bathroom</i>"]:::todo
+    FILLS["Fill the glass at the repaired sink<br/><i>Bathroom</i>"]:::done
     FULL(["full glass"]):::done
     GLASS --> FILLH
     GLASS --> FILLS
@@ -58,18 +58,18 @@ flowchart TB
     FULL --> POISON
 
     %% ---------- Bathroom power ----------
-    SWITCH["Flip the dead light switch<br/><i>Bathroom</i>"]:::todo
+    SWITCH["Flip the dead light switch<br/><i>Bathroom</i>"]:::done
     LETTER["Tell Leonard the switch doesn't work:<br/>he gives you the electricity bill<br/><i>QuickiePal, Leonard yack</i>"]:::todo
     STAMPS["Ask Natalie for office supplies: stamps<br/><i>Nickel, Natalie yack</i>"]:::todo
     STAMP["Put the stamps on the letter"]:::todo
     MAIL["Mail the letter<br/><i>PostOffice mail drop or QuickiePal mailbox</i>"]:::todo
-    LIGHTS["Flip the switch: lights on<br/><i>Bathroom</i><br/>stays solved in later sessions"]:::todo
+    LIGHTS["Flip the switch: lights on<br/><i>Bathroom</i><br/>stays solved in later sessions<br/>stand-in: the power comes from a debug scenario"]:::partial
     SWITCH --> LETTER --> STAMPS --> STAMP
     LETTER --> STAMP --> MAIL --> LIGHTS
 
-    SCREW["Pick up the screwdriver<br/><i>Bathroom</i><br/>stand-in: debug scenario"]:::partial
-    REPAIR["Repair the faucet with the screwdriver<br/><i>Bathroom</i>"]:::todo
-    FLIP["Flip the toilet paper<br/><i>Bathroom</i>"]:::todo
+    SCREW["Pick up the screwdriver<br/><i>Bathroom</i>"]:::done
+    REPAIR["Repair the faucet with the screwdriver<br/><i>Bathroom</i>"]:::done
+    FLIP["Flip the toilet paper<br/><i>Bathroom</i>"]:::done
     LIGHTS --> SCREW --> REPAIR --> FILLS
     LIGHTS --> FLIP
     SCREW --> SCRAPE
@@ -130,9 +130,9 @@ flowchart TB
         S_RANSOME{{"ransome"}}:::partial
         S_WILDLIFE{{"wildlife"}}:::partial
         S_JEFFERSON{{"jefferson"}}:::todo
-        S_SELFIE{{"selfie"}}:::todo
-        S_DISGUSTING{{"disgusting"}}:::todo
-        S_CATS{{"cats"}}:::todo
+        S_SELFIE{{"selfie"}}:::partial
+        S_DISGUSTING{{"disgusting"}}:::partial
+        S_CATS{{"cats"}}:::partial
         S_DANGER{{"danger_job"}}:::todo
         S_VANDAL{{"vandalism"}}:::partial
         S_TELLER{{"bankteller"}}:::todo
@@ -225,15 +225,17 @@ These need the subject's scene and the story to be active, nothing else.
 - photographing the bank's job posting (a kept photo, marked for Lenore);
 - vandalizing the Post Office mailbox;
 - poisoning the snapping plant;
-- taking a Ransome candy dispenser.
+- taking a Ransome candy dispenser;
+- in the Bathroom: flipping the dead light switch, picking up the screwdriver, repairing the faucet, filling the glass at the sink, flipping the toilet paper.
 
 **Stand-ins (amber):**
 - the camera and the assignment are handed out by `Boot.zak`;
 - the glass comes from the "Photograph Ransome Poster" debug scenario, and the screwdriver from "Rotate Valve";
+- the Bathroom's power comes from the "Bathroom Power On" or "Photograph Ransome Poster" debug scenario, since mailing Leonard's bill needs his and Natalie's yacks;
 - taking a photo has no flash, and Delores shoots from the subject's use position, not DeloresDev's photo spot (`usepos2`);
-- 16 stories can be photographed in the ten ported scenes (patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, thimblecon, ransome, bad_water, vandalism, wildlife), but not turned in yet.
+- 19 stories can be photographed in the eleven ported scenes (patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats), but not turned in yet.
 
-**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice. Bank has geometry only. Not started: Nickel, Bathroom, SheriffsOffice, BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending).
+**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom. Bank has geometry only. Not started: Nickel, SheriffsOffice, BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending).
 
 **What blocks the most:**
 - **Turning in:** Natalie's review and turn-in, which need the Nickel and her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.

@@ -11,8 +11,6 @@
 #  the ambience.
 #
 #  Not ported, and why:
-#    - where the bathroom door leads: the Bathroom isn't a scene yet. The
-#      door opens and closes but leads nowhere (no `to_door`).
 #    - the stars' `twinkleStar`: no twinkling yet.
 #
 #  The other objects in `QuickiePalOutside.json` (the entrance, the
@@ -127,13 +125,13 @@ let defineQuickiePalOutside = function():
             end
         }),
 
-        # to_door = @Bathroom.bathroomDoor -- not ported: the Bathroom isn't a scene yet
         bathroomDoor = define_object("bathroomDoor", {
             name = "bathroom door",
             photo_name = "the bathroom door",
             is_door = true,
             verb_use_text = "Enter",
-            verb_use_desc = "Enter bathroom"
+            verb_use_desc = "Enter bathroom",
+            to_door = function(): return Bathroom.bathroomDoor end
         }),
 
         vistaDoor = define_object("vistaDoor", {

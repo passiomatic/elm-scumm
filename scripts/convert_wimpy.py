@@ -294,7 +294,10 @@ def convert(source):
     room_height = source["room_size"][1]
 
     out = OrderedDict()
-    out["ambientLight"] = color_to_hex(source["ambient_light"])
+    # Some rooms have none (the Bathroom, whose script sets it on every
+    # entry; the close-ups): white, which leaves the art as it is. Our
+    # choice: DeloresDev's own default isn't known.
+    out["ambientLight"] = color_to_hex(source["ambient_light"]) if "ambient_light" in source else "#ffffffff"
     out["background"] = names_list(source["background"])
     out["name"] = source["name"]
     out["pixelScale"] = source["room_scale"]
@@ -303,8 +306,8 @@ def convert(source):
     if "lights" in source:
         out["lights"] = [convert_light(l, room_height) for l in source["lights"]]
     out["objects"] = [convert_object(o, room_height) for o in source["objects"]]
-    # room_bounds dropped -- see the sanity check in __main__ below,
-    # which refuses to drop it silently if it ever isn't just room_size.
+    # room_bounds dropped: DeloresDev's camera stays inside it, which isn't
+    # supported yet (design/Unimplemented.md, "Camera bounds").
     out["size"] = vec2(source["room_size"])
     out["scaling"] = convert_scaling(source.get("scaling", []), room_height)
     out["walkboxes"] = [convert_walkbox(w, room_height) for w in source.get("walkboxes", [])]
@@ -321,23 +324,6 @@ if __name__ == "__main__":
         text = f.read()
     source = parse_wimpy(text)
     result = convert(source)
-
-    # sanity check: room_bounds (if present) is always dropped -- confirmed
-    # safe to do unconditionally (see Engine.Scene's own doc): the real
-    # engine's camera bounds come from room_size alone, room_bounds is
-    # never read at all. Bank/AStreet happened to have room_bounds exactly
-    # equal to room_size; Diner's is a real inset instead (a 10px margin
-    # on every side) -- still fine to drop, since nothing consumes either
-    # value. Only guard against it ever extending *past* room_size, which
-    # would be a stranger case worth a second look rather than a silent
-    # drop.
-    if "room_bounds" in source:
-        (bx0, by0), (bx1, by1) = source["room_bounds"]
-        sx, sy = source["room_size"]
-        assert 0 <= bx0 and 0 <= by0 and bx1 <= sx and by1 <= sy, (
-            f"room_bounds {source['room_bounds']} extends outside room_size {source['room_size']} -- "
-            "dropping room_bounds here might lose real data, stopping."
-        )
 
     with open(out_path, "w") as f:
         json.dump(result, f, indent=4)

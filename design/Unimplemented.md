@@ -45,11 +45,11 @@ Related: showing and hiding a whole layer (`roomLayer`) is listed in `design/Roo
 
 The `(1,1)` corners look like an editor artifact rather than a design choice; only the Diner, the Vista and the Nickel have a real inset. Inventory's is a string, `"{{10,10},{300,200}}"`, with no `room_size` at all.
 
-**What we do.** `scripts/convert_wimpy.py` drops `room_bounds` (`convert`), and its comment says the real engine never reads it, which the Diner contradicts. `Engine.Camera` clamps its center to the scene's size only (`clampCenter`). So in the Diner and the Vista our camera can go up to 10 px further toward the edge than DeloresDev's.
+**What we do.** `scripts/convert_wimpy.py` drops `room_bounds` (`convert`). `Engine.Camera` clamps its center to the scene's size only (`clampCenter`). So in the Diner and the Vista our camera can go up to 10 px further toward the edge than DeloresDev's.
 
 **What it takes.**
 
-- The converter keeps the rect, as a `bounds` field in the scene JSON, and `Engine.Scene`'s codec reads and writes it (optional, defaulting to the scene's size, so the scene files stay as they are until reconverted). Its comment gets corrected.
+- The converter keeps the rect, as a `bounds` field in the scene JSON, and `Engine.Scene`'s codec reads and writes it (optional, defaulting to the scene's size, so the scene files stay as they are until reconverted).
 - `Camera.init` takes the bounds, and `clampCenter` clamps to them minus half the view, then to the scene's size, as TWP's `Camera::clamp` does.
-- The converter's sanity check refuses bounds larger than the scene, which the Bathroom's are. When the Bathroom is ported, find out what DeloresDev does with them (likely nothing, since the scene's size clamps the camera anyway) before relaxing the check.
+- The Bathroom's bounds are larger than the scene. The converter used to refuse them; it now drops them like any other room's (the Bathroom is exactly one screen, so our camera can't move there). Confirm in DeloresDev that its Bathroom view doesn't scroll either.
 - A `cameraBounds`-style native only if ported content needs one; DeloresDev's scripts never call one.

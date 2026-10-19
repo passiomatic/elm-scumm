@@ -6,7 +6,8 @@ This guide is for writing a game on top of the engine. It assumes you know Zak i
 
 ## Engine API
 
-The functions the engine gives game scripts, besides Zak's own standard library:
+The functions the engine gives game scripts, besides Zak's own standard library, and what it expects from the scripts in return:
 
 - [Actor](Actor.md) — characters and scene objects: placing, walking, talking, animating, and what the player can click
 - [Scene](Scene.md) — entering scenes, screen effects, lights, layers, walkboxes, and the threads a scene owns
+- [Inventory](Inventory.md) — what the engine needs from a game to show, click, and drag its items

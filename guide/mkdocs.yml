@@ -12,5 +12,6 @@ nav:
   - Engine API:
       - Actor: Actor.md
       - Scene: Scene.md
+      - Inventory: Inventory.md
 exclude_docs: |
   mkdocs.yml

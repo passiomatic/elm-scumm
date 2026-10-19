@@ -53,3 +53,23 @@ The `(1,1)` corners look like an editor artifact rather than a design choice; on
 - `Camera.init` takes the bounds, and `clampCenter` clamps to them minus half the view, then to the scene's size, as TWP's `Camera::clamp` does.
 - The Bathroom's bounds are larger than the scene. The converter used to refuse them; it now drops them like any other room's. They have no effect in DeloresDev either: its Bathroom is exactly one screen and the view doesn't move (checked in the game). The camera should still clamp to the scene's size after the bounds, as TWP's `Camera::clamp` does.
 - A `cameraBounds`-style native only if ported content needs one; DeloresDev's scripts never call one.
+
+## Lighting an object (`objectUseLighting`)
+
+**What it is.** DeloresDev's `objectUseLighting(actor|object, state)` "sets an object to be lit by room lighting": the scene's ambient tint and its lights, as characters are. Its twin `actorUseLighting(actor|object, state)` is documented the same way and never called. Characters are lit by default and objects aren't, as in TWP, where only objects with `_lit` set (`objectLit`, `objlib.cpp`) are drawn with the lighting shader.
+
+**Where Delores uses it.**
+
+| Scene | Call | When |
+|---|---|---|
+| AStreet | `objectUseLighting(leatherChair, YES)` (`AStreet.dinky:146`) | every entry |
+| Bank | `objectUseLighting(leatherChair, YES)` (`Bank.dinky:38`) | once Lenore works there, and the chair has moved in |
+
+Both are Peter's leather chair, by the burning trash can: lit, it takes the fire's glow, as Peter sitting in it does.
+
+**What we do.** The chair keeps its raw art. Both calls are kept as commented lines in `Game/Scenes/AStreet.zak` and `Bank.zak`. The rest is already there: `Actor.useLighting` is on for characters and off for objects (`Actor.make`), and `Main` tints only the actors that have it (`Lighting.tintAt`, `design/Lighting.md`).
+
+**What it takes.**
+
+- A native setting `useLighting` through an effect, shaped like `Actor.set_visible` and `Actor.set_interactive`, for characters and objects alike (say `Actor.set_lit(object, lit)`, after TWP's `objectLit`).
+- Uncommenting the two calls, and checking the chair against the fire's light in both scenes.

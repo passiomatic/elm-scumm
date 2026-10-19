@@ -12,7 +12,7 @@ What we know about room lighting in DeloresDev (and, for comparison, ScummVM's `
 | Fire flicker | **Done**: a light with `color2`/`rate` picks a new color every `rate` seconds, each channel at random between its two colors (`Engine.Lighting.colorAt`). See "The fire's flicker". |
 | On/off state | **Done**: `Light.on`, runtime scene state rather than data. Every light loads on, scripts switch it (`Scene.enable_light`), and a light that's off doesn't tint anyone. See "Turning lights on and off". |
 | Script API | `Scene.set_ambient_light(scene, color)`, DeloresDev's `ambientLight`, and `Scene.enable_light(scene, id, on)`, its `roomLightEnable`. Not yet: `objectUseLighting`, `actorUseLighting`, `roomLightPosition` (never called). |
-| Which things get lit | `Actor.useLighting`, set by `Actor.make`: on for characters, off for objects. No native switches it yet. |
+| Which things get lit | `Actor.useLighting`, set by `Actor.make`: on for characters, off for objects. No native switches it yet (`design/Unimplemented.md`, "Lighting an object"). |
 
 ## Sources
 

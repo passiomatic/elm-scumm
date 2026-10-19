@@ -493,7 +493,7 @@ const Inventory = {
     # Not ported: `verb_jab_with` and its `shock_count`. Its targets are
     # the Diner and SheriffsOffice radios and the Bathroom's light switch;
     # it turns a radio off and shocks Delores, in a cutscene, and can
-    # power the strange device, which isn't an item yet.
+    # power the strange device.
     screwdriver = define_inventory("screwdriver", {
         icon = "screwdriver",
         name = "screwdriver",
@@ -501,6 +501,32 @@ const Inventory = {
 
         verb_look_at = function(self):
             Actor.say_line(Actor.current(), "It's a screwdriver.")
+            return nil
+        end
+    }),
+
+    # Real `strangeDevice` (`Inventory.dinky:496-552`): Uncle Chuck's
+    # device, picked up in the Bank. A shock while holding it powers it,
+    # and activating it at Vista blows up the mansion.
+    #
+    # Not ported: `verb_activate`, a cutscene everywhere (the explosion
+    # at Vista, button clicks elsewhere). Nothing powers it yet either:
+    # the shock is a cutscene too.
+    strangeDevice = define_inventory("strangeDevice", {
+        icon = "strange_device",
+        name = "“Philipp's Dangerous Dövice”",
+        article = "a",
+        has_power = false,
+        bad_story = ["mansion", "The demolition photo needs to be way more dramatic."],
+
+        verb_examine = function(self):
+            if Vista.mansion.sploded:
+                Actor.say_line(Actor.current(), "I think I've caused enough destruction for one day.")
+            else if self.has_power:
+                Actor.say_line(Actor.current(), "Armed and ready to go!", "I feel like this is a bad course of action. I had fond memories of growing up in the Mansion mansion.")
+            else:
+                Actor.say_line(Actor.current(), "Good thing its batteries are dead. I have fond memories of growing up in the Mansion mansion.")
+            end
             return nil
         end
     })

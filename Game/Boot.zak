@@ -93,6 +93,7 @@ include("Scenes/CoronersOffice.zak")
 include("Scenes/Bathroom.zak")
 include("Scenes/Nickel.zak")
 include("Scenes/SheriffsOffice.zak")
+include("Scenes/Bank.zak")
 
 # `master_verb_list` (and its `master_verb_names` labels) now live in
 # `SystemHelpers.zak`'s "Hover text" section, next to the code that reads
@@ -133,9 +134,9 @@ include("Scenes/SheriffsOffice.zak")
 # puzzle without playing up to it; `nil` plays the game normally.
 #
 # Ported: "Photograph Ransome Poster", "Rotate Valve", "Bathroom Power
-# On" and "Nickel w/Camera". The others need what isn't ported yet:
-# "Opening" (the intro), "Lenore in bank" (its scene), "Blow up mansion"
-# (the strange device).
+# On", "Nickel w/Camera" and "Lenore in bank". The others need what isn't
+# ported yet: "Opening" (the intro), "Blow up mansion" (activating the
+# strange device, a cutscene).
 #
 # `start_debug_scenario` returns the door to start at, or `nil` for the
 # usual start.
@@ -165,6 +166,13 @@ let start_debug_scenario = function(name):
         # `main()` already does, and starts at the Nickel's `jumpSpot`;
         # here at its door.
         return Nickel.door
+    else if name == "Lenore in bank":
+        hired_lenore_state = 1
+        # The real one leaves the Bank shut, and starts in it through a
+        # separate start-room setting. Opening it lets Delores walk in and
+        # out, as Lenore's yack does when it hires her.
+        Bank.open = true
+        return Bank.frontDoor
     else if name == "Rotate Valve":
         pickup_object(Inventory.screwdriver, Delores, true)
         # Diner.first_time = NO -- not ported: it skips Sandy's first-visit yack, and yacks aren't ported
@@ -193,6 +201,7 @@ let main = function():
     defineBathroom()
     defineNickel()
     defineSheriffsOffice()
+    defineBank()
     # Real `StartScreen.dinky`'s own start: Delores already has her
     # assignment (and, when skipping the intro, the camera). Silent, as
     # `Boot.dinky:145-146` picks them up when skipping it.

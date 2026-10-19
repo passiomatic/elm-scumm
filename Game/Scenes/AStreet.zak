@@ -8,10 +8,7 @@
 #  Not ported, and why:
 #    - `objectUseLighting` and the stars' `twinkleStar`: kept as
 #      commented lines where they belong.
-#    - `GLOBAL(hired_lenore_state)` doesn't exist, so `enter` always takes
-#      its `== 0` branch, the game's start: Lenore, Peter and Chuckie by
-#      the trash can fire. Their idle animations (`startActorIdle`) aren't
-#      ported.
+#    - Lenore, Peter and Chuckie's idle animations (`startActorIdle`).
 #    - `heardAbout` (the flashbacks' clue): no story globals yet. The
 #      flashbacks' glitch itself is ported.
 #    - The bookstore doesn't exist yet, so its door opens and closes but
@@ -152,23 +149,36 @@ let defineAStreet = function():
             Actor.set_state(self.phoneBook, GONE)
             Actor.set_state(self.phone, GONE)
 
-            # The real `GLOBAL(hired_lenore_state) == 0` branch, the game's
-            # start: Peter in the leather chair, always shown facing left,
-            # and Chuckie sitting by the fire. Their talk spots are set
-            # once, below `define_scene`.
-            Actor.set_state(self.trashcan, "fire")
-            Actor.set_state(self.trashcanFire, "fire")
-            # The trash can's own `stateChange` plays this and turns its
-            # light on once it burns; it isn't ported as a hook, and this
-            # is the only place it starts burning.
-            Sound.play_at(Sounds.trash_fire, self.trashcan)
-            Scene.enable_light(Scene.current(), 0, true)
-            Actor.place_at(Peter, AStreet, self.PeterSpot)
-            Actor.lock_facing(Peter, LEFT)
-            Actor.play_animation(Peter, "sit")
-            Actor.place_at(Chuckie, AStreet, self.ChuckieSpot)
-            Actor.play_animation(Chuckie, "sit")
-            Actor.set_state(self.leatherChair, HERE)
+            if hired_lenore_state == 0:
+                # The game's start: Peter in the leather chair, always
+                # shown facing left, and Chuckie sitting by the fire. Their
+                # talk spots are set once, below `define_scene`.
+                Actor.set_state(self.trashcan, "fire")
+                Actor.set_state(self.trashcanFire, "fire")
+                # The trash can's own `stateChange` plays this and turns its
+                # light on once it burns; it isn't ported as a hook, and this
+                # is the only place it starts burning.
+                Sound.play_at(Sounds.trash_fire, self.trashcan)
+                Scene.enable_light(Scene.current(), 0, true)
+                Actor.place_at(Peter, AStreet, self.PeterSpot)
+                Actor.lock_facing(Peter, LEFT)
+                Actor.play_animation(Peter, "sit")
+                Actor.place_at(Chuckie, AStreet, self.ChuckieSpot)
+                Actor.play_animation(Chuckie, "sit")
+                Actor.set_state(self.leatherChair, HERE)
+            else:
+                # Lenore has the bank job, and the three of them have moved
+                # there, fire and chair too. The real one sends them to
+                # `Void`, a scene Zak has no table for; the Bank's `enter`
+                # seats them where they go anyway.
+                Actor.place_at(Lenore, Bank, Bank.bankTellerSpot)
+                Actor.place_at(Peter, Bank, Bank.PeterSpot)
+                Actor.place_at(Chuckie, Bank, Bank.ChuckieSpot)
+                Actor.set_state(self.leatherChair, GONE)
+                Actor.set_state(self.trashcan, GONE)
+                Actor.set_state(self.trashcanFire, GONE)
+                Scene.enable_light(Scene.current(), 0, false)
+            end
 
             # objectUseLighting(leatherChair, YES) -- not ported: lighting can't be switched per object yet
 
@@ -342,11 +352,10 @@ let defineAStreet = function():
         }),
 
         # Real `willieTrigger`: a flashback of Willie in Peter's leather
-        # chair. `GLOBAL(hired_lenore_state)` would stop it once Lenore is
-        # hired; it's always 0 here.
+        # chair, until Lenore is hired and the chair moves to the Bank.
         willieTrigger = define_object("willieTrigger", {
             trigger_leave = function(self, actor):
-                if Random.odds(FLASHBACK_ODDS):
+                if hired_lenore_state != 0 or Random.odds(FLASHBACK_ODDS):
                     return nil
                 end
                 # heardAbout("willie1", YES, YES) -- not ported: no story globals yet

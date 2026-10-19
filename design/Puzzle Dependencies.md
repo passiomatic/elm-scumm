@@ -87,10 +87,10 @@ flowchart TB
     %% ---------- Lenore and the Bank ----------
     SIGN["Photograph the bank's Help Wanted sign<br/>Natalie never throws this photo away<br/><i>MainStreet</i>"]:::done
     HIRE["Show the photo to Lenore: she takes the job,<br/>the Bank opens, her family leaves AStreet<br/><i>AStreet</i>"]:::todo
-    BANK["Enter the Bank: Lenore works as the teller<br/><i>Bank</i>"]:::todo
+    BANK["Enter the Bank: Lenore works as the teller<br/><i>Bank</i>"]:::partial
     SHOOT --> SIGN --> HIRE --> BANK
 
-    DEVICE["Take Philipp's Dangerous Dövice<br/><i>Bank</i>"]:::todo
+    DEVICE["Take Philipp's Dangerous Dövice<br/><i>Bank</i>"]:::partial
     SHOCK["Get a shock while holding it: pour a full glass<br/>on a radio, or jab a radio or the Bathroom's<br/>switch with the screwdriver<br/><i>Diner, SheriffsOffice, Bathroom</i>"]:::todo
     ACTIVATE["Activate the powered device:<br/>the mansion blows up<br/><i>Vista</i>"]:::todo
     BANK --> DEVICE --> SHOCK --> ACTIVATE
@@ -135,7 +135,7 @@ flowchart TB
         S_CATS{{"cats"}}:::partial
         S_DANGER{{"danger_job"}}:::todo
         S_VANDAL{{"vandalism"}}:::partial
-        S_TELLER{{"bankteller"}}:::todo
+        S_TELLER{{"bankteller"}}:::partial
         S_MANSION{{"mansion"}}:::todo
         S_POVERTY{{"poverty"}}:::todo
         S_DEADLANG{{"dead_languages"}}:::todo
@@ -234,10 +234,11 @@ These need the subject's scene and the story to be active, nothing else.
 - Natalie's photo review (`check_photos`) runs when Delores gives her a photo or the assignment, its yack's "see work"; the film, the stamps and the turn-in are in her yack;
 - the glass comes from the "Photograph Ransome Poster" debug scenario, and the screwdriver from "Rotate Valve";
 - the Bathroom's power comes from the "Bathroom Power On" or "Photograph Ransome Poster" debug scenario, since mailing Leonard's bill needs his and Natalie's yacks;
+- the Bank opens through the "Lenore in bank" debug scenario, since hiring Lenore is her yack; then she works the counter, Peter and Chuckie move in, AStreet empties, and the strange device can be taken;
 - taking a photo has no flash, and Delores shoots from the subject's use position, not DeloresDev's photo spot (`usepos2`);
-- 21 stories can be photographed in the thirteen ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats), but not turned in yet.
+- 22 stories can be photographed in the fourteen ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, bankteller, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats), but not turned in yet.
 
-**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice. Bank has geometry only. Not started: BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending).
+**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice, Bank. Not started: BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending).
 
 **What blocks the most:**
 - **Turning in:** Natalie's turn-in, which needs her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.

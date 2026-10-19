@@ -30,6 +30,7 @@ sources =
     , ( "Note.zak", "Note.zak" )
     , ( "Scenes/AStreet.zak", "Scenes/AStreet.zak" )
     , ( "Scenes/Alleyway.zak", "Scenes/Alleyway.zak" )
+    , ( "Scenes/Bank.zak", "Scenes/Bank.zak" )
     , ( "Scenes/Bathroom.zak", "Scenes/Bathroom.zak" )
     , ( "Scenes/CityHall.zak", "Scenes/CityHall.zak" )
     , ( "Scenes/CoronersOffice.zak", "Scenes/CoronersOffice.zak" )
@@ -170,4 +171,4 @@ soundTable =
 
 totalFiles : Int
 totalFiles =
-    119
+    120

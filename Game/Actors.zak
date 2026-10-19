@@ -22,8 +22,7 @@
 #  - yacks (dialogues): `no_yack_face`, `beginYack`/`endYack`, and every
 #    talk-to that starts one;
 #  - give verbs (`takefrom`, `show`), so Chuckie's `gave_toy` never
-#    turns true yet;
-#  - Lenore's `photo_name`/`for_story` in the Bank, once she has the job.
+#    turns true yet.
 #
 #  Dropped: `jibber_sid`, the talk-blips. There's no audio for them, and
 #  the shipped game has them off (design/Sounds.md).
@@ -34,6 +33,13 @@
 #  `(x1, y1), (x2, y2)` becomes `{ x = x1, y = 45 - y2 }, { x = x2, y = 45 - y1 }`.
 #
 # ----------------------------------------------------------------------------
+
+# Real `GLOBAL(hired_lenore_state)` (`Globals.dinky:37`): 0 before Lenore
+# takes the bank teller job, 1 once she's thinking about it, 2 once she
+# works at the Bank. Her yack hires her, which isn't ported; for now only
+# the "Lenore in bank" debug scenario does (`Boot.zak`). Read by the Bank,
+# AStreet and Lenore herself.
+let hired_lenore_state = 0
 
 let define_all_actors = function():
     define_actor("Delores", {
@@ -285,10 +291,19 @@ let define_all_actors = function():
         default_costume = "LenoreAnimation",
         default_verb = "verb_talk_to",
         bad_story = ["ransome", "My sister might think she's a celebrity, but no one else does."],
-        # DeloresDev computes both: "Lenore working" and "bankteller" in
-        # the Bank once she has the job. No Bank yet, so always these.
-        photo_name = "Lenore",
-        for_story = nil,
+        # At work in the Bank, she's the bankteller story.
+        photo_name = function(self):
+            if Scene.current() == Bank and hired_lenore_state != 0:
+                return "Lenore working"
+            end
+            return "Lenore"
+        end,
+        for_story = function(self):
+            if Scene.current() == Bank and hired_lenore_state != 0:
+                return "bankteller"
+            end
+            return nil
+        end,
 
         init = function(self):
             Actor.use_walkbox_set(self, false)

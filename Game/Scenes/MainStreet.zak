@@ -14,8 +14,6 @@
 #    - the neon and Diner sign loops (`flickerNeonLight`,
 #      `flashDinerSign`), with their sounds, and the stars'
 #      `twinkleStar`: no light switching yet.
-#    - the bank door and sign following `Bank.open`: no Bank yet. The
-#      bank door stays shut, the sign stays up.
 #    - `ransomePoster` showing once the Alleyway's ThimbleCon poster is
 #      down (`enter`).
 #    - the hydrant's loosen, tighten and smell verbs: no screwdriver yet,
@@ -44,10 +42,16 @@ let defineMainStreet = function():
         enter = function(self, from_door):
             # Lets the Sheriff out of his jail, if he's locked in.
             SheriffsOffice.reset_sheriff_coroner_puzzle(SheriffsOffice)
-            # The real bankDoor's own `enter()`: `objectTouchable(this,
-            # Bank.open ? YES : NO)`. Objects get no `enter` call here, and
-            # there's no Bank.zak (or `Bank.open`) yet, so it's always shut.
-            Actor.set_interactive(self.bankDoor, false)
+            # The real bankDoor's and bankDoorSign's own `enter()`: the door
+            # only once the Bank is open, and the sign only until then.
+            # Objects get no `enter` call here, so the scene's does it.
+            Actor.set_interactive(self.bankDoor, Bank.open)
+            if Bank.open:
+                Actor.set_state(self.bankDoorSign, GONE)
+            else:
+                Actor.set_state(self.bankDoorSign, HERE)
+            end
+            Actor.set_interactive(self.bankDoorSign, not Bank.open)
             self.flicker_neon_light(self)
             self.flash_diner_sign(self)
             # The green hydrant only shows up in its flashback.
@@ -136,14 +140,22 @@ let defineMainStreet = function():
             end
         }),
 
-        # Real `bankDoor` (MainStreet.dinky:258-268); its `VERB(lookat)` is
-        # empty, so none is ported. Made non-interactive in `enter` above.
+        # Real `bankDoor` (MainStreet.dinky:258-274): interactive only once
+        # the Bank is open (`enter` above).
         bankDoor = define_object("bankDoor", {
             name = "bank door",
             photo_name = "the bank door",
             is_door = true,
+            verb_use_text = "Enter",
             verb_use_desc = "Enter bank",
-            to_door = function(): return Bank.frontDoor end
+            to_door = function(): return Bank.frontDoor end,
+            # The real one sends a look at the closed door to the sign's
+            # `verb_lookat`, which the sign doesn't have; it can't happen
+            # anyway, since the door can only be clicked once open.
+            verb_look_at = function(self):
+                Actor.say_line(Delores, "That is an impressive door.")
+                return nil
+            end
         }),
 
         # Real `fireHydrantWater` and `greenFireHydrant`: plain tables, so
@@ -276,8 +288,7 @@ let defineMainStreet = function():
         # Real `bankDoorSign` (MainStreet.dinky:277-298): the teller job,
         # whose photo convinces Lenore. Its photo is kept (`keep_photo`)
         # and marked `bank_sign_photo`, which Lenore's yack looks for. It
-        # goes away once the Bank opens (its `enter`), which can't happen
-        # yet: no Bank.
+        # goes away once the Bank opens (`enter` above).
         # No `default` art: `here` and `gone` (`Engine.Animation.resting`).
         bankDoorSign = define_object("bankDoorSign", {
             initial_state = HERE,

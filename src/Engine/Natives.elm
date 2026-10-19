@@ -1,7 +1,7 @@
-module Engine.Natives exposing (natives)
+module Engine.Natives exposing (natives, setTime)
 
-{-| The engine's global natives: `_start_input_off` (see `startInputOff`),
-and the two genuinely irreducible primitives `define_actor`/`define_scene`
+{-| The engine's global natives: `time()` (see `setTime`),
+`_start_input_off` (see `startInputOff`), and the two genuinely irreducible primitives `define_actor`/`define_scene`
 need, and can't get from Zak itself — everything else that used to live
 here (`_base_actor`, `define_actor`, `define_scene`, `define_object`, all
 `Zak.nativeExpression` string literals) has moved to real `.zak` files
@@ -68,7 +68,25 @@ natives =
     -- game seeds the real one over it (`Engine.Boot.seedScenes`).
     , ( "_scenes", Zak.nativeExpression "{}" )
     , ( "_start_input_off", Zak.nativeFunction startInputOff )
+
+    -- `time()`: the seconds the game has been running (`setTime`).
+    , ( "time", Zak.nativeExpression "function(): return _time end" )
+    , ( "_time", Zak.nativeConstant (Number 0) )
     ]
+
+
+{-| Sets what `time()` gives back: the seconds the game has been running,
+DeloresDev's `gametime()` ("the number of seconds the game has been
+running", `system.html`). The game sets it every frame, before Zak's
+threads resume, to the sum of every frame's `dt`: the seconds
+`Thread.wait_for` counts, so "`time()` is past `t + 10`" and a
+`Thread.wait_for(10)` started at `t` run out on the same frame. It
+starts at 0 and, like DeloresDev's, isn't saved: it's the time since the
+game was last started.
+-}
+setTime : Float -> World -> World
+setTime seconds world =
+    Zak.setGlobal "_time" (Number seconds) world
 
 
 {-| `_start_input_off(body)`: starts `body` as a thread owned by

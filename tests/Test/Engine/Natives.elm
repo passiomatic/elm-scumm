@@ -431,6 +431,22 @@ suite =
                         |> Result.map (Tuple.second >> hostEffects >> List.filter (\effect -> effect.name == "say_line") >> List.map .args)
                         |> Expect.equal (Ok [ [ Number 1000, String "A", String "B" ], [ Number 1000, String "A" ] ])
             ]
+        , describe "time(), the real gametime()" <|
+            [ test "is 0 before the game sets it" <|
+                \_ ->
+                    run "return time()"
+                        |> Expect.equal (Ok (Number 0))
+            , test "gives back what the game set last" <|
+                \_ ->
+                    Zak.run "return time()" (worldWithDefineHelpers |> Natives.setTime 2.5 |> Natives.setTime 4.25)
+                        |> Result.map Tuple.first
+                        |> Result.mapError Zak.errorProblem
+                        |> Expect.equal (Ok (Number 4.25))
+            , test "takes no arguments" <|
+                \_ ->
+                    run "return time(1)"
+                        |> Expect.equal (Err (WrongArgCount { expected = 0, got = 1 }))
+            ]
         ]
 
 

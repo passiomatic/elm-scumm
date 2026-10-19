@@ -327,6 +327,15 @@ Still open, for whichever lands first:
 
 **What `target` is.** DeloresDev's `actorWalkTo(actor,pos|object|actor[,dir])` takes three shapes, and so does `Actor.walk_to`. A table with an `_id` is an object or an actor (every scene object has one, `define_scene`), and queues `"walk_to_object"` with both ids; `Main.elm` resolves it from the live actors (`Engine.Actor.approach`, TWP's `Object::walk`) — an object's use position, facing its use direction, or a character's feet stopped 30 px short sideways / 15 px above or below, facing it. A plain `{ x, y }` table queues `"walk_to_position"`, with the optional `direction` the actor turns to on arrival (`WalkingData.facing`, TWP's `WalkTo._facing`). As in TWP, a direction only goes with a position.
 
+## Game time: `time()`
+
+`time()` gives back the seconds the game has been running: DeloresDev's `gametime()` ("Returns the number of seconds the game has been running", `HelpDocsHtml/system.html`). Its scripts call it 23 times, always to put something off until later: the SheriffsOffice's `radio._check_again_at <- gametime() + random(10.0,15.0)`, then `if (obj._check_again_at > gametime()) continue`.
+
+- **The clock is every frame's `dt`, added up** (`Main`'s `gameTime`), the same seconds `Zak.tick` gets. So it agrees with the waits: a `Thread.wait_for(10)` started at `t` and "`time()` is past `t + 10`" run out on the same frame. It stops when the game does: a background tab gets no frames, and a long gap counts as one clamped `dt` (1/15 s). The wall clock since boot would run ahead of every wait after either.
+- **It starts at 0** when `main()` runs and, like DeloresDev's, isn't saved: it's the time since the game was last started.
+- **How a script reads it.** `time` is an engine native (`Engine.Natives`) returning the reserved global `_time`, which `Main.tickZak` sets every frame (`Natives.setTime`) before Zak's threads resume. A click handled between two frames sees the last frame's time.
+- **A bare global, not a table's field.** The engine's other natives live in tables (`Actor.`, `Scene.`, `Sound.`), but a `Game` table with `time` alone in it would be empty ceremony, and DeloresDev's own `gametime()` is global too.
+
 ## World loading
 
 DeloresDev loads script files via native filesystem access (`addfolder`/`import` in `Boot.dinky`) — not available in a browser. Two separate questions, resolved together:

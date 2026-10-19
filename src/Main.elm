@@ -143,6 +143,10 @@ type alias PlayingModel =
     -- own messages (`logMessage`).
     , consoleLogs : List ( LogLevel, String )
     , lastFrameTime : Posix
+
+    -- The seconds the game has been running: every frame's `dt`, added
+    -- up. Scripts read it with `time()` (`Natives.setTime`).
+    , gameTime : Float
     , camera : Camera
     , fx : SceneFx
 
@@ -493,6 +497,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts =
     , consoleLogs = []
     -- Replaced by the boot's real time in `startPlaying`.
     , lastFrameTime = Time.millisToPosix 0
+    , gameTime = 0
     , camera = Camera.init width height width height
     , fx = SceneFx.none
     , triggers = Trigger.none
@@ -1495,7 +1500,7 @@ playingUpdate msg model =
                                 _ ->
                                     accumWithActor
                         )
-                        model
+                        { model | gameTime = model.gameTime + dt }
                         actors
                         |> SceneFx.update dt
                         |> applyChanges dt
@@ -1942,7 +1947,8 @@ settleAnimations time model =
     { model | actors = Dict.map settle model.actors }
 
 
-{-| Refreshes every actor's live-state snapshot, advances every
+{-| Refreshes every actor's live-state snapshot and the game's time
+(`time()`, `Natives.setTime`), advances every
 currently-suspended Zak thread by one scheduler step, then drains and applies
 whatever `Engine.Actor`'s natives (`say_line`/`shut_up`/`walk_to`) queued
 this tick — the "point 3" effect bridge: `Zak.takeEffects` hands
@@ -1987,6 +1993,7 @@ tickZak dt model =
     let
         freshState =
             Actor.refreshLiveState model.actors model.world
+                |> Natives.setTime model.gameTime
 
         ( threadErrors, state1 ) =
             Zak.tick dt freshState

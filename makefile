@@ -1,4 +1,4 @@
-.PHONY: manifest sounds
+.PHONY: manifest sounds guide
 
 all: dev
 
@@ -34,3 +34,8 @@ build-opt2: clean copy manifest
 
 dev: copy manifest
 	npx elm-watch hot
+
+# The integration guide (guide/), into build/guide. Needs mkdocs in .venv:
+# python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+guide:
+	.venv/bin/mkdocs build --strict -f guide/mkdocs.yml

@@ -1,0 +1,16 @@
+site_name: Elm SCUMM Integration Guide
+repo_url: https://github.com/passiomatic/elm-scumm
+edit_uri: edit/main/guide/
+docs_dir: .
+site_dir: ../build/guide
+use_directory_urls: false
+theme:
+  name: readthedocs
+nav:
+  - Home: index.md
+  - Zak language reference: https://passiomatic.github.io/elm-zak/
+  - Engine API:
+      - Actor: Actor.md
+      - Scene: Scene.md
+exclude_docs: |
+  mkdocs.yml

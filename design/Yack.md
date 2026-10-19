@@ -257,12 +257,12 @@ Each state is a record `{mode, actor, dialog, line}`. The key is the **source li
 
 1. It calls the script hook `onChoiceClick()`.
 2. It records the `once` and `onceever` states for the picked choice.
-3. If parrot is on, the dialog's actor says the choice text, then the dialog jumps to the choice's label. The first statement there waits for the parroted line to finish, because of the "someone is talking" rule.
+3. If parrot is on, the dialog's actor says the choice text, then the dialog jumps to the choice's label. The first statement there waits for the parroted line to finish, because of the "someone is talking" rule. In Delores only a say line waits like this (section 6, question 1), so a code block right after the label starts while the parroted line is still playing.
 4. If parrot is off, it jumps straight to the label.
 
 ## Statements
 
-* **say:** looks up the actor by global name (falling back to the current actor) and queues the line.
+* **say:** looks up the actor by global name (falling back to the current actor) and queues the line. In Delores it waits for earlier speech to end before it starts, but doesn't hold up the statements after it (section 6, question 1).
 * **pause:** a timed wait.
 * **waitfor:** in TWP this is a no-op. Delores uses it after both walks and speech, so it presumably waits until that actor is idle.
 * **shutup:** stops everyone talking. It is the only statement that doesn't wait on talking.
@@ -277,6 +277,7 @@ The state goes back to None. No callback fires in TWP; scripts poll with `indial
 
 * **`[once]` and the other markers only work on choices.** `run()` never records state, so `sandy: "..." [once]`, `-> x [once]` and `if [once]` always pass. Delores relies on all three.
 * **`pause` is truncated to an int.** `YPause::_time` is an `int`, so `pause 0.5` becomes 0. Delores uses fractional pauses.
+* **Every statement waits while anyone is talking** (main loop, line 4). In Delores only say lines wait for earlier speech; a code block starts while the last line is still playing (section 6, question 1). TWP's rule would play Morena's curse animation after her line instead of during it.
 * **`!code` runs synchronously**, so `break*` calls can't work inside it. Delores `{…}` blocks need a thread.
 * **`waitfor` and `override` are not implemented.**
 * **`temponce` is never cleared.** The line that would clear it is commented out, so it behaves like `showonce` for the whole session.
@@ -288,22 +289,137 @@ TWP's dialect (`:label`, `!code`, `#`/`;` comments, bare `"strings"`, `@id` text
 
 # 6. Open questions
 
-1. **Does a say line block the next statement?** TWP makes every statement wait while anyone is talking. Delores files put `breakwhiletalking` inside code blocks after says (Sandy:122, Morena:76) and use `waitfor actor` after speech (Coroner:64-65), which suggests a say does **not** block in Delores. Test this in the real DeloresDev app.
+1. ~~**Does a say line block the next statement?**~~ Mostly settled by the files, since the docs leave "Yack Commands" as TBD and the binary has nothing on it. **A say line waits for earlier speech to end before it starts, but doesn't hold up what comes after it.** The evidence:
+   * **Say lines never overlap.** Files constantly alternate speakers with nothing in between (Sandy's `life`: sandy, dave, sandy, dave), and no file puts a `waitfor` between two says. `sayLine` itself doesn't wait ("Causes the actor to start talking", `HelpDocsHtml/actor_functions.html`), so the yack engine must hold each say until the previous speech is over.
+   * **A code block starts while the last line is still playing.** Morena:66-78 says a line and then jumps to `morena_point`. That block plays `curse_start`, loops `curse_loop` until `breakwhiletalking(morena)` returns, then plays `curse_end`, so the curse plays *during* the line. The other files agree: Sandy:122 starts its block with `breakwhiletalking(delores)`; `waitfor natalie` comes before `{ quitGame() }` and `{ startEnding() }` (Natalie:165, 174); and Natalie:143 has a commented-out `##waitfor natalie` before `{ Note.saveGame() }`, so the save deliberately runs during the line.
+   * **Still open, minor:**
+     * Whether `pause` waits for speech. Natalie:170 puts `waitfor natalie` before `pause 1.0`, which suggests it doesn't, but that is weak evidence: the `waitfor` could just be redundant.
+     * Whether the menu appears while the last line is still playing. This only affects how it looks.
+     * Whether `-> exit` cuts off a line that is still playing.
 2. **Choice index base.** `onKeyYack` sends `yackChoice(0..8)`, the mouse sends `yackChoice(user.index)`, and the `_addYackChoice` doc says the index is "1, 2, 3…".
 3. **What `temponce` and `showonceever` mean exactly.** `temponce` is probably "once per conversation", i.e. cleared at each `startYack`.
 4. **Missing `start` label.** The docs say it is required, but `Natalie.yack` and `Sandy.yack` have none. Every caller of those two files passes an explicit label.
 5. **End of file.** Reaching the end of the last label presumably ends the dialog, as in TWP. Unverified.
 6. **Room hook naming.** `SheriffsOffice.dinky:322-330` defines room members `startYack`/`endYack`, but `_startYack` only calls `currentRoom.beginYack`. The Sheriff hook looks like dead code upstream.
 7. **Leonard:9 creates a YACK variable with `=`** (`{ YACK(dont_call_D) = NO }`); every other file uses `<-`.
-8. **Macro pass or data change?** Either run `SAY()`/`YACK()` expansion before line-parsing, or restructure the `.yack` files so it isn't needed. We are free to change the data layout if it reduces engine code.
+8. ~~**Macro pass or data change?**~~ Settled in section 8: the data changes. `SAY(id,"text")` becomes a plain string and `YACK(x)`/`GLOBAL(x)` become plain Zak globals, so there is no macro pass.
 
 # 7. Proposed shape (not decided)
 
-* **Parser:** line-based, with one matcher per row of the section 2 table. A small stack turns `if/else/endif` into generated labels plus conditional jumps, and reports mismatches the way the Delores binary does. Condition text and `{…}` code go to the Zak parser.
+* **Parser:** line-based, with one matcher per row of the section 2 table (minus the constructs section 8 drops). `if` is written as in Zak and turned into conditional jumps. Condition text and `{…}` code are found by bracket matching and compiled by Zak itself (section 8, "Reusing Zak without new API"). As built, see section 9.
 * **Runtime:** modeled on TWP's loop (section 4), with the section 5 bugs fixed:
   * Once-tracking on every statement type.
   * Fractional pauses.
   * Code blocks run as awaited Zak threads.
   * A working `waitfor`.
+  * Only say lines wait for earlier speech (section 6, question 1).
 * **API:** the Dinky natives and callbacks from section 3, so the menu stays script-drawn as in `YackHelpers.dinky`.
-* **Before designing the runtime:** open questions 1 and 2 need an answer, ideally by testing the real DeloresDev app.
+* **Before designing the runtime:** open question 2 (choice index base) needs an answer, ideally by testing the real DeloresDev app. The minor parts of question 1 can be checked in the same session.
+
+# 8. Fit with Zak
+
+Can the yack syntax reuse Zak for its conditions and code, and what in it is unnecessary? This section is based on the 11 files (section 2), the Zak guide (`../elm-zak/guide/language`) and the names already ported in `Game/`.
+
+**Short answer: yes, but not verbatim.** Every condition and code block in the files can be written in Zak. The text inside them is Dinky, though, and needs porting the same way the `.dinky` → `.zak` scenes were. The yack skeleton (labels, gotos, choice slots, fall-through) has no Zak equivalent, because Zak has no goto, so that part keeps its own line syntax.
+
+## What carries over
+
+* **78 expression conditions.** They only use comparisons, field reads, calls, string literals and logical operators. Lenore already mixes `and` with `&&`. `&&`, `||` and `!` become `and`, `or` and `not`.
+* **45 code blocks** (27 one-line, 18 multi-line). All of them are calls and assignments. The waits map to the Zak thread functions: `breaktime` becomes `Thread.wait_for`, `breakwhilewalking` becomes `Thread.wait_while_walking`, and so on.
+* **The names inside are already Zak in the port.** Examples: `in_inventory`, `Note.is_active_story`, `Scene.current()`, `Sheriff` (not `sheriff`), `true` (not `YES`). The yack text is rewritten either way, so the syntax can be fixed in the same pass.
+
+## Where Dinky habits clash with Zak
+
+| # | Problem | Fix |
+|---|---|---|
+| 1 | **Truthiness.** Zak conditions must be `Bool`. Coroner's `[YACK(asked_for_coroner_time)]` (×2, the value is 0 or a game time) and Lenore's `... \|\| GLOBAL(hired_lenore_state)` test numbers. `sheriff?.locked_in_jail` uses `?.`, which Zak doesn't have, and reading a missing field is a runtime error. | Compare explicitly (`!= 0`). Give the Sheriff a default `locked_in_jail` field. |
+| 2 | **The `_` temp variable.** `{ _ <- randomfrom(...) }` followed by `lenore: $_` (×3, Lenore:170-171 and Natalie:55-56, 87-88). In Zak, `_` is the throwaway name and can't be read. A local variable in a code block wouldn't survive to the next line anyway (see "Reusing Zak"). | Let the say text be any Zak expression: `Lenore: Random.pick(["Nada!", ...])` and `Natalie: String.format("... %d ...", [n])`. |
+| 3 | **`//` comments.** `//` is floor division in Zak, and Coroner:67 has a trailing `// TESTING` inside a code block. | Use `#` everywhere. It is already one of yack's two comment styles. |
+| 4 | **`++`, `+=`, `++x`** (Coroner:39, Sheriff:46, Morena:59, Natalie:100, 159). Zak has no compound assignment or increment, and `++` is string concatenation. | `see_loop = see_loop + 1` |
+| 5 | **`YACK(x)`, `GLOBAL(x)`, the `init` label, `<-` vs `=`.** Zak globals must be declared with `let` at the top level. A code block compiles to a function body, so a `let` inside it would be local. The YACK names are also one shared namespace: `asked_for_coroner_time` is set up in both Coroner and Sheriff, and read in `CityHall.dinky:20`, `SheriffsOffice.dinky:251-285` and `Boot.dinky:156`. | Make them plain globals, declared once in Zak, the way `hired_lenore_state` already is. Remove the `YACK()`/`GLOBAL()` macros, the `init` labels and `defineYack`. Open question 7 (Leonard's `=`) goes away. |
+| 6 | **`SAY(id,"text")`.** The port doesn't use translation ids (`Actor.say_line(Delores, "Just a drawer.")`). | Use plain `"text"`, so there is no macro pass at all (open question 8). `TR(SAY(id,"^... %d ..."))` + `format` becomes `String.format`. |
+| 7 | **`{ }` and `[ ]` delimiters.** Zak uses `{}` for tables and `[]` for arrays and indexing. The binary's rules ("a block ends at the first line ending in `}`", lazy `\[(.+?)\]`) would break on the first table or array inside a block or condition. No file has one today. | Find the end of each block or condition by bracket matching that skips over strings, not by regex. No syntax change is needed. |
+| 8 | **`[once]` vs Zak's `once()`.** Zak already has a global `once()` function (`Game/SystemHelpers.zak:484`). A bare `once` evaluated as a Zak expression gives a function, not a `Bool`. | Match the keywords exactly first; only other bracket text is treated as Zak. |
+
+## Unnecessary complexity
+
+* **The two-condition limit.** Allow any number of conditions, all ANDed.
+* **Constructs in the grammar that no file uses:** `onceever`, `showonceever`, `shutup`, `limit`, `override`. Leave them out until a file needs one.
+* **Two say forms (`"..."` and `$expr`).** A string literal is already a Zak expression, so a single `Speaker: <zak expr> [conds]` covers both, and the `$` goes. The same goes for choice text: `1 <zak expr> -> label [conds]`.
+* **A label inside an `if`** (Lenore:18-32 only). Restructure that file and ban the pattern, so an `if` compiles to plain jumps.
+* **`if` is written as in Zak:** `if cond:`, `else if cond:`, `else:`, `end`, not DeloresDev's `if [cond]`/`else`/`endif`. We can't have two syntaxes for the same thing. Lenore's `if [once]` becomes `if once:`; `once`, `showonce` and `temponce` work as an `if`'s condition when they stand on their own.
+* **Statements to keep as yack syntax:** `pause`, `waitfor` and `parrot`. Each is shorter than the Zak it would expand to.
+
+Coroner, ported this way:
+
+```
+=== main ===
+1 "When did you start adding 'a-who' after everything?" -> a_who [once]
+1 "Right there! You just did it again!" -> a_who [a_who_counter == 1] [showonce]
+4 "Sheriff wants to see you." -> sheriff [once] [asked_for_coroner_time != 0]
+
+=== a_who ===
+Coroner: "Hey, the 'a-who' bit is mine!" [a_who_counter == 2]
+{ a_who_counter = a_who_counter + 1 }
+-> main
+```
+
+The globals it uses are declared in a `.zak` file:
+
+```
+let a_who_counter = 0
+let asked_for_coroner_time = 0
+```
+
+## Reusing Zak without new API
+
+The elm-zak public API has `run`, `call` and `startThread`, and no way to parse a fragment, which is enough. The yack parser finds where each snippet starts and ends (clash 7) and wraps it:
+
+* a condition becomes `function(): return (<expr>) end`
+* a code block becomes `function(): <code> end`
+* a say or choice text becomes `function(): return (<expr>) end`
+
+The whole file is emitted as one Zak source that returns a table of these functions (`return` at the top level hands the value to the host), and `Zak.run` runs it once at load. Zak does the parsing and reports the errors. If each snippet is emitted on the same line number it had in the `.yack` file, padded with blank lines, Zak's error lines point straight at the yack line. Columns are off by the wrapper.
+
+Threads constrain the runtime. A Zak function can only wait when it is called as a statement inside a thread (guide, `Threads.md`), so a code block called through `Zak.call` from Elm can't wait. This points toward running the dialog itself as a Zak thread: code blocks are then just called, `breakwhileyacking` becomes `Thread.join` and `endYack` becomes `Thread.stop`. Decided: the runner is a Zak thread (section 9).
+
+# 9. Decisions and roadmap
+
+## Decisions (2026-10-19)
+
+1. **The runner is a Zak thread.** Elm only reads and compiles `.yack` files. Code blocks are called as statements inside the thread, so they can wait. `breakwhileyacking` becomes `Thread.join`, and `endYack` becomes `Thread.stop`.
+2. **The menu is an HTML view** placed at the bottom of the scene, growing upward. It lives in Elm next to the other `Ui/` views, not drawn by script as in `YackHelpers.dinky`.
+3. **Choice indexes are 1-based**, as the `_addYackChoice` docs say. We build both ends, so open question 2 no longer blocks anything.
+4. **Our files go in `Game/Yacks/*.yack`**, in the format from section 8.
+
+## Roadmap
+
+1. **Parser and compiler** (`src/Engine/Yack.elm`). Done; see below.
+2. **Minimal runtime, piloted on Willie.** Labels, fall-through, say lines that wait for earlier speech, the choice menu, parrot and `-> exit`. On the script side: `start_yack`, `end_yack`, waiting for a dialogue to end, and the start and end hooks. Dave's file comes next.
+3. **Conditions and once-tracking, piloted on Chuckie and Dave.** Chuckie's talk-to should also fix his missing default-verb boot warning.
+4. **Code blocks, `pause`, `waitfor`, `parrot` and `if/else`, piloted on Sandy.** This unlocks her glass and retires the "Photograph Ransome Poster" debug stand-in.
+5. **The remaining files, in puzzle order:** Leonard, Natalie, Lenore, Sheriff and Coroner, Morena.
+   * Natalie's turn-in waits for somewhere to store completed stories between sessions.
+   * Her `start_assignment` waits for cutscenes.
+6. **Clean-up:** the debug stand-ins, the puzzle chart and `design/Unimplemented.md`.
+
+## Phase 1: `Engine.Yack`
+
+* **API:**
+  * `parse : String -> String -> Result (List Error) Yack`, given the file's name and its source.
+  * `toZak : Yack -> String`.
+  * `errorToString`.
+  * A `Yack` is `{ name, statements : Array Statement, labels : Dict String Int }`.
+* **Statements are one flat list,** the way the conversation runs. A label is a statement of its own, and it ends the menu being built. `if` and `else` become `If { otherwise }` and `Else { endif }` jumps by index.
+* **How it reads:** with elm/parser, modeled on elm-zak's own parser. It keeps the Zak inside each line (texts, conditions, code blocks) as source, skipping over strings, comments and brackets. A line that can't be read stops the reading, as a syntax error does in Zak. Mistakes in how the lines fit together are all reported at once, by line.
+* **What `toZak` builds:** one Zak source that returns `{ name, labels, statements }`. Texts, speakers, conditions and code are wrapped in functions. Each piece sits on its `.yack` line, so a Zak error, whether at load or when a function is called, reports the `.yack` line. `-> exit` jumps one past the last statement.
+
+### Rules beyond section 8
+
+* **Label names are Zak names, not keywords.** They become fields of the `labels` table. Natalie's `401k` needs renaming.
+* **A label name can't appear twice.** Lenore's second `weather` and `chuckie` need renaming, which removes TWP's "first label at or after the goto" rule.
+* **`if` is Zak's:** `if cond:`, `else if cond:`, `else:` and `end`, nested as needed. The condition is a Zak expression, or `once`, `showonce` or `temponce` on its own. Each block starts on the line after its `:`, and a label can't be inside one, so Lenore:18-32 needs restructuring (section 8).
+* **In a say's or a choice's text, the first `[` outside brackets starts the conditions,** so an index goes in parentheses: `Lenore: (lines[0])`.
+* **`parrot` takes `on` or `off`.** `#` comments can also end a line, and `//` is an error.
+* **Strings in yack lines and code blocks stay on one line.** Zak allows multi-line strings, but no yack needs one.
+* **A code block that never closes is reported at the end of the file,** where the reading stopped, not at its `{`.

@@ -92,6 +92,7 @@ include("Scenes/CityHall.zak")
 include("Scenes/CoronersOffice.zak")
 include("Scenes/Bathroom.zak")
 include("Scenes/Nickel.zak")
+include("Scenes/SheriffsOffice.zak")
 
 # `master_verb_list` (and its `master_verb_names` labels) now live in
 # `SystemHelpers.zak`'s "Hover text" section, next to the code that reads
@@ -191,6 +192,7 @@ let main = function():
     defineCoronersOffice()
     defineBathroom()
     defineNickel()
+    defineSheriffsOffice()
     # Real `StartScreen.dinky`'s own start: Delores already has her
     # assignment (and, when skipping the intro, the camera). Silent, as
     # `Boot.dinky:145-146` picks them up when skipping it.

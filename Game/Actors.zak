@@ -152,6 +152,23 @@ let define_all_actors = function():
             ["danger_job", "The last time the Sheriff did anything dangerous was looking in the mirror."],
             ["seeing_double", "A photo of the Sheriff by himself won't work for Natalie."]
         ],
+        # Set by the SheriffsOffice: fussing over a drawer or the radio,
+        # and locked in his own jail.
+        busy = false,
+        locked_in_jail = false,
+
+        # His place is the SheriffsOffice's `sheriffSpot`, where that scene
+        # puts him (his real `init()`).
+
+        verb_ok_talk_to = function(self, noun2 = nil):
+            return not Actor.is_walking(self) and not self.busy
+        end,
+
+        # Placeholder until yacks exist, as for Dave.
+        verb_talk_to = function(self):
+            Actor.say_line(Actor.current(), "I don't think he wants to chat right now.")
+            return nil
+        end,
 
         trigger_sound = function(self, name):
             if name == "coin_flip":

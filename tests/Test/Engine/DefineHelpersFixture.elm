@@ -195,6 +195,11 @@ soundHelpersSource =
 
     let stop_room_music = function():
         _room_music_sid = Sound.stop(_room_music_sid)
+        _resume_music_pool()
+        return nil
+    end
+
+    let _resume_music_pool = function():
         if _music_sid == nil and _playing_pool != nil:
             let pool = _playing_pool
             _playing_pool = nil

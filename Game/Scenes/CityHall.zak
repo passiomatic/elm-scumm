@@ -9,8 +9,6 @@
 #  glass), the seal, the two paintings, the music and the ambience.
 #
 #  Not ported, and why:
-#    - where the Sheriff's door leads: his office isn't a scene yet. The
-#      door opens and closes but leads nowhere (no `to_door`).
 #    - `enter`'s closing of the Sheriff's door behind him: it runs when
 #      `YACK(asked_for_coroner_time)` is set, within 10 seconds of telling
 #      the Coroner (the seeing double puzzle). Yacks aren't ported.
@@ -80,13 +78,13 @@ let defineCityHall = function():
             end
         }),
 
-        # to_door = @SheriffsOffice.cityHallDoor -- not ported: the Sheriff's Office isn't a scene yet
         sheriffDoor = define_object("sheriffDoor", {
             name = "Sheriff's Office door",
             photo_name = "the Sheriff's Office door",
             is_door = true,
             verb_use_text = "Enter",
-            verb_use_desc = "Enter the Sheriff's Office"
+            verb_use_desc = "Enter the Sheriff's Office",
+            to_door = function(): return SheriffsOffice.cityHallDoor end
         }),
 
         coronerDoor = define_object("coronerDoor", {

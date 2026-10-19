@@ -14,9 +14,8 @@
 #    - the neon and Diner sign loops (`flickerNeonLight`,
 #      `flashDinerSign`), with their sounds, and the stars'
 #      `twinkleStar`: no light switching yet.
-#    - `enter`'s `SheriffsOffice.resetSheriffCoronerPuzzle()` and the
-#      bank door and sign following `Bank.open`: no SheriffsOffice or
-#      Bank yet. The bank door stays shut, the sign stays up.
+#    - the bank door and sign following `Bank.open`: no Bank yet. The
+#      bank door stays shut, the sign stays up.
 #    - `ransomePoster` showing once the Alleyway's ThimbleCon poster is
 #      down (`enter`).
 #    - the hydrant's loosen, tighten and smell verbs: no screwdriver yet,
@@ -43,6 +42,8 @@ let defineMainStreet = function():
         ambient_sound = Sounds.ambient_town,
 
         enter = function(self, from_door):
+            # Lets the Sheriff out of his jail, if he's locked in.
+            SheriffsOffice.reset_sheriff_coroner_puzzle(SheriffsOffice)
             # The real bankDoor's own `enter()`: `objectTouchable(this,
             # Bank.open ? YES : NO)`. Objects get no `enter` call here, and
             # there's no Bank.zak (or `Bank.open`) yet, so it's always shut.

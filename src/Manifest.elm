@@ -39,6 +39,7 @@ sources =
     , ( "Scenes/PostOffice.zak", "Scenes/PostOffice.zak" )
     , ( "Scenes/QuickiePal.zak", "Scenes/QuickiePal.zak" )
     , ( "Scenes/QuickiePalOutside.zak", "Scenes/QuickiePalOutside.zak" )
+    , ( "Scenes/SheriffsOffice.zak", "Scenes/SheriffsOffice.zak" )
     , ( "Scenes/Vista.zak", "Scenes/Vista.zak" )
     , ( "SoundHelpers.zak", "SoundHelpers.zak" )
     , ( "Sounds.zak", "Sounds.zak" )
@@ -60,6 +61,7 @@ scenes =
     , ( "PostOffice", "Scenes/PostOffice.json" )
     , ( "QuickiePal", "Scenes/QuickiePal.json" )
     , ( "QuickiePalOutside", "Scenes/QuickiePalOutside.json" )
+    , ( "SheriffsOffice", "Scenes/SheriffsOffice.json" )
     , ( "Vista", "Scenes/Vista.json" )
     ]
 
@@ -95,6 +97,7 @@ spriteSheetData =
     , ( "Ransome", "SpriteSheets/Ransome.json" )
     , ( "Sandy", "SpriteSheets/Sandy.json" )
     , ( "Sheriff", "SpriteSheets/Sheriff.json" )
+    , ( "SheriffsOffice", "SpriteSheets/SheriffsOffice.json" )
     , ( "Vista", "SpriteSheets/Vista.json" )
     , ( "Willie", "SpriteSheets/Willie.json" )
     ]
@@ -131,6 +134,7 @@ textures =
     , ( "Ransome", "SpriteSheets/Ransome.png" )
     , ( "Sandy", "SpriteSheets/Sandy.png" )
     , ( "Sheriff", "SpriteSheets/Sheriff.png" )
+    , ( "SheriffsOffice", "SpriteSheets/SheriffsOffice.png" )
     , ( "Vista", "SpriteSheets/Vista.png" )
     , ( "Willie", "SpriteSheets/Willie.png" )
     ]
@@ -166,4 +170,4 @@ soundTable =
 
 totalFiles : Int
 totalFiles =
-    115
+    119

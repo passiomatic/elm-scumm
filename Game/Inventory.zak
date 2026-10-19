@@ -472,13 +472,27 @@ const Inventory = {
         end
     }),
 
+    # Real `jailKey` (`Inventory.dinky:433-441`). Taken from the
+    # SheriffsOffice wall while the Sheriff is away from it; it unlocks
+    # the jail door.
+    jailKey = define_inventory("jailKey", {
+        icon = "jail_key",
+        name = "key",
+        article = "a",
+
+        verb_look_at = function(self):
+            Actor.say_line(Actor.current(), "It's a large key.")
+            return nil
+        end
+    }),
+
     # Real `screwdriver` (`Inventory.dinky:444-489`). Found in the
     # Bathroom, which isn't a scene yet: for now only the "Rotate Valve"
     # debug scenario gives it (`Boot.zak`).
     #
     # Not ported: `verb_jab_with` and its `shock_count`. Its targets are
     # the Diner and SheriffsOffice radios and the Bathroom's light switch;
-    # it turns the radio off (our radio has no on/off state yet) and can
+    # it turns a radio off and shocks Delores, in a cutscene, and can
     # power the strange device, which isn't an item yet.
     screwdriver = define_inventory("screwdriver", {
         icon = "screwdriver",

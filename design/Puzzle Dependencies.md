@@ -1,6 +1,6 @@
 # Puzzle Dependencies
 
-Every puzzle in DeloresDev, what each one needs, and which ones our port already plays. Built from `~/Projects/DeloresDev/Scripts` (rooms, yacks, `Inventory.dinky`, `Rooms/Note.dinky`, `Boot.dinky`). Updated 2026-10-16.
+Every puzzle in DeloresDev, what each one needs, and which ones our port already plays. Built from `~/Projects/DeloresDev/Scripts` (rooms, yacks, `Inventory.dinky`, `Rooms/Note.dinky`, `Boot.dinky`). Updated 2026-10-19.
 
 ## How the game is won
 
@@ -108,10 +108,10 @@ flowchart TB
     LADDER --> BOOK
 
     %% ---------- Seeing double ----------
-    KEY["Distract the Sheriff (open drawers, radio on),<br/>take the jail key; it only appears<br/>while seeing_double is an active story<br/><i>SheriffsOffice</i>"]:::todo
-    UNLOCK["Unlock the jail door"]:::todo
+    KEY["Distract the Sheriff (open drawers, radio on),<br/>take the jail key; it only appears<br/>while seeing_double is an active story<br/><i>SheriffsOffice</i>"]:::done
+    UNLOCK["Unlock the jail door"]:::done
     ASK["Talk to the Sheriff until he asks you<br/>to fetch the Coroner"]:::todo
-    LURE["Radio on: the Sheriff goes into the jail<br/>to turn it off; close the door on him"]:::todo
+    LURE["Radio on: the Sheriff goes into the jail<br/>to turn it off; close the door on him"]:::done
     FETCH["Tell the Coroner the Sheriff wants him<br/><i>CoronersOffice</i>"]:::todo
     DOUBLE["Back in the office: Sheriff and Coroner<br/>argue through the bars"]:::todo
     KEY --> UNLOCK --> LURE
@@ -124,7 +124,7 @@ flowchart TB
     %% ---------- Stories ----------
     subgraph STORIES["The 30 stories: photograph 5 active ones per session"]
         direction TB
-        FREE{{"13 stories that only need the subject reached:<br/>editor, patriotic, trash, thimbleweed_county, bones,<br/>road_safety, videogames, hotel, pillow_bears, poetry,<br/>history_of_phone, tiny_clock, gambling<br/>photographable now: patriotic, trash, poetry, thimbleweed_county,<br/>videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones"}}:::partial
+        FREE{{"13 stories that only need the subject reached:<br/>editor, patriotic, trash, thimbleweed_county, bones,<br/>road_safety, videogames, hotel, pillow_bears, poetry,<br/>history_of_phone, tiny_clock, gambling<br/>photographable now: patriotic, trash, poetry, thimbleweed_county,<br/>videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones,<br/>history_of_phone"}}:::partial
         S_BADWATER{{"bad_water"}}:::partial
         S_THIMBLECON{{"thimblecon"}}:::partial
         S_RANSOME{{"ransome"}}:::partial
@@ -211,7 +211,7 @@ These need the subject's scene and the story to be active, nothing else.
 | hotel | the hotel | Vista: yes |
 | pillow_bears | the electronics store's door and sign | MainStreet: yes |
 | poetry | note 7; the BookStore's poem (on the lower ladder's level) | AStreet: yes |
-| history_of_phone | the phones in the Sheriff's office and the Bank | no |
+| history_of_phone | the phones in the Sheriff's office and the Bank | SheriffsOffice: yes |
 | tiny_clock | Willie's watch repair sign | MainStreet: yes |
 | gambling | the lotto | QuickiePal: yes |
 
@@ -226,7 +226,8 @@ These need the subject's scene and the story to be active, nothing else.
 - vandalizing the Post Office mailbox;
 - poisoning the snapping plant;
 - taking a Ransome candy dispenser;
-- in the Bathroom: flipping the dead light switch, picking up the screwdriver, repairing the faucet, filling the glass at the sink, flipping the toilet paper.
+- in the Bathroom: flipping the dead light switch, picking up the screwdriver, repairing the faucet, filling the glass at the sink, flipping the toilet paper;
+- in the SheriffsOffice: taking the jail key while the Sheriff closes a drawer, unlocking the jail door, and locking him in once the radio lures him there. Asking him to fetch the Coroner, and the two arguing through the bars, are in their yacks.
 
 **Stand-ins (amber):**
 - the camera and the assignment are handed out by `Boot.zak`, as DeloresDev does when the intro is skipped; the Nickel's file cabinet and door are ported, but only reached once the intro is;
@@ -234,9 +235,9 @@ These need the subject's scene and the story to be active, nothing else.
 - the glass comes from the "Photograph Ransome Poster" debug scenario, and the screwdriver from "Rotate Valve";
 - the Bathroom's power comes from the "Bathroom Power On" or "Photograph Ransome Poster" debug scenario, since mailing Leonard's bill needs his and Natalie's yacks;
 - taking a photo has no flash, and Delores shoots from the subject's use position, not DeloresDev's photo spot (`usepos2`);
-- 20 stories can be photographed in the twelve ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats), but not turned in yet.
+- 21 stories can be photographed in the thirteen ported scenes (editor, patriotic, trash, poetry, thimbleweed_county, videogames, road_safety, pillow_bears, tiny_clock, gambling, hotel, bones, history_of_phone, thimblecon, ransome, bad_water, vandalism, wildlife, selfie, disgusting, cats), but not turned in yet.
 
-**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel. Bank has geometry only. Not started: SheriffsOffice, BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending).
+**Scenes with scripts:** Diner, MainStreet, Alleyway, AStreet, PostOffice, QuickiePalOutside, QuickiePal, Vista, CityHall, CoronersOffice, Bathroom, Nickel, SheriffsOffice. Bank has geometry only. Not started: BookStore, and the close-ups (Note, Book, Newspaper, StartScreen, TitleCards, Ending).
 
 **What blocks the most:**
 - **Turning in:** Natalie's turn-in, which needs her yack, and somewhere to keep completed stories between sessions. Every hexagon stays amber until then.

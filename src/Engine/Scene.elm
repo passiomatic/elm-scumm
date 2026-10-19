@@ -728,7 +728,7 @@ stampCurrent scene world =
 -- ZAK NATIVES ("Scene.*")
 
 
-{-| `Scene.*` -- `enter_from`/`current`/`transition`/`flash`/`enable_trigger`/`set_ambient_light`/`enable_light`/`set_layer_visible`/`set_walkbox_visible`. Named after the Zak
+{-| `Scene.*` -- `enter_from`/`current`/`transition`/`flash`/`enable_trigger`/`set_ambient_light`/`enable_light`/`set_layer_visible`/`set_walkbox_visible`/`start_thread`. Named after the Zak
 table they feed, as `Engine.Actor`'s own `natives`. What they share with
 those (`Engine.currentActorId`, `Engine.idValue`) lives in `Engine`,
 since `Engine.Actor` imports this module and not the reverse.
@@ -746,6 +746,7 @@ natives =
             , ( "enable_light", Zak.nativeFunction enableLightNative )
             , ( "set_layer_visible", Zak.nativeFunction setLayerVisibleNative )
             , ( "set_walkbox_visible", Zak.nativeFunction setWalkboxVisibleNative )
+            , ( "start_thread", Zak.nativeFunction startThreadNative )
             ]
       )
     ]
@@ -834,6 +835,37 @@ enterFromNative args world =
 
                 ( _, Nothing ) ->
                     Err (TypeError { expected = "a door table (with an id field)", got = doorValue })
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| `Scene.start_thread(fn)`: starts `fn` as a thread owned by the current
+scene (`Engine.sceneThreadsOwner`), and gives back its id, as
+`Thread.start` does. DeloresDev's `startthread`: its threads are the
+room's, whoever starts them ("the thread will be killed when leaving the
+current room", `debug_functions.html`). So leaving the scene stops it,
+and the player's next click doesn't, even when a verb started it:
+`Thread.start` there would give it the verb's owner, the actor's action
+(`design/Cutscene.md`).
+
+The current scene is `Scene.current()`'s, which only changes once the game
+applies a `Scene.enter_from`: right after one, it's still the scene being
+left, and leaving it (`runExit`) stops a thread started then. So the door
+autoclose, started right after `enter_from`, can't use it yet
+(`exit_scene_from_door`).
+-}
+startThreadNative : List Value -> World -> Result Problem ( Value, World )
+startThreadNative args world =
+    case args of
+        [ fn ] ->
+            case Zak.getGlobal "_current_scene" world |> Maybe.andThen (Engine.sceneId world) of
+                Just id ->
+                    Zak.startThread (Engine.sceneThreadsOwner id) fn [] world
+                        |> Result.mapError Zak.errorProblem
+
+                Nothing ->
+                    Err (UndefinedName "_current_scene")
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })

@@ -23,14 +23,6 @@
 #      Giving her a photo or the assignment still runs `check_photos`, as
 #      her yack's "see work" does.
 #
-#  Divergence, deliberate: the real `startTyping` restarts the paper's
-#  thread, and `stopTyping` kills it. Its `startthread` thread belongs to
-#  the scene whoever starts it ("killed when leaving the current room");
-#  here a thread started from a verb belongs to Delores's action, so the
-#  one `check_photos` would restart would stop at her next click. So the
-#  paper's thread starts with the scene (`enter`), and pauses while
-#  Natalie isn't typing, then carries on from the same sheet.
-#
 #  `newspaper17` is commented out in the real game. It and the other
 #  objects in `Nickel.json` (the copier and its toner, the radio, the
 #  county map, the paper stacks, the spots, the triggers, ...) are
@@ -111,10 +103,10 @@ let defineNickel = function():
         seen_story = 0,
 
         _typing_sound = nil,
+        _typing_thread = nil,
 
         enter = function(self, from_door):
             Scene.set_walkbox_visible(self, "desk_path", false)
-            self.type_paper(self)
             self.start_typing(self)
             if self.seen_story == 1:
                 self.seen_story = 2
@@ -134,12 +126,34 @@ let defineNickel = function():
             return nil
         end,
 
-        # Real `startTyping`: Natalie types, and the paper moves on
-        # (`type_paper`).
+        # Real `startTyping`: Natalie types, and the paper moves on: each
+        # line takes her 3 to 6 seconds and ends with the carriage return;
+        # after six, the sheet rolls back up. The scene runs the paper
+        # (`Scene.start_thread`), as `check_photos` restarts it.
         start_typing = function(self):
+            let speed = 3.0
+            let paper = self.typewriterPaper
             self._typing_sound = Sound.play(Sounds.typing)
             Actor.play_animation(Natalie, "typing", true)
             Natalie.typing = true
+            if self._typing_thread != nil:
+                Thread.stop(self._typing_thread)
+            end
+            self._typing_thread = Scene.start_thread(function():
+                while true:
+                    for frame in Array.range(1, 6):
+                        Actor.set_state(paper, String.format("paper%d", [frame]))
+                        Thread.wait_for(Random.number(speed, speed * 2))
+                        Sound.play(Sounds.typing_return)
+                    end
+                    Sound.play(Sounds.typing_roll)
+                    for frame in [5, 4, 3, 2]:
+                        Actor.set_state(paper, String.format("paper%d", [frame]))
+                        Thread.wait_for(0.05)
+                    end
+                end
+                return nil
+            end)
             return nil
         end,
 
@@ -149,42 +163,12 @@ let defineNickel = function():
                 Sound.stop(self._typing_sound)
                 self._typing_sound = nil
             end
+            if self._typing_thread != nil:
+                Thread.stop(self._typing_thread)
+                self._typing_thread = nil
+            end
             Natalie.typing = false
             Actor.play_animation(Natalie, "stand_front")
-            return nil
-        end,
-
-        # The real `startTyping`'s thread: each line takes Natalie 3 to 6
-        # seconds and ends with the carriage return; after six, the sheet
-        # rolls back up. It waits while she isn't typing (the header's
-        # divergence). Its thread belongs to the scene.
-        type_paper = function(self):
-            let speed = 3.0
-            let paper = self.typewriterPaper
-            let sheet = function(frame):
-                Thread.wait_while(function(): return not Natalie.typing end)
-                Actor.set_state(paper, String.format("paper%d", [frame]))
-                return nil
-            end
-            Thread.start(function():
-                while true:
-                    for frame in Array.range(1, 6):
-                        sheet(frame)
-                        Thread.wait_for(Random.number(speed, speed * 2))
-                        if Natalie.typing:
-                            Sound.play(Sounds.typing_return)
-                        end
-                    end
-                    if Natalie.typing:
-                        Sound.play(Sounds.typing_roll)
-                    end
-                    for frame in [5, 4, 3, 2]:
-                        sheet(frame)
-                        Thread.wait_for(0.05)
-                    end
-                end
-                return nil
-            end)
             return nil
         end,
 
@@ -328,7 +312,7 @@ let defineNickel = function():
         }),
 
         # A bare `{}` in the real game; here it needs `define_object` so
-        # the scene stamps its id (`Actor.set_state` in `type_paper`).
+        # the scene stamps its id (`Actor.set_state` in `start_typing`).
         typewriterPaper = define_object("typewriterPaper", {}),
 
         # The drawer verbs (`is_drawer`), with the camera inside. On the

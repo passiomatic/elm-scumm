@@ -74,7 +74,7 @@ TWP's `exitRoom` stops every thread not started as global ("stop all local threa
 
 Here every thread has an owner (`design/Cutscene.md`). A scene owns its `enter` and the loops it starts, so leaving the scene stops them: `Scene.enter_from` stops them right away, and `Scene.runExit` stops them again after the old scene's `exit`, so a thread started in `exit` dies too.
 
-**The door's own thread survives.** In DeloresDev, `exitRoomFromDoor` carries on after `enterRoom`, and its `startthread(autoclose)` outlives the room change. Here the door's verb belongs to the actor's action, not to the scene, so it carries on after `enter_from`, and the autoclose thread it starts is the action's too. A new click cancels the action, so a click within the autoclose's 0.1 s wait leaves the door open (accepted for now).
+**The door's own thread survives.** In DeloresDev, `exitRoomFromDoor` carries on after `enterRoom`, and its `startthread(autoclose)` outlives the room change. Here the door's verb belongs to the actor's action, not to the scene, so it carries on after `enter_from`, and the autoclose thread it starts is the action's too. A new click cancels the action, so a click within the autoclose's 0.1 s wait leaves the door open (accepted for now). `Scene.start_thread` can't give it to the new scene yet, since `Scene.current()` changes only once the game applies `enter_from` (`design/Cutscene.md`, "The door autoclose").
 
 ## Deferred
 

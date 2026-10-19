@@ -105,7 +105,9 @@ let defineBathroom = function():
         end,
 
         # Real `useToilet`: Delores walks to the handle, without input, and
-        # flushes; the toilet is busy until the flush has played.
+        # flushes; the toilet is busy until the flush has played. The scene
+        # runs it (`Scene.start_thread`), so a click during the flush
+        # doesn't leave the toilet busy for good.
         use_toilet = function(self):
             let toilet = self.toilet
             if toilet.in_use:
@@ -192,7 +194,7 @@ let defineBathroom = function():
             end,
             verb_ok_flush = function(self, noun2 = nil): return Bathroom.lights_on end,
             verb_flush = function(self):
-                Thread.start(function():
+                Scene.start_thread(function():
                     Bathroom.use_toilet(Bathroom)
                     return nil
                 end)
@@ -217,7 +219,7 @@ let defineBathroom = function():
             end,
             verb_ok_flush = function(self, noun2 = nil): return Bathroom.lights_on end,
             verb_flush = function(self):
-                Thread.start(function():
+                Scene.start_thread(function():
                     Bathroom.use_toilet(Bathroom)
                     return nil
                 end)

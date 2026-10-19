@@ -122,12 +122,16 @@ One phase at a time, with a review after each.
 
    First real use: Diner's `verb_dance`, ported from `deloresDance` with its `DeloresDancingAnimation` costume (converted with `scripts/convert_animation.py`).
 5. ~~**Doc cleanup:**~~ **Done** (2026-10-09): `design/Doors.md`'s threads section describes owners instead of the dropped "thread mark", and the comment over `Boot.zak`'s `main` no longer describes the scene-entry transitions nothing uses.
+6. ~~**A thread the scene owns, from anywhere:**~~ **Done** (2026-10-19): `Scene.start_thread(fn)` starts `fn` under the current scene's owner and gives back its id, as DeloresDev's `startthread` gives its thread to the room whoever starts it ("the thread will be killed when leaving the current room"). Used for:
+   - the Bathroom's flush, from `verb_flush`. A click during the flush used to stop it, leaving `toilet.in_use` set, so every later flush said "It's in use.";
+   - the Nickel's typing, back to DeloresDev's shape: `start_typing` restarts the paper's thread and `stop_typing` stops it, where the port used to keep one thread from `enter` that paused while Natalie wasn't typing.
+
+   Next to use it: the SheriffsOffice's jail door (`openJailDoor`, `closeJailDoor`) and the BookStore's ladders (`moveLadder`), both started from verbs, which hide walkboxes or make the object untouchable until their slide ends.
 
 ### Open decisions
 
-- **How scripts name an owner** when they need a different one from the caller's. Settled in phase 1 at the Zak level: `Thread.start_global` is gone, and a host adds its own native calling `Zak.startThread` with the owner it wants. Still open: which natives the engine offers (say `Game.start(fn)`).
-- **The door autoclose** (`SystemHelpers.zak:225-228`) is started from the door's verb, so it would belong to Delores's action and be cancelled by a quick click elsewhere. It probably belongs to the new scene instead.
-- **A scene loop restarted from a verb.** The Nickel's `checkPhotos`, run from Natalie's dialogue, stops her typing thread and starts it again. In DeloresDev that thread is the room's whoever starts it ("killed when leaving the current room"); here it would belong to Delores's action and stop at her next click. The port avoids it: the thread starts with the scene and pauses while Natalie isn't typing (`Game/Scenes/Nickel.zak`). If more scenes need it, a native starting a thread under the current scene (say `Scene.start_thread(fn)`) would answer it, together with the door autoclose above.
+- **How scripts name an owner** when they need a different one from the caller's. Settled in phase 1 at the Zak level: `Thread.start_global` is gone, and a host adds its own native calling `Zak.startThread` with the owner it wants. The engine offers `Scene.start_thread(fn)` (phase 6) and the input lock's `_start_input_off`. Still open: one for the game (say `Game.start(fn)`), when something needs it.
+- **The door autoclose** (`exit_scene_from_door` in `SystemHelpers.zak`) is started from the door's verb, so it belongs to Delores's action and a click within its 0.1 s cancels it, leaving the door open. It belongs to the new scene, but `Scene.start_thread` can't give it there yet: `Scene.current()` only becomes the new scene once `Main` applies `Scene.enter_from`, so a thread started right after it is the old scene's, which leaving it stops (`runExit`), before the door closes (checked live). In DeloresDev `enterRoom` changes the room at once. Making `Scene.current()` change inside `Scene.enter_from` would answer it.
 - **Can `exit` wait?** Its scene is about to stop, so probably not: keep `exit` a plain call.
 - **What owns a background character's routine** that isn't tied to a room, if one ever appears. The game, for now.
 - **Saving:** neither reference saves threads. If this engine adds savegames, restart room loops on load rather than serialize threads.

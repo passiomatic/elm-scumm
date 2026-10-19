@@ -1126,6 +1126,89 @@ suite =
                     runWithStateResult "return Scene.enter_from()"
                         |> Expect.equal (Err (WrongArgCount { expected = 1, got = 0 }))
             ]
+        , describe "Scene.start_thread(fn) -- a thread owned by the current scene, whoever starts it" <|
+            let
+                -- `Diner` as the current scene (id 3), Delores selected,
+                -- and `ran` recording which threads finished.
+                setup =
+                    runWithStateResult
+                        """
+                        let setup = function():
+                            define_scene("Diner", {})
+                            return nil
+                        end
+                        setup()
+                        let door = define_actor("MainStreetDoor", {})
+                        let hero = define_actor("Delores", {})
+                        Actor.select(hero)
+                        let ran = { value = false }
+                        return ran
+                        """
+                        |> Result.map
+                            (\( ran, world ) ->
+                                case Zak.getGlobal "Diner" world of
+                                    Just diner ->
+                                        ( ran, Scene.stampCurrent (Scene.make "Diner" |> Scene.setZakBehavior diner) world )
+
+                                    Nothing ->
+                                        ( ran, world )
+                            )
+
+                -- `source` run from a verb: as the actor's action.
+                runAsAction source world =
+                    Zak.run source (Zak.setThreadOwner (Engine.actionThreadsOwner 1000) world)
+                        |> Result.map Tuple.second
+                        |> Result.mapError Zak.errorProblem
+
+                startFromVerb =
+                    "Scene.start_thread(function():\n    Thread.wait_for(10)\n    ran.value = true\nend)"
+
+                ranAfter : Float -> ( Value, World ) -> Maybe Value
+                ranAfter seconds ( ran, world ) =
+                    Zak.tick seconds world |> Tuple.second |> Zak.getField "value" ran
+            in
+            [ test "the thread runs" <|
+                \_ ->
+                    setup
+                        |> Result.andThen (\( ran, world ) -> runAsAction startFromVerb world |> Result.map (Tuple.pair ran))
+                        |> Result.map (ranAfter 10)
+                        |> Expect.equal (Ok (Just (Bool True)))
+            , test "gives back the thread's id, which Thread.stop takes" <|
+                \_ ->
+                    setup
+                        |> Result.andThen (\( ran, world ) -> runAsAction ("let id = " ++ startFromVerb ++ "\nThread.stop(id)") world |> Result.map (Tuple.pair ran))
+                        |> Result.map (ranAfter 10)
+                        |> Expect.equal (Ok (Just (Bool False)))
+            , test "started from a verb, the actor's next click doesn't stop it: the scene owns it" <|
+                \_ ->
+                    setup
+                        |> Result.andThen (\( ran, world ) -> runAsAction startFromVerb world |> Result.map (Tuple.pair ran))
+                        |> Result.map (\( ran, world ) -> ( ran, Zak.stopThreads (Engine.actionThreadsOwner 1000) world ))
+                        |> Result.map (ranAfter 10)
+                        |> Expect.equal (Ok (Just (Bool True)))
+            , test "leaving the scene stops it" <|
+                \_ ->
+                    setup
+                        |> Result.andThen (\( ran, world ) -> runAsAction startFromVerb world |> Result.map (Tuple.pair ran))
+                        |> Result.andThen (\( ran, world ) -> runAsAction "Scene.enter_from(door)" world |> Result.map (Tuple.pair ran))
+                        |> Result.map (ranAfter 10)
+                        |> Expect.equal (Ok (Just (Bool False)))
+            , test "right after Scene.enter_from it's still the old scene's, so leaving that scene stops it" <|
+                \_ ->
+                    setup
+                        |> Result.andThen (\( ran, world ) -> runAsAction ("Scene.enter_from(door)\n" ++ startFromVerb) world |> Result.map (Tuple.pair ran))
+                        |> Result.map (\( ran, world ) -> ( ran, Scene.runExit (Scene.make "Diner" |> (\diner -> { diner | id = 3 })) world |> Tuple.second ))
+                        |> Result.map (ranAfter 10)
+                        |> Expect.equal (Ok (Just (Bool False)))
+            , test "fails with no current scene" <|
+                \_ ->
+                    runWithStateResult "return Scene.start_thread(function(): return nil end)"
+                        |> Expect.equal (Err (UndefinedName "_current_scene"))
+            , test "wrong argument count" <|
+                \_ ->
+                    runWithStateResult "return Scene.start_thread()"
+                        |> Expect.equal (Err (WrongArgCount { expected = 1, got = 0 }))
+            ]
         , describe "Scene.transition(name, time) -- queues a start_fx effect naming a whole-screen scene effect and its duration, bridged into Engine.WorldChange.StartFx by Main.elm's own handler; fire-and-continue, a script waits out the duration itself via Thread.wait_for" <|
             [ test "queues a start_fx effect for each real effect name" <|
                 \_ ->

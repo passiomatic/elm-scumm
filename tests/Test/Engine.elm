@@ -4,6 +4,7 @@ import AltMath.Vector2 as Vector2
 import Color
 import Engine exposing (WorldChange(..))
 import Engine.Actor as Actor
+import Engine.Curve as Curve
 import Engine.Direction exposing (Direction(..))
 import Engine.Natives as Natives
 import Engine.SceneFx as SceneFx
@@ -308,8 +309,12 @@ suite =
                         |> Expect.equal (Just (ActorSetHotspot 1000 { x = -18, y = 0, width = 36, height = 70 }))
             , test "set_offset" <|
                 \_ ->
-                    Engine.toWorldChange (Effect "set_offset" [ Number 3005, Number 20, Number -3 ])
-                        |> Expect.equal (Just (ActorSetOffset 3005 (Vector2.vec2 20 -3)))
+                    Engine.toWorldChange (Effect "set_offset" [ Number 3005, Number -58, Number 0, Number 1.2, String "ease_in" ])
+                        |> Expect.equal (Just (ActorSetOffset 3005 (Vector2.vec2 -58 0) 1.2 Curve.EaseIn))
+            , test "set_offset with a curve it doesn't know is nothing" <|
+                \_ ->
+                    Engine.toWorldChange (Effect "set_offset" [ Number 3005, Number -58, Number 0, Number 1.2, String "swing" ])
+                        |> Expect.equal Nothing
             , test "set_layer_visible" <|
                 \_ ->
                     Engine.toWorldChange (Effect "set_layer_visible" [ Number 1000, String "pirate_hat", Bool False ])

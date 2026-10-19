@@ -1,6 +1,7 @@
 module Engine.Motor exposing
     ( Motors
     , Moving
+    , Slider
     , Walker
     , isTalking
     , isWalking
@@ -8,19 +9,21 @@ module Engine.Motor exposing
     , none
     , say
     , sayLine
+    , setOffset
     , silence
+    , slide
     , stopWalking
     , update
     , walk
     , walkRoute
     )
 
-{-| What an actor does over time: walking and talking, TWP's motors
-(`engines/twp/motor.cpp`). An actor has at most one of each at once, and
-both can run together: Delores talks while she walks.
+{-| What an actor does over time: walking, talking and sliding its offset,
+TWP's motors (`engines/twp/motor.cpp`). An actor has at most one of each
+at once, and they can run together: Delores talks while she walks.
 
 The functions take the actor fields they need as an extensible record
-(`Walker`, `Moving`, or just `{ a | motors : Motors }`), so they work on
+(`Walker`, `Slider`, `Moving`, or just `{ a | motors : Motors }`), so they work on
 an `Engine.Actor.Actor` without this module importing it. What needs more
 of the actor stays there: where a walk goes (`Engine.Actor.walkTo`, from
 the costume's anchor and the scene's walkboxes, then `walk`), and a
@@ -32,6 +35,7 @@ import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import AltMath.Vector2.Extra as Vector2
 import Color exposing (Color)
 import Engine.Animation as Animation
+import Engine.Curve as Curve exposing (Curve)
 import Engine.Direction exposing (Direction)
 
 
@@ -77,13 +81,14 @@ arrivalDistance =
 -- TYPES
 
 
-{-| What an actor is doing over time: walking, talking, both or neither
-(`none`).
+{-| What an actor is doing over time: walking, talking, sliding, any of
+them together, or nothing (`none`).
 -}
 type Motors
     = Motors
         { walking : Maybe Walking
         , talking : Maybe Talking
+        , sliding : Maybe Sliding
         }
 
 
@@ -121,6 +126,19 @@ type alias Talking =
     }
 
 
+{-| A slide of the actor's offset (`slide`), from where it was when the
+slide started to `to`, over `duration` seconds along `curve`; `elapsed`
+seconds of it have gone by.
+-}
+type alias Sliding =
+    { from : Vec2
+    , to : Vec2
+    , duration : Float
+    , elapsed : Float
+    , curve : Curve
+    }
+
+
 {-| The actor fields a walk reads and changes: where the actor is and
 faces, whether it walks fast (`Engine.Actor.setFastWalk`, which a walk's
 end turns off), and the animation it shows ("walk", then "stand").
@@ -135,17 +153,34 @@ type alias Walker a =
     }
 
 
+{-| The actor fields a slide reads and changes: its offset, how far what's
+drawn of it is shifted from its position (`Engine.Actor`'s `offset`).
+-}
+type alias Slider a =
+    { a
+        | motors : Motors
+        , offset : Vec2
+    }
+
+
 {-| The actor fields every motor together reads and changes: `update`'s.
 -}
 type alias Moving a =
-    Walker a
+    { a
+        | motors : Motors
+        , position : Vec2
+        , direction : Direction
+        , fastWalk : Bool
+        , animation : Maybe Animation.Current
+        , offset : Vec2
+    }
 
 
 {-| Doing nothing: an actor's motors when it's made.
 -}
 none : Motors
 none =
-    Motors { walking = Nothing, talking = Nothing }
+    Motors { walking = Nothing, talking = Nothing, sliding = Nothing }
 
 
 
@@ -164,7 +199,7 @@ update dt actor =
         ( arrived, walked ) =
             updateWalking dt actor
     in
-    ( arrived, updateTalking dt walked )
+    ( arrived, walked |> updateTalking dt |> updateSliding dt )
 
 
 
@@ -439,3 +474,74 @@ setTalking data actor =
             actor.motors
     in
     { actor | motors = Motors { motors | talking = data } }
+
+
+
+-- SLIDING
+
+
+{-| Sets the actor's offset at once (`Actor.set_offset` with no time),
+stopping a slide under way, as TWP's `objectOffset` does.
+-}
+setOffset : Vec2 -> Slider a -> Slider a
+setOffset offset actor =
+    { actor | offset = offset } |> setSliding Nothing
+
+
+{-| Slides the actor's offset from where it is now to `offset`, over
+`duration` seconds along `curve` (`Actor.set_offset` with a time), TWP's
+`OffsetTo`. It replaces a slide under way, starting from where that one
+had got to. A `duration` of 0 or less is `setOffset`.
+-}
+slide : Vec2 -> Float -> Curve -> Slider a -> Slider a
+slide offset duration curve actor =
+    if duration <= 0 then
+        setOffset offset actor
+
+    else
+        setSliding (Just { from = actor.offset, to = offset, duration = duration, elapsed = 0, curve = curve }) actor
+
+
+{-| One frame of a slide: the offset goes `Curve.ease` of the way from
+`from` to `to`, by how much of the time has gone by. On the last frame it
+lands exactly on `to` and the slide ends, whatever the frame rate.
+-}
+updateSliding : Float -> Slider a -> Slider a
+updateSliding dt actor =
+    case sliding actor of
+        Just data ->
+            let
+                elapsed =
+                    data.elapsed + dt
+            in
+            if elapsed >= data.duration then
+                setOffset data.to actor
+
+            else
+                let
+                    along =
+                        Curve.ease data.curve (elapsed / data.duration)
+                in
+                { actor | offset = Vector2.add data.from (Vector2.scale along (Vector2.sub data.to data.from)) }
+                    |> setSliding (Just { data | elapsed = elapsed })
+
+        Nothing ->
+            actor
+
+
+sliding : { a | motors : Motors } -> Maybe Sliding
+sliding actor =
+    let
+        (Motors motors) =
+            actor.motors
+    in
+    motors.sliding
+
+
+setSliding : Maybe Sliding -> { a | motors : Motors } -> { a | motors : Motors }
+setSliding data actor =
+    let
+        (Motors motors) =
+            actor.motors
+    in
+    { actor | motors = Motors { motors | sliding = data } }

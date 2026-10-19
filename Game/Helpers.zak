@@ -94,6 +94,14 @@ const OFF = "off"
 const GONE = "gone"
 const HERE = "here"
 
+# How a slide is spread over its time (`Actor.set_offset` with a time):
+# even, slow to start, slow to end, or both. DeloresDev's interpolation
+# constants; the engine reads these names (`Engine.Curve`).
+const LINEAR = "linear"
+const EASE_IN = "ease_in"
+const EASE_OUT = "ease_out"
+const EASE_INOUT = "ease_inout"
+
 # Real `SETTING(flashback_odds)` (`Settings.dinky`): how often a flashback
 # trigger does nothing. Read with `Random.odds`, as the real `randomodds`.
 const FLASHBACK_ODDS = 0.95

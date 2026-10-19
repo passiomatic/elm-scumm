@@ -3,6 +3,7 @@ module Test.Engine.Motor exposing (suite)
 import AltMath.Vector2 exposing (vec2)
 import Color
 import Engine.Actor as Actor exposing (Actor)
+import Engine.Curve exposing (Curve(..))
 import Engine.Motor as Motor
 import Engine.Pathfinding as Pathfinding
 import Expect
@@ -11,7 +12,7 @@ import Test exposing (Test, describe, test)
 
 suite : Test
 suite =
-    motorsSuite
+    Test.concat [ motorsSuite, slideSuite ]
 
 
 {-| Walking and talking are separate motors: `walkTo` (`Engine.Actor`,
@@ -300,3 +301,94 @@ motorsSuite =
 talkingText : Actor -> Maybe String
 talkingText actor =
     Motor.sayLine actor |> Maybe.map .text
+
+
+{-| `Motor.slide` and `Motor.setOffset`: the offset slides along its curve
+over its time, lands exactly on its target, and an instant offset or a
+new slide replaces it.
+-}
+slideSuite : Test
+slideSuite =
+    let
+        door =
+            Actor.make 3005 "jailDoor"
+
+        run steps dt actor =
+            List.foldl (\_ a -> Motor.update dt a |> Tuple.second) actor (List.range 1 steps)
+    in
+    describe "Engine.Motor (sliding)"
+        [ test "halfway through its time, an ease-in slide has gone t⁴ of the way" <|
+            \_ ->
+                door
+                    |> Motor.slide (vec2 -58 0) 1.2 EaseIn
+                    |> run 1 0.6
+                    |> .offset
+                    |> .x
+                    |> Expect.within (Expect.Absolute 0.0001) (-58 * 0.5 ^ 4)
+        , test "a linear slide goes at an even pace" <|
+            \_ ->
+                door
+                    |> Motor.slide (vec2 40 -20) 2 Linear
+                    |> run 1 0.5
+                    |> .offset
+                    |> Expect.equal (vec2 10 -5)
+        , test "it lands exactly on its target, in one long frame or many short ones" <|
+            \_ ->
+                ( door |> Motor.slide (vec2 -58 0) 1.2 EaseIn |> run 1 5 |> .offset
+                , door |> Motor.slide (vec2 -58 0) 1.2 EaseIn |> run 77 (1 / 60) |> .offset
+                )
+                    |> Expect.equal ( vec2 -58 0, vec2 -58 0 )
+        , test "once it has landed, later frames leave the offset alone" <|
+            \_ ->
+                door
+                    |> Motor.slide (vec2 -58 0) 1.2 EaseIn
+                    |> run 1 2
+                    |> Motor.setOffset (vec2 3 3)
+                    |> run 10 0.1
+                    |> .offset
+                    |> Expect.equal (vec2 3 3)
+        , test "it starts from the offset the actor already has" <|
+            \_ ->
+                door
+                    |> Motor.setOffset (vec2 -58 0)
+                    |> Motor.slide (vec2 0 0) 1 Linear
+                    |> run 1 0.25
+                    |> .offset
+                    |> Expect.equal (vec2 -43.5 0)
+        , test "an instant offset stops a slide under way" <|
+            \_ ->
+                door
+                    |> Motor.slide (vec2 -58 0) 1.2 Linear
+                    |> run 1 0.3
+                    |> Motor.setOffset (vec2 0 0)
+                    |> run 10 0.1
+                    |> .offset
+                    |> Expect.equal (vec2 0 0)
+        , test "a new slide starts from where the one under way had got to" <|
+            \_ ->
+                door
+                    |> Motor.slide (vec2 -40 0) 1 Linear
+                    |> run 1 0.5
+                    |> Motor.slide (vec2 0 0) 1 Linear
+                    |> run 1 0.5
+                    |> .offset
+                    |> Expect.equal (vec2 -10 0)
+        , test "a slide of no time is an instant offset" <|
+            \_ ->
+                door
+                    |> Motor.slide (vec2 -58 0) 0 EaseIn
+                    |> .offset
+                    |> Expect.equal (vec2 -58 0)
+        , test "a slide doesn't stop a walk, nor a walk a slide" <|
+            \_ ->
+                let
+                    actor =
+                        Actor.make 1000 "Sandy"
+                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 0) Nothing
+                            |> Motor.slide (vec2 0 -10) 0.25 Linear
+                            |> run 1 0.25
+                in
+                ( Motor.isWalking actor, actor.offset )
+                    |> Expect.equal ( True, vec2 0 -10 )
+        ]
+

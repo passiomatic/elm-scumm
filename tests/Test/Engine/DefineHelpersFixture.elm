@@ -274,6 +274,11 @@ helpersSource =
     const CLOSED = "closed"
     const GONE = "gone"
 
+    const LINEAR = "linear"
+    const EASE_IN = "ease_in"
+    const EASE_OUT = "ease_out"
+    const EASE_INOUT = "ease_inout"
+
     const REACH_TIME = 0.25
     const REACH_NONE = 0
     const REACH_LOW = 1

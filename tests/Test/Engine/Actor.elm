@@ -426,12 +426,54 @@ suite =
                         |> Result.map Tuple.first
                         |> Expect.equal (Ok (Bool False))
             ]
-        , describe "Actor.set_offset(object, { x, y }) -- DeloresDev's objectOffset" <|
-            [ test "queues a set_offset effect naming the object's id" <|
+        , describe "Actor.set_offset(object, { x, y }, time = 0, curve = LINEAR) -- DeloresDev's objectOffset and objectOffsetTo" <|
+            [ test "with no time, queues an instant set_offset effect naming the object's id" <|
                 \_ ->
                     runWithState "let fireball = define_object(\"fireball\", {})\nfireball._id = 3002\nActor.set_offset(fireball, { x = 20, y = -3 })\nreturn nil"
                         |> Result.map (Tuple.second >> hostEffects)
-                        |> Expect.equal (Ok [ { name = "set_offset", args = [ Number 3002, Number 20, Number -3 ] } ])
+                        |> Expect.equal (Ok [ { name = "set_offset", args = [ Number 3002, Number 20, Number -3, Number 0, String "linear" ] } ])
+            , test "with a time and a curve, queues a slide" <|
+                \_ ->
+                    runWithState "let door = define_object(\"jailDoor\", {})\ndoor._id = 3002\nActor.set_offset(door, { x = -58, y = 0 }, 1.2, EASE_IN)\nreturn nil"
+                        |> Result.map (Tuple.second >> hostEffects)
+                        |> Expect.equal (Ok [ { name = "set_offset", args = [ Number 3002, Number -58, Number 0, Number 1.2, String "ease_in" ] } ])
+            , test "with a time and no curve, the slide is linear" <|
+                \_ ->
+                    runWithState "let rat = define_object(\"rat\", {})\nrat._id = 3002\nActor.set_offset(rat, { x = 1, y = -1 }, 0.2)\nreturn nil"
+                        |> Result.map (Tuple.second >> hostEffects)
+                        |> Expect.equal (Ok [ { name = "set_offset", args = [ Number 3002, Number 1, Number -1, Number 0.2, String "linear" ] } ])
+            , test "a negative time is a Problem" <|
+                \_ ->
+                    case runWithState "let door = define_object(\"jailDoor\", {})\ndoor._id = 3002\nreturn Actor.set_offset(door, { x = -58, y = 0 }, -1)" of
+                        Err (Problem _) ->
+                            Expect.pass
+
+                        other ->
+                            Expect.fail ("expected a Problem, got: " ++ Debug.toString other)
+            , test "a curve name it doesn't know is a Problem" <|
+                \_ ->
+                    case runWithState "let door = define_object(\"jailDoor\", {})\ndoor._id = 3002\nreturn Actor.set_offset(door, { x = -58, y = 0 }, 1.2, \"swing\")" of
+                        Err (Problem _) ->
+                            Expect.pass
+
+                        other ->
+                            Expect.fail ("expected a Problem, got: " ++ Debug.toString other)
+            , test "a time that isn't a number is a TypeError" <|
+                \_ ->
+                    case runWithState "let door = define_object(\"jailDoor\", {})\ndoor._id = 3002\nreturn Actor.set_offset(door, { x = -58, y = 0 }, EASE_IN)" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "a time in seconds" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+            , test "a curve that isn't a name is a TypeError" <|
+                \_ ->
+                    case runWithState "let door = define_object(\"jailDoor\", {})\ndoor._id = 3002\nreturn Actor.set_offset(door, { x = -58, y = 0 }, 1.2, 3)" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "a curve (LINEAR, EASE_IN, EASE_OUT or EASE_INOUT)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
             , test "an offset without x and y is a TypeError" <|
                 \_ ->
                     case runWithState "let fireball = define_object(\"fireball\", {})\nfireball._id = 3002\nreturn Actor.set_offset(fireball, { x = 20 })" of
@@ -451,7 +493,7 @@ suite =
             , test "wrong argument count" <|
                 \_ ->
                     runWithState "let fireball = define_object(\"fireball\", {})\nfireball._id = 3002\nreturn Actor.set_offset(fireball)"
-                        |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
+                        |> Expect.equal (Err (WrongArgCount { expected = 4, got = 1 }))
             ]
         , describe "Doors: define_object with is_door = true (Game/SystemHelpers.zak's _base_door, ported from _initObject's door_verbs and exitRoomFromDoor)" <|
             let

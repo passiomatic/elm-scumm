@@ -29,7 +29,6 @@ module Engine.Actor exposing
     , setVisible
     , setLayerVisible
     , setIgnoresWalkboxes
-    , setOffset
     , settleIfFinished
     , isAnimating
     , setCostume
@@ -66,6 +65,7 @@ import Color.Extra
 import Dict exposing (Dict)
 import Engine exposing (ActorId, SceneId)
 import Engine.Animation as Animation exposing (Animation, Layer, Playback(..))
+import Engine.Curve as Curve
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Motor as Motor
 import Engine.Pathfinding as Pathfinding
@@ -335,14 +335,16 @@ type alias Actor =
     , useLighting : Bool
 
     {- How far the actor is shifted from `position` (`Actor.set_offset`),
-       DeloresDev's `objectOffset`, TWP's `Node::_offset`. It moves what's
+       DeloresDev's `objectOffset`/`objectOffsetTo`, TWP's `Node::_offset`:
+       set at once, or slid over time (`Engine.Motor.slide`). It moves what's
        drawn, the hotspot and the use position (`Engine.Actor.toEntity`/
        `absHotspot`/`resolveUsePlace`), but not `position` itself: scripts still
        read the unshifted position (`Actor.position`), and the shift is
        worked out from it (the Diner's fireball). Nor z-order or
        pathfinding. Not `anchor` either, which is where on the costume
-       `position` sits. Back to zero when the actor changes scene
-       (`Engine.Actor.placeIntoScene`), as TWP's `Object::setRoom` does.
+       `position` sits. Back to zero, and any slide stopped, when the actor
+       changes scene (`Engine.Actor.placeIntoScene`), as TWP's
+       `Object::setRoom` does.
     -}
     , offset : Vec2
 
@@ -441,13 +443,6 @@ setInteractive value actor =
 setVisible : Bool -> Actor -> Actor
 setVisible value actor =
     { actor | visible = value }
-
-
-{-| Replaces the actor's `offset` (not added to it), `Actor.set_offset`.
--}
-setOffset : Vec2 -> Actor -> Actor
-setOffset offset actor =
-    { actor | offset = offset }
 
 
 {-| Attaches the Zak table `define_actor`/`define_object` returned for
@@ -554,21 +549,21 @@ resolve `actor.anchor`'s normalized ratio -- see `anchorOffset`'s own doc.
 `vec2 0 0` for an actor with no costume, a no-op (matches this function's
 own pre-anchor behavior).
 
-Going into a different scene clears `offset`, as TWP's `Object::setRoom`
-does (`stopObjectMotors`); placing it again in the same scene keeps it.
+Going into a different scene clears `offset` and stops any slide of it,
+as TWP's `Object::setRoom` does (`stopObjectMotors`); placing it again in
+the same scene keeps both.
 -}
 placeIntoScene : Vec2 -> Vec2 -> Direction -> SceneId -> Actor -> Actor
 placeIntoScene sourceSize position direction sceneId actor =
-    { actor
-        | sceneId = Just sceneId
-        , direction = direction
-        , offset =
+    let
+        offsetReset =
             if actor.sceneId == Just sceneId then
-                actor.offset
+                actor
 
             else
-                Vector2.zero
-    }
+                Motor.setOffset Vector2.zero actor
+    in
+    { offsetReset | sceneId = Just sceneId, direction = direction }
         |> setPosition (Vector2.sub position (anchorOffset sourceSize actor))
 
 
@@ -2359,28 +2354,63 @@ setVisibleNative args world =
             Err (WrongArgCount { expected = 2, got = List.length args })
 
 
-{-| `Actor.set_offset(object, { x, y })`, DeloresDev's `objectOffset(object,
-point)`: shifts what's drawn of the object, its hotspot and its use
-position by `{ x, y }` from its position, which itself stays put (the
-`offset` field of `Engine.Actor`). Replaces any earlier offset; `{ x = 0,
-y = 0 }` puts it back. Works on characters too, as in TWP.
+{-| `Actor.set_offset(object, { x, y }, time = 0, curve = LINEAR)`,
+DeloresDev's `objectOffset(object, point)` and `objectOffsetTo(object,
+point, time[, curve])`: shifts what's drawn of the object, its hotspot and
+its use position by `{ x, y }` from its position, which itself stays put
+(the `offset` field of `Engine.Actor`). Replaces any earlier offset;
+`{ x = 0, y = 0 }` puts it back. Works on characters too, as in TWP.
+
+With no `time` (or 0) the shift is at once, and stops a slide under way
+(`Engine.Motor.setOffset`). With a `time` in seconds, the offset slides
+there from wherever it is, along `curve`: `LINEAR`, `EASE_IN`, `EASE_OUT`
+or `EASE_INOUT` (`Game/Helpers.zak`, `Engine.Curve`). It doesn't wait: a
+script that needs the slide over waits `time` itself, as DeloresDev's
+scripts do with `breaktime`.
+
+Queues a `"set_offset"` effect with the id, the offset, the time and the
+curve's name.
 -}
 setOffsetNative : List Value -> World -> Result Problem ( Value, World )
 setOffsetNative args world =
     case args of
         [ objectValue, pointValue ] ->
-            case ( Engine.actorId world objectValue, numberField world pointValue "x", numberField world pointValue "y" ) of
-                ( Nothing, _, _ ) ->
-                    Err (TypeError { expected = "an actor table (with an id field)", got = objectValue })
+            setOffsetEffect world objectValue pointValue 0 (Curve.toName Curve.Linear)
 
-                ( Just actorId, Just x, Just y ) ->
-                    Ok ( Nil, Zak.emitEffect "set_offset" [ Engine.idValue actorId, Number x, Number y ] world )
+        [ objectValue, pointValue, timeValue ] ->
+            setOffsetNative [ objectValue, pointValue, timeValue, String (Curve.toName Curve.Linear) ] world
 
-                _ ->
-                    Err (TypeError { expected = "an { x, y } offset", got = pointValue })
+        [ objectValue, pointValue, Number time, String curveName ] ->
+            if time < 0 then
+                Err (Problem ("Actor.set_offset: a negative time: " ++ String.fromFloat time))
+
+            else if Curve.fromName curveName == Nothing then
+                Err (Problem ("Actor.set_offset: not a curve: \"" ++ curveName ++ "\" (use LINEAR, EASE_IN, EASE_OUT or EASE_INOUT)"))
+
+            else
+                setOffsetEffect world objectValue pointValue time curveName
+
+        [ _, _, Number _, other ] ->
+            Err (TypeError { expected = "a curve (LINEAR, EASE_IN, EASE_OUT or EASE_INOUT)", got = other })
+
+        [ _, _, other, _ ] ->
+            Err (TypeError { expected = "a time in seconds", got = other })
 
         _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
+            Err (WrongArgCount { expected = 4, got = List.length args })
+
+
+setOffsetEffect : World -> Value -> Value -> Float -> String -> Result Problem ( Value, World )
+setOffsetEffect world objectValue pointValue time curveName =
+    case ( Engine.actorId world objectValue, numberField world pointValue "x", numberField world pointValue "y" ) of
+        ( Nothing, _, _ ) ->
+            Err (TypeError { expected = "an actor table (with an id field)", got = objectValue })
+
+        ( Just actorId, Just x, Just y ) ->
+            Ok ( Nil, Zak.emitEffect "set_offset" [ Engine.idValue actorId, Number x, Number y, Number time, String curveName ] world )
+
+        _ ->
+            Err (TypeError { expected = "an { x, y } offset", got = pointValue })
 
 
 numberField : World -> Value -> String -> Maybe Float

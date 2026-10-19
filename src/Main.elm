@@ -2118,8 +2118,9 @@ applyChangesHelp dt changes model =
                 ActorSetVisible actorId visible ->
                     applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setVisible visible) model.actors }
 
-                ActorSetOffset actorId offset ->
-                    applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setOffset offset) model.actors }
+                ActorSetOffset actorId offset time curve ->
+                    -- A time of 0 sets it at once (`Motor.slide`).
+                    applyChangesHelp dt rest { model | actors = updateActor actorId (Motor.slide offset time curve) model.actors }
 
                 TriggerDisabled triggerId ->
                     applyChangesHelp dt rest { model | triggers = Trigger.disable triggerId model.triggers }

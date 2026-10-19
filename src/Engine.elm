@@ -37,6 +37,7 @@ themselves are `Engine.Actor` and `Engine.Scene`.
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Color exposing (Color)
 import Color.Extra
+import Engine.Curve as Curve exposing (Curve)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Rect exposing (Rect)
@@ -252,7 +253,7 @@ type WorldChange
     | ActorSetIgnoresWalkboxes ActorId Bool
     | ActorSetInteractive ActorId Bool
     | ActorSetVisible ActorId Bool
-    | ActorSetOffset ActorId Vec2
+    | ActorSetOffset ActorId Vec2 Float Curve
     | TriggerDisabled ActorId
     | SceneSetAmbientLight SceneId Color
     | SceneEnableLight SceneId Int Bool
@@ -366,8 +367,8 @@ hostChange effectName args =
         ( "set_visible", [ Number id, Bool visible ] ) ->
             Just (ActorSetVisible (round id) visible)
 
-        ( "set_offset", [ Number id, Number x, Number y ] ) ->
-            Just (ActorSetOffset (round id) (Vector2.vec2 x y))
+        ( "set_offset", [ Number id, Number x, Number y, Number time, String curveName ] ) ->
+            Curve.fromName curveName |> Maybe.map (ActorSetOffset (round id) (Vector2.vec2 x y) time)
 
         ( "disable_trigger", [ Number id ] ) ->
             Just (TriggerDisabled (round id))

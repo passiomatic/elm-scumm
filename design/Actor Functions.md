@@ -35,8 +35,8 @@ Side by side for direct comparison: the real Dinky function against whatever Zak
 | `actorRemapAnimation(actor,remap_table\|null)` | — | Remaps animation names (e.g. `walk` → `climb`); one level only, no chaining. | 3 |
 | `actorFastWalk(actor,state)` | — (the engine has it, `Engine.Actor.setFastWalk`, for the player's double-click; no native until a ported script needs one, the Coroner's yack) | Gets/sets fast-walk mode. | 3 |
 | `actorAlphaTo(object,alpha,time[,curve])` | — | Animates alpha (transparency) over time. | 3 |
-| `actorOffsetTo(object,point,time[,curve])` | — | Animates a render offset over time. | 2 |
-| `actorOffset(actor,point)` | — | Sets a render offset instantly; doesn't affect render/sort order. | 2 |
+| `actorOffsetTo(object,point,time[,curve])` | `Actor.set_offset(actor, offset, time, curve = LINEAR)` — folded with `actorOffset` below, as DeloresDev's docs list them together; the engine slides it (`Engine.Motor`) along `LINEAR`, `EASE_IN`, `EASE_OUT` or `EASE_INOUT` (`Engine.Curve`) | Animates a render offset over time. | 2 |
+| `actorOffset(actor,point)` | `Actor.set_offset(actor, offset)` — also `objectOffset`; stops a slide under way, as in TWP | Sets a render offset instantly; doesn't affect render/sort order. | 2 |
 | `objectAt(object,pos)` | — | Places an object at a position. | 1 |
 | `isActor(actor\|object)` | — | True if the value is an actor, as opposed to a plain object. | 1 |
 | `createActor(key,actor_table[,anim_file])` | `define_actor(name, table)` — Zak-authored (`Game/ActorHelpers.zak`), not a native | Defines a new actor. | 1 |

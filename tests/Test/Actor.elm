@@ -7,6 +7,7 @@ import Dict exposing (Dict)
 import Engine exposing (ActorId, WorldChange(..))
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation
+import Engine.Curve as Curve
 import Engine.Direction exposing (Direction(..))
 import Engine.Motor as Motor
 import Engine.Natives as Natives
@@ -982,7 +983,7 @@ approachSuite =
                 character
                     |> Actor.setUsePlace (Actor.Fixed { position = vec2 252 120, facing = Back })
                     |> Actor.setPosition (vec2 300 90)
-                    |> Actor.setOffset (vec2 7 7)
+                    |> Motor.setOffset (vec2 7 7)
                     |> Actor.resolveUsePlace (vec2 20 60)
                     |> Expect.equal { position = vec2 252 120, facing = Back }
         ]
@@ -1000,7 +1001,7 @@ offsetSuite =
             Actor.make 3005 "fireball"
                 |> Actor.setPosition (vec2 100 50)
                 |> Actor.setHotspot { x = -5, y = -10, width = 10, height = 10 }
-                |> Actor.setOffset (vec2 20 -3)
+                |> Motor.setOffset (vec2 20 -3)
     in
     describe "Actor offset"
         [ test "moves the hotspot" <|
@@ -1017,7 +1018,7 @@ offsetSuite =
                     |> Expect.equal ( vec2 100 50, vec2 100 50 )
         , test "a second offset replaces the first" <|
             \_ ->
-                Actor.setOffset (vec2 -7 0) fireball
+                Motor.setOffset (vec2 -7 0) fireball
                     |> .offset
                     |> Expect.equal (vec2 -7 0)
         , test "placing into another scene clears it; into the same scene keeps it" <|
@@ -1030,6 +1031,15 @@ offsetSuite =
                 , (Actor.placeIntoScene (vec2 0 0) (vec2 10 10) Front 3 inScene3).offset
                 )
                     |> Expect.equal ( vec2 0 0, vec2 20 -3 )
+        , test "placing into another scene also stops a slide under way" <|
+            \_ ->
+                Actor.setScene 3 fireball
+                    |> Motor.slide (vec2 -58 0) 1 Curve.Linear
+                    |> Actor.placeIntoScene (vec2 0 0) (vec2 10 10) Front 4
+                    |> Motor.update 0.5
+                    |> Tuple.second
+                    |> .offset
+                    |> Expect.equal (vec2 0 0)
         , test "the stamped _position is the unshifted one" <|
             \_ ->
                 let

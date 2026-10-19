@@ -1,7 +1,6 @@
 module Engine.Actor exposing
     ( Actor
     , CostumeAssets
-    , Motor(..)
     , Place
     , UsePlace(..)
     , actorsInScene
@@ -12,10 +11,7 @@ module Engine.Actor exposing
     , costumeName
     , findAt
     , get
-    , getWalking
     , isCloseTo
-    , isTalking
-    , isWalking
     , make
     , natives
     , objectActors
@@ -24,10 +20,7 @@ module Engine.Actor exposing
     , refreshLiveState
     , renderScale
     , resolveUsePlace
-    , say
-    , sayLine
     , talkColor
-    , lineDuration
     , setDirection
     , setFacingLock
     , setFastWalk
@@ -48,19 +41,17 @@ module Engine.Actor exposing
     , stateWarning
     , setUsePlace
     , setZakBehavior
-    , silence
     , shownDirection
-    , stopWalking
     , toEntity
     , triggersReached
-    , update
     , visibleLayers
     , walkTo
     )
 
 {-| The `Actor` type -- characters and scene objects alike -- and
-everything about it: its parts (`Motor`, the `Engine.Animation.Current` it shows),
-what it does over time (`update`, walking, talking, animations), where it
+everything about it: its parts (its `Engine.Motor.Motors`, the
+`Engine.Animation.Current` it shows), where it walks to (`walkTo`,
+`approach`; walking and talking themselves are `Engine.Motor`'s), where it
 is and how it's drawn (`toEntity`), the actors in a scene
 (`actorsInScene`), and its side of Zak: the live state stamped on its
 table (`refreshLiveState`) and the `Actor.*` natives (`natives`).
@@ -76,6 +67,7 @@ import Dict exposing (Dict)
 import Engine exposing (ActorId, SceneId)
 import Engine.Animation as Animation exposing (Animation, Layer, Playback(..))
 import Engine.Direction as Direction exposing (Direction(..))
+import Engine.Motor as Motor
 import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
 import Engine.Sprite as Sprite
@@ -115,46 +107,12 @@ defaultAnchor =
     vec2 0.5 0.95
 
 
-{-| Scene pixels per second, on each axis. DeloresDev keeps its speed
-inside the engine, so it was measured from screen recordings of the real
-game: 62.5 px/s walking sideways along MainStreet (both ways), and 62 px/s
-walking straight down the Diner floor, about 61 px in 0.98 s. The same
-speed in every direction, and no sign of it changing with the actor's
-scale. Raised to 86 px/s by hand afterwards, as the measured speed felt
-too slow here.
--}
-walkSpeed : Vec2
-walkSpeed =
-    vec2 86 86
-
-
-{-| How much faster an actor walks while fast walking (`fastWalk`),
-DeloresDev's `actorFastWalk`. DeloresDev keeps this inside the engine
-too; the ratio is TWP's, whose `run(state)` (`DefineActors.nut`) raises
-the walk speed from `(30, 15)` to `(70, 15)`. TWP only speeds up the
-sideways part, but in DeloresDev walking down the Diner floor is faster
-too, so here it applies on both axes, like `walkSpeed` itself. The walk
-animation keeps its pace, as in both games.
--}
-fastWalkFactor : Float
-fastWalkFactor =
-    70 / 30
-
-
 {-| How far short of a character `approach` stops: TWP's `minDistX` and
 `minDistY`.
 -}
 approachDistance : Vec2
 approachDistance =
     vec2 30 15
-
-
-{-| Closer than this (scene pixels) counts as on the target: TWP's own
-`d < 1.0`.
--}
-arrivalDistance : Float
-arrivalDistance =
-    1
 
 
 {-| The one additional layer composited on top of the base head layer
@@ -254,7 +212,7 @@ type alias Actor =
     -}
     , visible : Bool
     , sceneId : Maybe SceneId
-    , motors : List Motor
+    , motors : Motor.Motors
     , zakBehavior : Maybe Value
 
     {- What this actor shows right now (`Engine.Animation.Current`). A
@@ -388,9 +346,9 @@ type alias Actor =
     -}
     , offset : Vec2
 
-    {- Whether the actor walks `fastWalkFactor` times faster, DeloresDev's
+    {- Whether the actor walks faster (`Engine.Motor`), DeloresDev's
        `actorFastWalk` (`Engine.Actor.setFastWalk`). It lasts until the
-       actor stops: arriving, or `stopWalking`. A new destination mid-walk
+       actor stops: arriving, or `Motor.stopWalking`. A new destination mid-walk
        doesn't stop it, so it keeps going fast.
     -}
     , fastWalk : Bool
@@ -417,53 +375,6 @@ type alias Place =
 type UsePlace
     = Relative { offset : Vec2, facing : Direction }
     | Fixed Place
-
-
-{-| Something an actor is currently doing that plays out over time. An actor
-can have several motors active at once (e.g. walking and talking
-simultaneously) — at most one of each kind, enforced by whoever starts one
-(see `Actor.replaceMotor`), not by this type itself.
--}
-type Motor
-    = Walking WalkingData
-    | Talking TalkingData
-
-
-type alias WalkingData =
-    { target : Vec2
-
-    {- The rest of a walkbox-pathfound route still left to walk after
-       `target`, in order -- `[]` for an ordinary, single-leg walk (an open
-       scene, or `ignoresWalkboxes`). `Engine.Actor.updateWalking` pops the
-       next waypoint here (starting a fresh leg towards it) instead of
-       stopping outright, once the actor lands on this leg's `target` --
-       see that function's own doc.
-    -}
-    , remaining : List Vec2
-
-    {- The direction the actor turns to once the walk ends, if any
-       (`Actor.walk_to`'s optional direction, or an object's use
-       direction) -- TWP's `WalkTo._facing`.
-    -}
-    , facing : Maybe Direction
-    }
-
-
-type alias TalkingData =
-    { text : String
-    , timeout : Float
-
-    {- The lines still to say after `text`, in order -- `[]` for a single
-       line. `Engine.Actor.updateTalking` starts the next one as soon as
-       `text` times out -- TWP's `Talking._texts`.
-    -}
-    , queued : List String
-
-    {- The line's text color, the actor's `talk_color` when the line
-       started (`Engine.Actor.talkColor`).
-    -}
-    , color : Color
-    }
 
 
 actorsInScene : Maybe SceneId -> Dict ActorId Actor -> List Actor
@@ -555,8 +466,8 @@ setZakBehavior value actor =
 nothing (`toEntity`).
 -}
 setAnimation : String -> Playback -> Actor -> Actor
-setAnimation name playback actor =
-    { actor | animation = Just { name = name, playback = playback } }
+setAnimation =
+    Animation.set
 
 
 {-| DeloresDev's `objectState`: records `state` and shows the animation
@@ -615,56 +526,6 @@ objectAnimations scenes actor =
         |> List.concatMap .animations
 
 
-{-| How long a line stays up, in seconds: TWP's `TalkingBase::setDuration`,
-
-    (sayLineBaseTime + sayLineCharTime * characters) / (0.2 + sayLineSpeed)
-
-with its constants (1.5 s, 0.025 s, speed 0.5) and its 0.2 s minimum,
-which the base time alone already exceeds. So a line takes about 2.1 s
-plus 36 ms per character.
-
-TWP also scales time by ScummVM's own `talkspeed` setting, (60 + 1) / 60
-at its default, which is left out. It counts bytes, so a non-ASCII
-character counts as more than one there; here every character counts as
-one.
-
--}
-lineDuration : String -> Float
-lineDuration text =
-    let
-        sayLineBaseTime =
-            1.5
-
-        sayLineCharTime =
-            0.025
-
-        sayLineMinTime =
-            0.2
-
-        sayLineSpeed =
-            0.5
-    in
-    max sayLineMinTime ((sayLineBaseTime + sayLineCharTime * toFloat (String.length text)) / (0.2 + sayLineSpeed))
-
-
-{-| Starts the actor saying `text`, then each of `queued` in turn, in
-`color` (`talkColor`), replacing whatever it was saying before, queued
-lines included (TWP's `Talking::disable` clears them too).
--}
-say : Color -> String -> List String -> Actor -> Actor
-say color text queued actor =
-    replaceMotor (Talking (talkingData color text queued)) actor
-
-
-talkingData : Color -> String -> List String -> TalkingData
-talkingData color text queued =
-    { text = text
-    , timeout = lineDuration text
-    , queued = queued
-    , color = color
-    }
-
-
 {-| The color an actor's lines are drawn in: its table's `talk_color`, a
 `"#rrggbb"` or `"#rrggbbaa"` string, or white without one -- DeloresDev's
 `base_actor.talkColor()` (`ActorHelpers.dinky`), which `_startSayline`
@@ -680,63 +541,12 @@ talkColor state actor =
             Color.white
 
 
-{-| Removes any currently active `Talking` motor, leaving other motors (e.g.
-`Walking`) untouched. Used by `SilenceAllActors` to hush every actor at once
-without reaching past this module's own API.
--}
-silence : Actor -> Actor
-silence actor =
-    { actor
-        | motors =
-            List.filter
-                (\motor ->
-                    case motor of
-                        Talking _ ->
-                            False
-
-                        _ ->
-                            True
-                )
-                actor.motors
-    }
-
-
-{-| Removes any currently active `Walking` motor, leaving other motors (e.g.
-`Talking`) untouched -- the exact mirror of `silence`, against `Walking`
-instead. Backs `Actor.stop_walking(actor)`.
--}
-stopWalking : Actor -> Actor
-stopWalking actor =
-    if isWalking actor then
-        { actor | fastWalk = False } |> removeWalking |> setAnimation "stand" Animation.looping
-
-    else
-        actor
-
-
 {-| Turns fast walking on or off (see the `fastWalk` field). Turned on,
 it also speeds up a walk already under way.
 -}
 setFastWalk : Bool -> Actor -> Actor
 setFastWalk on actor =
     { actor | fastWalk = on }
-
-
-removeWalking : Actor -> Actor
-removeWalking actor =
-    { actor
-        | motors =
-            List.filter
-                (\motor ->
-                    case motor of
-                        Walking _ ->
-                            False
-
-                        _ ->
-                            True
-                )
-                actor.motors
-    }
 
 
 {-| `sourceSize` is the actor's own rendered costume size (pixels), used to
@@ -961,7 +771,7 @@ make id name =
     , interactive = True
     , visible = True
     , sceneId = Nothing
-    , motors = []
+    , motors = Motor.none
     , zakBehavior = Nothing
     , animation = Just { name = "stand", playback = Animation.looping }
     , state = Nothing
@@ -1142,8 +952,8 @@ stampActor actor state =
             state2
                 |> Zak.setField "_position" positionValue table
                 |> Zak.setField "_scene" (actor.sceneId |> Maybe.map Engine.idValue |> Maybe.withDefault Nil) table
-                |> Zak.setField "_is_walking" (Bool (isWalking actor)) table
-                |> Zak.setField "_is_talking" (Bool (isTalking actor)) table
+                |> Zak.setField "_is_walking" (Bool (Motor.isWalking actor)) table
+                |> Zak.setField "_is_talking" (Bool (Motor.isTalking actor)) table
                 |> Zak.setField "_is_animating" (Bool (isAnimating actor)) table
                 |> Zak.setField "_direction" (String (Direction.name (shownDirection actor))) table
                 |> Zak.setField "_use_position" useValue table
@@ -1379,7 +1189,7 @@ visibleLayers time actor layers =
                 && (layer.name /= blinkLayerName || (isBlinking time && Maybe.map .name actor.animation == Just "stand"))
 
         draws =
-            if isTalking actor && not (Set.member (Tuple.first talkingHeads) actor.hiddenLayers) then
+            if Motor.isTalking actor && not (Set.member (Tuple.first talkingHeads) actor.hiddenLayers) then
                 let
                     head =
                         talkingHead time actor (List.map .name layers)
@@ -1548,23 +1358,16 @@ empty for a scene with no walkboxes authored yet --
 degenerates to today's exact pre-pathfinding behavior, a real regression
 risk this rule avoids.
 
-Plays `"walk"` once a real walk starts, replacing whatever was shown (a
-real walk always wins over a played gesture); arriving plays `"stand"`
-again (`updateWalking`, `stopWalking`). `sourceSize` is the actor's own rendered costume size
-(pixels), see `anchorOffset`'s own doc -- needed both for the anchor point
-pathfinding itself is queried with, and to convert each returned anchor-
-space waypoint back into `actor.position`-space (what `WalkingData.target`/
-`remaining` are actually compared against every tick, same convention
-this function always used).
+The route then goes to `Engine.Motor.walk`, which plays `"walk"` and,
+at the end, `"stand"`. `sourceSize` is the actor's own rendered costume
+size (pixels), see `anchorOffset`'s own doc -- needed both for the anchor
+point pathfinding itself is queried with, and to convert each returned
+anchor-space waypoint back into `actor.position`-space, which is what a
+walk moves.
 
-Already exactly at the (possibly walkbox-clamped) target -- `findPath`
-returns `[]` -- stops any in-progress walk rather than leaving a stale one
-running (a fresh `walkTo` call always asserts control over movement, even
-a degenerate one), and touches nothing else but `facing`.
-
-`facing`, if any, is the direction the actor turns to once the walk ends
-(`updateWalking`) -- or right away, when there's no walk to make (TWP's
-`WalkTo` applies its `_facing` on arrival either way).
+Already at the (possibly walkbox-clamped) target, there's no walk to
+make: any walk under way stops, and the actor turns to `facing`, if any,
+right away. Otherwise it turns to `facing` once the walk ends.
 -}
 walkTo : Vec2 -> List Pathfinding.Region -> Vec2 -> Maybe Direction -> Actor -> Actor
 walkTo sourceSize regions target facing actor =
@@ -1582,14 +1385,7 @@ walkTo sourceSize regions target facing actor =
         toPosition anchorPoint =
             Vector2.sub anchorPoint (anchorOffset sourceSize actor)
     in
-    case List.map toPosition anchorPath |> dropReached actor.position of
-        [] ->
-            stopWalking actor |> faceIfAny facing
-
-        firstLeg :: remaining ->
-            { actor | direction = Vector2.toDirection (Vector2.direction firstLeg actor.position) }
-                |> setAnimation "walk" Animation.looping
-                |> replaceMotor (Walking { target = firstLeg, remaining = remaining, facing = facing })
+    Motor.walk (List.map toPosition anchorPath) facing actor
 
 
 {-| Where an actor whose feet are at `walkerFeet` walks to reach `target`
@@ -1708,214 +1504,6 @@ angleToFacing degrees =
     else
         Right
 
-
-{-| The waypoints left once those the actor already stands on (closer
-than `arrivalDistance`) are dropped -- a walk to where it already is
-makes no walk at all, rather than a zero-length leg turning it toward
-nowhere for a frame.
--}
-dropReached : Vec2 -> List Vec2 -> List Vec2
-dropReached position waypoints =
-    case waypoints of
-        next :: rest ->
-            if Vector2.distance next position < arrivalDistance then
-                dropReached position rest
-
-            else
-                waypoints
-
-        [] ->
-            []
-
-
-faceIfAny : Maybe Direction -> Actor -> Actor
-faceIfAny facing actor =
-    case facing of
-        Just direction ->
-            { actor | direction = direction }
-
-        Nothing ->
-            actor
-
-
-{-| Advances every time-based motor by `dt`. The returned `Bool` is `True`
-exactly on the tick a `Walking` motor completes -- `Main.elm`'s per-tick
-actor-update loop uses it to know when to call the Zak-side
-`_on_actor_arrived` (`Game/SystemHelpers.zak`, via `Main.callZak`),
-which is what actually resolves whatever verb call this actor might have
-deferred until arriving (`self._exec`, entirely Zak-side state now --
-see that function's own doc). `Talking`'s own completion needs no
-equivalent signal -- nothing external depends on it; waiting on a
-line's own duration is a script's explicit choice (`Thread.wait_for`
-plus a `is_talking` poll), not something this engine derives from actor
-motors itself.
--}
-update : Float -> Actor -> ( Bool, Actor )
-update dt actor =
-    let
-        ( arrived, actor1 ) =
-            updateWalking dt actor
-    in
-    ( arrived, updateTalking dt actor1 )
-
-
-{-| One frame of a walk, as TWP's `WalkTo::onUpdate` (`engines/twp/
-motor.cpp`): the actor moves toward the leg's `target` at `walkSpeed`
-(`fastWalkFactor` times that while fast walking), but never past it -- a
-step that would reach it lands exactly on it instead. On the target, the
-next waypoint in `remaining` starts a new leg (the actor turning toward
-it, as `walkTo` does for the first one); with none left the walk ends,
-fast walking with it, the actor turns to `facing` if there is one, and it
-reports `True` (`update`'s own doc). So a walk always ends exactly on its
-target, whatever the frame rate.
--}
-updateWalking : Float -> Actor -> ( Bool, Actor )
-updateWalking dt actor =
-    case getWalking actor of
-        Just data ->
-            let
-                toTarget =
-                    Vector2.sub data.target actor.position
-
-                distance =
-                    Vector2.length toTarget
-
-                speed =
-                    if actor.fastWalk then
-                        Vector2.scale fastWalkFactor walkSpeed
-
-                    else
-                        walkSpeed
-
-                step =
-                    Vector2.length (Vector2.scale dt (Vector2.mul speed (Vector2.normalize toTarget)))
-            in
-            if distance <= step || distance < arrivalDistance then
-                let
-                    onTarget =
-                        { actor | position = data.target }
-                in
-                case data.remaining of
-                    next :: rest ->
-                        ( False
-                        , { onTarget | direction = Vector2.toDirection (Vector2.direction next data.target) }
-                            |> replaceMotor (Walking { data | target = next, remaining = rest })
-                        )
-
-                    [] ->
-                        ( True
-                        , removeMotor (Walking data) { onTarget | fastWalk = False }
-                            |> setAnimation "stand" Animation.looping
-                            |> faceIfAny data.facing
-                        )
-
-            else
-                ( False, { actor | position = Vector2.add actor.position (Vector2.scale (step / distance) toTarget) } )
-
-        Nothing ->
-            ( False, actor )
-
-
-updateTalking : Float -> Actor -> Actor
-updateTalking dt actor =
-    case getTalking actor of
-        Just data ->
-            if data.timeout > 0 then
-                replaceMotor (Talking { data | timeout = data.timeout - dt }) actor
-
-            else
-                case data.queued of
-                    next :: rest ->
-                        replaceMotor (Talking (talkingData data.color next rest)) actor
-
-                    [] ->
-                        removeMotor (Talking data) actor
-
-        Nothing ->
-            actor
-
-
-{-| True if `a` and `b` are the same `Motor` constructor, regardless of
-payload — used to enforce "at most one motor of a given kind" wherever a
-motor is started or stopped, without making it a type-level invariant (see
-the "motors" refactor plan, section 2).
--}
-sameKind : Motor -> Motor -> Bool
-sameKind a b =
-    case ( a, b ) of
-        ( Walking _, Walking _ ) ->
-            True
-
-        ( Talking _, Talking _ ) ->
-            True
-
-        _ ->
-            False
-
-
-{-| Starts (or replaces) a motor, dropping any existing motor of the same
-kind first.
--}
-replaceMotor : Motor -> Actor -> Actor
-replaceMotor motor actor =
-    { actor | motors = motor :: List.filter (not << sameKind motor) actor.motors }
-
-
-{-| Stops a motor of the same kind as `motor` (the payload itself is only
-used to identify the kind, not compared).
--}
-removeMotor : Motor -> Actor -> Actor
-removeMotor motor actor =
-    { actor | motors = List.filter (not << sameKind motor) actor.motors }
-
-
-getWalking : Actor -> Maybe WalkingData
-getWalking actor =
-    List.filterMap
-        (\motor ->
-            case motor of
-                Walking data ->
-                    Just data
-
-                _ ->
-                    Nothing
-        )
-        actor.motors
-        |> List.head
-
-
-{-| What the actor is saying right now, and in which color, or `Nothing`
-when it isn't talking (`Engine.Ui.SayLine` puts it on screen).
--}
-sayLine : Actor -> Maybe { text : String, color : Color }
-sayLine actor =
-    getTalking actor
-        |> Maybe.map (\data -> { text = data.text, color = data.color })
-
-
-getTalking : Actor -> Maybe TalkingData
-getTalking actor =
-    List.filterMap
-        (\motor ->
-            case motor of
-                Talking data ->
-                    Just data
-
-                _ ->
-                    Nothing
-        )
-        actor.motors
-        |> List.head
-
-
-isWalking : Actor -> Bool
-isWalking actor =
-    getWalking actor /= Nothing
-
-
-isTalking : Actor -> Bool
-isTalking actor =
-    getTalking actor /= Nothing
 
 
 
@@ -2434,9 +2022,9 @@ setStateEffect state objectValue name instant =
 
 
 {-| `Actor.stop_walking(actor)` — queues a `"stop_walking"` effect naming
-`actor`'s id. `Main.elm`'s own handler just removes the actor's current
-`Walking` motor (`stopWalking`, above), the exact mirror of how
-`SilenceAllActors` already stops talking via `silence`.
+`actor`'s id. `Main.elm`'s own handler ends its walk
+(`Engine.Motor.stopWalking`), the mirror of how `SilenceAllActors` stops
+talking (`Engine.Motor.silence`).
 `actor._is_walking` turns `false` at once (`expectLiveState`).
 -}
 stopWalkingNative : List Value -> World -> Result Problem ( Value, World )

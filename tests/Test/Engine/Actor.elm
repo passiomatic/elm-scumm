@@ -6,6 +6,7 @@ import Dict
 import Engine
 import Engine.Rect exposing (Rect)
 import Engine.Actor as Actor exposing (Actor)
+import Engine.Motor as Motor
 import Engine.Animation as Animation exposing (Animation, Content(..), Layer, Playback(..))
 import Engine.Direction exposing (Direction(..))
 import Engine.Natives as Natives
@@ -1081,7 +1082,7 @@ suite =
                         List.foldl (\n -> Actor.setLayerVisible ("head" ++ String.fromInt n) False) actor (List.range 2 6)
 
                     talking id =
-                        Actor.make id "Taylor" |> resting |> Actor.say Color.white "Hello there, how are you?" []
+                        Actor.make id "Taylor" |> resting |> Motor.say Color.white "Hello there, how are you?" []
 
                     shown millis actor layerList =
                         Actor.visibleLayers (Time.millisToPosix millis) actor layerList
@@ -1297,7 +1298,7 @@ suite =
                             Actor.make 1000 "Taylor" |> Actor.walkTo (vec2 0 0) [] (vec2 10 0) Nothing
 
                         ( _, arrived ) =
-                            walking |> Actor.update 1.0 |> Tuple.second |> Actor.update 1.0
+                            walking |> Motor.update 1.0 |> Tuple.second |> Motor.update 1.0
                     in
                     ( currentName walking, currentName arrived )
                         |> Expect.equal ( Just "walk", Just "stand" )
@@ -1305,14 +1306,14 @@ suite =
                 \_ ->
                     Actor.make 1000 "Taylor"
                         |> Actor.walkTo (vec2 0 0) [] (vec2 10 0) Nothing
-                        |> Actor.stopWalking
+                        |> Motor.stopWalking
                         |> currentName
                         |> Expect.equal (Just "stand")
             , test "stop_walking when not walking leaves a played animation alone" <|
                 \_ ->
                     Actor.make 1000 "Taylor"
                         |> Actor.setAnimation "kick" Settled
-                        |> Actor.stopWalking
+                        |> Motor.stopWalking
                         |> currentName
                         |> Expect.equal (Just "kick")
             , test "setState records the label and plays the animation of the same name" <|

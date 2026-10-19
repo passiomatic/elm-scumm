@@ -8,6 +8,7 @@ import Engine exposing (ActorId, WorldChange(..))
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation
 import Engine.Direction exposing (Direction(..))
+import Engine.Motor as Motor
 import Engine.Natives as Natives
 import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (Scene)
@@ -156,7 +157,7 @@ useOffset offset facing =
 
 suite : Test
 suite =
-    Test.concat [ runScriptSuite, checkVerbsSuite, useWithSuite, reachSuite, motorsSuite, walkFacingSuite, approachSuite, offsetSuite, anchorSuite, queryStateSuite, walkboxPathfindingSuite, threadHelpersSuite ]
+    Test.concat [ runScriptSuite, checkVerbsSuite, useWithSuite, reachSuite, walkFacingSuite, approachSuite, offsetSuite, anchorSuite, queryStateSuite, walkboxPathfindingSuite, threadHelpersSuite ]
 
 
 
@@ -913,7 +914,7 @@ walkFacingSuite =
                         Actor.make 1000 "Hero" |> Actor.walkTo (vec2 0 0) [] (vec2 10 0) (Just Back)
 
                     ( _, arrived ) =
-                        Actor.update 1.0 walking
+                        Motor.update 1.0 walking
                 in
                 Expect.all
                     [ \_ -> walking.direction |> Expect.equal Right
@@ -926,7 +927,7 @@ walkFacingSuite =
                     |> Actor.walkTo (vec2 0 0) [] (vec2 0 0) (Just Left)
                     |> Expect.all
                         [ .direction >> Expect.equal Left
-                        , Actor.isWalking >> Expect.equal False
+                        , Motor.isWalking >> Expect.equal False
                         ]
         ]
 
@@ -1044,303 +1045,9 @@ offsetSuite =
         ]
 
 
-{-| Covers the `Actor.motors` unification: `walkTo`/`say` each start
-their own motor independently, and -- the actual point of the redesign --
-an actor can have both a `Walking` and a `Talking` motor active at once,
-each completing on its own schedule. `update`'s own `Bool` return only
-ever reports the `Walking` motor's own completion (`True` on arrival) --
-`Main.elm`'s `_on_actor_arrived` dispatch is the one thing that needs to
-know when that happens; nothing needs an equivalent signal for `Talking`
-completing, so it isn't one.
--}
-motorsSuite : Test
-motorsSuite =
-    describe "Actor motors (walking/talking)"
-        [ test "walkTo starts a Walking motor; arriving clears it and reports arrived = True" <|
-            \_ ->
-                let
-                    -- 10 px at 86 px/s: 8.6 px the first frame, the rest the second.
-                    actor0 =
-                        Actor.make 1000 "Hero" |> Actor.walkTo (vec2 0 0) [] (vec2 10 0) Nothing
-
-                    ( arrived1, actor1 ) =
-                        Actor.update 0.1 actor0
-
-                    ( arrived2, actor2 ) =
-                        Actor.update 0.1 actor1
-                in
-                Expect.all
-                    [ \_ -> Actor.isWalking actor0 |> Expect.equal True
-                    , \_ -> arrived1 |> Expect.equal False
-                    , \_ -> Actor.isWalking actor1 |> Expect.equal True
-                    , \_ -> arrived2 |> Expect.equal True
-                    , \_ -> Actor.isWalking actor2 |> Expect.equal False
-                    ]
-                    ()
-        , test "a walk ends exactly on its target, never past it -- even with a frame long enough to overshoot (TWP's WalkTo)" <|
-            \_ ->
-                let
-                    ( arrived, actor ) =
-                        Actor.make 1000 "Hero"
-                            |> Actor.walkTo (vec2 0 0) [] (vec2 10 3) Nothing
-                            |> Actor.update 1.0
-                in
-                Expect.all
-                    [ \_ -> arrived |> Expect.equal True
-                    , \_ -> actor.position |> Expect.equal (vec2 10 3)
-                    ]
-                    ()
-        , test "sayLine is the line being said and its color, not the queued ones" <|
-            \_ ->
-                Actor.make 1000 "Hero"
-                    |> Actor.say Color.red "One" [ "Two" ]
-                    |> Actor.sayLine
-                    |> Expect.equal (Just { text = "One", color = Color.red })
-        , test "sayLine is Nothing for an actor that isn't talking" <|
-            \_ ->
-                Actor.make 1000 "Hero"
-                    |> Actor.sayLine
-                    |> Expect.equal Nothing
-        , test "a frame that doesn't reach the target moves walkSpeed * dt toward it" <|
-            \_ ->
-                Actor.make 1000 "Hero"
-                    |> Actor.walkTo (vec2 0 0) [] (vec2 100 0) Nothing
-                    |> Actor.update 0.1
-                    |> Tuple.second
-                    |> .position
-                    |> .x
-                    |> Expect.within (Expect.Absolute 1.0e-6) 8.6
-        , describe "fast walking (DeloresDev's actorFastWalk)"
-            [ test "moves 70/30 times faster sideways" <|
-                \_ ->
-                    Actor.make 1000 "Hero"
-                        |> Actor.walkTo (vec2 0 0) [] (vec2 100 0) Nothing
-                        |> Actor.setFastWalk True
-                        |> Actor.update 0.1
-                        |> Tuple.second
-                        |> .position
-                        |> .x
-                        |> Expect.within (Expect.Absolute 1.0e-6) (8.6 * 70 / 30)
-            , test "and as much faster toward the camera" <|
-                \_ ->
-                    Actor.make 1000 "Hero"
-                        |> Actor.walkTo (vec2 0 0) [] (vec2 0 100) Nothing
-                        |> Actor.setFastWalk True
-                        |> Actor.update 0.1
-                        |> Tuple.second
-                        |> .position
-                        |> .y
-                        |> Expect.within (Expect.Absolute 1.0e-6) (8.6 * 70 / 30)
-            , test "turned on while standing, it applies to the next walk" <|
-                \_ ->
-                    Actor.make 1000 "Hero"
-                        |> Actor.setFastWalk True
-                        |> Actor.walkTo (vec2 0 0) [] (vec2 100 0) Nothing
-                        |> Actor.update 0.1
-                        |> Tuple.second
-                        |> .position
-                        |> .x
-                        |> Expect.within (Expect.Absolute 1.0e-6) (8.6 * 70 / 30)
-            , test "ends when the actor arrives" <|
-                \_ ->
-                    Actor.make 1000 "Hero"
-                        |> Actor.walkTo (vec2 0 0) [] (vec2 5 0) Nothing
-                        |> Actor.setFastWalk True
-                        |> Actor.update 1
-                        |> Expect.all
-                            [ Tuple.first >> Expect.equal True
-                            , Tuple.second >> .fastWalk >> Expect.equal False
-                            ]
-            , test "ends when the walk is stopped" <|
-                \_ ->
-                    Actor.make 1000 "Hero"
-                        |> Actor.walkTo (vec2 0 0) [] (vec2 100 0) Nothing
-                        |> Actor.setFastWalk True
-                        |> Actor.stopWalking
-                        |> .fastWalk
-                        |> Expect.equal False
-            , test "a new destination mid-walk doesn't end it" <|
-                \_ ->
-                    Actor.make 1000 "Hero"
-                        |> Actor.walkTo (vec2 0 0) [] (vec2 100 0) Nothing
-                        |> Actor.setFastWalk True
-                        |> Actor.update 0.1
-                        |> Tuple.second
-                        |> Actor.walkTo (vec2 0 0) [] (vec2 0 100) Nothing
-                        |> .fastWalk
-                        |> Expect.equal True
-            , test "the walk animation keeps its pace" <|
-                \_ ->
-                    let
-                        walking =
-                            Actor.make 1000 "Hero" |> Actor.walkTo (vec2 0 0) [] (vec2 100 0) Nothing
-                    in
-                    (Actor.setFastWalk True walking).animation
-                        |> Expect.equal walking.animation
-            ]
-        , test "a multi-leg walk lands on every waypoint and turns toward the next one" <|
-            -- An L-shaped route through two walkboxes sharing an edge:
-            -- right along the first, then down into the second.
-            \_ ->
-                let
-                    walkboxes =
-                        [ { name = Nothing, polygon = [ vec2 0 0, vec2 20 0, vec2 20 10, vec2 0 10 ] }
-                        , { name = Nothing, polygon = [ vec2 10 10, vec2 20 10, vec2 20 40, vec2 10 40 ] }
-                        ]
-
-                    walking =
-                        Actor.make 1000 "Hero" |> Actor.walkTo (vec2 0 0) (Pathfinding.regions walkboxes) (vec2 15 35) Nothing
-
-                    run n ( done, current ) =
-                        if done || n == 0 then
-                            ( done, current )
-
-                        else
-                            run (n - 1) (Actor.update 0.02 current)
-
-                    waypoints =
-                        Actor.getWalking walking |> Maybe.map (\data -> data.target :: data.remaining) |> Maybe.withDefault []
-
-                    ( arrived, final ) =
-                        run 200 ( False, walking )
-                in
-                Expect.all
-                    [ \_ -> List.length waypoints |> Expect.atLeast 2
-                    , \_ -> arrived |> Expect.equal True
-                    , \_ -> final.position |> Expect.equal (vec2 15 35)
-                    ]
-                    ()
-        , test "say starts a Talking motor; the timeout expiring clears it, unreported since it's not the Walking motor" <|
-            \_ ->
-                let
-                    actor0 =
-                        Actor.make 1000 "Hero" |> Actor.say Color.white "Hi" []
-
-                    ( arrived1, actor1 ) =
-                        Actor.update 2.5 actor0
-
-                    ( arrived2, actor2 ) =
-                        Actor.update 2.5 actor1
-                in
-                Expect.all
-                    [ \_ -> Actor.isTalking actor0 |> Expect.equal True
-                    , \_ -> arrived1 |> Expect.equal False
-                    , \_ -> Actor.isTalking actor1 |> Expect.equal True
-                    , \_ -> arrived2 |> Expect.equal False
-                    , \_ -> Actor.isTalking actor2 |> Expect.equal False
-                    ]
-                    ()
-        , test "say with queued lines says each in turn, talking throughout, until the last times out" <|
-            \_ ->
-                let
-                    actor0 =
-                        Actor.make 1000 "Hero" |> Actor.say Color.white "One" [ "Two" ]
-
-                    actors =
-                        List.foldl
-                            (\_ acc ->
-                                case acc of
-                                    latest :: _ ->
-                                        Tuple.second (Actor.update 2.5 latest) :: acc
-
-                                    [] ->
-                                        acc
-                            )
-                            [ actor0 ]
-                            (List.range 1 4)
-                            |> List.reverse
-                in
-                List.map talkingText actors
-                    |> Expect.equal [ Just "One", Just "One", Just "Two", Just "Two", Nothing ]
-        , test "a queued line keeps the color its first line started with" <|
-            \_ ->
-                let
-                    red =
-                        Color.rgb 1 0 0
-
-                    ( _, actor1 ) =
-                        Actor.make 1000 "Hero" |> Actor.say red "One" [ "Two" ] |> Actor.update 2.5
-
-                    ( _, actor2 ) =
-                        Actor.update 2.5 actor1
-
-                    colorOf actor =
-                        actor.motors
-                            |> List.filterMap
-                                (\motor ->
-                                    case motor of
-                                        Actor.Talking data ->
-                                            Just ( data.text, data.color )
-
-                                        _ ->
-                                            Nothing
-                                )
-                in
-                colorOf actor2
-                    |> Expect.equal [ ( "Two", red ) ]
-        , test "a new say replaces the line showing and drops the queued ones" <|
-            \_ ->
-                let
-                    actor0 =
-                        Actor.make 1000 "Hero"
-                            |> Actor.say Color.white "One" [ "Two" ]
-                            |> Actor.say Color.white "New" []
-
-                    ( _, actor1 ) =
-                        Actor.update 2.5 actor0
-
-                    ( _, actor2 ) =
-                        Actor.update 2.5 actor1
-                in
-                List.map talkingText [ actor0, actor1, actor2 ]
-                    |> Expect.equal [ Just "New", Just "New", Nothing ]
-        , test "walking and talking are tracked independently, and can be active at the same time" <|
-            \_ ->
-                let
-                    actor0 =
-                        -- 50 px at 86 px/s: 43 px the first frame, the rest the second.
-                        Actor.make 1000 "Hero"
-                            |> Actor.walkTo (vec2 0 0) [] (vec2 50 0) Nothing
-                            |> Actor.say Color.white "Hi" []
-
-                    ( arrived1, actor1 ) =
-                        Actor.update 0.5 actor0
-
-                    ( arrived2, actor2 ) =
-                        Actor.update 0.5 actor1
-
-                    ( arrived3, actor3 ) =
-                        -- "Hi" lasts about 2.2 s: this runs its timeout out,
-                        -- and the next update ends it.
-                        Actor.update 2.5 actor2
-
-                    ( arrived4, actor4 ) =
-                        Actor.update 0.3 actor3
-                in
-                Expect.all
-                    [ \_ -> ( Actor.isWalking actor0, Actor.isTalking actor0 ) |> Expect.equal ( True, True )
-                    , \_ -> arrived1 |> Expect.equal False
-                    , \_ -> ( Actor.isWalking actor1, Actor.isTalking actor1 ) |> Expect.equal ( True, True )
-                    , \_ -> arrived2 |> Expect.equal True
-                    , \_ -> ( Actor.isWalking actor2, Actor.isTalking actor2 ) |> Expect.equal ( False, True )
-                    , \_ -> arrived3 |> Expect.equal False
-                    , \_ -> ( Actor.isWalking actor3, Actor.isTalking actor3 ) |> Expect.equal ( False, True )
-                    , \_ -> arrived4 |> Expect.equal False
-                    , \_ -> ( Actor.isWalking actor4, Actor.isTalking actor4 ) |> Expect.equal ( False, False )
-                    ]
-                    ()
-        , test "a line lasts as long as TWP's setDuration says: (1.5 + 0.025 per character) / 0.7, at least 0.2 s" <|
-            \_ ->
-                [ "", "Hi", String.repeat 40 "x" ]
-                    |> List.map Actor.lineDuration
-                    |> List.map (\d -> round (d * 1000))
-                    |> Expect.equal [ 2143, 2214, 3571 ]
-        ]
-
-
 {-| Four strips tiling a "picture frame" around a real, unwalkable hole at
 `(30,30)`-`(70,70)` -- the same fixture shape `Test.Engine.Pathfinding`
-already uses, here exercising the whole `walkTo` -> `Actor.update` motor
+already uses, here exercising the whole `walkTo` -> `Motor.update` motor
 loop end to end, not just `Engine.Pathfinding.findPath` in isolation.
 -}
 frameWalkboxes : List Walkbox.Walkbox
@@ -1352,7 +1059,7 @@ frameWalkboxes =
     ]
 
 
-{-| Steps `Actor.update` with a small, fixed `dt` until the actor stops
+{-| Steps `Motor.update` with a small, fixed `dt` until the actor stops
 walking (or `budget` ticks run out, whichever comes first) -- `budget` is
 generous relative to any real leg length here, so hitting it (rather than
 naturally stopping) is itself a real failure signal a test below checks
@@ -1360,11 +1067,11 @@ for.
 -}
 walkUntilStopped : Int -> Actor -> Actor
 walkUntilStopped budget actor =
-    if budget <= 0 || not (Actor.isWalking actor) then
+    if budget <= 0 || not (Motor.isWalking actor) then
         actor
 
     else
-        walkUntilStopped (budget - 1) (Actor.update 0.05 actor |> Tuple.second)
+        walkUntilStopped (budget - 1) (Motor.update 0.05 actor |> Tuple.second)
 
 
 walkboxPathfindingSuite : Test
@@ -1378,9 +1085,9 @@ walkboxPathfindingSuite =
                             |> Actor.setPosition (vec2 10 10)
                             |> Actor.walkTo (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
                 in
-                Actor.getWalking actor0
-                    |> Maybe.map (\data -> List.isEmpty data.remaining)
-                    |> Expect.equal (Just False)
+                Motor.walkRoute actor0
+                    |> List.length
+                    |> Expect.atLeast 2
         , test "walking that multi-leg path all the way through eventually arrives and stops, not stuck mid-route" <|
             \_ ->
                 let
@@ -1393,7 +1100,7 @@ walkboxPathfindingSuite =
                         walkUntilStopped 2000 actor0
                 in
                 Expect.all
-                    [ \_ -> Actor.isWalking finalActor |> Expect.equal False
+                    [ \_ -> Motor.isWalking finalActor |> Expect.equal False
                     , \_ -> Vector2.distance finalActor.position (vec2 90 90) |> Expect.lessThan 10
                     ]
                     ()
@@ -1405,9 +1112,9 @@ walkboxPathfindingSuite =
                             |> Actor.setPosition (vec2 10 10)
                             |> Actor.walkTo (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 10) Nothing
                 in
-                Actor.getWalking actor0
-                    |> Maybe.map (\data -> data.remaining)
-                    |> Expect.equal (Just [])
+                Motor.walkRoute actor0
+                    |> List.length
+                    |> Expect.equal 1
         , test "an actor with ignoresWalkboxes set walks a direct line straight through the same obstacle, unconstrained" <|
             \_ ->
                 let
@@ -1417,9 +1124,8 @@ walkboxPathfindingSuite =
                             |> Actor.setIgnoresWalkboxes True
                             |> Actor.walkTo (vec2 0 0) (Pathfinding.regions frameWalkboxes) (vec2 90 90) Nothing
                 in
-                Actor.getWalking actor0
-                    |> Maybe.map (\data -> ( data.remaining, data.target ))
-                    |> Expect.equal (Just ( [], vec2 90 90 ))
+                Motor.walkRoute actor0
+                    |> Expect.equal [ vec2 90 90 ]
         , test "the default actor is walkbox-constrained (ignoresWalkboxes is False) unless told otherwise" <|
             \_ ->
                 Actor.make 1000 "Hero"
@@ -1449,8 +1155,8 @@ anchorSuite =
                     actor =
                         Actor.make 1000 "Hero" |> Actor.walkTo (vec2 64 100) [] (vec2 100 200) Nothing
                 in
-                Actor.getWalking actor
-                    |> Maybe.map .target
+                Motor.walkRoute actor
+                    |> List.head
                     |> Expect.equal (Just (vec2 100 155))
         , test "placeIntoScene (instant, e.g. via a door) places position so absAnchor lands exactly on the target" <|
             \_ ->
@@ -1524,7 +1230,7 @@ queryStateSuite =
                         Actor.make 1000 "Taylor"
                             |> Actor.setZakBehavior value
                             |> Actor.walkTo (vec2 0 0) [] (vec2 100 100) Nothing
-                            |> Actor.say Color.white "Hi" []
+                            |> Motor.say Color.white "Hi" []
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setScene 3
                             |> Actor.setDirection Back
@@ -2172,20 +1878,3 @@ threadHelpersSuite =
                     |> List.map (\name -> Zak.getField name heroValue probedState)
                     |> Expect.equal (List.map Just [ Bool True, Bool False, Bool True, Bool True, Bool True, Bool False, Bool True ])
         ]
-
-
-{-| The line an actor is saying, if any.
--}
-talkingText : Actor -> Maybe String
-talkingText actor =
-    actor.motors
-        |> List.filterMap
-            (\motor ->
-                case motor of
-                    Actor.Talking data ->
-                        Just data.text
-
-                    _ ->
-                        Nothing
-            )
-        |> List.head

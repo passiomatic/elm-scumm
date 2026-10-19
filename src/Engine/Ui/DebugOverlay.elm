@@ -22,6 +22,7 @@ or hides all of it at once (the `d` key, in `Main`).
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Engine.Actor as Actor exposing (Actor)
+import Engine.Motor as Motor
 import Engine.Rect as Rect
 import Engine.Scene exposing (Scene)
 import Html as H exposing (Html)
@@ -121,18 +122,21 @@ walkboxes { scaling, translation, actorSize } scene actors =
             actors
                 |> List.filterMap
                     (\actor ->
-                        Actor.getWalking actor
-                            |> Maybe.map
-                                (\data ->
-                                    Svg.polyline
-                                        [ SvgA.points (pointsAttr (List.map toScreen (actor.position :: data.target :: data.remaining)))
+                        case Motor.walkRoute actor of
+                            [] ->
+                                Nothing
+
+                            route ->
+                                Just
+                                    (Svg.polyline
+                                        [ SvgA.points (pointsAttr (List.map toScreen (actor.position :: route)))
                                         , SvgA.fill "none"
                                         , SvgA.stroke "red"
                                         , SvgA.strokeWidth "2"
                                         , SvgA.strokeDasharray "4 3"
                                         ]
                                         []
-                                )
+                                    )
                     )
 
         anchorArmLength =

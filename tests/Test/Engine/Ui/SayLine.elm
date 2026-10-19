@@ -3,6 +3,7 @@ module Test.Engine.Ui.SayLine exposing (suite)
 import AltMath.Vector2 exposing (vec2)
 import Color
 import Engine.Actor as Actor
+import Engine.Motor as Motor
 import Engine.Ui.SayLine as SayLine
 import Expect
 import Test exposing (Test, describe, test)
@@ -15,7 +16,7 @@ suite =
             \_ ->
                 SayLine.view 3
                     (vec2 0 0)
-                    [ Actor.make 1000 "Delores" |> Actor.say Color.white "Hi" []
+                    [ Actor.make 1000 "Delores" |> Motor.say Color.white "Hi" []
                     , Actor.make 1001 "Dave"
                     ]
                     |> List.length

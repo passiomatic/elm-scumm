@@ -16,6 +16,7 @@ module Engine.Animation exposing
     , offsetAt
     , resolve
     , resting
+    , set
     , suffix
     , triggersReached
     )
@@ -377,6 +378,14 @@ type alias Current =
 type Playback
     = Playing { startTime : Posix, loop : Bool }
     | Settled
+
+
+{-| Replaces what an actor shows. A name its art doesn't have draws
+nothing (`Engine.Actor.toEntity`).
+-}
+set : String -> Playback -> { a | animation : Maybe Current } -> { a | animation : Maybe Current }
+set name playback shower =
+    { shower | animation = Just { name = name, playback = playback } }
 
 
 {-| A looping animation on the shared wall clock (the epoch): every actor's

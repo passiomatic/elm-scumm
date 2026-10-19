@@ -1,0 +1,441 @@
+module Engine.Motor exposing
+    ( Motors
+    , Moving
+    , Walker
+    , isTalking
+    , isWalking
+    , lineDuration
+    , none
+    , say
+    , sayLine
+    , silence
+    , stopWalking
+    , update
+    , walk
+    , walkRoute
+    )
+
+{-| What an actor does over time: walking and talking, TWP's motors
+(`engines/twp/motor.cpp`). An actor has at most one of each at once, and
+both can run together: Delores talks while she walks.
+
+The functions take the actor fields they need as an extensible record
+(`Walker`, `Moving`, or just `{ a | motors : Motors }`), so they work on
+an `Engine.Actor.Actor` without this module importing it. What needs more
+of the actor stays there: where a walk goes (`Engine.Actor.walkTo`, from
+the costume's anchor and the scene's walkboxes, then `walk`), and a
+line's color (`Engine.Actor.talkColor`, from its Zak table, then `say`).
+
+-}
+
+import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
+import AltMath.Vector2.Extra as Vector2
+import Color exposing (Color)
+import Engine.Animation as Animation
+import Engine.Direction exposing (Direction)
+
+
+
+-- CONSTANTS
+
+
+{-| Scene pixels per second, on each axis. DeloresDev keeps its speed
+inside the engine, so it was measured from screen recordings of the real
+game: 62.5 px/s walking sideways along MainStreet (both ways), and 62 px/s
+walking straight down the Diner floor, about 61 px in 0.98 s. The same
+speed in every direction, and no sign of it changing with the actor's
+scale. Raised to 86 px/s by hand afterwards, as the measured speed felt
+too slow here.
+-}
+walkSpeed : Vec2
+walkSpeed =
+    vec2 86 86
+
+
+{-| How much faster an actor walks while fast walking (`fastWalk`),
+DeloresDev's `actorFastWalk`. DeloresDev keeps this inside the engine
+too; the ratio is TWP's, whose `run(state)` (`DefineActors.nut`) raises
+the walk speed from `(30, 15)` to `(70, 15)`. TWP only speeds up the
+sideways part, but in DeloresDev walking down the Diner floor is faster
+too, so here it applies on both axes, like `walkSpeed` itself. The walk
+animation keeps its pace, as in both games.
+-}
+fastWalkFactor : Float
+fastWalkFactor =
+    70 / 30
+
+
+{-| Closer than this (scene pixels) counts as on the target: TWP's own
+`d < 1.0`.
+-}
+arrivalDistance : Float
+arrivalDistance =
+    1
+
+
+
+-- TYPES
+
+
+{-| What an actor is doing over time: walking, talking, both or neither
+(`none`).
+-}
+type Motors
+    = Motors
+        { walking : Maybe Walking
+        , talking : Maybe Talking
+        }
+
+
+type alias Walking =
+    { target : Vec2
+
+    {- The rest of the route after `target`, in order -- `[]` for a
+       single leg. `updateWalking` starts the next leg once the actor lands
+       on `target`.
+    -}
+    , remaining : List Vec2
+
+    {- The direction the actor turns to once the walk ends, if any
+       (`Actor.walk_to`'s optional direction, or an object's use
+       direction) -- TWP's `WalkTo._facing`.
+    -}
+    , facing : Maybe Direction
+    }
+
+
+type alias Talking =
+    { text : String
+    , timeout : Float
+
+    {- The lines still to say after `text`, in order -- `[]` for a single
+       line. `updateTalking` starts the next one as soon as `text` times
+       out -- TWP's `Talking._texts`.
+    -}
+    , queued : List String
+
+    {- The line's text color, the actor's `talk_color` when the line
+       started (`Engine.Actor.talkColor`).
+    -}
+    , color : Color
+    }
+
+
+{-| The actor fields a walk reads and changes: where the actor is and
+faces, whether it walks fast (`Engine.Actor.setFastWalk`, which a walk's
+end turns off), and the animation it shows ("walk", then "stand").
+-}
+type alias Walker a =
+    { a
+        | motors : Motors
+        , position : Vec2
+        , direction : Direction
+        , fastWalk : Bool
+        , animation : Maybe Animation.Current
+    }
+
+
+{-| The actor fields every motor together reads and changes: `update`'s.
+-}
+type alias Moving a =
+    Walker a
+
+
+{-| Doing nothing: an actor's motors when it's made.
+-}
+none : Motors
+none =
+    Motors { walking = Nothing, talking = Nothing }
+
+
+
+-- UPDATE
+
+
+{-| Advances every motor by `dt` seconds. The `Bool` is `True` on the
+frame a walk ends -- `Main` then calls the Zak-side `_on_actor_arrived`
+(`Game/SystemHelpers.zak`), which runs the verb the walk was for. A line
+ending needs no such signal: a script that waits for one polls
+`Actor.is_talking`.
+-}
+update : Float -> Moving a -> ( Bool, Moving a )
+update dt actor =
+    let
+        ( arrived, walked ) =
+            updateWalking dt actor
+    in
+    ( arrived, updateTalking dt walked )
+
+
+
+-- WALKING
+
+
+{-| Starts walking `route`, a list of points for the actor's `position`,
+in order, replacing any walk under way. The actor turns toward the first
+leg and plays `"walk"`; at the end it plays `"stand"` and turns to
+`facing`, if given (`updateWalking`).
+
+Points it already stands on (closer than `arrivalDistance`) are dropped,
+so a walk to where it is makes no walk at all: it stops any walk under
+way and turns to `facing` right away, as TWP's `WalkTo` does on arrival.
+-}
+walk : List Vec2 -> Maybe Direction -> Walker a -> Walker a
+walk route facing actor =
+    case dropReached actor.position route of
+        [] ->
+            stopWalking actor |> faceIfAny facing
+
+        firstLeg :: remaining ->
+            { actor | direction = Vector2.toDirection (Vector2.direction firstLeg actor.position) }
+                |> Animation.set "walk" Animation.looping
+                |> setWalking (Just { target = firstLeg, remaining = remaining, facing = facing })
+
+
+{-| Ends a walk under way where the actor is, back to `"stand"` and
+normal speed (`Actor.stop_walking`). Does nothing when it isn't walking.
+-}
+stopWalking : Walker a -> Walker a
+stopWalking actor =
+    if isWalking actor then
+        { actor | fastWalk = False }
+            |> setWalking Nothing
+            |> Animation.set "stand" Animation.looping
+
+    else
+        actor
+
+
+isWalking : { a | motors : Motors } -> Bool
+isWalking actor =
+    walking actor /= Nothing
+
+
+{-| The points the actor still has to walk through, the current leg's
+target first; `[]` when it isn't walking. For the debug overlay.
+-}
+walkRoute : { a | motors : Motors } -> List Vec2
+walkRoute actor =
+    case walking actor of
+        Just data ->
+            data.target :: data.remaining
+
+        Nothing ->
+            []
+
+
+{-| One frame of a walk, as TWP's `WalkTo::onUpdate` (`engines/twp/
+motor.cpp`): the actor moves toward the leg's `target` at `walkSpeed`
+(`fastWalkFactor` times that while fast walking), but never past it -- a
+step that would reach it lands exactly on it instead. On the target, the
+next waypoint in `remaining` starts a new leg (the actor turning toward
+it, as `walk` does for the first one); with none left the walk ends,
+fast walking with it, the actor turns to `facing` if there is one, and it
+reports `True` (`update`'s own doc). So a walk always ends exactly on its
+target, whatever the frame rate.
+-}
+updateWalking : Float -> Walker a -> ( Bool, Walker a )
+updateWalking dt actor =
+    case walking actor of
+        Just data ->
+            let
+                toTarget =
+                    Vector2.sub data.target actor.position
+
+                distance =
+                    Vector2.length toTarget
+
+                speed =
+                    if actor.fastWalk then
+                        Vector2.scale fastWalkFactor walkSpeed
+
+                    else
+                        walkSpeed
+
+                step =
+                    Vector2.length (Vector2.scale dt (Vector2.mul speed (Vector2.normalize toTarget)))
+            in
+            if distance <= step || distance < arrivalDistance then
+                let
+                    onTarget =
+                        { actor | position = data.target }
+                in
+                case data.remaining of
+                    next :: rest ->
+                        ( False
+                        , { onTarget | direction = Vector2.toDirection (Vector2.direction next data.target) }
+                            |> setWalking (Just { data | target = next, remaining = rest })
+                        )
+
+                    [] ->
+                        ( True
+                        , { onTarget | fastWalk = False }
+                            |> setWalking Nothing
+                            |> Animation.set "stand" Animation.looping
+                            |> faceIfAny data.facing
+                        )
+
+            else
+                ( False, { actor | position = Vector2.add actor.position (Vector2.scale (step / distance) toTarget) } )
+
+        Nothing ->
+            ( False, actor )
+
+
+{-| The waypoints left once those the actor already stands on (closer
+than `arrivalDistance`) are dropped -- a walk to where it already is
+makes no walk at all, rather than a zero-length leg turning it toward
+nowhere for a frame.
+-}
+dropReached : Vec2 -> List Vec2 -> List Vec2
+dropReached position waypoints =
+    case waypoints of
+        next :: rest ->
+            if Vector2.distance next position < arrivalDistance then
+                dropReached position rest
+
+            else
+                waypoints
+
+        [] ->
+            []
+
+
+faceIfAny : Maybe Direction -> { a | direction : Direction } -> { a | direction : Direction }
+faceIfAny facing actor =
+    case facing of
+        Just direction ->
+            { actor | direction = direction }
+
+        Nothing ->
+            actor
+
+
+walking : { a | motors : Motors } -> Maybe Walking
+walking actor =
+    let
+        (Motors motors) =
+            actor.motors
+    in
+    motors.walking
+
+
+setWalking : Maybe Walking -> { a | motors : Motors } -> { a | motors : Motors }
+setWalking data actor =
+    let
+        (Motors motors) =
+            actor.motors
+    in
+    { actor | motors = Motors { motors | walking = data } }
+
+
+
+-- TALKING
+
+
+{-| How long a line stays up, in seconds: TWP's `TalkingBase::setDuration`,
+
+    (sayLineBaseTime + sayLineCharTime * characters) / (0.2 + sayLineSpeed)
+
+with its constants (1.5 s, 0.025 s, speed 0.5) and its 0.2 s minimum,
+which the base time alone already exceeds. So a line takes about 2.1 s
+plus 36 ms per character.
+
+TWP also scales time by ScummVM's own `talkspeed` setting, (60 + 1) / 60
+at its default, which is left out. It counts bytes, so a non-ASCII
+character counts as more than one there; here every character counts as
+one.
+
+-}
+lineDuration : String -> Float
+lineDuration text =
+    let
+        sayLineBaseTime =
+            1.5
+
+        sayLineCharTime =
+            0.025
+
+        sayLineMinTime =
+            0.2
+
+        sayLineSpeed =
+            0.5
+    in
+    max sayLineMinTime ((sayLineBaseTime + sayLineCharTime * toFloat (String.length text)) / (0.2 + sayLineSpeed))
+
+
+{-| Starts the actor saying `text`, then each of `queued` in turn, in
+`color` (`Engine.Actor.talkColor`), replacing whatever it was saying
+before, queued lines included (TWP's `Talking::disable` clears them too).
+-}
+say : Color -> String -> List String -> { a | motors : Motors } -> { a | motors : Motors }
+say color text queued actor =
+    setTalking (Just (talkingLine color text queued)) actor
+
+
+{-| Stops the actor talking, queued lines included (`Actor.shut_up`).
+-}
+silence : { a | motors : Motors } -> { a | motors : Motors }
+silence actor =
+    setTalking Nothing actor
+
+
+isTalking : { a | motors : Motors } -> Bool
+isTalking actor =
+    talking actor /= Nothing
+
+
+{-| What the actor is saying right now, and in which color, or `Nothing`
+when it isn't talking (`Engine.Ui.SayLine` puts it on screen).
+-}
+sayLine : { a | motors : Motors } -> Maybe { text : String, color : Color }
+sayLine actor =
+    talking actor
+        |> Maybe.map (\data -> { text = data.text, color = data.color })
+
+
+updateTalking : Float -> { a | motors : Motors } -> { a | motors : Motors }
+updateTalking dt actor =
+    case talking actor of
+        Just data ->
+            if data.timeout > 0 then
+                setTalking (Just { data | timeout = data.timeout - dt }) actor
+
+            else
+                case data.queued of
+                    next :: rest ->
+                        setTalking (Just (talkingLine data.color next rest)) actor
+
+                    [] ->
+                        setTalking Nothing actor
+
+        Nothing ->
+            actor
+
+
+talkingLine : Color -> String -> List String -> Talking
+talkingLine color text queued =
+    { text = text
+    , timeout = lineDuration text
+    , queued = queued
+    , color = color
+    }
+
+
+talking : { a | motors : Motors } -> Maybe Talking
+talking actor =
+    let
+        (Motors motors) =
+            actor.motors
+    in
+    motors.talking
+
+
+setTalking : Maybe Talking -> { a | motors : Motors } -> { a | motors : Motors }
+setTalking data actor =
+    let
+        (Motors motors) =
+            actor.motors
+    in
+    { actor | motors = Motors { motors | talking = data } }

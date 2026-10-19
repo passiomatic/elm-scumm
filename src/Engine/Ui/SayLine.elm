@@ -15,6 +15,7 @@ Not ported yet: TWP keeps the line on screen, which needs its size.
 import AltMath.Vector2 as Vector2 exposing (Vec2, vec2)
 import Color
 import Engine.Actor as Actor exposing (Actor)
+import Engine.Motor as Motor
 import Html as H exposing (Html)
 import Html.Attributes as A
 
@@ -32,7 +33,7 @@ edge (`Actor.absHotspot`), centered.
 -}
 sayLineView : Float -> Vec2 -> Actor -> Maybe (Html msg)
 sayLineView scaling translation actor =
-    Actor.sayLine actor
+    Motor.sayLine actor
         |> Maybe.map
             (\{ text, color } ->
                 let

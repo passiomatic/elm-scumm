@@ -15,6 +15,7 @@ import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Lighting as Lighting
+import Engine.Motor as Motor
 import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Scene)
 import Engine.Sound as Sound exposing (SoundTable)
@@ -1445,7 +1446,7 @@ playingUpdate msg model =
                         (\a accum ->
                             let
                                 ( arrived, updatedActor ) =
-                                    Actor.update dt a
+                                    Motor.update dt a
 
                                 -- Keeps `actor.zOrder` genuinely
                                 -- position-driven for a real costumed
@@ -1967,7 +1968,7 @@ be built from — no such sugar exists yet) resumes here, every tick, and
 needs `_is_walking`/`_is_talking` to actually be fresh *this* frame, not
 whatever they were at the last click. `model.actors` is already this
 frame's own updated state by the time `tickZak` runs (last in the
-per-frame pipe, after `Actor.update`/arrival-dispatch/`applyChanges`), so
+per-frame pipe, after `Motor.update`/arrival-dispatch/`applyChanges`), so
 no reordering elsewhere was needed for this to be correct. Safe to call
 unconditionally every frame specifically because `Engine.Actor.stampActor`
 (what this ultimately calls) reuses each actor's own `_position`/
@@ -2010,7 +2011,7 @@ applyChangesHelp dt changes model =
                 ActorSay actorId text queued ->
                     let
                         newActors =
-                            updateActor actorId (\actor -> Actor.say (Actor.talkColor model.world actor) text queued actor) model.actors
+                            updateActor actorId (\actor -> Motor.say (Actor.talkColor model.world actor) text queued actor) model.actors
                     in
                     applyChangesHelp dt rest { model | actors = newActors }
 
@@ -2050,7 +2051,7 @@ applyChangesHelp dt changes model =
                     -- elm`'s per-tick loop), unconditionally.
                     case Actor.get actorId newActors of
                         Just actor ->
-                            if Actor.getWalking actor == Nothing then
+                            if not (Motor.isWalking actor) then
                                 case actor.zakBehavior of
                                     Just targetValue ->
                                         let
@@ -2084,7 +2085,7 @@ applyChangesHelp dt changes model =
                             applyChangesHelp dt rest model
 
                 ActorStopWalking actorId ->
-                    applyChangesHelp dt rest { model | actors = updateActor actorId Actor.stopWalking model.actors }
+                    applyChangesHelp dt rest { model | actors = updateActor actorId Motor.stopWalking model.actors }
 
                 ActorWalkForward actorId distance ->
                     case Actor.get actorId model.actors of
@@ -2313,7 +2314,7 @@ applyChangesHelp dt changes model =
                 ActorPlaceAtPosition actorId sceneId pos facing ->
                     let
                         place a =
-                            Actor.stopWalking a
+                            Motor.stopWalking a
                                 |> Actor.placeIntoScene (actorSize model a) pos (Maybe.withDefault a.direction facing) sceneId
 
                         newActors =
@@ -2382,7 +2383,7 @@ applyChangesHelp dt changes model =
                 SilenceAllActors ->
                     applyChangesHelp dt
                         rest
-                        { model | actors = Dict.map (\_ -> Actor.silence) model.actors }
+                        { model | actors = Dict.map (\_ -> Motor.silence) model.actors }
 
                 StartFx fx ->
                     applyChangesHelp dt rest (setFx fx model)

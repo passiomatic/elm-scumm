@@ -427,7 +427,10 @@ let defineSheriffsOffice = function():
             end
         }),
 
+        # Its only art is `state0`, which DeloresDev shows by falling back
+        # to an object's first animation (design/Objects.md).
         poster2 = define_object("poster2", {
+            initial_state = "state0",
             name = "poster",
             article = "a",
             verb_read = function(self):

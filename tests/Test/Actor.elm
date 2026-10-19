@@ -158,7 +158,7 @@ useOffset offset facing =
 
 suite : Test
 suite =
-    Test.concat [ runScriptSuite, checkVerbsSuite, useWithSuite, reachSuite, walkFacingSuite, approachSuite, offsetSuite, anchorSuite, queryStateSuite, walkboxPathfindingSuite, threadHelpersSuite ]
+    Test.concat [ runScriptSuite, checkVerbsSuite, useWithSuite, reachSuite, walkFacingSuite, approachSuite, offsetSuite, anchorSuite, queryStateSuite, inTriggerSuite, walkboxPathfindingSuite, threadHelpersSuite ]
 
 
 
@@ -1199,7 +1199,7 @@ anchorSuite =
 {-| The query-state gap fix: `Actor.refreshLiveState` stamps a live
 snapshot onto every actor's own `zakBehavior` table right before verb
 dispatch (`Engine.callGlobal`), and `Actor.is_walking`/`is_talking`/
-`position`/`facing`/`is_in_scene` (`Engine.Actor.natives`) are pure Zak
+`position`/`facing`/`in_scene` (`Engine.Actor.natives`) are pure Zak
 source reading those reserved fields back -- no new `Zak.nativeFunction` at
 all for the queries themselves. See `design/Engine Implementation.md`'s
 own write-up of the mechanism.
@@ -1504,6 +1504,87 @@ queryStateSuite =
                 in
                 List.filter (not << isDefineActorNoise) changes
                     |> Expect.equal [ ActorSay 1001 "coroner walking" [] ]
+        ]
+
+
+{-| `Actor.in_trigger(actor, trigger)`, on the stamped `_position` and
+`_hotspot`. The trigger is the SheriffsOffice's `inJailTrigger`: at
+(300, 90) with the hotspot `((96,-25),(206,-17))`, so (396, 65) to
+(506, 73) in the scene.
+-}
+inTriggerSuite : Test
+inTriggerSuite =
+    let
+        -- Taylor's feet at `feet` (no costume, so her position) in scene
+        -- `scene`; the trigger in scene 3, then `adjust`ed.
+        inTrigger feet scene adjust =
+            let
+                ( _, state ) =
+                    runWithState "let taylor = define_actor(\"Taylor\", {})\nlet trigger = define_actor(\"inJailTrigger\", {})\nreturn nil"
+
+                global name =
+                    Zak.getGlobal name state |> Maybe.withDefault Nil
+
+                taylor =
+                    Actor.make 1000 "Taylor"
+                        |> Actor.setZakBehavior (global "taylor")
+                        |> Actor.setPosition feet
+                        |> Actor.setScene scene
+
+                trigger =
+                    Actor.make 1001 "inJailTrigger"
+                        |> Actor.setZakBehavior (global "trigger")
+                        |> Actor.setPosition (vec2 300 90)
+                        |> Actor.setHotspot { x = 96, y = -25, width = 110, height = 8 }
+                        |> Actor.setScene 3
+                        |> adjust
+            in
+            Actor.refreshLiveState (Dict.fromList [ ( 1000, taylor ), ( 1001, trigger ) ]) state
+                |> Zak.run "return Actor.in_trigger(taylor, trigger)"
+                |> Result.map Tuple.first
+                |> Result.mapError Zak.errorProblem
+
+        run source =
+            Zak.run source (Tuple.second (runWithState "return nil"))
+                |> Result.map Tuple.first
+                |> Result.mapError Zak.errorProblem
+    in
+    describe "Actor.in_trigger(actor, trigger)"
+        [ test "feet inside the trigger's hotspot" <|
+            \_ ->
+                inTrigger (vec2 450 70) 3 identity
+                    |> Expect.equal (Ok (Bool True))
+        , test "feet outside it" <|
+            \_ ->
+                inTrigger (vec2 450 80) 3 identity
+                    |> Expect.equal (Ok (Bool False))
+        , test "feet on its edge are outside, as for the trigger callbacks (Rect.isPointInside)" <|
+            \_ ->
+                inTrigger (vec2 396 70) 3 identity
+                    |> Expect.equal (Ok (Bool False))
+        , test "the hotspot moves with the trigger's offset" <|
+            \_ ->
+                ( inTrigger (vec2 300 70) 3 (Motor.setOffset (vec2 -100 0))
+                , inTrigger (vec2 450 70) 3 (Motor.setOffset (vec2 -100 0))
+                )
+                    |> Expect.equal ( Ok (Bool True), Ok (Bool False) )
+        , test "an actor in another scene is never in it, wherever she stands" <|
+            \_ ->
+                inTrigger (vec2 450 70) 4 identity
+                    |> Expect.equal (Ok (Bool False))
+        , test "before the game has stamped them, false" <|
+            \_ ->
+                runWithState "let taylor = define_actor(\"Taylor\", {})\nlet trigger = define_actor(\"inJailTrigger\", {})\nreturn Actor.in_trigger(taylor, trigger)"
+                    |> Tuple.first
+                    |> Expect.equal (Bool False)
+        , test "an actor that isn't a table is a TypeError" <|
+            \_ ->
+                run "let trigger = define_actor(\"inJailTrigger\", {})\nreturn Actor.in_trigger(1, trigger)"
+                    |> Expect.equal (Err (TypeError { expected = "an actor table", got = Number 1 }))
+        , test "wrong argument count" <|
+            \_ ->
+                run "return Actor.in_trigger()"
+                    |> Expect.equal (Err (WrongArgCount { expected = 2, got = 0 }))
         ]
 
 

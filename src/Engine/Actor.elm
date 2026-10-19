@@ -809,13 +809,13 @@ gap" fix: a `Zak.nativeFunction` only ever receives `Zak.World`
 (deliberately game-agnostic) and `args`, never this live `Dict ActorId
 Actor`, so this is the one moment that live data can reach a table a
 script can later just read with plain dot-access (`Actor.is_walking`/
-`Actor.is_talking`/`Actor.position`/`Actor.facing`/`Actor.is_in_scene`,
+`Actor.is_talking`/`Actor.position`/`Actor.facing`/`Actor.in_scene`,
 `natives` below -- all pure Zak source once these fields exist, no new
-native code needed for them at all).
+native code needed for them at all -- and `Actor.in_trigger`).
 
 Reserved, underscore-prefixed field names (`_position`/`_scene`/
 `_is_walking`/`_is_talking`/`_direction`/`_use_position`/`_use_direction`/
-`_is_interactive`), matching this module's own established "semi-private"
+`_is_interactive`/`_hotspot`), matching this module's own established "semi-private"
 convention (`_id`, `Engine.Natives`'s `_create_actor`) -- an actor with
 no `zakBehavior` at all has no table to stamp, skipped.
 
@@ -824,6 +824,9 @@ refreshes by the natives that start or stop a walk, a line or an
 animation (`expectLiveState`), so a script sees
 them change in the same tick it asked for it; this overwrites that guess
 with the real value.
+
+`_hotspot` is the hotspot where it is in the scene (`absHotspot`), as
+`{ x, y, width, height }`, for `Actor.in_trigger`.
 
 `_position`/`_use_position` are real `{x=,y=}` tables, not a pair of
 separate scalar fields -- a coordinate is never meaningfully partial, so
@@ -915,16 +918,29 @@ identity to alias. Nothing else in `Game/*.zak` or the test suite holds a
 -}
 buildPointTable : Value -> Vec2 -> World -> ( Value, World )
 buildPointTable existing point state =
+    buildTable existing [ ( "x", Number point.x ), ( "y", Number point.y ) ] state
+
+
+{-| `buildPointTable`'s `_hotspot` sibling: `{ x, y, width, height }`.
+-}
+buildRectTable : Value -> Rect -> World -> ( Value, World )
+buildRectTable existing rect state =
+    buildTable existing [ ( "x", Number rect.x ), ( "y", Number rect.y ), ( "width", Number rect.width ), ( "height", Number rect.height ) ] state
+
+
+{-| `existing` with `fields` written into it, or a new table with them
+when `existing` isn't a table yet.
+-}
+buildTable : Value -> List ( String, Value ) -> World -> ( Value, World )
+buildTable existing fields state =
     case existing of
         Table _ ->
             ( existing
-            , state
-                |> Zak.setField "x" (Number point.x) existing
-                |> Zak.setField "y" (Number point.y) existing
+            , List.foldl (\( name, value ) -> Zak.setField name value existing) state fields
             )
 
         _ ->
-            Zak.newTable [ ( "x", Number point.x ), ( "y", Number point.y ) ] state
+            Zak.newTable fields state
 
 
 stampActor : Actor -> World -> World
@@ -943,8 +959,11 @@ stampActor actor state =
 
                 ( useValue, state2 ) =
                     buildPointTable (field "_use_position") use.position state1
+
+                ( hotspotValue, state3 ) =
+                    buildRectTable (field "_hotspot") (absHotspot actor) state2
             in
-            state2
+            state3
                 |> Zak.setField "_position" positionValue table
                 |> Zak.setField "_scene" (actor.sceneId |> Maybe.map Engine.idValue |> Maybe.withDefault Nil) table
                 |> Zak.setField "_is_walking" (Bool (Motor.isWalking actor)) table
@@ -953,6 +972,7 @@ stampActor actor state =
                 |> Zak.setField "_direction" (String (Direction.name (shownDirection actor))) table
                 |> Zak.setField "_use_position" useValue table
                 |> Zak.setField "_use_direction" (String (Direction.name use.facing)) table
+                |> Zak.setField "_hotspot" hotspotValue table
                 |> Zak.setField "_is_interactive" (Bool actor.interactive) table
                 |> Zak.setField "_state" (actor.state |> Maybe.map String |> Maybe.withDefault Nil) table
 
@@ -1579,12 +1599,74 @@ natives =
             , ( "is_animating", Zak.nativeExpression "function(actor): return actor._is_animating end" )
             , ( "position", Zak.nativeExpression "function(actor): return actor._position end" )
             , ( "facing", Zak.nativeExpression "function(actor): return actor._direction end" )
-            , ( "is_in_scene", Zak.nativeExpression "function(actor, scene): return actor._scene == scene._id end" )
+            , ( "in_scene", Zak.nativeExpression "function(actor, scene): return actor._scene == scene._id end" )
+            , ( "in_trigger", Zak.nativeFunction inTriggerNative )
             , ( "select", Zak.nativeFunction selectNative )
             , ( "current", Zak.nativeFunction (Engine.reservedGlobal "_current_actor") )
             ]
       )
     ]
+
+
+{-| `Actor.in_trigger(actor, trigger)`, DeloresDev's `isActorInTrigger`:
+whether `actor`'s feet (`_position`) are inside `trigger`'s hotspot
+(`_hotspot`), as TWP's `actorInTrigger` tests them (`actorlib.cpp:306`,
+`Object::contains`). By the same rule as the trigger callbacks
+(`Engine.Trigger.update`, `Rect.isPointInside`), but for any actor, and
+any trigger, armed or not, as in TWP.
+
+Unlike TWP, an actor in another scene than the trigger's, or in none, is
+never in it: positions in two scenes can't be compared. So is one the game
+hasn't stamped yet (`stampActor`).
+-}
+inTriggerNative : List Value -> World -> Result Problem ( Value, World )
+inTriggerNative args world =
+    case args of
+        [ (Table _) as actor, (Table _) as trigger ] ->
+            let
+                field name table =
+                    Zak.getField name table world
+
+                number name table =
+                    case Zak.getField name table world of
+                        Just (Number n) ->
+                            Just n
+
+                        _ ->
+                            Nothing
+
+                feet =
+                    field "_position" actor
+                        |> Maybe.andThen (\position -> Maybe.map2 vec2 (number "x" position) (number "y" position))
+
+                hotspot =
+                    field "_hotspot" trigger
+                        |> Maybe.andThen
+                            (\rect ->
+                                Maybe.map4 Rect (number "x" rect) (number "y" rect) (number "width" rect) (number "height" rect)
+                            )
+
+                sameScene =
+                    case ( field "_scene" actor, field "_scene" trigger ) of
+                        ( Just (Number a), Just (Number b) ) ->
+                            a == b
+
+                        _ ->
+                            False
+
+                inside =
+                    sameScene && (Maybe.map2 Rect.isPointInside feet hotspot |> Maybe.withDefault False)
+            in
+            Ok ( Bool inside, world )
+
+        [ (Table _), other ] ->
+            Err (TypeError { expected = "a trigger table", got = other })
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "an actor table", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
 
 
 {-| `Actor.say_line(actor, line, ...)` — queues a `"say_line"` effect naming

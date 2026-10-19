@@ -151,7 +151,7 @@ gasOffTrigger = define_object("gasOffTrigger", {
   - when the trigger has `once`, it calls `Scene.enable_trigger(trigger, false)`;
   - it runs `trigger_enter` or `trigger_leave` inside `Thread.start`. That makes it a local thread, as in TWP: the body can wait, and the thread is stopped on a room change.
 - **Dropped,** because nothing ported or planned uses them: `any_actor`, `trigger_on`, the combined `trigger(actor, state)` form, `addTrigger`'s `code` argument, and `removeTrigger`.
-- **Deferred:** `Actor.is_in_trigger(actor, trigger)`. Only SheriffsOffice uses it.
+- **`Actor.in_trigger(actor, trigger)`** (2026-10-19), DeloresDev's `isActorInTrigger`: whether the actor's feet are inside the trigger's hotspot, by the same test as the callbacks, but for any actor (the SheriffsOffice asks about the Sheriff) and any trigger, armed or not, as TWP's `actorInTrigger`. Unlike TWP, an actor in another scene is never in it. The hotspot reaches Zak stamped as `_hotspot` (`Engine.Actor.stampActor`).
 
 ### Elm side
 

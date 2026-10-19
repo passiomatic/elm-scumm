@@ -716,7 +716,7 @@ to the reserved global `_current_scene` (`nil` for a scene with none).
 A native only sees the `World`, never the game's scenes, so the game stamps
 this before calling into Zak, as it stamps the actors' live state
 (`Actor.refreshLiveState`): before every engine-called global
-(`Main.callZak`), and in `ChangeScene` before the new scene's `enter`, so
+(`Main.callZak`), and in `SceneEnterFrom` before the new scene's `enter`, so
 `enter` sees the scene it's entering.
 -}
 stampCurrent : Scene -> World -> World
@@ -786,8 +786,8 @@ enableTriggerNative args world =
 {-| `Scene.enter_from(door)` — queues an `"enter_scene"` effect naming the
 live selection (`Engine.currentActorId state`, resolved from the reserved
 `_current_actor` global `Actor.select` maintains) and `door`'s own id,
-bridged into `Engine.WorldChange.ChangeScene` by `Engine.toWorldChange`
-(the existing, real mechanism `Main.elm`'s `ChangeScene` handler already
+bridged into `Engine.WorldChange.SceneEnterFrom` by `Engine.toWorldChange`
+(the existing, real mechanism `Main.elm`'s `SceneEnterFrom` handler already
 implements in full: finds the destination scene off `door`'s own
 `sceneId`, positions/faces the entering actor at `door`'s own
 `usePosition`/`useDirection`, runs the old scene's `exit` and the new
@@ -799,7 +799,7 @@ otherwise. The selected actor's id travels inside the effect's own args,
 like every other effect's subject, so `Engine.toWorldChange` needs
 nothing but the effect itself.
 
-No validation here beyond resolving `door` to an id: `ChangeScene`'s own
+No validation here beyond resolving `door` to an id: `SceneEnterFrom`'s own
 handler already has real error paths (`ScriptError`, not a crash) for a
 door with no `sceneId`, or a `sceneId` that doesn't resolve to a real
 scene — duplicating those checks here would just be two places that can
@@ -894,7 +894,7 @@ itself, explicitly, via `Thread.wait_for(time)`, matching both real
 DeloresDev's own `overlayColorTo(...)`/`breaktime(...)` idiom and real
 `engines/twp`'s own `roomFade(...)`/`breaktime(...)` idiom (neither
 reference engine fires a scene-transition effect automatically — see
-`Main.elm`'s `ChangeScene` handler, which used to).
+`Main.elm`'s `SceneEnterFrom` handler, which used to).
 
 Validated against `SceneFx.fromName` itself (not a separately-maintained
 list of valid names here) so this native and the actual `WorldChange`

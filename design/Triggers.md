@@ -123,7 +123,7 @@ Counted over `Scripts/` in DeloresDev:
   - `_add_undefined_object` (`Game/SystemHelpers.zak`) gives each one a Zak table, when the script doesn't define it.
 - **`Engine.Trigger`** (`src/Engine/Trigger.elm`): the `Triggers` type, `arm`, `disable` and `update`.
 - **`Main`:**
-  - `ChangeRoom` arms the new room (`Model.triggers`);
+  - `SceneEnterFrom` arms the new scene (`Model.triggers`);
   - the `updateTriggers` frame step runs after `applyChanges` and calls `_on_trigger` for each crossing;
   - `TriggerDisabled` disables one.
 - **`Scene.enable_trigger(trigger, false)`** (`src/Engine/Scene.elm`) queues `disable_trigger`, which becomes `TriggerDisabled`. `true` is an error until re-enabling is decided.
@@ -163,7 +163,7 @@ gasOffTrigger = define_object("gasOffTrigger", {
 
   The containment test is `Rect.isPointInside (Actor.absHotspot trigger) feet`. `feet` is the selected actor's `absAnchor`, the same point stamped as `_position`.
 - **`Model.triggers`:**
-  - re-armed in `ChangeRoom`, after the actors are placed and before the enter changes are applied, as DeloresDev arms them before `enter`: an `enter` that disables a trigger wins;
+  - re-armed in `SceneEnterFrom`, after the actors are placed and before the enter changes are applied, as DeloresDev arms them before `enter`: an `enter` that disables a trigger wins;
   - the old room's triggers are dropped without a leave, as in TWP.
 - **New frame step `updateTriggers`:**
   - it goes right after `applyChanges`, so teleports from `place_at` count;

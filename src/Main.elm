@@ -151,7 +151,7 @@ type alias PlayingModel =
     , fx : SceneFx
 
     -- The current scene's armed triggers (`Engine.Trigger`), armed by
-    -- `ChangeScene` and run each frame by `updateTriggers`.
+    -- `SceneEnterFrom` and run each frame by `updateTriggers`.
     , triggers : Triggers
 
     -- Whether `Engine.Ui.DebugOverlay` is drawn over the scene; the `d`
@@ -481,7 +481,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts =
             Zak.init (Natives.natives ++ Actor.natives ++ Scene.natives ++ Sound.natives ++ Boot.natives sourceTexts)
                 |> Zak.setThreadOwner Engine.gameThreadsOwner
 
-        -- A placeholder camera only: the first `ChangeScene` (from the
+        -- A placeholder camera only: the first `SceneEnterFrom` (from the
         -- boot scripts, applied in `startPlaying`) builds the real one.
         ( width, height ) =
             cameraSize defaultSceneScaling
@@ -595,7 +595,7 @@ update msg model =
 `consoleLogs` (a script's own `Debug.log*`, plus the engine's own
 `logError`s) goes to the browser console, and the buffer is emptied.
 Draining here, once, rather than next to each of the many places a line
-can be added (clicks, ticks, `ChangeScene`, `callGlobal`, ...), means a
+can be added (clicks, ticks, `SceneEnterFrom`, `callGlobal`, ...), means a
 new one can't forget to.
 -}
 withConsoleLogs : ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
@@ -1296,7 +1296,7 @@ startPlaying time loading sourceTexts loadedScenes spriteSheetData textures cost
                 |> Dict.fromList
 
         -- Every loaded scene's own geometry becomes real,
-        -- clickable object-actors. `ChangeScene`'s own handler only
+        -- clickable object-actors. `SceneEnterFrom`'s own handler only
         -- ever updates the *arriving* actor's record, it never
         -- creates a destination scene's object-actors, so this is
         -- the one place that has to happen for any of them. Each
@@ -1381,7 +1381,7 @@ startPlaying time loading sourceTexts loadedScenes spriteSheetData textures cost
         -- Placing the starting actor into the starting scene is now
         -- real content too -- `Boot.zak`'s own `main()` ends with a
         -- real `Scene.enter_from(Diner.MainStreetDoor)` call, which
-        -- queues its own `ChangeScene` effect exactly like any other
+        -- queues its own `SceneEnterFrom` effect exactly like any other
         -- door transition, already applied above as part of
         -- `changes`/`afterBoot`. Nothing left to synthesize here --
         -- `afterBoot` already reflects it. Only the "did boot even
@@ -2162,7 +2162,7 @@ applyChangesHelp dt changes model =
                     in
                     applyChangesHelp dt (warnings ++ rest) { model | scenes = Scene.setWalkboxVisible sceneId name visible model.scenes }
 
-                ChangeScene actorId doorId ->
+                SceneEnterFrom actorId doorId ->
                     let
                         -- Captured before `scene` below is reassigned to
                         -- the destination scene -- `runExit` needs to
@@ -2586,7 +2586,7 @@ here anymore) and this actor's own anchor Y (`pivot.y`, below) -- not raw
 amount for the default anchor, at the feet.
 
 `pivot` (`Actor.absAnchor size actor`, the "where this actor is actually
-standing" point `walkTo`/`isCloseTo`/`ChangeScene` already use) is passed
+standing" point `walkTo`/`isCloseTo`/`SceneEnterFrom` already use) is passed
 through to `Engine.Actor.toEntity` alongside `scale` itself, not just
 used for the scale-curve lookup above -- `scale` needs to pivot around
 this exact same point when it's actually applied to the sprite

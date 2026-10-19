@@ -243,7 +243,7 @@ suite =
             , test "enter_scene" <|
                 \_ ->
                     Engine.toWorldChange (Effect "enter_scene" [ Number 1000, Number 3000 ])
-                        |> Expect.equal (Just (ChangeScene 1000 3000))
+                        |> Expect.equal (Just (SceneEnterFrom 1000 3000))
             , test "play_animation, loop = False" <|
                 \_ ->
                     Engine.toWorldChange (Effect "play_animation" [ Number 1000, String "kick_back", Bool False ])

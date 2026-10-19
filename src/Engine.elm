@@ -239,7 +239,7 @@ type WorldChange
     | ActorLockFacing ActorId (Maybe Direction)
     | ActorPlayAnimation ActorId String Bool
     | ActorSetState ActorId String Bool
-    | ChangeScene ActorId ActorId
+    | SceneEnterFrom ActorId ActorId
     | CreateActor ActorId String Value
     | SelectActor ActorId
     | ActorPlaceAtPosition ActorId SceneId Vec2 (Maybe Direction)
@@ -386,7 +386,7 @@ hostChange effectName args =
             Just (SceneSetWalkboxVisible (round id) name visible)
 
         ( "enter_scene", [ Number subjectId, Number doorId ] ) ->
-            Just (ChangeScene (round subjectId) (round doorId))
+            Just (SceneEnterFrom (round subjectId) (round doorId))
 
         ( "start_fx", [ String name, Number time ] ) ->
             SceneFx.fromName name time |> Maybe.map StartFx

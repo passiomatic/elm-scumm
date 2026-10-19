@@ -1030,7 +1030,7 @@ suite =
                 Zak.run "return Scene.current()" stampedState
                     |> Result.map Tuple.first
                     |> Expect.equal (Ok sceneTable)
-        , describe "Scene.enter_from(door) -- queues an enter_scene effect naming the live Actor.select-ed actor and the door's own id, bridged into Engine.WorldChange.ChangeScene by Main.elm's own handler (out of reach at this native-dispatch layer -- see that handler's own tests/doc)" <|
+        , describe "Scene.enter_from(door) -- queues an enter_scene effect naming the live Actor.select-ed actor and the door's own id, bridged into Engine.WorldChange.SceneEnterFrom by Main.elm's own handler (out of reach at this native-dispatch layer -- see that handler's own tests/doc)" <|
             [ test "queues an enter_scene effect naming the live selected actor and the door's own id" <|
                 \_ ->
                     case

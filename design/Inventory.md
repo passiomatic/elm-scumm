@@ -9,7 +9,7 @@ How DeloresDev's inventory works, what this engine has decided to port, and wher
 | Piece | Where |
 |---|---|
 | Item store, per actor | `Game/InventoryHelpers.zak`: `const _inventory` (actor `_id` → array of item tables), `define_inventory`, `get_inventory`/`set_inventory`, `in_inventory`, `pickup_object`, `remove_inventory` |
-| Items | `Game/Inventory.zak`: `const Inventory = { assignment, camera, photo, glass, thimbleconPoster, bottle, screwdriver }`, with DeloresDev's names and icons. The glass's icon and name follow what it holds (`get_value`). `photo` is a template: each shot adds a clone of it (`design/Stories.md`) |
+| Items | `Game/Items.zak`: `const Items = { assignment, camera, photo, glass, thimbleconPoster, bottle, screwdriver }`, with DeloresDev's names and icons. The glass's icon and name follow what it holds (`get_value`). `photo` is a template: each shot adds a clone of it (`design/Stories.md`) |
 | Start items | `Game/Boot.zak` `main()`: picks up the assignment and the camera (DeloresDev's `StartScreen.dinky` start). `DEBUG_SCENARIO = "Photograph Ransome Poster"` also gives the full glass, as DeloresDev's debug scenario does, since its real source, Sandy's dialogue, isn't ported |
 | Engine view of the inventory | Main.elm `refreshInventory`: calls the ENGINE-CALLED `_inventory_view()` **every frame** (read-only, like the hover text) |
 | Layout / hit-test / drawing | `src/Engine/Ui/Inventory.elm` (`layout`, `hitTest`, `entities`), in **screen pixels** |
@@ -61,7 +61,7 @@ Removed from Elm: the `$Inventory` pseudo-room (`Engine.inventoryId`/`Engine.inv
    - the MainStreet ↔ AStreet doors, and untouchable when gone (`Actor.set_state(obj, "gone")`);
    - the right-click verb pop-up: it's the only way to reach `verb_pick_up`, since the bottle's default verb is look at;
    - the reach animation (`_reach_for` in `_call_verb`, see `design/Verb System.md`);
-   - `Inventory.bottle` and AStreet's `bottle` (`reach = REACH_LOW`, `verb_pick_up` → `pickup_object(Inventory.bottle)` plus `"gone"`).
+   - `Items.bottle` and AStreet's `bottle` (`reach = REACH_LOW`, `verb_pick_up` → `pickup_object(Items.bottle)` plus `"gone"`).
    - Not yet played through end to end: Delores can't walk to the bottle's end of AStreet (see the known issue below).
 3. ~~**Drag-and-drop:**~~ **Done** (2026-10-09): mouse down/drag/up input and a port of `dragInventory`, without the stale drop target and with one `verb_ok` rule for drags and their dispatch, dropping onto an item or a room object/actor. First use: the camera's `verb_take_photo`, a minimal `takePhoto` (walk up to the subject, the `take_photo_*` animations, the film count). Not yet: the photo item it adds, the "already took a photo" check, stories, the flash and the sound.
 

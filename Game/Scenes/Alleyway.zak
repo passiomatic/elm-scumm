@@ -164,7 +164,7 @@ let defineAlleyway = function():
                 if self.stuck:
                     Actor.say_line(Delores, "It's glued on and I can't pull it off.")
                 else:
-                    pickup_object(Inventory.thimbleconPoster)
+                    pickup_object(Items.thimbleconPoster)
                     Actor.set_interactive(Alleyway.coveredRansomePoster, false)
                     Actor.set_state(self, "off")
                     Actor.set_visible(self, false)
@@ -176,11 +176,11 @@ let defineAlleyway = function():
             # Real `VERB_OK(dissolve)`/`VERB(dissolve)`: the polluted water
             # from Main Street's hydrant loosens the glue.
             verb_ok_dissolve = function(self, noun2 = nil):
-                return noun2 == Inventory.glass and Inventory.glass.filled_with != nil
+                return noun2 == Items.glass and Items.glass.filled_with != nil
             end,
             verb_dissolve = function(self, noun2):
-                if noun2 == Inventory.glass:
-                    Inventory.glass.fill_with(Inventory.glass, nil)
+                if noun2 == Items.glass:
+                    Items.glass.fill_with(Items.glass, nil)
                     Actor.say_line(Delores, "Maybe the water will dissolve the glue.")
                     self.stuck = false
                 end

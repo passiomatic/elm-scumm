@@ -4,9 +4,9 @@
 #  `Scripts/Helpers/InventoryHelpers.dinky` -- same model, same names
 #  (underscored): an inventory item is a plain Zak table, defined with
 #  `define_inventory` and kept separate from any scene object (picking up a
-#  scene object means `pickup_object(Inventory.bottle)` *plus* the scene
+#  scene object means `pickup_object(Items.bottle)` *plus* the scene
 #  object hiding itself -- the caller's job, exactly as in the real game).
-#  Items live in `Game/Inventory.zak`'s `Inventory` table.
+#  Items live in `Game/Items.zak`'s `Items` table.
 #
 #  Ownership is per actor: `_inventory` maps an actor's `_key` to an array
 #  of item tables. The engine draws the *current* actor's items, asking
@@ -46,7 +46,7 @@ let define_inventory = function(name, table):
     Array.push(_inventory_names, name)
     table._key = name
     table._is_inventory = true
-    _check_verbs(table, String.format("Inventory.%s", [name]))
+    _check_verbs(table, String.format("Items.%s", [name]))
     return table
 end
 

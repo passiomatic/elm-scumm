@@ -89,7 +89,7 @@ parameter instead.
 
 `Flash` is DeloresDev's `overlayFlashColor(color, time)`: `color` at its
 own alpha, fading linearly to clear over `time` (the camera's shot,
-`Inventory.zak`). The docs only say it "flashes an overlay color for
+`Items.zak`). The docs only say it "flashes an overlay color for
 time seconds"; the fade is our choice. It shares the one `fx` slot, so
 it replaces a running transition, unlike DeloresDev's, which is separate
 from its overlay color.

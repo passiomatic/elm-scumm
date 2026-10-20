@@ -213,16 +213,16 @@ let defineMainStreet = function():
             smell_count = 0,
             isWaterSource = true,
             verb_ok_fill = function(self, noun2 = nil):
-                return noun2 == Inventory.glass and Inventory.glass.filled_with == nil and self.isWaterSource
+                return noun2 == Items.glass and Items.glass.filled_with == nil and self.isWaterSource
             end,
             verb_fill = function(self, noun2):
-                if noun2 == Inventory.glass:
+                if noun2 == Items.glass:
                     Thread.with_input_off(function():
                         Actor.play_animation(Delores, "reach_med")
                         Thread.wait_for(0.25)
                         Sound.play_at(Sounds.water_fill_glass, self)
                         Thread.wait_for(1.5)
-                        Inventory.glass.fill_with(Inventory.glass, "water")
+                        Items.glass.fill_with(Items.glass, "water")
                         Actor.play_animation(Delores, "stand")
                         Actor.say_line(Delores, "That should do it.")
                         return nil

@@ -40,9 +40,9 @@
 #      real object has no `verb_look_at` of its own.
 #    - Dave's `for_story`/`photo_name` switch to "danger_job"/"Dave and
 #      the fireballs" with the valve cranked: that branch isn't ported.
-#    - radio's real VERB(empty) (needs Inventory.glass/.screwdriver -- no
+#    - radio's real VERB(empty) (needs Items.glass/.screwdriver -- no
 #      inventory-item system) -- neither VERB_OK(empty) nor VERB(empty) are
-#      ported, unlike dance below, since there's no Inventory.glass to
+#      ported, unlike dance below, since there's no Items.glass to
 #      guard against or interact with at all yet. VERB(lookat)/an on-off
 #      VERB(use) toggle are ported, via `Actor.set_state`/`Actor.state`
 #      (the real object gets the same toggle from `on_off_verbs`, not
@@ -251,7 +251,7 @@ let Diner = define_scene("Diner", {
 
         # Real `VERB_OK(dance) {return state == "on" }` (Diner.dinky:292),
         # ported as-is -- fully self-contained (only reads this object's own
-        # `state`), unlike `empty`'s VERB_OK (needs Inventory.glass, still
+        # `state`), unlike `empty`'s VERB_OK (needs Items.glass, still
         # out of scope -- see this file's own header). Not consumed by
         # anything yet: `_call_verb` doesn't check `verb_ok_*` today, and
         # neither does real `_callVerb`'s own no-noun2 path -- see

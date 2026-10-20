@@ -996,7 +996,7 @@ inventoryHelpersSource =
         Array.push(_inventory_names, name)
         table._key = name
         table._is_inventory = true
-        _check_verbs(table, String.format("Inventory.%s", [name]))
+        _check_verbs(table, String.format("Items.%s", [name]))
         return table
     end
 

@@ -251,7 +251,7 @@ let defineNickel = function():
             to_door = function(): return AStreet.nickelDoor end,
             # Real `VERB_PRE(open)`: not without the camera.
             verb_open = function(self, noun2 = nil):
-                if not in_inventory(Inventory.camera):
+                if not in_inventory(Items.camera):
                     Actor.say_line(Actor.current(), "I should find the camera before setting out. Natalie said it is in the file cabinet.")
                     return nil
                 end
@@ -325,17 +325,17 @@ let defineNickel = function():
             is_drawer = true,
             open_count = 0,
             verb_look_in = function(self):
-                if in_inventory(Inventory.camera):
+                if in_inventory(Items.camera):
                     Actor.say_line(Actor.current(), "It's empty.")
                 else:
                     Actor.say_line(Actor.current(), "There's the camera.")
-                    pickup_object(Inventory.camera, Delores)
+                    pickup_object(Items.camera, Delores)
                     actor_quick_reach(Actor.current(), REACH_MED)
                 end
                 return nil
             end,
             verb_look_at = function(self):
-                if in_inventory(Inventory.camera):
+                if in_inventory(Items.camera):
                     Actor.say_line(Actor.current(), "This is where I found the camera. The cabinet is empty now.")
                 else:
                     Actor.say_line(Actor.current(), "This is where Natalie said the camera should be.", once("Nickel.fileDrawer.look_at", "Must be a treasure trove of old stories in there."))
@@ -346,7 +346,7 @@ let defineNickel = function():
                 _base_drawer.verb_open(self, noun2)
                 let count = self.open_count
                 self.open_count = count + 1
-                if count % 4 == 0 and not in_inventory(Inventory.camera):
+                if count % 4 == 0 and not in_inventory(Items.camera):
                     Actor.say_line(Delores, "I should look in the drawer and see if the camera is here, like Natalie said.")
                 end
                 return nil

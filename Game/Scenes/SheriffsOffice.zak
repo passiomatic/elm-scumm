@@ -151,7 +151,7 @@ let defineSheriffsOffice = function():
                 self.start_routine(self, self.sheriff_fussing)
             end
 
-            if not in_inventory(Inventory.jailKey):
+            if not in_inventory(Items.jailKey):
                 let shown = Note.is_active_story("seeing_double")
                 Actor.set_visible(self.jailKey, shown)
                 Actor.set_interactive(self.jailKey, shown)
@@ -520,7 +520,7 @@ let defineSheriffsOffice = function():
                         return nil
                     end)
                 else:
-                    pickup_object(Inventory.jailKey)
+                    pickup_object(Items.jailKey)
                     Actor.set_state(self, GONE)
                 end
                 return nil
@@ -678,7 +678,7 @@ let defineSheriffsOffice = function():
                 return nil
             end,
 
-            verb_ok_unlock_with = function(self, noun2 = nil): return not self.open and noun2 == Inventory.jailKey end,
+            verb_ok_unlock_with = function(self, noun2 = nil): return not self.open and noun2 == Items.jailKey end,
             verb_unlock_with = function(self, noun2):
                 if Actor.is_interactive(SheriffsOffice.sheriffCoroner):
                     Actor.say_line(Delores, "I don't want to let him out while they are so upset.")

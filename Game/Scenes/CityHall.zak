@@ -58,10 +58,10 @@ let defineCityHall = function():
                 return nil
             end,
             verb_ok_fill = function(self, noun2 = nil):
-                return noun2 == Inventory.glass
+                return noun2 == Items.glass
             end,
             verb_fill = function(self, noun2):
-                if noun2 == Inventory.glass:
+                if noun2 == Items.glass:
                     self.verb_look_at(self)
                 end
                 return nil

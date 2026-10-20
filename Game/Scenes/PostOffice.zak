@@ -193,7 +193,7 @@ let definePostOffice = function():
             end,
 
             verb_ok_vandalize_with = function(self, noun2 = nil):
-                return not self.broken and noun2 == Inventory.screwdriver
+                return not self.broken and noun2 == Items.screwdriver
             end,
             verb_vandalize_with = function(self, noun2):
                 self.broken = true

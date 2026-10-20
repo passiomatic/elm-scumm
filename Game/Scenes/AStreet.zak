@@ -293,7 +293,7 @@ let defineAStreet = function():
                 return nil
             end,
             verb_pick_up = function(self):
-                pickup_object(Inventory.bottle)
+                pickup_object(Items.bottle)
                 Actor.set_state(self, GONE)
                 return nil
             end

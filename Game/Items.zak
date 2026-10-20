@@ -2,9 +2,10 @@
 #
 #  Inventory items -- ported from real DeloresDev's own
 #  `Scripts/Inventory.dinky`, which defines every item as a field of an
-#  "Inventory" pseudo-room. Here it's a plain `Inventory` table instead (no
-#  scene needed: an item is never drawn in a scene), keeping the same
-#  `Inventory.<item>` access every real script uses. Icons are frame names
+#  "Inventory" pseudo-room, so its scripts write `Inventory.bottle`. Here
+#  it's a plain `Items` table instead (no scene needed: an item is never
+#  drawn in a scene), and scripts write `Items.bottle`: the item, not
+#  something already in an inventory. Icons are frame names
 #  in `SpriteSheets/Inventory.json` (DeloresDev's own sheet, copied as is).
 #
 #  Ported so far: the two items Delores starts with (real
@@ -31,7 +32,7 @@ let _photo_name = function(subject):
     return get_value(subject, name)
 end
 
-const Inventory = {
+const Items = {
     # Real `assignment` (`Inventory.dinky:291-306`).
     assignment = define_inventory("assignment", {
         icon = "tasks",
@@ -87,7 +88,7 @@ const Inventory = {
         #      towards its `photo_dir` (or the subject); or, for an item,
         #      turn around. Then the `take_photo_*` animations at the
         #      subject's `photo_reach` height.
-        #   3. A new photo (`Inventory.photo`, cloned) goes into the
+        #   3. A new photo (`Items.photo`, cloned) goes into the
         #      inventory, "of" the subject.
         #   4. Each story in the subject's `for_story` goes to `Note`. On
         #      an active one, a "good shot" line; otherwise the subject's
@@ -125,7 +126,7 @@ const Inventory = {
             end
             Array.push(_photos_taken, taken_key)
 
-            let photo = Table.clone(Inventory.photo)
+            let photo = Table.clone(Items.photo)
             photo.photo_of_key = subject._key
             let article = get_value(subject, Table.get_default(subject, "article", "a"))
             if article == nil or article == "" or "photo_name" in subject:
@@ -195,7 +196,7 @@ const Inventory = {
                 end
                 if Note.is_active_story(story):
                     said_good = true
-                    # bounceInventory(Inventory.assignment) -- not ported yet
+                    # bounceInventory(Items.assignment) -- not ported yet
                     Actor.say_line(actor, Random.pick([
                         "That's a good shot!",
                         "Natalie will love this one!",

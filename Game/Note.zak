@@ -8,10 +8,10 @@
 #  ending. See `design/Stories.md`.
 #
 #  DeloresDev's Note is a close-up room (the assignment sheet) that also
-#  owns this state. Here it's a plain `Note` table, like `Inventory`, so
+#  owns this state. Here it's a plain `Note` table, like `Items`, so
 #  every call keeps the real shape: `Note.is_active_story(...)`. The
 #  close-up itself isn't ported: reading the assignment says the stories
-#  instead (`Inventory.assignment`'s `verb_read`).
+#  instead (`Items.assignment`'s `verb_read`).
 #
 #  Not ported yet:
 #    - persistence: `completed_stories` is a private pref in DeloresDev,

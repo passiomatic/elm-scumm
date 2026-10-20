@@ -266,27 +266,27 @@ let defineBathroom = function():
                 return nil
             end,
             verb_ok_repair = function(self, noun2 = nil):
-                return Bathroom.sinkFaucet.broken and Bathroom.lights_on and noun2 == Inventory.screwdriver
+                return Bathroom.sinkFaucet.broken and Bathroom.lights_on and noun2 == Items.screwdriver
             end,
             verb_repair = function(self, noun2):
                 Bathroom.sinkFaucet.verb_repair(Bathroom.sinkFaucet, noun2)
                 return nil
             end,
             verb_ok_fill = function(self, noun2 = nil):
-                return Actor.state(Bathroom.sinkFaucet) == ON and Bathroom.lights_on and noun2 == Inventory.glass and Inventory.glass.filled_with == nil
+                return Actor.state(Bathroom.sinkFaucet) == ON and Bathroom.lights_on and noun2 == Items.glass and Items.glass.filled_with == nil
             end,
             verb_fill = function(self, noun2):
-                if noun2 == Inventory.glass:
-                    Bathroom.sinkFaucet.verb_fill(Bathroom.sinkFaucet, Inventory.glass)
+                if noun2 == Items.glass:
+                    Bathroom.sinkFaucet.verb_fill(Bathroom.sinkFaucet, Items.glass)
                 end
                 return nil
             end,
             verb_ok_empty = function(self, noun2 = nil):
-                return Bathroom.lights_on and noun2 == Inventory.glass and Inventory.glass.filled_with != nil
+                return Bathroom.lights_on and noun2 == Items.glass and Items.glass.filled_with != nil
             end,
             verb_empty = function(self, noun2):
-                if noun2 == Inventory.glass:
-                    Inventory.glass.fill_with(Inventory.glass, nil)
+                if noun2 == Items.glass:
+                    Items.glass.fill_with(Items.glass, nil)
                     Sound.play_at(Sounds.water_pour, self)
                     Actor.say_line(Actor.current(), "Down the drain.")
                 end
@@ -371,7 +371,7 @@ let defineBathroom = function():
             end,
 
             verb_ok_repair = function(self, noun2 = nil):
-                return self.broken and Bathroom.lights_on and noun2 == Inventory.screwdriver
+                return self.broken and Bathroom.lights_on and noun2 == Items.screwdriver
             end,
             verb_repair = function(self, noun2):
                 self.broken = false
@@ -390,17 +390,17 @@ let defineBathroom = function():
             end,
 
             verb_ok_fill = function(self, noun2 = nil):
-                return Actor.state(self) == ON and Bathroom.lights_on and noun2 == Inventory.glass and Inventory.glass.filled_with == nil
+                return Actor.state(self) == ON and Bathroom.lights_on and noun2 == Items.glass and Items.glass.filled_with == nil
             end,
             verb_fill = function(self, noun2):
-                if noun2 == Inventory.glass:
+                if noun2 == Items.glass:
                     let faucet = self
                     Thread.with_input_off(function():
                         Actor.play_animation(Delores, "reach_med")
                         Thread.wait_for(0.25)
                         Sound.play_at(Sounds.water_fill_glass, faucet)
                         Thread.wait_for(1.5)
-                        Inventory.glass.fill_with(Inventory.glass, "water")
+                        Items.glass.fill_with(Items.glass, "water")
                         Actor.play_animation(Delores, "stand")
                         Actor.say_line(Delores, "That should do it.")
                         return nil
@@ -511,7 +511,7 @@ let defineBathroom = function():
             verb_ok_pick_up = function(self, noun2 = nil): return Bathroom.lights_on end,
             verb_pick_up = function(self):
                 if Bathroom.lights_on:
-                    pickup_object(Inventory.screwdriver)
+                    pickup_object(Items.screwdriver)
                     Actor.set_state(self, GONE)
                 else:
                     Actor.say_line(Actor.current(), "It's too dark to see.")

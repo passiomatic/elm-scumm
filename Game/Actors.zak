@@ -91,7 +91,7 @@ let define_all_actors = function():
         # so does this, with input off as in a yack; "assignment_done"
         # leads to the ending, which isn't ported.
         verb_ok_take_from = function(self, noun2 = nil):
-            return noun2 == Inventory.assignment or (noun2 != nil and "is_photo" in noun2)
+            return noun2 == Items.assignment or (noun2 != nil and "is_photo" in noun2)
         end,
         verb_take_from = function(self, noun2):
             if Note.is_done():

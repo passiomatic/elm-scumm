@@ -210,12 +210,12 @@ let defineQuickiePal = function():
                 return nil
             end,
             verb_ok_empty = function(self, noun2 = nil):
-                return noun2 == Inventory.glass and Inventory.glass.filled_with != nil and not self.poisoned
+                return noun2 == Items.glass and Items.glass.filled_with != nil and not self.poisoned
             end,
             verb_empty = function(self, noun2):
-                if noun2 == Inventory.glass:
+                if noun2 == Items.glass:
                     self.poisoned = true
-                    Inventory.glass.fill_with(Inventory.glass, nil)
+                    Items.glass.fill_with(Items.glass, nil)
                     Sound.play_at(Sounds.water_pour, self)
                     Actor.say_line(Delores, "Drink up!")
                 end
@@ -269,7 +269,7 @@ let defineQuickiePal = function():
 
             verb_look_at = function(self):
                 if self.taken_one:
-                    Inventory.ransomeCandy.verb_look_at(Inventory.ransomeCandy)
+                    Items.ransomeCandy.verb_look_at(Items.ransomeCandy)
                     return nil
                 end
                 # A cutscene in the real game; here it runs with input off
@@ -291,7 +291,7 @@ let defineQuickiePal = function():
                 if self.taken_one:
                     Actor.say_line(Leonard, "It's one per customer. Corporate policy.")
                 else:
-                    pickup_object(Inventory.ransomeCandy)
+                    pickup_object(Items.ransomeCandy)
                     Actor.set_state(QuickiePal.ransomeCandy, GONE)
                     self.taken_one = true
                 end

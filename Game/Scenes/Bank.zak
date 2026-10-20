@@ -155,7 +155,7 @@ let defineBank = function():
                 return nil
             end,
             verb_pick_up = function(self):
-                pickup_object(Inventory.strangeDevice)
+                pickup_object(Items.strangeDevice)
                 Actor.set_state(self, GONE)
                 if not self.looked_at:
                     self.verb_look_at(self)

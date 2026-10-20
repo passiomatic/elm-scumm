@@ -65,7 +65,7 @@ include("SystemHelpers.zak")
 # Inventory: the helpers (real `InventoryHelpers.dinky`), then the item
 # definitions themselves (real `Inventory.dinky`).
 include("InventoryHelpers.zak")
-include("Inventory.zak")
+include("Items.zak")
 
 # The story system: the assignment's stories and which are photographed
 # (real `Note.dinky`, a room there, a plain table here).
@@ -155,8 +155,8 @@ let start_debug_scenario = function(name):
         Actor.set_state(Bathroom.bathroomDoor, OPEN)
         # Sandy's dialogue gives the glass, empty; this one is full, ready
         # for the Alleyway poster.
-        pickup_object(Inventory.glass, Delores, true)
-        Inventory.glass.fill_with(Inventory.glass, "water")
+        pickup_object(Items.glass, Delores, true)
+        Items.glass.fill_with(Items.glass, "water")
     else if name == "Bathroom Power On":
         Bathroom.has_power = true
         Bathroom.tried_switch = true
@@ -174,7 +174,7 @@ let start_debug_scenario = function(name):
         Bank.open = true
         return Bank.frontDoor
     else if name == "Rotate Valve":
-        pickup_object(Inventory.screwdriver, Delores, true)
+        pickup_object(Items.screwdriver, Delores, true)
         # Diner.first_time = NO -- not ported: it skips Sandy's first-visit yack, and yacks aren't ported
     else:
         Debug.log_warning(String.format("Unknown debug scenario: %s", [name]))
@@ -205,8 +205,8 @@ let main = function():
     # Real `StartScreen.dinky`'s own start: Delores already has her
     # assignment (and, when skipping the intro, the camera). Silent, as
     # `Boot.dinky:145-146` picks them up when skipping it.
-    pickup_object(Inventory.assignment, Delores, true)
-    pickup_object(Inventory.camera, Delores, true)
+    pickup_object(Items.assignment, Delores, true)
+    pickup_object(Items.camera, Delores, true)
     let start_door = nil
     if DEBUG_SCENARIO != nil:
         start_door = start_debug_scenario(DEBUG_SCENARIO)

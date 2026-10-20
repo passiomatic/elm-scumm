@@ -181,7 +181,7 @@ let defineNickel = function():
                 "Let's take a look at your photos...",
                 "Why don't we take a quick look at your photos..."
             ]))
-            Thread.wait_while_talking(Natalie)
+            Actor.wait_while_talking(Natalie)
             self.stop_typing(self)
             actor_quick_reach(Delores, REACH_MED)
             let actor = Actor.current()
@@ -207,7 +207,7 @@ let defineNickel = function():
                             "Uninteresting...", "Mundane...", "Amateurish..."
                         ]))
                     end
-                    Thread.wait_while_talking(Natalie)
+                    Actor.wait_while_talking(Natalie)
                 end
             end
             if good_count == 0 and bad_count == 0:
@@ -219,17 +219,17 @@ let defineNickel = function():
             else:
                 Actor.say_line(Natalie, "There are some good shots in there!")
             end
-            Thread.wait_while_talking(Natalie)
+            Actor.wait_while_talking(Natalie)
             set_inventory(actor, Array.filter(get_inventory(actor), function(photo):
                 return not ("is_photo" in photo) or Note.is_active_story(photo.photo_for_story) or photo.keep_photo
             end))
             if bad_count > 0:
                 Sound.play(Sounds.discard_photos)
                 Actor.say_line(Natalie, "Let me get rid of the bad ones.")
-                Thread.wait_while_talking(Natalie)
+                Actor.wait_while_talking(Natalie)
                 if good_count > 0:
                     Actor.say_line(Natalie, "You keep the good ones until you've finished today's work.")
-                    Thread.wait_while_talking(Natalie)
+                    Actor.wait_while_talking(Natalie)
                 end
             end
             if good_count != 0 or bad_count != 0:

@@ -108,7 +108,7 @@ One phase at a time, with a review after each.
 
    The one-frame delay on `_is_talking`/`_is_walking` was already fixed (`expectLiveState`).
 3. ~~**The input lock (`inputOff`):**~~ **Done** (2026-10-09):
-   - `Thread.with_input_off(body)` (`Game/SystemHelpers.zak`) runs `body` as a thread owned by `Engine.inputOffThreadsOwner` (`"input_off"`), through the engine native `_start_input_off`, and the caller joins it. It's defined in Zak, like `Thread.wait_while_walking`, because an engine native can't add a field to Zak's own `Thread` namespace;
+   - `Thread.with_input_off(body)` (`Game/SystemHelpers.zak`) runs `body` as a thread owned by `Engine.inputOffThreadsOwner` (`"input_off"`), through the engine native `_start_input_off`, and the caller joins it. It's defined in Zak, as `Thread.wait_while_walking` was then, because an engine native can't add a field to Zak's own `Thread` namespace;
    - input is off while that owner has threads (`Engine.isInputLocked`): `Main` ignores clicks and drops the hover text and the verb pop-up;
    - first use: the Alleyway valve's `verb_turn`.
 
@@ -120,7 +120,7 @@ One phase at a time, with a review after each.
       - stopping a running thread ends it at its next wait, where it used to do nothing. TWP's `stopthread` stops it at once (`thread.cpp:119-122`), but a Zak thread only stops running at a wait.
 
       Here, only the `Zak.tick` calls changed.
-   2. **The engine's waits for walking, talking and animating** become host waits, read from the model: the `Thread.wait_while_*` helpers in `SystemHelpers.zak` and `expectLiveState` go. Their names are open: the engine can't add to Zak's `Thread` namespace.
+   2. ~~**The engine's waits for walking, talking and animating:**~~ **Done** (2026-10-20): `Actor.wait_while_walking(actor)`, `Actor.wait_while_talking(actor)` and `Actor.wait_while_animating(actor)` are host waits, read from the actors in the model (`Engine.Actor.stillWaiting`), replacing the `Thread.wait_while_*` helpers in `SystemHelpers.zak` (named in `Actor`, since the engine can't add to Zak's `Thread` namespace). `expectLiveState` stays, for the queries (`Actor.is_walking` right after `Actor.walk_to`), which still read the flags stamped on the actor's table. `Thread.wait_while_sound` is still a Zak helper.
    3. **`Thread.with_input_off` in Elm**, without its Zak half.
    4. **Cutscenes**, in Elm:
       - `Engine.Cutscene` holds a real type in the model (idle, running with its `on_skip`, skipping);
@@ -256,7 +256,7 @@ One phase at a time, with a review after each.
 
 `exit` stays a plain call, run under its scene's owner. Code run outside any thread (the top level of the `.zak` files) is the game's (`Zak.setThreadOwner` at `Zak.init`).
 
-**Game helpers:** `Thread.wait_while_walking(actor)`, `Thread.wait_while_talking(actor)` and `Thread.wait_while_animating(actor)` (`Game/SystemHelpers.zak`). The last waits until the actor's animation settles: a non-looping one once played through (`Engine.Actor.settleIfFinished`, run by `Main` each frame), a looping one never.
+**Actor waits:** `Actor.wait_while_walking(actor)`, `Actor.wait_while_talking(actor)` and `Actor.wait_while_animating(actor)`, engine natives on host waits (`Engine.Actor.stillWaiting`, which `Main` gives `Zak.tick`), reading the actors themselves, as TWP's `breakwhile*` do. They're first checked on the next frame, after the effects queued before them are applied. The last waits until the actor's animation settles: a non-looping one once played through (`Engine.Actor.settleIfFinished`, run by `Main` each frame), a looping one never. `Thread.wait_while_sound(sound)` is still a Zak helper (`Game/SystemHelpers.zak`), on `Sound.is_playing`.
 - They work right after `say_line`, `walk_to`, `set_state` or `play_animation`: those natives set `_is_talking`/`_is_walking`/`_is_animating` themselves, before the effect is applied next frame (`expectLiveState` in `src/Engine/Actor.elm`). `_position` and `_direction` still lag one frame behind a queued change.
 
 **Room change:** `Scene.enter_from(door)` stops the current scene's threads (the scene `_current_scene` names) before queuing the room change (`src/Engine/Scene.elm`), and `Scene.runExit` stops them again after the old scene's `exit`, so a thread started in `exit` dies with its scene too.

@@ -63,7 +63,7 @@ let defineQuickiePal = function():
                 if QuickiePal.leonard_greeting:
                     Actor.say_line(Leonard, "Welcome to Quickie Pal. Can I help you find anything?")
                     QuickiePal.leonard_greeting = false
-                    Thread.wait_while_talking(Leonard)
+                    Actor.wait_while_talking(Leonard)
                 end
                 while true:
                     Thread.wait_for(Random.number(2, 3))
@@ -89,7 +89,7 @@ let defineQuickiePal = function():
                             "Sure glad the Pigeon Sisters got rid of our rat problem!",
                             "Want to buy a Fine Leather Jacket™?"
                         ]))
-                        Thread.wait_while_talking(Leonard)
+                        Actor.wait_while_talking(Leonard)
                     end
                     Actor.walk_to(Leonard, Random.pick(spots))
                 end
@@ -276,7 +276,7 @@ let defineQuickiePal = function():
                 # until cutscenes exist.
                 Thread.with_input_off(function():
                     Actor.say_line(Delores, "That's a lot of Ransome candy dispensers.")
-                    Thread.wait_while_talking(Delores)
+                    Actor.wait_while_talking(Delores)
                     Actor.say_line(Leonard, "Giving them away as a promotion for the Ransome the Clown House for Wayward Kids. Take one.")
                     self.looked_at = true
                     self.default_verb = "verb_take"

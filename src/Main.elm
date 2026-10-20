@@ -1935,7 +1935,7 @@ fireAnimationTriggers before now previousActors model =
 in any scene, with its own assets: its costume's, or its scene's for an
 object. Runs after `applyChanges`, so an animation a script just started
 is already there, and before `tickZak`, so the scripts see it end
-(`Actor.is_animating`, `Thread.wait_while_animating`) on the frame it
+(`Actor.is_animating`, `Actor.wait_while_animating`) on the frame it
 does. An actor in no scene, or whose assets aren't loaded, is left as it
 is.
 -}
@@ -2006,10 +2006,8 @@ tickZak dt model =
             Actor.refreshLiveState model.actors model.world
                 |> Natives.setTime model.gameTime
 
-        -- The engine defines no waits of its own yet (`Zak.Wait`), so
-        -- there's never one still on.
         ( threadErrors, state1 ) =
-            Zak.tick (\_ _ -> False) dt freshState
+            Zak.tick (\wait _ -> Actor.stillWaiting model.actors wait) dt freshState
 
         ( effects, state2 ) =
             Zak.takeEffects state1

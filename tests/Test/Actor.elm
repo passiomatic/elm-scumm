@@ -158,7 +158,7 @@ useOffset offset facing =
 
 suite : Test
 suite =
-    Test.concat [ runScriptSuite, checkVerbsSuite, useWithSuite, reachSuite, walkFacingSuite, approachSuite, offsetSuite, anchorSuite, queryStateSuite, inTriggerSuite, walkboxPathfindingSuite, threadHelpersSuite ]
+    Test.concat [ runScriptSuite, checkVerbsSuite, useWithSuite, reachSuite, walkFacingSuite, approachSuite, offsetSuite, anchorSuite, queryStateSuite, inTriggerSuite, walkboxPathfindingSuite, actorWaitsSuite ]
 
 
 
@@ -1734,18 +1734,14 @@ reachSuite =
         ]
 
 
-{-| `Thread.wait_while_walking`/`Thread.wait_while_talking` -- real content
-in `Game/SystemHelpers.zak` extending the real, heap-backed `Thread`
-table with two new fields (not native Elm code -- see that file's own
-header). Drives the actual `refreshLiveState`-then-`tick` order
-`Main.elm`'s own `tickZak` now uses every frame, rather than calling
-`Zak.tick` alone, since that's the real mechanism these two
-functions depend on to ever see a change.
+{-| `Actor.wait_while_walking`, `wait_while_talking` and
+`wait_while_animating`: waits the engine answers from its actors
+(`Actor.stillWaiting`), as `Main.elm`'s `tickZak` does every frame.
 -}
-threadHelpersSuite : Test
-threadHelpersSuite =
-    describe "Thread.wait_while_walking / Thread.wait_while_talking (Game/SystemHelpers.zak: content extending the real Thread table)"
-        [ test "wait_while_walking suspends while the actor's live _is_walking snapshot is true, and resumes once a later refresh shows it stopped" <|
+actorWaitsSuite : Test
+actorWaitsSuite =
+    describe "Actor.wait_while_walking / wait_while_talking / wait_while_animating"
+        [ test "wait_while_walking waits while the actor walks, and the thread carries on once it has stopped" <|
             \_ ->
                 let
                     ( combined, state0 ) =
@@ -1754,7 +1750,7 @@ threadHelpersSuite =
                             let hero = define_actor("Delores", {})
                             let start_waiting = function(self):
                                 Thread.start(function():
-                                    Thread.wait_while_walking(self)
+                                    Actor.wait_while_walking(self)
                                     self.done = true
                                 end)
                                 return nil
@@ -1773,23 +1769,21 @@ threadHelpersSuite =
                     ( _, dispatchState ) =
                         callGlobal "start_waiting" [ heroValue ] (context state0 (Dict.singleton 1000 walkingHero))
 
-                    -- One frame later, still walking -- refreshLiveState (as
-                    -- tickZak now does every frame) then tick: the loop must
-                    -- re-suspend, not finish.
+                    -- One frame later, still walking: the thread keeps
+                    -- waiting.
                     ( _, stillWaitingState ) =
-                        Zak.tick (\_ _ -> False) 1.0 (Actor.refreshLiveState (Dict.singleton 1000 walkingHero) dispatchState)
+                        Zak.tick (\wait _ -> Actor.stillWaiting (Dict.singleton 1000 walkingHero) wait) 1.0 dispatchState
 
                     stillWaiting =
                         Zak.getField "done" heroValue stillWaitingState
 
                     -- Next frame: the walk motor is gone (a fresh actor
-                    -- record, never walked) -- refreshLiveState stamps
-                    -- _is_walking = false before this tick runs.
+                    -- record, never walked).
                     stoppedHero =
                         Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue
 
                     ( _, resumedState ) =
-                        Zak.tick (\_ _ -> False) 1.0 (Actor.refreshLiveState (Dict.singleton 1000 stoppedHero) stillWaitingState)
+                        Zak.tick (\wait _ -> Actor.stillWaiting (Dict.singleton 1000 stoppedHero) wait) 1.0 stillWaitingState
 
                     afterStopped =
                         Zak.getField "done" heroValue resumedState
@@ -1799,7 +1793,7 @@ threadHelpersSuite =
                     , \_ -> Expect.equal (Just (Bool True)) afterStopped
                     ]
                     ()
-        , test "walk_to then wait_while_walking waits, though the walk is only applied next frame" <|
+        , test "wait_while_walking waits at least until the next frame, when a walk_to just before is under way" <|
             \_ ->
                 let
                     ( combined, state0 ) =
@@ -1809,7 +1803,7 @@ threadHelpersSuite =
                             let walk_and_wait = function(self):
                                 Thread.start(function():
                                     Actor.walk_to(self, { x = 10, y = 20 })
-                                    Thread.wait_while_walking(self)
+                                    Actor.wait_while_walking(self)
                                     self.done = true
                                 end)
                                 return nil
@@ -1830,10 +1824,10 @@ threadHelpersSuite =
                     ( _, dispatchState ) =
                         callGlobal "walk_and_wait" [ heroValue ] (context standingState (Dict.singleton 1000 standingHero))
 
-                    -- The next refresh corrects the guess: still not
-                    -- walking, so the wait ends.
+                    -- The walk never happened (the actor here never
+                    -- walks): the wait ends on the next frame.
                     ( _, resumedState ) =
-                        Zak.tick (\_ _ -> False) 1.0 (Actor.refreshLiveState (Dict.singleton 1000 standingHero) dispatchState)
+                        Zak.tick (\wait _ -> Actor.stillWaiting (Dict.singleton 1000 standingHero) wait) 1.0 dispatchState
                 in
                 Expect.all
                     [ \_ -> Expect.equal Nothing (Zak.getField "done" heroValue dispatchState)
@@ -1850,7 +1844,7 @@ threadHelpersSuite =
                             let say_and_wait = function(self):
                                 Thread.start(function():
                                     Actor.say_line(self, "Hi.")
-                                    Thread.wait_while_talking(self)
+                                    Actor.wait_while_talking(self)
                                     self.done = true
                                 end)
                                 return nil
@@ -1882,7 +1876,7 @@ threadHelpersSuite =
                             let flare_and_wait = function(self):
                                 Thread.start(function():
                                     Actor.set_state(self, "flare_up_down")
-                                    Thread.wait_while_animating(self)
+                                    Actor.wait_while_animating(self)
                                     self.done = true
                                 end)
                                 return nil
@@ -1909,10 +1903,10 @@ threadHelpersSuite =
                         callGlobal "flare_and_wait" [ fireballValue ] (context (Actor.refreshLiveState (Dict.singleton 3005 resting) state0) (Dict.singleton 3005 resting))
 
                     ( _, stillFlaringState ) =
-                        Zak.tick (\_ _ -> False) 1.0 (Actor.refreshLiveState (Dict.singleton 3005 flaring) dispatchState)
+                        Zak.tick (\wait _ -> Actor.stillWaiting (Dict.singleton 3005 flaring) wait) 1.0 dispatchState
 
                     ( _, settledState ) =
-                        Zak.tick (\_ _ -> False) 1.0 (Actor.refreshLiveState (Dict.singleton 3005 settled) stillFlaringState)
+                        Zak.tick (\wait _ -> Actor.stillWaiting (Dict.singleton 3005 settled) wait) 1.0 stillFlaringState
                 in
                 Expect.all
                     [ \_ -> Expect.equal Nothing (Zak.getField "done" fireballValue dispatchState)
@@ -1920,6 +1914,18 @@ threadHelpersSuite =
                     , \_ -> Expect.equal (Just (Bool True)) (Zak.getField "done" fireballValue settledState)
                     ]
                     ()
+        , test "stillWaiting answers only the actor waits, and for actors that exist" <|
+            \_ ->
+                let
+                    talking =
+                        Dict.singleton 1000 (Actor.make 1000 "Delores" |> Motor.say Color.white "Hi." [])
+                in
+                [ Actor.stillWaiting talking (Zak.Wait "Actor.talking" [ Number 1000 ])
+                , Actor.stillWaiting talking (Zak.Wait "Actor.walking" [ Number 1000 ])
+                , Actor.stillWaiting talking (Zak.Wait "Actor.talking" [ Number 1001 ])
+                , Actor.stillWaiting talking (Zak.Wait "Cutscene.running" [])
+                ]
+                    |> Expect.equal [ True, False, False, False ]
         , test "the walking and talking natives set is_walking/is_talking at once" <|
             \_ ->
                 let

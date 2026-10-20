@@ -485,21 +485,6 @@ systemHelpersSource =
         return nil
     end
 
-    Thread.wait_while_walking = function(actor):
-        Thread.wait_while(function(): return Actor.is_walking(actor) end)
-        return nil
-    end
-
-    Thread.wait_while_talking = function(actor):
-        Thread.wait_while(function(): return Actor.is_talking(actor) end)
-        return nil
-    end
-
-    Thread.wait_while_animating = function(actor):
-        Thread.wait_while(function(): return Actor.is_animating(actor) end)
-        return nil
-    end
-
     Thread.with_input_off = function(body):
         Thread.join(_start_input_off(body))
         return nil

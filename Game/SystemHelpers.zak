@@ -388,49 +388,17 @@ end
 
 # ----------------------------------------------------------------------------
 #
-#  Real `breakwhilewalking`/`breakwhiletalking`, ported as two new fields
-#  added directly onto the real `Thread` table -- not new native (Elm)
-#  code. `Thread` resolves to a genuine heap-allocated table at boot
-#  (`Zak.Interpreter.resolveNative`'s `NativeNamespace -> VTable` case),
-#  same as any table a script builds itself, so `Thread.wait_while_walking
-#  = function(actor): ... end` below is exactly the same ordinary
-#  targeted-edit-mutates field assignment `radio.state = "on"` already is
-#  -- nothing special, no different mechanism.
+#  Real `breakwhilesound(sid)`: waits while a sound from `Sound.play`
+#  plays. Added onto the `Thread` table, an ordinary table at run time,
+#  since an engine native can't add to Zak's own `Thread` namespace.
 #
-#  This is *why* these two live here as content rather than as natives:
-#  `design/Zak Built-in Functions.md`'s own "Thread" section already
-#  explains `Actor`/`Thread` can't both natively contribute to the same
-#  `"Thread"` namespace key (the natives-merge is a shallow, first-
-#  argument-wins `Dict.union` -- no two sources have ever shared one
-#  before) without new, unjustified merge machinery. Script content sidesteps
-#  that entirely: this runs after every native table already exists, so
-#  `Actor.is_walking`/`Actor.is_talking` are just ordinary global lookups here,
-#  the same as in any other script.
-#
-#  `breakwhileanimating` is `Thread.wait_while_animating`, on the stamped
-#  `_is_animating`, and `breakwhilesound` is `Thread.wait_while_sound`,
-#  on `Sound.is_playing`. `breakwhileyacking` isn't ported: the Yack
-#  dialogue-tree system doesn't exist at all.
+#  `breakwhilewalking`, `breakwhiletalking` and `breakwhileanimating` are
+#  engine natives, `Actor.wait_while_walking` and its siblings: they wait
+#  on the actors' own state, as TWP's do. `breakwhileyacking` isn't
+#  ported: the Yack dialogue-tree system doesn't exist at all.
 #
 # ----------------------------------------------------------------------------
 
-Thread.wait_while_walking = function(actor):
-    Thread.wait_while(function(): return Actor.is_walking(actor) end)
-    return nil
-end
-
-Thread.wait_while_talking = function(actor):
-    Thread.wait_while(function(): return Actor.is_talking(actor) end)
-    return nil
-end
-
-Thread.wait_while_animating = function(actor):
-    Thread.wait_while(function(): return Actor.is_animating(actor) end)
-    return nil
-end
-
-# Real `breakwhilesound(sid)`: waits while a sound from `Sound.play`
-# plays.
 Thread.wait_while_sound = function(sound):
     Thread.wait_while(function(): return Sound.is_playing(sound) end)
     return nil

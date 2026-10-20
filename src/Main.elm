@@ -1007,20 +1007,30 @@ inventoryAssets model =
             Nothing
 
 
-{-| Re-reads what the current actor carries -- `Game/InventoryHelpers.zak`'s
-`_inventory_view()`, asked once per frame (read-only, like hover text)
--- and lays it out on screen (`Engine.Ui.Inventory.layout`). Asking every
-frame, instead of DeloresDev's own hand-called `refreshInventory()`,
-means a pickup, a removal or an item's icon changing can't leave the row
-stale. An error is logged every frame, deliberately (see
-`createHoverText`).
+{-| The selected actor's Zak table, once `Actor.select` has run.
+-}
+currentActorValue : PlayingModel -> Maybe Value
+currentActorValue model =
+    model.currentActorId
+        |> Maybe.andThen (\id -> Actor.get id model.actors)
+        |> Maybe.andThen .zakBehavior
+
+
+{-| Re-reads what the current actor carries -- the game's
+`Inventory.view(actor)` (`Game/InventoryHelpers.zak`), asked once per
+frame (read-only, like hover text) -- and lays it out on screen
+(`Engine.Ui.Inventory.layout`). Asking every frame, instead of
+DeloresDev's own hand-called `refreshInventory()`, means a pickup, a
+removal or an item's icon changing can't leave the row stale. A game
+without an `Inventory` global has no row, and no error; any other
+failure is logged every frame, deliberately (see `createHoverText`).
 -}
 refreshInventory : PlayingModel -> PlayingModel
 refreshInventory model =
-    case ( inventoryAssets model, model.currentActorId ) of
-        ( Just ( sheet, _ ), Just _ ) ->
-            case Engine.queryGlobal "_inventory_view" [] model.world of
-                Ok ( value, state ) ->
+    case ( inventoryAssets model, currentActorValue model ) of
+        ( Just ( sheet, _ ), Just actorValue ) ->
+            case Engine.queryField "Inventory" "view" [ actorValue ] model.world of
+                Just (Ok ( value, state )) ->
                     let
                         entry itemView =
                             case ( Zak.getField "item" itemView state, Zak.getField "icon" itemView state ) of
@@ -1034,17 +1044,18 @@ refreshInventory model =
                             Zak.items value state
                                 |> Maybe.withDefault []
                                 |> List.filterMap entry
-
                     in
                     { model | inventory = Inventory.layout screenWidth screenHeight sheet entries }
                         |> keepLogs state
 
-                Err message ->
+                Just (Err message) ->
                     logError message { model | inventory = [] }
 
+                Nothing ->
+                    { model | inventory = [] }
+
         -- Nothing to show yet: the sheet hasn't loaded, or nobody is
-        -- selected (`_inventory_view` asks `Actor.current()`, which
-        -- raises until `Actor.select` has run).
+        -- selected (`Actor.select`), so there's no actor to ask about.
         _ ->
             { model | inventory = [] }
 

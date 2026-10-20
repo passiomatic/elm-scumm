@@ -10,7 +10,7 @@
 #
 #  Ownership is per actor: `_inventory` maps an actor's `_key` to an array
 #  of item tables. The engine draws the *current* actor's items, asking
-#  every frame through `_inventory_view` (below) -- so, unlike DeloresDev,
+#  every frame through `Inventory.view` (below) -- so, unlike DeloresDev,
 #  there is no `refreshInventory()` to remember to call after a change.
 #
 #  Divergences, deliberate:
@@ -102,15 +102,15 @@ let remove_inventory = function(object, actor = nil):
     return nil
 end
 
-# ENGINE-CALLED -- Main.elm asks for this once per frame
-# (`Engine.queryGlobal "_inventory_view"`) and draws what it returns: the
-# current actor's items, in pickup order, each paired with its resolved
-# icon frame name (`icon` may be a function -- real `get_icon`). A query,
-# not an event, hence no `_on_` prefix (same as `_create_hover_name`);
-# read-only -- the engine keeps nothing of the state it changes but logs.
-# Only asked once an actor is selected (`Actor.current()` raises before).
-let _inventory_view = function():
-    return Array.map(get_inventory(Actor.current()), function(item):
-        return { item = item, icon = get_value(item, item.icon) }
-    end)
-end
+# What the engine reads to draw the inventory row: `Inventory.view(actor)`,
+# asked once per frame for the current actor (`guide/Inventory.md`). It
+# gives back the actor's items, in pickup order, each paired with its
+# resolved icon frame name (`icon` may be a function -- real `get_icon`).
+# Read-only: the engine keeps nothing of the state it changes but logs.
+const Inventory = {
+    view = function(actor):
+        return Array.map(get_inventory(actor), function(item):
+            return { item = item, icon = get_value(item, item.icon) }
+        end)
+    end
+}

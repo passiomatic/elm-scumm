@@ -1044,10 +1044,12 @@ inventoryHelpersSource =
         return nil
     end
 
-    let _inventory_view = function():
-        return Array.map(get_inventory(Actor.current()), function(item):
-            return { item = item, icon = get_value(item, item.icon) }
-        end)
-    end
+    const Inventory = {
+        view = function(actor):
+            return Array.map(get_inventory(actor), function(item):
+                return { item = item, icon = get_value(item, item.icon) }
+            end)
+        end
+    }
     
 """

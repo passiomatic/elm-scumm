@@ -20,6 +20,7 @@ module Engine exposing
     , startGlobalThread
     , startThread
     , queryGlobal
+    , queryField
     , reservedGlobal
     , sceneId
     , toWorldChange
@@ -527,3 +528,29 @@ queryGlobal name args world =
 
         Nothing ->
             Err ("Undefined Zak global: " ++ name)
+
+
+{-| `queryGlobal` on a function the game keeps in a field of one of its
+global tables, such as `Inventory.view`. `Nothing` when there's no
+global `tableName`: the game doesn't have that part (no `Inventory`, no
+inventory row), which isn't an error. A table without the field, or with
+something there that isn't a function, is an `Err`, as an error inside
+the call is.
+-}
+queryField : String -> String -> List Value -> World -> Maybe (Result String ( Value, World ))
+queryField tableName fieldName args world =
+    let
+        name =
+            tableName ++ "." ++ fieldName
+    in
+    Zak.getGlobal tableName world
+        |> Maybe.map
+            (\table ->
+                case Zak.getField fieldName table world of
+                    Just fnValue ->
+                        Zak.call fnValue args world
+                            |> Result.mapError (\error -> "Zak error in " ++ name ++ ": " ++ Zak.errorToString "" error)
+
+                    Nothing ->
+                        Err ("Undefined Zak field: " ++ name)
+            )

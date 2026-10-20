@@ -156,6 +156,33 @@ suite =
                     [ Engine.gameThreadsOwner, Engine.sceneThreadsOwner 3, Engine.sceneThreadsOwner 4, Engine.actionThreadsOwner 1000, Engine.inputOffThreadsOwner ]
                         |> Expect.equal [ "game", "scene:3", "scene:4", "action:1000", "input_off" ]
             ]
+        , describe "queryField" <|
+            let
+                worldWith source =
+                    Zak.run source (Zak.init [])
+                        |> Result.map Tuple.second
+                        |> Result.withDefault (Zak.init [])
+
+                query world =
+                    Engine.queryField "Inventory" "view" [ Number 2 ] world
+                        |> Maybe.map (Result.map Tuple.first)
+            in
+            [ test "calls the function in the global table's field, and gives back its value" <|
+                \_ ->
+                    worldWith "const Inventory = { view = function(n): return n * 10 end }"
+                        |> query
+                        |> Expect.equal (Just (Ok (Number 20)))
+            , test "without the global table, it's Nothing: the game doesn't have that part" <|
+                \_ ->
+                    worldWith "const Items = {}"
+                        |> query
+                        |> Expect.equal Nothing
+            , test "a table without the field, or a field that isn't a function, is an error" <|
+                \_ ->
+                    [ worldWith "const Inventory = {}", worldWith "const Inventory = { view = 3 }" ]
+                        |> List.map (query >> Maybe.map (Result.toMaybe >> (==) Nothing))
+                        |> Expect.equal [ Just True, Just True ]
+            ]
         , describe "actorId" <|
             [ test "reads back the id define_actor stamped on, the real round-trip Engine.Natives.define_actor promises" <|
                 \_ ->

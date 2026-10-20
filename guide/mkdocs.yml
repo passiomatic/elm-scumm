@@ -13,5 +13,6 @@ nav:
       - Actor: Actor.md
       - Scene: Scene.md
       - Inventory: Inventory.md
+      - Input: Input.md
 exclude_docs: |
   mkdocs.yml

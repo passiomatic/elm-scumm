@@ -114,6 +114,16 @@ errorsOf source =
             List.map (\error -> ( error.line, error.message )) errors
 
 
+{-| Runs a conversation's Zak in a world with the `Yacks` table it adds
+to.
+-}
+runZak : Yack -> Result Zak.Error Zak.World
+runZak yack =
+    Zak.run "const Yacks = {}" (Zak.init [])
+        |> Result.andThen (\( _, world ) -> Zak.run (Yack.toZak yack) world)
+        |> Result.map Tuple.second
+
+
 {-| Runs the conversation's Zak, and gives back its statements' tables.
 -}
 compiled : String -> Result String ( List Zak.Value, Zak.World )
@@ -122,7 +132,8 @@ compiled source =
         |> Result.mapError (List.map (Yack.errorToString source) >> String.join "\n")
         |> Result.andThen
             (\yack ->
-                Zak.run (Yack.toZak yack) (Zak.init [])
+                runZak yack
+                    |> Result.andThen (Zak.run "return Yacks.Test")
                     |> Result.mapError (Zak.errorToString (Yack.toZak yack))
             )
         |> Result.andThen
@@ -403,7 +414,7 @@ suite =
                         |> Expect.equal "Yack error at line 2:\n\n    -> nowhere\n\nThere's no label named `nowhere`."
             ]
         , describe "toZak"
-            [ test "Coroner runs as Zak, one table per statement" <|
+            [ test "Coroner runs as Zak, into `Yacks.Test`, one table per statement" <|
                 \_ ->
                     compiled coroner
                         |> Result.map (Tuple.first >> List.length)
@@ -439,7 +450,7 @@ suite =
                         |> Result.toMaybe
                         |> Maybe.andThen
                             (\yack ->
-                                case Zak.run (Yack.toZak yack) (Zak.init []) of
+                                case runZak yack of
                                     Ok _ ->
                                         Nothing
 

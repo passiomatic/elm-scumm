@@ -15,7 +15,9 @@ module Engine exposing
     , actionThreadsOwner
     , gameThreadsOwner
     , inputOffThreadsOwner
+    , yackThreadsOwner
     , isInputLocked
+    , isYacking
     , sceneThreadsOwner
     , startGlobalThread
     , startThread
@@ -144,15 +146,31 @@ inputOffThreadsOwner =
     "input_off"
 
 
-{-| Whether the player's input is off: a `Thread.with_input_off` block is
-running.
-Derived from its threads, not a stack the scripts push and pop, so it
-comes back on when the block ends, even when its body fails (Zak drops a
-failed thread).
+{-| A conversation (`start_yack`, `Game/YackHelpers.zak`): its runner
+and what that starts (`isYacking`).
+-}
+yackThreadsOwner : Zak.ThreadOwner
+yackThreadsOwner =
+    "yack"
+
+
+{-| Whether the player's input is off: a `Thread.with_input_off` block or
+a conversation is running. In a conversation, the player only picks
+from its menu (`Engine.Ui.YackMenu`).
+Derived from their threads, not a stack the scripts push and pop, so it
+comes back on when they end, even when one fails (Zak drops a failed
+thread).
 -}
 isInputLocked : World -> Bool
-isInputLocked =
-    Zak.hasThreads inputOffThreadsOwner
+isInputLocked world =
+    Zak.hasThreads inputOffThreadsOwner world || isYacking world
+
+
+{-| Whether a conversation is running.
+-}
+isYacking : World -> Bool
+isYacking =
+    Zak.hasThreads yackThreadsOwner
 
 
 

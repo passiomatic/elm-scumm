@@ -2,6 +2,7 @@ module Engine.Boot exposing
     ( BootError(..)
     , attachBehaviors
     , bootFile
+    , compileYacks
     , natives
     , seedSceneData
     , seedScenes
@@ -57,6 +58,7 @@ import Dict exposing (Dict)
 import Engine exposing (ActorId, SceneId, WorldChange(..))
 import Engine.Animation as Animation
 import Engine.Scene as Scene exposing (Scene)
+import Engine.Yack as Yack
 import List.Zipper as Zipper exposing (Zipper)
 import Zak exposing (LogLevel(..), Value(..), World)
 
@@ -101,6 +103,49 @@ chicken-and-egg gap to work around.
 natives : Dict String String -> List ( String, Zak.Native )
 natives sourceTexts =
     [ ( "include", Zak.nativeInclude (\path -> Dict.get path sourceTexts) ) ]
+
+
+{-| `sourceTexts` with every `.yack` dialogue in it turned into the Zak
+source `Engine.Yack.toZak` gives, so `include("Yacks/Willie.yack")` runs
+it like any `.zak` file, and adds it to `Yacks` (`Yacks.Willie`). A
+dialogue's name is its file's, without the folder and `.yack`.
+
+A dialogue with mistakes fails the boot here, before any Zak runs, with
+every mistake `Engine.Yack.parse` found and the file's path.
+
+-}
+compileYacks : Dict String String -> Result String (Dict String String)
+compileYacks sourceTexts =
+    Dict.foldl
+        (\path source result ->
+            if String.endsWith ".yack" path then
+                Result.andThen
+                    (\compiled ->
+                        case Yack.parse (yackName path) source of
+                            Ok yack ->
+                                Ok (Dict.insert path (Yack.toZak yack) compiled)
+
+                            Err errors ->
+                                Err (path ++ ":\n\n" ++ String.join "\n\n" (List.map (Yack.errorToString source) errors))
+                    )
+                    result
+
+            else
+                result
+        )
+        (Ok sourceTexts)
+        sourceTexts
+
+
+{-| `"Yacks/Willie.yack"` is `"Willie"`.
+-}
+yackName : String -> String
+yackName path =
+    String.split "/" path
+        |> List.reverse
+        |> List.head
+        |> Maybe.withDefault path
+        |> String.dropRight (String.length ".yack")
 
 
 {-| Runs `main()` as a thread the game owns (`Engine.gameThreadsOwner`),

@@ -1,4 +1,4 @@
-module Test.Engine.Boot exposing (suite)
+module Test.Engine.Boot exposing (compileYacksSuite, suite)
 
 import AltMath.Vector2 as Vector2
 import Dict exposing (Dict)
@@ -784,4 +784,33 @@ suite =
                         Err err ->
                             Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
             ]
+        ]
+
+
+compileYacksSuite : Test
+compileYacksSuite =
+    describe "Engine.Boot.compileYacks"
+        [ test "a .yack becomes the Zak that adds it to `Yacks`, under its file's name; a .zak stays as it is" <|
+            \_ ->
+                Boot.compileYacks (Dict.fromList [ ( "Boot.zak", "main()" ), ( "Yacks/Willie.yack", "=== start ===\nWillie: \"Hi.\"\n" ) ])
+                    |> Result.map (Dict.map (\_ source -> String.left 29 source))
+                    |> Expect.equal (Ok (Dict.fromList [ ( "Boot.zak", "main()" ), ( "Yacks/Willie.yack", "Table.set(Yacks, \"Willie\", { " ) ]))
+        , test "the compiled conversation runs as Zak, and a script reads it as `Yacks.Willie`" <|
+            \_ ->
+                Boot.compileYacks (Dict.fromList [ ( "Yacks/Willie.yack", "=== start ===\nWillie: \"Hi.\"\n" ) ])
+                    |> Result.toMaybe
+                    |> Maybe.andThen (Dict.get "Yacks/Willie.yack")
+                    |> Maybe.andThen
+                        (\source ->
+                            Zak.run "const Yacks = {}" (Zak.init [])
+                                |> Result.andThen (\( _, world ) -> Zak.run source world)
+                                |> Result.andThen (\( _, world ) -> Zak.run "return Yacks.Willie.name" world)
+                                |> Result.toMaybe
+                                |> Maybe.map Tuple.first
+                        )
+                    |> Expect.equal (Just (String "Willie"))
+        , test "a .yack with mistakes fails, naming the file and the line" <|
+            \_ ->
+                Boot.compileYacks (Dict.fromList [ ( "Yacks/Willie.yack", "=== start ===\n-> nowhere\n" ) ])
+                    |> Expect.equal (Err "Yacks/Willie.yack:\n\nYack error at line 2:\n\n    -> nowhere\n\nThere's no label named `nowhere`.")
         ]

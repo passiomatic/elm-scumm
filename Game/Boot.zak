@@ -71,6 +71,13 @@ include("Inventory.zak")
 # (real `Note.dinky`, a room there, a plain table here).
 include("Note.zak")
 
+# Conversations: the runner and its `Yacks` table (real
+# `YackHelpers.dinky`), then each conversation, which adds itself to
+# `Yacks` (`Yacks.Willie`). A `.yack` file is compiled to Zak at boot
+# (`Engine.Boot.compileYacks`), so it's included like a `.zak` one.
+include("YackHelpers.zak")
+include("Yacks/Willie.yack")
+
 # Every character (real `DefineActors.dinky`). Like the scenes below, the
 # file only defines `define_all_actors`; `main()` calls it.
 include("Actors.zak")

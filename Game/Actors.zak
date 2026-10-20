@@ -99,7 +99,7 @@ let define_all_actors = function():
                 # startYack(selectedActor, natalie, "Natalie:assignment_done") -- not ported: yacks aren't ported
             else:
                 Actor.say_line(Actor.current(), "Want to take a look at my work so far?")
-                Actor.wait_while_talking(Actor.current())
+                Thread.wait_while_talking(Actor.current())
                 Thread.with_input_off(function():
                     Nickel.check_photos(Nickel)
                     return nil

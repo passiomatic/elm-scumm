@@ -117,7 +117,7 @@ let defineBathroom = function():
             toilet.in_use = true
             Thread.with_input_off(function():
                 Actor.walk_to(Actor.current(), Bathroom.toiletHandle)
-                Actor.wait_while_walking(Actor.current())
+                Thread.wait_while_walking(Actor.current())
                 return nil
             end)
             Actor.play_animation(Actor.current(), "reach_med")
@@ -455,7 +455,7 @@ let defineBathroom = function():
                 let paper = self
                 Thread.with_input_off(function():
                     Actor.play_animation(Delores, "toilet_paper1")
-                    Actor.wait_while_animating(Delores)
+                    Thread.wait_while_animating(Delores)
                     Sound.play_at(Sounds.flip_toilet_paper, paper)
                     if Actor.state(paper) == "over":
                         Actor.set_state(paper, "under")
@@ -464,7 +464,7 @@ let defineBathroom = function():
                     end
                     paper.state_change(paper)
                     Actor.play_animation(Delores, "toilet_paper3")
-                    Actor.wait_while_animating(Delores)
+                    Thread.wait_while_animating(Delores)
                     if paper.first_time_flipped:
                         paper.first_time_flipped = false
                         paper.verb_look_at(paper)
@@ -478,7 +478,7 @@ let defineBathroom = function():
                 let paper = self
                 Thread.with_input_off(function():
                     Actor.play_animation(Delores, "toilet_paper1")
-                    Actor.wait_while_animating(Delores)
+                    Thread.wait_while_animating(Delores)
                     Sound.play_at(Sounds.spin_toilet_paper, paper)
                     if Actor.state(paper) == "over":
                         Actor.play_animation(paper, "over_spin")
@@ -486,8 +486,8 @@ let defineBathroom = function():
                         Actor.play_animation(paper, "under_spin")
                     end
                     Actor.play_animation(Delores, "toilet_paper3")
-                    Actor.wait_while_animating(Delores)
-                    Actor.wait_while_animating(paper)
+                    Thread.wait_while_animating(Delores)
+                    Thread.wait_while_animating(paper)
                     return nil
                 end)
                 return nil

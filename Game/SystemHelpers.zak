@@ -389,11 +389,10 @@ end
 # ----------------------------------------------------------------------------
 #
 #  Real `breakwhilesound(sid)`: waits while a sound from `Sound.play`
-#  plays. Added onto the `Thread` table, an ordinary table at run time,
-#  since an engine native can't add to Zak's own `Thread` namespace.
+#  plays. Added onto the `Thread` table, an ordinary table at run time.
 #
 #  `breakwhilewalking`, `breakwhiletalking` and `breakwhileanimating` are
-#  engine natives, `Actor.wait_while_walking` and its siblings: they wait
+#  engine natives, `Thread.wait_while_walking` and its siblings: they wait
 #  on the actors' own state, as TWP's do. `breakwhileyacking` isn't
 #  ported: the Yack dialogue-tree system doesn't exist at all.
 #

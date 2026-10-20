@@ -1734,13 +1734,13 @@ reachSuite =
         ]
 
 
-{-| `Actor.wait_while_walking`, `wait_while_talking` and
+{-| `Thread.wait_while_walking`, `wait_while_talking` and
 `wait_while_animating`: waits the engine answers from its actors
 (`Actor.stillWaiting`), as `Main.elm`'s `tickZak` does every frame.
 -}
 actorWaitsSuite : Test
 actorWaitsSuite =
-    describe "Actor.wait_while_walking / wait_while_talking / wait_while_animating"
+    describe "Thread.wait_while_walking / wait_while_talking / wait_while_animating"
         [ test "wait_while_walking waits while the actor walks, and the thread carries on once it has stopped" <|
             \_ ->
                 let
@@ -1750,7 +1750,7 @@ actorWaitsSuite =
                             let hero = define_actor("Delores", {})
                             let start_waiting = function(self):
                                 Thread.start(function():
-                                    Actor.wait_while_walking(self)
+                                    Thread.wait_while_walking(self)
                                     self.done = true
                                 end)
                                 return nil
@@ -1803,7 +1803,7 @@ actorWaitsSuite =
                             let walk_and_wait = function(self):
                                 Thread.start(function():
                                     Actor.walk_to(self, { x = 10, y = 20 })
-                                    Actor.wait_while_walking(self)
+                                    Thread.wait_while_walking(self)
                                     self.done = true
                                 end)
                                 return nil
@@ -1844,7 +1844,7 @@ actorWaitsSuite =
                             let say_and_wait = function(self):
                                 Thread.start(function():
                                     Actor.say_line(self, "Hi.")
-                                    Actor.wait_while_talking(self)
+                                    Thread.wait_while_talking(self)
                                     self.done = true
                                 end)
                                 return nil
@@ -1876,7 +1876,7 @@ actorWaitsSuite =
                             let flare_and_wait = function(self):
                                 Thread.start(function():
                                     Actor.set_state(self, "flare_up_down")
-                                    Actor.wait_while_animating(self)
+                                    Thread.wait_while_animating(self)
                                     self.done = true
                                 end)
                                 return nil

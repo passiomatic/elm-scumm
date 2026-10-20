@@ -1935,7 +1935,7 @@ fireAnimationTriggers before now previousActors model =
 in any scene, with its own assets: its costume's, or its scene's for an
 object. Runs after `applyChanges`, so an animation a script just started
 is already there, and before `tickZak`, so the scripts see it end
-(`Actor.is_animating`, `Actor.wait_while_animating`) on the frame it
+(`Actor.is_animating`, `Thread.wait_while_animating`) on the frame it
 does. An actor in no scene, or whose assets aren't loaded, is left as it
 is.
 -}

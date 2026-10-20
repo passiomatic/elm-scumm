@@ -2,11 +2,11 @@
 
 Everything that has a place in a scene is an actor: the characters, and the scene's objects too (doors, props, spots, triggers). The `Actor` functions take the table that `define_actor` gives back for a character, or one of a scene's object tables (`Kitchen.radio`), and work the same way on both. A few of them are only useful on objects and name their argument `object`, but none of them refuses a character.
 
-Most functions here ask the engine for a change and return `nil` right away: the change is applied at the start of the next frame, and the function never waits for it. A walk, a line of dialogue, or an animation keeps going on its own while the script carries on. To wait for one to finish, a thread (see [Threads](https://passiomatic.github.io/elm-zak/language/Threads.html)) calls the matching wait: `Actor.wait_while_walking`, `Actor.wait_while_talking`, or `Actor.wait_while_animating`.
+Most functions here ask the engine for a change and return `nil` right away: the change is applied at the start of the next frame, and the function never waits for it. A walk, a line of dialogue, or an animation keeps going on its own while the script carries on. To wait for one to finish, a thread (see [Threads](https://passiomatic.github.io/elm-zak/language/Threads.html)) calls the matching wait from the [Thread](Thread.md) page: `Thread.wait_while_walking`, `Thread.wait_while_talking`, or `Thread.wait_while_animating`.
 
 ```
 Actor.walk_to(Cook, Kitchen.stove)
-Actor.wait_while_walking(Cook)
+Thread.wait_while_walking(Cook)
 Actor.say_line(Cook, "Order up!")
 ```
 
@@ -102,17 +102,6 @@ if not Actor.is_walking(Cook):
 end
 ```
 
-## Actor.wait_while_walking(actor)
-
-Waits until `actor` isn't walking any more, DeloresDev's `breakwhilewalking`. It waits at least until the next frame, when a walk asked for just before has started, and the engine checks on every frame after that.
-
-Like any wait, only a thread can call it, and only as a statement of its own (see [Threads](https://passiomatic.github.io/elm-zak/language/Threads.html)).
-
-```
-Actor.walk_to(Cook, Kitchen.stove)
-Actor.wait_while_walking(Cook)
-```
-
 ## Actor.position(actor)
 
 Where `actor` is in its scene, as a `{ x, y }` table: a character's feet, an object's own position.
@@ -196,15 +185,6 @@ if not Actor.is_talking(Hero):
 end
 ```
 
-## Actor.wait_while_talking(actor)
-
-Waits until `actor` has said its lines, DeloresDev's `breakwhiletalking`. Like `Actor.wait_while_walking`, it waits at least until the next frame.
-
-```
-Actor.say_line(Hero, "Hello?")
-Actor.wait_while_talking(Hero)
-```
-
 ## Actor.play_animation(actor, animation, loop = false)
 
 Plays `animation` from `actor`'s costume, once, or over and over with `loop`. When the costume has no animation called exactly `animation`, the one for the direction the actor is facing plays: `"kick"` while facing back plays `"kick_back"`. A one-off animation stays on its last frame once it's over.
@@ -225,15 +205,6 @@ True while `actor` plays an animation other than `"stand"`: a one-off one that i
 if not Actor.is_animating(Kitchen.toaster):
     Actor.set_state(Kitchen.toaster, "pop")
 end
-```
-
-## Actor.wait_while_animating(actor)
-
-Waits until `actor` isn't animating any more (see `Actor.is_animating`), DeloresDev's `breakwhileanimating`: until a one-off animation is over. A looping one never ends on its own, so neither does the wait. Like `Actor.wait_while_walking`, it waits at least until the next frame.
-
-```
-Actor.set_state(Kitchen.toaster, "pop")
-Actor.wait_while_animating(Kitchen.toaster)
 ```
 
 ## Actor.set_costume(actor, costume)

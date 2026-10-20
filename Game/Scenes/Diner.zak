@@ -109,15 +109,15 @@ let Diner = define_scene("Diner", {
         let spots = [self.daveSpot1, self.daveSpot2, self.daveSpot3]
         Actor.lock_facing(Dave, FRONT)
         Actor.walk_to(Dave, self.daveSpot1)
-        Actor.wait_while_walking(Dave)
+        Thread.wait_while_walking(Dave)
         while true:
             Actor.walk_to(Dave, self.flame_spot)
-            Actor.wait_while_walking(Dave)
+            Thread.wait_while_walking(Dave)
             Actor.play_animation(Dave, "cooking", Random.odds(0.75))
             Thread.wait_for(Random.number(1, 2))
             Actor.play_animation(Dave, "stand")
             Actor.walk_to(Dave, Random.pick(spots))
-            Actor.wait_while_walking(Dave)
+            Thread.wait_while_walking(Dave)
             Actor.play_animation(Dave, "cooking", Random.odds(0.25))
             Thread.wait_for(Random.number(1, 2))
             Actor.play_animation(Dave, "stand")
@@ -157,7 +157,7 @@ let Diner = define_scene("Diner", {
                 Actor.set_offset(self.fireball, { x = self.flame_spot.x - base_x, y = 0 })
                 Actor.set_state(self.fireball, "flare_up_down")
                 Sound.play_at(Sounds.sizzle_flare_up, self.fireball)
-                Actor.wait_while_animating(self.fireball)
+                Thread.wait_while_animating(self.fireball)
             end
         end
         return nil

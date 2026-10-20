@@ -10,5 +10,6 @@ The functions the engine gives game scripts, besides Zak's own standard library,
 
 - [Actor](Actor.md) — characters and scene objects: placing, walking, talking, animating, and what the player can click
 - [Scene](Scene.md) — entering scenes, screen effects, lights, layers, walkboxes, and the threads a scene owns
+- [Thread](Thread.md) — the waits the engine adds to Zak's `Thread`: until an actor stops walking, talking, or animating
 - [Inventory](Inventory.md) — what the engine needs from a game to show its items: `Inventory.view(actor)`
 - [Input](Input.md) — the hooks the engine calls when the player points at, clicks, or drags a scene object, an actor, or an item

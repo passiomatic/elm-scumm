@@ -150,7 +150,7 @@ let defineBank = function():
             verb_look_at = function(self):
                 self.looked_at = true
                 Actor.say_line(Delores, "It's Uncle Chuck's “Philipp's Dangerous Dövice.”")
-                Actor.wait_while_talking(Delores)
+                Thread.wait_while_talking(Delores)
                 Actor.say_line(Delores, "I guess the banker is keeping it safe so his repossession doesn't turn to radioactive dust.")
                 return nil
             end,

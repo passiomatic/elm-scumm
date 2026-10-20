@@ -51,11 +51,11 @@ let definePostOffice = function():
             Thread.start(function():
                 while true:
                     Actor.walk_to(PostalWorker, Random.pick(spots))
-                    Actor.wait_while_walking(PostalWorker)
+                    Thread.wait_while_walking(PostalWorker)
                     Thread.wait_for(0.25)
                     Actor.play_animation(PostalWorker, Random.pick(["reach_low_mail", "reach_med_mail", "reach_med_high_mail", "reach_high_mail"]))
                     Thread.wait_for(0.1)
-                    Actor.wait_while_animating(PostalWorker)
+                    Thread.wait_while_animating(PostalWorker)
                     Thread.wait_for(0.1)
                 end
                 return nil

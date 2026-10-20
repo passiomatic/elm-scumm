@@ -878,7 +878,7 @@ make it.
 Effects are applied at the start of the next frame, and the flags are
 only refreshed after that, so without this a script reading
 `Actor.is_walking(actor)` right after `Actor.walk_to(actor, ...)` would
-still see `false`. (The waits, `Actor.wait_while_walking` and its
+still see `false`. (The waits, `Thread.wait_while_walking` and its
 siblings, don't need it: they read the actors themselves, from the next
 frame on, `stillWaiting`.) The next `refreshLiveState` overwrites the guess with the real
 value: a walk that turns out not to happen (no path, already there)
@@ -1550,7 +1550,14 @@ natives =
             , ( "in_trigger", Zak.nativeFunction inTriggerNative )
             , ( "select", Zak.nativeFunction selectNative )
             , ( "current", Zak.nativeFunction (Engine.reservedGlobal "_current_actor") )
-            , ( "wait_while_walking", waitWhileNative Walking )
+            ]
+      )
+
+    -- Added to Zak's own `Thread`, next to `Thread.wait_for`: what waits is
+    -- the thread, not the actor.
+    , ( "Thread"
+      , Zak.nativeTable
+            [ ( "wait_while_walking", waitWhileNative Walking )
             , ( "wait_while_talking", waitWhileNative Talking )
             , ( "wait_while_animating", waitWhileNative Animating )
             ]
@@ -1603,7 +1610,7 @@ isStill wait actor =
             isAnimating actor
 
 
-{-| `Actor.wait_while_walking(actor)`, `wait_while_talking(actor)` and
+{-| `Thread.wait_while_walking(actor)`, `wait_while_talking(actor)` and
 `wait_while_animating(actor)`: the calling thread waits until `actor`
 isn't walking, talking, or playing an animation (`isAnimating`) any more,
 as `stillWaiting` reads it from the actors themselves. Checked from the

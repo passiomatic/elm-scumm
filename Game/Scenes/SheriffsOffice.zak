@@ -240,22 +240,22 @@ let defineSheriffsOffice = function():
                             ]))
                             if Random.odds(0.3):
                                 Actor.walk_to(Sheriff, self.jailSpot2)
-                                Actor.wait_while_walking(Sheriff)
+                                Thread.wait_while_walking(Sheriff)
                                 Actor.play_animation(Sheriff, "reach_med")
                                 self.sheriff_rattles_door(self)
                                 Thread.wait_for(1.0)
                                 Actor.play_animation(Sheriff, "stand")
-                                Actor.wait_while_talking(Sheriff)
+                                Thread.wait_while_talking(Sheriff)
                                 Actor.say_line(Sheriff, "Dagnabbit-a-reno!")
                             else:
                                 Actor.walk_to(Sheriff, self.jailSpot1)
-                                Actor.wait_while_walking(Sheriff)
+                                Thread.wait_while_walking(Sheriff)
                             end
                         end
                     end
                 else:
                     Actor.walk_to(Sheriff, self.sheriffSpot)
-                    Actor.wait_while_walking(Sheriff)
+                    Thread.wait_while_walking(Sheriff)
                     if not Actor.in_trigger(Sheriff, self.fussyTriggerRadio):
                         break
                     end
@@ -292,7 +292,7 @@ let defineSheriffsOffice = function():
                 while self.delores_in_trigger and not self.is_sheriff_in_jail(self):
                     Thread.wait_for(2.0)
                     Actor.walk_to(Sheriff, self.sheriffSpot)
-                    Actor.wait_while_walking(Sheriff)
+                    Thread.wait_while_walking(Sheriff)
                 end
                 let found = false
                 for obj in Array.append([radio], self.drawers(self)):
@@ -307,7 +307,7 @@ let defineSheriffsOffice = function():
                     Sheriff.busy = true
                     Actor.set_interactive(Sheriff, false)
                     Actor.walk_to(Sheriff, obj)
-                    Actor.wait_while_walking(Sheriff)
+                    Thread.wait_while_walking(Sheriff)
                     Thread.wait_for(0.25)
                     if obj == radio:
                         radio._check_again_at = time() + Random.number(10.0, 15.0)
@@ -326,7 +326,7 @@ let defineSheriffsOffice = function():
                                 end
                             else:
                                 Actor.walk_to(Sheriff, self.jailSpot2)
-                                Actor.wait_while_walking(Sheriff)
+                                Thread.wait_while_walking(Sheriff)
                                 self.sheriff_rattles_door(self)
                                 Thread.wait_for(1.0)
                                 Actor.say_line(Sheriff, "Dagnabbit-a-reno!")
@@ -366,7 +366,7 @@ let defineSheriffsOffice = function():
                     let spot = Actor.position(self.sheriffSpot)
                     if Math.sqrt((feet.x - spot.x) * (feet.x - spot.x) + (feet.y - spot.y) * (feet.y - spot.y)) > 1:
                         Actor.walk_to(Sheriff, self.sheriffSpot)
-                        Actor.wait_while_walking(Sheriff)
+                        Thread.wait_while_walking(Sheriff)
                     end
                     Sheriff.busy = false
                     Actor.set_interactive(Sheriff, true)

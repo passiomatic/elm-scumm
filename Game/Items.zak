@@ -140,8 +140,8 @@ const Items = {
             Thread.with_input_off(function():
                 if in_inventory(subject):
                     Actor.face(actor, BACK)
-                    Actor.wait_while_walking(actor)
-                    Actor.wait_while_talking(actor)
+                    Thread.wait_while_walking(actor)
+                    Thread.wait_while_talking(actor)
                     Thread.wait_for(0.1)
                 else:
                     if "photo_no_move" in subject:
@@ -155,8 +155,8 @@ const Items = {
                         end
                     else:
                         Actor.walk_to(actor, subject)
-                        Actor.wait_while_talking(actor)
-                        Actor.wait_while_walking(actor)
+                        Thread.wait_while_talking(actor)
+                        Thread.wait_while_walking(actor)
                     end
                 end
                 let height = "med"
@@ -168,7 +168,7 @@ const Items = {
                     height = "low"
                 end
                 Actor.play_animation(actor, String.format("take_photo_out_%s", [height]))
-                Actor.wait_while_animating(actor)
+                Thread.wait_while_animating(actor)
                 Actor.play_animation(actor, String.format("take_photo_hold_%s", [height]))
                 if is_function(Table.get_default(subject, "start_taking_photo", nil)):
                     subject.start_taking_photo(subject, photo)
@@ -177,9 +177,9 @@ const Items = {
                 Actor.play_animation(actor, String.format("take_photo_shot_%s", [height]))
                 Sound.play(Sounds.take_photo)
                 Scene.flash(COLOR_WHITE, 0.25)
-                Actor.wait_while_animating(actor)
+                Thread.wait_while_animating(actor)
                 Actor.play_animation(actor, String.format("take_photo_into_%s", [height]))
-                Actor.wait_while_animating(actor)
+                Thread.wait_while_animating(actor)
                 pickup_object(photo)
                 Actor.play_animation(actor, "stand", true)
                 if is_function(Table.get_default(subject, "done_taking_photo", nil)):
@@ -225,11 +225,11 @@ const Items = {
 
             self.shots_left = self.shots_left - 1
             if self.shots_left == 2:
-                Actor.wait_while_talking(actor)
+                Thread.wait_while_talking(actor)
                 Actor.say_line(actor, "I only have two shots left.")
             end
             if self.shots_left == 1:
-                Actor.wait_while_talking(actor)
+                Thread.wait_while_talking(actor)
                 Actor.say_line(actor, "I only have one shot left, I better make it count.")
             end
             return nil
@@ -365,22 +365,22 @@ const Items = {
                 Actor.face(actor, BACK)
                 Actor.say_line(actor, "Ok, here goes.")
                 Thread.wait_for(0.25)
-                Actor.wait_while_talking(actor)
+                Thread.wait_while_talking(actor)
                 Actor.play_animation(actor, "drinking_start")
-                Actor.wait_while_animating(actor)
+                Thread.wait_while_animating(actor)
                 let drinking = Sound.play_at(Sounds.drinking, actor)
                 Actor.play_animation(actor, "drinking_loop", true)
                 Thread.wait_while_sound(drinking)
                 Thread.wait_for(5.5)
                 Actor.play_animation(actor, "drinking_end")
-                Actor.wait_while_animating(actor)
+                Thread.wait_while_animating(actor)
                 Actor.face(actor, RIGHT)
                 Actor.set_costume(actor, "DeloresVomitAnimation")
                 Actor.play_animation(actor, "vomit")
                 Thread.wait_for(0.5)
                 Sound.play_at(Sounds.vomit, actor)
                 Actor.say_line(actor, Random.pick(["*huurrrll*", "*bleeeuuurrrggghh*", "*raaaaaallllllllllffff*"]))
-                Actor.wait_while_animating(actor)
+                Thread.wait_while_animating(actor)
                 Actor.set_costume(actor, "DeloresAnimation")
                 Thread.wait_for(1)
                 Actor.say_line(actor, "*sigh*")

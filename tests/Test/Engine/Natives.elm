@@ -513,7 +513,7 @@ inputOffSteps dts callerBody =
         (\dt ( steps, world ) ->
             let
                 ( _, next ) =
-                    Zak.tick dt world
+                    Zak.tick (\_ _ -> False) dt world
             in
             ( steps ++ [ step next ], next )
         )

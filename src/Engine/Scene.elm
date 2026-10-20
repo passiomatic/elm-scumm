@@ -817,8 +817,9 @@ scene, `_current_scene`): in DeloresDev `enterRoom` is synchronous, so the
 old scene's threads stop before the script's next line. A door's verb
 belongs to the actor's action, not the scene, so it carries on (TWP has to
 spare the calling thread for that). Before the first scene, there's no
-current scene and nothing to stop. So does the thread that called it, if it's still
-running: only a suspended thread can be stopped. The scene change itself
+current scene and nothing to stop. If the thread that called it is one of
+the scene's own, it carries on to its next wait and ends there, as a
+running thread does when it's stopped. The scene change itself
 is still deferred until Main applies the effect, so the old scene's exit
 hook runs after its threads have stopped.
 -}

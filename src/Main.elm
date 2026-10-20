@@ -2006,8 +2006,10 @@ tickZak dt model =
             Actor.refreshLiveState model.actors model.world
                 |> Natives.setTime model.gameTime
 
+        -- The engine defines no waits of its own yet (`Zak.Wait`), so
+        -- there's never one still on.
         ( threadErrors, state1 ) =
-            Zak.tick dt freshState
+            Zak.tick (\_ _ -> False) dt freshState
 
         ( effects, state2 ) =
             Zak.takeEffects state1

@@ -1644,7 +1644,7 @@ reachAnimations setup verb =
                     )
 
         ( second, _ ) =
-            Zak.tick 0.25 (Actor.refreshLiveState actors dispatched) |> Tuple.second |> animations
+            Zak.tick (\_ _ -> False) 0.25 (Actor.refreshLiveState actors dispatched) |> Tuple.second |> animations
     in
     ( first, second )
 
@@ -1777,7 +1777,7 @@ threadHelpersSuite =
                     -- tickZak now does every frame) then tick: the loop must
                     -- re-suspend, not finish.
                     ( _, stillWaitingState ) =
-                        Zak.tick 1.0 (Actor.refreshLiveState (Dict.singleton 1000 walkingHero) dispatchState)
+                        Zak.tick (\_ _ -> False) 1.0 (Actor.refreshLiveState (Dict.singleton 1000 walkingHero) dispatchState)
 
                     stillWaiting =
                         Zak.getField "done" heroValue stillWaitingState
@@ -1789,7 +1789,7 @@ threadHelpersSuite =
                         Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue
 
                     ( _, resumedState ) =
-                        Zak.tick 1.0 (Actor.refreshLiveState (Dict.singleton 1000 stoppedHero) stillWaitingState)
+                        Zak.tick (\_ _ -> False) 1.0 (Actor.refreshLiveState (Dict.singleton 1000 stoppedHero) stillWaitingState)
 
                     afterStopped =
                         Zak.getField "done" heroValue resumedState
@@ -1833,7 +1833,7 @@ threadHelpersSuite =
                     -- The next refresh corrects the guess: still not
                     -- walking, so the wait ends.
                     ( _, resumedState ) =
-                        Zak.tick 1.0 (Actor.refreshLiveState (Dict.singleton 1000 standingHero) dispatchState)
+                        Zak.tick (\_ _ -> False) 1.0 (Actor.refreshLiveState (Dict.singleton 1000 standingHero) dispatchState)
                 in
                 Expect.all
                     [ \_ -> Expect.equal Nothing (Zak.getField "done" heroValue dispatchState)
@@ -1909,10 +1909,10 @@ threadHelpersSuite =
                         callGlobal "flare_and_wait" [ fireballValue ] (context (Actor.refreshLiveState (Dict.singleton 3005 resting) state0) (Dict.singleton 3005 resting))
 
                     ( _, stillFlaringState ) =
-                        Zak.tick 1.0 (Actor.refreshLiveState (Dict.singleton 3005 flaring) dispatchState)
+                        Zak.tick (\_ _ -> False) 1.0 (Actor.refreshLiveState (Dict.singleton 3005 flaring) dispatchState)
 
                     ( _, settledState ) =
-                        Zak.tick 1.0 (Actor.refreshLiveState (Dict.singleton 3005 settled) stillFlaringState)
+                        Zak.tick (\_ _ -> False) 1.0 (Actor.refreshLiveState (Dict.singleton 3005 settled) stillFlaringState)
                 in
                 Expect.all
                     [ \_ -> Expect.equal Nothing (Zak.getField "done" fireballValue dispatchState)

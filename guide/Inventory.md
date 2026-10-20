@@ -6,7 +6,7 @@ To the engine, an inventory is a view: a function that, given an actor, says whi
 
 ## What the engine needs
 
-1. **A sprite sheet called `Inventory`**: `SpriteSheets/Inventory.json` and `SpriteSheets/Inventory.png` in the game folder, holding every item's icon as a named frame. The JSON is a sprite sheet in the usual "JSON hash" layout: a `frames` table, keyed by frame name, each frame with its `frame`, `spriteSourceSize`, and `sourceSize`, plus a `meta` table naming the `image`.
+1. **A sprite sheet called `Inventory`**: `SpriteSheets/Inventory.json` and `SpriteSheets/Inventory.png` in the game folder, holding every item's icon as a named frame. The JSON is a [TexturePacker](https://www.codeandweb.com/texturepacker) sprite sheet, exported in its "JSON (Hash)" format: a `frames` table, keyed by frame name, each frame with its `frame`, `spriteSourceSize`, and `sourceSize`, plus a `meta` table naming the `image`.
 2. **A global table `Inventory`** with a `view` function (below).
 
 Both are optional. A game without either one has no inventory row, and no error: the engine simply never asks. An `Inventory` table without a `view` function, though, is a mistake, and the engine logs it.

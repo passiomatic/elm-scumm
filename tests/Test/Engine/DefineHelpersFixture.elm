@@ -9,11 +9,12 @@ Doc-comment prose from the real files (the anchor-math hotspot
 derivation, the `Bank.zak` naming divergences, the flattening/
 default-verb open questions) isn't reproduced here -- tests only need the
 functional behavior, not the design story; see the real files for that.
-`helpersSource` mirrors all of `Game/Helpers.zak`'s functional code (the
-`is_*` checks, `error`/`print`/`point`, the direction and `FX_*`
-constants) -- import it before `systemHelpersSource`, the same order
-`Boot.zak` uses, since `SystemHelpers.zak` calls into it
-(`_create_hover_name`'s `is_function`, `exec_sentence`'s `point`).
+`helpersSource` mirrors all of `Game/Helpers.zak`'s functional code
+(`error`/`print`/`point`, the direction and `FX_*` constants) -- import
+it before `systemHelpersSource`, the same order `Boot.zak` uses, since
+`SystemHelpers.zak` calls into it (`exec_sentence`'s `point`). The `is_*`
+type checks (`_create_hover_name`'s `is_function`, ...) come from Zak's
+own stdlib now.
 
 Every test that used to get `define_actor`/`define_scene`/`define_object`
 "for free" via `Dict.union Engine.Natives.natives ...` (back when they
@@ -229,30 +230,6 @@ soundHelpersSource =
 helpersSource : String
 helpersSource =
     """
-    let is_string = function(value):
-        return type(value) == "string"
-    end
-
-    let is_number = function(value):
-        return type(value) == "number"
-    end
-
-    let is_bool = function(value):
-        return type(value) == "bool"
-    end
-
-    let is_array = function(value):
-        return type(value) == "array"
-    end
-
-    let is_table = function(value):
-        return type(value) == "table"
-    end
-
-    let is_function = function(value):
-        return type(value) == "function"
-    end
-
     let error = function(message):
         Debug.assert(false, message)
     end

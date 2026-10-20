@@ -121,7 +121,7 @@ One phase at a time, with a review after each.
 
       Here, only the `Zak.tick` calls changed.
    2. ~~**The engine's waits for walking, talking and animating:**~~ **Done** (2026-10-20): `Thread.wait_while_walking(actor)`, `Thread.wait_while_talking(actor)` and `Thread.wait_while_animating(actor)` are host waits, read from the actors in the model (`Engine.Actor.stillWaiting`), replacing the Zak helpers of the same names in `SystemHelpers.zak`. They were first named `Actor.wait_while_*`, since the engine couldn't add to Zak's `Thread` namespace; elm-zak now merges a host's `Thread` into its own (`8cd9af9`), and the names went back to `Thread`, since what waits is the thread, not the actor. `expectLiveState` stays, for the queries (`Actor.is_walking` right after `Actor.walk_to`), which still read the flags stamped on the actor's table. `Thread.wait_while_sound` is still a Zak helper.
-   3. **`Thread.with_input_off` in Elm**, without its Zak half.
+   3. **`Thread.with_input_off` in Elm**, without its Zak half. Postponed (2026-10-20), with step 4, until after the TWP-like rewrite (`design/TWP-like Model.md`): natives that receive the game change how both are built.
    4. **Cutscenes**, in Elm:
       - `Engine.Cutscene` holds a real type in the model (idle, running with its `on_skip`, skipping);
       - `Cutscene.run(body [, on_skip])` is an Elm native: an error if a cutscene is running, it starts `body` under the cutscene owner, hands `on_skip` to the engine as an effect, and waits on a host wait that ends with the cutscene;

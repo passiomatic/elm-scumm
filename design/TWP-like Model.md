@@ -139,7 +139,7 @@ The test for any future gap stays the same: **would this make sense in Zak if th
 4. **Engine: one native at a time,** from effect to direct change, starting with the queries (`position`, `is_walking`) and the waits, then the actions. Each step deletes its `WorldChange` case and its copied fields.
 5. **Engine: clean up** `toWorldChange`, `refreshLiveState`, `stampActor` and `expectLiveState` once nothing uses them, and resolve the door autoclose.
 
-The threads, input and cutscene work (`design/Cutscene.md`, phase 4, step 3 on) would wait for 1-3 or go ahead first; that's a decision to make before starting.
+The threads, input and cutscene work (`design/Cutscene.md`, phase 4, step 3 on) waits for this rewrite (decided 2026-10-20): `Thread.with_input_off` and cutscenes are revisited after it.
 
 ## Open questions
 

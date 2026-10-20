@@ -3,6 +3,8 @@ module Engine exposing
     , SceneId
     , WorldChange(..)
     , actorId
+    , buildPointTable
+    , buildRectTable
     , call
     , callGlobal
     , currentActorId
@@ -28,7 +30,8 @@ module Engine exposing
 
 {-| Where the engine meets Zak: the ids it stamps on Zak tables
 (`ActorId`, `SceneId`, read back with `actorId`/`sceneId`), the reserved
-globals, the effects natives queue, turned into `WorldChange`s
+globals, the tables the engine writes live state into
+(`buildPointTable`), the effects natives queue, turned into `WorldChange`s
 (`toWorldChange`), and calling into Zak (`call`, `callGlobal`,
 `queryGlobal`). Every engine module can import it: it imports none of
 them but `Direction`, `Rect` and `SceneFx`. The actors and scenes
@@ -224,6 +227,47 @@ reservedGlobal name args world =
 
         _ ->
             Err (WrongArgCount { expected = 0, got = List.length args })
+
+
+
+-- TABLES
+
+
+{-| `existing` with `{ x, y }` written into it, or a new table when
+`existing` isn't a table yet: the field a live-state stamp writes every
+frame (`Engine.Actor.stampActor`'s `_position`).
+
+Reusing `existing` in place is deliberate: Zak has no garbage collection,
+so a fresh table on every stamp would leak one heap entry per field per
+actor per frame, forever. The flip side is that a script holding on to
+the table (`let p = Actor.position(actor)`) sees it change under it as the
+engine stamps it again; it copies `x` and `y` out to keep a snapshot.
+-}
+buildPointTable : Value -> Vec2 -> World -> ( Value, World )
+buildPointTable existing point world =
+    buildTable existing [ ( "x", Number point.x ), ( "y", Number point.y ) ] world
+
+
+{-| `buildPointTable` for a rectangle: `{ x, y, width, height }`.
+-}
+buildRectTable : Value -> Rect -> World -> ( Value, World )
+buildRectTable existing rect world =
+    buildTable existing [ ( "x", Number rect.x ), ( "y", Number rect.y ), ( "width", Number rect.width ), ( "height", Number rect.height ) ] world
+
+
+{-| `existing` with `fields` written into it, or a new table with them
+when `existing` isn't a table yet.
+-}
+buildTable : Value -> List ( String, Value ) -> World -> ( Value, World )
+buildTable existing fields world =
+    case existing of
+        Table _ ->
+            ( existing
+            , List.foldl (\( name, value ) -> Zak.setField name value existing) world fields
+            )
+
+        _ ->
+            Zak.newTable fields world
 
 
 

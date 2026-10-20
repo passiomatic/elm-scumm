@@ -831,7 +831,7 @@ with the real value.
 
 `_position`/`_use_position` are real `{x=,y=}` tables, not a pair of
 separate scalar fields -- a coordinate is never meaningfully partial, so
-storage matches that directly (`buildPointTable`, below) rather than
+storage matches that directly (`Engine.buildPointTable`) rather than
 reconstructing a table at every read site the way `Actor.position`'s own
 getter used to. `_position` is `absAnchor (actor's own costumeSize, or a
 `vec2 0 0` no-op if it has none) actor` -- **not** `actor.position`
@@ -890,61 +890,6 @@ expectLiveState field flag actorValue state =
     Zak.setField field (Bool flag) actorValue state
 
 
-{-| Writes a `{x=,y=}` point, reusing `existing`'s own table in place if
-it's already a `Table` (this field's value from the
-*previous* stamp) rather than always allocating a fresh one -- shared by
-`stampActor`'s own `_position`/`_use_position` fields, so a live-state
-refresh doesn't duplicate the same two-field-table construction twice.
-
-**Reuse, not always-fresh, is deliberate**: `stampActor` (below) is now
-called every animation frame (`Main.elm`'s `tickZak`), not just at
-click/arrival-dispatch time -- always allocating a fresh cell here (the
-original behavior) would mean two new, never-reclaimed heap entries per
-actor per *frame*, forever, since Zak has no garbage collection at all.
-Reusing the
-existing cell in place makes repeated stamping of the same actor
-heap-neutral after its first stamp.
-
-**Real, flagged behavior change from the old always-fresh version**: a
-script that holds onto a `_position`/`_use_position` reference across time
-(`let p = actor._position`) used to see it frozen at whatever it was when
-read (each stamp replaced it with an entirely new table, so an old
-reference just kept pointing at stale, never-updated values) -- now `p`
-sees the *same* table mutate under it on every later stamp, live-updating
-rather than a snapshot. Checked this doesn't affect anything today:
-`Actor.position(actor)` (this module's own `natives`) already builds an
-independent fresh `{x,y}` table from `_position.x`/`.y`'s plain `Number`
-values on every call, so it's unaffected either way -- numbers have no
-identity to alias. Nothing else in `Game/*.zak` or the test suite holds a
-`_position`/`_use_position` reference across more than one statement.
--}
-buildPointTable : Value -> Vec2 -> World -> ( Value, World )
-buildPointTable existing point state =
-    buildTable existing [ ( "x", Number point.x ), ( "y", Number point.y ) ] state
-
-
-{-| `buildPointTable`'s `_hotspot` sibling: `{ x, y, width, height }`.
--}
-buildRectTable : Value -> Rect -> World -> ( Value, World )
-buildRectTable existing rect state =
-    buildTable existing [ ( "x", Number rect.x ), ( "y", Number rect.y ), ( "width", Number rect.width ), ( "height", Number rect.height ) ] state
-
-
-{-| `existing` with `fields` written into it, or a new table with them
-when `existing` isn't a table yet.
--}
-buildTable : Value -> List ( String, Value ) -> World -> ( Value, World )
-buildTable existing fields state =
-    case existing of
-        Table _ ->
-            ( existing
-            , List.foldl (\( name, value ) -> Zak.setField name value existing) state fields
-            )
-
-        _ ->
-            Zak.newTable fields state
-
-
 stampActor : Actor -> World -> World
 stampActor actor state =
     case actor.zakBehavior of
@@ -954,16 +899,16 @@ stampActor actor state =
                     Zak.getField name table state |> Maybe.withDefault Nil
 
                 ( positionValue, state1 ) =
-                    buildPointTable (field "_position") (absAnchor (Maybe.withDefault (vec2 0 0) actor.costumeSize) actor) state
+                    Engine.buildPointTable (field "_position") (absAnchor (Maybe.withDefault (vec2 0 0) actor.costumeSize) actor) state
 
                 use =
                     resolveUsePlace (Maybe.withDefault (vec2 0 0) actor.costumeSize) actor
 
                 ( useValue, state2 ) =
-                    buildPointTable (field "_use_position") use.position state1
+                    Engine.buildPointTable (field "_use_position") use.position state1
 
                 ( hotspotValue, state3 ) =
-                    buildRectTable (field "_hotspot") (absHotspot actor) state2
+                    Engine.buildRectTable (field "_hotspot") (absHotspot actor) state2
             in
             state3
                 |> Zak.setField "_position" positionValue table

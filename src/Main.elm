@@ -1990,7 +1990,7 @@ no reordering elsewhere was needed for this to be correct. Safe to call
 unconditionally every frame specifically because `Engine.Actor.stampActor`
 (what this ultimately calls) reuses each actor's own `_position`/
 `_use_position` heap cell in place rather than allocating a fresh one
-every call — see `stampActor`'s/`buildPointTable`'s own doc for why that
+every call — see `Engine.buildPointTable`'s own doc for why that
 mattered here (a real, otherwise-unbounded heap-growth bug, not a
 hypothetical one).
 

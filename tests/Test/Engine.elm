@@ -180,41 +180,13 @@ suite =
                     Engine.actorId state value |> Expect.equal Nothing
             ]
         , describe "toWorldChange (pure -- a hand-built Effect, no script needed)" <|
-            [ test "walk_to_position" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "walk_to_position" [ Number 1000, Number 10, Number 20 ])
-                        |> Expect.equal (Just (ActorWalkToPosition 1000 (Vector2.vec2 10 20) Nothing))
-            , test "walk_to_position with a direction" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "walk_to_position" [ Number 1000, Number 10, Number 20, String "Back" ])
-                        |> Expect.equal (Just (ActorWalkToPosition 1000 (Vector2.vec2 10 20) (Just Back)))
-            , test "walk_to_object" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "walk_to_object" [ Number 1000, Number 3001 ])
-                        |> Expect.equal (Just (ActorWalkToObject 1000 3001))
-            , test "place_at_position" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "place_at_position" [ Number 1000, Number 3, Number 10, Number 20 ])
-                        |> Expect.equal (Just (ActorPlaceAtPosition 1000 3 (Vector2.vec2 10 20) Nothing))
-            , test "place_at_object" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "place_at_object" [ Number 1000, Number 3, Number 3002 ])
-                        |> Expect.equal (Just (ActorPlaceAtObject 1000 3 3002))
-            , test "stop_walking" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "stop_walking" [ Number 1000 ])
-                        |> Expect.equal (Just (ActorStopWalking 1000))
-            , test "walk_forward" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "walk_forward" [ Number 1000, Number 50 ])
-                        |> Expect.equal (Just (ActorWalkForward 1000 50))
-            , test "an unrecognized name is Nothing, not an error -- nothing left running to raise one against" <|
+            [ test "an unrecognized name is Nothing, not an error -- nothing left running to raise one against" <|
                 \_ ->
                     Engine.toWorldChange (Effect "fly_to_the_moon" [])
                         |> Expect.equal Nothing
             , test "a recognized name with the wrong argument shape is also Nothing, not a crash" <|
                 \_ ->
-                    Engine.toWorldChange (Effect "walk_to_position" [ Number 1000 ])
+                    Engine.toWorldChange (Effect "sound_stop" [])
                         |> Expect.equal Nothing
             , test "a script's log line becomes a ScriptLog, keeping its level" <|
                 \_ ->
@@ -222,55 +194,7 @@ suite =
                         |> Expect.equal (Just (ScriptLog LogWarning "careful"))
             ]
         , describe "toWorldChange, end to end -- the one test that proves the whole bridge, not just its two halves in isolation" <|
-            [ test "Actor.walk_to drains into an ActorWalkToPosition WorldChange, on its own: define_actor queues nothing" <|
-                \_ ->
-                    let
-                        ( taylor, state ) =
-                            runWorldWithActor
-                                """
-                                let taylor = define_actor("Taylor", { health = 100 })
-                                Actor.walk_to(taylor, { x = 10, y = 20 })
-                                return taylor
-                                """
-
-                        ( effects, _ ) =
-                            Zak.takeEffects state
-                    in
-                    List.filterMap Engine.toWorldChange effects
-                        |> Expect.equal ([ ActorWalkToPosition 1000 (Vector2.vec2 10 20) Nothing ])
-            , test "Actor.stop_walking drains into an ActorStopWalking WorldChange, on its own: define_actor queues nothing" <|
-                \_ ->
-                    let
-                        ( taylor, state ) =
-                            runWorldWithActor
-                                """
-                                let taylor = define_actor("Taylor", { health = 100 })
-                                Actor.stop_walking(taylor)
-                                return taylor
-                                """
-
-                        ( effects, _ ) =
-                            Zak.takeEffects state
-                    in
-                    List.filterMap Engine.toWorldChange effects
-                        |> Expect.equal ([ ActorStopWalking 1000 ])
-            , test "Actor.walk_forward drains into an ActorWalkForward WorldChange, on its own: define_actor queues nothing" <|
-                \_ ->
-                    let
-                        ( taylor, state ) =
-                            runWorldWithActor
-                                """
-                                let taylor = define_actor("Taylor", { health = 100 })
-                                Actor.walk_forward(taylor, 50)
-                                return taylor
-                                """
-
-                        ( effects, _ ) =
-                            Zak.takeEffects state
-                    in
-                    List.filterMap Engine.toWorldChange effects
-                        |> Expect.equal ([ ActorWalkForward 1000 50 ])
-            , test "define_actor queues nothing: the character, its layers and its hotspot are in the game at once" <|
+            [ test "define_actor queues nothing: the character, its layers and its hotspot are in the game at once" <|
                 \_ ->
                     let
                         ( taylor, state ) =
@@ -281,22 +205,5 @@ suite =
                     in
                     List.filterMap Engine.toWorldChange effects
                         |> Expect.equal []
-            , test "Actor.place_at drains into an ActorPlaceAtPosition WorldChange, on its own: define_actor queues nothing" <|
-                \_ ->
-                    let
-                        ( taylor, state ) =
-                            runWorldWithActor
-                                """
-                                let taylor = define_actor("Taylor", { health = 100 })
-                                let diner = define_scene("Diner", {})
-                                Actor.place_at(taylor, diner, { x = 10, y = 20 })
-                                return taylor
-                                """
-
-                        ( effects, _ ) =
-                            Zak.takeEffects state
-                    in
-                    List.filterMap Engine.toWorldChange effects
-                        |> Expect.equal [ ActorPlaceAtPosition 1000 3 (Vector2.vec2 10 20) Nothing ]
             ]
         ]

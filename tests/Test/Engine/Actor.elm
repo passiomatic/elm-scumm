@@ -1,6 +1,6 @@
 module Test.Engine.Actor exposing (suite)
 
-import AltMath.Vector2 exposing (vec2)
+import AltMath.Vector2 exposing (Vec2, vec2)
 import Color
 import Dict
 import Engine
@@ -21,7 +21,7 @@ import Time
 import Test.Engine.HostEffects exposing (HostEffect, hostEffects)
 import Zak exposing (Error, Problem(..), Value(..), World)
 import Engine.Script as Script exposing (Game)
-import Test.Engine.GameState exposing (lines, spoken)
+import Test.Engine.GameState exposing (lines, spoken, walkTarget)
 import Engine.Script.Actor as ScriptActor
 import Engine.Script.Scene as ScriptScene
 
@@ -89,13 +89,20 @@ objectAfter id source =
         |> Result.map (\( _, world ) -> Script.actor id (Zak.game world))
 
 
-{-| The walk effects a script queued (`walk_to_position`/`walk_to_object`),
-leaving out the ones `define_actor`/`define_scene` queue themselves.
+{-| Where Taylor (1000) walks to after `source`, and where she stands and
+faces once there (her motor run on to the end of a single-leg walk, the
+test scenes having no walkboxes).
 -}
-walkToEffects : String -> Result Problem (List HostEffect)
-walkToEffects source =
-    runWithState source
-        |> Result.map (\( _, state ) -> List.filter (\e -> e.name == "walk_to_position" || e.name == "walk_to_object") (hostEffects state))
+walkAfter : String -> Result Problem ( Maybe Vec2, Maybe ( Vec2, Direction ) )
+walkAfter source =
+    runWithState (source ++ "\nreturn nil")
+        |> Result.map
+            (\( _, world ) ->
+                ( walkTarget 1000 world
+                , Script.actor 1000 (Zak.game world)
+                    |> Maybe.map (Motor.update 100 >> Tuple.second >> (\arrived -> ( arrived.position, arrived.direction )))
+                )
+            )
 
 
 runWithNatives : List ( String, Zak.Native Game ) -> String -> Result Problem ( Value, World Game )
@@ -180,24 +187,11 @@ suite =
                         |> Expect.equal (Err (WrongArgCount { expected = 0, got = 1 }))
             ]
         , describe "Actor.walk_to(actor, target)" <|
-            [ test "queues a walk_to effect naming the actor's id and the target's x/y" <|
+            [ test "walks to the position at once" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.walk_to(taylor, { x = 10, y = 20 })
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            -- define_actor above also queues its own create_actor effect --
-                            -- filtered out here, this test is only about walk_to's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
-                                |> Expect.equal [ { name = "walk_to_position", args = [ Number 1000, Number 10, Number 20 ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    walkAfter "let taylor = define_actor(\"Taylor\", { health = 100 })\nActor.walk_to(taylor, { x = 10, y = 20 })"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (Just (vec2 10 20)))
             , test "a target table missing x/y is a TypeError, not a crash" <|
                 \_ ->
                     case
@@ -212,35 +206,25 @@ suite =
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
-            , test "a direction after a position goes into the walk_to_position effect" <|
+            , test "a direction after a position: she turns to it on arrival" <|
                 \_ ->
-                    walkToEffects
-                        """
-                        let taylor = define_actor("Taylor", {})
-                        Actor.walk_to(taylor, { x = 10, y = 20 }, "Back")
-                        return nil
-                        """
-                        |> Expect.equal (Ok [ { name = "walk_to_position", args = [ Number 1000, Number 10, Number 20, String "Back" ] } ])
-            , test "an object target queues walk_to_object with both ids -- resolved later, from the live actors" <|
+                    walkAfter "let taylor = define_actor(\"Taylor\", {})\nActor.walk_to(taylor, { x = 10, y = 20 }, \"Back\")"
+                        |> Result.map Tuple.second
+                        |> Expect.equal (Ok (Just ( vec2 10 20, Back )))
+            , test "an object target: to its use position, turning to its use direction" <|
                 \_ ->
-                    walkToEffects
-                        """
-                        let taylor = define_actor("Taylor", {})
-                        let diner = define_scene("Diner", { radio = define_object("radio", {}) })
-                        Actor.walk_to(taylor, diner.radio)
-                        return nil
-                        """
-                        |> Expect.equal (Ok [ { name = "walk_to_object", args = [ Number 1000, Number 3001 ] } ])
-            , test "an actor target queues walk_to_object too" <|
+                    walkAfter "let taylor = define_actor(\"Taylor\", {})\nlet diner = define_scene(\"Diner\", { radio = define_object(\"radio\", {}) })\nlet rob = define_actor(\"Rob\", {})\nActor.place_at(rob, diner, { x = 30, y = 40 })\nActor.set_use_position(diner.radio, rob)\nActor.walk_to(taylor, diner.radio)"
+                        |> Result.map Tuple.second
+                        |> Expect.equal (Ok (Just ( vec2 30 40, Right )))
+            , test "an actor target: just short of the actor, facing it" <|
                 \_ ->
-                    walkToEffects
-                        """
-                        let taylor = define_actor("Taylor", {})
-                        let rob = define_actor("Rob", {})
-                        Actor.walk_to(taylor, rob)
-                        return nil
-                        """
-                        |> Expect.equal (Ok [ { name = "walk_to_object", args = [ Number 1000, Number 1001 ] } ])
+                    walkAfter "let taylor = define_actor(\"Taylor\", {})\nlet diner = define_scene(\"Diner\", {})\nlet rob = define_actor(\"Rob\", {})\nActor.place_at(rob, diner, { x = 100, y = 0 })\nActor.face(taylor, \"Left\")\nActor.walk_to(taylor, rob)"
+                        |> Result.map Tuple.second
+                        |> Expect.equal (Ok (Just ( vec2 70 0, Right )))
+            , test "an object the game doesn't have is an error" <|
+                \_ ->
+                    walkAfter "let taylor = define_actor(\"Taylor\", {})\nActor.walk_to(taylor, { _id = 3999 })"
+                        |> Expect.equal (Err (Problem "the game has no actor with id 3999"))
             , test "a direction with an object target is a TypeError: it only goes with a position" <|
                 \_ ->
                     case
@@ -490,7 +474,7 @@ suite =
                     runWithScene (setup ++ body)
 
                 doorEffects state =
-                    List.filter (\e -> List.member e.name [ "walk_forward", "sound_play" ]) (hostEffects state)
+                    List.filter (\e -> e.name == "sound_play") (hostEffects state)
 
                 sceneOf id state =
                     Script.actor id (Zak.game state) |> Maybe.andThen .sceneId
@@ -582,11 +566,13 @@ suite =
                 \_ ->
                     case run "Actor.set_state(doors.street, \"open\", true)\ndoors.street.verb_use(doors.street)\nreturn doors.diner.default_verb" of
                         Ok ( value, state ) ->
-                            ( value, Script.actor 3011 (Zak.game state) |> Maybe.andThen .animation, ( sceneOf 1000 state, doorEffects state ) )
+                            -- The pair is at (0, 0), its use direction Right: she arrives
+                            -- there facing Left, and steps 4 px that way.
+                            ( value, Script.actor 3011 (Zak.game state) |> Maybe.andThen .animation, ( sceneOf 1000 state, walkTarget 1000 state ) )
                                 |> Expect.equal
                                     ( String "verb_open"
                                     , Just { name = "open", playback = Settled }
-                                    , ( Just 3, [ { name = "walk_forward", args = [ Number 1000, Number 4 ] } ] )
+                                    , ( Just 3, Just (vec2 -4 0) )
                                     )
 
                         Err err ->
@@ -594,8 +580,8 @@ suite =
             , test "a street exit arrives at the other exit with no state to open, and steps into the scene" <|
                 \_ ->
                     run "let exits = {}\nexits.a = define_object(\"a_exit\", { name = \"A Street\", default_verb = \"verb_walk_to\", verb_walk_to = function(self):\n    exit_scene_from_door(self, exits.b)\n    return nil\nend })\nexits.b = define_object(\"b_exit\", { name = \"Main Street\" })\nexits.a._id = 3020\nexits.b._id = 3021\nexits.a.verb_walk_to(exits.a)\nreturn nil"
-                        |> Result.map (\( _, state ) -> ( sceneOf 1000 state, doorEffects state ))
-                        |> Expect.equal (Ok ( Just 4, [ { name = "walk_forward", args = [ Number 1000, Number 4 ] } ] ))
+                        |> Result.map (\( _, state ) -> ( sceneOf 1000 state, walkTarget 1000 state ))
+                        |> Expect.equal (Ok ( Just 4, Just (vec2 -4 0) ))
             , test "hover: a street exit offers to walk there" <|
                 \_ ->
                     returns "let exit = define_object(\"a_exit\", { name = \"A Street\", default_verb = \"verb_walk_to\", verb_walk_to = function(self): return nil end })\nreturn _create_hover_name(exit)"
@@ -730,22 +716,11 @@ suite =
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 3 }))
             ]
         , describe "Actor.stop_walking(actor) -- mirrors silence's own \"remove a specific motor kind\" shape, against Walking instead of Talking" <|
-            [ test "queues a stop_walking effect naming the actor's id" <|
+            [ test "ends the walk where she is" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.stop_walking(taylor)
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
-                                |> Expect.equal [ { name = "stop_walking", args = [ Number 1000 ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    walkAfter "let taylor = define_actor(\"Taylor\", { health = 100 })\nActor.walk_to(taylor, { x = 10, y = 20 })\nActor.stop_walking(taylor)"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok Nothing)
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case runWithState "return Actor.stop_walking({ health = 100 })" of
@@ -759,23 +734,12 @@ suite =
                     runWithState "return Actor.stop_walking()"
                         |> Expect.equal (Err (WrongArgCount { expected = 1, got = 0 }))
             ]
-        , describe "Actor.walk_forward(actor, distance) -- carries only actor id + distance; live anchor/direction resolution happens at WorldChange-apply-time in Main.elm, not here (see the query-state gap this native deliberately sidesteps)" <|
-            [ test "queues a walk_forward effect naming the actor's id and the distance" <|
+        , describe "Actor.walk_forward(actor, distance)" <|
+            [ test "walks the distance the way she faces" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            Actor.walk_forward(taylor, 50)
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible") (hostEffects state)
-                                |> Expect.equal [ { name = "walk_forward", args = [ Number 1000, Number 50 ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    walkAfter "let taylor = define_actor(\"Taylor\", { health = 100 })\nActor.face(taylor, \"Left\")\nActor.walk_forward(taylor, 50)"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (Just (vec2 -50 0)))
             , test "a non-number distance is a TypeError, not a crash" <|
                 \_ ->
                     case
@@ -1068,26 +1032,10 @@ suite =
                         |> Expect.within (Expect.Absolute 0.0001) 1
             ]
         , describe "Actor.place_at(actor, scene, target) -- DeloresDev's actorAt(actor, room, pos|object|actor)" <|
-            [ test "a position queues place_at_position, naming the actor's id, the scene's id, and the position" <|
+            [ test "a position: she's in the scene there at once, facing as she did, and stops walking" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let taylor = define_actor("Taylor", { health = 100 })
-                            let diner = define_scene("Diner", {})
-                            Actor.place_at(taylor, diner, { x = 10, y = 20 })
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            -- define_actor above also queues its own create_actor effect, and
-                            -- define_scene a set_interactive for each object it adds --
-                            -- filtered out here, this test is only about place_at's own effect.
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible" && e.name /= "set_interactive") (hostEffects state)
-                                |> Expect.equal [ { name = "place_at_position", args = [ Number 1000, Number 3, Number 10, Number 20 ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.walk_to(taylor, { x = 90, y = 90 })\nActor.face(taylor, \"Left\")\nActor.place_at(taylor, diner, { x = 10, y = 20 })\nlet p = Actor.position(taylor)\nreturn String.format(\"%d %d %s\", [p.x, p.y, Actor.is_walking(taylor)])"
+                        |> Expect.equal (Ok ( String "10 20 false", Just ( Just 3, vec2 10 20, Left ) ))
             , test "an actor argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case
@@ -1131,28 +1079,25 @@ suite =
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
-            , test "a spot of that scene queues place_at_object, naming the actor, the scene and the spot" <|
+            , test "a spot of that scene: at its use position, facing its use direction" <|
                 \_ ->
-                    placeAtEffects "let diner = define_scene(\"Diner\", {})\nActor.place_at(taylor, diner, diner.daveSpot1)"
-                        |> Expect.equal (Ok [ { name = "place_at_object", args = [ Number 1000, Number 3, Number 3002 ] } ])
-            , test "another actor queues place_at_object too" <|
+                    placeAfter "let diner = define_scene(\"Diner\", { daveSpot1 = define_object(\"daveSpot1\", {}) })\nActor.face(taylor, \"Left\")\nActor.place_at(taylor, diner, diner.daveSpot1)\nreturn nil"
+                        |> Result.map Tuple.second
+                        |> Expect.equal (Ok (Just ( Just 3, vec2 0 0, Right )))
+            , test "another actor: at its use position too" <|
                 \_ ->
-                    placeAtEffects "let diner = define_scene(\"Diner\", {})\nlet bob = define_actor(\"Bob\", {})\nActor.place_at(taylor, diner, bob)"
-                        |> Expect.equal (Ok [ { name = "place_at_object", args = [ Number 1000, Number 3, Number 1001 ] } ])
+                    placeAfter "let diner = define_scene(\"Diner\", {})\nlet bob = define_actor(\"Bob\", {})\nActor.place_at(bob, diner, { x = 50, y = 60 })\nActor.place_at(taylor, diner, bob)\nreturn nil"
+                        |> Result.map (Tuple.second >> Maybe.map (\( scene, position, _ ) -> ( scene, position )))
+                        |> Expect.equal (Ok (Just ( Just 3, vec2 50 60 )))
             , test "a spot of another scene is a TypeError" <|
                 \_ ->
-                    placeAtEffects "let diner = define_scene(\"Diner\", {})\nActor.place_at(taylor, diner, { _id = 3002, _scene_id = 99 })"
+                    placeAfter "let diner = define_scene(\"Diner\", {})\nActor.place_at(taylor, diner, { _id = 3002, _scene_id = 99 })\nreturn nil"
                         |> isTypeError "an object or spot of that same scene"
             , test "wrong argument count" <|
                 \_ ->
                     runWithState "return Actor.place_at(1, 2)"
                         |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
             ]
-        , test "multiple calls accumulate in call order, not reversed" <|
-            \_ ->
-                runWithState "let taylor = define_actor(\"Taylor\", { health = 100 })\nActor.walk_to(taylor, { x = 1, y = 2 })\nActor.stop_walking(taylor)\nActor.walk_forward(taylor, 5)\nreturn nil"
-                    |> Result.map (Tuple.second >> hostEffects >> List.map .name)
-                    |> Expect.equal (Ok [ "walk_to_position", "stop_walking", "walk_forward" ])
         , test "the Actor namespace is not part of the language's own stdlib -- absent unless a caller wires Engine.Actor.natives in, unlike Math/String/print/type" <|
             \_ ->
                 (Zak.init () [] |> Zak.run "return Actor.say_line(nil, \"Hi\")" |> Result.map Tuple.first)
@@ -1646,8 +1591,8 @@ suite =
                             return nil
                             """
                         )
-                        |> Result.map (\( _, state ) -> ( lines state, hostEffects state |> List.filter (\effect -> effect.name == "walk_to_position") ))
-                        |> Expect.equal (Ok ( [ ( 1000, "Ten shots left." ) ], [] ))
+                        |> Result.map (\( _, state ) -> ( lines state, walkTarget 1000 state ))
+                        |> Expect.equal (Ok ( [ ( 1000, "Ten shots left." ) ], Nothing ))
             ]
         , describe "Actor.findAt (the frontmost interactive actor under the cursor, like engines/twp's objsAt/GetByZOrder)"
             [ test "Diner: hotDog1 (zsort 61) is in front of fireballsObject (zsort 96)" <|
@@ -1774,13 +1719,19 @@ dinerCharacter feetY =
         |> (\actor -> { actor | zOrder = Actor.actorZOrder 180 feetY })
 
 
-{-| The `place_at_*` effects a script queues, after `let taylor =
-define_actor("Taylor", {})`.
+{-| What `source` returns, after `let taylor = define_actor("Taylor", {})`,
+and where Taylor (1000) is in the game after it: her scene, position and
+direction.
 -}
-placeAtEffects : String -> Result Problem (List HostEffect)
-placeAtEffects source =
-    runWithState ("let taylor = define_actor(\"Taylor\", {})\n" ++ source ++ "\nreturn nil")
-        |> Result.map (Tuple.second >> hostEffects >> List.filter (\e -> String.startsWith "place_at" e.name))
+placeAfter : String -> Result Problem ( Value, Maybe ( Maybe Int, Vec2, Direction ) )
+placeAfter source =
+    runWithState ("let taylor = define_actor(\"Taylor\", {})\n" ++ source)
+        |> Result.map
+            (\( value, world ) ->
+                ( value
+                , Script.actor 1000 (Zak.game world) |> Maybe.map (\taylor -> ( taylor.sceneId, taylor.position, taylor.direction ))
+                )
+            )
 
 
 isTypeError : String -> Result Problem a -> Expect.Expectation

@@ -1,9 +1,10 @@
-module Test.Engine.GameState exposing (animationOf, directionOf, lines, spoken)
+module Test.Engine.GameState exposing (animationOf, directionOf, lines, spoken, walkTarget)
 
 {-| What a test world's game shows, read the way the tests compare it:
 who is saying what, which way an actor faces, what it plays.
 -}
 
+import AltMath.Vector2 exposing (Vec2)
 import Dict
 import Engine exposing (ActorId)
 import Engine.Actor exposing (Actor)
@@ -20,6 +21,14 @@ lines world =
     (Zak.game world).actors
         |> Dict.values
         |> List.filterMap (\actor -> Motor.sayLine actor |> Maybe.map (\line -> ( actor.id, line.text )))
+
+
+{-| Where the actor with this id is walking to in the game (the last point
+of its route, `Motor.walkRoute`), or `Nothing` when it isn't walking.
+-}
+walkTarget : ActorId -> World Game -> Maybe Vec2
+walkTarget id world =
+    Script.actor id (Zak.game world) |> Maybe.andThen (Motor.walkRoute >> List.reverse >> List.head)
 
 
 {-| Which way the actor with this id faces in the game.

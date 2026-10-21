@@ -191,13 +191,7 @@ idValue id =
 {-| A rendering or world change triggered by actor verb logic.
 -}
 type WorldChange
-    = ActorWalkToPosition ActorId Vec2 (Maybe Direction)
-    | ActorWalkToObject ActorId ActorId
-    | ActorPlaceAtPosition ActorId SceneId Vec2 (Maybe Direction)
-    | ActorPlaceAtObject ActorId SceneId ActorId
-    | ActorStopWalking ActorId
-    | ActorWalkForward ActorId Float
-    | ScriptError String
+    = ScriptError String
     | ScriptLog LogLevel String
     | SoundPlay { handle : Int, event : String, global : Bool, attachedTo : Maybe ActorId }
     | SoundStop Int
@@ -234,27 +228,6 @@ its name and `args`.
 hostChange : String -> List Value -> Maybe WorldChange
 hostChange effectName args =
     case ( effectName, args ) of
-        ( "walk_to_position", [ Number id, Number x, Number y ] ) ->
-            Just (ActorWalkToPosition (round id) (Vector2.vec2 x y) Nothing)
-
-        ( "walk_to_position", [ Number id, Number x, Number y, String dirString ] ) ->
-            Direction.fromString dirString |> Maybe.map (Just >> ActorWalkToPosition (round id) (Vector2.vec2 x y))
-
-        ( "walk_to_object", [ Number id, Number targetId ] ) ->
-            Just (ActorWalkToObject (round id) (round targetId))
-
-        ( "place_at_position", [ Number subjectId, Number destinationId, Number x, Number y ] ) ->
-            Just (ActorPlaceAtPosition (round subjectId) (round destinationId) (Vector2.vec2 x y) Nothing)
-
-        ( "place_at_object", [ Number subjectId, Number destinationId, Number targetId ] ) ->
-            Just (ActorPlaceAtObject (round subjectId) (round destinationId) (round targetId))
-
-        ( "stop_walking", [ Number id ] ) ->
-            Just (ActorStopWalking (round id))
-
-        ( "walk_forward", [ Number id, Number distance ] ) ->
-            Just (ActorWalkForward (round id) distance)
-
         ( "sound_play", [ Number handle, String event, Bool global, Number actor ] ) ->
             Just (SoundPlay { handle = round handle, event = event, global = global, attachedTo = Just (round actor) })
 
@@ -302,10 +275,6 @@ call fnValue args world =
 `_on_actor_arrived`, `_on_trigger`, ...). A missing global becomes a
 `ScriptError` (e.g. `SystemHelpers.zak` not included by `Boot.zak`),
 not a crash.
-
-It doesn't stamp anything first: a caller whose script reads
-`Actor.is_walking` runs `Actor.refreshLiveState` before it, as `Main`
-does.
 -}
 callGlobal : String -> List Value -> World game -> ( List WorldChange, World game )
 callGlobal name args world =

@@ -211,15 +211,18 @@ in order, replacing any walk under way. The actor turns toward the first
 leg and plays `"walk"`; at the end it plays `"stand"` and turns to
 `facing`, if given (`updateWalking`).
 
-Points it already stands on (closer than `arrivalDistance`) are dropped,
-so a walk to where it is makes no walk at all: it stops any walk under
-way and turns to `facing` right away, as TWP's `WalkTo` does on arrival.
+Points it already stands on (closer than `arrivalDistance`) are dropped.
+A walk to where it already is is still a walk, with no steps: it ends on
+the next `update` like any other, playing `"stand"`, turning to `facing`
+and reporting the arrival, as TWP's `Object::walk` always starts a
+`WalkTo` motor (`engines/twp/object.cpp:818`). Unlike TWP, it doesn't play
+`"walk"` for that frame, nor turn.
 -}
 walk : List Vec2 -> Maybe Direction -> Walker a -> Walker a
 walk route facing actor =
     case dropReached actor.position route of
         [] ->
-            stopWalking actor |> faceIfAny facing
+            setWalking (Just { target = actor.position, remaining = [], facing = facing }) actor
 
         firstLeg :: remaining ->
             { actor | direction = Vector2.toDirection (Vector2.direction firstLeg actor.position) }

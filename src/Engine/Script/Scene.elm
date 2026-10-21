@@ -191,10 +191,7 @@ changeScene actorId door sceneId world =
                         )
                         exited
             in
-            entering
-                -- `Actor.is_walking`'s flag, still stamped, for `enter`.
-                |> Actor.refreshLiveState actors
-                |> Scene.runEnter scene
+            Scene.runEnter scene entering
 
         Nothing ->
             exited

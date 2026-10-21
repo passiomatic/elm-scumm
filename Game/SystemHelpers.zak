@@ -1106,10 +1106,9 @@ let _face_toward = function(actor, object):
 end
 
 # ENGINE-CALLED -- Main.elm invokes this directly (`callZak
-# "_on_actor_arrived" [...]`), from both of its own arrival-detection
-# sites (the per-tick `Walking`-motor-completion loop, and the "already
-# close enough, no motor ever started" case in `applyChangesHelp`'s own
-# `ActorWalkTo` branch); nothing in Game/*.zak should call it. See this
+# "_on_actor_arrived" [...]`), when an actor's walk ends, a walk to where
+# it already stood included (the next frame); nothing in Game/*.zak should
+# call it. See this
 # file's own header for the `_on_` naming convention every such entry
 # point follows.
 #

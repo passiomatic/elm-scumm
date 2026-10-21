@@ -22,23 +22,6 @@ import Engine.Script.Actor as ScriptActor
 import Engine.Script.Scene as ScriptScene
 
 
-{-| `Engine.Boot.run` doesn't apply the `WorldChange`s a `.zak` boot chain
-queues (`ActorPlaceAtPosition`) itself -- that's
-`Main.elm`'s own `applyChangesHelp`'s job, the exact same function live
-gameplay already uses (see `Engine.Boot`'s own doc for why the module
-used to keep its own separate copy of this, and why that was a real,
-already-bitten source of bugs). `Main.applyChangesHelp` isn't exposed
-(`Main` only exposes `main`), so this test module keeps a small,
-test-only mirror of just the subset the boot
-tests actually exercise -- not a production reimplementation, just enough
-to turn a `List WorldChange` back into a `Dict ActorId Actor` for
-assertions.
--}
-applyTestChanges : List WorldChange -> Dict ActorId Actor -> Dict ActorId Actor
-applyTestChanges changes actors =
-    List.foldl applyTestChange actors changes
-
-
 {-| `define_actor`/`define_scene`/`define_object` are real Zak source now
 (`Game/ActorHelpers.zak`/`SystemHelpers.zak`), fetched like any other
 `.zak` file -- every synthetic `sources`/`testSources` dict below that
@@ -56,28 +39,6 @@ defineHelperFiles =
     , ( "SystemHelpers.zak", DefineHelpersFixture.systemHelpersSource )
     , ( "InventoryHelpers.zak", DefineHelpersFixture.inventoryHelpersSource )
     ]
-
-
-applyTestChange : WorldChange -> Dict ActorId Actor -> Dict ActorId Actor
-applyTestChange change actors =
-    case change of
-        ActorPlaceAtPosition actorId sceneId pos _ ->
-            Dict.update actorId (Maybe.map (\a -> { a | sceneId = Just sceneId, position = pos })) actors
-
-        ActorPlaceAtObject actorId sceneId targetId ->
-            case Dict.get targetId actors of
-                Just target ->
-                    let
-                        use =
-                            Actor.resolveUsePlace (Vector2.vec2 0 0) target
-                    in
-                    applyTestChange (ActorPlaceAtPosition actorId sceneId use.position (Just use.facing)) actors
-
-                Nothing ->
-                    actors
-
-        _ ->
-            actors
 
 
 {-| The synthetic sources this test's own assertions need -- deliberately
@@ -218,7 +179,7 @@ suite =
                     Ok result ->
                         let
                             newActors =
-                                applyTestChanges result.changes result.actors
+                                result.actors
 
                             newState =
                                 result.state
@@ -250,7 +211,7 @@ suite =
                 in
                 case freshWorld actors of
                     Ok result ->
-                        applyTestChanges result.changes result.actors
+                        result.actors
                             |> Dict.get 3999
                             |> Maybe.map .zakBehavior
                             |> Expect.equal (Just Nothing)
@@ -271,7 +232,7 @@ suite =
                     Ok result ->
                         let
                             newActors =
-                                applyTestChanges result.changes result.actors
+                                result.actors
 
                             newState =
                                 result.state
@@ -294,7 +255,7 @@ suite =
                 in
                 case freshWorld actors of
                     Ok result ->
-                        applyTestChanges result.changes result.actors
+                        result.actors
                             |> Dict.get 1001
                             |> Maybe.map .hotspot
                             |> Expect.notEqual (Just Rect.zero)
@@ -309,7 +270,7 @@ suite =
                 in
                 case freshWorld actors of
                     Ok result ->
-                        applyTestChanges result.changes result.actors
+                        result.actors
                             |> Dict.get 1001
                             |> Maybe.map .hiddenLayers
                             |> Expect.equal
@@ -381,7 +342,7 @@ suite =
                     Ok result ->
                         let
                             newActors =
-                                applyTestChanges result.changes result.actors
+                                result.actors
 
                             newState =
                                 result.state
@@ -415,7 +376,7 @@ suite =
                     Ok result ->
                         let
                             newActors =
-                                applyTestChanges result.changes result.actors
+                                result.actors
 
                             field name value =
                                 Zak.getField name value result.state
@@ -447,7 +408,7 @@ suite =
                     Ok result ->
                         let
                             newActors =
-                                applyTestChanges result.changes result.actors
+                                result.actors
                         in
                         Expect.all
                             [ \_ ->
@@ -607,7 +568,7 @@ suite =
                     Ok result ->
                         let
                             newActors =
-                                applyTestChanges result.changes result.actors
+                                result.actors
 
                             newState =
                                 result.state
@@ -746,7 +707,7 @@ suite =
                     in
                     case bootInto sources Dict.empty scenes state of
                         Ok result ->
-                            applyTestChanges result.changes result.actors
+                            result.actors
                                 |> Dict.get 1000
                                 |> Maybe.andThen .zakBehavior
                                 |> Maybe.andThen (Engine.actorId result.state)

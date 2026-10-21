@@ -252,16 +252,12 @@ loadedCostumeAssets name model =
 
 
 {-| Runs the Zak global `name` as a thread `owner` owns
-(`Engine.startGlobalThread`), so it can wait, after stamping the flag its
-scripts read on every actor (`Actor.refreshLiveState`: `_is_walking`).
-Used for every engine-called `_on_*` entry point of
-`Game/SystemHelpers.zak`.
+(`Engine.startGlobalThread`), so it can wait. Used for every engine-called
+`_on_*` entry point of `Game/SystemHelpers.zak`.
 -}
 callZak : Zak.ThreadOwner -> String -> List Value -> PlayingModel -> ( List WorldChange, World Game )
 callZak owner name args model =
-    model.world
-        |> Actor.refreshLiveState (game model).actors
-        |> Engine.startGlobalThread owner name args
+    Engine.startGlobalThread owner name args model.world
 
 
 {-| The selected actor's action (`Engine.actionThreadsOwner`): what a click
@@ -1245,7 +1241,7 @@ the time (`ReadyToPlay`) and starts with it: the game's clock
 real start time, not the epoch, and it seeds Zak's and the sounds'
 random generators. Unlike the old staged `Loading -> Booting -> Playing`
 flow, there's no second wait once this succeeds: every costume/texture
-`ActorPlaceAtPosition` could ever need is already real by the time boot's Zak
+`Actor.place_at` could ever need is already real by the time boot's Zak
 `main()` runs, so `startPlaying` applies its `changes` immediately.
 -}
 tryStartPlaying : Maybe Posix -> LoadingModel -> ( Model, Cmd Msg )
@@ -1276,7 +1272,7 @@ tryStartPlaying startTime loading =
 {-| Runs Zak's boot chain and applies its resulting `changes` -- the
 whole reason this can happen in one step, unlike the old
 `tryStartPlaying`/`finishBooting` split, is that every costume/texture
-`ActorPlaceAtPosition`'s anchor math could need is already `Loaded` in `scenes`/
+`Actor.place_at`'s anchor math could need is already `Loaded` in `scenes`/
 `spriteSheetData`/`textures`/`costumes` by the time this runs: nothing
 is ever placed against a costume size of `vec2 0 0` and corrected later.
 -}
@@ -1759,25 +1755,32 @@ clickedOutsideMenu event model =
                     Nothing ->
                         -- Clicked on the floor: a walk, which cancels
                         -- the current action.
-                        let
-                            changes =
-                                case (game model).currentActorId |> Maybe.andThen (\id -> Actor.get id (game model).actors) of
-                                    Just hero ->
-                                        if Actor.isCloseTo (Script.actorSize model.world hero) scenePoint hero then
-                                            []
-
-                                        else
-                                            [ ActorWalkToPosition hero.id scenePoint Nothing
-                                            ]
-
-                                    Nothing ->
-                                        -- Nobody's selected yet -- no one to walk.
-                                        []
-                        in
-                        ( cancelAction { model | pendingChanges = changes }, Cmd.none )
+                        ( cancelAction (walkHero scenePoint model), Cmd.none )
 
     else
         ( model, Cmd.none )
+
+
+{-| The selected actor walks to `point` on the floor, through the
+walkboxes of its scene (`Script.sceneOf`), unless it's already there.
+Nobody selected yet, nobody walks.
+-}
+walkHero : Vec2 -> PlayingModel -> PlayingModel
+walkHero point model =
+    case (game model).currentActorId |> Maybe.andThen (\id -> Actor.get id (game model).actors) of
+        Just hero ->
+            let
+                size =
+                    Script.actorSize model.world hero
+            in
+            if Actor.isCloseTo size point hero then
+                model
+
+            else
+                updateGame (Script.updateActor hero.id (Actor.walkTo size (Script.sceneOf (game model) hero).walkRegions point Nothing)) model
+
+        Nothing ->
+            model
 
 
 {-| The reply to a left click on a JSON-only object (no `define_object`,
@@ -1958,9 +1961,8 @@ settleAnimations time model =
     updateGame (\g -> { g | actors = Dict.map settle g.actors }) model
 
 
-{-| Refreshes every actor's live-state snapshot, advances every
-currently-suspended Zak thread by one scheduler step, then drains and applies
-whatever `Engine.Actor`'s natives (`say_line`/`shut_up`/`walk_to`) queued
+{-| Advances every currently-suspended Zak thread by one scheduler step,
+then drains and applies whatever the natives still queue (sounds, logs)
 this tick — the "point 3" effect bridge: `Zak.takeEffects` hands
 back plain `Effect`s, `Engine.toWorldChange` decodes each into a real
 `WorldChange` (silently dropping anything unrecognized — there's no
@@ -1975,13 +1977,10 @@ doc claimed — a script can genuinely have a thread suspended
 (`Thread.wait_for`/`Thread.join`) by the time this runs on any given
 frame.
 
-**`Actor.refreshLiveState (game model).actors` runs first, every frame** — not
-just from `callGlobal` at click/arrival time. A thread resuming here may
-read `Actor.is_walking`/`is_talking`, which need the flags fresh *this*
-frame, not whatever they were at the last click. `(game model).actors` is
-already this frame's own updated state by the time `tickZak` runs (last in
-the per-frame pipe, after `Motor.update`/arrival-dispatch/`applyChanges`).
-The other questions read the game itself (`Engine.Script.Actor`).
+A thread resuming here reads the game as this frame left it: `tickZak`
+runs last in the per-frame pipe, after `Motor.update`, the arrival
+dispatch and `applyChanges`, and the `Actor.*` questions read the game
+itself (`Engine.Script.Actor`).
 
 Per-thread runtime errors from a bad resume (the thread itself is
 dropped by `Zak.tick`) go to the browser console, via
@@ -1991,11 +1990,8 @@ dropped by `Zak.tick`) go to the browser console, via
 tickZak : Float -> PlayingModel -> PlayingModel
 tickZak dt model =
     let
-        freshState =
-            Actor.refreshLiveState (game model).actors model.world
-
         ( threadErrors, state1 ) =
-            Zak.tick dt freshState
+            Zak.tick dt model.world
 
         ( effects, state2 ) =
             Zak.takeEffects state1
@@ -2014,120 +2010,6 @@ applyChangesHelp changes model =
     case changes of
         change :: rest ->
             case change of
-                ActorWalkToPosition actorId target facing ->
-                    let
-                        walker =
-                            Actor.get actorId (game model).actors
-
-                        size =
-                            walker
-                                |> Maybe.map (Script.actorSize model.world)
-                                |> Maybe.withDefault (Vector2.vec2 0 0)
-
-                        -- The walker's own scene's: an actor walking in a
-                        -- scene other than the one on screen (Dave in the
-                        -- Diner) paths through its own walkboxes.
-                        regions =
-                            walker
-                                |> Maybe.andThen .sceneId
-                                |> Maybe.andThen (\sceneId -> Zipper.toList (game model).scenes |> List.find (\scene -> scene.id == sceneId))
-                                |> Maybe.withDefault (Zipper.current (game model).scenes)
-                                |> .walkRegions
-
-                        newActors =
-                            updateActor actorId
-                                (Actor.walkTo size regions target facing)
-                                (game model).actors
-
-                        newModel =
-                            updateGame (\g -> { g | actors = newActors }) model
-                    in
-                    -- If `walkTo` didn't actually start a `Walking`
-                    -- motor (already close enough), there's no future
-                    -- motor-completion tick to call the Zak-side
-                    -- `_on_actor_arrived` with -- call it right here
-                    -- instead, same as the other trigger site (`Main.
-                    -- elm`'s per-tick loop), unconditionally.
-                    case Actor.get actorId newActors of
-                        Just actor ->
-                            if not (Motor.isWalking actor) then
-                                case actor.zakBehavior of
-                                    Just targetValue ->
-                                        let
-                                            ( resolvedChanges, newWorld ) =
-                                                callZak (Engine.actionThreadsOwner actorId) "_on_actor_arrived" [ targetValue ] newModel
-                                        in
-                                        applyChangesHelp (resolvedChanges ++ rest) { newModel | world = newWorld }
-
-                                    Nothing ->
-                                        applyChangesHelp rest newModel
-
-                            else
-                                applyChangesHelp rest newModel
-
-                        Nothing ->
-                            applyChangesHelp rest newModel
-
-                ActorWalkToObject actorId targetId ->
-                    -- Resolved here, from the live actors, into an
-                    -- ordinary walk: the object's use position, or just
-                    -- short of a character (`Actor.approach`).
-                    case ( Actor.get actorId (game model).actors, Actor.get targetId (game model).actors ) of
-                        ( Just walker, Just target ) ->
-                            let
-                                destination =
-                                    Actor.approach (Actor.absAnchor (Script.actorSize model.world walker) walker) (Script.actorSize model.world target) target
-                            in
-                            applyChangesHelp (ActorWalkToPosition actorId destination.position destination.facing :: rest) model
-
-                        _ ->
-                            applyChangesHelp rest model
-
-                ActorStopWalking actorId ->
-                    applyChangesHelp rest (updateGame (\g -> { g | actors = updateActor actorId Motor.stopWalking g.actors }) model)
-
-                ActorWalkForward actorId distance ->
-                    case Actor.get actorId (game model).actors of
-                        Just actor ->
-                            let
-                                size =
-                                    Script.actorSize model.world actor
-
-                                target =
-                                    Vector2.add (Actor.absAnchor size actor)
-                                        (Vector2.scale distance (Vector2.fromDirection (Actor.shownDirection actor)))
-                            in
-                            applyChangesHelp (ActorWalkToPosition actorId target Nothing :: rest) model
-
-                        Nothing ->
-                            applyChangesHelp rest model
-
-                ActorPlaceAtPosition actorId sceneId pos facing ->
-                    let
-                        place a =
-                            Motor.stopWalking a
-                                |> Actor.placeIntoScene (Script.actorSize model.world a) pos (Maybe.withDefault a.direction facing) sceneId
-
-                        newActors =
-                            updateActor actorId place (game model).actors
-                    in
-                    applyChangesHelp rest (updateGame (\g -> { g | actors = newActors }) model)
-
-                ActorPlaceAtObject actorId sceneId targetId ->
-                    -- Resolved here, from the live target, into an
-                    -- ordinary placement: its use position, facing its
-                    -- use direction (`Actor.resolveUsePlace`).
-                    case Actor.get targetId (game model).actors of
-                        Just target ->
-                            let
-                                use =
-                                    Actor.resolveUsePlace (Script.actorSize model.world target) target
-                            in
-                            applyChangesHelp (ActorPlaceAtPosition actorId sceneId use.position (Just use.facing) :: rest) model
-
-                        Nothing ->
-                            applyChangesHelp rest model
-
                 ScriptError message ->
                     applyChangesHelp rest (logError message model)
 

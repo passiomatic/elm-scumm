@@ -1,4 +1,4 @@
-module Engine.Script exposing (Game, init, actorArg, sceneArg, actor, gameActor, gameScene, updateActor, actorSize)
+module Engine.Script exposing (Game, init, actorArg, sceneArg, actor, gameActor, gameScene, sceneOf, updateActor, actorSize)
 
 {-| The scripting layer's base: the game the scripts act on, and what every
 native shares, as TWP's `squtil.h` is for its `actorlib.cpp`,
@@ -141,6 +141,18 @@ gameScene world value =
                     |> Maybe.map Zipper.current
                     |> Result.fromMaybe (Problem ("the game has no scene with id " ++ String.fromInt id))
             )
+
+
+{-| The scene `subject` is in, or the current one for an actor in none:
+whose walkboxes its walks go through. Dave walking in the Diner while the
+player is elsewhere paths through the Diner's.
+-}
+sceneOf : Game -> Actor -> Scene
+sceneOf game subject =
+    subject.sceneId
+        |> Maybe.andThen (\id -> Scene.find id game.scenes)
+        |> Maybe.withDefault game.scenes
+        |> Zipper.current
 
 
 {-| An actor's size in pixels: its costume's (`Actor.costumeName`), or

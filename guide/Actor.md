@@ -10,7 +10,7 @@ Thread.wait_while_walking(Cook)
 Actor.say_line(Cook, "Order up!")
 ```
 
-The query functions (`position`, `facing`, `is_walking`, ...) read values the engine refreshes every frame. The functions that start or stop a walk, a line, or an animation update `is_walking`, `is_talking`, and `is_animating` at once, so a query right after them already sees the change.
+The query functions (`position`, `facing`, `is_walking`, ...) read the actor as it is now: a query right after a function that starts or stops a walk, a line, or an animation already sees the change.
 
 A few conventions hold for the whole page:
 
@@ -67,7 +67,7 @@ Starts `actor` walking to `target`, along the scene's walkboxes:
 - an object or a spot: the actor walks to its use position and faces its use direction (see `Actor.use_position`).
 - another actor: the actor stops a little short of it (30 pixels to the side, or 15 above or below), facing it.
 
-`direction` only goes with a position: walking to an object or an actor already decides which way the actor faces. A walk replaces any walk under way. `Actor.is_walking(actor)` is `true` from this call on, until the actor arrives.
+`direction` only goes with a position: walking to an object or an actor already decides which way the actor faces. A walk replaces any walk under way. `Actor.is_walking(actor)` is `true` from this call on, until the actor arrives; a walk to where the actor already stands arrives on the next frame.
 
 ```
 Actor.walk_to(Cook, Kitchen.stove)

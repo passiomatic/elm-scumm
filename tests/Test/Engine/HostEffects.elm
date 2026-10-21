@@ -15,7 +15,7 @@ type alias HostEffect =
 {-| The effects the game's own natives queued in `world`, leaving out any
 `Log`.
 -}
-hostEffects : World () -> List HostEffect
+hostEffects : World game -> List HostEffect
 hostEffects world =
     Zak.takeEffects world
         |> Tuple.first

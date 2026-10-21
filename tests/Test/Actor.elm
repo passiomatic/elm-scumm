@@ -12,6 +12,9 @@ import Engine.Direction exposing (Direction(..))
 import Engine.Motor as Motor
 import Engine.Natives as Natives
 import Engine.Pathfinding as Pathfinding
+import Engine.Camera as Camera
+import Engine.Script as Script exposing (Game)
+import Engine.Script.Thread as ScriptThread
 import Engine.Scene as Scene exposing (Scene)
 import Engine.Sound as Sound
 import Engine.Walkbox as Walkbox
@@ -22,6 +25,16 @@ import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (hostEffects)
 import Time
 import Zak exposing (Effect(..), Error, LogLevel(..), Problem(..), Value(..), World)
+
+
+{-| A world with the natives these tests use, the thread waits included,
+carrying a game with one placeholder scene and no actors yet.
+-}
+freshWorld : World Game
+freshWorld =
+    Zak.init (Script.init (Zipper.singleton (Scene.make "TestScene")) (Camera.init 320 180 320 180))
+        (Natives.natives ++ Actor.natives ++ Sound.natives ++ ScriptThread.natives)
+        |> DefineHelpersFixture.seedScenes
 
 
 {-| A fresh world seeded with both `Engine.Natives.natives` (`_create_actor`/
@@ -36,11 +49,11 @@ real Zak source now (`Game/ActorHelpers.zak`/`SystemHelpers.zak`,
 `DefineHelpersFixture`'s own hand-synced mirror (`elm-test` can't fetch
 the real files the way `Main.elm` does).
 -}
-runWithState : String -> ( Value, World () )
+runWithState : String -> ( Value, World Game )
 runWithState source =
     let
         state0 =
-            (Zak.init () (Natives.natives ++ Actor.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
+            freshWorld
 
         state1 =
             DefineHelpersFixture.loadHelpers state0
@@ -57,7 +70,7 @@ runWithState source =
 single placeholder scene, only there so `_current_scene` has a scene to
 stamp. `currentActorId` is Delores (1000).
 -}
-context : World () -> Dict ActorId Actor -> { actors : Dict ActorId Actor, world : World (), scenes : Zipper Scene, currentActorId : Maybe ActorId }
+context : World Game -> Dict ActorId Actor -> { actors : Dict ActorId Actor, world : World Game, scenes : Zipper Scene, currentActorId : Maybe ActorId }
 context world actors =
     { actors = actors, world = world, scenes = Zipper.singleton (Scene.make "TestScene"), currentActorId = Just 1000 }
 
@@ -65,7 +78,7 @@ context world actors =
 {-| What `Main.callZak` does: stamps every actor's live state and the
 current scene, then calls the Zak global `name` (`Engine.callGlobal`).
 -}
-callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, world : World (), scenes : Zipper Scene } -> ( List WorldChange, World () )
+callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, world : World Game, scenes : Zipper Scene } -> ( List WorldChange, World Game )
 callGlobal name args ctx =
     ctx.world
         |> Actor.refreshLiveState ctx.actors
@@ -102,7 +115,7 @@ followed by `extraArgs` (`_on_object_clicked` for a left click,
 `_on_verb_chosen` for a pop-up row). Returns her table, the changes the
 call queued, and the resulting state.
 -}
-clickTarget : String -> String -> List Value -> ( Value, List WorldChange, World () )
+clickTarget : String -> String -> List Value -> ( Value, List WorldChange, World Game )
 clickTarget fields entryPoint extraArgs =
     let
         ( combined, state0 ) =
@@ -142,7 +155,7 @@ isWalk change =
 
 {-| The verb of `actor`'s pending sentence (`_exec.verb`), if any.
 -}
-pendingVerb : World () -> Value -> Maybe Value
+pendingVerb : World Game -> Value -> Maybe Value
 pendingVerb world actor =
     Zak.getField "_exec" actor world
         |> Maybe.andThen (\execValue -> Zak.getField "verb" execValue world)
@@ -273,7 +286,7 @@ useWithSource extra =
 {-| The world after `useWithSource` (plus `extra`, run after it), the
 named tables, and the actors `callGlobal` stamps.
 -}
-useWith : String -> { world : World (), value : String -> Value, actors : Dict ActorId Actor }
+useWith : String -> { world : World Game, value : String -> Value, actors : Dict ActorId Actor }
 useWith extra =
     let
         ( combined, world ) =
@@ -320,7 +333,7 @@ dragSentence item target =
 {-| Drops `item` on `target` (`_on_item_dropped`) and gives back the
 changes, without `define_actor`'s own, and the world.
 -}
-drop : String -> String -> String -> ( List WorldChange, World (), { world : World (), value : String -> Value, actors : Dict ActorId Actor } )
+drop : String -> String -> String -> ( List WorldChange, World Game, { world : World Game, value : String -> Value, actors : Dict ActorId Actor } )
 drop extra item target =
     let
         ctx =
@@ -891,7 +904,7 @@ runScriptSuite =
             \_ ->
                 let
                     state1 =
-                        (Zak.init () (Natives.natives ++ Actor.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
+                        freshWorld
                 in
                 case Zak.run "return Actor.current()" state1 of
                     Err error ->
@@ -1734,18 +1747,17 @@ reachSuite =
         ]
 
 
-{-| One frame of `Main.elm`'s `tickZak`: the actors' flags stamped, then
-the threads ticked.
+{-| One frame's tick, with these actors in the game, where the waits read
+them.
 -}
-tickWith : Dict ActorId Actor -> Float -> World () -> ( List Zak.Error, World () )
+tickWith : Dict ActorId Actor -> Float -> World Game -> ( List Zak.Error, World Game )
 tickWith actors dt world =
-    Zak.tick dt (Actor.refreshLiveState actors world)
+    Zak.tick dt (Zak.updateGame (\g -> { g | actors = actors }) world)
 
 
 {-| `Thread.wait_while_walking`, `wait_while_talking` and
-`wait_while_animating`: their conditions read the flags the engine
-stamps from its actors (`Actor.refreshLiveState`) right before
-`Zak.tick`, as `Main.elm`'s `tickZak` does every frame (`tickWith`).
+`wait_while_animating` (`Engine.Script.Thread`): their conditions read the
+actors in the game (`tickWith`).
 -}
 actorWaitsSuite : Test
 actorWaitsSuite =
@@ -1802,6 +1814,40 @@ actorWaitsSuite =
                     , \_ -> Expect.equal (Just (Bool True)) afterStopped
                     ]
                     ()
+        , test "a wait on an actor the game doesn't have ends" <|
+            \_ ->
+                let
+                    ( combined, state0 ) =
+                        runWithState
+                            """
+                            let hero = define_actor("Delores", {})
+                            let start_waiting = function(self):
+                                Thread.start(function():
+                                    Thread.wait_while_walking(self)
+                                    self.done = true
+                                end)
+                                return nil
+                            end
+                            return { hero = hero, start_waiting = start_waiting }
+                            """
+
+                    heroValue =
+                        Zak.getField "hero" combined state0 |> Maybe.withDefault Nil
+
+                    walkingHero =
+                        Actor.make 1000 "Delores"
+                            |> Actor.setZakBehavior heroValue
+                            |> Actor.walkTo (vec2 0 0) [] (vec2 100 100) Nothing
+
+                    ( _, dispatchState ) =
+                        callGlobal "start_waiting" [ heroValue ] (context state0 (Dict.singleton 1000 walkingHero))
+
+                    -- The game no longer has her.
+                    ( _, resumedState ) =
+                        tickWith Dict.empty 1.0 dispatchState
+                in
+                Zak.getField "done" heroValue resumedState
+                    |> Expect.equal (Just (Bool True))
         , test "wait_while_walking waits at least until the next frame, when a walk_to just before is under way" <|
             \_ ->
                 let

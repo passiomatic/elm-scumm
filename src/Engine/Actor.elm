@@ -878,8 +878,8 @@ Effects are applied at the start of the next frame, and the flags are
 only refreshed after that, so without this a script reading
 `Actor.is_walking(actor)` right after `Actor.walk_to(actor, ...)` would
 still see `false`. (The waits, `Thread.wait_while_walking` and its
-siblings, don't need it: they're first checked on the next frame, after
-`refreshLiveState`.) The next `refreshLiveState` overwrites the guess with the real
+siblings, don't need it: they read the actors in the game, from the next
+frame on, `Engine.Script.Thread`.) The next `refreshLiveState` overwrites the guess with the real
 value: a walk that turns out not to happen (no path, already there)
 reads `true` for that one frame.
 
@@ -1551,78 +1551,7 @@ natives =
             , ( "current", Zak.nativeFunction (Engine.reservedGlobal "_current_actor") )
             ]
       )
-
-    -- Added to Zak's own `Thread`, next to `Thread.wait_for`: what waits is
-    -- the thread, not the actor.
-    , ( "Thread"
-      , Zak.nativeTable
-            [ ( "wait_while_walking", waitWhileNative Walking )
-            , ( "wait_while_talking", waitWhileNative Talking )
-            , ( "wait_while_animating", waitWhileNative Animating )
-            ]
-      )
     ]
-
-
-
--- WAITS
-
-
-{-| What a script can wait on an actor for, DeloresDev's
-`breakwhilewalking`, `breakwhiletalking` and `breakwhileanimating`: TWP
-waits on the engine's own state for each (`ActorWalking`,
-`ActorTalking`, `isAnimating`, `syslib.cpp`), and so does this.
--}
-type ActorWait
-    = Walking
-    | Talking
-    | Animating
-
-
-{-| The flag each wait reads: the one `stampActor` copies onto the actor's
-table every frame.
--}
-liveFlag : ActorWait -> String
-liveFlag wait =
-    case wait of
-        Walking ->
-            "_is_walking"
-
-        Talking ->
-            "_is_talking"
-
-        Animating ->
-            "_is_animating"
-
-
-{-| `Thread.wait_while_walking(actor)`, `wait_while_talking(actor)` and
-`wait_while_animating(actor)`: the calling thread waits until `actor`
-isn't walking, talking, or playing an animation (`isAnimating`) any more.
-Checked from the next frame on, after the effects queued before it have
-been applied, so a `walk_to` just before is already under way.
-
-For now the condition reads the actor's flag (`liveFlag`), which
-`Main.tickZak` stamps from the actors themselves (`refreshLiveState`)
-right before `Zak.tick` checks it: the actors don't live in the world
-yet. Once they do, it reads them directly (`design/TWP-like Model.md`,
-Phase B.2).
--}
-waitWhileNative : ActorWait -> Zak.Native game
-waitWhileNative wait =
-    Zak.nativeWaitingFunction
-        (\args world ->
-            case args of
-                [ actorValue ] ->
-                    case Engine.actorId world actorValue of
-                        Just _ ->
-                            Ok ( \w -> Zak.getField (liveFlag wait) actorValue w == Just (Bool True), world )
-
-                        Nothing ->
-                            Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
-
-                _ ->
-                    Err (WrongArgCount { expected = 1, got = List.length args })
-        )
 
 
 {-| `Actor.in_trigger(actor, trigger)`, DeloresDev's `isActorInTrigger`:

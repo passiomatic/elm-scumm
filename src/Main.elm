@@ -14,7 +14,8 @@ import Engine.Animation as Animation exposing (Costume)
 import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
 import Engine.Direction as Direction exposing (Direction(..))
-import Engine.Game exposing (Game)
+import Engine.Script as Script exposing (Game)
+import Engine.Script.Thread as ScriptThread
 import Engine.Lighting as Lighting
 import Engine.Motor as Motor
 import Engine.Natives as Natives
@@ -137,7 +138,7 @@ type alias PlayingModel =
     , showDebugOverlay : Bool
 
     -- The scripts' world, which carries the game they act on: the
-    -- actors, the scenes, the camera, the sounds playing (`Engine.Game`,
+    -- actors, the scenes, the camera, the sounds playing (`Engine.Script`,
     -- read with `game`, changed with `updateGame`).
     , world : World Game
 
@@ -147,7 +148,7 @@ type alias PlayingModel =
 
     -- Rendering assets for every scene/costume in `Manifest`, all loaded
     -- upfront (see `LoadingModel`) before `Playing` is ever reached. The
-    -- scenes themselves are the game's (`Engine.Game`). `costumes` is keyed by
+    -- scenes themselves are the game's (`Engine.Script`). `costumes` is keyed by
     -- costume name (e.g. `"DeloresAnimation"`), but
     -- `spriteSheets`/`glTextures` are keyed by *sheet name*
     -- (`Scene.sheet` / `Costume.sheet`)
@@ -168,7 +169,7 @@ type alias PlayingModel =
     }
 
 
-{-| The game the scripts act on, which the world carries (`Engine.Game`).
+{-| The game the scripts act on, which the world carries (`Engine.Script`).
 -}
 game : PlayingModel -> Game
 game model =
@@ -474,24 +475,13 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts =
         ( width, height ) =
             cameraSize defaultSceneScaling
 
+        -- Its sounds' seed and its time are set for real in
+        -- `startPlaying`.
         initialGame =
-            { actors = Dict.empty
-            , scenes = buildScenes scenes
-            , currentActorId = Nothing
-            , camera = Camera.init width height width height
-            , triggers = Trigger.none
-            , fx = SceneFx.none
-
-            -- Seeded for real in `startPlaying`.
-            , sounds = Sound.init (Random.initialSeed 0)
-            , gameTime = 0
-
-            -- Replaced by the boot's real time in `startPlaying`.
-            , lastFrameTime = Time.millisToPosix 0
-            }
+            Script.init (buildScenes scenes) (Camera.init width height width height)
 
         world =
-            Zak.init initialGame (Natives.natives ++ Actor.natives ++ Scene.natives ++ Sound.natives ++ Boot.natives sourceTexts)
+            Zak.init initialGame (Natives.natives ++ Actor.natives ++ Scene.natives ++ Sound.natives ++ ScriptThread.natives ++ Boot.natives sourceTexts)
                 |> Zak.setThreadOwner Engine.gameThreadsOwner
     in
     { hoverText = Nothing

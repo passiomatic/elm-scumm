@@ -52,7 +52,7 @@ import Zak exposing (World)
 order. A source that fails is a bug in this fixture, so it stops the
 test run.
 -}
-loadHelpers : World () -> World ()
+loadHelpers : World game -> World game
 loadHelpers world =
     List.foldl
         (\source result -> Result.andThen (Zak.run source >> Result.map Tuple.second) result)
@@ -74,7 +74,7 @@ in for the scenes the game loads (`Engine.Boot.seedScenes`): scene ids in
 name order, object ids from 3000. Only the scenes and objects the tests
 actually define are listed.
 -}
-seedScenes : World () -> World ()
+seedScenes : World game -> World game
 seedScenes =
     Boot.seedSceneData
         [ { name = "AStreet", id = 1, objects = [] }

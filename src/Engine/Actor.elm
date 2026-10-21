@@ -31,7 +31,6 @@ module Engine.Actor exposing
     , setIgnoresWalkboxes
     , settleIfFinished
     , isAnimating
-    , stillWaiting
     , setCostume
     , objectAnimations
     , setAnimation
@@ -879,8 +878,8 @@ Effects are applied at the start of the next frame, and the flags are
 only refreshed after that, so without this a script reading
 `Actor.is_walking(actor)` right after `Actor.walk_to(actor, ...)` would
 still see `false`. (The waits, `Thread.wait_while_walking` and its
-siblings, don't need it: they read the actors themselves, from the next
-frame on, `stillWaiting`.) The next `refreshLiveState` overwrites the guess with the real
+siblings, don't need it: they're first checked on the next frame, after
+`refreshLiveState`.) The next `refreshLiveState` overwrites the guess with the real
 value: a walk that turns out not to happen (no path, already there)
 reads `true` for that one frame.
 
@@ -1580,42 +1579,33 @@ type ActorWait
     | Animating
 
 
-{-| The name a `Zak.Wait` carries for each.
+{-| The flag each wait reads: the one `stampActor` copies onto the actor's
+table every frame.
 -}
-waitName : ActorWait -> String
-waitName wait =
+liveFlag : ActorWait -> String
+liveFlag wait =
     case wait of
         Walking ->
-            "Actor.walking"
+            "_is_walking"
 
         Talking ->
-            "Actor.talking"
+            "_is_talking"
 
         Animating ->
-            "Actor.animating"
-
-
-{-| Whether `actor` is still doing what `wait` waits for.
--}
-isStill : ActorWait -> Actor -> Bool
-isStill wait actor =
-    case wait of
-        Walking ->
-            Motor.isWalking actor
-
-        Talking ->
-            Motor.isTalking actor
-
-        Animating ->
-            isAnimating actor
+            "_is_animating"
 
 
 {-| `Thread.wait_while_walking(actor)`, `wait_while_talking(actor)` and
 `wait_while_animating(actor)`: the calling thread waits until `actor`
-isn't walking, talking, or playing an animation (`isAnimating`) any more,
-as `stillWaiting` reads it from the actors themselves. Checked from the
-next frame on, after the effects queued before it have been applied, so a
-`walk_to` just before is already under way.
+isn't walking, talking, or playing an animation (`isAnimating`) any more.
+Checked from the next frame on, after the effects queued before it have
+been applied, so a `walk_to` just before is already under way.
+
+For now the condition reads the actor's flag (`liveFlag`), which
+`Main.tickZak` stamps from the actors themselves (`refreshLiveState`)
+right before `Zak.tick` checks it: the actors don't live in the world
+yet. Once they do, it reads them directly (`design/TWP-like Model.md`,
+Phase B.2).
 -}
 waitWhileNative : ActorWait -> Zak.Native game
 waitWhileNative wait =
@@ -1624,8 +1614,8 @@ waitWhileNative wait =
             case args of
                 [ actorValue ] ->
                     case Engine.actorId world actorValue of
-                        Just actorId ->
-                            Ok ( Zak.Wait (waitName wait) [ Engine.idValue actorId ], world )
+                        Just _ ->
+                            Ok ( \w -> Zak.getField (liveFlag wait) actorValue w == Just (Bool True), world )
 
                         Nothing ->
                             Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
@@ -1633,23 +1623,6 @@ waitWhileNative wait =
                 _ ->
                     Err (WrongArgCount { expected = 1, got = List.length args })
         )
-
-
-{-| The engine's answer to `Zak.tick` for the actor waits
-(`waitWhileNative`): whether the actor is still walking, talking or
-animating. `False` for any other wait, and for an actor that no longer
-exists.
--}
-stillWaiting : Dict ActorId Actor -> Zak.Wait -> Bool
-stillWaiting actors (Zak.Wait name args) =
-    case ( List.filter (\wait -> waitName wait == name) [ Walking, Talking, Animating ], args ) of
-        ( [ wait ], [ Number id ] ) ->
-            Dict.get (round id) actors
-                |> Maybe.map (isStill wait)
-                |> Maybe.withDefault False
-
-        _ ->
-            False
 
 
 {-| `Actor.in_trigger(actor, trigger)`, DeloresDev's `isActorInTrigger`:

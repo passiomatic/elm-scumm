@@ -252,7 +252,7 @@ suite =
                                     Engine.startGlobalThread (Engine.sceneThreadsOwner mainStreetId) "_on_trigger" [ triggerValue, delores, Bool False ] world
                             in
                             ( List.filter isSay changes
-                            , Zak.tick (\_ _ -> False) 1 started |> Tuple.second |> hostEffects |> List.filter (\effect -> effect.name == "say_line")
+                            , Zak.tick 1 started |> Tuple.second |> hostEffects |> List.filter (\effect -> effect.name == "say_line")
                             )
                                 |> Expect.equal ( [], [ { name = "say_line", args = [ Number 1000, String "Gas off." ] } ] )
 

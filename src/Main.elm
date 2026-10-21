@@ -2007,7 +2007,7 @@ tickZak dt model =
                 |> Natives.setTime model.gameTime
 
         ( threadErrors, state1 ) =
-            Zak.tick (\wait _ -> Actor.stillWaiting model.actors wait) dt freshState
+            Zak.tick dt freshState
 
         ( effects, state2 ) =
             Zak.takeEffects state1

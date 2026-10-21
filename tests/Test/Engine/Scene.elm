@@ -845,7 +845,7 @@ suite =
                             hostEffects world |> List.filter (\effect -> effect.name == "say_line") |> List.length
                     in
                     ( ( List.member (ActorSay 3 "Later." []) changes, Zak.threadCount entered )
-                    , ( Zak.hasThreads (Engine.sceneThreadsOwner 3) entered, said (Tuple.second (Zak.tick (\_ _ -> False) 1 entered)) )
+                    , ( Zak.hasThreads (Engine.sceneThreadsOwner 3) entered, said (Tuple.second (Zak.tick 1 entered)) )
                     )
                         |> Expect.equal ( ( False, 2 ), ( True, 1 ) )
             , test "entering starts the scene's music and ambience, global; entering another with the same music leaves it, and one with no ambience stops it" <|
@@ -1091,7 +1091,7 @@ suite =
                         Ok ( ran, world ) ->
                             let
                                 ( _, finished ) =
-                                    Zak.tick (\_ _ -> False) 10 world
+                                    Zak.tick 10 world
                             in
                             ( Zak.threadCount world, Zak.fields ran finished )
                                 |> Expect.equal ( 1, Just (Dict.fromList [ ( "scene", Bool False ), ( "action", Bool True ) ]) )
@@ -1165,7 +1165,7 @@ suite =
 
                 ranAfter : Float -> ( Value, World () ) -> Maybe Value
                 ranAfter seconds ( ran, world ) =
-                    Zak.tick (\_ _ -> False) seconds world |> Tuple.second |> Zak.getField "value" ran
+                    Zak.tick seconds world |> Tuple.second |> Zak.getField "value" ran
             in
             [ test "the thread runs" <|
                 \_ ->

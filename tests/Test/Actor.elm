@@ -1644,7 +1644,7 @@ reachAnimations setup verb =
                     )
 
         ( second, _ ) =
-            Zak.tick (\_ _ -> False) 0.25 (Actor.refreshLiveState actors dispatched) |> Tuple.second |> animations
+            Zak.tick 0.25 (Actor.refreshLiveState actors dispatched) |> Tuple.second |> animations
     in
     ( first, second )
 
@@ -1734,9 +1734,18 @@ reachSuite =
         ]
 
 
+{-| One frame of `Main.elm`'s `tickZak`: the actors' flags stamped, then
+the threads ticked.
+-}
+tickWith : Dict ActorId Actor -> Float -> World () -> ( List Zak.Error, World () )
+tickWith actors dt world =
+    Zak.tick dt (Actor.refreshLiveState actors world)
+
+
 {-| `Thread.wait_while_walking`, `wait_while_talking` and
-`wait_while_animating`: waits the engine answers from its actors
-(`Actor.stillWaiting`), as `Main.elm`'s `tickZak` does every frame.
+`wait_while_animating`: their conditions read the flags the engine
+stamps from its actors (`Actor.refreshLiveState`) right before
+`Zak.tick`, as `Main.elm`'s `tickZak` does every frame (`tickWith`).
 -}
 actorWaitsSuite : Test
 actorWaitsSuite =
@@ -1772,7 +1781,7 @@ actorWaitsSuite =
                     -- One frame later, still walking: the thread keeps
                     -- waiting.
                     ( _, stillWaitingState ) =
-                        Zak.tick (\wait _ -> Actor.stillWaiting (Dict.singleton 1000 walkingHero) wait) 1.0 dispatchState
+                        tickWith (Dict.singleton 1000 walkingHero) 1.0 dispatchState
 
                     stillWaiting =
                         Zak.getField "done" heroValue stillWaitingState
@@ -1783,7 +1792,7 @@ actorWaitsSuite =
                         Actor.make 1000 "Delores" |> Actor.setZakBehavior heroValue
 
                     ( _, resumedState ) =
-                        Zak.tick (\wait _ -> Actor.stillWaiting (Dict.singleton 1000 stoppedHero) wait) 1.0 stillWaitingState
+                        tickWith (Dict.singleton 1000 stoppedHero) 1.0 stillWaitingState
 
                     afterStopped =
                         Zak.getField "done" heroValue resumedState
@@ -1827,7 +1836,7 @@ actorWaitsSuite =
                     -- The walk never happened (the actor here never
                     -- walks): the wait ends on the next frame.
                     ( _, resumedState ) =
-                        Zak.tick (\wait _ -> Actor.stillWaiting (Dict.singleton 1000 standingHero) wait) 1.0 dispatchState
+                        tickWith (Dict.singleton 1000 standingHero) 1.0 dispatchState
                 in
                 Expect.all
                     [ \_ -> Expect.equal Nothing (Zak.getField "done" heroValue dispatchState)
@@ -1903,10 +1912,10 @@ actorWaitsSuite =
                         callGlobal "flare_and_wait" [ fireballValue ] (context (Actor.refreshLiveState (Dict.singleton 3005 resting) state0) (Dict.singleton 3005 resting))
 
                     ( _, stillFlaringState ) =
-                        Zak.tick (\wait _ -> Actor.stillWaiting (Dict.singleton 3005 flaring) wait) 1.0 dispatchState
+                        tickWith (Dict.singleton 3005 flaring) 1.0 dispatchState
 
                     ( _, settledState ) =
-                        Zak.tick (\wait _ -> Actor.stillWaiting (Dict.singleton 3005 settled) wait) 1.0 stillFlaringState
+                        tickWith (Dict.singleton 3005 settled) 1.0 stillFlaringState
                 in
                 Expect.all
                     [ \_ -> Expect.equal Nothing (Zak.getField "done" fireballValue dispatchState)
@@ -1914,18 +1923,6 @@ actorWaitsSuite =
                     , \_ -> Expect.equal (Just (Bool True)) (Zak.getField "done" fireballValue settledState)
                     ]
                     ()
-        , test "stillWaiting answers only the actor waits, and for actors that exist" <|
-            \_ ->
-                let
-                    talking =
-                        Dict.singleton 1000 (Actor.make 1000 "Delores" |> Motor.say Color.white "Hi." [])
-                in
-                [ Actor.stillWaiting talking (Zak.Wait "Actor.talking" [ Number 1000 ])
-                , Actor.stillWaiting talking (Zak.Wait "Actor.walking" [ Number 1000 ])
-                , Actor.stillWaiting talking (Zak.Wait "Actor.talking" [ Number 1001 ])
-                , Actor.stillWaiting talking (Zak.Wait "Cutscene.running" [])
-                ]
-                    |> Expect.equal [ True, False, False, False ]
         , test "the walking and talking natives set is_walking/is_talking at once" <|
             \_ ->
                 let

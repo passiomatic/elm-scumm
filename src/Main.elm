@@ -14,6 +14,7 @@ import Engine.Animation as Animation exposing (Costume)
 import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
 import Engine.Direction as Direction exposing (Direction(..))
+import Engine.Game exposing (Game)
 import Engine.Lighting as Lighting
 import Engine.Motor as Motor
 import Engine.Natives as Natives
@@ -124,52 +125,29 @@ type alias PlayingModel =
     -- A left press on an inventory item, and the drag it may become
     -- (`Engine.Ui.Drag`).
     , drag : Drag Inventory.Slot
-    , scenes : Zipper Scene
-    , actors : Dict ActorId Actor
-
-    {- The live "who is the player controlling right now" selection --
-       `Nothing` until `Boot.zak`'s own `main()` calls `Actor.select`
-       (matching the real reference's own `selectedActor <- null` default,
-       `Globals.dinky:25`), replacing what used to be a hardcoded
-       `Engine.Actor.heroId` constant. Populated by `applyChangesHelp`'s
-       own `SelectActor` branch, the same boot-changes pipeline `CreateActor`
-       already goes through.
-    -}
-    , currentActorId : Maybe ActorId
     , pendingChanges : List WorldChange
 
     -- Console lines waiting for `withConsoleLogs`, oldest first: a
     -- script's own `Debug.log*` (through `ScriptLog`) and the engine's
     -- own messages (`logMessage`).
     , consoleLogs : List ( LogLevel, String )
-    , lastFrameTime : Posix
-
-    -- The seconds the game has been running: every frame's `dt`, added
-    -- up. Scripts read it with `time()` (`Natives.setTime`).
-    , gameTime : Float
-    , camera : Camera
-    , fx : SceneFx
-
-    -- The current scene's armed triggers (`Engine.Trigger`), armed by
-    -- `SceneEnterFrom` and run each frame by `updateTriggers`.
-    , triggers : Triggers
 
     -- Whether `Engine.Ui.DebugOverlay` is drawn over the scene; the `d`
     -- key toggles it (`debugToggleKey`).
     , showDebugOverlay : Bool
-    , world : World ()
+
+    -- The scripts' world, which carries the game they act on: the
+    -- actors, the scenes, the camera, the sounds playing (`Engine.Game`,
+    -- read with `game`, changed with `updateGame`).
+    , world : World Game
 
     -- The sound table and the MP3s loaded so far: the small ones from
     -- boot, the big ones as they're first played (`withSoundLoads`).
     , soundAssets : SoundAssets
 
-    -- What's playing (`Engine.Sound`), pruned every frame and played by
-    -- `audio`.
-    , sounds : Sound.Sounds
-
     -- Rendering assets for every scene/costume in `Manifest`, all loaded
     -- upfront (see `LoadingModel`) before `Playing` is ever reached. The
-    -- scenes themselves are `scenes`, above. `costumes` is keyed by
+    -- scenes themselves are the game's (`Engine.Game`). `costumes` is keyed by
     -- costume name (e.g. `"DeloresAnimation"`), but
     -- `spriteSheets`/`glTextures` are keyed by *sheet name*
     -- (`Scene.sheet` / `Costume.sheet`)
@@ -190,6 +168,20 @@ type alias PlayingModel =
     }
 
 
+{-| The game the scripts act on, which the world carries (`Engine.Game`).
+-}
+game : PlayingModel -> Game
+game model =
+    Zak.game model.world
+
+
+{-| Changes the game the world carries.
+-}
+updateGame : (Game -> Game) -> PlayingModel -> PlayingModel
+updateGame f model =
+    { model | world = Zak.updateGame f model.world }
+
+
 {-| A scene's full renderable bundle -- `Engine.Scene`'s `entitiesBehindActors`/
 `entitiesInFrontOfActors` need the decoded geometry, its matching sprite
 sheet's frame data, and the loaded WebGL texture those frames crop from,
@@ -207,7 +199,7 @@ type alias SceneAssets =
 {-| `scene`'s `SceneAssets`: `Loaded` once the `SpriteSheet` and
 `Texture` its `sheet` names have, `Failed` if either has. Every scene is
 itself already decoded by the time the game is `Playing` (it's one of
-`model.scenes`); only its sheet's assets are looked up.
+`(game model).scenes`); only its sheet's assets are looked up.
 -}
 sceneAssetsFor : Scene -> PlayingModel -> LoadStatus SceneAssets
 sceneAssetsFor scene model =
@@ -277,11 +269,11 @@ state its scripts read: every actor's (`Actor.refreshLiveState`:
 (`Scene.stampCurrent`, for `Scene.current()`). Used for every
 engine-called `_on_*` entry point of `Game/SystemHelpers.zak`.
 -}
-callZak : Zak.ThreadOwner -> String -> List Value -> PlayingModel -> ( List WorldChange, World () )
+callZak : Zak.ThreadOwner -> String -> List Value -> PlayingModel -> ( List WorldChange, World Game )
 callZak owner name args model =
     model.world
-        |> Actor.refreshLiveState model.actors
-        |> Scene.stampCurrent (Zipper.current model.scenes)
+        |> Actor.refreshLiveState (game model).actors
+        |> Scene.stampCurrent (Zipper.current (game model).scenes)
         |> Engine.startGlobalThread owner name args
 
 
@@ -290,7 +282,7 @@ starts. The game's before anyone is selected.
 -}
 selectedAction : PlayingModel -> Zak.ThreadOwner
 selectedAction model =
-    model.currentActorId
+    (game model).currentActorId
         |> Maybe.map Engine.actionThreadsOwner
         |> Maybe.withDefault Engine.gameThreadsOwner
 
@@ -301,7 +293,7 @@ player's input does this; a script's own walk doesn't.
 -}
 cancelAction : PlayingModel -> PlayingModel
 cancelAction model =
-    case model.currentActorId of
+    case (game model).currentActorId of
         Just actorId ->
             { model | world = Zak.stopThreads (Engine.actionThreadsOwner actorId) model.world }
 
@@ -357,7 +349,7 @@ actorSize model actor =
 
 setFx : SceneFx -> PlayingModel -> PlayingModel
 setFx fx model =
-    { model | fx = fx }
+    updateGame (\g -> { g | fx = fx }) model
 
 
 {-| The sound table (`Sounds/Sounds.json`, in `Manifest.soundTable`) and
@@ -477,36 +469,40 @@ buildScenes scenes =
 initPlaying : Dict String Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String Costume -> Dict String String -> PlayingModel
 initPlaying scenes spriteSheetData textures costumes sourceTexts =
     let
-        world =
-            Zak.init () (Natives.natives ++ Actor.natives ++ Scene.natives ++ Sound.natives ++ Boot.natives sourceTexts)
-                |> Zak.setThreadOwner Engine.gameThreadsOwner
-
         -- A placeholder camera only: the first `SceneEnterFrom` (from the
         -- boot scripts, applied in `startPlaying`) builds the real one.
         ( width, height ) =
             cameraSize defaultSceneScaling
+
+        initialGame =
+            { actors = Dict.empty
+            , scenes = buildScenes scenes
+            , currentActorId = Nothing
+            , camera = Camera.init width height width height
+            , triggers = Trigger.none
+            , fx = SceneFx.none
+
+            -- Seeded for real in `startPlaying`.
+            , sounds = Sound.init (Random.initialSeed 0)
+            , gameTime = 0
+
+            -- Replaced by the boot's real time in `startPlaying`.
+            , lastFrameTime = Time.millisToPosix 0
+            }
+
+        world =
+            Zak.init initialGame (Natives.natives ++ Actor.natives ++ Scene.natives ++ Sound.natives ++ Boot.natives sourceTexts)
+                |> Zak.setThreadOwner Engine.gameThreadsOwner
     in
     { hoverText = Nothing
     , inventory = []
     , verbMenu = Nothing
     , drag = Drag.none
-    , scenes = buildScenes scenes
-    , actors = Dict.empty
-    , currentActorId = Nothing
     , pendingChanges = []
     , consoleLogs = []
-    -- Replaced by the boot's real time in `startPlaying`.
-    , lastFrameTime = Time.millisToPosix 0
-    , gameTime = 0
-    , camera = Camera.init width height width height
-    , fx = SceneFx.none
-    , triggers = Trigger.none
     , showDebugOverlay = False
     , world = world
     , soundAssets = { table = Assets.NotAsked, files = Dict.empty }
-
-    -- Seeded for real in `startPlaying`.
-    , sounds = Sound.init (Random.initialSeed 0)
 
     -- Every scene/costume, not just the starting one, is already `Loaded`
     -- here -- `loading`'s own five dicts are the entirety of `Manifest`,
@@ -647,7 +643,7 @@ withSoundLoads ( model, cmd ) =
         Playing playing ->
             let
                 ( sounds, audioCmd ) =
-                    requestSounds (Sound.files playing.sounds) playing.soundAssets
+                    requestSounds (Sound.files (game playing).sounds) playing.soundAssets
             in
             ( Playing { playing | soundAssets = sounds }, cmd, audioCmd )
 
@@ -796,13 +792,13 @@ playInterfaceSound event model =
         ( handle, world ) =
             Sound.nextHandle model.world
     in
-    playSound model.lastFrameTime { handle = handle, event = event, global = False, attachedTo = Nothing } { model | world = world }
+    playSound (game model).lastFrameTime { handle = handle, event = event, global = False, attachedTo = Nothing } { model | world = world }
 
 
 {-| A string unique to a hovered object, keying its hover text: its engine
 id, or for an inventory item (which has none) its key, else the text.
 -}
-hoverTarget : World () -> Value -> String -> String
+hoverTarget : World Game -> Value -> String -> String
 hoverTarget state table text =
     case ( Zak.getField "_id" table state, Zak.getField "_key" table state ) of
         ( Just (Number id), _ ) ->
@@ -821,7 +817,7 @@ text, the inventory view, the verb menu): `state` began as
 the query added. Only those new `Log`s reach `consoleLogs`; the query's
 other effects are dropped along with its `World`.
 -}
-keepLogs : World () -> PlayingModel -> PlayingModel
+keepLogs : World Game -> PlayingModel -> PlayingModel
 keepLogs state model =
     let
         ( before, _ ) =
@@ -880,12 +876,12 @@ sceneTableAt : Event -> PlayingModel -> Maybe Value
 sceneTableAt event model =
     let
         scene =
-            Zipper.current model.scenes
+            Zipper.current (game model).scenes
 
         scenePoint =
-            toScenePoint event.offsetPos (sceneScalingFor (loadedSceneAssets scene model)) model.camera
+            toScenePoint event.offsetPos (sceneScalingFor (loadedSceneAssets scene model)) (game model).camera
     in
-    Actor.findAt model.currentActorId scenePoint (Actor.actorsInScene (Just scene.id) model.actors)
+    Actor.findAt (game model).currentActorId scenePoint (Actor.actorsInScene (Just scene.id) (game model).actors)
         |> Maybe.andThen .zakBehavior
 
 
@@ -1011,8 +1007,8 @@ inventoryAssets model =
 -}
 currentActorValue : PlayingModel -> Maybe Value
 currentActorValue model =
-    model.currentActorId
-        |> Maybe.andThen (\id -> Actor.get id model.actors)
+    (game model).currentActorId
+        |> Maybe.andThen (\id -> Actor.get id (game model).actors)
         |> Maybe.andThen .zakBehavior
 
 
@@ -1332,13 +1328,10 @@ startPlaying time loading sourceTexts loadedScenes spriteSheetData textures cost
             initPlaying scenes spriteSheetData textures costumes sourceTexts
                 |> (\model ->
                         { model
-                            | actors = allObjectActors
-                            , soundAssets = loading.soundAssets
-                            , sounds = Sound.init (Random.initialSeed (Time.posixToMillis time))
-                            , lastFrameTime = time
+                            | soundAssets = loading.soundAssets
                             , world =
                                 reseedWorld (Time.posixToMillis time) model.world
-                                    |> Boot.seedScenes model.scenes allObjectActors
+                                    |> Boot.seedScenes (game model).scenes allObjectActors
                                     |> (case loading.soundAssets.table of
                                             Assets.Loaded table ->
                                                 Sound.seedEvents table
@@ -1346,13 +1339,21 @@ startPlaying time loading sourceTexts loadedScenes spriteSheetData textures cost
                                             _ ->
                                                 identity
                                        )
+                                    |> Zak.updateGame
+                                        (\g ->
+                                            { g
+                                                | actors = allObjectActors
+                                                , sounds = Sound.init (Random.initialSeed (Time.posixToMillis time))
+                                                , lastFrameTime = time
+                                            }
+                                        )
                         }
                    )
 
         ( bootedModel, changes ) =
-            case Boot.attachBehaviors sourceTexts modelWithActors.world modelWithActors.actors modelWithActors.scenes of
+            case Boot.attachBehaviors sourceTexts modelWithActors.world (game modelWithActors).actors (game modelWithActors).scenes of
                 Ok result ->
-                    ( { modelWithActors | actors = result.actors, scenes = result.scenes, world = result.state }, result.changes )
+                    ( { modelWithActors | world = Zak.updateGame (\g -> { g | actors = result.actors, scenes = result.scenes }) result.state }, result.changes )
 
                 Err error ->
                     -- As if Engine.Boot's sources had defined nothing -- every
@@ -1402,7 +1403,7 @@ startPlaying time loading sourceTexts loadedScenes spriteSheetData textures cost
         -- failed loudly too, via `UndefinedName "_current_actor"" --
         -- this is a defense-in-depth check, not the only signal).
         newModel =
-            case afterBoot.currentActorId of
+            case (game afterBoot).currentActorId of
                 Just _ ->
                     afterBoot
 
@@ -1412,7 +1413,7 @@ startPlaying time loading sourceTexts loadedScenes spriteSheetData textures cost
     -- Boot has to enter a scene: the scripts alone decide where the game
     -- starts. What it logged (a script error, say) still reaches the
     -- console.
-    if Scene.isVoid (Zipper.current newModel.scenes) then
+    if Scene.isVoid (Zipper.current (game newModel).scenes) then
         ( BootFailed "Oops! Boot.zak's main() never entered a scene (Scene.enter_from). See the console."
         , logToConsole (List.map consoleEntry newModel.consoleLogs)
         )
@@ -1429,7 +1430,7 @@ has to come from somewhere the interpreter itself can't reach. `millis`
 is the boot's own time (`ReadyToPlay`), the same one the game's clock
 starts from, so real entropy is in place before any script runs.
 -}
-reseedWorld : Int -> World () -> World ()
+reseedWorld : Int -> World Game -> World Game
 reseedWorld millis world =
     Zak.reseed millis world
 
@@ -1449,13 +1450,13 @@ playingUpdate msg model =
                 -- SceneFx.update -- and sent every dt-driven actor update
                 -- just as far out).
                 dt =
-                    min (1 / 15) (toFloat (Time.posixToMillis time - Time.posixToMillis model.lastFrameTime) / 1000)
+                    min (1 / 15) (toFloat (Time.posixToMillis time - Time.posixToMillis (game model).lastFrameTime) / 1000)
 
                 scene =
-                    Zipper.current model.scenes
+                    Zipper.current (game model).scenes
 
                 actors =
-                    Actor.actorsInScene (Just scene.id) model.actors
+                    Actor.actorsInScene (Just scene.id) (game model).actors
 
                 newModel =
                     List.foldl
@@ -1491,7 +1492,7 @@ playingUpdate msg model =
                                             updatedActor
 
                                 accumWithActor =
-                                    { accum | actors = Dict.insert a.id newActor accum.actors }
+                                    updateGame (\g -> { g | actors = Dict.insert a.id newActor g.actors }) accum
                             in
                             case ( arrived, newActor.zakBehavior ) of
                                 ( True, Just targetValue ) ->
@@ -1511,14 +1512,14 @@ playingUpdate msg model =
                                 _ ->
                                     accumWithActor
                         )
-                        { model | gameTime = model.gameTime + dt }
+                        (updateGame (\g -> { g | gameTime = g.gameTime + dt }) model)
                         actors
-                        |> SceneFx.update dt
+                        |> updateGame (SceneFx.update dt)
                         |> applyChanges dt
                         |> updateTriggers
-                        |> fireAnimationTriggers model.lastFrameTime time model.actors
+                        |> fireAnimationTriggers (game model).lastFrameTime time (game model).actors
                         |> settleAnimations time
-                        |> Camera.update dt (actorSize model)
+                        |> updateGame (Camera.update dt (actorSize model))
                         |> tickZak dt
                         |> dropInteractionsWhileLocked
                         |> refreshInventory
@@ -1527,12 +1528,12 @@ playingUpdate msg model =
                 -- A sound that ended (or was stopped) this frame reads as
                 -- stopped to scripts from the next (`Sound.is_playing`).
                 sounds =
-                    Sound.prune time newModel.sounds
+                    Sound.prune time (game newModel).sounds
             in
             ( { newModel
-                | lastFrameTime = time
-                , sounds = sounds
-                , world = Sound.syncPlaying sounds (queuedSoundHandles newModel.pendingChanges) newModel.world
+                | world =
+                    Sound.syncPlaying sounds (queuedSoundHandles newModel.pendingChanges) newModel.world
+                        |> Zak.updateGame (\g -> { g | lastFrameTime = time, sounds = sounds })
               }
             , Cmd.none
             )
@@ -1609,9 +1610,9 @@ playingUpdate msg model =
                             -- the walk the first one started goes fast, and
                             -- nothing else happens, as in DeloresDev's
                             -- `_clickedDownAt` (`SystemHelpers.dinky:982`).
-                            ( case model.currentActorId of
+                            ( case (game model).currentActorId of
                                 Just actorId ->
-                                    { model | actors = updateActor actorId (Actor.setFastWalk True) model.actors }
+                                    updateGame (\g -> { g | actors = updateActor actorId (Actor.setFastWalk True) g.actors }) model
 
                                 Nothing ->
                                     model
@@ -1714,10 +1715,10 @@ clickedOutsideMenu event model =
             event.button == SecondButton
 
         scene =
-            Zipper.current model.scenes
+            Zipper.current (game model).scenes
 
         scenePoint =
-            toScenePoint event.offsetPos (sceneScalingFor (loadedSceneAssets scene model)) model.camera
+            toScenePoint event.offsetPos (sceneScalingFor (loadedSceneAssets scene model)) (game model).camera
 
         clickTable table =
             if rightClick then
@@ -1736,7 +1737,7 @@ clickedOutsideMenu event model =
                 clickTable slot.item
 
             Nothing ->
-                case Actor.findAt model.currentActorId scenePoint (Actor.actorsInScene (Just scene.id) model.actors) of
+                case Actor.findAt (game model).currentActorId scenePoint (Actor.actorsInScene (Just scene.id) (game model).actors) of
                     Just target ->
                         case target.zakBehavior of
                             Just table ->
@@ -1761,7 +1762,7 @@ clickedOutsideMenu event model =
                         -- the current action.
                         let
                             changes =
-                                case model.currentActorId |> Maybe.andThen (\id -> Actor.get id model.actors) of
+                                case (game model).currentActorId |> Maybe.andThen (\id -> Actor.get id (game model).actors) of
                                     Just hero ->
                                         if Actor.isCloseTo (actorSize model hero) scenePoint hero then
                                             []
@@ -1785,7 +1786,7 @@ so no Zak table to hand `_on_object_clicked`).
 -}
 nothingHappens : PlayingModel -> List WorldChange
 nothingHappens model =
-    case model.currentActorId of
+    case (game model).currentActorId of
         Just actorId ->
             [ ActorSay actorId "Nothing happens." [] ]
 
@@ -1850,16 +1851,16 @@ updateTriggers : PlayingModel -> PlayingModel
 updateTriggers model =
     let
         scene =
-            Zipper.current model.scenes
+            Zipper.current (game model).scenes
     in
-    case model.currentActorId |> Maybe.andThen (\id -> Actor.get id model.actors) of
+    case (game model).currentActorId |> Maybe.andThen (\id -> Actor.get id (game model).actors) of
         Just actor ->
             if actor.sceneId == Just scene.id then
                 let
                     ( crossings, triggers ) =
-                        Trigger.update (Actor.absAnchor (actorSize model actor) actor) model.actors model.triggers
+                        Trigger.update (Actor.absAnchor (actorSize model actor) actor) (game model).actors (game model).triggers
                 in
-                List.foldl (callTrigger actor) { model | triggers = triggers } crossings
+                List.foldl (callTrigger actor) (updateGame (\g -> { g | triggers = triggers }) model) crossings
 
             else
                 model
@@ -1881,11 +1882,11 @@ callTrigger actor crossing model =
                 Trigger.Left id ->
                     ( id, False )
     in
-    case ( Actor.get triggerId model.actors |> Maybe.andThen .zakBehavior, actor.zakBehavior ) of
+    case ( Actor.get triggerId (game model).actors |> Maybe.andThen .zakBehavior, actor.zakBehavior ) of
         ( Just triggerValue, Just actorValue ) ->
             let
                 ( changes, world ) =
-                    callZak (Engine.sceneThreadsOwner (Zipper.current model.scenes).id) "_on_trigger" [ triggerValue, actorValue, Bool entered ] model
+                    callZak (Engine.sceneThreadsOwner (Zipper.current (game model).scenes).id) "_on_trigger" [ triggerValue, actorValue, Bool entered ] model
             in
             { model | world = world, pendingChanges = model.pendingChanges ++ changes }
 
@@ -1909,7 +1910,7 @@ fireAnimationTriggers : Posix -> Posix -> Dict ActorId Actor -> PlayingModel -> 
 fireAnimationTriggers before now previousActors model =
     let
         scene =
-            Zipper.current model.scenes
+            Zipper.current (game model).scenes
 
         fire actor accum =
             case ( loadedSceneAssets scene accum |> Maybe.andThen (\sceneAssets -> resolveCostumeAssets accum sceneAssets actor), actor.zakBehavior ) of
@@ -1928,7 +1929,7 @@ fireAnimationTriggers before now previousActors model =
                 _ ->
                     accum
     in
-    List.foldl fire model (Actor.actorsInScene (Just scene.id) model.actors)
+    List.foldl fire model (Actor.actorsInScene (Just scene.id) (game model).actors)
 
 
 {-| Settles every actor's finished animation (`Actor.settleIfFinished`),
@@ -1943,7 +1944,7 @@ settleAnimations : Posix -> PlayingModel -> PlayingModel
 settleAnimations time model =
     let
         scenesById =
-            Zipper.toList model.scenes
+            Zipper.toList (game model).scenes
                 |> List.map (\scene -> ( scene.id, scene ))
                 |> Dict.fromList
 
@@ -1955,7 +1956,7 @@ settleAnimations time model =
                 |> Maybe.map (\assets -> Actor.settleIfFinished time assets.animations actor)
                 |> Maybe.withDefault actor
     in
-    { model | actors = Dict.map settle model.actors }
+    updateGame (\g -> { g | actors = Dict.map settle g.actors }) model
 
 
 {-| Refreshes every actor's live-state snapshot and the game's time
@@ -1976,14 +1977,14 @@ doc claimed — a script can genuinely have a thread suspended
 (`Thread.wait_for`/`Thread.join`) by the time this runs on any given
 frame.
 
-**`Actor.refreshLiveState model.actors` runs first, every frame** — not
+**`Actor.refreshLiveState (game model).actors` runs first, every frame** — not
 just from `callGlobal` at click/arrival time the way it used to be the
 only call site for. A thread suspended on something like
 `while Actor.is_walking(actor): Thread.wait_for(0) end` (the mechanism
 `breakwhilewalking`/`breakwhiletalking`-equivalent Zak sugar would have to
 be built from — no such sugar exists yet) resumes here, every tick, and
 needs `_is_walking`/`_is_talking` to actually be fresh *this* frame, not
-whatever they were at the last click. `model.actors` is already this
+whatever they were at the last click. `(game model).actors` is already this
 frame's own updated state by the time `tickZak` runs (last in the
 per-frame pipe, after `Motor.update`/arrival-dispatch/`applyChanges`), so
 no reordering elsewhere was needed for this to be correct. Safe to call
@@ -2003,8 +2004,8 @@ tickZak : Float -> PlayingModel -> PlayingModel
 tickZak dt model =
     let
         freshState =
-            Actor.refreshLiveState model.actors model.world
-                |> Natives.setTime model.gameTime
+            Actor.refreshLiveState (game model).actors model.world
+                |> Natives.setTime (game model).gameTime
 
         ( threadErrors, state1 ) =
             Zak.tick dt freshState
@@ -2029,14 +2030,14 @@ applyChangesHelp dt changes model =
                 ActorSay actorId text queued ->
                     let
                         newActors =
-                            updateActor actorId (\actor -> Motor.say (Actor.talkColor model.world actor) text queued actor) model.actors
+                            updateActor actorId (\actor -> Motor.say (Actor.talkColor model.world actor) text queued actor) (game model).actors
                     in
-                    applyChangesHelp dt rest { model | actors = newActors }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = newActors }) model)
 
                 ActorWalkToPosition actorId target facing ->
                     let
                         walker =
-                            Actor.get actorId model.actors
+                            Actor.get actorId (game model).actors
 
                         size =
                             walker
@@ -2049,17 +2050,17 @@ applyChangesHelp dt changes model =
                         regions =
                             walker
                                 |> Maybe.andThen .sceneId
-                                |> Maybe.andThen (\sceneId -> Zipper.toList model.scenes |> List.find (\scene -> scene.id == sceneId))
-                                |> Maybe.withDefault (Zipper.current model.scenes)
+                                |> Maybe.andThen (\sceneId -> Zipper.toList (game model).scenes |> List.find (\scene -> scene.id == sceneId))
+                                |> Maybe.withDefault (Zipper.current (game model).scenes)
                                 |> .walkRegions
 
                         newActors =
                             updateActor actorId
                                 (Actor.walkTo size regions target facing)
-                                model.actors
+                                (game model).actors
 
                         newModel =
-                            { model | actors = newActors }
+                            updateGame (\g -> { g | actors = newActors }) model
                     in
                     -- If `walkTo` didn't actually start a `Walking`
                     -- motor (already close enough), there's no future
@@ -2091,7 +2092,7 @@ applyChangesHelp dt changes model =
                     -- Resolved here, from the live actors, into an
                     -- ordinary walk: the object's use position, or just
                     -- short of a character (`Actor.approach`).
-                    case ( Actor.get actorId model.actors, Actor.get targetId model.actors ) of
+                    case ( Actor.get actorId (game model).actors, Actor.get targetId (game model).actors ) of
                         ( Just walker, Just target ) ->
                             let
                                 destination =
@@ -2103,10 +2104,10 @@ applyChangesHelp dt changes model =
                             applyChangesHelp dt rest model
 
                 ActorStopWalking actorId ->
-                    applyChangesHelp dt rest { model | actors = updateActor actorId Motor.stopWalking model.actors }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = updateActor actorId Motor.stopWalking g.actors }) model)
 
                 ActorWalkForward actorId distance ->
-                    case Actor.get actorId model.actors of
+                    case Actor.get actorId (game model).actors of
                         Just actor ->
                             let
                                 size =
@@ -2122,56 +2123,56 @@ applyChangesHelp dt changes model =
                             applyChangesHelp dt rest model
 
                 ActorSetHotspot actorId rect ->
-                    applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setHotspot rect) model.actors }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setHotspot rect) g.actors }) model)
 
                 ActorSetLayerVisible actorId layer visible ->
-                    applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setLayerVisible layer visible) model.actors }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setLayerVisible layer visible) g.actors }) model)
 
                 ActorSetIgnoresWalkboxes actorId ignoresWalkboxes ->
-                    applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setIgnoresWalkboxes ignoresWalkboxes) model.actors }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setIgnoresWalkboxes ignoresWalkboxes) g.actors }) model)
 
                 ActorSetInteractive actorId interactive ->
-                    applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setInteractive interactive) model.actors }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setInteractive interactive) g.actors }) model)
 
                 ActorSetVisible actorId visible ->
-                    applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setVisible visible) model.actors }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setVisible visible) g.actors }) model)
 
                 ActorSetOffset actorId offset time curve ->
                     -- A time of 0 sets it at once (`Motor.slide`).
-                    applyChangesHelp dt rest { model | actors = updateActor actorId (Motor.slide offset time curve) model.actors }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = updateActor actorId (Motor.slide offset time curve) g.actors }) model)
 
                 TriggerDisabled triggerId ->
-                    applyChangesHelp dt rest { model | triggers = Trigger.disable triggerId model.triggers }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | triggers = Trigger.disable triggerId g.triggers }) model)
 
                 SceneSetAmbientLight sceneId color ->
-                    applyChangesHelp dt rest { model | scenes = Scene.setAmbientLight sceneId color model.scenes }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | scenes = Scene.setAmbientLight sceneId color g.scenes }) model)
 
                 SceneEnableLight sceneId lightId on ->
-                    applyChangesHelp dt rest { model | scenes = Scene.enableLight sceneId lightId on model.scenes }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | scenes = Scene.enableLight sceneId lightId on g.scenes }) model)
 
                 SceneSetLayerVisible sceneId layer visible ->
                     let
                         -- A layer number the scene doesn't have: most
                         -- likely a typo.
                         warnings =
-                            Scene.find sceneId model.scenes
+                            Scene.find sceneId (game model).scenes
                                 |> Maybe.andThen (Zipper.current >> Scene.layerWarning layer)
                                 |> Maybe.map (\warning -> [ ScriptLog LogWarning ("Scene.set_layer_visible: " ++ warning) ])
                                 |> Maybe.withDefault []
                     in
-                    applyChangesHelp dt (warnings ++ rest) { model | scenes = Scene.setLayerVisible sceneId layer visible model.scenes }
+                    applyChangesHelp dt (warnings ++ rest) (updateGame (\g -> { g | scenes = Scene.setLayerVisible sceneId layer visible g.scenes }) model)
 
                 SceneSetWalkboxVisible sceneId name visible ->
                     let
                         -- A name the scene has no walkbox for: most likely
                         -- a typo.
                         warnings =
-                            Scene.find sceneId model.scenes
+                            Scene.find sceneId (game model).scenes
                                 |> Maybe.andThen (Zipper.current >> Scene.walkboxWarning name)
                                 |> Maybe.map (\warning -> [ ScriptLog LogWarning ("Scene.set_walkbox_visible: " ++ warning) ])
                                 |> Maybe.withDefault []
                     in
-                    applyChangesHelp dt (warnings ++ rest) { model | scenes = Scene.setWalkboxVisible sceneId name visible model.scenes }
+                    applyChangesHelp dt (warnings ++ rest) (updateGame (\g -> { g | scenes = Scene.setWalkboxVisible sceneId name visible g.scenes }) model)
 
                 SceneEnterFrom actorId doorId ->
                     let
@@ -2180,9 +2181,9 @@ applyChangesHelp dt changes model =
                         -- fire on the scene actually being left, not on
                         -- wherever we're headed.
                         oldScene =
-                            Zipper.current model.scenes
+                            Zipper.current (game model).scenes
                     in
-                    case Actor.get doorId model.actors of
+                    case Actor.get doorId (game model).actors of
                         Nothing ->
                             -- Stop consuming changes and just show an error
                             { model | pendingChanges = [ ScriptError ("No door with id " ++ String.fromInt doorId) ] }
@@ -2190,7 +2191,7 @@ applyChangesHelp dt changes model =
                         Just door ->
                             case door.sceneId of
                                 Just sceneId ->
-                                    case Scene.find sceneId model.scenes of
+                                    case Scene.find sceneId (game model).scenes of
                                         Just newScenes ->
                                             let
                                                 scene =
@@ -2212,12 +2213,12 @@ applyChangesHelp dt changes model =
                                                         |> Camera.follow actorId
 
                                                 size =
-                                                    Actor.get actorId model.actors
+                                                    Actor.get actorId (game model).actors
                                                         |> Maybe.map (actorSize model)
                                                         |> Maybe.withDefault (Vector2.vec2 0 0)
 
                                                 newActors =
-                                                    updateActor actorId (Actor.placeIntoScene size arrival.position (Direction.opposite arrival.facing) sceneId) model.actors
+                                                    updateActor actorId (Actor.placeIntoScene size arrival.position (Direction.opposite arrival.facing) sceneId) (game model).actors
 
                                                 -- Queue changes found in scene "exit" and "enter" scripts.
                                                 -- The old scene's threads already stopped when
@@ -2242,25 +2243,34 @@ applyChangesHelp dt changes model =
                                             applyChangesHelp dt
                                                 nextChanges
                                                 { model
-                                                    | camera = newCamera
-                                                    , scenes = newScenes
-                                                    , actors = newActors
-                                                    , world = world2
+                                                    | world =
+                                                        -- Into `world2`, the world after `exit` and
+                                                        -- `enter`: setting these on `model` first
+                                                        -- would be lost when `world2` replaces it.
+                                                        Zak.updateGame
+                                                            (\g ->
+                                                                { g
+                                                                    | camera = newCamera
+                                                                    , scenes = newScenes
+                                                                    , actors = newActors
 
-                                                    -- Every sound not started as global stops, as
-                                                    -- DeloresDev's `_exitRoom` does before the old
-                                                    -- scene's `exit` (`stopLocalSounds()`): what
-                                                    -- `exit` and `enter` start plays on. The engine
-                                                    -- does it, not a script, so no scene change can
-                                                    -- skip it; scripts see it next frame
-                                                    -- (`Sound.syncPlaying`).
-                                                    , sounds = Sound.stopLocal model.sounds
+                                                                    -- Every sound not started as global stops, as
+                                                                    -- DeloresDev's `_exitRoom` does before the old
+                                                                    -- scene's `exit` (`stopLocalSounds()`): what
+                                                                    -- `exit` and `enter` start plays on. The engine
+                                                                    -- does it, not a script, so no scene change can
+                                                                    -- skip it; scripts see it next frame
+                                                                    -- (`Sound.syncPlaying`).
+                                                                    , sounds = Sound.stopLocal g.sounds
 
-                                                    -- Armed before the enter changes are applied, as
-                                                    -- DeloresDev arms them before `room.enter()`: an
-                                                    -- `enter` that disables one wins. The old scene's go
-                                                    -- without a leave, as in TWP.
-                                                    , triggers = Trigger.arm world2 scene newActors
+                                                                    -- Armed before the enter changes are applied, as
+                                                                    -- DeloresDev arms them before `room.enter()`: an
+                                                                    -- `enter` that disables one wins. The old scene's go
+                                                                    -- without a leave, as in TWP.
+                                                                    , triggers = Trigger.arm world2 scene newActors
+                                                                }
+                                                            )
+                                                            world2
 
                                                     -- Whatever was under the mouse is in the old scene.
                                                     , hoverText = Nothing
@@ -2277,12 +2287,12 @@ applyChangesHelp dt changes model =
                 ActorPlayAnimation actorId animationName loop ->
                     let
                         newActors =
-                            updateActor actorId (Actor.setAnimation animationName (Animation.Playing { startTime = model.lastFrameTime, loop = loop })) model.actors
+                            updateActor actorId (Actor.setAnimation animationName (Animation.Playing { startTime = (game model).lastFrameTime, loop = loop })) (game model).actors
                     in
                     -- Fire-and-continue, same as ActorSay/ActorWalkToPosition --
                     -- Actor.play_animation/loop_animation have no
                     -- blocking argument at the Zak level at all.
-                    applyChangesHelp dt rest { model | actors = newActors }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = newActors }) model)
 
                 ActorSetState actorId state instant ->
                     let
@@ -2291,20 +2301,20 @@ applyChangesHelp dt changes model =
                                 Animation.Settled
 
                             else
-                                Animation.Playing { startTime = model.lastFrameTime, loop = False }
+                                Animation.Playing { startTime = (game model).lastFrameTime, loop = False }
 
                         -- A state its art has no animation for shows
                         -- nothing: most likely a typo (`design/Objects.md`).
                         warnings =
-                            Dict.get actorId model.actors
-                                |> Maybe.andThen (Actor.stateWarning model.scenes state)
+                            Dict.get actorId (game model).actors
+                                |> Maybe.andThen (Actor.stateWarning (game model).scenes state)
                                 |> Maybe.map (\warning -> [ ScriptLog LogWarning ("Actor.set_state: " ++ warning) ])
                                 |> Maybe.withDefault []
                     in
                     -- Fire-and-continue, like ActorPlayAnimation. Applies
                     -- to an object in any scene (all of them are actors from
                     -- load time), so a door's pair can change while unseen.
-                    applyChangesHelp dt (warnings ++ rest) { model | actors = updateActor actorId (Actor.setState state playback) model.actors }
+                    applyChangesHelp dt (warnings ++ rest) (updateGame (\g -> { g | actors = updateActor actorId (Actor.setState state playback) g.actors }) model)
 
                 CreateActor id name value ->
                     -- Boot's own `main()` is the one real caller today
@@ -2317,9 +2327,9 @@ applyChangesHelp dt changes model =
                     -- actor too.
                     let
                         newActors =
-                            Dict.insert id (Actor.make id name |> Actor.setZakBehavior value) model.actors
+                            Dict.insert id (Actor.make id name |> Actor.setZakBehavior value) (game model).actors
                     in
-                    applyChangesHelp dt rest { model | actors = newActors }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = newActors }) model)
 
                 SelectActor actorId ->
                     -- `Actor.select`'s own Elm-side half -- the
@@ -2328,7 +2338,7 @@ applyChangesHelp dt changes model =
                     -- this drains, via `Zak.setGlobal` inside
                     -- the native itself. This is what replaces the old,
                     -- hardcoded `Engine.Actor.heroId` constant.
-                    applyChangesHelp dt rest { model | currentActorId = Just actorId }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | currentActorId = Just actorId }) model)
 
                 ActorPlaceAtPosition actorId sceneId pos facing ->
                     let
@@ -2337,15 +2347,15 @@ applyChangesHelp dt changes model =
                                 |> Actor.placeIntoScene (actorSize model a) pos (Maybe.withDefault a.direction facing) sceneId
 
                         newActors =
-                            updateActor actorId place model.actors
+                            updateActor actorId place (game model).actors
                     in
-                    applyChangesHelp dt rest { model | actors = newActors }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = newActors }) model)
 
                 ActorPlaceAtObject actorId sceneId targetId ->
                     -- Resolved here, from the live target, into an
                     -- ordinary placement: its use position, facing its
                     -- use direction (`Actor.resolveUsePlace`).
-                    case Actor.get targetId model.actors of
+                    case Actor.get targetId (game model).actors of
                         Just target ->
                             let
                                 use =
@@ -2359,7 +2369,7 @@ applyChangesHelp dt changes model =
                 ActorSetCostume actorId name ->
                     let
                         newActors =
-                            updateActor actorId (Actor.setCostume name) model.actors
+                            updateActor actorId (Actor.setCostume name) (game model).actors
                     in
                     -- Fire-and-continue, same as ActorPlayAnimation --
                     -- Actor.set_costume has no blocking argument at the
@@ -2367,31 +2377,31 @@ applyChangesHelp dt changes model =
                     -- more, either -- every costume `name` could ever
                     -- name is already `Loaded` in `model.costumes`
                     -- (see `LoadingModel`), so this is a pure state change.
-                    applyChangesHelp dt rest { model | actors = newActors }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = newActors }) model)
 
                 ActorSetUsePosition actorId targetId ->
                     -- Copied here, from the live target, as a place that
                     -- stays put while the actor walks.
-                    case Actor.get targetId model.actors of
+                    case Actor.get targetId (game model).actors of
                         Just target ->
                             let
                                 place =
                                     Actor.resolveUsePlace (actorSize model target) target
                             in
-                            applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setUsePlace (Actor.Fixed place)) model.actors }
+                            applyChangesHelp dt rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setUsePlace (Actor.Fixed place)) g.actors }) model)
 
                         Nothing ->
                             applyChangesHelp dt rest model
 
                 ActorLockFacing actorId lock ->
-                    applyChangesHelp dt rest { model | actors = updateActor actorId (Actor.setFacingLock lock) model.actors }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setFacingLock lock) g.actors }) model)
 
                 ActorSetDirection actorId direction ->
                     let
                         newActors =
-                            updateActor actorId (Actor.setDirection direction) model.actors
+                            updateActor actorId (Actor.setDirection direction) (game model).actors
                     in
-                    applyChangesHelp dt rest { model | actors = newActors }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = newActors }) model)
 
                 ScriptError message ->
                     applyChangesHelp dt rest (logError message model)
@@ -2402,7 +2412,7 @@ applyChangesHelp dt changes model =
                 SilenceAllActors ->
                     applyChangesHelp dt
                         rest
-                        { model | actors = Dict.map (\_ -> Motor.silence) model.actors }
+                        (updateGame (\g -> { g | actors = Dict.map (\_ -> Motor.silence) g.actors }) model)
 
                 StartFx fx ->
                     applyChangesHelp dt rest (setFx fx model)
@@ -2411,10 +2421,10 @@ applyChangesHelp dt changes model =
                     applyChangesHelp dt rest (playSound (soundTime dt model) request model)
 
                 SoundStop handle ->
-                    applyChangesHelp dt rest { model | sounds = Sound.stop handle model.sounds }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | sounds = Sound.stop handle g.sounds }) model)
 
                 SoundFinish handle ->
-                    applyChangesHelp dt rest { model | sounds = Sound.finish handle (soundTime dt model) model.sounds }
+                    applyChangesHelp dt rest (updateGame (\g -> { g | sounds = Sound.finish handle (soundTime dt model) g.sounds }) model)
 
         [] ->
             -- No more changes to apply
@@ -2443,7 +2453,7 @@ not the last one's, or a sound would start a frame's worth into its file.
 -}
 soundTime : Float -> PlayingModel -> Posix
 soundTime dt model =
-    Time.millisToPosix (Time.posixToMillis model.lastFrameTime + round (dt * 1000))
+    Time.millisToPosix (Time.posixToMillis (game model).lastFrameTime + round (dt * 1000))
 
 
 {-| Starts a sound a script asked for (`Sound.play`), or an interface one
@@ -2460,9 +2470,9 @@ playSound now request model =
     in
     case model.soundAssets.table of
         Assets.Loaded table ->
-            case Sound.play table request now model.sounds of
+            case Sound.play table request now (game model).sounds of
                 Ok sounds ->
-                    { model | sounds = sounds }
+                    updateGame (\g -> { g | sounds = sounds }) model
 
                 Err message ->
                     failed (Just message)
@@ -2633,12 +2643,12 @@ actorEntities projectionMatrix camera model sceneAssets actor =
                 -- the art unchanged, for an actor that isn't lit.
                 tint =
                     if actor.useLighting then
-                        Lighting.tintAt model.lastFrameTime sceneAssets.scene.lighting pivot
+                        Lighting.tintAt (game model).lastFrameTime sceneAssets.scene.lighting pivot
 
                     else
                         Color.white
             in
-            Actor.toEntity projectionMatrix camera tint model.lastFrameTime costumeAssets scale pivot actor
+            Actor.toEntity projectionMatrix camera tint (game model).lastFrameTime costumeAssets scale pivot actor
 
         Nothing ->
             []
@@ -2648,7 +2658,7 @@ sceneView : PlayingModel -> Html Msg
 sceneView model =
     let
         scene =
-            Zipper.current model.scenes
+            Zipper.current (game model).scenes
 
         -- A scene whose real `Scene`/`SpriteSheet`/`Texture` have all
         -- loaded renders via one fully z-sorted WebGL canvas (`Engine
@@ -2707,7 +2717,7 @@ sceneView model =
                 Just assets ->
                     let
                         cameraOffset =
-                            Camera.translation model.camera
+                            Camera.translation (game model).camera
 
                         projectionMatrix =
                             projection width height
@@ -2751,10 +2761,10 @@ sceneView model =
                         entities =
                             sortedEntities
                                 (Scene.entitiesWithZOrder projectionMatrix cameraOffset assets.texture (Scene.shownLayerMeshes scene assets.layerMeshes)
-                                    ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (List.filter .visible (Actor.actorsInScene (Just scene.id) model.actors))
+                                    ++ List.concatMap (actorEntities projectionMatrix cameraOffset model assets) (List.filter .visible (Actor.actorsInScene (Just scene.id) (game model).actors))
                                 )
                                 ++ inventoryEntities
-                                ++ sortedEntities (SceneFx.entitiesWithZOrder projectionMatrix width height model.fx)
+                                ++ sortedEntities (SceneFx.entitiesWithZOrder projectionMatrix width height (game model).fx)
                     in
                     [ webglLayer physicalWidth physicalHeight entities ]
 
@@ -2765,9 +2775,9 @@ sceneView model =
             , viewSayLines model
             , if model.showDebugOverlay then
                 DebugOverlay.view
-                    { scaling = scaling, translation = Camera.translation model.camera, actorSize = actorSize model }
+                    { scaling = scaling, translation = Camera.translation (game model).camera, actorSize = actorSize model }
                     scene
-                    (List.filter .visible (Actor.actorsInScene (Just scene.id) model.actors))
+                    (List.filter .visible (Actor.actorsInScene (Just scene.id) (game model).actors))
 
               else
                 []
@@ -2824,9 +2834,9 @@ webglLayer physicalWidth physicalHeight entities =
 viewSayLines : PlayingModel -> List (Html Msg)
 viewSayLines model =
     SayLine.view
-        (sceneScalingFor (loadedSceneAssets (Zipper.current model.scenes) model))
-        (Camera.translation model.camera)
-        (Actor.actorsInScene (Just (Zipper.current model.scenes).id) model.actors)
+        (sceneScalingFor (loadedSceneAssets (Zipper.current (game model).scenes) model))
+        (Camera.translation (game model).camera)
+        (Actor.actorsInScene (Just (Zipper.current (game model).scenes).id) (game model).actors)
 
 
 {-| The debug keys, each only on its own, so a held key doesn't repeat
@@ -2883,7 +2893,7 @@ audio model =
                                 Nothing
                 , distance = cameraDistance playing
                 }
-                playing.sounds
+                (game playing).sounds
 
         _ ->
             Audio.silence
@@ -2894,11 +2904,11 @@ widths: `Nothing` if it isn't in the current scene.
 -}
 cameraDistance : PlayingModel -> ActorId -> Maybe Float
 cameraDistance model actorId =
-    Dict.get actorId model.actors
+    Dict.get actorId (game model).actors
         |> Maybe.andThen
             (\actor ->
-                if actor.sceneId == Just (Zipper.current model.scenes).id then
-                    Just ((actor.position.x - model.camera.center.x) / model.camera.width)
+                if actor.sceneId == Just (Zipper.current (game model).scenes).id then
+                    Just ((actor.position.x - (game model).camera.center.x) / (game model).camera.width)
 
                 else
                     Nothing

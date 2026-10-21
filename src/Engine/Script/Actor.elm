@@ -8,7 +8,7 @@ reads its `Actor` objects. The rest are still `Engine.Actor`'s
 one (`design/TWP-like Model.md`, B.4).
 -}
 
-import AltMath.Vector2 exposing (Vec2, vec2)
+import AltMath.Vector2 exposing (Vec2)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Direction as Direction
 import Engine.Rect as Rect
@@ -52,12 +52,12 @@ onActor answer args world =
 one while the actor moves on.
 -}
 position : Actor -> World Game -> ( Value, World Game )
-position actor =
+position actor world =
     let
         point =
-            feet actor
+            feet world actor
     in
-    Zak.newTable [ ( "x", Number point.x ), ( "y", Number point.y ) ]
+    Zak.newTable [ ( "x", Number point.x ), ( "y", Number point.y ) ] world
 
 
 {-| `Actor.facing(actor)`: the direction it's shown facing, its lock if it
@@ -74,16 +74,17 @@ the direction it faces there, as a new `{ x, y, direction }` table
 and doors, TWP's `objectUsePos` and `objectUseDir`.
 -}
 usePosition : Actor -> World Game -> ( Value, World Game )
-usePosition actor =
+usePosition actor world =
     let
         use =
-            Actor.resolveUsePlace (costumeSize actor) actor
+            Actor.resolveUsePlace (Script.actorSize world actor) actor
     in
     Zak.newTable
         [ ( "x", Number use.position.x )
         , ( "y", Number use.position.y )
         , ( "direction", String (Direction.name use.facing) )
         ]
+        world
 
 
 {-| `Actor.is_interactive(object)`: whether the player can act on it, TWP's
@@ -128,7 +129,7 @@ inTrigger args world =
                         sameScene =
                             actor.sceneId /= Nothing && actor.sceneId == trigger.sceneId
                     in
-                    ( Bool (sameScene && Rect.isPointInside (feet actor) (Actor.absHotspot trigger)), world )
+                    ( Bool (sameScene && Rect.isPointInside (feet world actor) (Actor.absHotspot trigger)), world )
                 )
                 (Script.gameActor world actorValue)
                 (Script.gameActor world triggerValue)
@@ -140,11 +141,6 @@ inTrigger args world =
 {-| Where an actor stands: a character's feet (`Actor.absAnchor`, with its
 costume's size), an object's own position, since it has no costume.
 -}
-feet : Actor -> Vec2
-feet actor =
-    Actor.absAnchor (costumeSize actor) actor
-
-
-costumeSize : Actor -> Vec2
-costumeSize actor =
-    Maybe.withDefault (vec2 0 0) actor.costumeSize
+feet : World Game -> Actor -> Vec2
+feet world actor =
+    Actor.absAnchor (Script.actorSize world actor) actor

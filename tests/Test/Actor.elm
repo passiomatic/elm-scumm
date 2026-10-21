@@ -33,7 +33,7 @@ carrying a game with one placeholder scene and no actors yet.
 -}
 freshWorld : World Game
 freshWorld =
-    Zak.init (Script.init (Zipper.singleton (Scene.make "TestScene")) (Camera.init 320 180 320 180))
+    Zak.init DefineHelpersFixture.emptyGame
         (Natives.natives ++ ScriptActor.natives ++ Sound.natives ++ ScriptThread.natives)
         |> DefineHelpersFixture.seedScenes
 
@@ -1292,16 +1292,17 @@ queryStateSuite =
                     ( value, state ) =
                         runWithState "return define_actor(\"Taylor\", { health = 100 })"
 
+                    -- The default anchor puts a 100px-tall costume's
+                    -- feet 45px below `position`, at (10, 65).
                     actor =
                         Actor.make 1000 "Taylor"
                             |> Actor.setPosition (vec2 10 20)
                             |> Actor.setZakBehavior value
-                            -- The default anchor puts a 100px-tall
-                            -- costume's feet 45px below `position`, at
-                            -- (10, 65).
-                            |> (\a -> { a | costumeSize = Just (vec2 0 100) })
+                            |> Actor.setCostume "taylor"
                 in
-                askAbout [ actor ] "let p = Actor.position(Taylor)\nreturn String.format(\"%d %d\", [p.x, p.y])" state
+                state
+                    |> Zak.updateGame (\g -> { g | costumeSizes = Dict.singleton "taylor" (vec2 0 100) })
+                    |> askAbout [ actor ] "let p = Actor.position(Taylor)\nreturn String.format(\"%d %d\", [p.x, p.y])"
                     |> Expect.equal (Ok (String "10 65"))
         , test "stamps _state from the object's state label, nil when it has none" <|
             \_ ->

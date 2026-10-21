@@ -1,4 +1,4 @@
-module Engine.Script exposing (Game, init, actorArg, sceneArg, actor, gameActor)
+module Engine.Script exposing (Game, init, actorArg, sceneArg, actor, gameActor, actorSize)
 
 {-| The scripting layer's base: the game the scripts act on, and what every
 native shares, as TWP's `squtil.h` is for its `actorlib.cpp`,
@@ -18,9 +18,10 @@ assets.
 
 -}
 
+import AltMath.Vector2 exposing (Vec2, vec2)
 import Dict exposing (Dict)
 import Engine exposing (ActorId, SceneId)
-import Engine.Actor exposing (Actor)
+import Engine.Actor as Actor exposing (Actor)
 import Engine.Camera exposing (Camera)
 import Engine.Scene exposing (Scene)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
@@ -42,7 +43,9 @@ armed on entering it and run each frame. `sounds` are what's playing
 (`Engine.Sound`), pruned every frame and played by `Main`'s `audio`.
 `gameTime` is the seconds the game has been running, every frame's `dt`
 added up, what `time()` gives back; `lastFrameTime` is when this frame
-started, the start time of an animation played now.
+started, the start time of an animation played now. `costumeSizes` are
+the costumes' sizes in pixels, by name (`actorSize`), known once every
+costume has loaded, before the game starts.
 
 -}
 type alias Game =
@@ -55,14 +58,16 @@ type alias Game =
     , sounds : Sound.Sounds
     , gameTime : Float
     , lastFrameTime : Posix
+    , costumeSizes : Dict String Vec2
     }
 
 
-{-| A game with no actors yet, in these scenes, seen through this camera:
-nothing selected, no trigger armed, no effect, no sound, the time at 0.
+{-| A game with no actors yet, in these scenes, seen through this camera,
+with these costume sizes: nothing selected, no trigger armed, no effect,
+no sound, the time at 0.
 -}
-init : Zipper Scene -> Camera -> Game
-init scenes camera =
+init : Zipper Scene -> Camera -> Dict String Vec2 -> Game
+init scenes camera costumeSizes =
     { actors = Dict.empty
     , scenes = scenes
     , currentActorId = Nothing
@@ -72,6 +77,7 @@ init scenes camera =
     , sounds = Sound.init (Random.initialSeed 0)
     , gameTime = 0
     , lastFrameTime = Time.millisToPosix 0
+    , costumeSizes = costumeSizes
     }
 
 
@@ -112,3 +118,14 @@ gameActor world value =
                 actor id (Zak.game world)
                     |> Result.fromMaybe (Problem ("the game has no actor with id " ++ String.fromInt id))
             )
+
+
+{-| An actor's size in pixels: its costume's (`Actor.costumeName`), or
+`vec2 0 0` for one with no costume, such as an object, which makes the
+anchor math (`Actor.absAnchor`) a no-op.
+-}
+actorSize : World Game -> Actor -> Vec2
+actorSize world subject =
+    Actor.costumeName world subject
+        |> Maybe.andThen (\name -> Dict.get name (Zak.game world).costumeSizes)
+        |> Maybe.withDefault (vec2 0 0)

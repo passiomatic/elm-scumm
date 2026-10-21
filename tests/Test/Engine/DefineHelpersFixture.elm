@@ -43,6 +43,7 @@ Zak code (not their comments).
 -}
 
 
+import Dict
 import Engine
 import Engine.Boot as Boot
 import Engine.Camera as Camera
@@ -52,13 +53,14 @@ import List.Zipper as Zipper
 import Zak exposing (World)
 
 
-{-| The game a test world starts with: one placeholder scene, no actors.
+{-| The game a test world starts with: one placeholder scene, no actors,
+no costumes.
 The `Actor.*` questions read the actors in it, so a test that asks them
 puts its actors there first.
 -}
 emptyGame : Game
 emptyGame =
-    Script.init (Zipper.singleton (Scene.make "TestScene")) (Camera.init 320 180 320 180)
+    Script.init (Zipper.singleton (Scene.make "TestScene")) (Camera.init 320 180 320 180) Dict.empty
 
 
 {-| `world` with the helper sources run into it, in `Boot.zak`'s

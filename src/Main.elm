@@ -325,20 +325,6 @@ updateActor id fn actors =
     Dict.update id (Maybe.map fn) actors
 
 
-{-| An actor's own rendered size (pixels) -- `vec2 0 0` for an actor with
-no costume (or whose costume hasn't loaded yet), which makes
-`Engine.Actor`'s anchor math a no-op, same as before the anchor existed.
-Named around the actor, not the costume lookup that happens to resolve
-it, since that's the concept every caller (`Actor.walkTo`/`placeIntoScene`/
-`absAnchor`/`isCloseTo`) actually cares about.
--}
-actorSize : PlayingModel -> Actor -> Vec2
-actorSize model actor =
-    Actor.costumeName model.world actor
-        |> Maybe.andThen (\name -> loadedCostumeAssets name model)
-        |> Maybe.andThen (\assets -> SpriteSheet.sourceSize assets.spriteSheet)
-        |> Maybe.withDefault (Vector2.vec2 0 0)
-
 
 -- Every rendering asset (`spriteSheets`/`glTextures`/
 -- `costumes`, and the scenes themselves) is loaded upfront, in full, before `Playing` is
@@ -468,6 +454,24 @@ buildScenes scenes =
     Zipper.fromCons Scene.void (Dict.values scenes)
 
 
+{-| Every costume's size in pixels, by name: its sprite sheet's
+(`Script.actorSize`).
+-}
+costumeSizes : Dict String SpriteSheet -> Dict String Costume -> Dict String Vec2
+costumeSizes spriteSheets costumes =
+    Dict.foldl
+        (\name costume sizes ->
+            case Dict.get costume.sheet spriteSheets |> Maybe.andThen SpriteSheet.sourceSize of
+                Just size ->
+                    Dict.insert name size sizes
+
+                Nothing ->
+                    sizes
+        )
+        Dict.empty
+        costumes
+
+
 initPlaying : Dict String Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String Costume -> Dict String String -> PlayingModel
 initPlaying scenes spriteSheetData textures costumes sourceTexts =
     let
@@ -479,7 +483,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts =
         -- Its sounds' seed and its time are set for real in
         -- `startPlaying`.
         initialGame =
-            Script.init (buildScenes scenes) (Camera.init width height width height)
+            Script.init (buildScenes scenes) (Camera.init width height width height) (costumeSizes spriteSheetData costumes)
 
         world =
             Zak.init initialGame (Natives.natives ++ ScriptActor.natives ++ Scene.natives ++ Sound.natives ++ ScriptThread.natives ++ Boot.natives sourceTexts)
@@ -1376,10 +1380,8 @@ startPlaying time loading sourceTexts loadedScenes spriteSheetData textures cost
                     , []
                     )
 
-        -- `dt = 0` is fine here -- nothing boot-time produces depends on
-        -- elapsed time (no animation timing).
         afterBoot =
-            applyChangesHelp 0 changes bootedModel
+            applyChangesHelp changes bootedModel
 
         -- Placing the starting actor into the starting scene is now
         -- real content too -- `Boot.zak`'s own `main()` ends with a
@@ -1446,71 +1448,84 @@ playingUpdate msg model =
                 scene =
                     Zipper.current (game model).scenes
 
-                actors =
+                -- By id, each read from the game when its turn comes: an
+                -- earlier actor's `_on_actor_arrived` can change it.
+                actorIds =
                     Actor.actorsInScene (Just scene.id) (game model).actors
+                        |> List.map .id
+
+                updateMotors id accum =
+                    case Actor.get id (game accum).actors of
+                        Just a ->
+                            updateMotor a accum
+
+                        Nothing ->
+                            accum
+
+                updateMotor a accum =
+                    let
+                        ( arrived, updatedActor ) =
+                            Motor.update dt a
+
+                        -- Keeps `actor.zOrder` genuinely
+                        -- position-driven for a real costumed
+                        -- actor (Delores/Dave/...), refreshed
+                        -- every frame right alongside its own
+                        -- position -- an object-actor's is
+                        -- static, set once at promotion, and
+                        -- never touched here (`Actor.costumeName`
+                        -- only resolves for a real, separately
+                        -- fetched costume, never a promoted scene
+                        -- object). See `Engine.Actor.actorZOrder`'s
+                        -- own doc for the numeric scheme.
+                        newActor =
+                            case Actor.costumeName accum.world updatedActor of
+                                Just _ ->
+                                    let
+                                        size =
+                                            Script.actorSize accum.world updatedActor
+
+                                        y =
+                                            (Actor.absAnchor size updatedActor).y
+                                    in
+                                    { updatedActor | zOrder = Actor.actorZOrder scene.size.y y }
+
+                                Nothing ->
+                                    updatedActor
+
+                        accumWithActor =
+                            updateGame (\g -> { g | actors = Dict.insert a.id newActor g.actors }) accum
+                    in
+                    case ( arrived, newActor.zakBehavior ) of
+                        ( True, Just targetValue ) ->
+                            -- A `Walking` motor just completed --
+                            -- call the Zak-side `_on_actor_arrived`
+                            -- (`Game/SystemHelpers.zak`) unconditionally,
+                            -- same as real `_actorArrived` firing on
+                            -- every arrival; it decides for itself
+                            -- whether `self._exec` (a verb deferred
+                            -- by `exec_sentence`) is actually waiting.
+                            let
+                                ( changes, newWorld ) =
+                                    callZak (Engine.actionThreadsOwner a.id) "_on_actor_arrived" [ targetValue ] accumWithActor
+                            in
+                            { accumWithActor | world = newWorld, pendingChanges = accumWithActor.pendingChanges ++ changes }
+
+                        _ ->
+                            accumWithActor
 
                 newModel =
-                    List.foldl
-                        (\a accum ->
-                            let
-                                ( arrived, updatedActor ) =
-                                    Motor.update dt a
-
-                                -- Keeps `actor.zOrder` genuinely
-                                -- position-driven for a real costumed
-                                -- actor (Delores/Dave/...), refreshed
-                                -- every frame right alongside its own
-                                -- position -- an object-actor's is
-                                -- static, set once at promotion, and
-                                -- never touched here (`Actor.costumeName`
-                                -- only resolves for a real, separately
-                                -- fetched costume, never a promoted scene
-                                -- object). See `Engine.Actor.actorZOrder`'s
-                                -- own doc for the numeric scheme.
-                                newActor =
-                                    case Actor.costumeName accum.world updatedActor of
-                                        Just _ ->
-                                            let
-                                                size =
-                                                    actorSize model updatedActor
-
-                                                y =
-                                                    (Actor.absAnchor size updatedActor).y
-                                            in
-                                            { updatedActor | zOrder = Actor.actorZOrder scene.size.y y, costumeSize = Just size }
-
-                                        Nothing ->
-                                            updatedActor
-
-                                accumWithActor =
-                                    updateGame (\g -> { g | actors = Dict.insert a.id newActor g.actors }) accum
-                            in
-                            case ( arrived, newActor.zakBehavior ) of
-                                ( True, Just targetValue ) ->
-                                    -- A `Walking` motor just completed --
-                                    -- call the Zak-side `_on_actor_arrived`
-                                    -- (`Game/SystemHelpers.zak`) unconditionally,
-                                    -- same as real `_actorArrived` firing on
-                                    -- every arrival; it decides for itself
-                                    -- whether `self._exec` (a verb deferred
-                                    -- by `exec_sentence`) is actually waiting.
-                                    let
-                                        ( changes, newWorld ) =
-                                            callZak (Engine.actionThreadsOwner a.id) "_on_actor_arrived" [ targetValue ] accumWithActor
-                                    in
-                                    { accumWithActor | world = newWorld, pendingChanges = accumWithActor.pendingChanges ++ changes }
-
-                                _ ->
-                                    accumWithActor
-                        )
-                        (updateGame (\g -> { g | gameTime = g.gameTime + dt }) model)
-                        actors
+                    List.foldl updateMotors
+                        -- The frame's time first, so what a native starts
+                        -- during the frame starts now.
+                        (updateGame (\g -> { g | gameTime = g.gameTime + dt, lastFrameTime = time }) model)
+                        actorIds
                         |> updateGame (SceneFx.update dt)
-                        |> applyChanges dt
+                        |> applyChanges
                         |> updateTriggers
                         |> fireAnimationTriggers (game model).lastFrameTime time (game model).actors
                         |> settleAnimations time
-                        |> updateGame (Camera.update dt (actorSize model))
+                        |> updateGame (Camera.update dt (Script.actorSize model.world))
                         |> tickZak dt
                         |> dropInteractionsWhileLocked
                         |> refreshInventory
@@ -1524,7 +1539,7 @@ playingUpdate msg model =
             ( { newModel
                 | world =
                     Sound.syncPlaying sounds (queuedSoundHandles newModel.pendingChanges) newModel.world
-                        |> Zak.updateGame (\g -> { g | lastFrameTime = time, sounds = sounds })
+                        |> Zak.updateGame (\g -> { g | sounds = sounds })
               }
             , Cmd.none
             )
@@ -1755,7 +1770,7 @@ clickedOutsideMenu event model =
                             changes =
                                 case (game model).currentActorId |> Maybe.andThen (\id -> Actor.get id (game model).actors) of
                                     Just hero ->
-                                        if Actor.isCloseTo (actorSize model hero) scenePoint hero then
+                                        if Actor.isCloseTo (Script.actorSize model.world hero) scenePoint hero then
                                             []
 
                                         else
@@ -1824,9 +1839,9 @@ openVerbMenu table clickPoint model =
             logError message model
 
 
-applyChanges : Float -> PlayingModel -> PlayingModel
-applyChanges dt model =
-    applyChangesHelp dt model.pendingChanges model
+applyChanges : PlayingModel -> PlayingModel
+applyChanges model =
+    applyChangesHelp model.pendingChanges model
 
 
 {-| Runs the current scene's triggers (`Engine.Trigger`) against the
@@ -1849,7 +1864,7 @@ updateTriggers model =
             if actor.sceneId == Just scene.id then
                 let
                     ( crossings, triggers ) =
-                        Trigger.update (Actor.absAnchor (actorSize model actor) actor) (game model).actors (game model).triggers
+                        Trigger.update (Actor.absAnchor (Script.actorSize model.world actor) actor) (game model).actors (game model).triggers
                 in
                 List.foldl (callTrigger actor) (updateGame (\g -> { g | triggers = triggers }) model) crossings
 
@@ -2003,8 +2018,8 @@ tickZak dt model =
         threadErrors
 
 
-applyChangesHelp : Float -> List WorldChange -> PlayingModel -> PlayingModel
-applyChangesHelp dt changes model =
+applyChangesHelp : List WorldChange -> PlayingModel -> PlayingModel
+applyChangesHelp changes model =
     case changes of
         change :: rest ->
             case change of
@@ -2013,7 +2028,7 @@ applyChangesHelp dt changes model =
                         newActors =
                             updateActor actorId (\actor -> Motor.say (Actor.talkColor model.world actor) text queued actor) (game model).actors
                     in
-                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = newActors }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | actors = newActors }) model)
 
                 ActorWalkToPosition actorId target facing ->
                     let
@@ -2022,7 +2037,7 @@ applyChangesHelp dt changes model =
 
                         size =
                             walker
-                                |> Maybe.map (actorSize model)
+                                |> Maybe.map (Script.actorSize model.world)
                                 |> Maybe.withDefault (Vector2.vec2 0 0)
 
                         -- The walker's own scene's: an actor walking in a
@@ -2058,16 +2073,16 @@ applyChangesHelp dt changes model =
                                             ( resolvedChanges, newWorld ) =
                                                 callZak (Engine.actionThreadsOwner actorId) "_on_actor_arrived" [ targetValue ] newModel
                                         in
-                                        applyChangesHelp dt (resolvedChanges ++ rest) { newModel | world = newWorld }
+                                        applyChangesHelp (resolvedChanges ++ rest) { newModel | world = newWorld }
 
                                     Nothing ->
-                                        applyChangesHelp dt rest newModel
+                                        applyChangesHelp rest newModel
 
                             else
-                                applyChangesHelp dt rest newModel
+                                applyChangesHelp rest newModel
 
                         Nothing ->
-                            applyChangesHelp dt rest newModel
+                            applyChangesHelp rest newModel
 
                 ActorWalkToObject actorId targetId ->
                     -- Resolved here, from the live actors, into an
@@ -2077,59 +2092,59 @@ applyChangesHelp dt changes model =
                         ( Just walker, Just target ) ->
                             let
                                 destination =
-                                    Actor.approach (Actor.absAnchor (actorSize model walker) walker) (actorSize model target) target
+                                    Actor.approach (Actor.absAnchor (Script.actorSize model.world walker) walker) (Script.actorSize model.world target) target
                             in
-                            applyChangesHelp dt (ActorWalkToPosition actorId destination.position destination.facing :: rest) model
+                            applyChangesHelp (ActorWalkToPosition actorId destination.position destination.facing :: rest) model
 
                         _ ->
-                            applyChangesHelp dt rest model
+                            applyChangesHelp rest model
 
                 ActorStopWalking actorId ->
-                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = updateActor actorId Motor.stopWalking g.actors }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | actors = updateActor actorId Motor.stopWalking g.actors }) model)
 
                 ActorWalkForward actorId distance ->
                     case Actor.get actorId (game model).actors of
                         Just actor ->
                             let
                                 size =
-                                    actorSize model actor
+                                    Script.actorSize model.world actor
 
                                 target =
                                     Vector2.add (Actor.absAnchor size actor)
                                         (Vector2.scale distance (Vector2.fromDirection (Actor.shownDirection actor)))
                             in
-                            applyChangesHelp dt (ActorWalkToPosition actorId target Nothing :: rest) model
+                            applyChangesHelp (ActorWalkToPosition actorId target Nothing :: rest) model
 
                         Nothing ->
-                            applyChangesHelp dt rest model
+                            applyChangesHelp rest model
 
                 ActorSetHotspot actorId rect ->
-                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setHotspot rect) g.actors }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setHotspot rect) g.actors }) model)
 
                 ActorSetLayerVisible actorId layer visible ->
-                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setLayerVisible layer visible) g.actors }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setLayerVisible layer visible) g.actors }) model)
 
                 ActorSetIgnoresWalkboxes actorId ignoresWalkboxes ->
-                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setIgnoresWalkboxes ignoresWalkboxes) g.actors }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setIgnoresWalkboxes ignoresWalkboxes) g.actors }) model)
 
                 ActorSetInteractive actorId interactive ->
-                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setInteractive interactive) g.actors }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setInteractive interactive) g.actors }) model)
 
                 ActorSetVisible actorId visible ->
-                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setVisible visible) g.actors }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setVisible visible) g.actors }) model)
 
                 ActorSetOffset actorId offset time curve ->
                     -- A time of 0 sets it at once (`Motor.slide`).
-                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = updateActor actorId (Motor.slide offset time curve) g.actors }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | actors = updateActor actorId (Motor.slide offset time curve) g.actors }) model)
 
                 TriggerDisabled triggerId ->
-                    applyChangesHelp dt rest (updateGame (\g -> { g | triggers = Trigger.disable triggerId g.triggers }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | triggers = Trigger.disable triggerId g.triggers }) model)
 
                 SceneSetAmbientLight sceneId color ->
-                    applyChangesHelp dt rest (updateGame (\g -> { g | scenes = Scene.setAmbientLight sceneId color g.scenes }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | scenes = Scene.setAmbientLight sceneId color g.scenes }) model)
 
                 SceneEnableLight sceneId lightId on ->
-                    applyChangesHelp dt rest (updateGame (\g -> { g | scenes = Scene.enableLight sceneId lightId on g.scenes }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | scenes = Scene.enableLight sceneId lightId on g.scenes }) model)
 
                 SceneSetLayerVisible sceneId layer visible ->
                     let
@@ -2141,7 +2156,7 @@ applyChangesHelp dt changes model =
                                 |> Maybe.map (\warning -> [ ScriptLog LogWarning ("Scene.set_layer_visible: " ++ warning) ])
                                 |> Maybe.withDefault []
                     in
-                    applyChangesHelp dt (warnings ++ rest) (updateGame (\g -> { g | scenes = Scene.setLayerVisible sceneId layer visible g.scenes }) model)
+                    applyChangesHelp (warnings ++ rest) (updateGame (\g -> { g | scenes = Scene.setLayerVisible sceneId layer visible g.scenes }) model)
 
                 SceneSetWalkboxVisible sceneId name visible ->
                     let
@@ -2153,7 +2168,7 @@ applyChangesHelp dt changes model =
                                 |> Maybe.map (\warning -> [ ScriptLog LogWarning ("Scene.set_walkbox_visible: " ++ warning) ])
                                 |> Maybe.withDefault []
                     in
-                    applyChangesHelp dt (warnings ++ rest) (updateGame (\g -> { g | scenes = Scene.setWalkboxVisible sceneId name visible g.scenes }) model)
+                    applyChangesHelp (warnings ++ rest) (updateGame (\g -> { g | scenes = Scene.setWalkboxVisible sceneId name visible g.scenes }) model)
 
                 SceneEnterFrom actorId doorId ->
                     let
@@ -2183,7 +2198,7 @@ applyChangesHelp dt changes model =
 
                                                 -- Where the door puts whoever comes through it.
                                                 arrival =
-                                                    Actor.resolveUsePlace (actorSize model door) door
+                                                    Actor.resolveUsePlace (Script.actorSize model.world door) door
 
                                                 -- Snap onto where her feet arrive, then follow her,
                                                 -- as TWP's `follow` does on a scene change: no slide
@@ -2195,7 +2210,7 @@ applyChangesHelp dt changes model =
 
                                                 size =
                                                     Actor.get actorId (game model).actors
-                                                        |> Maybe.map (actorSize model)
+                                                        |> Maybe.map (Script.actorSize model.world)
                                                         |> Maybe.withDefault (Vector2.vec2 0 0)
 
                                                 newActors =
@@ -2224,7 +2239,7 @@ applyChangesHelp dt changes model =
                                                 nextChanges =
                                                     List.concat [ rest, exitChanges, enterChanges ]
                                             in
-                                            applyChangesHelp dt
+                                            applyChangesHelp
                                                 nextChanges
                                                 { model
                                                     | world =
@@ -2272,7 +2287,7 @@ applyChangesHelp dt changes model =
                     -- Fire-and-continue, same as ActorSay/ActorWalkToPosition --
                     -- Actor.play_animation/loop_animation have no
                     -- blocking argument at the Zak level at all.
-                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = newActors }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | actors = newActors }) model)
 
                 ActorSetState actorId state instant ->
                     let
@@ -2294,7 +2309,7 @@ applyChangesHelp dt changes model =
                     -- Fire-and-continue, like ActorPlayAnimation. Applies
                     -- to an object in any scene (all of them are actors from
                     -- load time), so a door's pair can change while unseen.
-                    applyChangesHelp dt (warnings ++ rest) (updateGame (\g -> { g | actors = updateActor actorId (Actor.setState state playback) g.actors }) model)
+                    applyChangesHelp (warnings ++ rest) (updateGame (\g -> { g | actors = updateActor actorId (Actor.setState state playback) g.actors }) model)
 
                 CreateActor id name value ->
                     -- Boot's own `main()` is the one real caller today
@@ -2309,7 +2324,7 @@ applyChangesHelp dt changes model =
                         newActors =
                             Dict.insert id (Actor.make id name |> Actor.setZakBehavior value) (game model).actors
                     in
-                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = newActors }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | actors = newActors }) model)
 
                 SelectActor actorId ->
                     -- `Actor.select`'s own Elm-side half -- the
@@ -2318,18 +2333,18 @@ applyChangesHelp dt changes model =
                     -- this drains, via `Zak.setGlobal` inside
                     -- the native itself. This is what replaces the old,
                     -- hardcoded `Engine.Actor.heroId` constant.
-                    applyChangesHelp dt rest (updateGame (\g -> { g | currentActorId = Just actorId }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | currentActorId = Just actorId }) model)
 
                 ActorPlaceAtPosition actorId sceneId pos facing ->
                     let
                         place a =
                             Motor.stopWalking a
-                                |> Actor.placeIntoScene (actorSize model a) pos (Maybe.withDefault a.direction facing) sceneId
+                                |> Actor.placeIntoScene (Script.actorSize model.world a) pos (Maybe.withDefault a.direction facing) sceneId
 
                         newActors =
                             updateActor actorId place (game model).actors
                     in
-                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = newActors }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | actors = newActors }) model)
 
                 ActorPlaceAtObject actorId sceneId targetId ->
                     -- Resolved here, from the live target, into an
@@ -2339,12 +2354,12 @@ applyChangesHelp dt changes model =
                         Just target ->
                             let
                                 use =
-                                    Actor.resolveUsePlace (actorSize model target) target
+                                    Actor.resolveUsePlace (Script.actorSize model.world target) target
                             in
-                            applyChangesHelp dt (ActorPlaceAtPosition actorId sceneId use.position (Just use.facing) :: rest) model
+                            applyChangesHelp (ActorPlaceAtPosition actorId sceneId use.position (Just use.facing) :: rest) model
 
                         Nothing ->
-                            applyChangesHelp dt rest model
+                            applyChangesHelp rest model
 
                 ActorSetCostume actorId name ->
                     let
@@ -2357,7 +2372,7 @@ applyChangesHelp dt changes model =
                     -- more, either -- every costume `name` could ever
                     -- name is already `Loaded` in `model.costumes`
                     -- (see `LoadingModel`), so this is a pure state change.
-                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = newActors }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | actors = newActors }) model)
 
                 ActorSetUsePosition actorId targetId ->
                     -- Copied here, from the live target, as a place that
@@ -2366,45 +2381,45 @@ applyChangesHelp dt changes model =
                         Just target ->
                             let
                                 place =
-                                    Actor.resolveUsePlace (actorSize model target) target
+                                    Actor.resolveUsePlace (Script.actorSize model.world target) target
                             in
-                            applyChangesHelp dt rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setUsePlace (Actor.Fixed place)) g.actors }) model)
+                            applyChangesHelp rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setUsePlace (Actor.Fixed place)) g.actors }) model)
 
                         Nothing ->
-                            applyChangesHelp dt rest model
+                            applyChangesHelp rest model
 
                 ActorLockFacing actorId lock ->
-                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setFacingLock lock) g.actors }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setFacingLock lock) g.actors }) model)
 
                 ActorSetDirection actorId direction ->
                     let
                         newActors =
                             updateActor actorId (Actor.setDirection direction) (game model).actors
                     in
-                    applyChangesHelp dt rest (updateGame (\g -> { g | actors = newActors }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | actors = newActors }) model)
 
                 ScriptError message ->
-                    applyChangesHelp dt rest (logError message model)
+                    applyChangesHelp rest (logError message model)
 
                 ScriptLog level message ->
-                    applyChangesHelp dt rest (logMessage level message model)
+                    applyChangesHelp rest (logMessage level message model)
 
                 SilenceAllActors ->
-                    applyChangesHelp dt
+                    applyChangesHelp
                         rest
                         (updateGame (\g -> { g | actors = Dict.map (\_ -> Motor.silence) g.actors }) model)
 
                 StartFx fx ->
-                    applyChangesHelp dt rest (setFx fx model)
+                    applyChangesHelp rest (setFx fx model)
 
                 SoundPlay request ->
-                    applyChangesHelp dt rest (playSound (soundTime dt model) request model)
+                    applyChangesHelp rest (playSound (game model).lastFrameTime request model)
 
                 SoundStop handle ->
-                    applyChangesHelp dt rest (updateGame (\g -> { g | sounds = Sound.stop handle g.sounds }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | sounds = Sound.stop handle g.sounds }) model)
 
                 SoundFinish handle ->
-                    applyChangesHelp dt rest (updateGame (\g -> { g | sounds = Sound.finish handle (soundTime dt model) g.sounds }) model)
+                    applyChangesHelp rest (updateGame (\g -> { g | sounds = Sound.finish handle g.lastFrameTime g.sounds }) model)
 
         [] ->
             -- No more changes to apply
@@ -2426,14 +2441,6 @@ queuedSoundHandles changes =
                     Nothing
         )
         changes
-
-
-{-| When a change applied this frame takes effect: the frame's own time,
-not the last one's, or a sound would start a frame's worth into its file.
--}
-soundTime : Float -> PlayingModel -> Posix
-soundTime dt model =
-    Time.millisToPosix (Time.posixToMillis (game model).lastFrameTime + round (dt * 1000))
 
 
 {-| Starts a sound a script asked for (`Sound.play`), or an interface one
@@ -2610,7 +2617,7 @@ actorEntities projectionMatrix camera model sceneAssets actor =
         Just costumeAssets ->
             let
                 size =
-                    actorSize model actor
+                    Script.actorSize model.world actor
 
                 pivot =
                     Actor.absAnchor size actor
@@ -2755,7 +2762,7 @@ sceneView model =
             , viewSayLines model
             , if model.showDebugOverlay then
                 DebugOverlay.view
-                    { scaling = scaling, translation = Camera.translation (game model).camera, actorSize = actorSize model }
+                    { scaling = scaling, translation = Camera.translation (game model).camera, actorSize = Script.actorSize model.world }
                     scene
                     (List.filter .visible (Actor.actorsInScene (Just scene.id) (game model).actors))
 

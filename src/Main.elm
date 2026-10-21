@@ -17,6 +17,7 @@ import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Script as Script exposing (Game)
 import Engine.Script.Actor as ScriptActor
 import Engine.Script.Scene as ScriptScene
+import Engine.Script.Sound as ScriptSound
 import Engine.Script.System as ScriptSystem
 import Engine.Script.Thread as ScriptThread
 import Engine.Lighting as Lighting
@@ -462,7 +463,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts =
             Script.init (buildScenes scenes) (Camera.init width height width height) (costumeSizes spriteSheetData costumes)
 
         world =
-            Zak.init initialGame (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptScene.natives ++ Sound.natives ++ ScriptThread.natives ++ Boot.natives sourceTexts)
+            Zak.init initialGame (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptScene.natives ++ ScriptSound.natives ++ ScriptThread.natives ++ Boot.natives sourceTexts)
                 |> Zak.setThreadOwner Engine.gameThreadsOwner
     in
     { hoverText = Nothing
@@ -767,17 +768,15 @@ beepOnNewHover before after =
 {-| Plays an interface sound (`hoverSound`, `verbMenuSound`) between two
 frames, at the last frame's time: `elm-audio`'s 50 ms offset still puts
 that in the future (`Sound.audioOffsetMs`), so it plays whole. Its handle
-comes from the scripts' own counter (`Sound.nextHandle`). Not queued as
-a change, as that would hold back the click that often follows a mouse
-move.
+comes from the scripts' own counter (`Sound.nextHandle`).
 -}
 playInterfaceSound : String -> PlayingModel -> PlayingModel
 playInterfaceSound event model =
     let
-        ( handle, world ) =
-            Sound.nextHandle model.world
+        ( handle, sounds ) =
+            Sound.nextHandle (game model).sounds
     in
-    playSound (game model).lastFrameTime { handle = handle, event = event, global = False, attachedTo = Nothing } { model | world = world }
+    playSound (game model).lastFrameTime { handle = handle, event = event, global = False, attachedTo = Nothing } (updateGame (\g -> { g | sounds = sounds }) model)
 
 
 {-| A string unique to a hovered object, keying its hover text: its engine
@@ -1317,18 +1316,18 @@ startPlaying time loading sourceTexts loadedScenes spriteSheetData textures cost
                             , world =
                                 reseedWorld (Time.posixToMillis time) model.world
                                     |> Boot.seedScenes (game model).scenes allObjectActors
-                                    |> (case loading.soundAssets.table of
-                                            Assets.Loaded table ->
-                                                Sound.seedEvents table
-
-                                            _ ->
-                                                identity
-                                       )
                                     |> Zak.updateGame
                                         (\g ->
                                             { g
                                                 | actors = allObjectActors
                                                 , sounds = Sound.init (Random.initialSeed (Time.posixToMillis time))
+                                , soundTable =
+                                    case loading.soundAssets.table of
+                                        Assets.Loaded table ->
+                                            Just table
+
+                                        _ ->
+                                            Nothing
                                                 , lastFrameTime = time
                                             }
                                         )
@@ -1525,11 +1524,7 @@ playingUpdate msg model =
                 sounds =
                     Sound.prune time (game newModel).sounds
             in
-            ( { newModel
-                | world =
-                    Sound.syncPlaying sounds (queuedSoundHandles newModel.pendingChanges) newModel.world
-                        |> Zak.updateGame (\g -> { g | sounds = sounds })
-              }
+            ( { newModel | world = Zak.updateGame (\g -> { g | sounds = sounds }) newModel.world }
             , Cmd.none
             )
 
@@ -2016,61 +2011,28 @@ applyChangesHelp changes model =
                 ScriptLog level message ->
                     applyChangesHelp rest (logMessage level message model)
 
-                SoundPlay request ->
-                    applyChangesHelp rest (playSound (game model).lastFrameTime request model)
-
-                SoundStop handle ->
-                    applyChangesHelp rest (updateGame (\g -> { g | sounds = Sound.stop handle g.sounds }) model)
-
-                SoundFinish handle ->
-                    applyChangesHelp rest (updateGame (\g -> { g | sounds = Sound.finish handle g.lastFrameTime g.sounds }) model)
-
         [] ->
             -- No more changes to apply
             { model | pendingChanges = [] }
 
 
-{-| The handles of the sounds waiting in `changes` to start: a script
-already holds them, and they count as playing (`Sound.syncPlaying`).
--}
-queuedSoundHandles : List WorldChange -> List Int
-queuedSoundHandles changes =
-    List.filterMap
-        (\change ->
-            case change of
-                SoundPlay request ->
-                    Just request.handle
-
-                _ ->
-                    Nothing
-        )
-        changes
-
-
-{-| Starts a sound a script asked for (`Sound.play`), or an interface one
-(`playInterfaceSound`). One that can't start (no table, an unknown event)
-is logged and marked stopped at once, so a script waiting on it doesn't
-wait forever.
+{-| Starts an interface sound (`playInterfaceSound`). One that can't start
+(an unknown event) is logged; without a table, the game plays silently,
+already warned about.
 -}
 playSound : Posix -> { handle : Int, event : String, global : Bool, attachedTo : Maybe ActorId } -> PlayingModel -> PlayingModel
 playSound now request model =
-    let
-        failed message =
-            { model | world = Sound.markStopped request.handle model.world }
-                |> (message |> Maybe.map (logMessage LogWarning) |> Maybe.withDefault identity)
-    in
-    case model.soundAssets.table of
-        Assets.Loaded table ->
+    case (game model).soundTable of
+        Just table ->
             case Sound.play table request now (game model).sounds of
                 Ok sounds ->
                     updateGame (\g -> { g | sounds = sounds }) model
 
                 Err message ->
-                    failed (Just message)
+                    logMessage LogWarning message model
 
-        -- No table: the game plays silently, already warned about.
-        _ ->
-            failed Nothing
+        Nothing ->
+            model
 
 
 toScenePoint point scaling camera =

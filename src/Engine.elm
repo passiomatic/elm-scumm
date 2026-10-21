@@ -193,24 +193,13 @@ idValue id =
 type WorldChange
     = ScriptError String
     | ScriptLog LogLevel String
-    | SoundPlay { handle : Int, event : String, global : Bool, attachedTo : Maybe ActorId }
-    | SoundStop Int
-    | SoundFinish Int
 
 
 {-| The `WorldChange` an `Effect` describes, once taken out of the world
-(`Zak.takeEffects`): a native's effect (`Zak.emitEffect`, from
-`Engine.Actor`/`Engine.Script.Scene`/`Engine.Sound`) by its name and
-arguments, or a script's `Debug.log*` line as a `ScriptLog`, so it reaches
-the console in order with everything else the script asked for.
-
-`Nothing` for an effect this game doesn't recognize (wrong name or
-argument shape) rather than an error: by now it's inert data, with no
-script left running to raise a `Problem` against.
-
-Nothing here blocks: starting a walk or a line is fire-and-continue, as
-in TWP's own natives. A script that wants to wait uses `Thread.wait_for`
-with an `is_walking`/`is_talking` poll.
+(`Zak.takeEffects`): a script's `Debug.log*` line, or a native's
+`Zak.log`, as a `ScriptLog`, so it reaches the console in order with
+everything else the script did. `Nothing` for any other effect: no native
+of this game queues one.
 -}
 toWorldChange : Effect -> Maybe WorldChange
 toWorldChange effect =
@@ -218,28 +207,9 @@ toWorldChange effect =
         Log level message ->
             Just (ScriptLog level message)
 
-        Effect effectName args ->
-            hostChange effectName args
-
-
-{-| `toWorldChange` for an effect one of this game's own natives queued:
-its name and `args`.
--}
-hostChange : String -> List Value -> Maybe WorldChange
-hostChange effectName args =
-    case ( effectName, args ) of
-        ( "sound_play", [ Number handle, String event, Bool global, Number actor ] ) ->
-            Just (SoundPlay { handle = round handle, event = event, global = global, attachedTo = Just (round actor) })
-
-        ( "sound_play", [ Number handle, String event, Bool global, Nil ] ) ->
-            Just (SoundPlay { handle = round handle, event = event, global = global, attachedTo = Nothing })
-
-        ( "sound_stop", [ Number handle ] ) ->
-            Just (SoundStop (round handle))
-
-        ( "sound_finish", [ Number handle ] ) ->
-            Just (SoundFinish (round handle))
-        _ ->
+        -- No native of this game queues one any more: they act on the
+        -- game at once (`design/TWP-like Model.md`, B.4).
+        Effect _ _ ->
             Nothing
 
 

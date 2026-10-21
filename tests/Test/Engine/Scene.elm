@@ -16,6 +16,7 @@ import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), 
 import Engine.SceneFx as SceneFx
 import Engine.Camera as Camera
 import Engine.Sound as Sound
+import Engine.Script.Sound as ScriptSound
 import Engine.Walkbox exposing (Walkbox)
 import Engine.Rect as Rect exposing (Rect)
 import Expect
@@ -26,6 +27,7 @@ import Test exposing (Test, describe, test)
 import Test.Engine.BankFixture as BankFixture
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (hostEffects)
+import Time
 import WebGL
 import Zak exposing (Effect(..), Error, LogLevel(..), Problem(..), Value(..), World)
 import Engine.Script as Script exposing (Game)
@@ -260,7 +262,7 @@ runPrepared : (World Game -> World Game) -> String -> Result Problem ( Value, Wo
 runPrepared prepare source =
     let
         state0 =
-            Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptScene.natives ++ Sound.natives)
+            Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptScene.natives ++ ScriptSound.natives)
                 |> DefineHelpersFixture.seedScenes
 
         state1 =
@@ -300,6 +302,23 @@ withLamp =
                 scene
     in
     Zak.updateGame (\g -> { g | scenes = Zipper.map lit g.scenes })
+
+
+{-| A sound table with a looping town music and a looping inside
+ambience.
+-}
+musicAndAmbience : Sound.SoundTable
+musicAndAmbience =
+    let
+        loop path group =
+            "{ \"path\": \"" ++ path ++ "\", \"group\": \"" ++ group ++ "\", \"positional\": false, \"gain\": 0, \"variants\": [ { \"file\": \"" ++ path ++ ".mp3\", \"channels\": 2, \"samples\": 4410000, \"duration\": 100, \"loop\": { \"start\": 0, \"end\": 100 } } ] }"
+    in
+    case Codec.decodeString Sound.codec ("{ \"sampleRate\": 44100, \"events\": [ " ++ loop "event:/music/town" "music" ++ ", " ++ loop "event:/ambients/inside" "effects" ++ " ] }") of
+        Ok decoded ->
+            decoded
+
+        Err error ->
+            Debug.todo (Debug.toString error)
 
 
 {-| The scene with this id, as the game holds it.
@@ -958,47 +977,37 @@ suite =
                 \_ ->
                     let
                         -- `define_scene` makes each scene a global.
-                        ( _, state ) =
-                            runWithState
-                                """
-                                define_scene("Diner", { music_pool = "town", ambient_sound = "event:/ambients/inside" })
-                                define_scene("AStreet", { music_pool = "town" })
-                                return nil
-                                """
+                        state =
+                            case
+                                runPrepared (Zak.updateGame (\g -> { g | soundTable = Just musicAndAmbience }))
+                                    """
+                                    define_scene("Diner", { music_pool = "town", ambient_sound = "event:/ambients/inside" })
+                                    define_scene("AStreet", { music_pool = "town" })
+                                    return nil
+                                    """
+                            of
+                                Ok ( _, defined ) ->
+                                    defined
+
+                                Err problem ->
+                                    Debug.todo ("the scenes' setup failed: " ++ Debug.toString problem)
 
                         scenes =
                             [ "Diner", "AStreet" ]
                                 |> List.filterMap (\name -> Zak.getGlobal name state |> Maybe.map (\value -> Scene.make name |> Scene.setZakBehavior value))
 
-                        enterAll =
-                            List.foldl
-                                (\scene ( changes, world ) ->
-                                    queuedBy (Scene.runEnter scene) world |> Tuple.mapFirst ((++) changes)
-                                )
-                                ( [], state )
-                                scenes
-
                         sounds =
-                            Tuple.first enterAll
-                                |> List.filterMap
-                                    (\change ->
-                                        case change of
-                                            SoundPlay { handle, event, global } ->
-                                                Just ( "play", handle, ( event, global ) )
+                            List.foldl Scene.runEnter state scenes
+                                |> Zak.game
+                                |> .sounds
 
-                                            SoundStop handle ->
-                                                Just ( "stop", handle, ( "", True ) )
-
-                                            _ ->
-                                                Nothing
-                                    )
+                        plays handle soundsNow =
+                            Sound.isPlaying handle (Time.millisToPosix 0) soundsNow
                     in
-                    sounds
-                        |> Expect.equal
-                            [ ( "play", 1, ( "event:/music/town", True ) )
-                            , ( "play", 2, ( "event:/ambients/inside", True ) )
-                            , ( "stop", 2, ( "", True ) )
-                            ]
+                    -- The music (1) plays on, global; the ambience (2) was
+                    -- started, then stopped; nothing else was started.
+                    ( ( plays 1 sounds, plays 1 (Sound.stopLocal sounds) ), plays 2 sounds, Tuple.first (Sound.nextHandle sounds) )
+                        |> Expect.equal ( ( True, True ), False, 3 )
             , test "runExit stops the scene's threads, those its exit starts included" <|
                 \_ ->
                     let

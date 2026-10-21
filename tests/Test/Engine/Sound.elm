@@ -2,11 +2,13 @@ module Test.Engine.Sound exposing (suite)
 
 import Codec
 import Dict
+import Engine.Script exposing (Game)
+import Engine.Script.Sound as ScriptSound
 import Engine.Sound as Sound exposing (Group(..), SoundTable, Sounds)
 import Expect
 import Random
 import Test exposing (Test, describe, test)
-import Test.Engine.HostEffects exposing (hostEffects)
+import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Time exposing (Posix)
 import Zak exposing (Effect(..), LogLevel(..), Problem(..), Value(..), World)
 
@@ -257,32 +259,46 @@ playingSuite =
         ]
 
 
-{-| Runs `source` in a world with the `Sound` natives, `_sound_events`
-seeded from `table` when `seeded`.
+{-| Runs `source` in a world with the `Sound` natives, the game holding
+`table` when `withTable`, at 0 s.
 -}
-runNatives : Bool -> String -> Result Problem ( Value, World () )
-runNatives seeded source =
+runNatives : Bool -> String -> Result Problem ( Value, World Game )
+runNatives withTable source =
+    runIn withTable identity source
+
+
+{-| `runNatives`, in a world `prepare` changed first.
+-}
+runIn : Bool -> (World Game -> World Game) -> String -> Result Problem ( Value, World Game )
+runIn withTable prepare source =
     let
+        game =
+            DefineHelpersFixture.testGame
+
         world =
-            Zak.init () Sound.natives
-                |> (if seeded then
-                        Sound.seedEvents table
+            Zak.init
+                { game
+                    | lastFrameTime = at 0
+                    , soundTable =
+                        if withTable then
+                            Just table
 
-                    else
-                        identity
-                   )
+                        else
+                            Nothing
+                }
+                ScriptSound.natives
     in
-    Zak.run source world |> Result.mapError Zak.errorProblem
+    Zak.run source (prepare world) |> Result.mapError Zak.errorProblem
 
 
-value : Result Problem ( Value, World () ) -> Result Problem Value
+value : Result Problem ( Value, World Game ) -> Result Problem Value
 value =
     Result.map Tuple.first
 
 
-{-| The warnings the script logged (`Debug.log_warning`), or its error.
+{-| The warnings logged (`Debug.log_warning`, `Zak.log`), or the error.
 -}
-warnings : Result Problem ( Value, World () ) -> Result Problem (List String)
+warnings : Result Problem ( Value, World Game ) -> Result Problem (List String)
 warnings =
     Result.map
         (Tuple.second
@@ -300,25 +316,19 @@ warnings =
         )
 
 
-{-| The handles in `_sounds_playing`, the keys scripts read
-`Sound.is_playing` from.
+{-| Whether the game plays `handle`, at `seconds`.
 -}
-playingHandles : World () -> List String
-playingHandles world =
-    Zak.getGlobal "_sounds_playing" world
-        |> Maybe.andThen (\playing -> Zak.fields playing world)
-        |> Maybe.map Dict.keys
-        |> Maybe.withDefault []
+playsAt : Float -> Sound.Handle -> World Game -> Bool
+playsAt seconds handle world =
+    Sound.isPlaying handle (at seconds) (Zak.game world).sounds
 
 
 nativesSuite : Test
 nativesSuite =
-    describe "natives"
+    describe "natives (Engine.Script.Sound)"
         [ test "every native sets up cleanly" <|
             \_ ->
-                -- A native expression that fails is left undefined, and
-                -- only logged (`Zak.init`).
-                Zak.init () Sound.natives
+                Zak.init DefineHelpersFixture.testGame ScriptSound.natives
                     |> Zak.takeEffects
                     |> Tuple.first
                     |> Expect.equal []
@@ -345,30 +355,47 @@ nativesSuite =
                 runNatives True "let a = Sound.play(\"event:/coin\")\nlet b = Sound.play_global(\"event:/coin\")\nreturn [a, b]"
                     |> Result.map (\( result, world ) -> Zak.items result world)
                     |> Expect.equal (Ok (Just [ Number 1, Number 2 ]))
-        , test "play queues the sound, and it reads as playing at once" <|
+        , test "play starts the sound in the game, and it reads as playing at once" <|
             \_ ->
-                case runNatives True "let sid = Sound.play_global(\"event:/coin\")\nreturn Sound.is_playing(sid)" of
-                    Ok ( playing, world ) ->
-                        ( playing, hostEffects world )
-                            |> Expect.equal ( Bool True, [ { name = "sound_play", args = [ Number 1, String "event:/coin", Bool True, Nil ] } ] )
-
-                    Err problem ->
-                        Expect.fail (Debug.toString problem)
-        , test "play_at attaches the sound to the actor" <|
+                runNatives True "let sid = Sound.play_global(\"event:/coin\")\nreturn Sound.is_playing(sid)"
+                    |> Result.map (\( playing, world ) -> ( playing, playsAt 0 1 world ))
+                    |> Expect.equal (Ok ( Bool True, True ))
+        , test "an event the table doesn't have is a warning, and its handle isn't playing" <|
             \_ ->
-                runNatives True "Sound.play_at(\"event:/coin\", { _id = 1000 })"
-                    |> Result.map (Tuple.second >> hostEffects >> List.map .args)
-                    |> Expect.equal (Ok [ [ Number 1, String "event:/coin", Bool False, Number 1000 ] ])
-        , test "stop returns nil, so `sid = Sound.stop(sid)` clears a handle, and the handle stops playing" <|
+                let
+                    result =
+                        runNatives True "let sid = Sound.play(\"event:/coni\")\nreturn Sound.is_playing(sid)"
+                in
+                ( value result, warnings result )
+                    |> Expect.equal ( Ok (Bool False), Ok [ "Unknown sound event: event:/coni" ] )
+        , test "without a table, nothing plays, and nothing is warned about" <|
+            \_ ->
+                let
+                    result =
+                        runNatives False "let sid = Sound.play(\"event:/coin\")\nreturn Sound.is_playing(sid)"
+                in
+                ( value result, warnings result )
+                    |> Expect.equal ( Ok (Bool False), Ok [] )
+        , test "play_at plays the sound at an actor the game has" <|
+            \_ ->
+                runNatives True "Sound.play_at(\"event:/coin\", { _id = 3000 })"
+                    |> Result.map (Tuple.second >> playsAt 0 1)
+                    |> Expect.equal (Ok True)
+        , test "play_at on an actor the game doesn't have is an error" <|
+            \_ ->
+                runNatives True "Sound.play_at(\"event:/coin\", { _id = 3999 })"
+                    |> value
+                    |> Expect.equal (Err (Problem "the game has no actor with id 3999"))
+        , test "stop returns nil, so `sid = Sound.stop(sid)` clears a handle, and the handle stops playing at once" <|
             \_ ->
                 runNatives True "let sid = Sound.play(\"event:/coin\")\nlet kept = sid\nsid = Sound.stop(sid)\nreturn [sid, Sound.is_playing(kept)]"
-                    |> Result.map (\( result, world ) -> Zak.items result world)
-                    |> Expect.equal (Ok (Just [ Nil, Bool False ]))
+                    |> Result.map (\( result, world ) -> ( Zak.items result world, playsAt 0 1 world ))
+                    |> Expect.equal (Ok ( Just [ Nil, Bool False ], False ))
         , test "a nil handle is ignored, and isn't playing" <|
             \_ ->
                 runNatives True "Sound.stop(nil)\nSound.finish(nil)\nreturn Sound.is_playing(nil)"
-                    |> Result.map (\( playing, world ) -> ( playing, hostEffects world ))
-                    |> Expect.equal (Ok ( Bool False, [] ))
+                    |> value
+                    |> Expect.equal (Ok (Bool False))
         , test "finish leaves the handle playing" <|
             \_ ->
                 runNatives True "let sid = Sound.play(\"event:/music\")\nSound.finish(sid)\nreturn Sound.is_playing(sid)"
@@ -384,44 +411,14 @@ nativesSuite =
                 runNatives True "Sound.play(3)"
                     |> value
                     |> Expect.equal (Err (TypeError { expected = "a sound (from Sounds)", got = Number 3 }))
-        , test "the engine removes a handle once its sound has ended" <|
+        , test "a sound that has ended isn't playing, as of the frame's time" <|
             \_ ->
-                case runNatives True "return Sound.play(\"event:/coin\")" of
-                    Ok ( _, world ) ->
-                        let
-                            synced =
-                                Sound.syncPlaying (Sound.prune (at 2) (start 1 coin 0 none)) [] world
-                        in
-                        ( Zak.run "return Sound.is_playing(1)" synced |> Result.map Tuple.first, playingHandles synced )
-                            |> Expect.equal ( Ok (Bool False), [] )
-
-                    Err problem ->
-                        Expect.fail (Debug.toString problem)
-        , test "stop removes the handle at once" <|
-            \_ ->
-                runNatives True "let sid = Sound.play(\"event:/coin\")\nSound.stop(sid)"
-                    |> Result.map (Tuple.second >> playingHandles)
-                    |> Expect.equal (Ok [])
-        , describe "syncPlaying keeps a handle only while its sound plays, or its play is queued"
-            [ test "a sound still playing keeps its handle" <|
-                \_ ->
-                    runNatives True "Sound.play(\"event:/coin\")"
-                        |> Result.map (Tuple.second >> Sound.syncPlaying (start 1 coin 0 none) [] >> playingHandles)
-                        |> Expect.equal (Ok [ "1" ])
-            , test "a play still queued keeps its handle: this frame's Sound.play, not in Sounds yet" <|
-                \_ ->
-                    runNatives True "Sound.play(\"event:/coin\")"
-                        |> Result.map (Tuple.second >> Sound.syncPlaying none [ 1 ] >> playingHandles)
-                        |> Expect.equal (Ok [ "1" ])
-            , test "a handle neither playing nor queued is removed: started and stopped in one frame, or dropped from the queue" <|
-                \_ ->
-                    runNatives True "Sound.play(\"event:/coin\")"
-                        |> Result.map (Tuple.second >> Sound.syncPlaying none [] >> playingHandles)
-                        |> Expect.equal (Ok [])
-            , test "only the ended sounds go, the others stay" <|
-                \_ ->
-                    runNatives True "Sound.play(\"event:/coin\")\nSound.play(\"event:/coin\")\nSound.play(\"event:/coin\")"
-                        |> Result.map (Tuple.second >> Sound.syncPlaying (start 2 coin 0 none) [ 3 ] >> playingHandles)
-                        |> Expect.equal (Ok [ "2", "3" ])
-            ]
+                runNatives True "return Sound.play(\"event:/coin\")"
+                    |> Result.andThen
+                        (\( _, world ) ->
+                            Zak.run "return Sound.is_playing(1)" (Zak.updateGame (\g -> { g | lastFrameTime = at 2 }) world)
+                                |> Result.mapError Zak.errorProblem
+                        )
+                    |> value
+                    |> Expect.equal (Ok (Bool False))
         ]

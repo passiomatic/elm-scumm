@@ -32,6 +32,7 @@ import Engine.Script exposing (Game)
 import Engine.Script.Actor as ScriptActor
 import Engine.Script.Scene as ScriptScene
 import Engine.Sound as Sound
+import Engine.Script.Sound as ScriptSound
 import List.Zipper as Zipper
 
 
@@ -75,7 +76,7 @@ world : World Game
 world =
     let
         loaded =
-            Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptScene.natives ++ Sound.natives)
+            Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptScene.natives ++ ScriptSound.natives)
                 |> DefineHelpersFixture.seedScenes
                 |> DefineHelpersFixture.loadHelpers
                 |> DefineHelpersFixture.inScene mainStreetId

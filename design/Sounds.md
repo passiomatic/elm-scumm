@@ -457,7 +457,7 @@ Checks:
 
 ### Phase 4: Zak natives (done)
 
-**The `Sound` natives** live in `Engine.Sound.natives`. The set is only what scripts need now; the rest comes when a later phase needs it (decided 2026-10-14):
+**The `Sound` natives** live in `Engine.Script.Sound` (`Engine.Sound.natives` until 2026-10-21). The set is only what scripts need now; the rest comes when a later phase needs it (decided 2026-10-14):
 
 | Zak | DeloresDev |
 |---|---|
@@ -470,15 +470,9 @@ Checks:
 
 Not yet: volumes, pausing, `stopLocalSounds`, `stopAllSounds`, and the getters.
 
-**State shared with the engine,** declared as natives so `Sound.define`'s Zak source sees them:
-- **`_sound_events`:** the table's event paths, set once before the boot scripts run (`Sound.seedEvents`). It's `nil` without a table, when `define` accepts everything.
-- **`_next_sound_handle`:** the next handle `play` hands out.
-- **`_sounds_playing`:** the handles still playing, as keys (the handle as a string, set to `true`).
-  - **`play` adds a key and `stop` removes it at once.** Their effects only reach `Sounds` on the next frame, the way `_is_walking` turns true at once.
-  - **Every frame, `Sound.syncPlaying` removes the handles that ended.** A play that can't start (an unknown event, no table) is removed at once, so nothing waits on it forever.
-  - **It only holds live sounds** since 2026-10-15; until then it grew by one key per sound played. See [`_sounds_playing` holds only live sounds](#_sounds_playing-holds-only-live-sounds-done).
+**The natives act on the game** (since 2026-10-21, `design/TWP-like Model.md`, B.4.7): the table is the game's (`Game.soundTable`, `Nothing` without one), the handle counter is in `Sounds` (`Sound.nextHandle`, shared with the interface beeps), and `play`, `stop` and `finish` change `Game.sounds` at once, at the frame's time. `is_playing` reads it, so it's `true` right after `play` and `false` right after `stop`. A play that can't start (an unknown event) logs a warning and hands back a handle that isn't playing, so nothing waits on it forever; without a table, nothing plays and nothing is warned about. `define` checks the game's table.
 
-**Effects:** `sound_play`, `sound_stop` and `sound_finish` become three flat `WorldChange`s next to the actor ones: `SoundPlay`, `SoundStop`, `SoundFinish`. No wrapper type for now (decided 2026-10-14): that refactoring waits until the whole picture is clear, actors included.
+Until then, natives couldn't reach the game: they queued `sound_play`, `sound_stop` and `sound_finish` effects (`SoundPlay`, `SoundStop`, `SoundFinish`), and scripts read a copy of the state kept in hidden globals (`_sound_events`, `_next_sound_handle`, `_sounds_playing`, synced every frame by `Sound.syncPlaying`). See [`_sounds_playing` holds only live sounds](#_sounds_playing-holds-only-live-sounds-done) for that copy's history.
 
 **Timing:**
 - A change takes effect at the frame's own time, `lastFrameTime + dt`. The previous frame's time would start a sound about 16 ms into its file.

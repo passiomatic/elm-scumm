@@ -10,6 +10,7 @@ import Engine.Rect as Rect
 import Engine.Script.System as ScriptSystem
 import Engine.Scene as Scene exposing (Scene)
 import Engine.Sound as Sound
+import Engine.Script.Sound as ScriptSound
 import Expect
 import List.Zipper as Zipper exposing (Zipper)
 import Set
@@ -140,7 +141,7 @@ scene's own other fields).
 freshWorld actors =
     let
         state =
-            (Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ Sound.natives ++ Boot.natives testSources) |> DefineHelpersFixture.seedScenes)
+            (Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptSound.natives ++ Boot.natives testSources) |> DefineHelpersFixture.seedScenes)
     in
     bootInto testSources actors dinerScenes state
 
@@ -469,7 +470,7 @@ suite =
                             ]
 
                     state =
-                        Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ Sound.natives ++ Boot.natives hotDogSources) |> DefineHelpersFixture.seedScenes
+                        Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptSound.natives ++ Boot.natives hotDogSources) |> DefineHelpersFixture.seedScenes
 
                     hotDogSources =
                         Dict.insert "Scenes/Diner.zak"

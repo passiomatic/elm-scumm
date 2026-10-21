@@ -18,6 +18,7 @@ import Engine.Script.Actor as ScriptActor
 import Engine.Script.Thread as ScriptThread
 import Engine.Scene as Scene exposing (Scene)
 import Engine.Sound as Sound
+import Engine.Script.Sound as ScriptSound
 import Engine.Walkbox as Walkbox
 import Expect
 import List.Zipper as Zipper exposing (Zipper)
@@ -35,7 +36,7 @@ carrying a game with one placeholder scene and no actors yet.
 freshWorld : World Game
 freshWorld =
     Zak.init DefineHelpersFixture.testGame
-        (ScriptSystem.natives ++ ScriptActor.natives ++ Sound.natives ++ ScriptThread.natives)
+        (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptSound.natives ++ ScriptThread.natives)
         |> DefineHelpersFixture.seedScenes
 
 

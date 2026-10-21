@@ -1,4 +1,4 @@
-module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, inScene, inventoryHelpersSource, loadHelpers, seedScenes, soundHelpersSource, soundsSource, systemHelpersSource, testGame)
+module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, inScene, inventoryHelpersSource, loadHelpers, seedScenes, soundHelpersSource, soundTable, soundsSource, systemHelpersSource, testGame)
 
 {-| Hand-synced mirrors of `Game/ActorHelpers.zak`/`Game/SystemHelpers.zak`/
 `Game/Helpers.zak`'s own functional Zak code -- same shape as
@@ -31,7 +31,7 @@ SystemHelpers.zak` for real.
 ahead of it (see its own doc). Entering a scene stops the ambience and
 opening a door and picking up an item play a sound, so a test that does
 any of these needs
-`Engine.Sound.natives` in its world.
+`Engine.Script.Sound.natives` in its world.
 
 `inventoryHelpersSource` mirrors `Game/InventoryHelpers.zak` -- import it
 after `systemHelpersSource`, like `Boot.zak` does: `exec_sentence` calls
@@ -50,6 +50,7 @@ import Engine.Boot as Boot
 import Engine.Camera as Camera
 import Engine.Scene as Scene exposing (Scene)
 import Engine.Script as Script exposing (Game)
+import Engine.Sound as Sound
 import List.Zipper as Zipper exposing (Zipper)
 import Zak exposing (World)
 
@@ -93,6 +94,26 @@ scenes list =
 
         [] ->
             Zipper.singleton Scene.void
+
+
+{-| A sound table with these events, each a one-shot second of sound
+in one file named after the event's path, so what plays reads as the
+events themselves (`Engine.Sound.files`).
+-}
+soundTable : List String -> Sound.SoundTable
+soundTable paths =
+    let
+        event path =
+            ( path
+            , { path = path
+              , group = Sound.Effects
+              , positional = False
+              , gain = 0
+              , variants = [ { file = path, channels = 1, samples = 44100, duration = 1, loop = Nothing } ]
+              }
+            )
+    in
+    { sampleRate = 44100, events = Dict.fromList (List.map event paths) }
 
 
 {-| `world` with the player in the scene with this id, as if it had just

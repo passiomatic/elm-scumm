@@ -193,7 +193,6 @@ idValue id =
 type WorldChange
     = ActorWalkToPosition ActorId Vec2 (Maybe Direction)
     | ActorWalkToObject ActorId ActorId
-    | SceneEnterFrom ActorId ActorId
     | ActorPlaceAtPosition ActorId SceneId Vec2 (Maybe Direction)
     | ActorPlaceAtObject ActorId SceneId ActorId
     | ActorStopWalking ActorId
@@ -255,9 +254,6 @@ hostChange effectName args =
 
         ( "walk_forward", [ Number id, Number distance ] ) ->
             Just (ActorWalkForward (round id) distance)
-
-        ( "enter_scene", [ Number subjectId, Number doorId ] ) ->
-            Just (SceneEnterFrom (round subjectId) (round doorId))
 
         ( "sound_play", [ Number handle, String event, Bool global, Number actor ] ) ->
             Just (SoundPlay { handle = round handle, event = event, global = global, attachedTo = Just (round actor) })

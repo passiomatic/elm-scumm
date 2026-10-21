@@ -537,7 +537,7 @@ systemHelpersSource =
             else:
                 to.default_verb = "verb_open"
             end
-            Thread.start(function():
+            Scene.start_thread(function():
                 Thread.wait_for(0.1)
                 to.verb_close(to)
             end)

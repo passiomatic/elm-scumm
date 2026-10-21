@@ -361,7 +361,7 @@ suite =
                             diner =
                                 Zipper.current result.scenes
 
-                            ( _, entered ) =
+                            entered =
                                 Scene.runEnter diner result.state
                         in
                         lines entered

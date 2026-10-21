@@ -8,11 +8,11 @@ A **color** is a `"#rrggbb"` or `"#rrggbbaa"` string, the way an actor's `talk_c
 
 ## Scene.enter_from(door)
 
-Takes the player's actor (see `Actor.select`) into the scene `door` belongs to: the actor arrives at `door`'s use position, facing its use direction. The scene being left runs its `exit` hook, and the new one its `enter` hook.
+Takes the player's actor (see `Actor.select`) into the scene `door` belongs to: the actor arrives at `door`'s use position, facing away from the door. It all happens before the line after this call runs: the sounds not started as global stop, the scene being left runs its `exit` hook, and every thread it owns stops (see `Scene.start_thread`), those `exit` started included; then the new scene becomes the current one, the camera follows the actor, and the new scene's `enter` hook starts. `exit` can't wait: it stops at its first wait. An error in `exit` or `enter` is logged, and the scene change goes on.
 
-An error if no actor has been selected yet. The game has to enter its first scene this way before the boot script first waits or returns.
+An error if no actor has been selected yet, or if `door` is in no scene. The game has to enter its first scene this way before the boot script first waits or returns.
 
-Every thread the scene being left owns (see `Scene.start_thread`) stops at once, before the line after this call runs. The thread that calls `enter_from` keeps running up to its next wait; if it's one of the scene's own threads, it stops there. The scene change itself happens at the start of the next frame, so `Scene.current()` still gives back the scene being left until then.
+The thread that calls `enter_from` keeps running; if it's one of the scene's own threads, it stops at its next wait. On the line after the call, `Scene.current()` is the new scene, and `Scene.start_thread` starts threads the new scene owns.
 
 ```
 Scene.enter_from(Lobby.kitchenDoor)

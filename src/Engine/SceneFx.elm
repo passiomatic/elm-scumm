@@ -21,9 +21,9 @@ itself reads unambiguously as "an effect over an entire rendered scene"
 rather than some more general effects concept.
 
 Script-triggered only, via `Scene.transition(name, time)` and
-`Scene.flash(color, time)` (`Engine.Scene`'s own natives) -- nothing
-here fires automatically any more (see `Main.elm`'s `SceneEnterFrom`
-handler, which used to start a blinds-up effect on every scene change
+`Scene.flash(color, time)` (`Engine.Script.Scene`) -- nothing
+here fires automatically any more (`Scene.enter_from` used to start a
+blinds-up effect on every scene change
 unconditionally; real DeloresDev/`engines/twp` both confirm ordinary
 scene travel has no automatic transition at all, it's the calling
 script's own choice, paired with an explicit `Thread.wait_for` to wait

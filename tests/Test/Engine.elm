@@ -192,10 +192,6 @@ suite =
                 \_ ->
                     Engine.toWorldChange (Effect "walk_to_object" [ Number 1000, Number 3001 ])
                         |> Expect.equal (Just (ActorWalkToObject 1000 3001))
-            , test "enter_scene" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "enter_scene" [ Number 1000, Number 3000 ])
-                        |> Expect.equal (Just (SceneEnterFrom 1000 3000))
             , test "place_at_position" <|
                 \_ ->
                     Engine.toWorldChange (Effect "place_at_position" [ Number 1000, Number 3, Number 10, Number 20 ])

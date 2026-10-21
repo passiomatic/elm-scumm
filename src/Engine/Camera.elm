@@ -2,7 +2,10 @@ module Engine.Camera exposing
     ( Camera
     , at
     , follow
+    , forScene
     , init
+    , screenHeight
+    , screenWidth
     , translation
     , update
     )
@@ -26,6 +29,20 @@ import AltMath.Vector2 as Vec2 exposing (Vec2, vec2)
 import Dict exposing (Dict)
 import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
+
+
+{-| The game's screen in real pixels: DeloresDev's own window, 1280x720
+(16:9). Fixed, like the real game's: the WebGL canvas is always this
+size, whatever the browser window's.
+-}
+screenWidth : Float
+screenWidth =
+    1280
+
+
+screenHeight : Float
+screenHeight =
+    720
 
 
 {-| How fast a following camera eases toward the actor's feet (`update`):
@@ -67,6 +84,16 @@ type alias Camera =
 type Mode
     = Follow ActorId
     | WithPosition Vec2
+
+
+{-| The camera over a scene of `size` drawn at `pixelScale`: the screen
+divided by the scale, in scene pixels. Every scene is authored so that its
+full height fits (`size.y * pixelScale` is 720); a wider one pans
+horizontally, a narrower one just fits. Parked at the scene's center.
+-}
+forScene : Int -> Vec2 -> Camera
+forScene pixelScale size =
+    init (screenWidth / toFloat pixelScale) (screenHeight / toFloat pixelScale) size.x size.y
 
 
 {-| A camera of `width`x`height` (scene-space pixels) over a scene of

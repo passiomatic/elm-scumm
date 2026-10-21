@@ -65,8 +65,11 @@ hand (`doors.street._id = 3010`), in the game as the scene data's are.
 -}
 handStamped : Dict.Dict Int Actor
 handStamped =
-    [ 3010, 3011, 3020, 3021 ]
-        |> List.map (\id -> ( id, Actor.make id "stamped" ))
+    -- Each in a scene the test game has, so going through one changes
+    -- scene: the street door and the B exit on MainStreet (4), the Diner
+    -- door in the Diner (3), the A exit on AStreet (1).
+    [ ( 3010, 4 ), ( 3011, 3 ), ( 3020, 1 ), ( 3021, 4 ) ]
+        |> List.map (\( id, sceneId ) -> ( id, Actor.make id "stamped" |> Actor.setScene sceneId ))
         |> Dict.fromList
 
 
@@ -487,7 +490,10 @@ suite =
                     runWithScene (setup ++ body)
 
                 doorEffects state =
-                    List.filter (\e -> List.member e.name [ "enter_scene", "walk_forward", "sound_play" ]) (hostEffects state)
+                    List.filter (\e -> List.member e.name [ "walk_forward", "sound_play" ]) (hostEffects state)
+
+                sceneOf id state =
+                    Script.actor id (Zak.game state) |> Maybe.andThen .sceneId
 
                 stateOf id state =
                     Script.actor id (Zak.game state) |> Maybe.andThen .state
@@ -576,13 +582,11 @@ suite =
                 \_ ->
                     case run "Actor.set_state(doors.street, \"open\", true)\ndoors.street.verb_use(doors.street)\nreturn doors.diner.default_verb" of
                         Ok ( value, state ) ->
-                            ( value, Script.actor 3011 (Zak.game state) |> Maybe.andThen .animation, doorEffects state )
+                            ( value, Script.actor 3011 (Zak.game state) |> Maybe.andThen .animation, ( sceneOf 1000 state, doorEffects state ) )
                                 |> Expect.equal
                                     ( String "verb_open"
                                     , Just { name = "open", playback = Settled }
-                                    , [ { name = "enter_scene", args = [ Number 1000, Number 3011 ] }
-                                      , { name = "walk_forward", args = [ Number 1000, Number 4 ] }
-                                      ]
+                                    , ( Just 3, [ { name = "walk_forward", args = [ Number 1000, Number 4 ] } ] )
                                     )
 
                         Err err ->
@@ -590,13 +594,8 @@ suite =
             , test "a street exit arrives at the other exit with no state to open, and steps into the scene" <|
                 \_ ->
                     run "let exits = {}\nexits.a = define_object(\"a_exit\", { name = \"A Street\", default_verb = \"verb_walk_to\", verb_walk_to = function(self):\n    exit_scene_from_door(self, exits.b)\n    return nil\nend })\nexits.b = define_object(\"b_exit\", { name = \"Main Street\" })\nexits.a._id = 3020\nexits.b._id = 3021\nexits.a.verb_walk_to(exits.a)\nreturn nil"
-                        |> Result.map (Tuple.second >> doorEffects)
-                        |> Expect.equal
-                            (Ok
-                                [ { name = "enter_scene", args = [ Number 1000, Number 3021 ] }
-                                , { name = "walk_forward", args = [ Number 1000, Number 4 ] }
-                                ]
-                            )
+                        |> Result.map (\( _, state ) -> ( sceneOf 1000 state, doorEffects state ))
+                        |> Expect.equal (Ok ( Just 4, [ { name = "walk_forward", args = [ Number 1000, Number 4 ] } ] ))
             , test "hover: a street exit offers to walk there" <|
                 \_ ->
                     returns "let exit = define_object(\"a_exit\", { name = \"A Street\", default_verb = \"verb_walk_to\", verb_walk_to = function(self): return nil end })\nreturn _create_hover_name(exit)"

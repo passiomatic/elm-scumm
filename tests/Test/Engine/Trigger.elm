@@ -31,6 +31,8 @@ import Zak exposing (Problem(..), Value(..), World)
 import Engine.Script exposing (Game)
 import Engine.Script.Actor as ScriptActor
 import Engine.Script.Scene as ScriptScene
+import Engine.Sound as Sound
+import List.Zipper as Zipper
 
 
 setupSource : String
@@ -73,7 +75,7 @@ world : World Game
 world =
     let
         loaded =
-            Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptScene.natives)
+            Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptScene.natives ++ Sound.natives)
                 |> DefineHelpersFixture.seedScenes
                 |> DefineHelpersFixture.loadHelpers
                 |> DefineHelpersFixture.inScene mainStreetId
@@ -84,6 +86,24 @@ world =
 
         Err problem ->
             Debug.todo ("setup failed: " ++ Debug.toString problem)
+
+
+{-| `world` with the player in the Diner and nothing armed, MainStreet in
+the game as it's loaded, its trigger objects included.
+-}
+inDiner : World Game
+inDiner =
+    let
+        loaded scene =
+            if scene.id == mainStreetId then
+                { mainStreet | zakBehavior = scene.zakBehavior }
+
+            else
+                scene
+    in
+    world
+        |> DefineHelpersFixture.inScene 3
+        |> Zak.updateGame (\g -> { g | triggers = Trigger.none, scenes = Zipper.map loaded g.scenes })
 
 
 {-| Runs `source` in `world`.
@@ -245,6 +265,13 @@ suite =
                     run "Scene.enable_trigger({ _id = 3999 }, false)"
                         |> Result.map Tuple.first
                         |> Expect.equal (Err (Problem "the game has no actor with id 3999"))
+            ]
+        , describe "Entering a scene (Scene.enter_from)"
+            [ test "arms its triggers before its enter: one enter disables stays disabled" <|
+                \_ ->
+                    Zak.run "MainStreet.enter = function(self, from_door):\n    Scene.enable_trigger(MainStreet.gasOffTrigger, false)\n    return nil\nend\nActor.select(Delores)\nScene.enter_from(MainStreet.fireHydrant)" inDiner
+                        |> Result.map (\( _, state ) -> stillArmed (Zak.game state).triggers)
+                        |> Expect.equal (Ok [ 3200 ])
             ]
         , describe "_on_trigger(trigger, actor, entered)"
             [ test "entering runs trigger_enter with the trigger as self; a once trigger is disabled first" <|

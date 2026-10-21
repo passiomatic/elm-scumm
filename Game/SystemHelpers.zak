@@ -377,12 +377,9 @@ let exit_scene_from_door = function(from, to):
         else:
             to.default_verb = "verb_open"
         end
-        # Closes in parallel with what follows, in a thread of the actor's
-        # action: a click within its wait would cancel it (accepted for now,
-        # design/Cutscene.md). Not `Scene.start_thread`: until the game
-        # applies `Scene.enter_from`, the current scene is still the one
-        # being left, which stops its threads as it goes.
-        Thread.start(function():
+        # Closes in parallel with what follows, in a thread of the scene
+        # just entered, so a click during its wait doesn't cancel it.
+        Scene.start_thread(function():
             Thread.wait_for(0.1)
             to.verb_close(to)
         end)
@@ -1173,7 +1170,7 @@ let _on_trigger = function(trigger, actor, entered):
     return nil
 end
 
-# ENGINE-CALLED -- `Engine.Scene.runEnter` invokes this when a scene is
+# ENGINE-CALLED -- `Scene.enter_from` invokes this when a scene is
 # entered, as a thread the scene owns, so `enter` can wait and what it
 # starts stops when the scene is left. Real `_enterRoom`'s stage 2
 # (`SystemHelpers.dinky:362-369`): the scene's `music_pool` and

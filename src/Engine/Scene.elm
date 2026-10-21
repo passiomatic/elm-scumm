@@ -158,7 +158,7 @@ import Engine.Direction as Direction exposing (Direction)
 import Engine.Helpers
 import Engine.Lighting as Lighting exposing (Lighting)
 import Engine.Pathfinding as Pathfinding
-import Engine exposing (SceneId, WorldChange(..))
+import Engine exposing (SceneId)
 import Engine.Walkbox exposing (Walkbox)
 import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Engine.Rect as Rect exposing (Rect)
@@ -170,7 +170,7 @@ import Math.Vector2 as V2
 import WebGL exposing (Entity, Mesh, Shader)
 import WebGL.Settings.Blend as Blend
 import WebGL.Texture as Texture exposing (Texture)
-import Zak exposing (Value(..), World)
+import Zak exposing (LogLevel(..), Value(..), World)
 
 
 {-| A scene's scaling curve: its calibration points, sorted by `y` (scene
@@ -651,42 +651,58 @@ starts the scene's music and ambience and then runs its own `enter` hook,
 if it has one. `from_door` is always `nil` for now. It runs as a thread
 the scene owns (`Engine.sceneThreadsOwner`), so `enter` can wait, and what
 it starts (Dave's cooking, the Alleyway neon) is the scene's and stops
-when the scene is left. What it queues before its first wait comes back
-as `WorldChange`s. A scene with no Zak table changes nothing.
--}
-runEnter : Scene -> World game -> ( List WorldChange, World game )
-runEnter scene world =
-    case scene.zakBehavior of
-        Just selfValue ->
-            Engine.startGlobalThread (Engine.sceneThreadsOwner scene.id) "_on_enter_scene" [ selfValue, Nil ] world
+when the scene is left. A scene with no Zak table changes nothing.
 
-        Nothing ->
-            ( [], world )
+What it queues stays queued, in order with the caller's own effects:
+`Scene.enter_from` calls this from inside a script. An error is logged,
+and the world is left as it was.
+-}
+runEnter : Scene -> World game -> World game
+runEnter scene world =
+    case ( scene.zakBehavior, Zak.getGlobal "_on_enter_scene" world ) of
+        ( Just selfValue, Just fnValue ) ->
+            case Zak.startThread (Engine.sceneThreadsOwner scene.id) fnValue [ selfValue, Nil ] world of
+                Ok ( _, entered ) ->
+                    entered
+
+                Err error ->
+                    Zak.log LogError (Zak.errorToString "" error) world
+
+        ( Just _, Nothing ) ->
+            Zak.log LogError "Undefined Zak global: _on_enter_scene" world
+
+        ( Nothing, _ ) ->
+            world
 
 
 {-| Leaves this scene: runs its `exit` hook, if any, as `exit(self)`
 (Dinky's `exit()`), then stops every thread the scene owns -- those
-`exit` started too. `exit` is a plain call, so it can't wait: the scene
-it belongs to is going away.
+`exit` started too. `exit` runs as one of the scene's threads, so it ends
+at its first wait: the scene it belongs to is going away.
+
+What it queues stays queued, as for `runEnter`. An error is logged, and
+the scene's threads stop all the same.
 -}
-runExit : Scene -> World game -> ( List WorldChange, World game )
+runExit : Scene -> World game -> World game
 runExit scene world =
     let
         owner =
             Engine.sceneThreadsOwner scene.id
 
-        ( changes, world1 ) =
+        exited =
             case zakHook "exit" scene world of
                 Just ( selfValue, fnValue ) ->
-                    world
-                        |> Zak.setThreadOwner owner
-                        |> Engine.call fnValue [ selfValue ]
-                        |> Tuple.mapSecond (Zak.setThreadOwner Engine.gameThreadsOwner)
+                    case Zak.startThread owner fnValue [ selfValue ] world of
+                        Ok ( _, world1 ) ->
+                            world1
+
+                        Err error ->
+                            Zak.log LogError (Zak.errorToString "" error) world
 
                 Nothing ->
-                    ( [], world )
+                    world
     in
-    ( changes, Zak.stopThreads owner world1 )
+    Zak.stopThreads owner exited
 
 
 {-| This scene's Zak table and its hook named `fieldName`, if it has both.

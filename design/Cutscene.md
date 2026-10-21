@@ -139,8 +139,8 @@ One phase at a time, with a review after each.
 ### Open decisions
 
 - **How scripts name an owner** when they need a different one from the caller's. Settled in phase 1 at the Zak level: `Thread.start_global` is gone, and a host adds its own native calling `Zak.startThread` with the owner it wants. The engine offers `Scene.start_thread(fn)` (phase 6) and the input lock's `_start_input_off`. Still open: one for the game (say `Game.start(fn)`), when something needs it.
-- **The door autoclose** (`exit_scene_from_door` in `SystemHelpers.zak`) is started from the door's verb, so it belongs to Delores's action and a click within its 0.1 s cancels it, leaving the door open. It belongs to the new scene, but `Scene.start_thread` can't give it there yet: `Scene.current()` only becomes the new scene once `Main` applies `Scene.enter_from`, so a thread started right after it is the old scene's, which leaving it stops (`runExit`), before the door closes (checked live). In DeloresDev `enterRoom` changes the room at once. Making `Scene.current()` change inside `Scene.enter_from` would answer it.
-- **Can `exit` wait?** Its scene is about to stop, so probably not: keep `exit` a plain call.
+- **The door autoclose** (`exit_scene_from_door` in `SystemHelpers.zak`) belongs to the new scene: `Scene.enter_from` changes the scene at once, as DeloresDev's `enterRoom` does (`design/TWP-like Model.md`, B.4.5), so `Scene.start_thread` right after it gives the thread to the scene just entered, and a click no longer cancels it.
+- **Can `exit` wait?** No: its scene is about to stop. It runs as one of the scene's threads, stopped with them right after, so it ends at its first wait.
 - **What owns a background character's routine** that isn't tied to a room, if one ever appears. The game, for now.
 - **Saving:** neither reference saves threads. If this engine adds savegames, restart room loops on load rather than serialize threads.
 
@@ -259,12 +259,12 @@ One phase at a time, with a review after each.
 **Actor waits:** `Thread.wait_while_walking(actor)`, `Thread.wait_while_talking(actor)` and `Thread.wait_while_animating(actor)`, engine natives added to Zak's `Thread` on host waits (`Engine.Script.Thread`), as TWP's `breakwhile*` do: each gives back a condition reading the actor in the game Zak's world carries; an actor the game doesn't have ends the wait. They're first checked on the next frame, after the effects queued before them are applied. The last waits until the actor's animation settles: a non-looping one once played through (`Engine.Actor.settleIfFinished`, run by `Main` each frame), a looping one never. `Thread.wait_while_sound(sound)` is still a Zak helper (`Game/SystemHelpers.zak`), on `Sound.is_playing`.
 - They work right after `say_line`, `walk_to`, `set_state` or `play_animation`: `say_line`, `set_state` and `play_animation` change the game at once, and `Actor.is_talking`, `Actor.state` and `Actor.is_animating` read it (`Engine.Script.Actor`); `walk_to` still queues an effect, so it sets `_is_walking` itself, before the effect is applied next frame (`expectLiveState` in `src/Engine/Actor.elm`). `Actor.position` reads the game, which lags one frame behind a queued walk or `place_at`.
 
-**Room change:** `Scene.enter_from(door)` stops the current scene's threads (the game's current scene) before queuing the room change (`src/Engine/Script/Scene.elm`), and `Scene.runExit` stops them again after the old scene's `exit`, so a thread started in `exit` dies with its scene too.
-- **Survivors:** the door's verb belongs to the actor's action, not the scene, so it carries on (DeloresDev's `exitRoomFromDoor`), and so does the door autoclose it starts (`SystemHelpers.zak`). A click within the autoclose's 0.1 s wait cancels it (accepted for now).
+**Room change:** `Scene.enter_from(door)` runs the old scene's `exit` and then stops the old scene's threads (`Scene.runExit`, from `src/Engine/Script/Scene.elm`), so a thread started in `exit` dies with its scene too, before the new scene's `enter` starts.
+- **Survivors:** the door's verb belongs to the actor's action, not the scene, so it carries on (DeloresDev's `exitRoomFromDoor`). The door autoclose it starts right after belongs to the new scene (`Scene.start_thread`).
 - **A new sentence or a clicked walk** stops the selected actor's action (`Main.cancelAction`); a script's own walk doesn't.
 
 **`Thread.start` uses in `Game/`,** all real parallel work now:
-- the door autoclose and `actor_quick_reach` in `SystemHelpers.zak` (the action's);
+- `actor_quick_reach` in `SystemHelpers.zak` (the action's);
 - Dave's cooking and the fireball in Diner's `enter`, the neon flicker in Alleyway's (the scene's).
 
 **Known, not from this work:** `Main` ignores a click while `pendingChanges` isn't empty, and `tickZak`, the last step of a frame, can leave changes there from running threads (Dave's loop). A click right after such a frame is dropped.

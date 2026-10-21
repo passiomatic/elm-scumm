@@ -1,6 +1,6 @@
 module Test.Engine.Scene exposing (suite)
 
-import AltMath.Vector2 exposing (Vec2)
+import AltMath.Vector2 exposing (Vec2, vec2)
 import Color
 import Color.Extra
 import Codec
@@ -14,6 +14,7 @@ import Engine.Script.System as ScriptSystem
 import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
 import Engine.SceneFx as SceneFx
+import Engine.Camera as Camera
 import Engine.Sound as Sound
 import Engine.Walkbox exposing (Walkbox)
 import Engine.Rect as Rect exposing (Rect)
@@ -27,7 +28,7 @@ import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (hostEffects)
 import WebGL
 import Zak exposing (Effect(..), Error, LogLevel(..), Problem(..), Value(..), World)
-import Engine.Script exposing (Game)
+import Engine.Script as Script exposing (Game)
 import Engine.Script.Actor as ScriptActor
 import Engine.Script.Scene as ScriptScene
 
@@ -306,6 +307,39 @@ withLamp =
 sceneIn : Int -> World Game -> Maybe Scene
 sceneIn id world =
     Scene.find id (Zak.game world).scenes |> Maybe.map Zipper.current
+
+
+{-| What `f` queues in `world`, as `WorldChange`s, and the world after it,
+with its queue taken.
+-}
+queuedBy : (World Game -> World Game) -> World Game -> ( List WorldChange, World Game )
+queuedBy f world =
+    let
+        ( effects, after ) =
+            Zak.takeEffects (f (Zak.takeEffects world |> Tuple.second))
+    in
+    ( List.filterMap Engine.toWorldChange effects, after )
+
+
+{-| The lines logged in `world` at `level`, in order.
+-}
+logged : LogLevel -> World Game -> List String
+logged level world =
+    Zak.takeEffects world
+        |> Tuple.first
+        |> List.filterMap
+            (\effect ->
+                case effect of
+                    Log at message ->
+                        if at == level then
+                            Just message
+
+                        else
+                            Nothing
+
+                    _ ->
+                        Nothing
+            )
 
 
 {-| The warnings logged in `world`, in order.
@@ -810,6 +844,7 @@ suite =
             , test "leaving it runs no exit" <|
                 \_ ->
                     Scene.runExit Scene.void (Zak.init () [])
+                        |> Zak.takeEffects
                         |> Tuple.first
                         |> Expect.equal []
             , test "isVoid tells it from a numbered scene" <|
@@ -910,13 +945,13 @@ suite =
                             Scene.make "Diner" |> Scene.setZakBehavior value |> (\diner -> { diner | id = 3 })
 
                         ( changes, entered ) =
-                            Scene.runEnter scene state
+                            queuedBy (Scene.runEnter scene) state
 
-                        logged world =
+                        loggedLater world =
                             Zak.takeEffects world |> Tuple.first |> List.filter ((==) (Zak.Log LogPrint "Later.")) |> List.length
                     in
                     ( ( List.member (ScriptLog LogPrint "Later.") changes, Zak.threadCount entered )
-                    , ( Zak.hasThreads (Engine.sceneThreadsOwner 3) entered, logged (Tuple.second (Zak.tick 1 entered)) )
+                    , ( Zak.hasThreads (Engine.sceneThreadsOwner 3) entered, loggedLater (Tuple.second (Zak.tick 1 entered)) )
                     )
                         |> Expect.equal ( ( False, 2 ), ( True, 1 ) )
             , test "entering starts the scene's music and ambience, global; entering another with the same music leaves it, and one with no ambience stops it" <|
@@ -938,7 +973,7 @@ suite =
                         enterAll =
                             List.foldl
                                 (\scene ( changes, world ) ->
-                                    Scene.runEnter scene world |> Tuple.mapFirst ((++) changes)
+                                    queuedBy (Scene.runEnter scene) world |> Tuple.mapFirst ((++) changes)
                                 )
                                 ( [], state )
                                 scenes
@@ -985,10 +1020,10 @@ suite =
                         scene =
                             Scene.make "Diner" |> Scene.setZakBehavior value |> (\diner -> { diner | id = 3 })
 
-                        ( _, entered ) =
+                        entered =
                             Scene.runEnter scene state
 
-                        ( _, left ) =
+                        left =
                             Scene.runExit scene entered
                     in
                     ( Zak.threadCount entered, Zak.threadCount left )
@@ -1002,7 +1037,7 @@ suite =
                         scene =
                             Scene.make "Diner"
                     in
-                    ( Tuple.first (Scene.runEnter scene state), Tuple.first (Scene.runExit scene state) )
+                    ( Tuple.first (queuedBy (Scene.runEnter scene) state), Tuple.first (queuedBy (Scene.runExit scene) state) )
                         |> Expect.equal ( [], [] )
             , test "a zakBehavior with an enter field runs it" <|
                 \_ ->
@@ -1023,7 +1058,7 @@ suite =
                                 |> Scene.setZakBehavior value
 
                         ( changes, _ ) =
-                            Scene.runEnter scene state
+                            queuedBy (Scene.runEnter scene) state
                     in
                     changes
                         |> Expect.equal [ ScriptLog LogPrint "Something smells delicious." ]
@@ -1043,10 +1078,10 @@ suite =
                                 |> Scene.setZakBehavior value
 
                         ( changes, _ ) =
-                            Scene.runExit scene state
+                            queuedBy (Scene.runExit scene) state
                     in
                     changes |> Expect.equal []
-            , test "an enter body raising an error becomes a ScriptError, and state is left as it was before the call" <|
+            , test "an enter body raising an error is logged, and state is left as it was before the call" <|
                 \_ ->
                     let
                         ( value, state ) =
@@ -1062,17 +1097,17 @@ suite =
                                 |> Scene.setZakBehavior value
 
                         ( changes, newState ) =
-                            Scene.runEnter scene state
+                            queuedBy (Scene.runEnter scene) state
                     in
                     Expect.all
                         [ \_ ->
                             case changes of
-                                [ ScriptError message ] ->
+                                [ ScriptLog LogError message ] ->
                                     String.contains "is not defined" message |> Expect.equal True
 
                                 other ->
-                                    Expect.fail ("expected a single ScriptError, got: " ++ Debug.toString other)
-                        , \_ -> newState |> Expect.equal state
+                                    Expect.fail ("expected a single logged error, got: " ++ Debug.toString other)
+                        , \_ -> newState |> Expect.equal (Zak.takeEffects state |> Tuple.second)
                         ]
                         ()
             ]
@@ -1092,25 +1127,87 @@ suite =
                     runPrepared beforeAnyScene "return Scene.current()"
                         |> Expect.equal (Err (Problem "Scene.current: no scene has been entered yet"))
             ]
-        , describe "Scene.enter_from(door) -- still queues an enter_scene effect naming the selected actor and the door's own id, bridged into Engine.WorldChange.SceneEnterFrom by Main.elm's own handler (out of reach at this native-dispatch layer -- see that handler's own tests/doc)" <|
-            [ test "queues an enter_scene effect naming the live selected actor and the door's own id" <|
+        , describe "Scene.enter_from(door) -- the scene change, before the script's next line" <|
+            [ test "the selected actor stands at the door's use position in its scene, facing away from it; the scene is current and the camera follows her" <|
                 \_ ->
-                    case
-                        runWithStateResult
-                            """
-                            let door = define_actor("MainStreetDoor", {})
-                            let hero = define_actor("Delores", {})
-                            Actor.select(hero)
-                            Scene.enter_from(door)
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            List.filter (\e -> e.name /= "create_actor" && e.name /= "set_hotspot" && e.name /= "set_layer_visible" && e.name /= "select_actor") (hostEffects state)
-                                |> Expect.equal [ { name = "enter_scene", args = [ Number 1001, Number 1000 ] } ]
+                    let
+                        bankRadio actor =
+                            if actor.id == 3100 then
+                                EngineActor.setUsePlace (EngineActor.Fixed { position = vec2 120 60, facing = Left }) actor
 
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                            else
+                                actor
+                    in
+                    runPrepared (Zak.updateGame (\g -> { g | actors = Dict.map (\_ -> bankRadio) g.actors }))
+                        """
+                        let hero = define_actor("Delores", {})
+                        Actor.select(hero)
+                        Scene.enter_from({ _id = 3100 })
+                        return nil
+                        """
+                        |> Result.map
+                            (\( _, state ) ->
+                                let
+                                    game =
+                                        Zak.game state
+
+                                    bank =
+                                        Zipper.current game.scenes
+                                in
+                                ( Script.actor 1000 game |> Maybe.map (\hero -> ( hero.sceneId, hero.position, hero.direction ))
+                                , bank.id
+                                , game.camera == (Camera.forScene bank.pixelScale bank.size |> Camera.at (vec2 120 60) |> Camera.follow 1000)
+                                )
+                            )
+                        |> Expect.equal (Ok ( Just ( Just 2, vec2 120 60, Right ), 2, True ))
+            , test "the old scene's exit runs, then the new one's enter, which sees itself as the current scene" <|
+                \_ ->
+                    runPrepared (DefineHelpersFixture.inScene 3)
+                        """
+                        let diner = define_scene("Diner", {
+                            exit = function(self):
+                                Debug.log("exit")
+                                return nil
+                            end
+                        })
+                        let bank = define_scene("Bank", {
+                            radio = define_object("radio", {}),
+                            enter = function(self, from_door):
+                                Debug.log(String.format("enter %s", [String.from(Scene.current() == self)]))
+                                return nil
+                            end
+                        })
+                        let hero = define_actor("Delores", {})
+                        Actor.select(hero)
+                        Scene.enter_from(bank.radio)
+                        return Scene.current() == bank
+                        """
+                        |> Result.map (\( isBank, state ) -> ( isBank, logged LogPrint state ))
+                        |> Expect.equal (Ok ( Bool True, [ "exit", "enter true" ] ))
+            , test "an error in exit is logged, and the change goes on" <|
+                \_ ->
+                    runPrepared (DefineHelpersFixture.inScene 3)
+                        """
+                        let diner = define_scene("Diner", {
+                            exit = function(self): return this_name_is_undefined end
+                        })
+                        let hero = define_actor("Delores", {})
+                        Actor.select(hero)
+                        Scene.enter_from({ _id = 3100 })
+                        return nil
+                        """
+                        |> Result.map (\( _, state ) -> ( List.length (logged LogError state), (Zipper.current (Zak.game state).scenes).id ))
+                        |> Expect.equal (Ok ( 1, 2 ))
+            , test "a door in no scene is an error" <|
+                \_ ->
+                    runWithStateResult
+                        """
+                        let door = define_actor("MainStreetDoor", {})
+                        let hero = define_actor("Delores", {})
+                        Actor.select(hero)
+                        return Scene.enter_from(door)
+                        """
+                        |> Expect.equal (Err (Problem "Scene.enter_from: the door MainStreetDoor is in no scene"))
             , test "it stops the current scene's threads right away, and keeps the actor's action, which carries on" <|
                 \_ ->
                     let
@@ -1128,7 +1225,7 @@ suite =
                                 return nil
                             end
                             setup()
-                            let door = define_actor("MainStreetDoor", {})
+                            let door = { _id = 3100 }
                             let hero = define_actor("Delores", {})
                             Actor.select(hero)
                             let ran = { scene = false, action = false }
@@ -1184,7 +1281,8 @@ suite =
         , describe "Scene.start_thread(fn) -- a thread owned by the current scene, whoever starts it" <|
             let
                 -- `Diner` as the current scene (id 3), Delores selected,
-                -- and `ran` recording which threads finished.
+                -- `door` the Bank's radio, standing in for a door to the
+                -- Bank (2), and `ran` recording which threads finished.
                 setup =
                     runPrepared (DefineHelpersFixture.inScene 3)
                         """
@@ -1193,7 +1291,7 @@ suite =
                             return nil
                         end
                         setup()
-                        let door = define_actor("MainStreetDoor", {})
+                        let door = { _id = 3100 }
                         let hero = define_actor("Delores", {})
                         Actor.select(hero)
                         let ran = { value = false }
@@ -1239,13 +1337,13 @@ suite =
                         |> Result.andThen (\( ran, world ) -> runAsAction "Scene.enter_from(door)" world |> Result.map (Tuple.pair ran))
                         |> Result.map (ranAfter 10)
                         |> Expect.equal (Ok (Just (Bool False)))
-            , test "right after Scene.enter_from it's still the old scene's, so leaving that scene stops it" <|
+            , test "right after Scene.enter_from it's the new scene's, so leaving that one stops it" <|
                 \_ ->
                     setup
                         |> Result.andThen (\( ran, world ) -> runAsAction ("Scene.enter_from(door)\n" ++ startFromVerb) world |> Result.map (Tuple.pair ran))
-                        |> Result.map (\( ran, world ) -> ( ran, Scene.runExit (Scene.make "Diner" |> (\diner -> { diner | id = 3 })) world |> Tuple.second ))
-                        |> Result.map (ranAfter 10)
-                        |> Expect.equal (Ok (Just (Bool False)))
+                        |> Result.map (\( ran, world ) -> ( ran, ( Zak.hasThreads (Engine.sceneThreadsOwner 2) world, Scene.runExit (Scene.make "Bank" |> (\bank -> { bank | id = 2 })) world ) ))
+                        |> Result.map (\( ran, ( owned, world ) ) -> ( owned, ranAfter 10 ( ran, world ) ))
+                        |> Expect.equal (Ok ( True, Just (Bool False) ))
             , test "fails before the first scene is entered" <|
                 \_ ->
                     runPrepared beforeAnyScene "return Scene.start_thread(function(): return nil end)"

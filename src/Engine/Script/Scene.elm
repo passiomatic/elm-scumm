@@ -2,19 +2,22 @@ module Engine.Script.Scene exposing (natives)
 
 {-| The `Scene` namespace, as TWP's `roomlib.cpp`: what a script does to a
 scene, and what it asks about the one the player is in, both on the scenes
-in the game. `enter_from` still queues the scene change, which `Main`
-applies at the start of the next frame, until it runs at once too
-(`design/TWP-like Model.md`, B.4).
+in the game, the scene change (`enter_from`) included.
 
 A scene argument must be a scene the game has (`Script.gameScene`).
 
 -}
 
 import Color.Extra
-import Engine
+import Dict
+import Engine exposing (ActorId)
+import Engine.Actor as Actor exposing (Actor)
+import Engine.Camera as Camera
+import Engine.Direction as Direction
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Script as Script exposing (Game)
+import Engine.Sound as Sound
 import Engine.Trigger as Trigger
 import List.Zipper as Zipper exposing (Zipper)
 import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
@@ -76,45 +79,125 @@ from it. One argument only, not DeloresDev's broader
 `enterRoom(room|object[,door])`: a door gives both the scene and where
 the actor arrives, and this engine has no other way in.
 
-The change itself still queues: an `"enter_scene"` effect naming the
-actor and the door, which `Main` applies at the start of the next frame
-(`Engine.WorldChange.SceneEnterFrom`), running the old scene's `exit` and
-the new one's `enter`. A door in no scene, or in a scene the game doesn't
-have, is caught there. Nobody selected yet is an error here.
+It all happens before the script's next line, as in TWP's `enterRoom`
+(`engines/twp/twp.cpp:1584`), in its order:
 
-Leaving a scene stops the threads it owns, as TWP's `exitRoom` stops the
-local ones (`engines/twp/twp.cpp:1725`), and this native does it right
-away: in DeloresDev `enterRoom` is synchronous, so the old scene's
-threads stop before the script's next line. A door's verb belongs to the
-actor's action, not the scene, so it carries on (TWP has to spare the
-calling thread for that). If the thread that called it is one of the
-scene's own, it carries on to its next wait and ends there, as a running
-thread does when it's stopped. Since the scene change waits for the next
-frame, the old scene's `exit` runs after its threads have stopped.
+  - every sound not started as global stops, as DeloresDev's `_exitRoom`
+    does before the old scene's `exit` (`stopLocalSounds()`);
+  - the old scene's `exit` runs, and its threads stop, those `exit`
+    started included (`Scene.runExit`);
+  - the door's scene becomes the current one, the actor stands at the
+    door, the camera snaps onto her and follows her, as TWP's `follow`
+    does on a scene change, and the scene's triggers are armed, before its
+    `enter`, as DeloresDev arms them: an `enter` that disables one wins.
+    The old scene's go without a leave, as in TWP;
+  - the new scene's `enter` starts, as a thread the scene owns
+    (`Scene.runEnter`).
+
+An error in `exit` or `enter` is logged, and the change goes on. Nobody
+selected, or a door the game doesn't have or that's in no scene, is an
+error here.
+
+The thread that called it carries on: a door's verb belongs to the actor's
+action, not the scene (TWP has to spare the calling thread for that). If
+it's one of the old scene's own threads, it carries on to its next wait
+and ends there, as a running thread does when it's stopped.
 -}
 enterFrom : List Value -> World Game -> Result Problem ( Value, World Game )
 enterFrom args world =
     case args of
         [ doorValue ] ->
-            case ( (Zak.game world).currentActorId, Engine.actorId world doorValue ) of
-                ( Just actorId, Just doorId ) ->
-                    Ok ( Nil, Zak.emitEffect "enter_scene" [ Engine.idValue actorId, Engine.idValue doorId ] (stopCurrentSceneThreads world) )
-
-                ( Nothing, _ ) ->
+            case (Zak.game world).currentActorId of
+                Nothing ->
                     Err (Problem "Scene.enter_from: no actor is selected yet (Actor.select)")
 
-                ( _, Nothing ) ->
-                    Err (TypeError { expected = "a door table (with an id field)", got = doorValue })
+                Just actorId ->
+                    doorArg world doorValue
+                        |> Result.andThen
+                            (\door ->
+                                case door.sceneId of
+                                    Nothing ->
+                                        Err (Problem ("Scene.enter_from: the door " ++ door.name ++ " is in no scene"))
+
+                                    Just sceneId ->
+                                        if Scene.find sceneId (Zak.game world).scenes == Nothing then
+                                            Err (Problem ("the game has no scene with id " ++ String.fromInt sceneId))
+
+                                        else
+                                            Ok ( Nil, changeScene actorId door sceneId world )
+                            )
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-{-| Stops the threads of the scene the player is in.
+{-| `enter_from`'s door: an object the game has.
 -}
-stopCurrentSceneThreads : World Game -> World Game
-stopCurrentSceneThreads world =
-    Zak.stopThreads (Engine.sceneThreadsOwner (Zipper.current (Zak.game world).scenes).id) world
+doorArg : World Game -> Value -> Result Problem Actor
+doorArg world value =
+    case Engine.actorId world value of
+        Just _ ->
+            Script.gameActor world value
+
+        Nothing ->
+            Err (TypeError { expected = "a door table (with an id field)", got = value })
+
+
+{-| The scene change `enter_from` makes: `actorId` through `door` into the
+scene `sceneId`. After `exit`, everything is read from the game as `exit`
+left it.
+-}
+changeScene : ActorId -> Actor -> Int -> World Game -> World Game
+changeScene actorId door sceneId world =
+    let
+        exited =
+            world
+                |> Zak.updateGame (\g -> { g | sounds = Sound.stopLocal g.sounds })
+                |> Scene.runExit (Zipper.current (Zak.game world).scenes)
+
+        game =
+            Zak.game exited
+
+        through =
+            Script.actor door.id game |> Maybe.withDefault door
+
+        arrival =
+            Actor.resolveUsePlace (Script.actorSize exited through) through
+
+        place actor =
+            Actor.placeIntoScene (Script.actorSize exited actor) arrival.position (Direction.opposite arrival.facing) sceneId actor
+    in
+    case Scene.find sceneId game.scenes of
+        Just scenes ->
+            let
+                scene =
+                    Zipper.current scenes
+
+                actors =
+                    Dict.update actorId (Maybe.map place) game.actors
+
+                entering =
+                    Zak.updateGame
+                        (\g ->
+                            { g
+                                | scenes = scenes
+                                , actors = actors
+                                , camera =
+                                    Camera.forScene scene.pixelScale scene.size
+                                        |> Camera.at arrival.position
+                                        |> Camera.follow actorId
+                                , triggers = Trigger.arm exited scene actors
+                            }
+                        )
+                        exited
+            in
+            entering
+                -- `Actor.is_walking`'s flag, still stamped, for `enter`.
+                |> Actor.refreshLiveState actors
+                |> Scene.runEnter scene
+
+        Nothing ->
+            exited
 
 
 {-| `Scene.current()`, TWP's `currentRoom`: the table of the scene the
@@ -141,11 +224,8 @@ and the player's next click doesn't, even when a verb started it:
 `Thread.start` there would give it the verb's owner, the actor's action
 (`design/Cutscene.md`). An error before the first scene is entered.
 
-The scene the player is in only changes once the game applies a
-`Scene.enter_from`: right after one, it's still the scene being left, and
-leaving it (`runExit`) stops a thread started then. So the door
-autoclose, started right after `enter_from`, can't use it yet
-(`exit_scene_from_door`).
+Right after a `Scene.enter_from`, it's the scene just entered: the door
+autoclose (`exit_scene_from_door`) is the new scene's.
 -}
 startThread : List Value -> World Game -> Result Problem ( Value, World Game )
 startThread args world =

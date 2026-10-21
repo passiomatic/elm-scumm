@@ -73,20 +73,6 @@ sceneScalingFor maybeAssets =
         |> Maybe.withDefault defaultSceneScaling
 
 
-{-| The game's screen in real pixels: DeloresDev's own window, 1280x720
-(16:9). Fixed, like the real game's: the WebGL canvas is always this
-size, whatever the browser window's.
--}
-screenWidth : Float
-screenWidth =
-    1280
-
-
-screenHeight : Float
-screenHeight =
-    720
-
-
 {-| The interface sounds, DeloresDev's `hover_beep` setting (on by
 default, `Settings.dinky:68`): a beep when the hover text moves to a new
 object, a dragged item's target included, and one when the verb pop-up
@@ -111,7 +97,7 @@ pans horizontally (`Camera`), a narrower one just fits.
 -}
 cameraSize : Float -> ( Float, Float )
 cameraSize scaling =
-    ( screenWidth / scaling, screenHeight / scaling )
+    ( Camera.screenWidth / scaling, Camera.screenHeight / scaling )
 
 
 type alias PlayingModel =
@@ -469,8 +455,8 @@ costumeSizes spriteSheets costumes =
 initPlaying : Dict String Scene -> Dict String SpriteSheet -> Dict String GLTexture.Texture -> Dict String Costume -> Dict String String -> PlayingModel
 initPlaying scenes spriteSheetData textures costumes sourceTexts =
     let
-        -- A placeholder camera only: the first `SceneEnterFrom` (from the
-        -- boot scripts, applied in `startPlaying`) builds the real one.
+        -- A placeholder camera only: the first `Scene.enter_from` (from
+        -- the boot scripts, run in `startPlaying`) builds the real one.
         ( width, height ) =
             cameraSize defaultSceneScaling
 
@@ -568,6 +554,7 @@ update msg model =
             let
                 ( newModel, newMsg ) =
                     playingUpdate msg model_
+                        |> Tuple.mapFirst (dropHoverOnSceneChange model_)
             in
             ( Playing newModel, newMsg )
                 |> withConsoleLogs
@@ -576,11 +563,24 @@ update msg model =
             ( model, Cmd.none )
 
 
+{-| `model` without its hover text if the player is in another scene than
+in `previous`: whatever was under the mouse is in the old scene. A script
+changes scene (`Scene.enter_from`), on a click or a frame alike.
+-}
+dropHoverOnSceneChange : PlayingModel -> PlayingModel -> PlayingModel
+dropHoverOnSceneChange previous model =
+    if (Zipper.current (game model).scenes).id /= (Zipper.current (game previous).scenes).id then
+        { model | hoverText = Nothing }
+
+    else
+        model
+
+
 {-| The game's one log drain: after every `update`, whatever is waiting in
 `consoleLogs` (a script's own `Debug.log*`, plus the engine's own
 `logError`s) goes to the browser console, and the buffer is emptied.
 Draining here, once, rather than next to each of the many places a line
-can be added (clicks, ticks, `SceneEnterFrom`, `callGlobal`, ...), means a
+can be added (clicks, ticks, `callGlobal`, ...), means a
 new one can't forget to.
 -}
 withConsoleLogs : ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
@@ -1030,7 +1030,7 @@ refreshInventory model =
                                 |> Maybe.withDefault []
                                 |> List.filterMap entry
                     in
-                    { model | inventory = Inventory.layout screenWidth screenHeight sheet entries }
+                    { model | inventory = Inventory.layout Camera.screenWidth Camera.screenHeight sheet entries }
                         |> keepLogs state
 
                 Just (Err message) ->
@@ -1292,8 +1292,8 @@ startPlaying time loading sourceTexts loadedScenes spriteSheetData textures cost
                 |> Dict.fromList
 
         -- Every loaded scene's own geometry becomes real,
-        -- clickable object-actors. `SceneEnterFrom`'s own handler only
-        -- ever updates the *arriving* actor's record, it never
+        -- clickable object-actors. `Scene.enter_from` only ever
+        -- updates the *arriving* actor's record, it never
         -- creates a destination scene's object-actors, so this is
         -- the one place that has to happen for any of them. Each
         -- object gets its own id, from `Engine.firstObjectId` on,
@@ -1380,9 +1380,8 @@ startPlaying time loading sourceTexts loadedScenes spriteSheetData textures cost
         -- Placing the starting actor into the starting scene is now
         -- real content too -- `Boot.zak`'s own `main()` ends with a
         -- real `Scene.enter_from(Diner.MainStreetDoor)` call, which
-        -- queues its own `SceneEnterFrom` effect exactly like any other
-        -- door transition, already applied above as part of
-        -- `changes`/`afterBoot`. Nothing left to synthesize here --
+        -- enters it like any other door transition, before `Boot.run`
+        -- returns. Nothing left to synthesize here --
         -- `afterBoot` already reflects it. Only the "did boot even
         -- select someone" warning survives, unrelated to placement
         -- itself: a broken boot script can still skip `Actor.select`
@@ -1819,7 +1818,7 @@ openVerbMenu table clickPoint model =
                         |> Maybe.withDefault []
                         |> List.filterMap entry
             in
-            case VerbMenu.open screenWidth screenHeight table entries clickPoint of
+            case VerbMenu.open Camera.screenWidth Camera.screenHeight table entries clickPoint of
                 Just menu ->
                     { model | verbMenu = Just menu, hoverText = Nothing }
                         |> keepLogs state
@@ -2103,130 +2102,6 @@ applyChangesHelp changes model =
                         Nothing ->
                             applyChangesHelp rest model
 
-                SceneEnterFrom actorId doorId ->
-                    let
-                        -- Captured before `scene` below is reassigned to
-                        -- the destination scene -- `runExit` needs to
-                        -- fire on the scene actually being left, not on
-                        -- wherever we're headed.
-                        oldScene =
-                            Zipper.current (game model).scenes
-                    in
-                    case Actor.get doorId (game model).actors of
-                        Nothing ->
-                            -- Stop consuming changes and just show an error
-                            { model | pendingChanges = [ ScriptError ("No door with id " ++ String.fromInt doorId) ] }
-
-                        Just door ->
-                            case door.sceneId of
-                                Just sceneId ->
-                                    case Scene.find sceneId (game model).scenes of
-                                        Just newScenes ->
-                                            let
-                                                scene =
-                                                    Zipper.current newScenes
-
-                                                ( width, height ) =
-                                                    cameraSize (sceneScalingFor (loadedSceneAssets scene model))
-
-                                                -- Where the door puts whoever comes through it.
-                                                arrival =
-                                                    Actor.resolveUsePlace (Script.actorSize model.world door) door
-
-                                                -- Snap onto where her feet arrive, then follow her,
-                                                -- as TWP's `follow` does on a scene change: no slide
-                                                -- from the scene's edge.
-                                                newCamera =
-                                                    Camera.init width height scene.size.x scene.size.y
-                                                        |> Camera.at arrival.position
-                                                        |> Camera.follow actorId
-
-                                                size =
-                                                    Actor.get actorId (game model).actors
-                                                        |> Maybe.map (Script.actorSize model.world)
-                                                        |> Maybe.withDefault (Vector2.vec2 0 0)
-
-                                                place =
-                                                    Actor.placeIntoScene size arrival.position (Direction.opposite arrival.facing) sceneId
-
-                                                -- Queue changes found in scene "exit" and "enter" scripts.
-                                                -- The old scene's threads already stopped when
-                                                -- `Scene.enter_from` asked for this change; `runExit`
-                                                -- stops those its `exit` starts.
-                                                ( exitChanges, world1 ) =
-                                                    Scene.runExit oldScene model.world
-
-                                                -- The game in the new scene before `enter`, with her
-                                                -- already in it, as TWP's `enterRoom` switches the
-                                                -- room before calling it: its scripts read the game
-                                                -- (`Scene.current()`, the Diner's `move_flame` reads
-                                                -- its spots' `Actor.position`). The flag still stamped
-                                                -- too: at boot, no `tickZak` has stamped anything yet.
-                                                -- On the game as `exit` left it, which may have
-                                                -- changed its actors and scenes.
-                                                --
-                                                -- The triggers are armed here, before `enter`, as
-                                                -- DeloresDev arms them before `room.enter()`: an
-                                                -- `enter` that disables one wins. The old scene's go
-                                                -- without a leave, as in TWP.
-                                                entering =
-                                                    world1
-                                                        |> Zak.updateGame
-                                                            (\g ->
-                                                                let
-                                                                    actors =
-                                                                        updateActor actorId place g.actors
-                                                                in
-                                                                { g
-                                                                    | camera = newCamera
-                                                                    , scenes = Scene.find sceneId g.scenes |> Maybe.withDefault newScenes
-                                                                    , actors = actors
-                                                                    , triggers = Trigger.arm world1 scene actors
-                                                                }
-                                                            )
-
-                                                ( enterChanges, world2 ) =
-                                                    entering
-                                                        |> Actor.refreshLiveState (Zak.game entering).actors
-                                                        |> Scene.runEnter scene
-
-                                                nextChanges =
-                                                    List.concat [ rest, exitChanges, enterChanges ]
-                                            in
-                                            applyChangesHelp
-                                                nextChanges
-                                                { model
-                                                    | world =
-                                                        -- Into `world2`, the world after `exit` and
-                                                        -- `enter`: setting these on `model` first
-                                                        -- would be lost when `world2` replaces it.
-                                                        Zak.updateGame
-                                                            (\g ->
-                                                                { g
-                                                                    -- Every sound not started as global stops, as
-                                                                    -- DeloresDev's `_exitRoom` does before the old
-                                                                    -- scene's `exit` (`stopLocalSounds()`): what
-                                                                    -- `exit` and `enter` start plays on. The engine
-                                                                    -- does it, not a script, so no scene change can
-                                                                    -- skip it; scripts see it next frame
-                                                                    -- (`Sound.syncPlaying`).
-                                                                    | sounds = Sound.stopLocal g.sounds
-                                                                }
-                                                            )
-                                                            world2
-
-                                                    -- Whatever was under the mouse is in the old scene.
-                                                    , hoverText = Nothing
-                                                }
-
-                                        Nothing ->
-                                            -- Stop consuming changes and just show an error
-                                            { model | pendingChanges = [ ScriptError ("Cannot find scene " ++ String.fromInt sceneId ++ " to change to") ] }
-
-                                Nothing ->
-                                    -- Stop consuming changes and just show an error
-                                    { model | pendingChanges = [ ScriptError ("Door " ++ door.name ++ " is not in scene") ] }
-
                 ActorPlaceAtPosition actorId sceneId pos facing ->
                     let
                         place a =
@@ -2441,7 +2316,7 @@ here anymore) and this actor's own anchor Y (`pivot.y`, below) -- not raw
 amount for the default anchor, at the feet.
 
 `pivot` (`Actor.absAnchor size actor`, the "where this actor is actually
-standing" point `walkTo`/`isCloseTo`/`SceneEnterFrom` already use) is passed
+standing" point `walkTo`/`isCloseTo`/`Scene.enter_from` already use) is passed
 through to `Engine.Actor.toEntity` alongside `scale` itself, not just
 used for the scale-curve lookup above -- `scale` needs to pivot around
 this exact same point when it's actually applied to the sprite
@@ -2505,7 +2380,7 @@ sceneView model =
         maybeSceneAssets =
             loadedSceneAssets scene model
 
-        -- The fixed screen (`screenWidth`/`screenHeight`) in real
+        -- The fixed screen (`Camera.screenWidth`/`screenHeight`) in real
         -- pixels: the WebGL canvas' own backing buffer, and (see below)
         -- this wrapper's own CSS box. `width`/`height` are the camera
         -- window in scene-space pixels, at the current scene's own scale.
@@ -2516,10 +2391,10 @@ sceneView model =
             cameraSize scaling
 
         physicalWidth =
-            round screenWidth
+            round Camera.screenWidth
 
         physicalHeight =
-            round screenHeight
+            round Camera.screenHeight
     in
     H.div
         [ A.class "scene__canvas"

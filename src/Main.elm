@@ -16,10 +16,10 @@ import Engine.Boot as Boot
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Script as Script exposing (Game)
 import Engine.Script.Actor as ScriptActor
+import Engine.Script.System as ScriptSystem
 import Engine.Script.Thread as ScriptThread
 import Engine.Lighting as Lighting
 import Engine.Motor as Motor
-import Engine.Natives as Natives
 import Engine.Scene as Scene exposing (Scene)
 import Engine.Sound as Sound exposing (SoundTable)
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
@@ -369,9 +369,9 @@ only actually starts the game once every one of the five dicts below is
 fully `Loaded`.
 
 No save data is fetched at boot -- `Actor.objectActors` (scene
-geometry) plus whatever `Engine.Boot.attachBehaviors` creates by running
-Zak (real, scripted actors like Delores/Coroner -- see
-`Engine.Natives.defineActor`'s own doc) together build every actor
+geometry) plus whatever `Engine.Boot.run` creates by running Zak (real,
+scripted actors like Delores/Coroner -- see `Engine.Script.System`'s
+`_create_actor`) together build every actor
 `PlayingModel` starts with; there's no hand-authored `World.actors` list
 at all anymore. `SaveGame.elm` itself stays, unused for now, real
 scaffolding for a future actual save/load feature rather than removed
@@ -486,7 +486,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts =
             Script.init (buildScenes scenes) (Camera.init width height width height) (costumeSizes spriteSheetData costumes)
 
         world =
-            Zak.init initialGame (Natives.natives ++ ScriptActor.natives ++ Scene.natives ++ Sound.natives ++ ScriptThread.natives ++ Boot.natives sourceTexts)
+            Zak.init initialGame (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives ++ Sound.natives ++ ScriptThread.natives ++ Boot.natives sourceTexts)
                 |> Zak.setThreadOwner Engine.gameThreadsOwner
     in
     { hoverText = Nothing
@@ -1346,9 +1346,9 @@ startPlaying time loading sourceTexts loadedScenes spriteSheetData textures cost
                    )
 
         ( bootedModel, changes ) =
-            case Boot.attachBehaviors sourceTexts modelWithActors.world (game modelWithActors).actors (game modelWithActors).scenes of
-                Ok result ->
-                    ( { modelWithActors | world = Zak.updateGame (\g -> { g | actors = result.actors, scenes = result.scenes }) result.state }, result.changes )
+            case Boot.run sourceTexts modelWithActors.world of
+                Ok ( bootChanges, bootedWorld ) ->
+                    ( { modelWithActors | world = bootedWorld }, bootChanges )
 
                 Err error ->
                     -- As if Engine.Boot's sources had defined nothing -- every
@@ -1357,7 +1357,7 @@ startPlaying time loading sourceTexts loadedScenes spriteSheetData textures cost
                     -- Logged, not silent: a broken .zak file used to fail with
                     -- zero diagnostic signal anywhere. `Zak.errorToString`
                     -- needs the failing source's own text for its line snippet --
-                    -- `Boot.bootFile` is the one file `attachBehaviors` actually
+                    -- `Boot.bootFile` is the one file `Boot.run` actually
                     -- runs directly, so that's the text looked up here. A
                     -- error that actually originated inside a file
                     -- `Boot.zak` merely included still renders against
@@ -1965,8 +1965,7 @@ settleAnimations time model =
     updateGame (\g -> { g | actors = Dict.map settle g.actors }) model
 
 
-{-| Refreshes every actor's live-state snapshot and the game's time
-(`time()`, `Natives.setTime`), advances every
+{-| Refreshes every actor's live-state snapshot, advances every
 currently-suspended Zak thread by one scheduler step, then drains and applies
 whatever `Engine.Actor`'s natives (`say_line`/`shut_up`/`walk_to`) queued
 this tick — the "point 3" effect bridge: `Zak.takeEffects` hands
@@ -2001,7 +2000,6 @@ tickZak dt model =
     let
         freshState =
             Actor.refreshLiveState (game model).actors model.world
-                |> Natives.setTime (game model).gameTime
 
         ( threadErrors, state1 ) =
             Zak.tick dt freshState
@@ -2310,21 +2308,6 @@ applyChangesHelp changes model =
                     -- to an object in any scene (all of them are actors from
                     -- load time), so a door's pair can change while unseen.
                     applyChangesHelp (warnings ++ rest) (updateGame (\g -> { g | actors = updateActor actorId (Actor.setState state playback) g.actors }) model)
-
-                CreateActor id name value ->
-                    -- Boot's own `main()` is the one real caller today
-                    -- (via Engine.Boot.attachBehaviors, which now routes
-                    -- every WorldChange it drains through this same
-                    -- function instead of its own separate copy -- see
-                    -- that module's own doc), but nothing here is
-                    -- boot-specific: a live script calling
-                    -- Actor.define_actor(...) mid-game gets a genuine new
-                    -- actor too.
-                    let
-                        newActors =
-                            Dict.insert id (Actor.make id name |> Actor.setZakBehavior value) (game model).actors
-                    in
-                    applyChangesHelp rest (updateGame (\g -> { g | actors = newActors }) model)
 
                 SelectActor actorId ->
                     -- `Actor.select`'s own Elm-side half -- the

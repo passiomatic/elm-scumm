@@ -6,7 +6,7 @@ import Engine exposing (WorldChange(..))
 import Engine.Actor as Actor
 import Engine.Curve as Curve
 import Engine.Direction exposing (Direction(..))
-import Engine.Natives as Natives
+import Engine.Script.System as ScriptSystem
 import Engine.SceneFx as SceneFx
 import Expect
 import Test exposing (Test, describe, test)
@@ -16,7 +16,7 @@ import Engine.Script exposing (Game)
 import Engine.Script.Actor as ScriptActor
 
 
-{-| A fresh world seeded with `Engine.Natives.natives` (`_create_actor`/
+{-| A fresh world seeded with `Engine.Script.System.natives` (`_create_actor`/
 `_register_global`) and `Engine.Actor.natives` (`define_actor`'s own Zak
 source calls `Actor.set_hotspot` -- even a bare `define_actor(...)` call
 needs the `Actor` namespace in scope), with `define_actor`/`define_scene`/
@@ -29,7 +29,7 @@ worldWithDefineHelpers : World Game
 worldWithDefineHelpers =
     let
         state0 =
-            (Zak.init DefineHelpersFixture.emptyGame (Natives.natives ++ ScriptActor.natives) |> DefineHelpersFixture.seedScenes)
+            (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives) |> DefineHelpersFixture.seedScenes)
     in
     DefineHelpersFixture.loadHelpers state0
 
@@ -63,18 +63,17 @@ runWorldWithActor source =
     runWorld source
 
 
-{-| Every `WorldChange` `define_actor`'s own Zak source (`Engine.Natives`)
-unconditionally queues for a freshly-defined `"Taylor"`, before anything
-the script itself does -- `CreateActor`, `hide_default_layers`'s 11
-`ActorSetLayerVisible` calls (in its own real, authored order), then
-`ActorSetHotspot`. Factored out once rather than repeated inline across
+{-| Every `WorldChange` `define_actor`'s own Zak source
+(`Game/ActorHelpers.zak`) unconditionally queues for a freshly-defined
+`"Taylor"`, before anything the script itself does --
+`hide_default_layers`'s 11 `ActorSetLayerVisible` calls (in its own real,
+authored order), then `ActorSetHotspot`. Factored out once rather than repeated inline across
 every end-to-end test below, all of which `define_actor("Taylor", ...)`
 first.
 -}
 defineActorDefaults : Value -> List WorldChange
-defineActorDefaults taylor =
-    CreateActor 1000 "Taylor" taylor
-        :: List.map (\( layer, visible ) -> ActorSetLayerVisible 1000 layer visible)
+defineActorDefaults _ =
+    List.map (\( layer, visible ) -> ActorSetLayerVisible 1000 layer visible)
             [ ( "foil_hat", False )
             , ( "pirate_hat", False )
             , ( "splash", False )
@@ -96,7 +95,7 @@ suite =
         [ describe "startThread / startGlobalThread" <|
             let
                 world =
-                    Zak.init DefineHelpersFixture.emptyGame (Natives.natives ++ ScriptActor.natives)
+                    Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives)
                         |> DefineHelpersFixture.seedScenes
                         |> DefineHelpersFixture.loadHelpers
                         |> (\loaded ->
@@ -186,7 +185,7 @@ suite =
                         |> Expect.equal [ Just True, Just True ]
             ]
         , describe "actorId" <|
-            [ test "reads back the id define_actor stamped on, the real round-trip Engine.Natives.define_actor promises" <|
+            [ test "reads back the id define_actor stamped on" <|
                 \_ ->
                     let
                         ( value, state ) =
@@ -281,14 +280,6 @@ suite =
                 \_ ->
                     Engine.toWorldChange (Effect "play_animation" [ Number 1000, String "flip_coin_front", Bool True ])
                         |> Expect.equal (Just (ActorPlayAnimation 1000 "flip_coin_front" True))
-            , test "create_actor" <|
-                \_ ->
-                    let
-                        ( value, _ ) =
-                            runWorld "return { health = 100 }"
-                    in
-                    Engine.toWorldChange (Effect "create_actor" [ Number 1000, String "Taylor", value ])
-                        |> Expect.equal (Just (CreateActor 1000 "Taylor" value))
             , test "select_actor" <|
                 \_ ->
                     Engine.toWorldChange (Effect "select_actor" [ Number 1000 ])
@@ -533,7 +524,7 @@ suite =
                     in
                     List.filterMap Engine.toWorldChange effects
                         |> Expect.equal (defineActorDefaults taylor ++ [ ActorSetLayerVisible 1000 "pirate_hat" False ])
-            , test "define_actor drains into a CreateActor WorldChange -- Engine.Natives.defineActor pushing its own create_actor effect" <|
+            , test "define_actor queues only its setters' changes: the character itself is in the game at once" <|
                 \_ ->
                     let
                         ( taylor, state ) =

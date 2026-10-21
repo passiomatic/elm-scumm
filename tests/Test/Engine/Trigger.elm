@@ -19,7 +19,7 @@ import AltMath.Vector2 exposing (Vec2, vec2)
 import Dict exposing (Dict)
 import Engine exposing (ActorId, WorldChange(..))
 import Engine.Actor as Actor exposing (Actor)
-import Engine.Natives as Natives
+import Engine.Script.System as ScriptSystem
 import Engine.Rect exposing (Rect)
 import Engine.Scene as Scene exposing (ObjectEntry, ObjectKind(..), Scene)
 import Engine.Trigger as Trigger exposing (Crossing(..), Triggers)
@@ -71,7 +71,7 @@ run : String -> Result Problem ( Value, World Game )
 run source =
     let
         loaded =
-            Zak.init DefineHelpersFixture.emptyGame (Natives.natives ++ ScriptActor.natives ++ Scene.natives)
+            Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives)
                 |> DefineHelpersFixture.seedScenes
                 |> DefineHelpersFixture.loadHelpers
     in

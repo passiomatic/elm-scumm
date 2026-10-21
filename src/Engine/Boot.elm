@@ -1,20 +1,17 @@
 module Engine.Boot exposing
     ( BootError(..)
-    , attachBehaviors
     , bootFile
     , natives
+    , run
     , seedSceneData
     , seedScenes
     )
 
 {-| Runs the real `.zak` boot chain, fetched over HTTP and handed in by the
 caller (see `Main.elm`'s `LoadingModel.sources`/`Engine.Assets.fetchText`,
-built from `Manifest.sources`) once, at boot, into one shared world, then
-attaches whatever it defined to the matching Elm `Actor`/`Scene` values --
-the last missing piece of "the Zak path": `Actor.zakDispatch`/
-`Engine.Actor`'s natives, and `Scene.runEnter`/`runExit`, have all been
-live and tested, but nothing ever actually populated a real actor's or
-scene's `zakBehavior` in the running game until this module.
+built from `Manifest.sources`) once, at boot, into one shared world. What
+it defines reaches the game as it's defined (`Engine.Script.System`'s
+`_create_actor` and `_attach_scene`).
 
 **Load order lives in the scripts themselves, not an Elm list.** Real
 DeloresDev doesn't hardcode load order either: `Boot.dinky` declares its
@@ -27,9 +24,9 @@ walking `Game/` -- this module itself no longer tracks or cares) into a
 flat, order-independent `Dict String String`; `bootFile` ("Boot.zak") is
 the *one* file actually run here (via `runIncremental`), everything else
 pulled in by its own `include(...)` calls, a native this module
-contributes (`natives`, unioned into the same `initialWorld` call
-`Main.elm` already seeds `Engine.Natives`/`Engine.Actor`'s own natives
-through -- see that function's own doc). A file missing from the fetched
+contributes (`natives`, unioned into the same `Zak.init` call `Main.elm`
+seeds the engine's other natives through -- see that function's own
+doc). A file missing from the fetched
 map is never silent: an `include` that resolves against it produces a real
 `IncludeNotFound` error, not a quiet gap.
 
@@ -46,22 +43,21 @@ call now happens from *inside* `main()`, not at `include` time -- each
 deliberate order, matching real `DefineActors.dinky`'s own
 "`DEFINE_ACTOR` calls live inside `defineAllActors()`, not at the top of
 the file" shape. `define_actor`/`define_scene` bind their own result into
-the shared world frame themselves (`Engine.Natives`' own `bindGlobal`) --
+the shared world frame themselves (`_create_actor`, `_register_global`) --
 the only reason a name defined *inside* one of these functions is still
 resolvable everywhere else once the function returns; plain Zak `let` is
 properly lexically scoped and couldn't do this alone.
 -}
 
-import Engine.Actor as Actor exposing (Actor)
 import Dict exposing (Dict)
-import Engine exposing (ActorId, SceneId, WorldChange(..))
-import Engine.Animation as Animation
-import Engine.Scene as Scene exposing (Scene)
+import Engine exposing (ActorId, SceneId, WorldChange)
+import Engine.Actor exposing (Actor)
+import Engine.Scene exposing (Scene)
 import List.Zipper as Zipper exposing (Zipper)
-import Zak exposing (LogLevel(..), Value(..), World)
+import Zak exposing (Value, World)
 
 
-{-| The one file `attachBehaviors` actually runs via `runIncremental` --
+{-| The one file `run` actually runs via `runIncremental` --
 everything else loads because *this* file's own `include(...)` calls (see
 `Game/Boot.zak`) pull it in, in whatever order it declares.
 -}
@@ -124,56 +120,21 @@ callMain state =
 by this point -- see `natives`' own doc for why this module's one native
 goes through the ordinary `initialWorld` path instead of anything special
 here), so its own top-level `include(...)` calls can actually pull in
-everything else, calls the required `main()` (which is now where every
+everything else, then calls the required `main()` (which is where every
 real `define_actor`/`define_scene` call actually happens -- see
-`Game/Boot.zak`'s own doc), then attaches whatever got defined to the
-matching Elm `Actor` (by id) or `Scene` (by id) via
-`Actor.setZakBehavior`/`Scene.setZakBehavior`. `sourceTexts` is expected
-to be every file named by `Manifest.sources`, already fetched, keyed by
-that same relative-to-`Game/` path (e.g. `"Scenes/Diner.zak"`, matching
-a real `include("Scenes/Diner.zak")` call verbatim) -- this function
-itself does no fetching and knows nothing about HTTP.
+`Game/Boot.zak`'s own doc). `sourceTexts` is expected to be every file
+named by `Manifest.sources`, already fetched, keyed by that same
+relative-to-`Game/` path (e.g. `"Scenes/Diner.zak"`, matching a real
+`include("Scenes/Diner.zak")` call verbatim) -- this function itself does
+no fetching and knows nothing about HTTP.
 
-Returns whatever `WorldChange`s running `main()` queued (real actors are
-now *created* by running Zak, not seeded by `World.elm` -- see
-`Engine.Natives.createActor`'s own doc), raw, rather than applying them
-itself: by the time `Main.elm`'s `startPlaying` actually calls this, a
-full, real `PlayingModel` already exists (camera, hud, scenes,
-everything `initPlaying` builds) -- there never was a real "machinery
-isn't ready yet" gap that justified this module keeping its own
-trimmed-down reimplementation of `Main.elm`'s `applyChangesHelp`, and
-that duplication was a real, already-bitten source of bugs (two separate
-`case`s over the same `WorldChange` type, easy to update one and forget
-the other -- see the git history for the `ActorSetHotspot` bug this
-caused once). Every `WorldChange` boot produces now goes through the
-exact same `applyChangesHelp` any live, in-game effect does.
-
-No `return`-ed manifest needed for the actor/scene attachment itself
-(separate from the `WorldChange` list above): every top-level `let` any
-included file writes becomes a global, and `Zak.globals`, after running
-everything, gives every top-level name defined so far. Each
-top-level value is then searched recursively (`collectNested`, below)
-for further `_id`-stamped tables sitting as *its own* fields -- e.g. a
-`define_object(...)` nested inside a `define_scene`'s own table, matching
-real Dinky's own nesting convention (`Diner.dinky`'s `hotDog1 =
-DEFINE_OBJECT({...})` sitting inside `DEFINE_ROOM("Diner", {...})`) --
-not just top-level `let`s themselves. Every candidate found, at any
-depth, with a numeric `_id` (`Engine.actorId`: stamped by
-`_create_actor` for characters, by `define_scene` for scene objects)
-attaches to the actor with that id. Scenes are a separate id namespace and
-attach separately, by the global their `define_scene` registers under the
-scene's name.
-
-An id anything defines with no matching Elm actor or scene, or an
-actor/scene with no matching Zak definition, is left exactly as it was --
-same "structural presence, no hard error" precedent
-`Engine.toWorldChange` already follows for effects.
-
-Returns a record, not a plain tuple -- Elm's own tuples cap out at three
-items, and this needs four (`changes`/`actors`/`scenes`/`state`).
+Gives back the `WorldChange`s running `main()` queued, raw, rather than
+applying them itself: `Main` applies them through the same
+`applyChangesHelp` as any change made in game, so there's one place that
+does it.
 -}
-attachBehaviors : Dict String String -> World game -> Dict ActorId Actor -> Zipper Scene -> Result BootError { changes : List WorldChange, actors : Dict ActorId Actor, scenes : Zipper Scene, state : World game }
-attachBehaviors sourceTexts state actors scenes =
+run : Dict String String -> World game -> Result BootError ( List WorldChange, World game )
+run sourceTexts state =
     case Dict.get bootFile sourceTexts of
         Nothing ->
             Err BootFileNotFound
@@ -187,66 +148,15 @@ attachBehaviors sourceTexts state actors scenes =
                         let
                             ( effects, drainedState ) =
                                 Zak.takeEffects finalState
-
-                            bootChanges =
-                                List.filterMap Engine.toWorldChange effects
-
-                            ( ( newActors, warnings ), newScenes, attachedState ) =
-                                attachAll drainedState actors scenes
                         in
-                        { changes = bootChanges ++ List.map (ScriptLog LogWarning) warnings, actors = newActors, scenes = newScenes, state = attachedState }
+                        ( List.filterMap Engine.toWorldChange effects, drainedState )
                     )
-
-
-attachAll : World game -> Dict ActorId Actor -> Zipper Scene -> ( ( Dict ActorId Actor, List String ), Zipper Scene, World game )
-attachAll state actors scenes =
-    let
-        worldFrame =
-            Zak.globals state
-
-        -- Scenes and actors are separate id namespaces, so they
-        -- attach separately: a scene through the global its
-        -- `define_scene` registers under the scene's name, an actor
-        -- or object through its numeric `_id`.
-        newScenes =
-            Zipper.map
-                (\scene ->
-                    case Dict.get scene.name worldFrame of
-                        Just ((Table _) as value) ->
-                            Scene.setZakBehavior value scene
-
-                        _ ->
-                            scene
-                )
-                scenes
-
-        newActors =
-            Dict.values worldFrame
-                |> List.concatMap (collectNested state [])
-                |> List.foldl
-                    (\value ( accActors, warnings ) ->
-                        case Engine.actorId state value |> Maybe.andThen (\id -> Dict.get id accActors) of
-                            Just actor ->
-                                let
-                                    ( attached, warning ) =
-                                        actor
-                                            |> Actor.setZakBehavior value
-                                            |> applyInitialState state value scenes
-                                in
-                                ( Dict.insert attached.id attached accActors, warnings ++ List.filterMap identity [ warning ] )
-
-                            Nothing ->
-                                ( accActors, warnings )
-                    )
-                    ( actors, [] )
-    in
-    ( newActors, newScenes, state )
 
 
 {-| Seeds the global `_scenes` table the scripts read their engine ids
 from: `{ Diner = { id = 3, objects = { star1 = 3000, ... } }, ... }`,
 one entry per scene, from the scenes' ids and their object actors. Must run
-before `attachBehaviors`: `define_scene` (Game/SystemHelpers.zak) stamps
+before `run`: `define_scene` (Game/SystemHelpers.zak) stamps
 the scene's `_id`, and each of its objects' `_id`/`_scene_id`, from it --
 TWP's `defineRoom` does the same when a scene is defined.
 -}
@@ -295,61 +205,3 @@ seedSceneData scenes state =
 table : List ( String, Value ) -> World game -> ( Value, World game )
 table entries state =
     Zak.newTable entries state
-
-
-{-| A definition's authored `initial_state = "..."`: the object starts in
-that state instead of on its `"default"` animation, at rest
-(`Engine.Animation.resting`): settled on its last frame, as
-`Actor.set_state(obj, s, true)` leaves it, or looping when it's authored
-to loop (the Diner's hot dogs). With a warning when its art has no such
-animation (`Actor.stateWarning`).
--}
-applyInitialState : World game -> Value -> Zipper Scene -> Actor -> ( Actor, Maybe String )
-applyInitialState state value scenes actor =
-    case Zak.getField "initial_state" value state of
-        Just (String initialState) ->
-            let
-                playback =
-                    Animation.resting initialState (Actor.objectAnimations scenes actor)
-                        |> Maybe.map .playback
-                        |> Maybe.withDefault Animation.Settled
-            in
-            ( Actor.setState initialState playback actor
-            , Actor.stateWarning scenes initialState actor |> Maybe.map (\warning -> "initial_state: " ++ warning)
-            )
-
-        _ ->
-            ( actor, Nothing )
-
-
-{-| `value` itself, plus every `Table` reachable by recursively walking
-its own fields (`Zak.fields`) -- so `attachAll` can discover a
-`define_object(...)` sitting as a field *inside* a `define_scene`'s own
-table (a real, top-level-bound value already), not just top-level `let`
-bindings themselves. `visited` guards against an accidental table cycle
-(a script assigning `t.self = t`) turning this into an infinite loop --
-structurally impossible for any real `DEFINE_ROOM`-shaped content, but
-cheap to guard regardless, matching this module's own "structural
-presence, no hard error" precedent elsewhere. Harmless for every actor
-with no such nested fields (Delores, Sheriff, ...): `Zak.fields` just
-returns their ordinary verb/data fields, none of which are themselves
-`_id`-stamped tables, so nothing extra gets attached for them.
--}
-collectNested : World game -> List Value -> Value -> List Value
-collectNested state visited value =
-    case value of
-        Table _ ->
-            -- Two table references are `==` exactly when they're the
-            -- same table.
-            if List.member value visited then
-                []
-
-            else
-                value
-                    :: ((Zak.fields value state |> Maybe.withDefault Dict.empty)
-                            |> Dict.values
-                            |> List.concatMap (collectNested state (value :: visited))
-                       )
-
-        _ ->
-            []

@@ -1,15 +1,17 @@
-module Test.Engine.Natives exposing (suite)
+module Test.Engine.Script.System exposing (suite)
 
 import Dict
 import Engine
 import Engine.Actor as Actor
-import Engine.Natives as Natives
+import Engine.Scene as Scene
+import List.Zipper as Zipper
+import Engine.Script.System as ScriptSystem
 import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (hostEffects)
 import Zak exposing (Error, Problem(..), Value(..), World)
-import Engine.Script exposing (Game)
+import Engine.Script as Script exposing (Game)
 import Engine.Script.Actor as ScriptActor
 
 
@@ -18,17 +20,17 @@ import Engine.Script.Actor as ScriptActor
 here via `DefineHelpersFixture.loadHelpers`, mirroring exactly how `Boot.zak`
 itself pulls them in for real, using `DefineHelpersFixture`'s own
 hand-synced mirror of that Zak source (`elm-test` can't fetch the real
-files the way `Main.elm` does). Still seeded with `Engine.Natives.natives`
-(now just `_create_actor`/`_register_global`, the two things that
-couldn't move) and `Engine.Actor.natives` -- `define_actor`'s own Zak body
-calls `Actor.set_hotspot`/`_create_actor`, so both must be in scope before
-the import even runs.
+files the way `Main.elm` does). Still seeded with `Engine.Script.System.natives`
+(`_create_actor`, `_attach_scene`, `_register_global`, ...) and
+`Engine.Script.Actor.natives` -- `define_actor`'s own Zak body calls
+`Actor.set_hotspot`/`_create_actor`, so both must be in scope before the
+import even runs.
 -}
 worldWithDefineHelpers : World Game
 worldWithDefineHelpers =
     let
         state0 =
-            (Zak.init DefineHelpersFixture.emptyGame (Natives.natives ++ ScriptActor.natives) |> DefineHelpersFixture.seedScenes)
+            (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives) |> DefineHelpersFixture.seedScenes)
     in
     DefineHelpersFixture.loadHelpers state0
 
@@ -58,7 +60,7 @@ runWithState source =
 
 suite : Test
 suite =
-    describe "Engine.Natives"
+    describe "Engine.Script.System"
         [ describe "define_actor" <|
             [ test "stamps an engine id (characters from 1000) as _id, and the name as _key" <|
                 \_ ->
@@ -112,12 +114,14 @@ suite =
                 \_ ->
                     run "return define_actor(\"Taylor\", 1)"
                         |> Expect.equal (Err (TypeError { expected = "Table", got = Number 1 }))
-            , test "queues create_actor, then hide_default_layers' 11 set_layer_visible effects, then set_hotspot, in that order -- Engine.Boot.attachBehaviors drains create_actor into a live Actor; set_hotspot gives every actor a real clickable region by default, matching the real _defineActor's own unconditional actorHotspot(...)/hideLayers() calls" <|
+            , test "puts the character in the game at once, with its table, then queues hide_default_layers' 11 set_layer_visible effects and set_hotspot, in that order -- set_hotspot gives every actor a real clickable region by default, matching the real _defineActor's own unconditional actorHotspot(...)/hideLayers() calls" <|
                 \_ ->
-                    case runWithState "let a = define_actor(\"Taylor\", { health = 100 })\nreturn nil" of
-                        Ok ( _, state ) ->
-                            List.map .name (hostEffects state)
-                                |> Expect.equal ("create_actor" :: List.repeat 11 "set_layer_visible" ++ [ "set_hotspot" ])
+                    case runWithState "let a = define_actor(\"Taylor\", { health = 100 })\nreturn a" of
+                        Ok ( a, state ) ->
+                            ( Script.actor 1000 (Zak.game state) |> Maybe.map (\actor -> ( actor.name, actor.zakBehavior == Just a ))
+                            , List.map .name (hostEffects state)
+                            )
+                                |> Expect.equal ( Just ( "Taylor", True ), List.repeat 11 "set_layer_visible" ++ [ "set_hotspot" ] )
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -213,7 +217,7 @@ suite =
                 \_ ->
                     run "let a = define_actor(\"Taylor\", { init = 100 })\nreturn a.init"
                         |> Expect.equal (Ok (Number 100))
-            , test "an effect init() itself queues (e.g. its own say_line) lands after create_actor/set_hotspot, in call order" <|
+            , test "an effect init() itself queues (e.g. its own say_line) lands after set_hotspot, in call order" <|
                 \_ ->
                     case
                         runWithState
@@ -229,7 +233,7 @@ suite =
                     of
                         Ok ( _, state ) ->
                             List.map .name (hostEffects state)
-                                |> Expect.equal ("create_actor" :: List.repeat 11 "set_layer_visible" ++ [ "set_hotspot", "say_line" ])
+                                |> Expect.equal (List.repeat 11 "set_layer_visible" ++ [ "set_hotspot", "say_line" ])
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -433,14 +437,40 @@ suite =
                         |> Result.map (Tuple.second >> hostEffects >> List.filter (\effect -> effect.name == "say_line") >> List.map .args)
                         |> Expect.equal (Ok [ [ Number 1000, String "A", String "B" ], [ Number 1000, String "A" ] ])
             ]
+        , describe "_attach_scene, from define_scene" <|
+            let
+                diner =
+                    Scene.make "Diner"
+
+                defined =
+                    worldWithDefineHelpers
+                        |> Zak.updateGame (\g -> { g | scenes = Zipper.singleton { diner | id = 3 }, actors = Dict.singleton 3001 (Actor.make 3001 "radio") })
+                        |> Zak.run "return define_scene(\"Diner\", { radio = define_object(\"radio\", { initial_state = \"on\" }) })"
+                        |> Result.mapError Zak.errorProblem
+            in
+            [ test "gives the scene its table as it's defined" <|
+                \_ ->
+                    defined
+                        |> Result.map (\( table, world ) -> (Zipper.current (Zak.game world).scenes).zakBehavior == Just table)
+                        |> Expect.equal (Ok True)
+            , test "gives each object its table, in its initial state, as the scene is defined" <|
+                \_ ->
+                    defined
+                        |> Result.map
+                            (\( table, world ) ->
+                                Script.actor 3001 (Zak.game world)
+                                    |> Maybe.map (\radio -> ( radio.zakBehavior == Zak.getField "radio" table world, radio.state ))
+                            )
+                        |> Expect.equal (Ok (Just ( True, Just "on" )))
+            ]
         , describe "time(), the real gametime()" <|
             [ test "is 0 before the game sets it" <|
                 \_ ->
                     run "return time()"
                         |> Expect.equal (Ok (Number 0))
-            , test "gives back what the game set last" <|
+            , test "gives back the game's time" <|
                 \_ ->
-                    Zak.run "return time()" (worldWithDefineHelpers |> Natives.setTime 2.5 |> Natives.setTime 4.25)
+                    Zak.run "return time()" (worldWithDefineHelpers |> Zak.updateGame (\g -> { g | gameTime = 4.25 }))
                         |> Result.map Tuple.first
                         |> Result.mapError Zak.errorProblem
                         |> Expect.equal (Ok (Number 4.25))

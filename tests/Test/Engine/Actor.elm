@@ -9,7 +9,7 @@ import Engine.Actor as Actor exposing (Actor)
 import Engine.Motor as Motor
 import Engine.Animation as Animation exposing (Animation, Content(..), Layer, Playback(..))
 import Engine.Direction exposing (Direction(..))
-import Engine.Natives as Natives
+import Engine.Script.System as ScriptSystem
 import Engine.Scene as Scene
 import Engine.Sound as Sound
 import Expect
@@ -34,7 +34,7 @@ testLayer name =
 
 
 {-| A fresh world seeded with both `Engine.Actor.natives` (the natives
-under test) and `Engine.Natives.natives` (`_create_actor`/
+under test) and `Engine.Script.System.natives` (`_create_actor`/
 `_register_global`, needed by `define_actor`'s own Zak body) -- via
 `initialWorld`/`runIncremental`, not `run`, since these tests need to
 inspect the queued effects (`Zak.takeEffects`) afterward, not just a script's own return
@@ -46,7 +46,7 @@ hand-synced mirror (`elm-test` can't fetch the real file the way
 -}
 runWithState : String -> Result Problem ( Value, World Game )
 runWithState =
-    runWithNatives (Natives.natives ++ ScriptActor.natives ++ Sound.natives)
+    runWithNatives (ScriptSystem.natives ++ ScriptActor.natives ++ Sound.natives)
 
 
 {-| `runWithState` plus the `Scene.*` and `Sound.*` natives, for the door
@@ -55,7 +55,7 @@ closing play a sound).
 -}
 runWithScene : String -> Result Problem ( Value, World Game )
 runWithScene =
-    runWithNatives (Natives.natives ++ ScriptActor.natives ++ Scene.natives ++ Sound.natives)
+    runWithNatives (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives ++ Sound.natives)
 
 
 {-| The walk effects a script queued (`walk_to_position`/`walk_to_object`),
@@ -1308,14 +1308,13 @@ suite =
                         """
                 of
                     Ok ( _, state ) ->
-                        -- define_actor's own create_actor/hide_default_layers
-                        -- (11 set_layer_visible calls)/set_hotspot effects land
+                        -- define_actor's own hide_default_layers (11
+                        -- set_layer_visible calls)/set_hotspot effects land
                         -- first, matching real push order -- still proves
                         -- accumulation isn't reversed.
                         List.map .name (hostEffects state)
                             |> Expect.equal
-                                ("create_actor"
-                                    :: List.repeat 11 "set_layer_visible"
+                                (List.repeat 11 "set_layer_visible"
                                     ++ [ "set_hotspot", "say_line", "walk_to_position", "shut_up" ]
                                 )
 

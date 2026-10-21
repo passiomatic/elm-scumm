@@ -2,7 +2,7 @@
 #
 #  Tentative: Diner becomes the game's new startup scene, wiring a real
 #  scene's geometry (src/Game/Diner.json, decoded by Engine.Scene) together
-#  with Zak-defined scene behavior (this file), via Engine.Boot.attachBehaviors
+#  with Zak-defined scene behavior (this file), via define_scene's _attach_scene
 #  and Scene.runEnter/runExit.
 #
 #  This is NOT a faithful port of the real src/Game/Diner.dinky -- checked
@@ -22,8 +22,8 @@
 #  table -- matching Diner.dinky's own real structure (every object sits as
 #  a sibling field inside the one DEFINE_ROOM("Diner", {...}) table, not as
 #  a separate top-level definition), rather than the flat top-level `let`s
-#  this file used before Engine.Boot.attachAll learned to discover a
-#  define_object nested inside a define_scene's own fields. Each id still
+#  this file used before the engine learned to attach a define_object
+#  nested inside a define_scene's own fields. Each id still
 #  matches the id `Engine.Actor.objectActors` already stamped onto its own
 #  Diner.json geometry. hotDogMachine/fireball/fireball1-6/star1-3/starB1-2
 #  are bare `{}` in the real source too -- nothing to port. Everything else
@@ -72,7 +72,7 @@
 # its `Actor.place_at` calls below can resolve them -- `main()`'s own
 # order (`define_all_actors()` before `defineDiner()`) guarantees that.
 # `define_scene` registering its own result as a global
-# (`Engine.Natives`' own `bindGlobal`) is what makes `Diner` still
+# (`_register_global`) is what makes `Diner` still
 # resolvable everywhere else despite being defined from inside this
 # function -- ordinary Zak `let` alone couldn't. Body left at its
 # original indentation (not re-indented one level deeper) -- a purely

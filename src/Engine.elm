@@ -241,7 +241,6 @@ type WorldChange
     | ActorPlayAnimation ActorId String Bool
     | ActorSetState ActorId String Bool
     | SceneEnterFrom ActorId ActorId
-    | CreateActor ActorId String Value
     | SelectActor ActorId
     | ActorPlaceAtPosition ActorId SceneId Vec2 (Maybe Direction)
     | ActorPlaceAtObject ActorId SceneId ActorId
@@ -271,7 +270,7 @@ type WorldChange
 
 {-| The `WorldChange` an `Effect` describes, once taken out of the world
 (`Zak.takeEffects`): a native's effect (`Zak.emitEffect`, from
-`Engine.Actor`/`Engine.Scene`/`Engine.Natives`) by its name and
+`Engine.Actor`/`Engine.Scene`/`Engine.Sound`) by its name and
 arguments, or a script's `Debug.log*` line as a `ScriptLog`, so it reaches
 the console in order with everything else the script asked for.
 
@@ -319,9 +318,6 @@ hostChange effectName args =
 
         ( "set_state", [ Number id, String state, Bool instant ] ) ->
             Just (ActorSetState (round id) state instant)
-
-        ( "create_actor", [ Number id, String name, table ] ) ->
-            Just (CreateActor (round id) name table)
 
         ( "select_actor", [ Number id ] ) ->
             Just (SelectActor (round id))

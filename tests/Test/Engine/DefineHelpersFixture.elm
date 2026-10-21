@@ -17,7 +17,7 @@ type checks (`_create_hover_name`'s `is_function`, ...) come from Zak's
 own stdlib now.
 
 Every test that used to get `define_actor`/`define_scene`/`define_object`
-"for free" via `Dict.union Engine.Natives.natives ...` (back when they
+"for free" via `Dict.union Engine.Script.System.natives ...` (back when they
 were `Zak.nativeExpression` entries seeded unconditionally into frame `0`) now
 runs these sources explicitly instead, via `loadHelpers`, mirroring
 exactly how `Boot.zak` itself pulls them in for real. `systemHelpersSource` also carries the click →
@@ -313,6 +313,7 @@ systemHelpersSource =
                 _add_undefined_object(table, key, id, scene.id)
                 return nil
             end)
+            _attach_scene(table)
         end
         _register_global(name, table)
         return table

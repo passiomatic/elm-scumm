@@ -10,7 +10,7 @@ import Engine.Animation as Animation
 import Engine.Curve as Curve
 import Engine.Direction exposing (Direction(..))
 import Engine.Motor as Motor
-import Engine.Natives as Natives
+import Engine.Script.System as ScriptSystem
 import Engine.Pathfinding as Pathfinding
 import Engine.Camera as Camera
 import Engine.Script as Script exposing (Game)
@@ -34,11 +34,11 @@ carrying a game with one placeholder scene and no actors yet.
 freshWorld : World Game
 freshWorld =
     Zak.init DefineHelpersFixture.emptyGame
-        (Natives.natives ++ ScriptActor.natives ++ Sound.natives ++ ScriptThread.natives)
+        (ScriptSystem.natives ++ ScriptActor.natives ++ Sound.natives ++ ScriptThread.natives)
         |> DefineHelpersFixture.seedScenes
 
 
-{-| A fresh world seeded with both `Engine.Natives.natives` (`_create_actor`/
+{-| A fresh world seeded with both `Engine.Script.System.natives` (`_create_actor`/
 `_register_global`, the two raw-heap primitives `define_actor`/
 `define_scene` still need) and `Engine.Actor.natives` (`say_line`/
 `shut_up`/`walk_to`, so a verb body can actually queue an effect) --
@@ -116,9 +116,6 @@ exact layer name/hotspot rect.
 isDefineActorNoise : WorldChange -> Bool
 isDefineActorNoise change =
     case change of
-        CreateActor _ _ _ ->
-            True
-
         ActorSetLayerVisible _ _ _ ->
             True
 
@@ -1555,8 +1552,8 @@ inTriggerSuite =
                     |> Expect.equal (Ok (Bool False))
         , test "actors the game doesn't have are an error" <|
             \_ ->
-                run "let taylor = define_actor(\"Taylor\", {})\nlet trigger = define_actor(\"inJailTrigger\", {})\nreturn Actor.in_trigger(taylor, trigger)"
-                    |> Expect.equal (Err (Problem "the game has no actor with id 1000"))
+                run "return Actor.in_trigger({ _id = 1500 }, { _id = 1501 })"
+                    |> Expect.equal (Err (Problem "the game has no actor with id 1500"))
         , test "an actor that isn't a table is a TypeError" <|
             \_ ->
                 run "let trigger = define_actor(\"inJailTrigger\", {})\nreturn Actor.in_trigger(1, trigger)"

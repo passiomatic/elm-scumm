@@ -552,10 +552,9 @@ the gap where Diner's 49 scene objects (hot dogs, cash register, doors,
 walk-to spots, ...) were rendered by `Engine.Scene`'s own WebGL pipeline
 but didn't exist as `Actor`s at all: not clickable (`findAt` only ever
 sees `model.actors`), not walkable-to, not Zak-scriptable. Once these are
-merged into `model.actors` *before* `Engine.Boot.attachBehaviors` runs,
-that already-generic by-id attachment picks up a matching
-`define_actor("hotDog1", {...})` automatically -- no changes needed
-there. Replaces the old, never-wired-in `Engine.Scene.BoundObject`/`bind`
+in the game *before* the boot scripts run, `define_scene` attaches each
+`define_object` it holds to its object by id (`Engine.Script.System`'s
+`_attach_scene`). Replaces the old, never-wired-in `Engine.Scene.BoundObject`/`bind`
 design with a real `Actor` directly, rather than a separate bridge type.
 
 Allocates the objects' ids: `nextId` onward, in file order, returning the
@@ -1874,8 +1873,7 @@ stopWalkingNative args world =
 
 {-| `Actor.select(actor)` — establishes `actor` as the live "current
 actor" selection, the Zak-settable replacement for what used to be a
-hardcoded `heroId` Elm constant. Dual-write, matching
-`Engine.Natives.createActor`'s own established shape: (a) binds the whole
+hardcoded `heroId` Elm constant. Dual-write: (a) binds the whole
 table into the reserved `_current_actor` global (`Zak.setGlobal`, as
 `Scene.stampCurrent` does for `_current_scene`) -- so
 `Actor.current()`/`Actor.current().name`/etc.

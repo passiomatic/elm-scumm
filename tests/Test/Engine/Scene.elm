@@ -10,7 +10,7 @@ import List.Zipper as Zipper
 import Engine.Actor as EngineActor
 import Engine.Animation exposing (Animation, Content(..))
 import Engine.Direction exposing (Direction(..))
-import Engine.Natives as Natives
+import Engine.Script.System as ScriptSystem
 import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
 import Engine.Sound as Sound
@@ -218,7 +218,7 @@ decode input =
         |> Result.mapError Json.Decode.errorToString
 
 
-{-| A fresh world seeded with `Engine.Natives.natives` (`_create_actor`/
+{-| A fresh world seeded with `Engine.Script.System.natives` (`_create_actor`/
 `_register_global`, needed by `define_scene`'s own Zak body),
 `Engine.Actor.natives` (`say_line`, so an `enter`/`exit` body can actually
 queue an effect), and `Engine.Scene.natives` (`Scene.enter_from`/
@@ -248,7 +248,7 @@ runWithStateResult : String -> Result Problem ( Value, World Game )
 runWithStateResult source =
     let
         state0 =
-            (Zak.init DefineHelpersFixture.emptyGame (Natives.natives ++ ScriptActor.natives ++ Scene.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
+            (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
 
         state1 =
             DefineHelpersFixture.loadHelpers state0
@@ -1018,7 +1018,7 @@ suite =
             \_ ->
                 let
                     state1 =
-                        (Zak.init DefineHelpersFixture.emptyGame (Natives.natives ++ ScriptActor.natives ++ Scene.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
+                        (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
 
                     ( sceneTable, state2 ) =
                         Zak.newTable [] state1

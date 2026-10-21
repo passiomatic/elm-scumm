@@ -7,28 +7,28 @@ import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation exposing (Animation, Content(..), Playback(..))
 import Engine.Boot as Boot exposing (BootError)
 import Engine.Rect as Rect
-import Engine.Natives as Natives
-import Engine.Scene as Scene
+import Engine.Script.System as ScriptSystem
+import Engine.Scene as Scene exposing (Scene)
 import Engine.Sound as Sound
 import Expect
-import List.Zipper as Zipper
+import List.Zipper as Zipper exposing (Zipper)
 import Set
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
-import Zak exposing (Error, Problem(..), Value(..))
+import Zak exposing (Error, Problem(..), Value(..), World)
 import Engine.Script exposing (Game)
 import Engine.Script.Actor as ScriptActor
 
 
-{-| `Engine.Boot.attachBehaviors` no longer applies the `WorldChange`s a
-`.zak` boot chain queues (`CreateActor`/`ActorPlaceAtPosition`/`ActorSetHotspot`/
-`ActorSetLayerVisible`/`ActorSetIgnoresWalkboxes`) itself -- that's now
+{-| `Engine.Boot.run` doesn't apply the `WorldChange`s a `.zak` boot chain
+queues (`ActorPlaceAtPosition`/`ActorSetHotspot`/
+`ActorSetLayerVisible`/`ActorSetIgnoresWalkboxes`) itself -- that's
 `Main.elm`'s own `applyChangesHelp`'s job, the exact same function live
 gameplay already uses (see `Engine.Boot`'s own doc for why the module
 used to keep its own separate copy of this, and why that was a real,
 already-bitten source of bugs). `Main.applyChangesHelp` isn't exposed
 (`Main` only exposes `main`), so this test module keeps a small,
-test-only mirror of just the subset `attachBehaviors`' own boot-time
+test-only mirror of just the subset the boot
 tests actually exercise -- not a production reimplementation, just enough
 to turn a `List WorldChange` back into a `Dict ActorId Actor` for
 assertions.
@@ -60,9 +60,6 @@ defineHelperFiles =
 applyTestChange : WorldChange -> Dict ActorId Actor -> Dict ActorId Actor
 applyTestChange change actors =
     case change of
-        CreateActor id name value ->
-            Dict.insert id (Actor.make id name |> Actor.setZakBehavior value) actors
-
         ActorPlaceAtPosition actorId sceneId pos _ ->
             Dict.update actorId (Maybe.map (\a -> { a | sceneId = Just sceneId, position = pos })) actors
 
@@ -97,12 +94,12 @@ applyTestChange change actors =
 {-| The synthetic sources this test's own assertions need -- deliberately
 NOT the real `Boot.zak`/`Diner.zak` content (now fetched at runtime, per
 `Engine.Boot`'s own doc, rather than compiled in): a unit test for
-`attachBehaviors`'s attach/harvest logic shouldn't depend on the real
+booting shouldn't depend on the real
 game's actual dialogue, just on there being a `$Hero`/`Sheriff` actor and
 a `Diner` scene shaped the way the assertions below expect.
 
 Keyed by relative-to-`Game/` path, matching `Manifest.sources`' own
-convention -- `"Boot.zak"` is the one `attachBehaviors` actually runs;
+convention -- `"Boot.zak"` is the one `Boot.run` actually runs;
 it `include`s `"Scenes/Diner.zak"` itself (proving both the same
 cross-file "later file sees an earlier file's globals" property the
 old, external `sourceUrls` list used to guarantee externally, *and*
@@ -111,11 +108,11 @@ that a subfolder file's own include call names its real path, matching
 the now-required `main`.
 
 `define_actor`/`define_scene` bind their own result into the global frame
-themselves (`Engine.Natives`' own `bindGlobal`) -- matching the real
+themselves (`_create_actor`, `_register_global`) -- matching the real
 `Boot.zak`/`Diner.zak`, every actor/scene here is defined from *inside* a
 function called from `main`, not via a bare top-level `let`. That's not
 just style: a bare top-level `let Sheriff = define_actor(...)` would have
-`let`'s own binding and `bindGlobal`'s land in the very same frame (the
+`let`'s own binding and `_create_actor`'s land in the very same frame (the
 global one), so the second one to run collides with the first
 (`AlreadyDefined "Sheriff"`) -- nesting inside a function sidesteps that
 entirely, since the function's own `let` lands in its own call frame, not
@@ -186,31 +183,48 @@ testSources =
         )
 
 
-{-| A fresh world plus a `Zipper Scene` containing just a bare "Diner" scene
-(no matching Elm-side Zak behavior test needs the scene's own other fields).
+{-| Boots `testSources` in a fresh world whose game has `actors` and just a
+bare "Diner" scene (no matching Elm-side Zak behavior test needs the
+scene's own other fields).
 -}
 freshWorld actors =
     let
         state =
-            (Zak.init DefineHelpersFixture.emptyGame (Natives.natives ++ ScriptActor.natives ++ Sound.natives ++ Boot.natives testSources) |> DefineHelpersFixture.seedScenes)
-
-        scenes =
-            Zipper.singleton (Scene.make "Diner")
+            (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Sound.natives ++ Boot.natives testSources) |> DefineHelpersFixture.seedScenes)
     in
-    Boot.attachBehaviors testSources state actors scenes
+    bootInto testSources actors dinerScenes state
+
+
+{-| Just the Diner, with the id the tests' scene data gives it.
+-}
+dinerScenes : Zipper Scene
+dinerScenes =
+    let
+        diner =
+            Scene.make "Diner"
+    in
+    Zipper.singleton { diner | id = 3 }
+
+
+{-| `Boot.run` on `world`, its game holding `actors` and `scenes` first:
+the changes `main()` queued, and the actors, scenes and world after it.
+-}
+bootInto : Dict String String -> Dict ActorId Actor -> Zipper Scene -> World Game -> Result BootError { changes : List WorldChange, actors : Dict ActorId Actor, scenes : Zipper Scene, state : World Game }
+bootInto sources actors scenes world =
+    world
+        |> Zak.updateGame (\g -> { g | actors = actors, scenes = scenes })
+        |> Boot.run sources
+        |> Result.map (\( changes, booted ) -> { changes = changes, actors = (Zak.game booted).actors, scenes = (Zak.game booted).scenes, state = booted })
 
 
 suite : Test
 suite =
-    describe "Engine.Boot.attachBehaviors"
+    describe "Engine.Boot.run"
         [ test "Sheriff and Hero both end up with a zakBehavior whose _id matches, and Sheriff's verb_talkto is callable" <|
             \_ ->
                 let
                     actors =
-                        Dict.fromList
-                            [ ( 1000, Actor.make 1000 "The hero" )
-                            , ( 1001, Actor.make 1001 "Sheriff" )
-                            ]
+                        Dict.empty
                 in
                 case freshWorld actors of
                     Ok result ->
@@ -234,40 +248,36 @@ suite =
                                     ()
 
                             _ ->
-                                Expect.fail "expected both $Hero and Sheriff to survive attachBehaviors"
+                                Expect.fail "expected both $Hero and Sheriff to survive the boot"
 
                     Err err ->
-                        Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
-        , test "an actor id in the dict but not defined by any source is left with zakBehavior = Nothing" <|
+                        Expect.fail ("boot failed: " ++ Debug.toString err)
+        , test "an actor the game has but no source defines is left with zakBehavior = Nothing" <|
             \_ ->
                 let
                     actors =
                         Dict.fromList
-                            [ ( 1000, Actor.make 1000 "The hero" )
-                            , ( 1001, Actor.make 1001 "Sheriff" )
-                            , ( 1003, Actor.make 1003 "Bear" )
+                            [ ( 3999, Actor.make 3999 "bear" )
                             ]
                 in
                 case freshWorld actors of
                     Ok result ->
                         applyTestChanges result.changes result.actors
-                            |> Dict.get 1003
+                            |> Dict.get 3999
                             |> Maybe.map .zakBehavior
                             |> Expect.equal (Just Nothing)
 
                     Err err ->
-                        Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
-        , test "define_actor genuinely creates a real actor even with no matching entry in the given actors dict -- create_actor, not a match-by-id-only mechanism" <|
+                        Expect.fail ("boot failed: " ++ Debug.toString err)
+        , test "define_actor puts a new character in the game, with its table, the moment it's defined" <|
             \_ ->
                 let
-                    -- Neither "$Hero" nor "Sheriff" present beforehand -- both are
-                    -- still defined by testSources' own define_actor calls, so
-                    -- Engine.Natives.defineActor's create_actor effect (drained and
-                    -- applied by this module's own applyBootChange) creates them
-                    -- regardless, exactly as it would for the real game's own
-                    -- Boot.zak/Diner.zak (see this module's own doc).
+                    -- Neither "$Hero" nor "Sheriff" present beforehand --
+                    -- testSources' own define_actor calls create both
+                    -- (`_create_actor`), exactly as they do for the real
+                    -- game's own Boot.zak/Diner.zak.
                     actors =
-                        Dict.singleton 1004 (Actor.make 1004 "Note")
+                        Dict.singleton 3998 (Actor.make 3998 "note")
                 in
                 case freshWorld actors of
                     Ok result ->
@@ -280,22 +290,19 @@ suite =
                         in
                         Expect.all
                             [ \_ -> Dict.size newActors |> Expect.equal 3
-                            , \_ -> Dict.get 1004 newActors |> Maybe.map .zakBehavior |> Expect.equal (Just Nothing)
+                            , \_ -> Dict.get 3998 newActors |> Maybe.map .zakBehavior |> Expect.equal (Just Nothing)
                             , \_ -> Dict.get 1000 newActors |> Maybe.andThen .zakBehavior |> Maybe.andThen (Engine.actorId newState) |> Expect.equal (Just 1000)
                             , \_ -> Dict.get 1001 newActors |> Maybe.andThen .zakBehavior |> Maybe.andThen (Engine.actorId newState) |> Expect.equal (Just 1001)
                             ]
                             ()
 
                     Err err ->
-                        Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+                        Expect.fail ("boot failed: " ++ Debug.toString err)
         , test "a boot-defined actor gets a real, non-zero hotspot -- regression test for a real bug: applyBootChange originally had no ActorSetHotspot branch, silently dropping define_actor's own default set_hotspot effect at boot (only Main.elm's live applyChangesHelp handled it), so every boot-defined actor kept Actor.make's zero-size hotspot despite define_actor visibly 'setting' one" <|
             \_ ->
                 let
                     actors =
-                        Dict.fromList
-                            [ ( 1000, Actor.make 1000 "The hero" )
-                            , ( 1001, Actor.make 1001 "Sheriff" )
-                            ]
+                        Dict.empty
                 in
                 case freshWorld actors of
                     Ok result ->
@@ -305,15 +312,12 @@ suite =
                             |> Expect.notEqual (Just Rect.zero)
 
                     Err err ->
-                        Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+                        Expect.fail ("boot failed: " ++ Debug.toString err)
         , test "a boot-defined actor's hiddenLayers matches the real hide_default_layers baseline -- proves Engine.Boot.applyBootChange actually applies ActorSetLayerVisible at boot too, not just ActorSetHotspot (the exact same class of bug just fixed for hotspots)" <|
             \_ ->
                 let
                     actors =
-                        Dict.fromList
-                            [ ( 1000, Actor.make 1000 "The hero" )
-                            , ( 1001, Actor.make 1001 "Sheriff" )
-                            ]
+                        Dict.empty
                 in
                 case freshWorld actors of
                     Ok result ->
@@ -328,15 +332,12 @@ suite =
                                 )
 
                     Err err ->
-                        Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+                        Expect.fail ("boot failed: " ++ Debug.toString err)
         , test "the Diner scene (matched by id, not by Dict ActorId) ends up with a zakBehavior whose enter field is callable" <|
             \_ ->
                 let
                     actors =
-                        Dict.fromList
-                            [ ( 1000, Actor.make 1000 "The hero" )
-                            , ( 1001, Actor.make 1001 "Sheriff" )
-                            ]
+                        Dict.empty
                 in
                 case freshWorld actors of
                     Ok result ->
@@ -356,18 +357,15 @@ suite =
                                     ()
 
                             Nothing ->
-                                Expect.fail "expected the Diner scene to have a zakBehavior after attachBehaviors"
+                                Expect.fail "expected the Diner scene to have a zakBehavior after the boot"
 
                     Err err ->
-                        Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+                        Expect.fail ("boot failed: " ++ Debug.toString err)
         , test "calling the Diner scene's enter hook via Scene.runEnter queues a say_line effect" <|
             \_ ->
                 let
                     actors =
-                        Dict.fromList
-                            [ ( 1000, Actor.make 1000 "The hero" )
-                            , ( 1001, Actor.make 1001 "Sheriff" )
-                            ]
+                        Dict.empty
                 in
                 case freshWorld actors of
                     Ok result ->
@@ -391,15 +389,13 @@ suite =
                             |> Expect.equal True
 
                     Err err ->
-                        Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+                        Expect.fail ("boot failed: " ++ Debug.toString err)
         , test "a define_object nested inside the Diner scene's own table (not a top-level let) still attaches, by recursing into the scene's fields" <|
             \_ ->
                 let
                     actors =
                         Dict.fromList
-                            [ ( 1000, Actor.make 1000 "The hero" )
-                            , ( 1001, Actor.make 1001 "Sheriff" )
-                            , ( 3000, Actor.make 3000 "hotDog1" )
+                            [ ( 3000, Actor.make 3000 "hotDog1" )
                             ]
                 in
                 case freshWorld actors of
@@ -423,18 +419,16 @@ suite =
                                     ()
 
                             Nothing ->
-                                Expect.fail "expected hotDog1 to survive attachBehaviors"
+                                Expect.fail "expected hotDog1 to survive the boot"
 
                     Err err ->
-                        Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+                        Expect.fail ("boot failed: " ++ Debug.toString err)
         , test "an object in the scene data that the script didn't define still gets a table in its scene, with its name and ids, and can't be clicked" <|
             \_ ->
                 let
                     actors =
                         Dict.fromList
-                            [ ( 1000, Actor.make 1000 "The hero" )
-                            , ( 1001, Actor.make 1001 "Sheriff" )
-                            , ( 3000, Actor.make 3000 "hotDog1" )
+                            [ ( 3000, Actor.make 3000 "hotDog1" )
                             , ( 3002, Actor.make 3002 "daveSpot1" )
                             ]
                 in
@@ -460,15 +454,13 @@ suite =
                             ()
 
                     Err err ->
-                        Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+                        Expect.fail ("boot failed: " ++ Debug.toString err)
         , test "a definition's initial_state sets the object's state and settles it on that animation" <|
             \_ ->
                 let
                     actors =
                         Dict.fromList
-                            [ ( 1000, Actor.make 1000 "The hero" )
-                            , ( 1001, Actor.make 1001 "Sheriff" )
-                            , ( 3001, Actor.make 3001 "radio" )
+                            [ ( 3001, Actor.make 3001 "radio" )
                             , ( 3000, Actor.make 3000 "hotDog1" )
                             ]
                 in
@@ -491,7 +483,7 @@ suite =
                             ()
 
                     Err err ->
-                        Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+                        Expect.fail ("boot failed: " ++ Debug.toString err)
         , test "an initial_state authored to loop keeps looping (the Diner's hot dogs), one that isn't settles, one the art lacks warns" <|
             \_ ->
                 let
@@ -531,15 +523,13 @@ suite =
 
                     actors =
                         Dict.fromList
-                            [ ( 1000, Actor.make 1000 "The hero" )
-                            , ( 1001, Actor.make 1001 "Sheriff" )
-                            , ( 3000, Actor.make 3000 "hotDog1" |> inDiner )
+                            [ ( 3000, Actor.make 3000 "hotDog1" |> inDiner )
                             , ( 3001, Actor.make 3001 "radio" |> inDiner )
                             , ( 3002, Actor.make 3002 "daveSpot1" |> inDiner )
                             ]
 
                     state =
-                        Zak.init DefineHelpersFixture.emptyGame (Natives.natives ++ ScriptActor.natives ++ Sound.natives ++ Boot.natives hotDogSources) |> DefineHelpersFixture.seedScenes
+                        Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Sound.natives ++ Boot.natives hotDogSources) |> DefineHelpersFixture.seedScenes
 
                     hotDogSources =
                         Dict.insert "Scenes/Diner.zak"
@@ -555,7 +545,7 @@ suite =
                             """
                             testSources
                 in
-                case Boot.attachBehaviors hotDogSources state actors scenes of
+                case bootInto hotDogSources actors scenes state of
                     Ok result ->
                         Expect.all
                             [ \_ ->
@@ -583,7 +573,7 @@ suite =
                             ()
 
                     Err err ->
-                        Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+                        Expect.fail ("boot failed: " ++ Debug.toString err)
         , test "create_actor + place_at together: a freshly-defined actor with no pre-existing entry at all ends up placed in a real scene, at a real position -- the real create_actor/place_at boot flow, matching Coroner's own Diner.zak/Boot.zak setup" <|
             \_ ->
                 let
@@ -629,12 +619,12 @@ suite =
                             )
 
                     state =
-                        (Zak.init DefineHelpersFixture.emptyGame (Natives.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                        (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
 
                     scenes =
-                        Zipper.singleton (Scene.make "Diner")
+                        dinerScenes
                 in
-                case Boot.attachBehaviors sources state Dict.empty scenes of
+                case bootInto sources Dict.empty scenes state of
                     Ok result ->
                         let
                             newActors =
@@ -656,11 +646,11 @@ suite =
                                 Expect.fail "expected Coroner to have been created by define_actor's own create_actor effect"
 
                     Err err ->
-                        Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+                        Expect.fail ("boot failed: " ++ Debug.toString err)
         , describe "include/main -- the load model that replaced the old, order-sensitive sourceUrls list" <|
             [ test "every game native resolves: a world built with the same natives as Main.initPlaying queues no log, so no native expression is broken" <|
                 \_ ->
-                    Zak.init DefineHelpersFixture.emptyGame (Natives.natives ++ ScriptActor.natives ++ Scene.natives ++ Boot.natives testSources)
+                    Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives ++ Boot.natives testSources)
                         |> Zak.takeEffects
                         |> Tuple.first
                         |> Expect.equal []
@@ -671,12 +661,12 @@ suite =
                             Dict.singleton "Boot.zak" "let x = 1"
 
                         state =
-                            (Zak.init DefineHelpersFixture.emptyGame (Natives.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
 
                         scenes =
-                            Zipper.singleton (Scene.make "Diner")
+                            dinerScenes
                     in
-                    case Boot.attachBehaviors sources state Dict.empty scenes of
+                    case bootInto sources Dict.empty scenes state of
                         Err (Boot.ScriptError error) ->
                             Zak.errorProblem error |> Expect.equal (UndefinedName "main")
 
@@ -686,12 +676,12 @@ suite =
                 \_ ->
                     let
                         state =
-                            (Zak.init DefineHelpersFixture.emptyGame (Natives.natives ++ ScriptActor.natives ++ Boot.natives Dict.empty) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Boot.natives Dict.empty) |> DefineHelpersFixture.seedScenes)
 
                         scenes =
-                            Zipper.singleton (Scene.make "Diner")
+                            dinerScenes
                     in
-                    Boot.attachBehaviors Dict.empty state Dict.empty scenes
+                    bootInto Dict.empty Dict.empty scenes state
                         |> Expect.equal (Err Boot.BootFileNotFound)
             , test "including a path with no matching entry in the fetched map is a real IncludeNotFound, not a silent no-op" <|
                 \_ ->
@@ -704,12 +694,12 @@ suite =
                                 """
 
                         state =
-                            (Zak.init DefineHelpersFixture.emptyGame (Natives.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
 
                         scenes =
-                            Zipper.singleton (Scene.make "Diner")
+                            dinerScenes
                     in
-                    case Boot.attachBehaviors sources state Dict.empty scenes of
+                    case bootInto sources Dict.empty scenes state of
                         Err (Boot.ScriptError error) ->
                             Zak.errorProblem error |> Expect.equal (IncludeNotFound "Nonexistent.zak")
 
@@ -730,7 +720,7 @@ suite =
                                 """
 
                         state =
-                            Zak.init DefineHelpersFixture.emptyGame (Natives.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes
+                            Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes
 
                         logged change =
                             case change of
@@ -740,7 +730,7 @@ suite =
                                 _ ->
                                     Nothing
                     in
-                    case Boot.attachBehaviors sources state Dict.empty (Zipper.singleton (Scene.make "Diner")) of
+                    case bootInto sources Dict.empty dinerScenes state of
                         Ok result ->
                             ( List.filterMap logged result.changes, Zak.hasThreads Engine.gameThreadsOwner result.state )
                                 |> Expect.equal ( [ "before" ], True )
@@ -770,12 +760,12 @@ suite =
                                 )
 
                         state =
-                            (Zak.init DefineHelpersFixture.emptyGame (Natives.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
 
                         scenes =
-                            Zipper.singleton (Scene.make "Diner")
+                            dinerScenes
                     in
-                    case Boot.attachBehaviors sources state Dict.empty scenes of
+                    case bootInto sources Dict.empty scenes state of
                         Ok result ->
                             applyTestChanges result.changes result.actors
                                 |> Dict.get 1000
@@ -784,6 +774,6 @@ suite =
                                 |> Expect.equal (Just 1000)
 
                         Err err ->
-                            Expect.fail ("attachBehaviors failed: " ++ Debug.toString err)
+                            Expect.fail ("boot failed: " ++ Debug.toString err)
             ]
         ]

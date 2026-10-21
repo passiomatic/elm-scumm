@@ -144,10 +144,9 @@ to decode from directly.
 **`objects[]` no longer merges with a `define_scene` table's own fields
 here.** That design (`BoundObject`/`bind`) was replaced by
 `Engine.Actor.objectActors`, which builds a real `Actor` per object
-instead of a separate bridge type — `Engine.Boot.attachAll`'s existing,
-already-generic by-id matching then attaches any `define_actor` a `.zak`
-file defines for one, the same mechanism every other actor already goes
-through, rather than a scene-specific merge step of its own.
+instead of a separate bridge type — `define_scene` then attaches each
+`define_object` it holds to its object by id (`Engine.Script.System`'s
+`_attach_scene`).
 
 -}
 
@@ -436,7 +435,7 @@ they default here exactly as `make` does (no-op closures, no attached
 Zak table), the same two-step shape `Actor.make`/`Actor.setZakBehavior`
 already follow: real behavior arrives later via `setZakBehavior` once a
 `define_scene` table for this same scene has been run and matched by id
-(in practice, `Engine.Boot.attachAll`).
+(`Engine.Script.System`'s `_attach_scene`).
 -}
 codec : Codec Scene
 codec =
@@ -607,8 +606,8 @@ isVoid scene =
 {-| A default, empty `Scene` -- real per-instance geometry (`layers`/
 `objects`/`size`/`scaling`/etc.) normally comes from decoding a real JSON
 asset (`codec`); this is what tests reach for instead. `zakBehavior`
-stays `Nothing` until `setZakBehavior` (in practice, `Engine.Boot.attachAll`
-matching a `define_scene` table by name) sets it -- the decoder
+stays `Nothing` until `setZakBehavior` (`_attach_scene`, matching a
+`define_scene` table by id) sets it -- the decoder
 (`codec`) defaults it the exact same way for a real, loaded scene.
 `id` is 0 until the scenes are numbered at load (`Main.startPlaying`).
 -}

@@ -8,7 +8,7 @@
 #  far. More system-level helpers may land in this file later, matching the
 #  real file's own broader role -- not a promise to build more now.
 #
-#  Used to live hardcoded as Elm string literals in `src/Engine/Natives.elm`
+#  Used to live hardcoded as Elm string literals in the engine
 #  (a `NativeZakExpr`) -- moved here once this project had a real
 #  `include`/`Boot.zak` mechanism to load it through, same reasoning as
 #  `ActorHelpers.zak`'s own header.
@@ -30,19 +30,20 @@
 #      documented in `Diner.zak`/`AStreet.zak`/`MainStreet.zak`'s own
 #      headers), not something this file's own move needs to reconcile.
 #
-#  `define_scene` calls `_register_global` -- the one thing that genuinely
-#  can't be Zak: makes an already-existing table's own name resolvable as a
-#  global everywhere else (`Diner`/`AStreet`/`MainStreet` already exist as
-#  real `Scene` records, loaded from JSON, before any Zak code ever runs --
-#  this doesn't *create* anything, unlike `define_actor`'s own
-#  `_create_actor`). Still a real native, seeded by `Engine.Natives.elm`.
+#  `define_scene` calls the two things that genuinely can't be Zak, both
+#  natives in `Engine.Script.System`: `_attach_scene`, which hands the scene
+#  and its objects to the engine (`Diner`/`AStreet`/`MainStreet` already
+#  exist as real `Scene` records, loaded from JSON, before any Zak code ever
+#  runs -- this doesn't *create* anything, unlike `define_actor`'s own
+#  `_create_actor`), and `_register_global`, which makes the table's own
+#  name resolvable as a global everywhere else.
 #
 #  `define_object` calls nothing Elm-only at all -- pure Zak, kept here
 #  rather than folded into `define_scene`'s own body since object definition
 #  is its own distinct concept in both the real source and this project's
-#  own `Engine.Boot.attachAll`/`collectNested` (which discovers a
-#  `define_object(...)` nested inside a `define_scene`'s own table, matching
-#  real Dinky's own nesting convention).
+#  own `_attach_scene` (which attaches each `define_object(...)` nested
+#  inside a `define_scene`'s own table, matching real Dinky's own nesting
+#  convention).
 #
 #  `define_scene` is currently a stub, deliberately not yet doing the one
 #  thing that would actually make it different from `define_actor`: flattening
@@ -65,10 +66,12 @@
 
 # Ids are the engine's, numbers, as in TWP: a scene's and each of its
 # objects' `_id` come from the scene data the engine loaded (`_scenes`,
-# seeded by `Engine.Boot.seedRooms`), stamped here when the scene is
+# seeded by `Engine.Boot.seedScenes`), stamped here when the scene is
 # defined -- TWP's `defineRoom`. A name is `_key`, and an object also gets
 # its scene's id as `_scene_id` (DeloresDev's `roomForID` looks it up).
-# Object names repeat across scenes (`star1`); their ids never do.
+# Object names repeat across scenes (`star1`); their ids never do. Then
+# `_attach_scene` hands the scene and its objects to the engine, so
+# whatever the script does to them next acts on the game.
 let define_scene = function(name, table):
     let scene = Table.get_default(_scenes, name, nil)
     if scene == nil:
@@ -94,6 +97,7 @@ let define_scene = function(name, table):
             _add_undefined_object(table, key, id, scene.id)
             return nil
         end)
+        _attach_scene(table)
     end
     _register_global(name, table)
     return table
@@ -411,7 +415,7 @@ end
 #  skipped. The caller waits for `body` to end, so it has to be a thread,
 #  as every script entry point is.
 #
-#  `_start_input_off` (`Engine.Natives`) starts `body` as a thread of the
+#  `_start_input_off` (`Engine.Script.System`) starts `body` as a thread of the
 #  engine's input-off owner, and input is off while that owner has threads
 #  (`Engine.isInputLocked`): the threads `body` starts keep it off too.
 #  The caller joins `body`'s own thread, as `breakwhilerunning(startthread

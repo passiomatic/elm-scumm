@@ -64,7 +64,7 @@ fromActor id actor =
 
 
 {-| Overlays a save file's per-instance fields onto an already-fully-formed
-`Actor` (one of the templates `Engine.Boot.attachBehaviors`/
+`Actor` (one of the templates `_create_actor`/
 `Actor.objectActors` already built, carrying its real zakBehavior) --
 everything `ActorState` doesn't carry (zakBehavior, motors,
 animation, state, use place) is left exactly as `actor` already had it.

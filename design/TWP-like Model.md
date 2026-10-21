@@ -112,7 +112,7 @@ A wait is TWP's `BreakWhileCond`: the native gives back a predicate on the game,
 
 ### What it costs
 
-- **elm-zak:** `World` and `Native` take the type parameter, and so does the interpreter's internal state, and with it its internal `Value`, since a native closes over the state. Mechanical, but it touches most of the package, as the typed-effects analysis found.
+- **elm-zak:** `World` and `Native` take the type parameter, and so does the interpreter's internal state. Its internal `Value` doesn't, since the function store keeps functions out of it (see the roadmap), which keeps the change much smaller than the typed-effects analysis feared.
 - **The public `Value` must not take the parameter,** or `Actor` (which holds a `Value`) and the game (which holds actors) would need each other, a circular import Elm forbids. elm-zak's planned function store does this: `FunctionRef` holds an id instead of the function (`design/Zak Public API.md`, "Comparing functions crashes"). It becomes a prerequisite.
 - **The engine:** the game's state (actors, scenes, sounds, camera) moves inside `Zak.World Game`, with `Main` keeping only what scripts never touch (UI, input, assets). Every native is rewritten from queuing an effect to changing the game. Large, but it can go one native at a time (below).
 - **Behavior:** actions now land at once instead of next frame. Scripts that relied on the delay, if any, need checking. TWP behaves the new way, so it's a move toward the reference, not away from it.
@@ -142,13 +142,13 @@ Both repos stay on `twp` together while the work goes on: elm-adventure builds f
 
 ### Phase A: elm-zak
 
-1. **The function store.** Today `FunctionRef` wraps the interpreter's own function value, closures included. It becomes an id into a function heap, as `TableRef` is.
+1. **The function store.** Done (elm-zak `c01c83c`, 2026-10-21). `FunctionRef` wrapped the interpreter's own function value, closures included; it's now an id into a function heap, as `TableRef` is.
    - The public `Value` then stays free of the type parameter, which the engine needs: its actors and scenes hold a `Value`.
    - Comparing two functions stops crashing.
    - A closure allocates when it's created, as a table does. With no garbage collection, closures created in a loop grow the heap, as tables already do.
 2. **The game parameter.**
    - `init : game -> List ( String, Native game ) -> World game`, plus `Zak.game` and `Zak.updateGame`.
-   - `World`, `Native`, and the interpreter's internal state and values take the parameter.
+   - `World`, `Native`, and the interpreter's internal state and functions take the parameter. Its values don't: since the function store, a `Value` holds no Elm function, so the parameter stops at the state, the function heap, threads and `Outcome`.
    - The standard library becomes polymorphic: its functions are written for any `game` (`State game -> ...`), so they work with every host's game and can't look inside it. That's signatures only, no logic: some 50 places in the standard-library modules, more in the interpreter.
 3. **Waits as predicates.** `nativeWaitingFunction` gives back a predicate instead of a named `Wait`, and `tick` checks it itself: the `Wait` type goes, and `tick` loses its extra argument. Whether the predicate gets the `game` or the whole `World game` is decided here (see "The pressure point").
 4. **Effects stay,** for logs and for hosts that want a queue; the engine just stops using them for actions. elm-zak's typed-effects proposal ("Effects and waits named by strings") is superseded, and recorded as such.

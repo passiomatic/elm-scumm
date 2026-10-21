@@ -1,6 +1,6 @@
 # TWP-like Model
 
-How TWP's engine and its Squirrel scripts work together, why ours keep hitting gaps where TWP's don't, and a proposal to bring ours closer to TWP while keeping Zak a separate language that knows nothing about the game. Written 2026-10-20, during the threads, input and cutscene work (`design/Cutscene.md`). Nothing here is decided.
+How TWP's engine and its Squirrel scripts work together, why ours keep hitting gaps where TWP's don't, and a proposal to bring ours closer to TWP while keeping Zak a separate language that knows nothing about the game. Written 2026-10-20, during the threads, input and cutscene work (`design/Cutscene.md`). Adopted the same day; the work is on the `twp` branch of both repos, merged back only if it succeeds. Zak stays a standalone repo and package (2026-10-21): the roadmap below goes as far as it can without compromising that.
 
 ## Why this came up
 
@@ -69,6 +69,7 @@ A rough shape for elm-zak's public API:
 ```elm
 type World game                                     -- the interpreter's state, plus the host's game
 
+init : game -> List ( String, Native game ) -> World game
 game : World game -> game
 updateGame : (game -> game) -> World game -> World game
 
@@ -131,18 +132,52 @@ The question that started this was whether to merge Zak back into the engine. Th
 
 The test for any future gap stays the same: **would this make sense in Zak if the engine didn't exist?** A native receiving its host's state passes: any embedder with state would want it.
 
-## Order of work, if adopted
+## Roadmap
 
-1. **elm-zak: the function store.** `FunctionRef` becomes an id, so the public `Value` stays free of the type parameter. Useful on its own: it fixes comparing functions.
-2. **elm-zak: the game parameter.** `World game`, `Native game`, `game`, `updateGame`, waits as predicates. The effect queue stays for logs, and for hosts that still want it.
-3. **Engine: the game inside the world.** Move the state natives touch into a `Game` type held by `Zak.World Game`. Natives keep queuing effects for now, so behavior doesn't change.
-4. **Engine: one native at a time,** from effect to direct change, starting with the queries (`position`, `is_walking`) and the waits, then the actions. Each step deletes its `WorldChange` case and its copied fields.
-5. **Engine: clean up** `toWorldChange`, `refreshLiveState`, `stampActor` and `expectLiveState` once nothing uses them, and resolve the door autoclose.
+### The line we keep
 
-The threads, input and cutscene work (`design/Cutscene.md`, phase 4, step 3 on) waits for this rewrite (decided 2026-10-20): `Thread.with_input_off` and cutscenes are revisited after it.
+Every elm-zak change has to pass the test above: would it make sense in Zak if the engine didn't exist? Zak gets a generic `game` type parameter and never sees an engine type; the engine uses only the public `Zak` module.
+
+Both repos stay on `twp` together while the work goes on: elm-adventure builds from `../elm-zak/src`, so once Phase A changes the API, switching only one repo back breaks the build.
+
+### Phase A: elm-zak
+
+1. **The function store.** Today `FunctionRef` wraps the interpreter's own function value, closures included. It becomes an id into a function heap, as `TableRef` is.
+   - The public `Value` then stays free of the type parameter, which the engine needs: its actors and scenes hold a `Value`.
+   - Comparing two functions stops crashing.
+   - A closure allocates when it's created, as a table does. With no garbage collection, closures created in a loop grow the heap, as tables already do.
+2. **The game parameter.**
+   - `init : game -> List ( String, Native game ) -> World game`, plus `Zak.game` and `Zak.updateGame`.
+   - `World`, `Native`, and the interpreter's internal state and values take the parameter.
+   - The standard library becomes polymorphic: its functions are written for any `game` (`State game -> ...`), so they work with every host's game and can't look inside it. That's signatures only, no logic: some 50 places in the standard-library modules, more in the interpreter.
+3. **Waits as predicates.** `nativeWaitingFunction` gives back a predicate instead of a named `Wait`, and `tick` checks it itself: the `Wait` type goes, and `tick` loses its extra argument. Whether the predicate gets the `game` or the whole `World game` is decided here (see "The pressure point").
+4. **Effects stay,** for logs and for hosts that want a queue; the engine just stops using them for actions. elm-zak's typed-effects proposal ("Effects and waits named by strings") is superseded, and recorded as such.
+5. **Try Zak** uses `World ()`. The package docs and `design/Zak Public API.md` are updated.
+
+### Phase B: the engine
+
+1. **The game inside the world.** A `Game` type gathers what natives touch: `actors`, `scenes`, `currentActorId`, `triggers`, `fx`, `sounds`, the time, and the costume sizes, which natives need today through `actorSize model` and get computed once at start. `PlayingModel` keeps the UI and the assets (`inventory`, `verbMenu`, `drag`, the hover text, `consoleLogs`, the textures), and `world : Zak.World Game`. Natives still queue effects, so behavior doesn't change.
+2. **Waits** become predicates on the game; `Engine.Actor.stillWaiting` goes.
+3. **Queries, one at a time:** `position`, `facing`, `is_walking`, `in_scene`, `in_trigger`, `state`, `use_position`, `is_interactive` read the live game. Each drops its copied field from `stampActor`, and `expectLiveState` goes with the last flag. Whether queries return tables (which allocate) or numbers, as TWP's `actorPosX` does, is decided here.
+4. **Actions, one at a time.** Each native calls the game's own function instead of queuing an effect; its logic moves out of `Main`'s `applyChangesHelp` (some 400 lines), and its case among the 34 `WorldChange`s goes. In order of risk:
+   - setters: `face`, `lock_facing`, visibility, hotspot, layers, costume, offset, state;
+   - motion: `walk_to`, `walk_forward`, `stop_walking`, `place_at`;
+   - talking: `say_line`, `shut_up`;
+   - scenes: lights, layers, walkboxes, `transition`, `flash`, triggers;
+   - sound;
+   - last, `Scene.enter_from`, made synchronous as TWP's `enterRoom` is: the native runs `exit`, switches the scene and starts `enter`. It settles the door autoclose, and it's the riskiest step.
+5. **Cleanup:** `toWorldChange`, `refreshLiveState`, `stampActor`, `expectLiveState`, `buildPointTable`, `pendingChanges`, and boot's path through effects. With `pendingChanges` goes the known flake where a click is dropped while changes are pending. The guide's "applied at the start of the next frame" becomes "at once".
+
+### Phase C: back on track
+
+`Thread.with_input_off` and cutscenes (`design/Cutscene.md`, phase 4, steps 3-4), rebuilt on the new model. Then both `twp` branches merge back, once the game plays through every ported puzzle (`design/Puzzle Dependencies.md`) and the tests pass.
+
+### The pressure point
+
+A wait whose predicate only gets the `game` can't ask about threads, and that's what the input lock needs: is this block of code still running? Either the predicate gets the whole `World game`, and a public `Zak.isThreadRunning` makes sense and stays general; or the engine tracks the thread in its game, duplicating what Zak already knows. The first is the better fit, to be decided in Phase A, step 3.
 
 ## Open questions
 
-- **The game inside the world, or next to it?** Inside (`Zak.game world`) is the simplest for natives. Next to it (natives get `game` and `World` separately) keeps Zak's world smaller, but every call into Zak then passes and returns both.
+- **The game inside the world, or next to it?** The roadmap goes with inside (`Zak.game world`), the simplest for natives. Next to it (natives get `game` and `World` separately) would keep Zak's world smaller, but every call into Zak would then pass and return both.
 - **Which effects stay?** Logs, surely. Sounds might: `Main` plays them through `elm-audio`, but the sounds playing could just as well be part of the game.
-- **Merge or not.** Independent of this proposal, but it decides how many repos the work above spans.
+- **Merge or not.** Not for now: Zak stays a standalone repo and package (2026-10-21), and the roadmap tests how far that holds.

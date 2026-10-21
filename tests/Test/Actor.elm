@@ -36,11 +36,11 @@ real Zak source now (`Game/ActorHelpers.zak`/`SystemHelpers.zak`,
 `DefineHelpersFixture`'s own hand-synced mirror (`elm-test` can't fetch
 the real files the way `Main.elm` does).
 -}
-runWithState : String -> ( Value, World )
+runWithState : String -> ( Value, World () )
 runWithState source =
     let
         state0 =
-            (Zak.init (Natives.natives ++ Actor.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
+            (Zak.init () (Natives.natives ++ Actor.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
 
         state1 =
             DefineHelpersFixture.loadHelpers state0
@@ -57,7 +57,7 @@ runWithState source =
 single placeholder scene, only there so `_current_scene` has a scene to
 stamp. `currentActorId` is Delores (1000).
 -}
-context : World -> Dict ActorId Actor -> { actors : Dict ActorId Actor, world : World, scenes : Zipper Scene, currentActorId : Maybe ActorId }
+context : World () -> Dict ActorId Actor -> { actors : Dict ActorId Actor, world : World (), scenes : Zipper Scene, currentActorId : Maybe ActorId }
 context world actors =
     { actors = actors, world = world, scenes = Zipper.singleton (Scene.make "TestScene"), currentActorId = Just 1000 }
 
@@ -65,7 +65,7 @@ context world actors =
 {-| What `Main.callZak` does: stamps every actor's live state and the
 current scene, then calls the Zak global `name` (`Engine.callGlobal`).
 -}
-callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, world : World, scenes : Zipper Scene } -> ( List WorldChange, World )
+callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, world : World (), scenes : Zipper Scene } -> ( List WorldChange, World () )
 callGlobal name args ctx =
     ctx.world
         |> Actor.refreshLiveState ctx.actors
@@ -102,7 +102,7 @@ followed by `extraArgs` (`_on_object_clicked` for a left click,
 `_on_verb_chosen` for a pop-up row). Returns her table, the changes the
 call queued, and the resulting state.
 -}
-clickTarget : String -> String -> List Value -> ( Value, List WorldChange, World )
+clickTarget : String -> String -> List Value -> ( Value, List WorldChange, World () )
 clickTarget fields entryPoint extraArgs =
     let
         ( combined, state0 ) =
@@ -142,7 +142,7 @@ isWalk change =
 
 {-| The verb of `actor`'s pending sentence (`_exec.verb`), if any.
 -}
-pendingVerb : World -> Value -> Maybe Value
+pendingVerb : World () -> Value -> Maybe Value
 pendingVerb world actor =
     Zak.getField "_exec" actor world
         |> Maybe.andThen (\execValue -> Zak.getField "verb" execValue world)
@@ -273,7 +273,7 @@ useWithSource extra =
 {-| The world after `useWithSource` (plus `extra`, run after it), the
 named tables, and the actors `callGlobal` stamps.
 -}
-useWith : String -> { world : World, value : String -> Value, actors : Dict ActorId Actor }
+useWith : String -> { world : World (), value : String -> Value, actors : Dict ActorId Actor }
 useWith extra =
     let
         ( combined, world ) =
@@ -320,7 +320,7 @@ dragSentence item target =
 {-| Drops `item` on `target` (`_on_item_dropped`) and gives back the
 changes, without `define_actor`'s own, and the world.
 -}
-drop : String -> String -> String -> ( List WorldChange, World, { world : World, value : String -> Value, actors : Dict ActorId Actor } )
+drop : String -> String -> String -> ( List WorldChange, World (), { world : World (), value : String -> Value, actors : Dict ActorId Actor } )
 drop extra item target =
     let
         ctx =
@@ -891,7 +891,7 @@ runScriptSuite =
             \_ ->
                 let
                     state1 =
-                        (Zak.init (Natives.natives ++ Actor.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
+                        (Zak.init () (Natives.natives ++ Actor.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
                 in
                 case Zak.run "return Actor.current()" state1 of
                     Err error ->

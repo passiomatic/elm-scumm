@@ -23,11 +23,11 @@ hand-synced mirror of `Game/ActorHelpers.zak`/`SystemHelpers.zak`
 (real Zak source now, not natives -- `elm-test` can't fetch the real
 files the way `Main.elm` does).
 -}
-worldWithDefineHelpers : World
+worldWithDefineHelpers : World ()
 worldWithDefineHelpers =
     let
         state0 =
-            (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedScenes)
+            (Zak.init () (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedScenes)
     in
     DefineHelpersFixture.loadHelpers state0
 
@@ -37,7 +37,7 @@ and the world. `Debug.todo` on a parse/runtime failure is fine here: every
 case below is a fixed, known-good script, so a failure would be a bug in
 the test itself.
 -}
-runWorld : String -> ( Value, World )
+runWorld : String -> ( Value, World () )
 runWorld source =
     let
         state1 =
@@ -56,7 +56,7 @@ end-to-end tests below (which call `Actor.say_line`/`walk_to`/`shut_up`,
 and, to build a fake actor argument for them, `define_actor`) already
 referenced it under this name.
 -}
-runWorldWithActor : String -> ( Value, World )
+runWorldWithActor : String -> ( Value, World () )
 runWorldWithActor source =
     runWorld source
 
@@ -94,7 +94,7 @@ suite =
         [ describe "startThread / startGlobalThread" <|
             let
                 world =
-                    Zak.init (Natives.natives ++ Actor.natives)
+                    Zak.init () (Natives.natives ++ Actor.natives)
                         |> DefineHelpersFixture.seedScenes
                         |> DefineHelpersFixture.loadHelpers
                         |> (\loaded ->
@@ -159,9 +159,9 @@ suite =
         , describe "queryField" <|
             let
                 worldWith source =
-                    Zak.run source (Zak.init [])
+                    Zak.run source (Zak.init () [])
                         |> Result.map Tuple.second
-                        |> Result.withDefault (Zak.init [])
+                        |> Result.withDefault (Zak.init () [])
 
                 query world =
                     Engine.queryField "Inventory" "view" [ Number 2 ] world

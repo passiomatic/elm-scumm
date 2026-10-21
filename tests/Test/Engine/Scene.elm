@@ -226,7 +226,7 @@ are real Zak source now (`Game/SystemHelpers.zak`), imported here via
 `DefineHelpersFixture`'s hand-synced mirror (`elm-test` can't fetch the
 real file the way `Main.elm` does).
 -}
-runWithState : String -> ( Value, World )
+runWithState : String -> ( Value, World () )
 runWithState source =
     case runWithStateResult source of
         Ok result ->
@@ -242,11 +242,11 @@ by the `Scene.enter_from`/`Scene.transition` tests below, which assert
 on real `Problem` cases (`UndefinedName`/`TypeError`/`Problem`/
 `WrongArgCount`), not just the happy path `runWithState` itself covers.
 -}
-runWithStateResult : String -> Result Problem ( Value, World )
+runWithStateResult : String -> Result Problem ( Value, World () )
 runWithStateResult source =
     let
         state0 =
-            (Zak.init (Natives.natives ++ EngineActor.natives ++ Scene.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
+            (Zak.init () (Natives.natives ++ EngineActor.natives ++ Scene.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
 
         state1 =
             DefineHelpersFixture.loadHelpers state0
@@ -738,7 +738,7 @@ suite =
                     Scene.void.id |> Expect.lessThan Engine.firstSceneId
             , test "leaving it runs no exit" <|
                 \_ ->
-                    Scene.runExit Scene.void (Zak.init [])
+                    Scene.runExit Scene.void (Zak.init () [])
                         |> Tuple.first
                         |> Expect.equal []
             , test "isVoid tells it from a numbered scene" <|
@@ -1016,7 +1016,7 @@ suite =
             \_ ->
                 let
                     state1 =
-                        (Zak.init (Natives.natives ++ EngineActor.natives ++ Scene.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
+                        (Zak.init () (Natives.natives ++ EngineActor.natives ++ Scene.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
 
                     ( sceneTable, state2 ) =
                         Zak.newTable [] state1
@@ -1163,7 +1163,7 @@ suite =
                 startFromVerb =
                     "Scene.start_thread(function():\n    Thread.wait_for(10)\n    ran.value = true\nend)"
 
-                ranAfter : Float -> ( Value, World ) -> Maybe Value
+                ranAfter : Float -> ( Value, World () ) -> Maybe Value
                 ranAfter seconds ( ran, world ) =
                     Zak.tick (\_ _ -> False) seconds world |> Tuple.second |> Zak.getField "value" ran
             in

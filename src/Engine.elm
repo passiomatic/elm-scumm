@@ -154,7 +154,7 @@ Derived from its threads, not a stack the scripts push and pop, so it
 comes back on when the block ends, even when its body fails (Zak drops a
 failed thread).
 -}
-isInputLocked : World -> Bool
+isInputLocked : World game -> Bool
 isInputLocked =
     Zak.hasThreads inputOffThreadsOwner
 
@@ -168,7 +168,7 @@ object's (stamped by `_create_actor` and `define_scene`). Leading
 underscore so it doesn't collide with a game-authored `id` field.
 `Nothing` if `value` isn't a table, or has no numeric `_id`.
 -}
-actorId : World -> Value -> Maybe ActorId
+actorId : World game -> Value -> Maybe ActorId
 actorId =
     numericId
 
@@ -176,12 +176,12 @@ actorId =
 {-| A scene table's engine id, stamped as `_id` by `define_scene` -- the
 same field as `actorId`, in the scenes' own namespace.
 -}
-sceneId : World -> Value -> Maybe SceneId
+sceneId : World game -> Value -> Maybe SceneId
 sceneId =
     numericId
 
 
-numericId : World -> Value -> Maybe Int
+numericId : World game -> Value -> Maybe Int
 numericId world value =
     case Zak.getField "_id" value world of
         Just (Number id) ->
@@ -202,7 +202,7 @@ idValue id =
 {-| The selected actor (`_current_actor`, set by `Actor.select` with
 `Zak.setGlobal`), or `Nothing` before anything is selected.
 -}
-currentActorId : World -> Maybe ActorId
+currentActorId : World game -> Maybe ActorId
 currentActorId world =
     Zak.getGlobal "_current_actor" world
         |> Maybe.andThen (actorId world)
@@ -214,7 +214,7 @@ anything sets it, it fails with `UndefinedName`, like any other
 undefined name. An Elm native rather than a `Zak.nativeExpression`: a
 native expression only sees natives, not the globals the game sets.
 -}
-reservedGlobal : String -> List Value -> World -> Result Problem ( Value, World )
+reservedGlobal : String -> List Value -> World game -> Result Problem ( Value, World game )
 reservedGlobal name args world =
     case args of
         [] ->
@@ -243,14 +243,14 @@ actor per frame, forever. The flip side is that a script holding on to
 the table (`let p = Actor.position(actor)`) sees it change under it as the
 engine stamps it again; it copies `x` and `y` out to keep a snapshot.
 -}
-buildPointTable : Value -> Vec2 -> World -> ( Value, World )
+buildPointTable : Value -> Vec2 -> World game -> ( Value, World game )
 buildPointTable existing point world =
     buildTable existing [ ( "x", Number point.x ), ( "y", Number point.y ) ] world
 
 
 {-| `buildPointTable` for a rectangle: `{ x, y, width, height }`.
 -}
-buildRectTable : Value -> Rect -> World -> ( Value, World )
+buildRectTable : Value -> Rect -> World game -> ( Value, World game )
 buildRectTable existing rect world =
     buildTable existing [ ( "x", Number rect.x ), ( "y", Number rect.y ), ( "width", Number rect.width ), ( "height", Number rect.height ) ] world
 
@@ -258,7 +258,7 @@ buildRectTable existing rect world =
 {-| `existing` with `fields` written into it, or a new table with them
 when `existing` isn't a table yet.
 -}
-buildTable : Value -> List ( String, Value ) -> World -> ( Value, World )
+buildTable : Value -> List ( String, Value ) -> World game -> ( Value, World game )
 buildTable existing fields world =
     case existing of
         Table _ ->
@@ -485,7 +485,7 @@ wrap itself in `Thread.start`), becomes a `ScriptError`, and the world
 is left as it was before the call: `Zak.call`'s `Err` carries no world,
 so the effects queued before the failure are lost too.
 -}
-call : Value -> List Value -> World -> ( List WorldChange, World )
+call : Value -> List Value -> World game -> ( List WorldChange, World game )
 call fnValue args world =
     case Zak.call fnValue args world of
         Ok ( _, world1 ) ->
@@ -510,7 +510,7 @@ or scene state (`_position`, `Scene.current()`) runs
 `Actor.refreshLiveState` and `Scene.stampCurrent` before it, as
 `Main` does.
 -}
-callGlobal : String -> List Value -> World -> ( List WorldChange, World )
+callGlobal : String -> List Value -> World game -> ( List WorldChange, World game )
 callGlobal name args world =
     case Zak.getGlobal name world of
         Just fnValue ->
@@ -526,7 +526,7 @@ queues before its first wait comes back right away, as `WorldChange`s;
 what it queues later, `Main`'s `tickZak` drains. An error before the first
 wait becomes a `ScriptError`, and the world is left as it was.
 -}
-startThread : Zak.ThreadOwner -> Value -> List Value -> World -> ( List WorldChange, World )
+startThread : Zak.ThreadOwner -> Value -> List Value -> World game -> ( List WorldChange, World game )
 startThread owner fnValue args world =
     case Zak.startThread owner fnValue args world of
         Ok ( _, world1 ) ->
@@ -543,7 +543,7 @@ startThread owner fnValue args world =
 {-| `startThread` on a global function, looked up by `name`, as
 `callGlobal` does for `call`.
 -}
-startGlobalThread : Zak.ThreadOwner -> String -> List Value -> World -> ( List WorldChange, World )
+startGlobalThread : Zak.ThreadOwner -> String -> List Value -> World game -> ( List WorldChange, World game )
 startGlobalThread owner name args world =
     case Zak.getGlobal name world of
         Just fnValue ->
@@ -563,7 +563,7 @@ Callers don't stamp live state first: queries like hover run on every
 mouse move and only read script-owned fields (`name`, `verb_*`,
 `*_desc`), so the stamping would be pure cost.
 -}
-queryGlobal : String -> List Value -> World -> Result String ( Value, World )
+queryGlobal : String -> List Value -> World game -> Result String ( Value, World game )
 queryGlobal name args world =
     case Zak.getGlobal name world of
         Just fnValue ->
@@ -581,7 +581,7 @@ inventory row), which isn't an error. A table without the field, or with
 something there that isn't a function, is an `Err`, as an error inside
 the call is.
 -}
-queryField : String -> String -> List Value -> World -> Maybe (Result String ( Value, World ))
+queryField : String -> String -> List Value -> World game -> Maybe (Result String ( Value, World game ))
 queryField tableName fieldName args world =
     let
         name =

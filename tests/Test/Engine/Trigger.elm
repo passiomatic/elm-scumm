@@ -65,11 +65,11 @@ setup()
 {-| Runs `setupSource`, then `source`, with the helpers loaded and the
 `Actor.*`/`Scene.*` natives.
 -}
-run : String -> Result Problem ( Value, World )
+run : String -> Result Problem ( Value, World () )
 run source =
     let
         loaded =
-            Zak.init (Natives.natives ++ Actor.natives ++ Scene.natives)
+            Zak.init () (Natives.natives ++ Actor.natives ++ Scene.natives)
                 |> DefineHelpersFixture.seedScenes
                 |> DefineHelpersFixture.loadHelpers
     in
@@ -85,7 +85,7 @@ effectsOf source =
         |> Result.map (Tuple.second >> hostEffects >> List.filter (\effect -> List.member effect.name [ "say_line", "disable_trigger" ]))
 
 
-world : World
+world : World ()
 world =
     case run "return nil" of
         Ok ( _, loaded ) ->

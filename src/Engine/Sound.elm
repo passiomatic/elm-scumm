@@ -697,7 +697,7 @@ A native only queues an effect (`sound_play`, `sound_stop`,
 game applies to `Sounds`.
 
 -}
-natives : List ( String, Zak.Native )
+natives : List ( String, Zak.Native game )
 natives =
     [ ( "Sound"
       , Zak.nativeTable
@@ -736,7 +736,7 @@ end"""
 {-| `Sound.play(id)` and `Sound.play_global(id)` (DeloresDev's
 `playSound(id[, GLOBAL])`): a local sound stops when the scene is left.
 -}
-playNative : Bool -> List Value -> World -> Result Problem ( Value, World )
+playNative : Bool -> List Value -> World game -> Result Problem ( Value, World game )
 playNative global args world =
     case args of
         [ String path ] ->
@@ -753,7 +753,7 @@ playNative global args world =
 sound whose volume follows the actor's distance from the camera, if the
 event is positional.
 -}
-playAtNative : List Value -> World -> Result Problem ( Value, World )
+playAtNative : List Value -> World game -> Result Problem ( Value, World game )
 playAtNative args world =
     case args of
         [ String path, actorValue ] ->
@@ -773,7 +773,7 @@ playAtNative args world =
 
 {-| Hands out the next handle, marks it playing, and queues the sound.
 -}
-start : String -> Bool -> Value -> World -> ( Value, World )
+start : String -> Bool -> Value -> World game -> ( Value, World game )
 start path global actor world =
     let
         ( handle, world1 ) =
@@ -790,7 +790,7 @@ start path global actor world =
 and for a sound the engine plays itself (an interface beep), so the two
 never share one.
 -}
-nextHandle : World -> ( Handle, World )
+nextHandle : World game -> ( Handle, World game )
 nextHandle world =
     let
         handle =
@@ -808,7 +808,7 @@ nextHandle world =
 `sid = Sound.stop(sid)` clears a handle. A `nil` or ended handle is
 ignored.
 -}
-stopNative : List Value -> World -> Result Problem ( Value, World )
+stopNative : List Value -> World game -> Result Problem ( Value, World game )
 stopNative =
     handleNative "sound_stop" markStopped
 
@@ -817,7 +817,7 @@ stopNative =
 a loop plays out its current pass and its tail, and stays playing until
 then.
 -}
-finishNative : List Value -> World -> Result Problem ( Value, World )
+finishNative : List Value -> World game -> Result Problem ( Value, World game )
 finishNative =
     handleNative "sound_finish" (\_ world -> world)
 
@@ -825,7 +825,7 @@ finishNative =
 {-| A native taking one handle: `mark` updates `_sounds_playing` at once,
 then `effect` is queued. A `nil` handle is ignored.
 -}
-handleNative : String -> (Handle -> World -> World) -> List Value -> World -> Result Problem ( Value, World )
+handleNative : String -> (Handle -> World game -> World game) -> List Value -> World game -> Result Problem ( Value, World game )
 handleNative effect mark args world =
     case args of
         [ Nil ] ->
@@ -844,7 +844,7 @@ handleNative effect mark args world =
 {-| `Sound.is_playing(handle)` (DeloresDev's `isSoundPlaying`); `false`
 for `nil`.
 -}
-isPlayingNative : List Value -> World -> Result Problem ( Value, World )
+isPlayingNative : List Value -> World game -> Result Problem ( Value, World game )
 isPlayingNative args world =
     case args of
         [ Nil ] ->
@@ -869,7 +869,7 @@ isPlayingNative args world =
             Err (WrongArgCount { expected = 1, got = List.length args })
 
 
-markPlaying : Handle -> World -> World
+markPlaying : Handle -> World game -> World game
 markPlaying handle world =
     case Zak.getGlobal "_sounds_playing" world of
         Just table ->
@@ -882,7 +882,7 @@ markPlaying handle world =
 {-| A handle that won't play anymore: `Sound.stop`, or its sound failed
 to start (an unknown event, no table).
 -}
-markStopped : Handle -> World -> World
+markStopped : Handle -> World game -> World game
 markStopped handle world =
     case Zak.getGlobal "_sounds_playing" world of
         Just table ->
@@ -902,7 +902,7 @@ local sound and a scene change), or by a play dropped from the queue.
 Only ever removes, so a handle `Sound.stop` took out stays out.
 
 -}
-syncPlaying : Sounds -> List Handle -> World -> World
+syncPlaying : Sounds -> List Handle -> World game -> World game
 syncPlaying (Sounds sounds) queued world =
     let
         live key =
@@ -928,7 +928,7 @@ syncPlaying (Sounds sounds) queued world =
 {-| Gives `Sound.define` the table's event paths (`_sound_events`), once,
 before the boot scripts run.
 -}
-seedEvents : SoundTable -> World -> World
+seedEvents : SoundTable -> World game -> World game
 seedEvents table world =
     let
         ( events, world1 ) =

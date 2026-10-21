@@ -42,7 +42,7 @@ hand-synced mirror (`elm-test` can't fetch the real file the way
 `Main.elm` does) -- needed to build a fake actor argument for
 `say_line`/`walk_to`.
 -}
-runWithState : String -> Result Problem ( Value, World )
+runWithState : String -> Result Problem ( Value, World () )
 runWithState =
     runWithNatives (Natives.natives ++ Actor.natives ++ Sound.natives)
 
@@ -51,7 +51,7 @@ runWithState =
 tests (`exit_scene_from_door` calls `Scene.enter_from`, and opening and
 closing play a sound).
 -}
-runWithScene : String -> Result Problem ( Value, World )
+runWithScene : String -> Result Problem ( Value, World () )
 runWithScene =
     runWithNatives (Natives.natives ++ Actor.natives ++ Scene.natives ++ Sound.natives)
 
@@ -65,11 +65,11 @@ walkToEffects source =
         |> Result.map (\( _, state ) -> List.filter (\e -> e.name == "walk_to_position" || e.name == "walk_to_object") (hostEffects state))
 
 
-runWithNatives : List ( String, Zak.Native ) -> String -> Result Problem ( Value, World )
+runWithNatives : List ( String, Zak.Native () ) -> String -> Result Problem ( Value, World () )
 runWithNatives natives source =
     let
         state0 =
-            (Zak.init natives |> DefineHelpersFixture.seedScenes)
+            (Zak.init () natives |> DefineHelpersFixture.seedScenes)
 
         state1 =
             DefineHelpersFixture.loadHelpers state0
@@ -1318,7 +1318,7 @@ suite =
                         Expect.fail ("expected success, got: " ++ Debug.toString err)
         , test "the Actor namespace is not part of the language's own stdlib -- absent unless a caller wires Engine.Actor.natives in, unlike Math/String/print/type" <|
             \_ ->
-                (Zak.init [] |> Zak.run "return Actor.say_line(nil, \"Hi\")" |> Result.map Tuple.first)
+                (Zak.init () [] |> Zak.run "return Actor.say_line(nil, \"Hi\")" |> Result.map Tuple.first)
                     |> Result.mapError Zak.errorProblem
                     |> Expect.equal (Err (UndefinedName "Actor"))
         , describe "the current animation (Actor.animation): one, unless the actor shows nothing" <|

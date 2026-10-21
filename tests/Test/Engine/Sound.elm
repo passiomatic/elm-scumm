@@ -260,11 +260,11 @@ playingSuite =
 {-| Runs `source` in a world with the `Sound` natives, `_sound_events`
 seeded from `table` when `seeded`.
 -}
-runNatives : Bool -> String -> Result Problem ( Value, World )
+runNatives : Bool -> String -> Result Problem ( Value, World () )
 runNatives seeded source =
     let
         world =
-            Zak.init Sound.natives
+            Zak.init () Sound.natives
                 |> (if seeded then
                         Sound.seedEvents table
 
@@ -275,14 +275,14 @@ runNatives seeded source =
     Zak.run source world |> Result.mapError Zak.errorProblem
 
 
-value : Result Problem ( Value, World ) -> Result Problem Value
+value : Result Problem ( Value, World () ) -> Result Problem Value
 value =
     Result.map Tuple.first
 
 
 {-| The warnings the script logged (`Debug.log_warning`), or its error.
 -}
-warnings : Result Problem ( Value, World ) -> Result Problem (List String)
+warnings : Result Problem ( Value, World () ) -> Result Problem (List String)
 warnings =
     Result.map
         (Tuple.second
@@ -303,7 +303,7 @@ warnings =
 {-| The handles in `_sounds_playing`, the keys scripts read
 `Sound.is_playing` from.
 -}
-playingHandles : World -> List String
+playingHandles : World () -> List String
 playingHandles world =
     Zak.getGlobal "_sounds_playing" world
         |> Maybe.andThen (\playing -> Zak.fields playing world)
@@ -318,7 +318,7 @@ nativesSuite =
             \_ ->
                 -- A native expression that fails is left undefined, and
                 -- only logged (`Zak.init`).
-                Zak.init Sound.natives
+                Zak.init () Sound.natives
                     |> Zak.takeEffects
                     |> Tuple.first
                     |> Expect.equal []

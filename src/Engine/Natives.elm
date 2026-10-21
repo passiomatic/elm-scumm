@@ -54,7 +54,7 @@ import Engine exposing (ActorId)
 import Zak exposing (Problem(..), Value(..), World)
 
 
-natives : List ( String, Zak.Native )
+natives : List ( String, Zak.Native game )
 natives =
     [ ( "_create_actor"
       , Zak.nativeFunction createActor
@@ -84,7 +84,7 @@ threads resume, to the sum of every frame's `dt`: the seconds
 starts at 0 and, like DeloresDev's, isn't saved: it's the time since the
 game was last started.
 -}
-setTime : Float -> World -> World
+setTime : Float -> World game -> World game
 setTime seconds world =
     Zak.setGlobal "_time" (Number seconds) world
 
@@ -96,7 +96,7 @@ setTime seconds world =
 to Zak's own `Thread` namespace, as the `Thread.wait_while_*` helpers
 there explain.
 -}
-startInputOff : List Value -> World -> Result Problem ( Value, World )
+startInputOff : List Value -> World game -> Result Problem ( Value, World game )
 startInputOff args world =
     case args of
         [ body ] ->
@@ -129,7 +129,7 @@ Leading-underscore name matches this codebase's own documented
 `_soundid`") — callable directly, but not meant as a public
 `Actor.*`-style native; `define_actor` is the real entry point.
 -}
-createActor : List Value -> World -> Result Problem ( Value, World )
+createActor : List Value -> World game -> Result Problem ( Value, World game )
 createActor args world =
     case args of
         [ String name, (Table _) as table ] ->
@@ -161,7 +161,7 @@ createActor args world =
 they're defined -- TWP's `newActorId`. The next free one is kept in a
 reserved global, the only place a native can keep a counter.
 -}
-nextCharacterId : World -> ActorId
+nextCharacterId : World game -> ActorId
 nextCharacterId world =
     case Zak.getGlobal nextCharacterIdName world of
         Just (Number n) ->
@@ -188,7 +188,7 @@ case a future `define_*`-style native needs the identical capability --
 `define_object` doesn't, and won't call it (see `Zak.setGlobal`'s
 own doc, where this pattern's full reasoning now lives).
 -}
-registerGlobal : List Value -> World -> Result Problem ( Value, World )
+registerGlobal : List Value -> World game -> Result Problem ( Value, World game )
 registerGlobal args world =
     case args of
         [ String name, (Table _) as table ] ->

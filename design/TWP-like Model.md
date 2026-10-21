@@ -146,7 +146,7 @@ Both repos stay on `twp` together while the work goes on: elm-adventure builds f
    - The public `Value` then stays free of the type parameter, which the engine needs: its actors and scenes hold a `Value`.
    - Comparing two functions stops crashing.
    - A closure allocates when it's created, as a table does. With no garbage collection, closures created in a loop grow the heap, as tables already do.
-2. **The game parameter.**
+2. **The game parameter.** Done (elm-zak `48eb011`, 2026-10-21), named `game` since Zak is meant for games. The engine follows with its helpers written for any game (`Engine.actorId : World game -> ...`) and `Main` holding `Zak.World ()` until Phase B.1 gives it the `Game`.
    - `init : game -> List ( String, Native game ) -> World game`, plus `Zak.game` and `Zak.updateGame`.
    - `World`, `Native`, and the interpreter's internal state and functions take the parameter. Its values don't: since the function store, a `Value` holds no Elm function, so the parameter stops at the state, the function heap, threads and `Outcome`.
    - The standard library becomes polymorphic: its functions are written for any `game` (`State game -> ...`), so they work with every host's game and can't look inside it. That's signatures only, no logic: some 50 places in the standard-library modules, more in the interpreter.

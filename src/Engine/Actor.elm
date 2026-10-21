@@ -527,7 +527,7 @@ objectAnimations scenes actor =
 `base_actor.talkColor()` (`ActorHelpers.dinky`), which `_startSayline`
 asks each time a line starts.
 -}
-talkColor : World -> Actor -> Color
+talkColor : World game -> Actor -> Color
 talkColor state actor =
     case actor.zakBehavior |> Maybe.andThen (\table -> Zak.getField "talk_color" table state) of
         Just (String color) ->
@@ -865,7 +865,7 @@ uses (`place_at`, doors). `_is_interactive` mirrors
 `objectTouchable` -- used by the same `_on_actor_arrived` to re-check a
 target didn't become untouchable mid-walk.
 -}
-refreshLiveState : Dict ActorId Actor -> World -> World
+refreshLiveState : Dict ActorId Actor -> World game -> World game
 refreshLiveState actors state =
     Dict.foldl (\_ actor state_ -> stampActor actor state_) state actors
 
@@ -885,12 +885,12 @@ value: a walk that turns out not to happen (no path, already there)
 reads `true` for that one frame.
 
 -}
-expectLiveState : String -> Bool -> Value -> World -> World
+expectLiveState : String -> Bool -> Value -> World game -> World game
 expectLiveState field flag actorValue state =
     Zak.setField field (Bool flag) actorValue state
 
 
-stampActor : Actor -> World -> World
+stampActor : Actor -> World game -> World game
 stampActor actor state =
     case actor.zakBehavior of
         Just ((Table _) as table) ->
@@ -939,7 +939,7 @@ its own real `default_costume` field plus a real costume JSON asset --
 see `Main.elm`'s `costumeEntity`/`tryStartPlaying`, which both consume
 this generically.
 -}
-costumeName : World -> Actor -> Maybe String
+costumeName : World game -> Actor -> Maybe String
 costumeName world actor =
     case actor.currentCostume of
         Just name ->
@@ -957,7 +957,7 @@ scene-object actor, e.g. `MainStreetDoor`) -- same as "no costume" today.
 What `costumeName` (above) falls back to once `currentCostume` has
 nothing to say.
 -}
-defaultCostumeName : World -> Actor -> Maybe String
+defaultCostumeName : World game -> Actor -> Maybe String
 defaultCostumeName world actor =
     actor.zakBehavior
         |> Maybe.andThen (\value -> Zak.getField "default_costume" value world)
@@ -1514,7 +1514,7 @@ is `Engine.toWorldChange`'s job, and applying it to a live game is
 The tables a script passes in are read with `Zak.getField` and
 `Engine.actorId`.
 -}
-natives : List ( String, Zak.Native )
+natives : List ( String, Zak.Native game )
 natives =
     [ ( "Actor"
       , Zak.nativeTable
@@ -1617,7 +1617,7 @@ as `stillWaiting` reads it from the actors themselves. Checked from the
 next frame on, after the effects queued before it have been applied, so a
 `walk_to` just before is already under way.
 -}
-waitWhileNative : ActorWait -> Zak.Native
+waitWhileNative : ActorWait -> Zak.Native game
 waitWhileNative wait =
     Zak.nativeWaitingFunction
         (\args world ->
@@ -1663,7 +1663,7 @@ Unlike TWP, an actor in another scene than the trigger's, or in none, is
 never in it: positions in two scenes can't be compared. So is one the game
 hasn't stamped yet (`stampActor`).
 -}
-inTriggerNative : List Value -> World -> Result Problem ( Value, World )
+inTriggerNative : List Value -> World game -> Result Problem ( Value, World game )
 inTriggerNative args world =
     case args of
         [ (Table _) as actor, (Table _) as trigger ] ->
@@ -1727,7 +1727,7 @@ the table's shape beyond that one field. Actor first, matching
 `Array`/`Table`'s own "structure first" convention (`Array.get(array,
 index)`, `Table.set(table, key, value)`).
 -}
-sayLineNative : List Value -> World -> Result Problem ( Value, World )
+sayLineNative : List Value -> World game -> Result Problem ( Value, World game )
 sayLineNative args world =
     case args of
         actorValue :: ((_ :: _) as lineValues) ->
@@ -1756,7 +1756,7 @@ sayLineNative args world =
 {-| The lines `say_line` was given: an array's items when the first one is
 an array, as TWP reads them, otherwise the arguments themselves.
 -}
-sayLineValues : World -> List Value -> List Value
+sayLineValues : World game -> List Value -> List Value
 sayLineValues world values =
     case values of
         ((Array _) as lines) :: _ ->
@@ -1795,7 +1795,7 @@ there's simply no "current actor" concept for a defaulted argument to
 resolve to (see `sayLine(text)`'s own gap, below), so this stays its own
 function regardless.
 -}
-shutUp : List Value -> World -> Result Problem ( Value, World )
+shutUp : List Value -> World game -> Result Problem ( Value, World game )
 shutUp args world =
     case args of
         [] ->
@@ -1826,7 +1826,7 @@ Either way, `actor._is_walking` turns `true` at once (`expectLiveState`).
 Named `walkToNative`, not `walkTo` -- this module's `walkTo` (actor
 movement, above) already owns that name.
 -}
-walkToNative : List Value -> World -> Result Problem ( Value, World )
+walkToNative : List Value -> World game -> Result Problem ( Value, World game )
 walkToNative args world =
     case args of
         [ actorValue, targetValue ] ->
@@ -1868,7 +1868,7 @@ walkToNative args world =
 {-| `"walk_to_position"` for a `{ x, y }` `target`, with `extra` (the
 direction, if any) after the position.
 -}
-walkToPositionEffect : World -> Value -> ActorId -> Value -> List Value -> Result Problem ( Value, World )
+walkToPositionEffect : World game -> Value -> ActorId -> Value -> List Value -> Result Problem ( Value, World game )
 walkToPositionEffect state actorValue actorId targetValue extra =
     case ( Engine.actorId state targetValue, Zak.getField "x" targetValue state, Zak.getField "y" targetValue state ) of
         ( Nothing, Just (Number x), Just (Number y) ) ->
@@ -1905,7 +1905,7 @@ exactly the arguments the script passed — so the *same calling convention* (om
 a sensible default) is implemented here by simply accepting both a
 2- and 3-element argument list directly, in Elm.
 -}
-playAnimation : List Value -> World -> Result Problem ( Value, World )
+playAnimation : List Value -> World game -> Result Problem ( Value, World game )
 playAnimation args world =
     case args of
         [ actorValue, String name ] ->
@@ -1927,7 +1927,7 @@ playAnimation args world =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-playAnimationEffect : World -> Value -> String -> Bool -> Result Problem ( Value, World )
+playAnimationEffect : World game -> Value -> String -> Bool -> Result Problem ( Value, World game )
 playAnimationEffect state actorValue name loop =
     case Engine.actorId state actorValue of
         Just actorId ->
@@ -1951,7 +1951,7 @@ scripted sequence, swap back afterward, both via this same native).
 `actor.currentCostume`, the same "queue an effect, never touch the game
 directly" shape every other native in this section follows.
 -}
-setCostumeNative : List Value -> World -> Result Problem ( Value, World )
+setCostumeNative : List Value -> World game -> Result Problem ( Value, World game )
 setCostumeNative args world =
     case args of
         [ actorValue, String name ] ->
@@ -1991,7 +1991,7 @@ is already fully wired, since `Engine.Actor.runScript`'s own "face the
 target before running a verb" logic already produces one today; this
 native is the first thing that lets a script produce one *directly*.
 -}
-faceNative : List Value -> World -> Result Problem ( Value, World )
+faceNative : List Value -> World game -> Result Problem ( Value, World game )
 faceNative args world =
     case args of
         [ actorValue, String dirString ] ->
@@ -2019,7 +2019,7 @@ takes), whatever it does, until `Actor.unlock_facing`. Its real direction
 keeps changing underneath (`shownDirection`). DeloresDev's set of
 directions (`ok_dirs` bits) isn't ported: every script locks to one.
 -}
-lockFacingNative : List Value -> World -> Result Problem ( Value, World )
+lockFacingNative : List Value -> World game -> Result Problem ( Value, World game )
 lockFacingNative args world =
     case args of
         [ actorValue, String dirString ] ->
@@ -2043,7 +2043,7 @@ lockFacingNative args world =
 {-| `Actor.unlock_facing(actor)`, DeloresDev's `actorLockFacing(actor, NO)`:
 the actor is shown facing its real direction again.
 -}
-unlockFacingNative : List Value -> World -> Result Problem ( Value, World )
+unlockFacingNative : List Value -> World game -> Result Problem ( Value, World game )
 unlockFacingNative args world =
     case args of
         [ actorValue ] ->
@@ -2070,7 +2070,7 @@ when it puts `actor` in another scene, as DeloresDev's do.
 DeloresDev's optional third argument, a facing, isn't ported: no script
 passes it.
 -}
-setUsePositionNative : List Value -> World -> Result Problem ( Value, World )
+setUsePositionNative : List Value -> World game -> Result Problem ( Value, World game )
 setUsePositionNative args world =
     case args of
         [ actorValue, targetValue ] ->
@@ -2104,7 +2104,7 @@ reads it, like the Bathroom's `adjustLights`, sees the change. The field
 is stamped right away (as `expectLiveState` does for the motion flags),
 and the engine stamps it again once the effect is applied.
 -}
-setStateNative : List Value -> World -> Result Problem ( Value, World )
+setStateNative : List Value -> World game -> Result Problem ( Value, World game )
 setStateNative args world =
     case args of
         [ objectValue, String name ] ->
@@ -2126,7 +2126,7 @@ setStateNative args world =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-setStateEffect : World -> Value -> String -> Bool -> Result Problem ( Value, World )
+setStateEffect : World game -> Value -> String -> Bool -> Result Problem ( Value, World game )
 setStateEffect state objectValue name instant =
     case Engine.actorId state objectValue of
         Just actorId ->
@@ -2148,7 +2148,7 @@ setStateEffect state objectValue name instant =
 talking (`Engine.Motor.silence`).
 `actor._is_walking` turns `false` at once (`expectLiveState`).
 -}
-stopWalkingNative : List Value -> World -> Result Problem ( Value, World )
+stopWalkingNative : List Value -> World game -> Result Problem ( Value, World game )
 stopWalkingNative args world =
     case args of
         [ actorValue ] ->
@@ -2181,7 +2181,7 @@ resolve immediately, same "whole table, not just an id" convention), and
 `Main.elm`'s `applyChangesHelp` is what actually lands this onto
 `PlayingModel.currentActorId`.
 -}
-selectNative : List Value -> World -> Result Problem ( Value, World )
+selectNative : List Value -> World game -> Result Problem ( Value, World game )
 selectNative args world =
     case args of
         [ actorValue ] ->
@@ -2212,7 +2212,7 @@ anchor position and direction, then delegates into the existing
 `ActorWalkToPosition` case to avoid duplicating any walk-start logic.
 `actor._is_walking` turns `true` at once (`expectLiveState`).
 -}
-walkForwardNative : List Value -> World -> Result Problem ( Value, World )
+walkForwardNative : List Value -> World game -> Result Problem ( Value, World game )
 walkForwardNative args world =
     case args of
         [ actorValue, Number distance ] ->
@@ -2251,7 +2251,7 @@ The scene is always given. DeloresDev also has `actorAt(actor, spot)`,
 taking the scene from the spot, which hides a scene change in the call; it
 isn't ported.
 -}
-placeAtNative : List Value -> World -> Result Problem ( Value, World )
+placeAtNative : List Value -> World game -> Result Problem ( Value, World game )
 placeAtNative args world =
     case args of
         [ actorValue, sceneValue, targetValue ] ->
@@ -2301,7 +2301,7 @@ the two corners into a `Rect`; this native just validates and forwards
 them, the same "decode, don't compute" shape `use_position` already
 follows for its own position argument.
 -}
-setHotspotNative : List Value -> World -> Result Problem ( Value, World )
+setHotspotNative : List Value -> World game -> Result Problem ( Value, World game )
 setHotspotNative args world =
     case args of
         [ actorValue, topLeft, bottomRight ] ->
@@ -2349,7 +2349,7 @@ the *resolved* `visible` boolean -- `Engine.toWorldChange` and
 everything downstream only ever needs the final outcome, not which name
 or which direction of `state` produced it.
 -}
-layerVisibilityNative : Bool -> List Value -> World -> Result Problem ( Value, World )
+layerVisibilityNative : Bool -> List Value -> World game -> Result Problem ( Value, World game )
 layerVisibilityNative whenStateTrue args world =
     case args of
         [ actorValue, String layer ] ->
@@ -2371,7 +2371,7 @@ layerVisibilityNative whenStateTrue args world =
             Err (WrongArgCount { expected = 3, got = List.length args })
 
 
-layerVisibilityEffect : World -> Value -> String -> Bool -> Result Problem ( Value, World )
+layerVisibilityEffect : World game -> Value -> String -> Bool -> Result Problem ( Value, World game )
 layerVisibilityEffect state actorValue layer visible =
     case Engine.actorId state actorValue of
         Just actorId ->
@@ -2381,12 +2381,12 @@ layerVisibilityEffect state actorValue layer visible =
             Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
 
 
-hideLayerNative : List Value -> World -> Result Problem ( Value, World )
+hideLayerNative : List Value -> World game -> Result Problem ( Value, World game )
 hideLayerNative =
     layerVisibilityNative False
 
 
-showLayerNative : List Value -> World -> Result Problem ( Value, World )
+showLayerNative : List Value -> World game -> Result Problem ( Value, World game )
 showLayerNative =
     layerVisibilityNative True
 
@@ -2407,7 +2407,7 @@ Pushes the *resolved* `ignoresWalkboxes` boolean, not the raw argument --
 ever need the final outcome, same shape `layerVisibilityEffect` already
 establishes for `hide_layer`/`show_layer`.
 -}
-useWalkboxSetNative : List Value -> World -> Result Problem ( Value, World )
+useWalkboxSetNative : List Value -> World game -> Result Problem ( Value, World game )
 useWalkboxSetNative args world =
     case args of
         [ actorValue, Bool useWalkboxes ] ->
@@ -2433,7 +2433,7 @@ the object (`findAt` skips a non-interactive one). Read back with
 Setting an object's state to `GONE` also makes it non-interactive
 (`setState`); this is how to make it interactive again.
 -}
-setInteractiveNative : List Value -> World -> Result Problem ( Value, World )
+setInteractiveNative : List Value -> World game -> Result Problem ( Value, World game )
 setInteractiveNative args world =
     case args of
         [ objectValue, Bool interactive ] ->
@@ -2462,7 +2462,7 @@ Not ported: TWP's `actorHidden` also stops the camera following the actor
 it hides; no script hides the actor the camera follows. Nor is
 `objectHidden(object)`, the getter form: no script calls it.
 -}
-setVisibleNative : List Value -> World -> Result Problem ( Value, World )
+setVisibleNative : List Value -> World game -> Result Problem ( Value, World game )
 setVisibleNative args world =
     case args of
         [ objectValue, Bool visible ] ->
@@ -2497,7 +2497,7 @@ scripts do with `breaktime`.
 Queues a `"set_offset"` effect with the id, the offset, the time and the
 curve's name.
 -}
-setOffsetNative : List Value -> World -> Result Problem ( Value, World )
+setOffsetNative : List Value -> World game -> Result Problem ( Value, World game )
 setOffsetNative args world =
     case args of
         [ objectValue, pointValue ] ->
@@ -2526,7 +2526,7 @@ setOffsetNative args world =
             Err (WrongArgCount { expected = 4, got = List.length args })
 
 
-setOffsetEffect : World -> Value -> Value -> Float -> String -> Result Problem ( Value, World )
+setOffsetEffect : World game -> Value -> Value -> Float -> String -> Result Problem ( Value, World game )
 setOffsetEffect world objectValue pointValue time curveName =
     case ( Engine.actorId world objectValue, numberField world pointValue "x", numberField world pointValue "y" ) of
         ( Nothing, _, _ ) ->
@@ -2539,7 +2539,7 @@ setOffsetEffect world objectValue pointValue time curveName =
             Err (TypeError { expected = "an { x, y } offset", got = pointValue })
 
 
-numberField : World -> Value -> String -> Maybe Float
+numberField : World game -> Value -> String -> Maybe Float
 numberField state value fieldName =
     case Zak.getField fieldName value state of
         Just (Number n) ->

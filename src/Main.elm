@@ -157,7 +157,7 @@ type alias PlayingModel =
     -- Whether `Engine.Ui.DebugOverlay` is drawn over the scene; the `d`
     -- key toggles it (`debugToggleKey`).
     , showDebugOverlay : Bool
-    , world : World
+    , world : World ()
 
     -- The sound table and the MP3s loaded so far: the small ones from
     -- boot, the big ones as they're first played (`withSoundLoads`).
@@ -277,7 +277,7 @@ state its scripts read: every actor's (`Actor.refreshLiveState`:
 (`Scene.stampCurrent`, for `Scene.current()`). Used for every
 engine-called `_on_*` entry point of `Game/SystemHelpers.zak`.
 -}
-callZak : Zak.ThreadOwner -> String -> List Value -> PlayingModel -> ( List WorldChange, World )
+callZak : Zak.ThreadOwner -> String -> List Value -> PlayingModel -> ( List WorldChange, World () )
 callZak owner name args model =
     model.world
         |> Actor.refreshLiveState model.actors
@@ -478,7 +478,7 @@ initPlaying : Dict String Scene -> Dict String SpriteSheet -> Dict String GLText
 initPlaying scenes spriteSheetData textures costumes sourceTexts =
     let
         world =
-            Zak.init (Natives.natives ++ Actor.natives ++ Scene.natives ++ Sound.natives ++ Boot.natives sourceTexts)
+            Zak.init () (Natives.natives ++ Actor.natives ++ Scene.natives ++ Sound.natives ++ Boot.natives sourceTexts)
                 |> Zak.setThreadOwner Engine.gameThreadsOwner
 
         -- A placeholder camera only: the first `SceneEnterFrom` (from the
@@ -802,7 +802,7 @@ playInterfaceSound event model =
 {-| A string unique to a hovered object, keying its hover text: its engine
 id, or for an inventory item (which has none) its key, else the text.
 -}
-hoverTarget : World -> Value -> String -> String
+hoverTarget : World () -> Value -> String -> String
 hoverTarget state table text =
     case ( Zak.getField "_id" table state, Zak.getField "_key" table state ) of
         ( Just (Number id), _ ) ->
@@ -821,7 +821,7 @@ text, the inventory view, the verb menu): `state` began as
 the query added. Only those new `Log`s reach `consoleLogs`; the query's
 other effects are dropped along with its `World`.
 -}
-keepLogs : World -> PlayingModel -> PlayingModel
+keepLogs : World () -> PlayingModel -> PlayingModel
 keepLogs state model =
     let
         ( before, _ ) =
@@ -1429,7 +1429,7 @@ has to come from somewhere the interpreter itself can't reach. `millis`
 is the boot's own time (`ReadyToPlay`), the same one the game's clock
 starts from, so real entropy is in place before any script runs.
 -}
-reseedWorld : Int -> World -> World
+reseedWorld : Int -> World () -> World ()
 reseedWorld millis world =
     Zak.reseed millis world
 

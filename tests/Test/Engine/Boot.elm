@@ -190,7 +190,7 @@ testSources =
 freshWorld actors =
     let
         state =
-            (Zak.init (Natives.natives ++ Actor.natives ++ Sound.natives ++ Boot.natives testSources) |> DefineHelpersFixture.seedScenes)
+            (Zak.init () (Natives.natives ++ Actor.natives ++ Sound.natives ++ Boot.natives testSources) |> DefineHelpersFixture.seedScenes)
 
         scenes =
             Zipper.singleton (Scene.make "Diner")
@@ -537,7 +537,7 @@ suite =
                             ]
 
                     state =
-                        Zak.init (Natives.natives ++ Actor.natives ++ Sound.natives ++ Boot.natives hotDogSources) |> DefineHelpersFixture.seedScenes
+                        Zak.init () (Natives.natives ++ Actor.natives ++ Sound.natives ++ Boot.natives hotDogSources) |> DefineHelpersFixture.seedScenes
 
                     hotDogSources =
                         Dict.insert "Scenes/Diner.zak"
@@ -627,7 +627,7 @@ suite =
                             )
 
                     state =
-                        (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                        (Zak.init () (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
 
                     scenes =
                         Zipper.singleton (Scene.make "Diner")
@@ -658,7 +658,7 @@ suite =
         , describe "include/main -- the load model that replaced the old, order-sensitive sourceUrls list" <|
             [ test "every game native resolves: a world built with the same natives as Main.initPlaying queues no log, so no native expression is broken" <|
                 \_ ->
-                    Zak.init (Natives.natives ++ Actor.natives ++ Scene.natives ++ Boot.natives testSources)
+                    Zak.init () (Natives.natives ++ Actor.natives ++ Scene.natives ++ Boot.natives testSources)
                         |> Zak.takeEffects
                         |> Tuple.first
                         |> Expect.equal []
@@ -669,7 +669,7 @@ suite =
                             Dict.singleton "Boot.zak" "let x = 1"
 
                         state =
-                            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init () (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
 
                         scenes =
                             Zipper.singleton (Scene.make "Diner")
@@ -684,7 +684,7 @@ suite =
                 \_ ->
                     let
                         state =
-                            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives Dict.empty) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init () (Natives.natives ++ Actor.natives ++ Boot.natives Dict.empty) |> DefineHelpersFixture.seedScenes)
 
                         scenes =
                             Zipper.singleton (Scene.make "Diner")
@@ -702,7 +702,7 @@ suite =
                                 """
 
                         state =
-                            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init () (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
 
                         scenes =
                             Zipper.singleton (Scene.make "Diner")
@@ -728,7 +728,7 @@ suite =
                                 """
 
                         state =
-                            Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes
+                            Zak.init () (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes
 
                         logged change =
                             case change of
@@ -768,7 +768,7 @@ suite =
                                 )
 
                         state =
-                            (Zak.init (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init () (Natives.natives ++ Actor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
 
                         scenes =
                             Zipper.singleton (Scene.make "Diner")

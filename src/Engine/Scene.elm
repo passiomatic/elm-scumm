@@ -659,7 +659,7 @@ it starts (Dave's cooking, the Alleyway neon) is the scene's and stops
 when the scene is left. What it queues before its first wait comes back
 as `WorldChange`s. A scene with no Zak table changes nothing.
 -}
-runEnter : Scene -> World -> ( List WorldChange, World )
+runEnter : Scene -> World game -> ( List WorldChange, World game )
 runEnter scene world =
     case scene.zakBehavior of
         Just selfValue ->
@@ -674,7 +674,7 @@ runEnter scene world =
 `exit` started too. `exit` is a plain call, so it can't wait: the scene
 it belongs to is going away.
 -}
-runExit : Scene -> World -> ( List WorldChange, World )
+runExit : Scene -> World game -> ( List WorldChange, World game )
 runExit scene world =
     let
         owner =
@@ -696,7 +696,7 @@ runExit scene world =
 
 {-| This scene's Zak table and its hook named `fieldName`, if it has both.
 -}
-zakHook : String -> Scene -> World -> Maybe ( Value, Value )
+zakHook : String -> Scene -> World game -> Maybe ( Value, Value )
 zakHook fieldName scene world =
     scene.zakBehavior
         |> Maybe.andThen
@@ -719,7 +719,7 @@ this before calling into Zak, as it stamps the actors' live state
 (`Main.callZak`), and in `SceneEnterFrom` before the new scene's `enter`, so
 `enter` sees the scene it's entering.
 -}
-stampCurrent : Scene -> World -> World
+stampCurrent : Scene -> World game -> World game
 stampCurrent scene world =
     Zak.setGlobal "_current_scene" (Maybe.withDefault Nil scene.zakBehavior) world
 
@@ -733,7 +733,7 @@ table they feed, as `Engine.Actor`'s own `natives`. What they share with
 those (`Engine.currentActorId`, `Engine.idValue`) lives in `Engine`,
 since `Engine.Actor` imports this module and not the reverse.
 -}
-natives : List ( String, Zak.Native )
+natives : List ( String, Zak.Native game )
 natives =
     [ ( "Scene"
       , Zak.nativeTable
@@ -761,7 +761,7 @@ uses it for a `once` trigger.
 "outside" is still undecided (`design/Triggers.md`, "Decisions"), and no
 ported scene needs it.
 -}
-enableTriggerNative : List Value -> World -> Result Problem ( Value, World )
+enableTriggerNative : List Value -> World game -> Result Problem ( Value, World game )
 enableTriggerNative args world =
     case args of
         [ triggerValue, Bool on ] ->
@@ -823,7 +823,7 @@ running thread does when it's stopped. The scene change itself
 is still deferred until Main applies the effect, so the old scene's exit
 hook runs after its threads have stopped.
 -}
-enterFromNative : List Value -> World -> Result Problem ( Value, World )
+enterFromNative : List Value -> World game -> Result Problem ( Value, World game )
 enterFromNative args world =
     case args of
         [ doorValue ] ->
@@ -856,7 +856,7 @@ left, and leaving it (`runExit`) stops a thread started then. So the door
 autoclose, started right after `enter_from`, can't use it yet
 (`exit_scene_from_door`).
 -}
-startThreadNative : List Value -> World -> Result Problem ( Value, World )
+startThreadNative : List Value -> World game -> Result Problem ( Value, World game )
 startThreadNative args world =
     case args of
         [ fn ] ->
@@ -874,7 +874,7 @@ startThreadNative args world =
 
 {-| Stops the threads of the scene `Scene.current()` returns, if any.
 -}
-stopCurrentSceneThreads : World -> World
+stopCurrentSceneThreads : World game -> World game
 stopCurrentSceneThreads world =
     case Zak.getGlobal "_current_scene" world |> Maybe.andThen (Engine.sceneId world) of
         Just id ->
@@ -902,7 +902,7 @@ list of valid names here) so this native and the actual `WorldChange`
 construction in `Engine.toWorldChange` can never disagree about which names are
 real.
 -}
-transitionNative : List Value -> World -> Result Problem ( Value, World )
+transitionNative : List Value -> World game -> Result Problem ( Value, World game )
 transitionNative args world =
     case args of
         [ String name, Number time ] ->
@@ -929,7 +929,7 @@ transitionNative args world =
 actor's `talk_color`; `time` is how long it takes to fade, in seconds.
 Fire-and-continue, like `Scene.transition`.
 -}
-flashNative : List Value -> World -> Result Problem ( Value, World )
+flashNative : List Value -> World game -> Result Problem ( Value, World game )
 flashNative args world =
     case args of
         [ String color, Number time ] ->
@@ -963,7 +963,7 @@ its own while Delores is outside, when the door is opened from the
 QuickiePalOutside side. DeloresDev's form without a room (the current one)
 isn't offered; a script names its scene.
 -}
-setAmbientLightNative : List Value -> World -> Result Problem ( Value, World )
+setAmbientLightNative : List Value -> World game -> Result Problem ( Value, World game )
 setAmbientLightNative args world =
     case args of
         [ sceneValue, String color ] ->
@@ -998,7 +998,7 @@ always acts on the current scene. Whether the scene has a light `id` is
 only known once the effect is applied, from the scene's file: an `id` it
 has no light for changes nothing.
 -}
-enableLightNative : List Value -> World -> Result Problem ( Value, World )
+enableLightNative : List Value -> World game -> Result Problem ( Value, World game )
 enableLightNative args world =
     case args of
         [ sceneValue, Number lightId, Bool on ] ->
@@ -1039,7 +1039,7 @@ Scripts can't see a scene's layers (they're in its file), so a number the
 scene has no layer for is only caught when the change is applied: a
 console warning there.
 -}
-setLayerVisibleNative : List Value -> World -> Result Problem ( Value, World )
+setLayerVisibleNative : List Value -> World game -> Result Problem ( Value, World game )
 setLayerVisibleNative args world =
     case args of
         [ sceneValue, Number layer, Bool visible ] ->
@@ -1081,7 +1081,7 @@ DeloresDev's returns how many walkboxes changed, which no script reads;
 this returns nil. A name the scene has no walkbox for is caught when the
 change is applied, with a console warning, as a layer number is.
 -}
-setWalkboxVisibleNative : List Value -> World -> Result Problem ( Value, World )
+setWalkboxVisibleNative : List Value -> World game -> Result Problem ( Value, World game )
 setWalkboxVisibleNative args world =
     case args of
         [ sceneValue, String name, Bool visible ] ->
@@ -1109,7 +1109,7 @@ setWalkboxVisibleNative args world =
 {-| Whether `id` is a scene's, one of `_scenes` (`Engine.Boot.seedScenes`):
 an object's table has an `_id` too.
 -}
-isScene : World -> SceneId -> Bool
+isScene : World game -> SceneId -> Bool
 isScene world id =
     Zak.getGlobal "_scenes" world
         |> Maybe.andThen (\scenes -> Zak.fields scenes world)

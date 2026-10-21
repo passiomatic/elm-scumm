@@ -22,11 +22,11 @@ couldn't move) and `Engine.Actor.natives` -- `define_actor`'s own Zak body
 calls `Actor.set_hotspot`/`_create_actor`, so both must be in scope before
 the import even runs.
 -}
-worldWithDefineHelpers : World
+worldWithDefineHelpers : World ()
 worldWithDefineHelpers =
     let
         state0 =
-            (Zak.init (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedScenes)
+            (Zak.init () (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedScenes)
     in
     DefineHelpersFixture.loadHelpers state0
 
@@ -44,7 +44,7 @@ run source =
 the queued effects (`Zak.takeEffects`) after a `define_actor` call, the same reason
 `Test.Engine.Actor`/`Test.Engine.Scene` have their own `runWithState`.
 -}
-runWithState : String -> Result Problem ( Value, World )
+runWithState : String -> Result Problem ( Value, World () )
 runWithState source =
     let
         state =
@@ -243,7 +243,7 @@ suite =
                         |> Expect.equal (Err (TypeError { expected = "Number", got = String "nope" }))
             , test "define_actor is not part of the language's own stdlib -- absent unless included (ActorHelpers.zak) or otherwise defined, unlike Math/String/print/type" <|
                 \_ ->
-                    (Zak.init [] |> Zak.run "return define_actor(\"Taylor\", { health = 100 })" |> Result.map Tuple.first)
+                    (Zak.init () [] |> Zak.run "return define_actor(\"Taylor\", { health = 100 })" |> Result.map Tuple.first)
                         |> Result.mapError Zak.errorProblem
                         |> Expect.equal (Err (UndefinedName "define_actor"))
             ]
@@ -304,7 +304,7 @@ suite =
                         |> Expect.equal (Err (NotATable (Number 1) "_id"))
             , test "define_scene is not part of the language's own stdlib either" <|
                 \_ ->
-                    (Zak.init [] |> Zak.run "return define_scene(\"Bank\", { music_pool = \"town\" })" |> Result.map Tuple.first)
+                    (Zak.init () [] |> Zak.run "return define_scene(\"Bank\", { music_pool = \"town\" })" |> Result.map Tuple.first)
                         |> Result.mapError Zak.errorProblem
                         |> Expect.equal (Err (UndefinedName "define_scene"))
             ]
@@ -341,7 +341,7 @@ suite =
                         |> Expect.equal (Err (TypeError { expected = "Array or Table", got = Number 1 }))
             , test "define_object is not part of the language's own stdlib either" <|
                 \_ ->
-                    (Zak.init [] |> Zak.run "return define_object(\"hotDog1\", { name = \"hot dog\" })" |> Result.map Tuple.first)
+                    (Zak.init () [] |> Zak.run "return define_object(\"hotDog1\", { name = \"hot dog\" })" |> Result.map Tuple.first)
                         |> Result.mapError Zak.errorProblem
                         |> Expect.equal (Err (UndefinedName "define_object"))
             ]
@@ -462,7 +462,7 @@ callerOwner =
 `log` table and a global `caller` whose body is `callerBody` (any
 indentation: it's re-indented to fit).
 -}
-inputOffWorld : String -> World
+inputOffWorld : String -> World ()
 inputOffWorld callerBody =
     let
         source =

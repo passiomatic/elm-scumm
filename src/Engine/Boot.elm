@@ -98,7 +98,7 @@ finished fetching (`tryStartPlaying`'s own guard), so `sourceTexts` is
 always real, complete data by the time this closes over it -- no
 chicken-and-egg gap to work around.
 -}
-natives : Dict String String -> List ( String, Zak.Native )
+natives : Dict String String -> List ( String, Zak.Native game )
 natives sourceTexts =
     [ ( "include", Zak.nativeInclude (\path -> Dict.get path sourceTexts) ) ]
 
@@ -112,7 +112,7 @@ entered by then (`Scene.void`).
 ordinary `UndefinedName "main"` error, as in DeloresDev, where `_main()`
 just calls `main()` (`Helpers/SystemHelpers.dinky:30-32`).
 -}
-callMain : World -> Result BootError World
+callMain : World game -> Result BootError (World game)
 callMain state =
     Zak.run "return main" state
         |> Result.andThen (\( main, state1 ) -> Zak.startThread Engine.gameThreadsOwner main [] state1)
@@ -172,7 +172,7 @@ same "structural presence, no hard error" precedent
 Returns a record, not a plain tuple -- Elm's own tuples cap out at three
 items, and this needs four (`changes`/`actors`/`scenes`/`state`).
 -}
-attachBehaviors : Dict String String -> World -> Dict ActorId Actor -> Zipper Scene -> Result BootError { changes : List WorldChange, actors : Dict ActorId Actor, scenes : Zipper Scene, state : World }
+attachBehaviors : Dict String String -> World game -> Dict ActorId Actor -> Zipper Scene -> Result BootError { changes : List WorldChange, actors : Dict ActorId Actor, scenes : Zipper Scene, state : World game }
 attachBehaviors sourceTexts state actors scenes =
     case Dict.get bootFile sourceTexts of
         Nothing ->
@@ -198,7 +198,7 @@ attachBehaviors sourceTexts state actors scenes =
                     )
 
 
-attachAll : World -> Dict ActorId Actor -> Zipper Scene -> ( ( Dict ActorId Actor, List String ), Zipper Scene, World )
+attachAll : World game -> Dict ActorId Actor -> Zipper Scene -> ( ( Dict ActorId Actor, List String ), Zipper Scene, World game )
 attachAll state actors scenes =
     let
         worldFrame =
@@ -250,7 +250,7 @@ before `attachBehaviors`: `define_scene` (Game/SystemHelpers.zak) stamps
 the scene's `_id`, and each of its objects' `_id`/`_scene_id`, from it --
 TWP's `defineRoom` does the same when a scene is defined.
 -}
-seedScenes : Zipper Scene -> Dict ActorId Actor -> World -> World
+seedScenes : Zipper Scene -> Dict ActorId Actor -> World game -> World game
 seedScenes scenes actors =
     let
         objectsIn scene =
@@ -268,7 +268,7 @@ seedScenes scenes actors =
 {-| `seedScenes`' plain-data half: the `_scenes` table from each scene's name,
 id and `(name, id)` objects. Tests seed scenes with it directly.
 -}
-seedSceneData : List { name : String, id : SceneId, objects : List ( String, ActorId ) } -> World -> World
+seedSceneData : List { name : String, id : SceneId, objects : List ( String, ActorId ) } -> World game -> World game
 seedSceneData scenes state =
     let
         ( sceneEntries, state1 ) =
@@ -292,7 +292,7 @@ seedSceneData scenes state =
     Zak.setGlobal "_scenes" scenesValue state2
 
 
-table : List ( String, Value ) -> World -> ( Value, World )
+table : List ( String, Value ) -> World game -> ( Value, World game )
 table entries state =
     Zak.newTable entries state
 
@@ -304,7 +304,7 @@ that state instead of on its `"default"` animation, at rest
 to loop (the Diner's hot dogs). With a warning when its art has no such
 animation (`Actor.stateWarning`).
 -}
-applyInitialState : World -> Value -> Zipper Scene -> Actor -> ( Actor, Maybe String )
+applyInitialState : World game -> Value -> Zipper Scene -> Actor -> ( Actor, Maybe String )
 applyInitialState state value scenes actor =
     case Zak.getField "initial_state" value state of
         Just (String initialState) ->
@@ -335,7 +335,7 @@ with no such nested fields (Delores, Sheriff, ...): `Zak.fields` just
 returns their ordinary verb/data fields, none of which are themselves
 `_id`-stamped tables, so nothing extra gets attached for them.
 -}
-collectNested : World -> List Value -> Value -> List Value
+collectNested : World game -> List Value -> Value -> List Value
 collectNested state visited value =
     case value of
         Table _ ->

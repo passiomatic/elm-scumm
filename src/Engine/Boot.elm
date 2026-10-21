@@ -50,7 +50,7 @@ properly lexically scoped and couldn't do this alone.
 -}
 
 import Dict exposing (Dict)
-import Engine exposing (ActorId, SceneId, WorldChange)
+import Engine exposing (ActorId, SceneId)
 import Engine.Actor exposing (Actor)
 import Engine.Scene exposing (Scene)
 import List.Zipper as Zipper exposing (Zipper)
@@ -128,12 +128,10 @@ relative-to-`Game/` path (e.g. `"Scenes/Diner.zak"`, matching a real
 `include("Scenes/Diner.zak")` call verbatim) -- this function itself does
 no fetching and knows nothing about HTTP.
 
-Gives back the `WorldChange`s running `main()` queued, raw, rather than
-applying them itself: `Main` applies them through the same
-`applyChangesHelp` as any change made in game, so there's one place that
-does it.
+Gives back the world after `main()`: what it did is in the game already,
+and what it logged is still in the world, for `Main` to show.
 -}
-run : Dict String String -> World game -> Result BootError ( List WorldChange, World game )
+run : Dict String String -> World game -> Result BootError (World game)
 run sourceTexts state =
     case Dict.get bootFile sourceTexts of
         Nothing ->
@@ -143,14 +141,6 @@ run sourceTexts state =
             Zak.run bootSource state
                 |> Result.mapError ScriptError
                 |> Result.andThen (\( _, state1 ) -> callMain state1)
-                |> Result.map
-                    (\finalState ->
-                        let
-                            ( effects, drainedState ) =
-                                Zak.takeEffects finalState
-                        in
-                        ( List.filterMap Engine.toWorldChange effects, drainedState )
-                    )
 
 
 {-| Seeds the global `_scenes` table the scripts read their engine ids

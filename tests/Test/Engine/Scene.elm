@@ -5,7 +5,7 @@ import Color
 import Color.Extra
 import Codec
 import Dict
-import Engine exposing (WorldChange(..))
+import Engine
 import List.Zipper as Zipper
 import Engine.Actor as EngineActor
 import Engine.Animation exposing (Animation, Content(..))
@@ -328,16 +328,16 @@ sceneIn id world =
     Scene.find id (Zak.game world).scenes |> Maybe.map Zipper.current
 
 
-{-| What `f` queues in `world`, as `WorldChange`s, and the world after it,
+{-| What `f` logs in `world`, and the world after it,
 with its queue taken.
 -}
-queuedBy : (World Game -> World Game) -> World Game -> ( List WorldChange, World Game )
+queuedBy : (World Game -> World Game) -> World Game -> ( List Effect, World Game )
 queuedBy f world =
     let
         ( effects, after ) =
             Zak.takeEffects (f (Zak.takeEffects world |> Tuple.second))
     in
-    ( List.filterMap Engine.toWorldChange effects, after )
+    ( effects, after )
 
 
 {-| The lines logged in `world` at `level`, in order.
@@ -969,7 +969,7 @@ suite =
                         loggedLater world =
                             Zak.takeEffects world |> Tuple.first |> List.filter ((==) (Zak.Log LogPrint "Later.")) |> List.length
                     in
-                    ( ( List.member (ScriptLog LogPrint "Later.") changes, Zak.threadCount entered )
+                    ( ( List.member (Log LogPrint "Later.") changes, Zak.threadCount entered )
                     , ( Zak.hasThreads (Engine.sceneThreadsOwner 3) entered, loggedLater (Tuple.second (Zak.tick 1 entered)) )
                     )
                         |> Expect.equal ( ( False, 2 ), ( True, 1 ) )
@@ -1070,7 +1070,7 @@ suite =
                             queuedBy (Scene.runEnter scene) state
                     in
                     changes
-                        |> Expect.equal [ ScriptLog LogPrint "Something smells delicious." ]
+                        |> Expect.equal [ Log LogPrint "Something smells delicious." ]
             , test "a zakBehavior that doesn't define exit changes nothing, not an error" <|
                 \_ ->
                     let
@@ -1111,7 +1111,7 @@ suite =
                     Expect.all
                         [ \_ ->
                             case changes of
-                                [ ScriptLog LogError message ] ->
+                                [ Log LogError message ] ->
                                     String.contains "is not defined" message |> Expect.equal True
 
                                 other ->

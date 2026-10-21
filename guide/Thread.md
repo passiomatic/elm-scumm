@@ -2,7 +2,7 @@
 
 The engine adds a few waits to Zak's own `Thread` namespace, next to `Thread.wait_for` and `Thread.wait_while` (see Zak's [Thread](https://passiomatic.github.io/elm-zak/stdlib/Thread.html)). Each one makes the calling thread wait until the engine says an actor is done: done walking, talking, or playing an animation.
 
-Like any wait, only a thread can call them, and only as a statement of its own (see [Threads](https://passiomatic.github.io/elm-zak/language/Threads.html)). Each waits at least until the next frame, when a change asked for just before has been applied, and the engine checks on every frame after that. An actor that no longer exists ends the wait.
+Like any wait, only a thread can call them, and only as a statement of its own (see [Threads](https://passiomatic.github.io/elm-zak/language/Threads.html)). Each waits at least until the next frame, and the engine checks on every frame after that. An actor that no longer exists ends the wait.
 
 ## Thread.wait_while_walking(actor)
 

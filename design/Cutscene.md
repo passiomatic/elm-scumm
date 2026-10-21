@@ -267,7 +267,7 @@ One phase at a time, with a review after each.
 - `actor_quick_reach` in `SystemHelpers.zak` (the action's);
 - Dave's cooking and the fireball in Diner's `enter`, the neon flicker in Alleyway's (the scene's).
 
-**Known, not from this work:** `Main` ignores a click while `pendingChanges` isn't empty, and `tickZak`, the last step of a frame, can leave changes there from running threads (Dave's loop). A click right after such a frame is dropped.
+**Fixed (2026-10-21):** `Main` used to ignore a click while `pendingChanges` wasn't empty, and `tickZak`, the last step of a frame, could leave changes there from running threads (Dave's loop), so a click right after such a frame was dropped. The queue is gone (`design/TWP-like Model.md`, B.5).
 
 ### Blocking input: `inputOff(code)`
 

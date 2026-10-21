@@ -1,7 +1,6 @@
 module Engine exposing
     ( ActorId
     , SceneId
-    , WorldChange(..)
     , actorId
     , call
     , callGlobal
@@ -21,20 +20,16 @@ module Engine exposing
     , queryGlobal
     , queryField
     , sceneId
-    , toWorldChange
     )
 
 {-| Where the engine meets Zak: the ids it stamps on Zak tables
-(`ActorId`, `SceneId`, read back with `actorId`/`sceneId`), the effects
-natives queue, turned into `WorldChange`s (`toWorldChange`), and calling
-into Zak (`call`, `callGlobal`, `queryGlobal`). Every engine module can
-import it: it imports none of them but `Direction`. The actors and scenes
+(`ActorId`, `SceneId`, read back with `actorId`/`sceneId`), the thread
+owners, and calling into Zak (`call`, `callGlobal`, `queryGlobal`). Every
+engine module can import it: it imports none of them. The actors and scenes
 themselves are `Engine.Actor` and `Engine.Scene`.
 -}
 
-import AltMath.Vector2 as Vector2 exposing (Vec2)
-import Engine.Direction as Direction exposing (Direction)
-import Zak exposing (Effect(..), LogLevel, Problem(..), Value(..), World)
+import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
 
 
 -- IDS
@@ -185,114 +180,77 @@ idValue id =
     Number (toFloat id)
 
 
--- WORLD
-
-
-{-| A rendering or world change triggered by actor verb logic.
--}
-type WorldChange
-    = ScriptError String
-    | ScriptLog LogLevel String
-
-
-{-| The `WorldChange` an `Effect` describes, once taken out of the world
-(`Zak.takeEffects`): a script's `Debug.log*` line, or a native's
-`Zak.log`, as a `ScriptLog`, so it reaches the console in order with
-everything else the script did. `Nothing` for any other effect: no native
-of this game queues one.
--}
-toWorldChange : Effect -> Maybe WorldChange
-toWorldChange effect =
-    case effect of
-        Log level message ->
-            Just (ScriptLog level message)
-
-        -- No native of this game queues one any more: they act on the
-        -- game at once (`design/TWP-like Model.md`, B.4).
-        Effect _ _ ->
-            Nothing
-
-
 -- CALLING ZAK
 
 
-{-| Calls a Zak function and drains the effects it queued right away, as
-`WorldChange`s: a verb, a scene's `enter`/`exit`, an engine-called global
-(`callGlobal`). Right away, not on the next `Zak.tick`, so a click's
-effect shows on the click that caused it.
+{-| Calls a Zak function: a verb, a scene's `exit`, an engine-called
+global (`callGlobal`). What it does acts on the game at once, and what it
+logs stays in the world, in order, for `Main` to show.
 
 An error, including a wait outside a thread (a body that waits has to
-wrap itself in `Thread.start`), becomes a `ScriptError`, and the world
-is left as it was before the call: `Zak.call`'s `Err` carries no world,
-so the effects queued before the failure are lost too.
+wrap itself in `Thread.start`), is logged, and the world is otherwise
+left as it was before the call: `Zak.call`'s `Err` carries no world.
 -}
-call : Value -> List Value -> World game -> ( List WorldChange, World game )
+call : Value -> List Value -> World game -> World game
 call fnValue args world =
     case Zak.call fnValue args world of
-        Ok ( _, world1 ) ->
-            let
-                ( effects, world2 ) =
-                    Zak.takeEffects world1
-            in
-            ( List.filterMap toWorldChange effects, world2 )
+        Ok ( _, called ) ->
+            called
 
         Err error ->
-            ( [ ScriptError (Zak.errorToString "" error) ], world )
+            logError (Zak.errorToString "" error) world
 
 
 {-| `call` on a global function, looked up by `name`: the engine-called
 `_on_*` entry points of `Game/SystemHelpers.zak` (`_on_object_clicked`,
-`_on_actor_arrived`, `_on_trigger`, ...). A missing global becomes a
-`ScriptError` (e.g. `SystemHelpers.zak` not included by `Boot.zak`),
-not a crash.
+`_on_actor_arrived`, `_on_trigger`, ...). A missing global is logged as an
+error (e.g. `SystemHelpers.zak` not included by `Boot.zak`), not a crash.
 -}
-callGlobal : String -> List Value -> World game -> ( List WorldChange, World game )
+callGlobal : String -> List Value -> World game -> World game
 callGlobal name args world =
     case Zak.getGlobal name world of
         Just fnValue ->
             call fnValue args world
 
         Nothing ->
-            ( [ ScriptError ("Undefined Zak global: " ++ name) ], world )
+            logError ("Undefined Zak global: " ++ name) world
 
 
 {-| `call`, as a thread owned by `owner` (`Zak.startThread`): the
-function can wait, and the threads it starts are `owner`'s. What it
-queues before its first wait comes back right away, as `WorldChange`s;
-what it queues later, `Main`'s `tickZak` drains. An error before the first
-wait becomes a `ScriptError`, and the world is left as it was.
+function can wait, and the threads it starts are `owner`'s. An error
+before the first wait is logged, and the world is left as it was.
 -}
-startThread : Zak.ThreadOwner -> Value -> List Value -> World game -> ( List WorldChange, World game )
+startThread : Zak.ThreadOwner -> Value -> List Value -> World game -> World game
 startThread owner fnValue args world =
     case Zak.startThread owner fnValue args world of
-        Ok ( _, world1 ) ->
-            let
-                ( effects, world2 ) =
-                    Zak.takeEffects world1
-            in
-            ( List.filterMap toWorldChange effects, world2 )
+        Ok ( _, started ) ->
+            started
 
         Err error ->
-            ( [ ScriptError (Zak.errorToString "" error) ], world )
+            logError (Zak.errorToString "" error) world
 
 
 {-| `startThread` on a global function, looked up by `name`, as
 `callGlobal` does for `call`.
 -}
-startGlobalThread : Zak.ThreadOwner -> String -> List Value -> World game -> ( List WorldChange, World game )
+startGlobalThread : Zak.ThreadOwner -> String -> List Value -> World game -> World game
 startGlobalThread owner name args world =
     case Zak.getGlobal name world of
         Just fnValue ->
             startThread owner fnValue args world
 
         Nothing ->
-            ( [ ScriptError ("Undefined Zak global: " ++ name) ], world )
+            logError ("Undefined Zak global: " ++ name) world
+
+
+logError : String -> World game -> World game
+logError =
+    Zak.log LogError
 
 
 {-| Calls a Zak global and hands back its **return value**, which `call`
 and `callGlobal` throw away: for queries like `Game/SystemHelpers.zak`'s
-`_create_hover_name`, whose answer is a string, not a batch of
-`WorldChange`s. The caller decides what to keep of the returned world;
+`_create_hover_name`, whose answer is a string. The caller decides what to keep of the returned world;
 for hover, only the logs it queued.
 
 Callers don't stamp live state first: queries like hover run on every

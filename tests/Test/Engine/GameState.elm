@@ -1,4 +1,4 @@
-module Test.Engine.GameState exposing (animationOf, directionOf, lines, spoken, walkTarget)
+module Test.Engine.GameState exposing (animationOf, directionOf, lines, logged, spoken, walkTarget)
 
 {-| What a test world's game shows, read the way the tests compare it:
 who is saying what, which way an actor faces, what it plays.
@@ -11,7 +11,7 @@ import Engine.Actor exposing (Actor)
 import Engine.Direction exposing (Direction)
 import Engine.Motor as Motor
 import Engine.Script as Script exposing (Game)
-import Zak exposing (World)
+import Zak exposing (Effect(..), LogLevel, World)
 
 
 {-| Who is saying what in the game, by actor id.
@@ -56,3 +56,25 @@ spoken actor =
 
         Nothing ->
             []
+
+
+{-| What the scripts logged at `level`, in order, a script's error
+included (`Engine.call` logs it as an error).
+-}
+logged : LogLevel -> World game -> List String
+logged level world =
+    Zak.takeEffects world
+        |> Tuple.first
+        |> List.filterMap
+            (\effect ->
+                case effect of
+                    Log at message ->
+                        if at == level then
+                            Just message
+
+                        else
+                            Nothing
+
+                    Effect _ _ ->
+                        Nothing
+            )

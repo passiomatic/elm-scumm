@@ -4,7 +4,7 @@ import AltMath.Vector2 as Vector2 exposing (vec2)
 import AltMath.Vector2.Extra as Vector2
 import Color
 import Dict exposing (Dict)
-import Engine exposing (ActorId, WorldChange(..))
+import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation
 import Engine.Curve as Curve
@@ -24,7 +24,7 @@ import Expect
 import List.Zipper as Zipper exposing (Zipper)
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
-import Test.Engine.GameState exposing (animationOf, directionOf, lines, walkTarget)
+import Test.Engine.GameState exposing (animationOf, directionOf, lines, logged, walkTarget)
 import Test.Engine.HostEffects exposing (hostEffects)
 import Time
 import Zak exposing (Effect(..), Error, LogLevel(..), Problem(..), Value(..), World)
@@ -79,13 +79,18 @@ context world actors =
 
 {-| What `Main.callZak` does, with `ctx.actors` in the game, over the ones
 the scripts already made: calls the Zak global `name`
-(`Engine.callGlobal`).
+(`Engine.callGlobal`). Gives back the errors the call logged, and the
+world after it.
 -}
-callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, world : World Game } -> ( List WorldChange, World Game )
+callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, world : World Game } -> ( List String, World Game )
 callGlobal name args ctx =
-    ctx.world
-        |> Zak.updateGame (\g -> { g | actors = Dict.union ctx.actors g.actors })
-        |> Engine.callGlobal name args
+    let
+        called =
+            ctx.world
+                |> Zak.updateGame (\g -> { g | actors = Dict.union ctx.actors g.actors })
+                |> Engine.callGlobal name args
+    in
+    ( logged LogError called, called )
 
 
 {-| `world` with `actors` as its game's actors: what the `Actor.*`
@@ -111,7 +116,7 @@ followed by `extraArgs` (`_on_object_clicked` for a left click,
 `_on_verb_chosen` for a pop-up row). Returns her table, the changes the
 call queued, and the resulting state.
 -}
-clickTarget : String -> String -> List Value -> ( Value, List WorldChange, World Game )
+clickTarget : String -> String -> List Value -> ( Value, List String, World Game )
 clickTarget fields entryPoint extraArgs =
     let
         ( combined, state0 ) =
@@ -169,18 +174,9 @@ checkVerbs fields =
     let
         ( value, world ) =
             runWithState ("return " ++ fields)
-
-        warning change =
-            case change of
-                ScriptLog LogWarning message ->
-                    Just message
-
-                _ ->
-                    Nothing
     in
     Engine.callGlobal "_check_verbs" [ value, String "Thing" ] (Tuple.second (Zak.takeEffects world))
-        |> Tuple.first
-        |> List.filterMap warning
+        |> logged LogWarning
 
 
 checkVerbsSuite : Test
@@ -319,7 +315,7 @@ dragSentence item target =
 {-| Drops `item` on `target` (`_on_item_dropped`) and gives back the
 changes and the world.
 -}
-drop : String -> String -> String -> ( List WorldChange, World Game, { world : World Game, value : String -> Value, actors : Dict ActorId Actor } )
+drop : String -> String -> String -> ( List String, World Game, { world : World Game, value : String -> Value, actors : Dict ActorId Actor } )
 drop extra item target =
     let
         ctx =
@@ -498,7 +494,7 @@ runScriptSuite =
                 in
                 lines state
                     |> Expect.equal [ ( 1000, "Nothing happens." ) ]
-        , test "a verb body raising an error becomes a ScriptError when dispatched through callGlobal, and world is left as it was right before the call" <|
+        , test "a verb body raising an error is logged as an error when dispatched through callGlobal, and world is left as it was right before the call" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -521,11 +517,11 @@ runScriptSuite =
                 Expect.all
                     [ \_ ->
                         case changes of
-                            [ ScriptError message ] ->
+                            [ message ] ->
                                 String.contains "is not defined" message |> Expect.equal True
 
                             other ->
-                                Expect.fail ("expected a single ScriptError, got: " ++ Debug.toString other)
+                                Expect.fail ("expected a single logged error, got: " ++ Debug.toString other)
                     , \_ ->
                         -- Not raw `state` any more: `callGlobal` puts the actors
                         -- in the game *before* attempting to
@@ -534,15 +530,19 @@ runScriptSuite =
                         -- verb itself queued" (which genuinely still don't
                         -- survive an error). So the guarantee is "unchanged
                         -- from right before the call", not "unchanged from the
-                        -- caller's own original state".
-                        newWorld
+                        -- caller's own original state", but for the error
+                        -- it logs.
+                        Zak.takeEffects newWorld
+                            |> Tuple.second
                             |> Expect.equal
                                 (state
                                     |> Zak.updateGame (\g -> { g | actors = Dict.union actors g.actors })
+                                    |> Zak.takeEffects
+                                    |> Tuple.second
                                 )
                     ]
                     ()
-        , test "a verb body suspending directly (not inside Thread.start) becomes a ScriptError saying it can't wait there" <|
+        , test "a verb body suspending directly (not inside Thread.start) is logged as an error saying it can't wait there" <|
             \_ ->
                 let
                     ( value, state ) =
@@ -563,11 +563,11 @@ runScriptSuite =
                         callGlobal "_call_verb" [ value, value, String "verb_talk_to", Nil ] (context state (Dict.singleton 1000 actor))
                 in
                 case changes of
-                    [ ScriptError message ] ->
+                    [ message ] ->
                         String.contains "a waiting call must be a statement on its own" message |> Expect.equal True
 
                     other ->
-                        Expect.fail ("expected a single ScriptError, got: " ++ Debug.toString other)
+                        Expect.fail ("expected a single logged error, got: " ++ Debug.toString other)
         , test "exec_sentence stashes the pending verb on the selected actor's own _exec table (noun1 stored as a real table reference, matching real DeloresDev's actor._exec <- {verb, noun1, noun2}) and starts a walk toward noun1's use_position" <|
             \_ ->
                 let
@@ -784,7 +784,7 @@ runScriptSuite =
                     , \_ -> Zak.getField "_exec" heroValue newWorld |> Expect.equal (Just Nil)
                     ]
                     ()
-        , test "_on_actor_arrived skips dispatch entirely (no ScriptError, no say_line) when the target became untouchable while the actor was walking there" <|
+        , test "_on_actor_arrived skips dispatch entirely (no error, no say_line) when the target became untouchable while the actor was walking there" <|
             \_ ->
                 let
                     ( combined, state0 ) =

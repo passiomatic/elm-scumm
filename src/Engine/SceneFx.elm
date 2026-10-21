@@ -111,10 +111,8 @@ none =
 effect, `time` threaded straight through as its own `duration`: the
 `_up`/`_in` ones reveal the screen (`direction` -1), the `_down`/`_out`
 ones cover it (`direction` 1). `Nothing` for anything else -- the single
-place effect-name knowledge lives; both `Engine.Scene`'s `transition` native (to
-validate `name` before queuing anything) and `Engine.toWorldChange`
-(to actually build the `WorldChange`) call this same function, so the
-two can never disagree about which names are real.
+place effect-name knowledge lives, which `Scene.transition`
+(`Engine.Script.Scene`) starts the effect from.
 -}
 fromName : String -> Float -> Maybe SceneFx
 fromName name time =

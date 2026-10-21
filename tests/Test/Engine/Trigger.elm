@@ -292,7 +292,7 @@ suite =
                     case ( trigger, Zak.getGlobal "Delores" world ) of
                         ( Just triggerValue, Just delores ) ->
                             let
-                                ( _, started ) =
+                                started =
                                     Engine.startGlobalThread (Engine.sceneThreadsOwner mainStreetId) "_on_trigger" [ triggerValue, delores, Bool False ] world
                             in
                             ( lines started, Zak.tick 1 started |> Tuple.second |> lines )

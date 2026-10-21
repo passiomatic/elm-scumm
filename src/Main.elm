@@ -8,7 +8,7 @@ import Browser.Events as E
 import Color exposing (Color)
 import Dict exposing (Dict)
 import Duration
-import Engine exposing (ActorId, SceneId, WorldChange(..))
+import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation exposing (Costume)
 import Engine.Assets as Assets exposing (LoadStatus)
@@ -115,10 +115,9 @@ type alias PlayingModel =
     -- A left press on an inventory item, and the drag it may become
     -- (`Engine.Ui.Drag`).
     , drag : Drag Inventory.Slot
-    , pendingChanges : List WorldChange
 
     -- Console lines waiting for `withConsoleLogs`, oldest first: a
-    -- script's own `Debug.log*` (through `ScriptLog`) and the engine's
+    -- script's own `Debug.log*` (`drainZakLogs`) and the engine's
     -- own messages (`logMessage`).
     , consoleLogs : List ( LogLevel, String )
 
@@ -256,9 +255,9 @@ loadedCostumeAssets name model =
 (`Engine.startGlobalThread`), so it can wait. Used for every engine-called
 `_on_*` entry point of `Game/SystemHelpers.zak`.
 -}
-callZak : Zak.ThreadOwner -> String -> List Value -> PlayingModel -> ( List WorldChange, World Game )
+callZak : Zak.ThreadOwner -> String -> List Value -> PlayingModel -> PlayingModel
 callZak owner name args model =
-    Engine.startGlobalThread owner name args model.world
+    { model | world = Engine.startGlobalThread owner name args model.world }
 
 
 {-| The selected actor's action (`Engine.actionThreadsOwner`): what a click
@@ -470,7 +469,6 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts =
     , inventory = []
     , verbMenu = Nothing
     , drag = Drag.none
-    , pendingChanges = []
     , consoleLogs = []
     , showDebugOverlay = False
     , world = world
@@ -551,13 +549,38 @@ update msg model =
             let
                 ( newModel, newMsg ) =
                     playingUpdate msg model_
-                        |> Tuple.mapFirst (dropHoverOnSceneChange model_)
+                        |> Tuple.mapFirst (dropHoverOnSceneChange model_ >> drainZakLogs)
             in
             ( Playing newModel, newMsg )
                 |> withConsoleLogs
 
         BootFailed _ ->
             ( model, Cmd.none )
+
+
+{-| Moves what the scripts logged, a script's error included
+(`Engine.call`), from the world into `consoleLogs`, in order. Run after
+every message, so `withConsoleLogs` shows it.
+-}
+drainZakLogs : PlayingModel -> PlayingModel
+drainZakLogs model =
+    let
+        ( effects, drained ) =
+            Zak.takeEffects model.world
+
+        logs =
+            List.filterMap
+                (\effect ->
+                    case effect of
+                        Zak.Log level message ->
+                            Just ( level, message )
+
+                        Zak.Effect _ _ ->
+                            Nothing
+                )
+                effects
+    in
+    { model | world = drained, consoleLogs = model.consoleLogs ++ logs }
 
 
 {-| `model` without its hover text if the player is in another scene than
@@ -691,7 +714,7 @@ consoleMethod level =
 
 
 {-| Adds a line to `consoleLogs`, the same buffer a script's own
-`Debug.log*` lines reach through `ScriptLog`, so it reaches the console
+`Debug.log*` lines reach (`drainZakLogs`), so it reaches the console
 through `withConsoleLogs`, in order with the script's own output.
 -}
 logMessage : LogLevel -> String -> PlayingModel -> PlayingModel
@@ -932,7 +955,7 @@ dragHoverText item target position model =
 
 {-| Drops `item` on `target`: a new sentence, run by `_on_item_dropped`,
 when the two make one; otherwise nothing, and the current action carries
-on. Not while the last click's changes are still pending, like a click.
+on.
 -}
 dropItem : Value -> Maybe Value -> PlayingModel -> PlayingModel
 dropItem item target model =
@@ -942,15 +965,12 @@ dropItem item target model =
                 ( label, queried ) =
                     dragLabel item table model
             in
-            if label /= Nothing && List.isEmpty queried.pendingChanges then
+            if label /= Nothing then
                 let
                     dropped =
                         cancelAction queried
-
-                    ( changes, newWorld ) =
-                        callZak (selectedAction dropped) "_on_item_dropped" [ item, table ] dropped
                 in
-                { dropped | pendingChanges = changes, world = newWorld }
+                callZak (selectedAction dropped) "_on_item_dropped" [ item, table ] dropped
 
             else
                 queried
@@ -967,11 +987,8 @@ leftClick table model =
     let
         clicked =
             cancelAction model
-
-        ( changes, newWorld ) =
-            callZak (selectedAction clicked) "_on_object_clicked" [ table ] clicked
     in
-    { clicked | pendingChanges = changes, world = newWorld }
+    callZak (selectedAction clicked) "_on_object_clicked" [ table ] clicked
 
 
 {-| The loaded `"Inventory"` sprite sheet and texture (DeloresDev's own,
@@ -1334,10 +1351,10 @@ startPlaying time loading sourceTexts loadedScenes spriteSheetData textures cost
                         }
                    )
 
-        ( bootedModel, changes ) =
+        afterBoot =
             case Boot.run sourceTexts modelWithActors.world of
-                Ok ( bootChanges, bootedWorld ) ->
-                    ( { modelWithActors | world = bootedWorld }, bootChanges )
+                Ok bootedWorld ->
+                    drainZakLogs { modelWithActors | world = bootedWorld }
 
                 Err error ->
                     -- As if Engine.Boot's sources had defined nothing -- every
@@ -1365,12 +1382,7 @@ startPlaying time loading sourceTexts loadedScenes spriteSheetData textures cost
                                 Boot.BootFileNotFound ->
                                     "Boot error: " ++ Boot.bootFile ++ " was not found among the loaded Zak sources"
                     in
-                    ( logError ("Zak boot error (a .zak source failed to parse/run; continuing as if it defined nothing): " ++ message) modelWithActors
-                    , []
-                    )
-
-        afterBoot =
-            applyChangesHelp changes bootedModel
+                    logError ("Zak boot error (a .zak source failed to parse/run; continuing as if it defined nothing): " ++ message) modelWithActors
 
         -- Placing the starting actor into the starting scene is now
         -- real content too -- `Boot.zak`'s own `main()` ends with a
@@ -1493,11 +1505,7 @@ playingUpdate msg model =
                             -- every arrival; it decides for itself
                             -- whether `self._exec` (a verb deferred
                             -- by `exec_sentence`) is actually waiting.
-                            let
-                                ( changes, newWorld ) =
-                                    callZak (Engine.actionThreadsOwner a.id) "_on_actor_arrived" [ targetValue ] accumWithActor
-                            in
-                            { accumWithActor | world = newWorld, pendingChanges = accumWithActor.pendingChanges ++ changes }
+                            callZak (Engine.actionThreadsOwner a.id) "_on_actor_arrived" [ targetValue ] accumWithActor
 
                         _ ->
                             accumWithActor
@@ -1509,7 +1517,6 @@ playingUpdate msg model =
                         (updateGame (\g -> { g | gameTime = g.gameTime + dt, lastFrameTime = time }) model)
                         actorIds
                         |> updateGame (SceneFx.update dt)
-                        |> applyChanges
                         |> updateTriggers
                         |> fireAnimationTriggers (game model).lastFrameTime time (game model).actors
                         |> settleAnimations time
@@ -1633,11 +1640,7 @@ playingUpdate msg model =
                 case Drag.release model.drag of
                     Drag.Clicked slot ->
                         -- An item pressed and let go: a left click on it.
-                        if List.isEmpty released.pendingChanges then
-                            ( leftClick slot.item released, Cmd.none )
-
-                        else
-                            ( released, Cmd.none )
+                        ( leftClick slot.item released, Cmd.none )
 
                     Drag.Dropped slot _ ->
                         ( dropItem slot.item (dropTarget slot event released) { released | hoverText = Nothing }, Cmd.none )
@@ -1678,10 +1681,8 @@ pressed event model =
                             chosen =
                                 cancelAction closed
 
-                            ( changes, newWorld ) =
-                                callZak (selectedAction chosen) "_on_verb_chosen" [ menu.target, String row.verb ] chosen
                         in
-                        ( { chosen | pendingChanges = chosen.pendingChanges ++ changes, world = newWorld }
+                        ( callZak (selectedAction chosen) "_on_verb_chosen" [ menu.target, String row.verb ] chosen
                         , Cmd.none
                         )
 
@@ -1717,43 +1718,37 @@ clickedOutsideMenu event model =
             else
                 ( leftClick table model, Cmd.none )
     in
-    -- Don't start another script if we still consuming
-    --    changes from previous run
-    if List.isEmpty model.pendingChanges then
-        case Inventory.hitTest (screenPoint event) model.inventory of
-            Just slot ->
-                -- An inventory item: a left click's verb runs right away,
-                -- no walking (real `execSentence`'s inventory branch).
-                clickTable slot.item
+    case Inventory.hitTest (screenPoint event) model.inventory of
+        Just slot ->
+            -- An inventory item: a left click's verb runs right away,
+            -- no walking (real `execSentence`'s inventory branch).
+            clickTable slot.item
 
-            Nothing ->
-                case Actor.findAt (game model).currentActorId scenePoint (Actor.actorsInScene (Just scene.id) (game model).actors) of
-                    Just target ->
-                        case target.zakBehavior of
-                            Just table ->
-                                clickTable table
+        Nothing ->
+            case Actor.findAt (game model).currentActorId scenePoint (Actor.actorsInScene (Just scene.id) (game model).actors) of
+                Just target ->
+                    case target.zakBehavior of
+                        Just table ->
+                            clickTable table
 
-                            Nothing ->
-                                -- An actor with no Zak table. Every scene
-                                -- object gets one (`define_scene`), so
-                                -- only a scene no script defined leaves
-                                -- one here: no verbs, so no pop-up, and a
-                                -- left click gets the old fixed reply.
-                                ( if rightClick then
-                                    model
+                        Nothing ->
+                            -- An actor with no Zak table. Every scene
+                            -- object gets one (`define_scene`), so
+                            -- only a scene no script defined leaves
+                            -- one here: no verbs, so no pop-up, and a
+                            -- left click gets the old fixed reply.
+                            ( if rightClick then
+                                model
 
-                                  else
-                                    nothingHappens model
-                                , Cmd.none
-                                )
+                              else
+                                nothingHappens model
+                            , Cmd.none
+                            )
 
-                    Nothing ->
-                        -- Clicked on the floor: a walk, which cancels
-                        -- the current action.
-                        ( cancelAction (walkHero scenePoint model), Cmd.none )
-
-    else
-        ( model, Cmd.none )
+                Nothing ->
+                    -- Clicked on the floor: a walk, which cancels
+                    -- the current action.
+                    ( cancelAction (walkHero scenePoint model), Cmd.none )
 
 
 {-| The selected actor walks to `point` on the floor, through the
@@ -1830,16 +1825,10 @@ openVerbMenu table clickPoint model =
             logError message model
 
 
-applyChanges : PlayingModel -> PlayingModel
-applyChanges model =
-    applyChangesHelp model.pendingChanges model
-
-
 {-| Runs the current scene's triggers (`Engine.Trigger`) against the
 selected actor's feet, and calls the Zak global `_on_trigger` for each
-one they just walked into or out of. Runs after `applyChanges`, so it
-sees where the actor is now, a `place_at` included; what the scripts ask
-for is applied next frame, as for `_on_actor_arrived`.
+one they just walked into or out of. Runs after the actors' motors, so it
+sees where the actor is now.
 
 Only the selected actor counts, as in TWP, and only while it's in the
 current scene.
@@ -1881,11 +1870,7 @@ callTrigger actor crossing model =
     in
     case ( Actor.get triggerId (game model).actors |> Maybe.andThen .zakBehavior, actor.zakBehavior ) of
         ( Just triggerValue, Just actorValue ) ->
-            let
-                ( changes, world ) =
-                    callZak (Engine.sceneThreadsOwner (Zipper.current (game model).scenes).id) "_on_trigger" [ triggerValue, actorValue, Bool entered ] model
-            in
-            { model | world = world, pendingChanges = model.pendingChanges ++ changes }
+            callZak (Engine.sceneThreadsOwner (Zipper.current (game model).scenes).id) "_on_trigger" [ triggerValue, actorValue, Bool entered ] model
 
         _ ->
             model
@@ -1914,13 +1899,7 @@ fireAnimationTriggers before now previousActors model =
                 ( Just assets, Just actorValue ) ->
                     Actor.triggersReached before now (Dict.get actor.id previousActors |> Maybe.andThen .animation) assets.animations actor
                         |> List.foldl
-                            (\name m ->
-                                let
-                                    ( changes, world ) =
-                                        callZak (Engine.sceneThreadsOwner scene.id) "_on_animation_trigger" [ actorValue, String name ] m
-                                in
-                                { m | world = world, pendingChanges = m.pendingChanges ++ changes }
-                            )
+                            (\name -> callZak (Engine.sceneThreadsOwner scene.id) "_on_animation_trigger" [ actorValue, String name ])
                             accum
 
                 _ ->
@@ -1931,7 +1910,7 @@ fireAnimationTriggers before now previousActors model =
 
 {-| Settles every actor's finished animation (`Actor.settleIfFinished`),
 in any scene, with its own assets: its costume's, or its scene's for an
-object. Runs after `applyChanges`, so an animation a script just started
+object. Runs after the motors and the triggers, so an animation a script just started
 is already there, and before `tickZak`, so the scripts see it end
 (`Actor.is_animating`, `Thread.wait_while_animating`) on the frame it
 does. An actor in no scene, or whose assets aren't loaded, is left as it
@@ -1956,64 +1935,22 @@ settleAnimations time model =
     updateGame (\g -> { g | actors = Dict.map settle g.actors }) model
 
 
-{-| Advances every currently-suspended Zak thread by one scheduler step,
-then drains and applies whatever the natives still queue (sounds, logs)
-this tick — the "point 3" effect bridge: `Zak.takeEffects` hands
-back plain `Effect`s, `Engine.toWorldChange` decodes each into a real
-`WorldChange` (silently dropping anything unrecognized — there's no
-script left running by this point to raise an error against), and the
-result joins `pendingChanges` the same way a click-driven verb script's
-own changes already do.
-
-Real dispatch exists now (`callZak`, this module's own
-`_on_object_clicked`/`_on_actor_arrived` call sites), so `model.world`
-is no longer threadless from the start the way an earlier version of this
-doc claimed — a script can genuinely have a thread suspended
-(`Thread.wait_for`/`Thread.join`) by the time this runs on any given
-frame.
-
-A thread resuming here reads the game as this frame left it: `tickZak`
-runs last in the per-frame pipe, after `Motor.update`, the arrival
-dispatch and `applyChanges`, and the `Actor.*` questions read the game
-itself (`Engine.Script.Actor`).
+{-| Advances every waiting Zak thread by one scheduler step. A thread
+resuming here reads the game as this frame left it: `tickZak` runs last
+in the per-frame pipe, after the motors and the arrival dispatch.
 
 Per-thread runtime errors from a bad resume (the thread itself is
 dropped by `Zak.tick`) go to the browser console, via
 `logError`/`withConsoleLogs`.
-
 -}
 tickZak : Float -> PlayingModel -> PlayingModel
 tickZak dt model =
     let
-        ( threadErrors, state1 ) =
+        ( threadErrors, ticked ) =
             Zak.tick dt model.world
-
-        ( effects, state2 ) =
-            Zak.takeEffects state1
-
-        changes =
-            List.filterMap Engine.toWorldChange effects
     in
     -- `tick` gives the errors back in the order the threads failed.
-    List.foldl (threadErrorMessage >> logError)
-        { model | world = state2, pendingChanges = model.pendingChanges ++ changes }
-        threadErrors
-
-
-applyChangesHelp : List WorldChange -> PlayingModel -> PlayingModel
-applyChangesHelp changes model =
-    case changes of
-        change :: rest ->
-            case change of
-                ScriptError message ->
-                    applyChangesHelp rest (logError message model)
-
-                ScriptLog level message ->
-                    applyChangesHelp rest (logMessage level message model)
-
-        [] ->
-            -- No more changes to apply
-            { model | pendingChanges = [] }
+    List.foldl (threadErrorMessage >> logError) { model | world = ticked } threadErrors
 
 
 {-| Starts an interface sound (`playInterfaceSound`). One that can't start

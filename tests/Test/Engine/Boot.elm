@@ -2,7 +2,7 @@ module Test.Engine.Boot exposing (suite)
 
 import AltMath.Vector2 as Vector2
 import Dict exposing (Dict)
-import Engine exposing (ActorId, WorldChange(..))
+import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation exposing (Animation, Content(..), Playback(..))
 import Engine.Boot as Boot exposing (BootError)
@@ -157,14 +157,32 @@ dinerScenes =
 
 {-| `Boot.run` on `world`, its game holding `actors` (over the scene
 data's objects, `DefineHelpersFixture.testGame`) and `scenes` first: the
-changes `main()` queued, and the actors, scenes and world after it.
+lines boot logged, and the actors, scenes and world after it.
 -}
-bootInto : Dict String String -> Dict ActorId Actor -> Zipper Scene -> World Game -> Result BootError { changes : List WorldChange, actors : Dict ActorId Actor, scenes : Zipper Scene, state : World Game }
+bootInto : Dict String String -> Dict ActorId Actor -> Zipper Scene -> World Game -> Result BootError { logs : List String, actors : Dict ActorId Actor, scenes : Zipper Scene, state : World Game }
 bootInto sources actors scenes world =
     world
         |> Zak.updateGame (\g -> { g | actors = Dict.union actors g.actors, scenes = scenes })
         |> Boot.run sources
-        |> Result.map (\( changes, booted ) -> { changes = changes, actors = (Zak.game booted).actors, scenes = (Zak.game booted).scenes, state = booted })
+        |> Result.map
+            (\booted ->
+                { logs =
+                    Zak.takeEffects booted
+                        |> Tuple.first
+                        |> List.filterMap
+                            (\effect ->
+                                case effect of
+                                    Zak.Log _ message ->
+                                        Just message
+
+                                    Zak.Effect _ _ ->
+                                        Nothing
+                            )
+                , actors = (Zak.game booted).actors
+                , scenes = (Zak.game booted).scenes
+                , state = booted
+                }
+            )
 
 
 suite : Test
@@ -498,16 +516,8 @@ suite =
                                         ]
                             , \_ ->
                                 -- An initial_state its art has no animation for: a warning.
-                                result.changes
-                                    |> List.filter
-                                        (\change ->
-                                            case change of
-                                                ScriptLog _ message ->
-                                                    String.contains "daveSpot1 has no \"lit\" animation" message
-
-                                                _ ->
-                                                    False
-                                        )
+                                result.logs
+                                    |> List.filter (String.contains "daveSpot1 has no \"lit\" animation")
                                     |> List.length
                                     |> Expect.equal 1
                             ]
@@ -662,18 +672,10 @@ suite =
 
                         state =
                             Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes
-
-                        logged change =
-                            case change of
-                                ScriptLog _ message ->
-                                    Just message
-
-                                _ ->
-                                    Nothing
                     in
                     case bootInto sources Dict.empty dinerScenes state of
                         Ok result ->
-                            ( List.filterMap logged result.changes, Zak.hasThreads Engine.gameThreadsOwner result.state )
+                            ( result.logs, Zak.hasThreads Engine.gameThreadsOwner result.state )
                                 |> Expect.equal ( [ "before" ], True )
 
                         Err error ->

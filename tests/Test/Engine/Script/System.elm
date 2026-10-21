@@ -332,7 +332,7 @@ suite =
             , test "the body runs as a thread of the input-off owner, not the caller's" <|
                 \_ ->
                     let
-                        ( _, started ) =
+                        started =
                             Engine.startGlobalThread callerOwner "caller" [] (inputOffWorld "Thread.with_input_off(function(): Thread.wait_for(1) end)")
                     in
                     ( Zak.hasThreads Engine.inputOffThreadsOwner started, Zak.threadCount started )
@@ -497,7 +497,7 @@ start and after each tick.
 inputOffSteps : List Float -> String -> List ( Bool, String )
 inputOffSteps dts callerBody =
     let
-        ( _, started ) =
+        started =
             Engine.startGlobalThread callerOwner "caller" [] (inputOffWorld callerBody)
 
         step world =

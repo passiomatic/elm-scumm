@@ -1,7 +1,8 @@
 module Test.Engine exposing (suite)
 
 import AltMath.Vector2 as Vector2
-import Engine exposing (WorldChange(..))
+import Engine
+import Test.Engine.GameState exposing (logged)
 import Engine.Actor as Actor
 import Engine.Curve as Curve
 import Engine.Direction exposing (Direction(..))
@@ -51,10 +52,7 @@ runWorld source =
             Debug.todo ("test script failed to run: " ++ Debug.toString err)
 
 
-{-| Same as `runWorld` -- kept as its own name since the `toWorldChange`
-end-to-end tests below (which call `Actor.say_line`/`walk_to`/`shut_up`,
-and, to build a fake actor argument for them, `define_actor`) already
-referenced it under this name.
+{-| Same as `runWorld`, for the tests below that define an actor.
 -}
 runWorldWithActor : String -> ( Value, World Game )
 runWorldWithActor source =
@@ -63,7 +61,7 @@ runWorldWithActor source =
 
 suite : Test
 suite =
-    describe "Engine (ids in Zak, toWorldChange)"
+    describe "Engine (ids in Zak, calling Zak)"
         [ describe "startThread / startGlobalThread" <|
             let
                 world =
@@ -90,40 +88,20 @@ suite =
                         |> Zak.takeEffects
                         |> Tuple.second
 
-                logs changes =
-                    List.filterMap
-                        (\change ->
-                            case change of
-                                ScriptLog _ message ->
-                                    Just message
-
-                                _ ->
-                                    Nothing
-                        )
-                        changes
             in
-            [ test "what the function queues before its first wait comes back as changes, and it waits as a thread of its owner" <|
+            [ test "what the function logs before its first wait is in the world, and it waits as a thread of its owner" <|
                 \_ ->
                     let
-                        ( changes, started ) =
+                        started =
                             Engine.startGlobalThread "scene:3" "waits" [] world
                     in
-                    ( logs changes, Zak.hasThreads "scene:3" started, Zak.hasThreads "game" started )
+                    ( logged LogPrint started, Zak.hasThreads "scene:3" started, Zak.hasThreads "game" started )
                         |> Expect.equal ( [ "before" ], True, False )
-            , test "an error becomes a ScriptError, and a missing global too" <|
+            , test "an error is logged as one, and a missing global too" <|
                 \_ ->
-                    let
-                        isError change =
-                            case change of
-                                ScriptError _ ->
-                                    True
-
-                                _ ->
-                                    False
-                    in
                     [ Engine.startGlobalThread "game" "fails" [] world, Engine.startGlobalThread "game" "nowhere" [] world ]
-                        |> List.map (Tuple.first >> List.map isError)
-                        |> Expect.equal [ [ True ], [ True ] ]
+                        |> List.map (logged LogError >> List.length)
+                        |> Expect.equal [ 1, 1 ]
             , test "the owners the engine names are distinct per scene and per actor" <|
                 \_ ->
                     [ Engine.gameThreadsOwner, Engine.sceneThreadsOwner 3, Engine.sceneThreadsOwner 4, Engine.actionThreadsOwner 1000, Engine.inputOffThreadsOwner ]
@@ -179,21 +157,7 @@ suite =
                     in
                     Engine.actorId state value |> Expect.equal Nothing
             ]
-        , describe "toWorldChange (pure -- a hand-built Effect, no script needed)" <|
-            [ test "an unrecognized name is Nothing, not an error -- nothing left running to raise one against" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "fly_to_the_moon" [])
-                        |> Expect.equal Nothing
-            , test "a recognized name with the wrong argument shape is also Nothing, not a crash" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "sound_stop" [])
-                        |> Expect.equal Nothing
-            , test "a script's log line becomes a ScriptLog, keeping its level" <|
-                \_ ->
-                    Engine.toWorldChange (Log LogWarning "careful")
-                        |> Expect.equal (Just (ScriptLog LogWarning "careful"))
-            ]
-        , describe "toWorldChange, end to end -- the one test that proves the whole bridge, not just its two halves in isolation" <|
+        , describe "natives act on the game: nothing queued" <|
             [ test "define_actor queues nothing: the character, its layers and its hotspot are in the game at once" <|
                 \_ ->
                     let
@@ -203,7 +167,7 @@ suite =
                         ( effects, _ ) =
                             Zak.takeEffects state
                     in
-                    List.filterMap Engine.toWorldChange effects
+                    effects
                         |> Expect.equal []
             ]
         ]

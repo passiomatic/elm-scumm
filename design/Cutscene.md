@@ -140,7 +140,7 @@ One phase at a time, with a review after each.
 
 - **How scripts name an owner** when they need a different one from the caller's. Settled in phase 1 at the Zak level: `Thread.start_global` is gone, and a host adds its own native calling `Zak.startThread` with the owner it wants. The engine offers `Scene.start_thread(fn)` (phase 6) and the input lock's `_start_input_off`. Still open: one for the game (say `Game.start(fn)`), when something needs it.
 - **The door autoclose** (`exit_scene_from_door` in `SystemHelpers.zak`) belongs to the new scene: `Scene.enter_from` changes the scene at once, as DeloresDev's `enterRoom` does (`design/TWP-like Model.md`, B.4.5), so `Scene.start_thread` right after it gives the thread to the scene just entered, and a click no longer cancels it.
-- **Can `exit` wait?** No: its scene is about to stop. It runs as one of the scene's threads, stopped with them right after, so it ends at its first wait.
+- **Can `exit` wait?** No: its scene is about to stop. But a wait in `exit` isn't an error any more: it runs as one of the scene's threads, stopped with them right after, so it silently ends at its first wait. Open (`design/TWP-like Model.md`, "Open questions").
 - **What owns a background character's routine** that isn't tied to a room, if one ever appears. The game, for now.
 - **Saving:** neither reference saves threads. If this engine adds savegames, restart room loops on load rather than serialize threads.
 

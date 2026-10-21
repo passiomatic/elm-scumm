@@ -678,7 +678,9 @@ runEnter scene world =
 {-| Leaves this scene: runs its `exit` hook, if any, as `exit(self)`
 (Dinky's `exit()`), then stops every thread the scene owns -- those
 `exit` started too. `exit` runs as one of the scene's threads, so it ends
-at its first wait: the scene it belongs to is going away.
+at its first wait: the scene it belongs to is going away. Silently, though,
+where a wait in a plain call is an error: an open issue
+(`design/TWP-like Model.md`, "Open questions").
 
 What it queues stays queued, as for `runEnter`. An error is logged, and
 the scene's threads stop all the same.

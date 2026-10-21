@@ -1,4 +1,4 @@
-module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, inventoryHelpersSource, loadHelpers, seedScenes, soundHelpersSource, soundsSource, systemHelpersSource)
+module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, emptyGame, helpersSource, inventoryHelpersSource, loadHelpers, seedScenes, soundHelpersSource, soundsSource, systemHelpersSource)
 
 {-| Hand-synced mirrors of `Game/ActorHelpers.zak`/`Game/SystemHelpers.zak`/
 `Game/Helpers.zak`'s own functional Zak code -- same shape as
@@ -45,7 +45,20 @@ Zak code (not their comments).
 
 import Engine
 import Engine.Boot as Boot
+import Engine.Camera as Camera
+import Engine.Scene as Scene
+import Engine.Script as Script exposing (Game)
+import List.Zipper as Zipper
 import Zak exposing (World)
+
+
+{-| The game a test world starts with: one placeholder scene, no actors.
+The `Actor.*` questions read the actors in it, so a test that asks them
+puts its actors there first.
+-}
+emptyGame : Game
+emptyGame =
+    Script.init (Zipper.singleton (Scene.make "TestScene")) (Camera.init 320 180 320 180)
 
 
 {-| `world` with the helper sources run into it, in `Boot.zak`'s
@@ -896,12 +909,13 @@ systemHelpersSource =
             return nil
         end
         actor._exec = nil
-        if not exec.walk_to._is_interactive:
+        if not Actor.is_interactive(exec.walk_to):
             return nil
         end
         let use = Actor.use_position(exec.walk_to)
-        let dx = actor._position.x - use.x
-        let dy = actor._position.y - use.y
+        let feet = Actor.position(actor)
+        let dx = feet.x - use.x
+        let dy = feet.y - use.y
         if not Array.contains(verb_not_close, exec.verb) and Math.sqrt(dx * dx + dy * dy) > MIN_USE_DIST:
             Actor.say_line(actor, "I can't reach that.")
             return nil

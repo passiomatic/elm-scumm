@@ -28,6 +28,8 @@ import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (HostEffect, hostEffects)
 import Zak exposing (Effect(..), Problem, Value(..), World)
+import Engine.Script exposing (Game)
+import Engine.Script.Actor as ScriptActor
 
 
 setupSource : String
@@ -65,11 +67,11 @@ setup()
 {-| Runs `setupSource`, then `source`, with the helpers loaded and the
 `Actor.*`/`Scene.*` natives.
 -}
-run : String -> Result Problem ( Value, World () )
+run : String -> Result Problem ( Value, World Game )
 run source =
     let
         loaded =
-            Zak.init () (Natives.natives ++ Actor.natives ++ Scene.natives)
+            Zak.init DefineHelpersFixture.emptyGame (Natives.natives ++ ScriptActor.natives ++ Scene.natives)
                 |> DefineHelpersFixture.seedScenes
                 |> DefineHelpersFixture.loadHelpers
     in
@@ -85,7 +87,7 @@ effectsOf source =
         |> Result.map (Tuple.second >> hostEffects >> List.filter (\effect -> List.member effect.name [ "say_line", "disable_trigger" ]))
 
 
-world : World ()
+world : World Game
 world =
     case run "return nil" of
         Ok ( _, loaded ) ->

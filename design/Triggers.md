@@ -151,7 +151,7 @@ gasOffTrigger = define_object("gasOffTrigger", {
   - when the trigger has `once`, it calls `Scene.enable_trigger(trigger, false)`;
   - it runs `trigger_enter` or `trigger_leave` inside `Thread.start`. That makes it a local thread, as in TWP: the body can wait, and the thread is stopped on a room change.
 - **Dropped,** because nothing ported or planned uses them: `any_actor`, `trigger_on`, the combined `trigger(actor, state)` form, `addTrigger`'s `code` argument, and `removeTrigger`.
-- **`Actor.in_trigger(actor, trigger)`** (2026-10-19), DeloresDev's `isActorInTrigger`: whether the actor's feet are inside the trigger's hotspot, by the same test as the callbacks, but for any actor (the SheriffsOffice asks about the Sheriff) and any trigger, armed or not, as TWP's `actorInTrigger`. Unlike TWP, an actor in another scene is never in it. The hotspot reaches Zak stamped as `_hotspot` (`Engine.Actor.stampActor`).
+- **`Actor.in_trigger(actor, trigger)`** (2026-10-19), DeloresDev's `isActorInTrigger`: whether the actor's feet are inside the trigger's hotspot, by the same test as the callbacks, but for any actor (the SheriffsOffice asks about the Sheriff) and any trigger, armed or not, as TWP's `actorInTrigger`. Unlike TWP, an actor in another scene is never in it. It reads both actors in the game (`Engine.Script.Actor`).
 
 ### Elm side
 
@@ -161,7 +161,7 @@ gasOffTrigger = define_object("gasOffTrigger", {
   - `disable`;
   - a pure `update : Vec2 -> Dict ActorId Actor -> Triggers -> ( List Crossing, Triggers )`, where `Crossing` is `Entered ActorId` or `Left ActorId`.
 
-  The containment test is `Rect.isPointInside (Actor.absHotspot trigger) feet`. `feet` is the selected actor's `absAnchor`, the same point stamped as `_position`.
+  The containment test is `Rect.isPointInside (Actor.absHotspot trigger) feet`. `feet` is the selected actor's `absAnchor`, the same point `Actor.position` gives.
 - **`Model.triggers`:**
   - re-armed in `SceneEnterFrom`, after the actors are placed and before the enter changes are applied, as DeloresDev arms them before `enter`: an `enter` that disables a trigger wins;
   - the old room's triggers are dropped without a leave, as in TWP.

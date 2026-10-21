@@ -9,6 +9,8 @@ import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (hostEffects)
 import Zak exposing (Error, Problem(..), Value(..), World)
+import Engine.Script exposing (Game)
+import Engine.Script.Actor as ScriptActor
 
 
 {-| `define_actor`/`define_scene`/`define_object` are real Zak source now
@@ -22,11 +24,11 @@ couldn't move) and `Engine.Actor.natives` -- `define_actor`'s own Zak body
 calls `Actor.set_hotspot`/`_create_actor`, so both must be in scope before
 the import even runs.
 -}
-worldWithDefineHelpers : World ()
+worldWithDefineHelpers : World Game
 worldWithDefineHelpers =
     let
         state0 =
-            (Zak.init () (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedScenes)
+            (Zak.init DefineHelpersFixture.emptyGame (Natives.natives ++ ScriptActor.natives) |> DefineHelpersFixture.seedScenes)
     in
     DefineHelpersFixture.loadHelpers state0
 
@@ -44,7 +46,7 @@ run source =
 the queued effects (`Zak.takeEffects`) after a `define_actor` call, the same reason
 `Test.Engine.Actor`/`Test.Engine.Scene` have their own `runWithState`.
 -}
-runWithState : String -> Result Problem ( Value, World () )
+runWithState : String -> Result Problem ( Value, World Game )
 runWithState source =
     let
         state =
@@ -462,7 +464,7 @@ callerOwner =
 `log` table and a global `caller` whose body is `callerBody` (any
 indentation: it's re-indented to fit).
 -}
-inputOffWorld : String -> World ()
+inputOffWorld : String -> World Game
 inputOffWorld callerBody =
     let
         source =

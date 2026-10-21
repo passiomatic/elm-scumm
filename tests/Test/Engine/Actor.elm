@@ -20,6 +20,8 @@ import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Time
 import Test.Engine.HostEffects exposing (HostEffect, hostEffects)
 import Zak exposing (Error, Problem(..), Value(..), World)
+import Engine.Script exposing (Game)
+import Engine.Script.Actor as ScriptActor
 
 
 {-| A minimal `Layer` for `visibleLayers` tests -- only `name` varies per
@@ -42,18 +44,18 @@ hand-synced mirror (`elm-test` can't fetch the real file the way
 `Main.elm` does) -- needed to build a fake actor argument for
 `say_line`/`walk_to`.
 -}
-runWithState : String -> Result Problem ( Value, World () )
+runWithState : String -> Result Problem ( Value, World Game )
 runWithState =
-    runWithNatives (Natives.natives ++ Actor.natives ++ Sound.natives)
+    runWithNatives (Natives.natives ++ ScriptActor.natives ++ Sound.natives)
 
 
 {-| `runWithState` plus the `Scene.*` and `Sound.*` natives, for the door
 tests (`exit_scene_from_door` calls `Scene.enter_from`, and opening and
 closing play a sound).
 -}
-runWithScene : String -> Result Problem ( Value, World () )
+runWithScene : String -> Result Problem ( Value, World Game )
 runWithScene =
-    runWithNatives (Natives.natives ++ Actor.natives ++ Scene.natives ++ Sound.natives)
+    runWithNatives (Natives.natives ++ ScriptActor.natives ++ Scene.natives ++ Sound.natives)
 
 
 {-| The walk effects a script queued (`walk_to_position`/`walk_to_object`),
@@ -65,11 +67,11 @@ walkToEffects source =
         |> Result.map (\( _, state ) -> List.filter (\e -> e.name == "walk_to_position" || e.name == "walk_to_object") (hostEffects state))
 
 
-runWithNatives : List ( String, Zak.Native () ) -> String -> Result Problem ( Value, World () )
+runWithNatives : List ( String, Zak.Native Game ) -> String -> Result Problem ( Value, World Game )
 runWithNatives natives source =
     let
         state0 =
-            (Zak.init () natives |> DefineHelpersFixture.seedScenes)
+            (Zak.init DefineHelpersFixture.emptyGame natives |> DefineHelpersFixture.seedScenes)
 
         state1 =
             DefineHelpersFixture.loadHelpers state0
@@ -420,11 +422,14 @@ suite =
                 \_ ->
                     runWithState "let door = define_object(\"door\", {})\ndoor._id = 3002\nreturn Actor.set_interactive(door)"
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
-            , test "Actor.is_interactive reads the engine-stamped flag" <|
+            , test "Actor.is_interactive on a table with no id is a TypeError: it reads the actor in the game, not a field (Test.Actor)" <|
                 \_ ->
-                    runWithState "return Actor.is_interactive({ _is_interactive = false })"
-                        |> Result.map Tuple.first
-                        |> Expect.equal (Ok (Bool False))
+                    case runWithState "return Actor.is_interactive({ _is_interactive = false })" of
+                        Err (TypeError { expected }) ->
+                            Expect.equal "an actor table (with an id field)" expected
+
+                        other ->
+                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
             ]
         , describe "Actor.set_offset(object, { x, y }, time = 0, curve = LINEAR) -- DeloresDev's objectOffset and objectOffsetTo" <|
             [ test "with no time, queues an instant set_offset effect naming the object's id" <|

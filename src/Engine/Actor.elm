@@ -13,7 +13,7 @@ module Engine.Actor exposing
     , get
     , isCloseTo
     , make
-    , natives
+    , actionNatives
     , objectActors
     , objectZOrder
     , placeIntoScene
@@ -53,7 +53,8 @@ everything about it: its parts (its `Engine.Motor.Motors`, the
 `approach`; walking and talking themselves are `Engine.Motor`'s), where it
 is and how it's drawn (`toEntity`), the actors in a scene
 (`actorsInScene`), and its side of Zak: the live state stamped on its
-table (`refreshLiveState`) and the `Actor.*` natives (`natives`).
+table (`refreshLiveState`) and the `Actor.*` natives that act
+(`actionNatives`).
 
 The ids it's keyed by, and the effects its natives queue, are `Engine`'s.
 -}
@@ -248,10 +249,9 @@ type alias Actor =
        for an object-actor (never has a costume, so never has a costume
        size either -- not "zero size") -- the same idiom `currentCostume`
        above already uses for "this might genuinely not exist," not an
-       implicit `vec2 0 0`-means-none sentinel. Consumed by
-       `Engine.Actor.stampActor`, composed with `absAnchor` there, to
-       give Zak's own `Actor.position`/`_position` the actor's real,
-       anchor-adjusted "feet" point instead of the raw sprite-center
+       implicit `vec2 0 0`-means-none sentinel. Composed with
+       `absAnchor` by `Engine.Script.Actor`, to give Zak's own
+       `Actor.position` the actor's real, anchor-adjusted "feet" point instead of the raw sprite-center
        `actor.position` itself is -- confirmed live this session that
        skipping this broke every `verb_use`-style proximity check
        (`Game/SystemHelpers.zak`'s `_on_actor_arrived`) by roughly half a
@@ -803,66 +803,17 @@ shownDirection actor =
 -- SCRIPT
 
 
-{-| Stamps a live snapshot of every actor's own position/scene/motor/
-direction state directly onto its `zakBehavior` table -- the "query
-gap" fix: a `Zak.nativeFunction` only ever receives `Zak.World`
-(deliberately game-agnostic) and `args`, never this live `Dict ActorId
-Actor`, so this is the one moment that live data can reach a table a
-script can later just read with plain dot-access (`Actor.is_walking`/
-`Actor.is_talking`/`Actor.position`/`Actor.facing`/`Actor.in_scene`,
-`natives` below -- all pure Zak source once these fields exist, no new
-native code needed for them at all -- and `Actor.in_trigger`).
+{-| Stamps on every actor's table the flags that `Actor.is_walking`,
+`is_talking`, `is_animating` and `state` read: `_is_walking`,
+`_is_talking`, `_is_animating` and `_state`. An actor with no table is
+skipped.
 
-Reserved, underscore-prefixed field names (`_position`/`_scene`/
-`_is_walking`/`_is_talking`/`_direction`/`_use_position`/`_use_direction`/
-`_is_interactive`/`_hotspot`), matching this module's own established "semi-private"
-convention (`_id`, `Engine.Natives`'s `_create_actor`) -- an actor with
-no `zakBehavior` at all has no table to stamp, skipped.
-
-`_is_walking`/`_is_talking`/`_is_animating` are also set between
-refreshes by the natives that start or stop a walk, a line or an
-animation (`expectLiveState`), so a script sees
-them change in the same tick it asked for it; this overwrites that guess
-with the real value.
-
-`_hotspot` is the hotspot where it is in the scene (`absHotspot`), as
-`{ x, y, width, height }`, for `Actor.in_trigger`.
-
-`_position`/`_use_position` are real `{x=,y=}` tables, not a pair of
-separate scalar fields -- a coordinate is never meaningfully partial, so
-storage matches that directly (`Engine.buildPointTable`) rather than
-reconstructing a table at every read site the way `Actor.position`'s own
-getter used to. `_position` is `absAnchor (actor's own costumeSize, or a
-`vec2 0 0` no-op if it has none) actor` -- **not** `actor.position`
-directly -- confirmed live this session that the difference matters for
-real: `Game/SystemHelpers.zak`'s own `_on_actor_arrived` compares an
-arriving actor's `_position` against a target's `use_position`
-(`target._use_position`) against a `MIN_USE_DIST` of
-`5` -- if `_position` were the actor's raw `position` (the sprite's
-*center*, per `Actor.toEntity`'s own rendering convention), that
-comparison is off by roughly half the actor's own costume height,
-always -- tens of pixels against a `5`px threshold, so every
-`verb_use`-style proximity check on a real, feet-based `usePosition`
-(any real door, any future "walk up to" target) would always fail.
-`actor.costumeSize` (`Engine.elm`'s own doc) is refreshed once per frame
-by `Main.elm`'s `playingUpdate`, not recomputed here, since `absAnchor`
-needs the actor's own costume pixel size and this module has no asset
-lookup of its own. Safe and correct for an object-actor too, not just a
-costumed one: `costumeSize` is `Nothing` for anything with no costume
-(every promoted object), unwrapped to `vec2 0 0` here, making `absAnchor`
-a no-op there, so `_position` still matches a door's own exact authored
-position exactly as before -- this only changes anything for a
-*costumed* actor. `_use_position`/`_use_direction` are the actor's use
-place, resolved (`resolveUsePlace`, with the same `costumeSize`): the
-point in the scene where another actor stands to use this one, and the
-direction it faces there -- real `objectUsePos`/`objectUseDir`'s
-equivalent, needed so `_on_actor_arrived` (`Game/SystemHelpers.zak`) can
-read a *target's* use point, not just an actor's own live position.
-Resolved here, in Elm, so a script walks to exactly the point the engine
-uses (`place_at`, doors). `_is_interactive` mirrors
-`Actor.interactive`, the nearest existing equivalent to real
-`objectTouchable` -- used by the same `_on_actor_arrived` to re-check a
-target didn't become untouchable mid-walk.
+These four stay stamped while the actions that change them still queue
+an effect (`actionNatives`): the action writes the flag it will produce
+right away (`expectLiveState`), so a script sees its own action at once,
+before the effect is applied. Each goes once its action changes the game
+directly (`design/TWP-like Model.md`, B.4). The other questions read the
+game (`Engine.Script.Actor`).
 -}
 refreshLiveState : Dict ActorId Actor -> World game -> World game
 refreshLiveState actors state =
@@ -870,19 +821,17 @@ refreshLiveState actors state =
 
 
 {-| Sets one of `stampActor`'s flags (`_is_walking`, `_is_talking`,
-`_is_animating`) on
-`actorValue` right away, to what the effect a native just queued will
-make it.
+`_is_animating`) on `actorValue` right away, to what the effect a native
+just queued will make it.
 
 Effects are applied at the start of the next frame, and the flags are
 only refreshed after that, so without this a script reading
 `Actor.is_walking(actor)` right after `Actor.walk_to(actor, ...)` would
 still see `false`. (The waits, `Thread.wait_while_walking` and its
 siblings, don't need it: they read the actors in the game, from the next
-frame on, `Engine.Script.Thread`.) The next `refreshLiveState` overwrites the guess with the real
-value: a walk that turns out not to happen (no path, already there)
-reads `true` for that one frame.
-
+frame on, `Engine.Script.Thread`.) The next `refreshLiveState` overwrites
+the guess with the real value: a walk that turns out not to happen (no
+path, already there) reads `true` for that one frame.
 -}
 expectLiveState : String -> Bool -> Value -> World game -> World game
 expectLiveState field flag actorValue state =
@@ -893,33 +842,10 @@ stampActor : Actor -> World game -> World game
 stampActor actor state =
     case actor.zakBehavior of
         Just ((Table _) as table) ->
-            let
-                field name =
-                    Zak.getField name table state |> Maybe.withDefault Nil
-
-                ( positionValue, state1 ) =
-                    Engine.buildPointTable (field "_position") (absAnchor (Maybe.withDefault (vec2 0 0) actor.costumeSize) actor) state
-
-                use =
-                    resolveUsePlace (Maybe.withDefault (vec2 0 0) actor.costumeSize) actor
-
-                ( useValue, state2 ) =
-                    Engine.buildPointTable (field "_use_position") use.position state1
-
-                ( hotspotValue, state3 ) =
-                    Engine.buildRectTable (field "_hotspot") (absHotspot actor) state2
-            in
-            state3
-                |> Zak.setField "_position" positionValue table
-                |> Zak.setField "_scene" (actor.sceneId |> Maybe.map Engine.idValue |> Maybe.withDefault Nil) table
+            state
                 |> Zak.setField "_is_walking" (Bool (Motor.isWalking actor)) table
                 |> Zak.setField "_is_talking" (Bool (Motor.isTalking actor)) table
                 |> Zak.setField "_is_animating" (Bool (isAnimating actor)) table
-                |> Zak.setField "_direction" (String (Direction.name (shownDirection actor))) table
-                |> Zak.setField "_use_position" useValue table
-                |> Zak.setField "_use_direction" (String (Direction.name use.facing)) table
-                |> Zak.setField "_hotspot" hotspotValue table
-                |> Zak.setField "_is_interactive" (Bool actor.interactive) table
                 |> Zak.setField "_state" (actor.state |> Maybe.map String |> Maybe.withDefault Nil) table
 
         _ ->
@@ -1430,7 +1356,8 @@ approach walkerFeet targetSize target =
 
 Where `walk_to` takes an actor to an object, where `place_at` puts one
 at a spot (TWP's `actorAt(actor, spot)`), where a door puts the actor
-coming through it, and what `Actor.use_position` reads (`stampActor`).
+coming through it, and what `Actor.use_position` reads
+(`Engine.Script.Actor`).
 -}
 resolveUsePlace : Vec2 -> Actor -> Place
 resolveUsePlace targetSize target =
@@ -1468,151 +1395,47 @@ angleToFacing degrees =
 
 
 
--- ZAK NATIVES ("Actor.*" verb-execution)
+-- ZAK NATIVES ("Actor.*" actions)
 
 
-{-| `Actor.say_line`/`Actor.shut_up`/`Actor.walk_to` — the verb-execution
-natives `design/Engine Implementation.md`'s "Actor verb-execution natives"
-section tentatively designed. Kept in its own section here, not merged
-into `Engine.Natives`'s own `_create_actor`/`_register_global` dict (or,
-now, `define_actor`/`define_scene`, real Zak source in `Game/
-ActorHelpers.zak`/`SystemHelpers.zak`) purely for organizational reasons,
-not an enforced access boundary — there isn't one. Traced directly:
-verb dispatch (`runScript`/`dispatchVerb`/`zakDispatch` above) runs
-against the same live, shared `world` boot already populated, via
-`Zak.call`, which takes no natives argument at all — it just
-resolves names against whatever's already in the world, and every
-`Main.elm`-wired game already unions `Engine.Natives.natives`/
-`Engine.Actor.natives`/`Engine.Boot.natives` into the very same
-`initialWorld` call (`Main.elm`'s `initPlaying`). So `define_actor` is
-already an ordinary, reachable global from any verb script today, exactly
-like any other top-level definition — nothing *calls* it from a verb
-script in this project's own content, but nothing prevents it either.
-(An earlier version of this doc claimed the split was itself the
-enforcement mechanism; checked against the actual call path and that
-wasn't true even before `define_actor`/`define_scene` moved out of this
-module into real `.zak` files — corrected here rather than repeated.)
-Named after the Zak table it feeds: `natives`
-mirrors the Zak-visible tables it feeds, 1:1 — this used to be its
-own separate Elm module (`Engine.Actor`, before this file absorbed the
-actor-record helpers above) for exactly that reason; kept as its own
-clearly separate section now instead, same reasoning, one file. `Scene.*`
-(`enter_from`/`current`/`transition`) live in `Engine.Scene` — see its
-own `natives` doc.
-
-Unlike `define_actor`/`define_scene`, these *do* need a channel to an
-already-running game — a verb calling `say_line` has to make an actor
-really talk, not just build and return a table. That channel is
-the world's effect queue (`Zak.emitEffect`):
-each native's entire job is queuing one `Effect` and returning, still
-fully pure, the same queue Zak's own `Debug.log*` natives queue their
-`Log`s in. Turning a queued `Effect` into a real `Engine.WorldChange`
-is `Engine.toWorldChange`'s job, and applying it to a live game is
-`Main.elm`'s — never this module's.
+{-| The `Actor.*` natives that act: each queues one effect
+(`Zak.emitEffect`) and returns, and `Main` applies it at the start of the
+next frame (`Engine.toWorldChange`, `applyChanges`). `Engine.Script.Actor`
+puts them in the `Actor` table, next to the questions that read the game,
+until they move up there one by one (`design/TWP-like Model.md`, B.4).
 
 The tables a script passes in are read with `Zak.getField` and
 `Engine.actorId`.
 -}
-natives : List ( String, Zak.Native game )
-natives =
-    [ ( "Actor"
-      , Zak.nativeTable
-            [ ( "say_line", Zak.nativeFunction sayLineNative )
-            , ( "shut_up", Zak.nativeFunction shutUp )
-            , ( "walk_to", Zak.nativeFunction walkToNative )
-            , ( "play_animation", Zak.nativeFunction playAnimation )
-            , ( "set_state", Zak.nativeFunction setStateNative )
-            , ( "state", Zak.nativeExpression "function(object): return Table.get_default(object, \"_state\", nil) end" )
-            , ( "place_at", Zak.nativeFunction placeAtNative )
-            , ( "set_costume", Zak.nativeFunction setCostumeNative )
-            , ( "face", Zak.nativeFunction faceNative )
-            , ( "lock_facing", Zak.nativeFunction lockFacingNative )
-            , ( "unlock_facing", Zak.nativeFunction unlockFacingNative )
-            , ( "set_use_position", Zak.nativeFunction setUsePositionNative )
-            , ( "use_position", Zak.nativeExpression "function(actor): return { x = actor._use_position.x, y = actor._use_position.y, direction = actor._use_direction } end" )
-            , ( "stop_walking", Zak.nativeFunction stopWalkingNative )
-            , ( "walk_forward", Zak.nativeFunction walkForwardNative )
-            , ( "set_hotspot", Zak.nativeFunction setHotspotNative )
-            , ( "hide_layer", Zak.nativeFunction hideLayerNative )
-            , ( "show_layer", Zak.nativeFunction showLayerNative )
-            , ( "use_walkbox_set", Zak.nativeFunction useWalkboxSetNative )
-            , ( "set_interactive", Zak.nativeFunction setInteractiveNative )
-            , ( "set_visible", Zak.nativeFunction setVisibleNative )
-            , ( "set_offset", Zak.nativeFunction setOffsetNative )
-            , ( "is_interactive", Zak.nativeExpression "function(object): return object._is_interactive end" )
-            , ( "is_walking", Zak.nativeExpression "function(actor): return actor._is_walking end" )
-            , ( "is_talking", Zak.nativeExpression "function(actor): return actor._is_talking end" )
-            , ( "is_animating", Zak.nativeExpression "function(actor): return actor._is_animating end" )
-            , ( "position", Zak.nativeExpression "function(actor): return actor._position end" )
-            , ( "facing", Zak.nativeExpression "function(actor): return actor._direction end" )
-            , ( "in_scene", Zak.nativeExpression "function(actor, scene): return actor._scene == scene._id end" )
-            , ( "in_trigger", Zak.nativeFunction inTriggerNative )
-            , ( "select", Zak.nativeFunction selectNative )
-            , ( "current", Zak.nativeFunction (Engine.reservedGlobal "_current_actor") )
-            ]
-      )
+actionNatives : List ( String, Zak.Native game )
+actionNatives =
+    [ ( "say_line", Zak.nativeFunction sayLineNative )
+    , ( "shut_up", Zak.nativeFunction shutUp )
+    , ( "walk_to", Zak.nativeFunction walkToNative )
+    , ( "play_animation", Zak.nativeFunction playAnimation )
+    , ( "set_state", Zak.nativeFunction setStateNative )
+    , ( "state", Zak.nativeExpression "function(object): return Table.get_default(object, \"_state\", nil) end" )
+    , ( "place_at", Zak.nativeFunction placeAtNative )
+    , ( "set_costume", Zak.nativeFunction setCostumeNative )
+    , ( "face", Zak.nativeFunction faceNative )
+    , ( "lock_facing", Zak.nativeFunction lockFacingNative )
+    , ( "unlock_facing", Zak.nativeFunction unlockFacingNative )
+    , ( "set_use_position", Zak.nativeFunction setUsePositionNative )
+    , ( "stop_walking", Zak.nativeFunction stopWalkingNative )
+    , ( "walk_forward", Zak.nativeFunction walkForwardNative )
+    , ( "set_hotspot", Zak.nativeFunction setHotspotNative )
+    , ( "hide_layer", Zak.nativeFunction hideLayerNative )
+    , ( "show_layer", Zak.nativeFunction showLayerNative )
+    , ( "use_walkbox_set", Zak.nativeFunction useWalkboxSetNative )
+    , ( "set_interactive", Zak.nativeFunction setInteractiveNative )
+    , ( "set_visible", Zak.nativeFunction setVisibleNative )
+    , ( "set_offset", Zak.nativeFunction setOffsetNative )
+    , ( "is_walking", Zak.nativeExpression "function(actor): return actor._is_walking end" )
+    , ( "is_talking", Zak.nativeExpression "function(actor): return actor._is_talking end" )
+    , ( "is_animating", Zak.nativeExpression "function(actor): return actor._is_animating end" )
+    , ( "select", Zak.nativeFunction selectNative )
+    , ( "current", Zak.nativeFunction (Engine.reservedGlobal "_current_actor") )
     ]
-
-
-{-| `Actor.in_trigger(actor, trigger)`, DeloresDev's `isActorInTrigger`:
-whether `actor`'s feet (`_position`) are inside `trigger`'s hotspot
-(`_hotspot`), as TWP's `actorInTrigger` tests them (`actorlib.cpp:306`,
-`Object::contains`). By the same rule as the trigger callbacks
-(`Engine.Trigger.update`, `Rect.isPointInside`), but for any actor, and
-any trigger, armed or not, as in TWP.
-
-Unlike TWP, an actor in another scene than the trigger's, or in none, is
-never in it: positions in two scenes can't be compared. So is one the game
-hasn't stamped yet (`stampActor`).
--}
-inTriggerNative : List Value -> World game -> Result Problem ( Value, World game )
-inTriggerNative args world =
-    case args of
-        [ (Table _) as actor, (Table _) as trigger ] ->
-            let
-                field name table =
-                    Zak.getField name table world
-
-                number name table =
-                    case Zak.getField name table world of
-                        Just (Number n) ->
-                            Just n
-
-                        _ ->
-                            Nothing
-
-                feet =
-                    field "_position" actor
-                        |> Maybe.andThen (\position -> Maybe.map2 vec2 (number "x" position) (number "y" position))
-
-                hotspot =
-                    field "_hotspot" trigger
-                        |> Maybe.andThen
-                            (\rect ->
-                                Maybe.map4 Rect (number "x" rect) (number "y" rect) (number "width" rect) (number "height" rect)
-                            )
-
-                sameScene =
-                    case ( field "_scene" actor, field "_scene" trigger ) of
-                        ( Just (Number a), Just (Number b) ) ->
-                            a == b
-
-                        _ ->
-                            False
-
-                inside =
-                    sameScene && (Maybe.map2 Rect.isPointInside feet hotspot |> Maybe.withDefault False)
-            in
-            Ok ( Bool inside, world )
-
-        [ (Table _), other ] ->
-            Err (TypeError { expected = "a trigger table", got = other })
-
-        [ other, _ ] ->
-            Err (TypeError { expected = "an actor table", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
 
 
 {-| `Actor.say_line(actor, line, ...)` — queues a `"say_line"` effect naming

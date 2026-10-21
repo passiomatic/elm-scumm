@@ -713,9 +713,10 @@ find id scenes =
 
 {-| Makes `scene` the one `Scene.current()` returns: binds its Zak table
 to the reserved global `_current_scene` (`nil` for a scene with none).
-A native only sees the `World`, never the game's scenes, so the game stamps
-this before calling into Zak, as it stamps the actors' live state
-(`Actor.refreshLiveState`): before every engine-called global
+A native here can't reach the game's scenes (`Engine.Script.Game` is
+above this module) until `Scene.*` moves up to `Engine.Script.Scene`
+(`design/TWP-like Model.md`, B.4), so the game stamps this before calling
+into Zak, as it stamps the actors' flags (`Actor.refreshLiveState`): before every engine-called global
 (`Main.callZak`), and in `SceneEnterFrom` before the new scene's `enter`, so
 `enter` sees the scene it's entering.
 -}

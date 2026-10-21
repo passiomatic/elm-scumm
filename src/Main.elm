@@ -15,6 +15,7 @@ import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Script as Script exposing (Game)
+import Engine.Script.Actor as ScriptActor
 import Engine.Script.Thread as ScriptThread
 import Engine.Lighting as Lighting
 import Engine.Motor as Motor
@@ -265,8 +266,8 @@ loadedCostumeAssets name model =
 
 {-| Runs the Zak global `name` as a thread `owner` owns
 (`Engine.startGlobalThread`), so it can wait, after stamping the live
-state its scripts read: every actor's (`Actor.refreshLiveState`:
-`_position`, `_is_walking`, ...) and the current scene
+state its scripts read: every actor's flags (`Actor.refreshLiveState`:
+`_is_walking`, `_state`, ...) and the current scene
 (`Scene.stampCurrent`, for `Scene.current()`). Used for every
 engine-called `_on_*` entry point of `Game/SystemHelpers.zak`.
 -}
@@ -481,7 +482,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts =
             Script.init (buildScenes scenes) (Camera.init width height width height)
 
         world =
-            Zak.init initialGame (Natives.natives ++ Actor.natives ++ Scene.natives ++ Sound.natives ++ ScriptThread.natives ++ Boot.natives sourceTexts)
+            Zak.init initialGame (Natives.natives ++ ScriptActor.natives ++ Scene.natives ++ Sound.natives ++ ScriptThread.natives ++ Boot.natives sourceTexts)
                 |> Zak.setThreadOwner Engine.gameThreadsOwner
     in
     { hoverText = Nothing
@@ -1968,22 +1969,12 @@ doc claimed — a script can genuinely have a thread suspended
 frame.
 
 **`Actor.refreshLiveState (game model).actors` runs first, every frame** — not
-just from `callGlobal` at click/arrival time the way it used to be the
-only call site for. A thread suspended on something like
-`while Actor.is_walking(actor): Thread.wait_for(0) end` (the mechanism
-`breakwhilewalking`/`breakwhiletalking`-equivalent Zak sugar would have to
-be built from — no such sugar exists yet) resumes here, every tick, and
-needs `_is_walking`/`_is_talking` to actually be fresh *this* frame, not
-whatever they were at the last click. `(game model).actors` is already this
-frame's own updated state by the time `tickZak` runs (last in the
-per-frame pipe, after `Motor.update`/arrival-dispatch/`applyChanges`), so
-no reordering elsewhere was needed for this to be correct. Safe to call
-unconditionally every frame specifically because `Engine.Actor.stampActor`
-(what this ultimately calls) reuses each actor's own `_position`/
-`_use_position` heap cell in place rather than allocating a fresh one
-every call — see `Engine.buildPointTable`'s own doc for why that
-mattered here (a real, otherwise-unbounded heap-growth bug, not a
-hypothetical one).
+just from `callGlobal` at click/arrival time. A thread resuming here may
+read `Actor.is_walking`/`is_talking`, which need the flags fresh *this*
+frame, not whatever they were at the last click. `(game model).actors` is
+already this frame's own updated state by the time `tickZak` runs (last in
+the per-frame pipe, after `Motor.update`/arrival-dispatch/`applyChanges`).
+The other questions read the game itself (`Engine.Script.Actor`).
 
 Per-thread runtime errors from a bad resume (the thread itself is
 dropped by `Zak.tick`) go to the browser console, via
@@ -2217,12 +2208,15 @@ applyChangesHelp dt changes model =
                                                 ( exitChanges, world1 ) =
                                                     Scene.runExit oldScene model.world
 
-                                                -- Fresh live state first, with her already in the new
-                                                -- scene: at boot this runs before any `tickZak` has
-                                                -- stamped anything (the Diner's `move_flame` reads its
-                                                -- spots' `_position`).
+                                                -- The game in the new scene before `enter`, with her
+                                                -- already in it, as TWP's `enterRoom` switches the
+                                                -- room before calling it: its scripts read the game
+                                                -- (the Diner's `move_flame` reads its spots'
+                                                -- `Actor.position`). The flags still stamped too: at
+                                                -- boot, no `tickZak` has stamped anything yet.
                                                 ( enterChanges, world2 ) =
                                                     world1
+                                                        |> Zak.updateGame (\g -> { g | camera = newCamera, scenes = newScenes, actors = newActors })
                                                         |> Scene.stampCurrent scene
                                                         |> Actor.refreshLiveState newActors
                                                         |> Scene.runEnter scene
@@ -2240,10 +2234,6 @@ applyChangesHelp dt changes model =
                                                         Zak.updateGame
                                                             (\g ->
                                                                 { g
-                                                                    | camera = newCamera
-                                                                    , scenes = newScenes
-                                                                    , actors = newActors
-
                                                                     -- Every sound not started as global stops, as
                                                                     -- DeloresDev's `_exitRoom` does before the old
                                                                     -- scene's `exit` (`stopLocalSounds()`): what
@@ -2251,7 +2241,7 @@ applyChangesHelp dt changes model =
                                                                     -- does it, not a script, so no scene change can
                                                                     -- skip it; scripts see it next frame
                                                                     -- (`Sound.syncPlaying`).
-                                                                    , sounds = Sound.stopLocal g.sounds
+                                                                    | sounds = Sound.stopLocal g.sounds
 
                                                                     -- Armed before the enter changes are applied, as
                                                                     -- DeloresDev arms them before `room.enter()`: an

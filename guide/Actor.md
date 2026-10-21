@@ -106,11 +106,11 @@ end
 
 Where `actor` is in its scene, as a `{ x, y }` table: a character's feet, an object's own position.
 
-The engine updates this same table in place as the actor moves: copy `x` and `y` out of it to keep a position that doesn't change.
+Each call gives a new table, so one you keep stays where the actor was when you asked, even after the actor moves on.
 
 ```
 let spot = Actor.position(Kitchen.stove)
-let start = { x = Actor.position(Hero).x, y = Actor.position(Hero).y }
+let start = Actor.position(Hero)
 ```
 
 ## Actor.use_walkbox_set(actor, use_walkboxes)

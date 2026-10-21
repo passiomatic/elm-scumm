@@ -1081,7 +1081,7 @@ end
 
 # Real `actorTurnTo(actor, object)`, by TWP's rule (`getFacingToFaceTo`,
 # `engines/twp/util.cpp`): the axis with the larger distance picks the
-# direction. It reads the stamped positions, so it doesn't see an
+# direction. It reads the positions in the game, so it doesn't see an
 # object's `Actor.set_offset`, nor a move queued in the same call.
 let _face_toward = function(actor, object):
     let from = Actor.position(actor)
@@ -1127,14 +1127,15 @@ let _on_actor_arrived = function(actor):
         return nil
     end
     actor._exec = nil
-    if not exec.walk_to._is_interactive:
+    if not Actor.is_interactive(exec.walk_to):
         # The noun became untouchable while the actor was walking there
         # (real `objectTouchable(actor._exec.noun1)`'s own re-check).
         return nil
     end
     let use = Actor.use_position(exec.walk_to)
-    let dx = actor._position.x - use.x
-    let dy = actor._position.y - use.y
+    let feet = Actor.position(actor)
+    let dx = feet.x - use.x
+    let dy = feet.y - use.y
     if not Array.contains(verb_not_close, exec.verb) and Math.sqrt(dx * dx + dy * dy) > MIN_USE_DIST:
         Actor.say_line(actor, "I can't reach that.")
         return nil

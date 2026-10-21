@@ -12,6 +12,8 @@ import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Zak exposing (Effect(..), LogLevel(..), Value(..), World)
+import Engine.Script exposing (Game)
+import Engine.Script.Actor as ScriptActor
 
 
 {-| A fresh world seeded with `Engine.Natives.natives` (`_create_actor`/
@@ -23,11 +25,11 @@ hand-synced mirror of `Game/ActorHelpers.zak`/`SystemHelpers.zak`
 (real Zak source now, not natives -- `elm-test` can't fetch the real
 files the way `Main.elm` does).
 -}
-worldWithDefineHelpers : World ()
+worldWithDefineHelpers : World Game
 worldWithDefineHelpers =
     let
         state0 =
-            (Zak.init () (Natives.natives ++ Actor.natives) |> DefineHelpersFixture.seedScenes)
+            (Zak.init DefineHelpersFixture.emptyGame (Natives.natives ++ ScriptActor.natives) |> DefineHelpersFixture.seedScenes)
     in
     DefineHelpersFixture.loadHelpers state0
 
@@ -37,7 +39,7 @@ and the world. `Debug.todo` on a parse/runtime failure is fine here: every
 case below is a fixed, known-good script, so a failure would be a bug in
 the test itself.
 -}
-runWorld : String -> ( Value, World () )
+runWorld : String -> ( Value, World Game )
 runWorld source =
     let
         state1 =
@@ -56,7 +58,7 @@ end-to-end tests below (which call `Actor.say_line`/`walk_to`/`shut_up`,
 and, to build a fake actor argument for them, `define_actor`) already
 referenced it under this name.
 -}
-runWorldWithActor : String -> ( Value, World () )
+runWorldWithActor : String -> ( Value, World Game )
 runWorldWithActor source =
     runWorld source
 
@@ -94,7 +96,7 @@ suite =
         [ describe "startThread / startGlobalThread" <|
             let
                 world =
-                    Zak.init () (Natives.natives ++ Actor.natives)
+                    Zak.init DefineHelpersFixture.emptyGame (Natives.natives ++ ScriptActor.natives)
                         |> DefineHelpersFixture.seedScenes
                         |> DefineHelpersFixture.loadHelpers
                         |> (\loaded ->

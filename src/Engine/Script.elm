@@ -1,12 +1,12 @@
-module Engine.Script exposing (Game, init, actorArg, actor)
+module Engine.Script exposing (Game, init, actorArg, sceneArg, actor, gameActor)
 
 {-| The scripting layer's base: the game the scripts act on, and what every
 native shares, as TWP's `squtil.h` is for its `actorlib.cpp`,
 `roomlib.cpp` and the rest (`sqactor`, `sqroom`).
 
 The natives sit above every domain module, one module per Zak namespace
-(`Engine.Script.Thread`, and the global natives' `Engine.Script.System`
-to come), so each can use the actors, scenes, camera, triggers and sounds
+(`Engine.Script.Actor`, `Engine.Script.Thread`, and the global natives'
+`Engine.Script.System` to come), so each can use the actors, scenes, camera, triggers and sounds
 together. The domain modules (`Engine.Actor`, `Engine.Scene`, ...) keep
 what an actor or a scene does; this module only turns a script's
 arguments into what they stand for, and finds what the game holds
@@ -19,7 +19,7 @@ assets.
 -}
 
 import Dict exposing (Dict)
-import Engine exposing (ActorId)
+import Engine exposing (ActorId, SceneId)
 import Engine.Actor exposing (Actor)
 import Engine.Camera exposing (Camera)
 import Engine.Scene exposing (Scene)
@@ -84,8 +84,31 @@ actorArg world value =
         |> Result.fromMaybe (TypeError { expected = "an actor table (with an id field)", got = value })
 
 
+{-| A script's argument as the scene it stands for: the table's `_id`, or
+the error every native gives for anything else (TWP's `sqroom`).
+-}
+sceneArg : World game -> Value -> Result Problem SceneId
+sceneArg world value =
+    Engine.sceneId world value
+        |> Result.fromMaybe (TypeError { expected = "a scene table (with an id field)", got = value })
+
+
 {-| The actor with this id, if the game has it.
 -}
 actor : ActorId -> Game -> Maybe Actor
 actor id game =
     Dict.get id game.actors
+
+
+{-| A script's argument as the actor the game holds for it, or an error:
+for anything but an actor table (`actorArg`), and for an actor the game
+doesn't have, as TWP's natives fail when `sqactor` finds none.
+-}
+gameActor : World Game -> Value -> Result Problem Actor
+gameActor world value =
+    actorArg world value
+        |> Result.andThen
+            (\id ->
+                actor id (Zak.game world)
+                    |> Result.fromMaybe (Problem ("the game has no actor with id " ++ String.fromInt id))
+            )

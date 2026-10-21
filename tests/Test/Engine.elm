@@ -1,13 +1,11 @@
 module Test.Engine exposing (suite)
 
 import AltMath.Vector2 as Vector2
-import Color
 import Engine exposing (WorldChange(..))
 import Engine.Actor as Actor
 import Engine.Curve as Curve
 import Engine.Direction exposing (Direction(..))
 import Engine.Script.System as ScriptSystem
-import Engine.SceneFx as SceneFx
 import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
@@ -194,34 +192,6 @@ suite =
                 \_ ->
                     Engine.toWorldChange (Effect "walk_to_object" [ Number 1000, Number 3001 ])
                         |> Expect.equal (Just (ActorWalkToObject 1000 3001))
-            , test "flash" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "flash" [ String "#ffffffff", Number 0.25 ])
-                        |> Expect.equal (Just (StartFx (SceneFx.flash Color.white 0.25)))
-            , test "flash with a bad color" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "flash" [ String "white", Number 0.25 ])
-                        |> Expect.equal Nothing
-            , test "set_ambient_light" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "set_ambient_light" [ Number 3, String "#97b3a5" ])
-                        |> Expect.equal (Just (SceneSetAmbientLight 3 (Color.rgb255 0x97 0xB3 0xA5)))
-            , test "set_ambient_light with a bad color" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "set_ambient_light" [ Number 3, String "green" ])
-                        |> Expect.equal Nothing
-            , test "enable_light" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "enable_light" [ Number 3, Number 1, Bool False ])
-                        |> Expect.equal (Just (SceneEnableLight 3 1 False))
-            , test "set_scene_layer_visible" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "set_scene_layer_visible" [ Number 4, Number -1, Bool True ])
-                        |> Expect.equal (Just (SceneSetLayerVisible 4 -1 True))
-            , test "set_scene_walkbox_visible" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "set_scene_walkbox_visible" [ Number 6, String "jail_door", Bool False ])
-                        |> Expect.equal (Just (SceneSetWalkboxVisible 6 "jail_door" False))
             , test "enter_scene" <|
                 \_ ->
                     Engine.toWorldChange (Effect "enter_scene" [ Number 1000, Number 3000 ])

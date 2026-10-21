@@ -1,4 +1,4 @@
-module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, inventoryHelpersSource, loadHelpers, seedScenes, soundHelpersSource, soundsSource, systemHelpersSource, testGame)
+module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, inScene, inventoryHelpersSource, loadHelpers, seedScenes, soundHelpersSource, soundsSource, systemHelpersSource, testGame)
 
 {-| Hand-synced mirrors of `Game/ActorHelpers.zak`/`Game/SystemHelpers.zak`/
 `Game/Helpers.zak`'s own functional Zak code -- same shape as
@@ -48,30 +48,59 @@ import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor
 import Engine.Boot as Boot
 import Engine.Camera as Camera
-import Engine.Scene as Scene
+import Engine.Scene as Scene exposing (Scene)
 import Engine.Script as Script exposing (Game)
-import List.Zipper as Zipper
+import List.Zipper as Zipper exposing (Zipper)
 import Zak exposing (World)
 
 
-{-| The game a test world starts with: one placeholder scene, the objects
-the scene data lists (`seedScenes`), each in its scene, as the game holds
-every scene's objects before any script runs, and no characters or
-costumes. The `Actor.*` natives act on the actors in it, so a test that
-needs others puts them there first.
+{-| The game a test world starts with: every scene the scene data lists
+(`seedScenes`), with its id, the player in `TestScene`; their objects,
+each in its scene, as the game holds every scene's objects before any
+script runs; and no characters or costumes. The `Actor.*` natives act on
+the actors in it, so a test that needs others puts them there first.
 -}
 testGame : Game
 testGame =
     let
+        scene data =
+            let
+                made =
+                    Scene.make data.name
+            in
+            { made | id = data.id }
+
         game =
-            Script.init (Zipper.singleton (Scene.make "TestScene")) (Camera.init 320 180 320 180) Dict.empty
+            Script.init (scenes (List.map scene sceneData)) (Camera.init 320 180 320 180) Dict.empty
 
         objects =
             sceneData
-                |> List.concatMap (\scene -> List.map (\( name, id ) -> ( id, Actor.make id name |> Actor.setScene scene.id )) scene.objects)
+                |> List.concatMap (\data -> List.map (\( name, id ) -> ( id, Actor.make id name |> Actor.setScene data.id )) data.objects)
                 |> Dict.fromList
     in
     { game | actors = objects }
+
+
+{-| The scenes as the game holds them, the player in `TestScene`.
+-}
+scenes : List Scene -> Zipper Scene
+scenes list =
+    case list of
+        first :: rest ->
+            Zipper.fromCons first rest
+                |> Zipper.findFirst (\scene -> scene.name == "TestScene")
+                |> Maybe.withDefault (Zipper.fromCons first rest)
+
+        [] ->
+            Zipper.singleton Scene.void
+
+
+{-| `world` with the player in the scene with this id, as if it had just
+been entered: what `Scene.current()` and `Scene.start_thread` go by.
+-}
+inScene : SceneId -> World Game -> World Game
+inScene id =
+    Zak.updateGame (\game -> { game | scenes = Scene.find id game.scenes |> Maybe.withDefault game.scenes })
 
 
 {-| `world` with the helper sources run into it, in `Boot.zak`'s

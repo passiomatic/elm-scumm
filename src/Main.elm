@@ -16,6 +16,7 @@ import Engine.Boot as Boot
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Script as Script exposing (Game)
 import Engine.Script.Actor as ScriptActor
+import Engine.Script.Scene as ScriptScene
 import Engine.Script.System as ScriptSystem
 import Engine.Script.Thread as ScriptThread
 import Engine.Lighting as Lighting
@@ -23,7 +24,7 @@ import Engine.Motor as Motor
 import Engine.Scene as Scene exposing (Scene)
 import Engine.Sound as Sound exposing (SoundTable)
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
-import Engine.SceneFx as SceneFx exposing (SceneFx)
+import Engine.SceneFx as SceneFx
 import Engine.Camera as Camera exposing (Camera)
 import Engine.Trigger as Trigger exposing (Triggers)
 import Engine.Ui.DebugOverlay as DebugOverlay
@@ -265,17 +266,15 @@ loadedCostumeAssets name model =
 
 
 {-| Runs the Zak global `name` as a thread `owner` owns
-(`Engine.startGlobalThread`), so it can wait, after stamping the live
-state its scripts read: every actor's flags (`Actor.refreshLiveState`:
-`_is_walking`, `_state`, ...) and the current scene
-(`Scene.stampCurrent`, for `Scene.current()`). Used for every
-engine-called `_on_*` entry point of `Game/SystemHelpers.zak`.
+(`Engine.startGlobalThread`), so it can wait, after stamping the flag its
+scripts read on every actor (`Actor.refreshLiveState`: `_is_walking`).
+Used for every engine-called `_on_*` entry point of
+`Game/SystemHelpers.zak`.
 -}
 callZak : Zak.ThreadOwner -> String -> List Value -> PlayingModel -> ( List WorldChange, World Game )
 callZak owner name args model =
     model.world
         |> Actor.refreshLiveState (game model).actors
-        |> Scene.stampCurrent (Zipper.current (game model).scenes)
         |> Engine.startGlobalThread owner name args
 
 
@@ -333,11 +332,6 @@ updateActor id fn actors =
 -- here ever triggers a fetch mid-game any more.
 -- `sceneAssetsFor`/`costumeAssetsFor` (above) are plain lookups against
 -- already-`Loaded` dicts.
-
-
-setFx : SceneFx -> PlayingModel -> PlayingModel
-setFx fx model =
-    updateGame (\g -> { g | fx = fx }) model
 
 
 {-| The sound table (`Sounds/Sounds.json`, in `Manifest.soundTable`) and
@@ -486,7 +480,7 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts =
             Script.init (buildScenes scenes) (Camera.init width height width height) (costumeSizes spriteSheetData costumes)
 
         world =
-            Zak.init initialGame (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives ++ Sound.natives ++ ScriptThread.natives ++ Boot.natives sourceTexts)
+            Zak.init initialGame (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptScene.natives ++ Sound.natives ++ ScriptThread.natives ++ Boot.natives sourceTexts)
                 |> Zak.setThreadOwner Engine.gameThreadsOwner
     in
     { hoverText = Nothing
@@ -1392,9 +1386,9 @@ startPlaying time loading sourceTexts loadedScenes spriteSheetData textures cost
         -- `afterBoot` already reflects it. Only the "did boot even
         -- select someone" warning survives, unrelated to placement
         -- itself: a broken boot script can still skip `Actor.select`
-        -- (in which case `Scene.enter_from`'s own effect would have
-        -- failed loudly too, via `UndefinedName "_current_actor"" --
-        -- this is a defense-in-depth check, not the only signal).
+        -- (in which case `Scene.enter_from` would have failed loudly
+        -- too, as nobody is selected -- this is a defense-in-depth
+        -- check, not the only signal).
         newModel =
             case (game afterBoot).currentActorId of
                 Just _ ->
@@ -2109,39 +2103,6 @@ applyChangesHelp changes model =
                         Nothing ->
                             applyChangesHelp rest model
 
-                TriggerDisabled triggerId ->
-                    applyChangesHelp rest (updateGame (\g -> { g | triggers = Trigger.disable triggerId g.triggers }) model)
-
-                SceneSetAmbientLight sceneId color ->
-                    applyChangesHelp rest (updateGame (\g -> { g | scenes = Scene.setAmbientLight sceneId color g.scenes }) model)
-
-                SceneEnableLight sceneId lightId on ->
-                    applyChangesHelp rest (updateGame (\g -> { g | scenes = Scene.enableLight sceneId lightId on g.scenes }) model)
-
-                SceneSetLayerVisible sceneId layer visible ->
-                    let
-                        -- A layer number the scene doesn't have: most
-                        -- likely a typo.
-                        warnings =
-                            Scene.find sceneId (game model).scenes
-                                |> Maybe.andThen (Zipper.current >> Scene.layerWarning layer)
-                                |> Maybe.map (\warning -> [ ScriptLog LogWarning ("Scene.set_layer_visible: " ++ warning) ])
-                                |> Maybe.withDefault []
-                    in
-                    applyChangesHelp (warnings ++ rest) (updateGame (\g -> { g | scenes = Scene.setLayerVisible sceneId layer visible g.scenes }) model)
-
-                SceneSetWalkboxVisible sceneId name visible ->
-                    let
-                        -- A name the scene has no walkbox for: most likely
-                        -- a typo.
-                        warnings =
-                            Scene.find sceneId (game model).scenes
-                                |> Maybe.andThen (Zipper.current >> Scene.walkboxWarning name)
-                                |> Maybe.map (\warning -> [ ScriptLog LogWarning ("Scene.set_walkbox_visible: " ++ warning) ])
-                                |> Maybe.withDefault []
-                    in
-                    applyChangesHelp (warnings ++ rest) (updateGame (\g -> { g | scenes = Scene.setWalkboxVisible sceneId name visible g.scenes }) model)
-
                 SceneEnterFrom actorId doorId ->
                     let
                         -- Captured before `scene` below is reassigned to
@@ -2198,25 +2159,34 @@ applyChangesHelp changes model =
                                                 -- The game in the new scene before `enter`, with her
                                                 -- already in it, as TWP's `enterRoom` switches the
                                                 -- room before calling it: its scripts read the game
-                                                -- (the Diner's `move_flame` reads its spots'
-                                                -- `Actor.position`). The flags still stamped too: at
-                                                -- boot, no `tickZak` has stamped anything yet. On the
-                                                -- game as `exit` left it, which may have changed its
-                                                -- actors and scenes.
+                                                -- (`Scene.current()`, the Diner's `move_flame` reads
+                                                -- its spots' `Actor.position`). The flag still stamped
+                                                -- too: at boot, no `tickZak` has stamped anything yet.
+                                                -- On the game as `exit` left it, which may have
+                                                -- changed its actors and scenes.
+                                                --
+                                                -- The triggers are armed here, before `enter`, as
+                                                -- DeloresDev arms them before `room.enter()`: an
+                                                -- `enter` that disables one wins. The old scene's go
+                                                -- without a leave, as in TWP.
                                                 entering =
                                                     world1
                                                         |> Zak.updateGame
                                                             (\g ->
+                                                                let
+                                                                    actors =
+                                                                        updateActor actorId place g.actors
+                                                                in
                                                                 { g
                                                                     | camera = newCamera
                                                                     , scenes = Scene.find sceneId g.scenes |> Maybe.withDefault newScenes
-                                                                    , actors = updateActor actorId place g.actors
+                                                                    , actors = actors
+                                                                    , triggers = Trigger.arm world1 scene actors
                                                                 }
                                                             )
 
                                                 ( enterChanges, world2 ) =
                                                     entering
-                                                        |> Scene.stampCurrent scene
                                                         |> Actor.refreshLiveState (Zak.game entering).actors
                                                         |> Scene.runEnter scene
 
@@ -2241,12 +2211,6 @@ applyChangesHelp changes model =
                                                                     -- skip it; scripts see it next frame
                                                                     -- (`Sound.syncPlaying`).
                                                                     | sounds = Sound.stopLocal g.sounds
-
-                                                                    -- Armed before the enter changes are applied, as
-                                                                    -- DeloresDev arms them before `room.enter()`: an
-                                                                    -- `enter` that disables one wins. The old scene's go
-                                                                    -- without a leave, as in TWP.
-                                                                    , triggers = Trigger.arm world2 scene g.actors
                                                                 }
                                                             )
                                                             world2
@@ -2294,9 +2258,6 @@ applyChangesHelp changes model =
 
                 ScriptLog level message ->
                     applyChangesHelp rest (logMessage level message model)
-
-                StartFx fx ->
-                    applyChangesHelp rest (setFx fx model)
 
                 SoundPlay request ->
                     applyChangesHelp rest (playSound (game model).lastFrameTime request model)

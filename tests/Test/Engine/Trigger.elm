@@ -5,7 +5,7 @@ module Test.Engine.Trigger exposing (suite)
 dispatch (`_on_trigger`, `Game/SystemHelpers.zak`).
 
 The scene is a small stand-in for MainStreet, with the object ids
-`DefineHelpersFixture.seedScenes` gives it:
+`DefineHelpersFixture.seedScenes` gives it, and the player in it:
   - `fireHydrantTrigger` (3200): a trigger with `trigger_enter` and `once`;
   - `gasOffTrigger` (3201): a trigger with `trigger_leave`;
   - `cricketsArea1` (3202): a trigger with no code;
@@ -17,7 +17,7 @@ Each zone is 20 x 20 px around its object's position.
 
 import AltMath.Vector2 exposing (Vec2, vec2)
 import Dict exposing (Dict)
-import Engine exposing (ActorId, WorldChange(..))
+import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Script.System as ScriptSystem
 import Engine.Rect exposing (Rect)
@@ -27,10 +27,10 @@ import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.GameState exposing (lines)
-import Test.Engine.HostEffects exposing (HostEffect, hostEffects)
-import Zak exposing (Effect(..), Problem, Value(..), World)
+import Zak exposing (Problem(..), Value(..), World)
 import Engine.Script exposing (Game)
 import Engine.Script.Actor as ScriptActor
+import Engine.Script.Scene as ScriptScene
 
 
 setupSource : String
@@ -65,38 +65,57 @@ setup()
 """
 
 
-{-| Runs `setupSource`, then `source`, with the helpers loaded and the
-`Actor.*`/`Scene.*` natives.
+{-| The world after `setupSource`, with the helpers loaded and the
+`Actor.*`/`Scene.*` natives, and the player in MainStreet with its
+triggers armed in the game, as entering it arms them.
 -}
-run : String -> Result Problem ( Value, World Game )
-run source =
-    let
-        loaded =
-            Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives)
-                |> DefineHelpersFixture.seedScenes
-                |> DefineHelpersFixture.loadHelpers
-    in
-    Zak.run (setupSource ++ "\n" ++ source) loaded
-        |> Result.mapError Zak.errorProblem
-
-
-{-| The `disable_trigger` effects `source` queued, and who says what in the
-game after it.
--}
-effectsOf : String -> Result Problem ( List HostEffect, List ( Int, String ) )
-effectsOf source =
-    run source
-        |> Result.map (\( _, state ) -> ( hostEffects state |> List.filter (\effect -> effect.name == "disable_trigger"), lines state ))
-
-
 world : World Game
 world =
-    case run "return nil" of
-        Ok ( _, loaded ) ->
-            loaded
+    let
+        loaded =
+            Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptScene.natives)
+                |> DefineHelpersFixture.seedScenes
+                |> DefineHelpersFixture.loadHelpers
+                |> DefineHelpersFixture.inScene mainStreetId
+    in
+    case Zak.run setupSource loaded of
+        Ok ( _, setUp ) ->
+            Zak.updateGame (\g -> { g | triggers = Trigger.arm setUp mainStreet (actorsIn setUp) }) setUp
 
         Err problem ->
             Debug.todo ("setup failed: " ++ Debug.toString problem)
+
+
+{-| Runs `source` in `world`.
+-}
+run : String -> Result Problem ( Value, World Game )
+run source =
+    Zak.run source world
+        |> Result.mapError Zak.errorProblem
+
+
+{-| The triggers still armed in the game after `source` (those an actor
+walking into each zone in turn enters), and who says what in it.
+-}
+afterRun : String -> Result Problem ( List ActorId, List ( Int, String ) )
+afterRun source =
+    run source
+        |> Result.map (\( _, state ) -> ( stillArmed (Zak.game state).triggers, lines state ))
+
+
+stillArmed : Triggers -> List ActorId
+stillArmed triggers =
+    walk [ vec2 0 0, vec2 100 100, vec2 0 0, vec2 200 100, vec2 0 0, vec2 300 100, vec2 0 0, vec2 400 100 ] triggers
+        |> List.concat
+        |> List.filterMap
+            (\crossing ->
+                case crossing of
+                    Entered id ->
+                        Just id
+
+                    Left _ ->
+                        Nothing
+            )
 
 
 mainStreetId : Int
@@ -132,14 +151,19 @@ mainStreet =
 
 
 {-| The scene's objects as actors, each with its Zak table, as
-`Engine.Boot` attaches them.
+`define_scene` attaches them (`_attach_scene`), and its zone.
 -}
 actors : Dict ActorId Actor
 actors =
+    actorsIn world
+
+
+actorsIn : World Game -> Dict ActorId Actor
+actorsIn state =
     let
         table name =
-            Zak.getGlobal "MainStreet" world
-                |> Maybe.andThen (\scene -> Zak.getField name scene world)
+            Zak.getGlobal "MainStreet" state
+                |> Maybe.andThen (\scene -> Zak.getField name scene state)
     in
     Actor.objectActors 3200 mainStreet
         |> Tuple.first
@@ -204,14 +228,10 @@ suite =
                         |> Expect.equal [ [] ]
             ]
         , describe "Scene.enable_trigger(trigger, on)"
-            [ test "false queues disable_trigger, which becomes TriggerDisabled" <|
+            [ test "false disables it in the game at once" <|
                 \_ ->
-                    effectsOf "Scene.enable_trigger(MainStreet.gasOffTrigger, false)"
-                        |> Expect.equal (Ok ( [ { name = "disable_trigger", args = [ Number 3201 ] } ], [] ))
-            , test "disable_trigger becomes TriggerDisabled" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "disable_trigger" [ Number 3201 ])
-                        |> Expect.equal (Just (TriggerDisabled 3201))
+                    afterRun "Scene.enable_trigger(MainStreet.gasOffTrigger, false)"
+                        |> Expect.equal (Ok ( [ 3200 ], [] ))
             , test "true is an error: re-enabling isn't decided yet" <|
                 \_ ->
                     run "Scene.enable_trigger(MainStreet.gasOffTrigger, true)"
@@ -220,16 +240,21 @@ suite =
                 \_ ->
                     run "Scene.enable_trigger(42, false)"
                         |> Expect.err
+            , test "an object the game doesn't have is an error" <|
+                \_ ->
+                    run "Scene.enable_trigger({ _id = 3999 }, false)"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Err (Problem "the game has no actor with id 3999"))
             ]
         , describe "_on_trigger(trigger, actor, entered)"
             [ test "entering runs trigger_enter with the trigger as self; a once trigger is disabled first" <|
                 \_ ->
-                    effectsOf "_on_trigger(MainStreet.fireHydrantTrigger, Delores, true)"
-                        |> Expect.equal (Ok ( [ { name = "disable_trigger", args = [ Number 3200 ] } ], [ ( 1000, "fireHydrantTrigger" ) ] ))
+                    afterRun "_on_trigger(MainStreet.fireHydrantTrigger, Delores, true)"
+                        |> Expect.equal (Ok ( [ 3201 ], [ ( 1000, "fireHydrantTrigger" ) ] ))
             , test "a missing callback does nothing" <|
                 \_ ->
-                    effectsOf "_on_trigger(MainStreet.gasOffTrigger, Delores, true)"
-                        |> Expect.equal (Ok ( [], [] ))
+                    afterRun "_on_trigger(MainStreet.gasOffTrigger, Delores, true)"
+                        |> Expect.equal (Ok ( [ 3200, 3201 ], [] ))
             , test "run as a thread, as the engine does, trigger_leave can wait: nothing is said until the wait ends" <|
                 \_ ->
                     let

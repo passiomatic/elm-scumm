@@ -5,7 +5,6 @@ module Engine exposing
     , actorId
     , call
     , callGlobal
-    , currentActorId
     , firstCharacterId
     , firstObjectId
     , firstSceneId
@@ -21,25 +20,20 @@ module Engine exposing
     , startThread
     , queryGlobal
     , queryField
-    , reservedGlobal
     , sceneId
     , toWorldChange
     )
 
 {-| Where the engine meets Zak: the ids it stamps on Zak tables
-(`ActorId`, `SceneId`, read back with `actorId`/`sceneId`), the reserved
-globals, the effects natives queue, turned into `WorldChange`s
-(`toWorldChange`), and calling into Zak (`call`, `callGlobal`,
-`queryGlobal`). Every engine module can import it: it imports none of
-them but `Direction` and `SceneFx`. The actors and scenes
+(`ActorId`, `SceneId`, read back with `actorId`/`sceneId`), the effects
+natives queue, turned into `WorldChange`s (`toWorldChange`), and calling
+into Zak (`call`, `callGlobal`, `queryGlobal`). Every engine module can
+import it: it imports none of them but `Direction`. The actors and scenes
 themselves are `Engine.Actor` and `Engine.Scene`.
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
-import Color exposing (Color)
-import Color.Extra
 import Engine.Direction as Direction exposing (Direction)
-import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Zak exposing (Effect(..), LogLevel, Problem(..), Value(..), World)
 
 
@@ -191,36 +185,6 @@ idValue id =
     Number (toFloat id)
 
 
-{-| The selected actor (`_current_actor`, set by `Actor.select` with
-`Zak.setGlobal`), or `Nothing` before anything is selected.
--}
-currentActorId : World game -> Maybe ActorId
-currentActorId world =
-    Zak.getGlobal "_current_actor" world
-        |> Maybe.andThen (actorId world)
-
-
-{-| A native giving back the reserved global `name` (`_current_actor`,
-`_current_scene`), which the game sets with `Zak.setGlobal`. Before
-anything sets it, it fails with `UndefinedName`, like any other
-undefined name. An Elm native rather than a `Zak.nativeExpression`: a
-native expression only sees natives, not the globals the game sets.
--}
-reservedGlobal : String -> List Value -> World game -> Result Problem ( Value, World game )
-reservedGlobal name args world =
-    case args of
-        [] ->
-            case Zak.getGlobal name world of
-                Just value ->
-                    Ok ( value, world )
-
-                Nothing ->
-                    Err (UndefinedName name)
-
-        _ ->
-            Err (WrongArgCount { expected = 0, got = List.length args })
-
-
 -- WORLD
 
 
@@ -234,14 +198,8 @@ type WorldChange
     | ActorPlaceAtObject ActorId SceneId ActorId
     | ActorStopWalking ActorId
     | ActorWalkForward ActorId Float
-    | TriggerDisabled ActorId
-    | SceneSetAmbientLight SceneId Color
-    | SceneEnableLight SceneId Int Bool
-    | SceneSetLayerVisible SceneId Int Bool
-    | SceneSetWalkboxVisible SceneId String Bool
     | ScriptError String
     | ScriptLog LogLevel String
-    | StartFx SceneFx
     | SoundPlay { handle : Int, event : String, global : Bool, attachedTo : Maybe ActorId }
     | SoundStop Int
     | SoundFinish Int
@@ -249,7 +207,7 @@ type WorldChange
 
 {-| The `WorldChange` an `Effect` describes, once taken out of the world
 (`Zak.takeEffects`): a native's effect (`Zak.emitEffect`, from
-`Engine.Actor`/`Engine.Scene`/`Engine.Sound`) by its name and
+`Engine.Actor`/`Engine.Script.Scene`/`Engine.Sound`) by its name and
 arguments, or a script's `Debug.log*` line as a `ScriptLog`, so it reaches
 the console in order with everything else the script asked for.
 
@@ -298,29 +256,8 @@ hostChange effectName args =
         ( "walk_forward", [ Number id, Number distance ] ) ->
             Just (ActorWalkForward (round id) distance)
 
-        ( "disable_trigger", [ Number id ] ) ->
-            Just (TriggerDisabled (round id))
-
-        ( "set_ambient_light", [ Number id, String color ] ) ->
-            Color.Extra.parse color |> Maybe.map (SceneSetAmbientLight (round id))
-
-        ( "enable_light", [ Number id, Number lightId, Bool on ] ) ->
-            Just (SceneEnableLight (round id) (round lightId) on)
-
-        ( "set_scene_layer_visible", [ Number id, Number layer, Bool visible ] ) ->
-            Just (SceneSetLayerVisible (round id) (round layer) visible)
-
-        ( "set_scene_walkbox_visible", [ Number id, String name, Bool visible ] ) ->
-            Just (SceneSetWalkboxVisible (round id) name visible)
-
         ( "enter_scene", [ Number subjectId, Number doorId ] ) ->
             Just (SceneEnterFrom (round subjectId) (round doorId))
-
-        ( "start_fx", [ String name, Number time ] ) ->
-            SceneFx.fromName name time |> Maybe.map StartFx
-
-        ( "flash", [ String color, Number time ] ) ->
-            Color.Extra.parse color |> Maybe.map (\parsed -> StartFx (SceneFx.flash parsed time))
 
         ( "sound_play", [ Number handle, String event, Bool global, Number actor ] ) ->
             Just (SoundPlay { handle = round handle, event = event, global = global, attachedTo = Just (round actor) })
@@ -370,10 +307,9 @@ call fnValue args world =
 `ScriptError` (e.g. `SystemHelpers.zak` not included by `Boot.zak`),
 not a crash.
 
-It doesn't stamp anything first: a caller whose script reads live actor
-or scene state (`Actor.is_walking`, `Scene.current()`) runs
-`Actor.refreshLiveState` and `Scene.stampCurrent` before it, as
-`Main` does.
+It doesn't stamp anything first: a caller whose script reads
+`Actor.is_walking` runs `Actor.refreshLiveState` before it, as `Main`
+does.
 -}
 callGlobal : String -> List Value -> World game -> ( List WorldChange, World game )
 callGlobal name args world =

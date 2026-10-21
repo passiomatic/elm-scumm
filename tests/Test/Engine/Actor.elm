@@ -23,6 +23,7 @@ import Zak exposing (Error, Problem(..), Value(..), World)
 import Engine.Script as Script exposing (Game)
 import Test.Engine.GameState exposing (lines, spoken)
 import Engine.Script.Actor as ScriptActor
+import Engine.Script.Scene as ScriptScene
 
 
 {-| A minimal `Layer` for `visibleLayers` tests -- only `name` varies per
@@ -56,7 +57,7 @@ closing play a sound).
 -}
 runWithScene : String -> Result Problem ( Value, World Game )
 runWithScene =
-    runWithNatives (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives ++ Sound.natives)
+    runWithNatives (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptScene.natives ++ Sound.natives)
 
 
 {-| The objects the door and exit tests make by stamping their `_id`s by

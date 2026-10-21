@@ -116,8 +116,8 @@ include("Scenes/Bank.zak")
 # `Engine.Actor.heroId` Elm constant: `Delores` is already a resolvable
 # global by this point (`define_actor`'s own `bindGlobal`, same mechanism
 # already proven for `Coroner`/`Diner` cross-function references above).
-# Without it, `Scene.enter_from` below has no actor to place
-# (`UndefinedName "_current_actor"`), and boot fails.
+# Without it, `Scene.enter_from` below has no actor to place (an error:
+# no actor is selected yet), and boot fails.
 #
 # `Scene.enter_from(Diner.MainStreetDoor)`, last, places Delores into the
 # starting scene, as real content: the starting scene is decided here,

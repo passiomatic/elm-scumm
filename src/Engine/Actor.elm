@@ -1364,8 +1364,8 @@ angleToFacing degrees =
 
 {-| The `Actor.*` natives that still queue an effect (`Zak.emitEffect`):
 the walks and `place_at`, which `Main` applies at the start of the next
-frame (`Engine.toWorldChange`, `applyChanges`), and the questions that
-read what they stamp (`is_walking`) or set (`current`).
+frame (`Engine.toWorldChange`, `applyChanges`), and the question that
+reads what they stamp (`is_walking`).
 `Engine.Script.Actor` puts them in the `Actor` table, next to the natives
 that act on the game, until they move up there too
 (`design/TWP-like Model.md`, B.4).
@@ -1380,7 +1380,6 @@ actionNatives =
     , ( "stop_walking", Zak.nativeFunction stopWalkingNative )
     , ( "walk_forward", Zak.nativeFunction walkForwardNative )
     , ( "is_walking", Zak.nativeExpression "function(actor): return actor._is_walking end" )
-    , ( "current", Zak.nativeFunction (Engine.reservedGlobal "_current_actor") )
     ]
 
 

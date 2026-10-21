@@ -1,0 +1,402 @@
+module Engine.Script.Scene exposing (natives)
+
+{-| The `Scene` namespace, as TWP's `roomlib.cpp`: what a script does to a
+scene, and what it asks about the one the player is in, both on the scenes
+in the game. `enter_from` still queues the scene change, which `Main`
+applies at the start of the next frame, until it runs at once too
+(`design/TWP-like Model.md`, B.4).
+
+A scene argument must be a scene the game has (`Script.gameScene`).
+
+-}
+
+import Color.Extra
+import Engine
+import Engine.Scene as Scene exposing (Scene)
+import Engine.SceneFx as SceneFx exposing (SceneFx)
+import Engine.Script as Script exposing (Game)
+import Engine.Trigger as Trigger
+import List.Zipper as Zipper exposing (Zipper)
+import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
+
+
+natives : List ( String, Zak.Native Game )
+natives =
+    [ ( "Scene"
+      , Zak.nativeTable
+            [ ( "enter_from", Zak.nativeFunction enterFrom )
+            , ( "current", Zak.nativeFunction current )
+            , ( "transition", Zak.nativeFunction transition )
+            , ( "flash", Zak.nativeFunction flash )
+            , ( "enable_trigger", Zak.nativeFunction enableTrigger )
+            , ( "set_ambient_light", Zak.nativeFunction setAmbientLight )
+            , ( "enable_light", Zak.nativeFunction enableLight )
+            , ( "set_layer_visible", Zak.nativeFunction setLayerVisible )
+            , ( "set_walkbox_visible", Zak.nativeFunction setWalkboxVisible )
+            , ( "start_thread", Zak.nativeFunction startThread )
+            ]
+      )
+    ]
+
+
+{-| The scene the player is in, or an error for `native` before the first
+one is entered (`Scene.void`), as TWP's `currentRoom` is only set by
+`enterRoom`.
+-}
+currentScene : String -> World Game -> Result Problem Scene
+currentScene native world =
+    let
+        scene =
+            Zipper.current (Zak.game world).scenes
+    in
+    if Scene.isVoid scene then
+        Err (Problem (native ++ ": no scene has been entered yet"))
+
+    else
+        Ok scene
+
+
+{-| `world` with `f` applied to the game's scenes.
+-}
+updateScenes : (Zipper Scene -> Zipper Scene) -> World Game -> World Game
+updateScenes f =
+    Zak.updateGame (\game -> { game | scenes = f game.scenes })
+
+
+{-| `world` with `fx` playing over the whole screen.
+-}
+startFx : SceneFx -> World Game -> World Game
+startFx fx =
+    Zak.updateGame (\game -> { game | fx = fx })
+
+
+{-| `Scene.enter_from(door)`: the selected actor (`Actor.select`) goes
+through `door` into the door's scene, at its use position, facing away
+from it. One argument only, not DeloresDev's broader
+`enterRoom(room|object[,door])`: a door gives both the scene and where
+the actor arrives, and this engine has no other way in.
+
+The change itself still queues: an `"enter_scene"` effect naming the
+actor and the door, which `Main` applies at the start of the next frame
+(`Engine.WorldChange.SceneEnterFrom`), running the old scene's `exit` and
+the new one's `enter`. A door in no scene, or in a scene the game doesn't
+have, is caught there. Nobody selected yet is an error here.
+
+Leaving a scene stops the threads it owns, as TWP's `exitRoom` stops the
+local ones (`engines/twp/twp.cpp:1725`), and this native does it right
+away: in DeloresDev `enterRoom` is synchronous, so the old scene's
+threads stop before the script's next line. A door's verb belongs to the
+actor's action, not the scene, so it carries on (TWP has to spare the
+calling thread for that). If the thread that called it is one of the
+scene's own, it carries on to its next wait and ends there, as a running
+thread does when it's stopped. Since the scene change waits for the next
+frame, the old scene's `exit` runs after its threads have stopped.
+-}
+enterFrom : List Value -> World Game -> Result Problem ( Value, World Game )
+enterFrom args world =
+    case args of
+        [ doorValue ] ->
+            case ( (Zak.game world).currentActorId, Engine.actorId world doorValue ) of
+                ( Just actorId, Just doorId ) ->
+                    Ok ( Nil, Zak.emitEffect "enter_scene" [ Engine.idValue actorId, Engine.idValue doorId ] (stopCurrentSceneThreads world) )
+
+                ( Nothing, _ ) ->
+                    Err (Problem "Scene.enter_from: no actor is selected yet (Actor.select)")
+
+                ( _, Nothing ) ->
+                    Err (TypeError { expected = "a door table (with an id field)", got = doorValue })
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| Stops the threads of the scene the player is in.
+-}
+stopCurrentSceneThreads : World Game -> World Game
+stopCurrentSceneThreads world =
+    Zak.stopThreads (Engine.sceneThreadsOwner (Zipper.current (Zak.game world).scenes).id) world
+
+
+{-| `Scene.current()`, TWP's `currentRoom`: the table of the scene the
+player is in, or `nil` for a scene no script defined. An error before the
+first scene is entered.
+-}
+current : List Value -> World Game -> Result Problem ( Value, World Game )
+current args world =
+    case args of
+        [] ->
+            currentScene "Scene.current" world
+                |> Result.map (\scene -> ( Maybe.withDefault Nil scene.zakBehavior, world ))
+
+        _ ->
+            Err (WrongArgCount { expected = 0, got = List.length args })
+
+
+{-| `Scene.start_thread(fn)`: starts `fn` as a thread owned by the scene
+the player is in (`Engine.sceneThreadsOwner`), and gives back its id, as
+`Thread.start` does. DeloresDev's `startthread`: its threads are the
+room's, whoever starts them ("the thread will be killed when leaving the
+current room", `debug_functions.html`). So leaving the scene stops it,
+and the player's next click doesn't, even when a verb started it:
+`Thread.start` there would give it the verb's owner, the actor's action
+(`design/Cutscene.md`). An error before the first scene is entered.
+
+The scene the player is in only changes once the game applies a
+`Scene.enter_from`: right after one, it's still the scene being left, and
+leaving it (`runExit`) stops a thread started then. So the door
+autoclose, started right after `enter_from`, can't use it yet
+(`exit_scene_from_door`).
+-}
+startThread : List Value -> World Game -> Result Problem ( Value, World Game )
+startThread args world =
+    case args of
+        [ fn ] ->
+            currentScene "Scene.start_thread" world
+                |> Result.andThen
+                    (\scene ->
+                        Zak.startThread (Engine.sceneThreadsOwner scene.id) fn [] world
+                            |> Result.mapError Zak.errorProblem
+                    )
+
+        _ ->
+            Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| `Scene.transition(name, time)`: starts a whole-screen effect,
+`"blinds_up"`/`"blinds_down"`/`"fade_in"`/`"fade_out"`
+(`Engine.SceneFx.fromName`), lasting `time` seconds. Fire-and-continue:
+it doesn't hold back a scene change or anything else after it; a script
+waits out the effect itself, with `Thread.wait_for(time)`, as DeloresDev
+scripts follow `overlayColorTo(...)` with `breaktime(...)` and TWP's
+follow `roomFade(...)` with `breaktime(...)`. Neither engine plays one on
+a scene change by itself.
+-}
+transition : List Value -> World Game -> Result Problem ( Value, World Game )
+transition args world =
+    case args of
+        [ String name, Number time ] ->
+            case SceneFx.fromName name time of
+                Just fx ->
+                    Ok ( Nil, startFx fx world )
+
+                Nothing ->
+                    Err (Problem ("Scene.transition: unknown effect name " ++ name))
+
+        [ String _, other ] ->
+            Err (TypeError { expected = "a number (duration in seconds)", got = other })
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "an effect name string", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Scene.flash(color, time)`, DeloresDev's `overlayFlashColor`: the
+screen flashes `color` and fades back in `time` seconds
+(`SceneFx.flash`). `color` is a `"#rrggbb"` or `"#rrggbbaa"` string, like
+an actor's `talk_color`. Fire-and-continue, like `Scene.transition`.
+-}
+flash : List Value -> World Game -> Result Problem ( Value, World Game )
+flash args world =
+    case args of
+        [ String color, Number time ] ->
+            case Color.Extra.parse color of
+                Nothing ->
+                    Err (Problem ("Scene.flash: not a #rrggbb or #rrggbbaa color: " ++ color))
+
+                Just parsed ->
+                    if time <= 0 then
+                        Err (Problem "Scene.flash: the time must be more than 0")
+
+                    else
+                        Ok ( Nil, startFx (SceneFx.flash parsed time) world )
+
+        [ String _, other ] ->
+            Err (TypeError { expected = "a number (duration in seconds)", got = other })
+
+        [ other, _ ] ->
+            Err (TypeError { expected = "a color string", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Scene.enable_trigger(trigger, on)`, DeloresDev's `enableTrigger`:
+`false` stops `trigger` reporting until the scene is entered again
+(`Engine.Trigger.disable`). `_on_trigger` uses it for a `once` trigger.
+A trigger of a scene the player isn't in isn't armed, so it changes
+nothing.
+
+`true` is an error for now: whether turning a trigger back on resets it to
+"outside" is still undecided (`design/Triggers.md`, "Decisions"), and no
+ported scene needs it.
+-}
+enableTrigger : List Value -> World Game -> Result Problem ( Value, World Game )
+enableTrigger args world =
+    case args of
+        [ triggerValue, Bool on ] ->
+            Script.gameActor world triggerValue
+                |> Result.andThen
+                    (\trigger ->
+                        if on then
+                            Err (Problem "Scene.enable_trigger: turning a trigger back on isn't supported yet")
+
+                        else
+                            Ok ( Nil, Zak.updateGame (\game -> { game | triggers = Trigger.disable trigger.id game.triggers }) world )
+                    )
+
+        [ _, other ] ->
+            Err (TypeError { expected = "a boolean", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Scene.set_ambient_light(scene, color)`: DeloresDev's
+`ambientLight(room, color)`, TWP's `setAmbientLight`
+(`Scene.setAmbientLight`). `color` is a `"#rrggbb"` or `"#rrggbbaa"`
+string, like an actor's `talk_color`.
+
+`scene` is any scene, not only the current one: DeloresDev's Bathroom sets
+its own while Delores is outside, when the door is opened from the
+QuickiePalOutside side. DeloresDev's form without a room (the current one)
+isn't offered; a script names its scene.
+-}
+setAmbientLight : List Value -> World Game -> Result Problem ( Value, World Game )
+setAmbientLight args world =
+    case args of
+        [ sceneValue, String color ] ->
+            Script.gameScene world sceneValue
+                |> Result.andThen
+                    (\scene ->
+                        case Color.Extra.parse color of
+                            Just parsed ->
+                                Ok ( Nil, updateScenes (Scene.setAmbientLight scene.id parsed) world )
+
+                            Nothing ->
+                                Err (Problem ("Scene.set_ambient_light: not a #rrggbb or #rrggbbaa color: " ++ color))
+                    )
+
+        [ _, other ] ->
+            Err (TypeError { expected = "a color string", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 2, got = List.length args })
+
+
+{-| `Scene.enable_light(scene, id, on)`: DeloresDev's `roomLightEnable(id,
+state)`, which turns the light `id` from the scene's file on or off
+(`Scene.enableLight`).
+
+The scene is named, as in `Scene.set_ambient_light`; DeloresDev's form
+always acts on the current scene. An `id` the scene has no light for
+changes nothing.
+-}
+enableLight : List Value -> World Game -> Result Problem ( Value, World Game )
+enableLight args world =
+    case args of
+        [ sceneValue, Number lightId, Bool on ] ->
+            Script.gameScene world sceneValue
+                |> Result.andThen
+                    (\scene ->
+                        if lightId < 0 || lightId /= toFloat (round lightId) then
+                            Err (Problem ("Scene.enable_light: not a light id: " ++ String.fromFloat lightId))
+
+                        else
+                            Ok ( Nil, updateScenes (Scene.enableLight scene.id (round lightId) on) world )
+                    )
+
+        [ _, Number _, other ] ->
+            Err (TypeError { expected = "a boolean", got = other })
+
+        [ _, other, _ ] ->
+            Err (TypeError { expected = "a light id (a number)", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `Scene.set_layer_visible(scene, layer, visible)`: DeloresDev's
+`roomLayer(room, layer, state)`, TWP's too, which shows or hides one of
+the scene's layers (`Scene.setLayerVisible`). `layer` is its number in the
+scene's file (`LayerEntry.zOrder`, DeloresDev's `zsort`), as in both
+engines: the Bathroom swaps its foreground art with its lighting,
+`Scene.set_layer_visible(Bathroom, -1, true)`.
+
+A number the scene has no layer for is most likely a typo: a console
+warning (`Scene.layerWarning`).
+-}
+setLayerVisible : List Value -> World Game -> Result Problem ( Value, World Game )
+setLayerVisible args world =
+    case args of
+        [ sceneValue, Number layer, Bool visible ] ->
+            Script.gameScene world sceneValue
+                |> Result.andThen
+                    (\scene ->
+                        if layer /= toFloat (round layer) then
+                            Err (Problem ("Scene.set_layer_visible: not a layer number: " ++ String.fromFloat layer))
+
+                        else
+                            world
+                                |> updateScenes (Scene.setLayerVisible scene.id (round layer) visible)
+                                |> warn "Scene.set_layer_visible" (Scene.layerWarning (round layer) scene)
+                                |> Tuple.pair Nil
+                                |> Ok
+                    )
+
+        [ _, Number _, other ] ->
+            Err (TypeError { expected = "a boolean", got = other })
+
+        [ _, other, _ ] ->
+            Err (TypeError { expected = "a layer number", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `Scene.set_walkbox_visible(scene, name, visible)`: DeloresDev's
+`walkboxHidden(name, state)`, TWP's too, with the scene named and the
+state turned around, as `Scene.set_layer_visible` (`Scene.setWalkboxVisible`).
+A hidden walkbox can't be walked into, nor can the walkboxes that only
+connect through it: the SheriffsOffice hides the small `jail_door`
+walkbox while the jail door is shut,
+`Scene.set_walkbox_visible(SheriffsOffice, "jail_door", false)`.
+
+DeloresDev's returns how many walkboxes changed, which no script reads;
+this returns nil. A name the scene has no walkbox for is a console
+warning, as a layer number is (`Scene.walkboxWarning`).
+-}
+setWalkboxVisible : List Value -> World Game -> Result Problem ( Value, World Game )
+setWalkboxVisible args world =
+    case args of
+        [ sceneValue, String name, Bool visible ] ->
+            Script.gameScene world sceneValue
+                |> Result.map
+                    (\scene ->
+                        world
+                            |> updateScenes (Scene.setWalkboxVisible scene.id name visible)
+                            |> warn "Scene.set_walkbox_visible" (Scene.walkboxWarning name scene)
+                            |> Tuple.pair Nil
+                    )
+
+        [ _, String _, other ] ->
+            Err (TypeError { expected = "a boolean", got = other })
+
+        [ _, other, _ ] ->
+            Err (TypeError { expected = "a walkbox name", got = other })
+
+        _ ->
+            Err (WrongArgCount { expected = 3, got = List.length args })
+
+
+{-| `world` with `warning`, if any, logged as `native`'s.
+-}
+warn : String -> Maybe String -> World Game -> World Game
+warn native warning world =
+    case warning of
+        Just message ->
+            Zak.log LogWarning (native ++ ": " ++ message) world
+
+        Nothing ->
+            world

@@ -19,6 +19,7 @@ import Test.Engine.GameState exposing (lines)
 import Zak exposing (Error, Problem(..), Value(..), World)
 import Engine.Script exposing (Game)
 import Engine.Script.Actor as ScriptActor
+import Engine.Script.Scene as ScriptScene
 
 
 {-| `Engine.Boot.run` doesn't apply the `WorldChange`s a `.zak` boot chain
@@ -183,15 +184,13 @@ freshWorld actors =
     bootInto testSources actors dinerScenes state
 
 
-{-| Just the Diner, with the id the tests' scene data gives it.
+{-| The test game's scenes (`DefineHelpersFixture.testGame`), the player
+in the Diner.
 -}
 dinerScenes : Zipper Scene
 dinerScenes =
-    let
-        diner =
-            Scene.make "Diner"
-    in
-    Zipper.singleton { diner | id = 3 }
+    Scene.find 3 DefineHelpersFixture.testGame.scenes
+        |> Maybe.withDefault DefineHelpersFixture.testGame.scenes
 
 
 {-| `Boot.run` on `world`, its game holding `actors` (over the scene
@@ -630,7 +629,7 @@ suite =
         , describe "include/main -- the load model that replaced the old, order-sensitive sourceUrls list" <|
             [ test "every game native resolves: a world built with the same natives as Main.initPlaying queues no log, so no native expression is broken" <|
                 \_ ->
-                    Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives ++ Boot.natives testSources)
+                    Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptScene.natives ++ Boot.natives testSources)
                         |> Zak.takeEffects
                         |> Tuple.first
                         |> Expect.equal []

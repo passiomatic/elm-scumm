@@ -68,25 +68,23 @@ runWithState source =
             Debug.todo ("test script failed to run: " ++ Debug.toString err)
 
 
-{-| The part of `Main`'s model `callGlobal` (below) reads. `scenes` is a
-single placeholder scene, only there so `_current_scene` has a scene to
-stamp. `currentActorId` is Delores (1000).
+{-| The part of `Main`'s model `callGlobal` (below) reads.
+`currentActorId` is Delores (1000).
 -}
-context : World Game -> Dict ActorId Actor -> { actors : Dict ActorId Actor, world : World Game, scenes : Zipper Scene, currentActorId : Maybe ActorId }
+context : World Game -> Dict ActorId Actor -> { actors : Dict ActorId Actor, world : World Game, currentActorId : Maybe ActorId }
 context world actors =
-    { actors = actors, world = world, scenes = Zipper.singleton (Scene.make "TestScene"), currentActorId = Just 1000 }
+    { actors = actors, world = world, currentActorId = Just 1000 }
 
 
 {-| What `Main.callZak` does, with `ctx.actors` in the game, over the ones
-the scripts already made: stamps every actor's flags and the current
-scene, then calls the Zak global `name` (`Engine.callGlobal`).
+the scripts already made: stamps every actor's flag, then calls the Zak
+global `name` (`Engine.callGlobal`).
 -}
-callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, world : World Game, scenes : Zipper Scene } -> ( List WorldChange, World Game )
+callGlobal : String -> List Value -> { a | actors : Dict ActorId Actor, world : World Game } -> ( List WorldChange, World Game )
 callGlobal name args ctx =
     ctx.world
         |> Zak.updateGame (\g -> { g | actors = Dict.union ctx.actors g.actors })
         |> Actor.refreshLiveState ctx.actors
-        |> Scene.stampCurrent (Zipper.current ctx.scenes)
         |> Engine.callGlobal name args
 
 
@@ -540,22 +538,19 @@ runScriptSuite =
                                 Expect.fail ("expected a single ScriptError, got: " ++ Debug.toString other)
                     , \_ ->
                         -- Not raw `state` any more: `callGlobal` puts the actors
-                        -- in the game, refreshes every actor's flags
-                        -- (`Actor.refreshLiveState`) plus `_current_scene`
-                        -- (`Scene.stampCurrent`, against `context`'s own
-                        -- placeholder `scenes`) *before* attempting to dispatch
-                        -- at all -- a real, deliberate part of the state a
-                        -- script runs against, not "effects the failed verb
-                        -- itself queued" (which genuinely still don't survive
-                        -- an error). So the guarantee is "unchanged from right
-                        -- before the call", not "unchanged from the caller's
-                        -- own original state".
+                        -- in the game and refreshes every actor's flag
+                        -- (`Actor.refreshLiveState`) *before* attempting to
+                        -- dispatch at all -- a real, deliberate part of the
+                        -- state a script runs against, not "effects the failed
+                        -- verb itself queued" (which genuinely still don't
+                        -- survive an error). So the guarantee is "unchanged
+                        -- from right before the call", not "unchanged from the
+                        -- caller's own original state".
                         newWorld
                             |> Expect.equal
                                 (state
                                     |> Zak.updateGame (\g -> { g | actors = Dict.union actors g.actors })
                                     |> Actor.refreshLiveState actors
-                                    |> Scene.stampCurrent (Zipper.current (context state actors).scenes)
                                 )
                     ]
                     ()
@@ -856,61 +851,25 @@ runScriptSuite =
                         callGlobal "_on_actor_arrived" [ value ] (context state0 (Dict.singleton 1000 hero))
                 in
                 ( changes, lines arrived ) |> Expect.equal ( [], [] )
-        , test "dispatching a verb through callGlobal stamps _current_scene onto the global frame with the current scene's own zakBehavior value" <|
-            \_ ->
-                let
-                    ( value, state ) =
-                        runWithState
-                            """
-                            return define_actor("Taylor", {
-                                verb_look_at = function(self): return nil end
-                            })
-                            """
-
-                    ( sceneTable, state1 ) =
-                        Zak.newTable [] state
-
-                    scene =
-                        Scene.make "Diner" |> Scene.setZakBehavior sceneTable
-
-                    actor =
-                        Actor.make 1000 "Taylor" |> Actor.setZakBehavior value
-
-                    ( _, newWorld ) =
-                        callGlobal "_call_verb"
-                            [ value, value, String "verb_look_at", Nil ]
-                            { actors = Dict.singleton 1000 actor
-                            , world = state1
-                            , scenes = Zipper.singleton scene
-                            , currentActorId = Just 1000
-                            }
-                in
-                Zak.getGlobal "_current_scene" newWorld
-                    |> Expect.equal (Just sceneTable)
         , test "Actor.select(actor) makes Actor.current() resolve to that same actor's own table afterward" <|
             \_ ->
                 let
-                    ( result, _ ) =
+                    ( result, state ) =
                         runWithState
                             """
                             let hero = define_actor("Delores", {})
                             Actor.select(hero)
                             return Actor.current()
                             """
+                    hero =
+                        Zak.getGlobal "Delores" state
                 in
-                result |> Expect.notEqual Nil
-        , test "Actor.current() before anything has ever called Actor.select is a real UndefinedName error, not nil or a crash" <|
+                Just result |> Expect.equal hero
+        , test "Actor.current() before anything has ever called Actor.select is an error, not nil or a crash" <|
             \_ ->
-                let
-                    state1 =
-                        freshWorld
-                in
-                case Zak.run "return Actor.current()" state1 of
-                    Err error ->
-                        Zak.errorProblem error |> Expect.equal (UndefinedName "_current_actor")
-
-                    other ->
-                        Expect.fail ("expected UndefinedName \"_current_actor\", got: " ++ Debug.toString other)
+                Zak.run "return Actor.current()" freshWorld
+                    |> Result.mapError Zak.errorProblem
+                    |> Expect.equal (Err (Problem "Actor.current: no actor is selected yet (Actor.select)"))
         ]
 
 

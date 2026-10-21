@@ -123,10 +123,9 @@ Counted over `Scripts/` in DeloresDev:
   - `_add_undefined_object` (`Game/SystemHelpers.zak`) gives each one a Zak table, when the script doesn't define it.
 - **`Engine.Trigger`** (`src/Engine/Trigger.elm`): the `Triggers` type, `arm`, `disable` and `update`.
 - **`Main`:**
-  - `SceneEnterFrom` arms the new scene (`Model.triggers`);
-  - the `updateTriggers` frame step runs after `applyChanges` and calls `_on_trigger` for each crossing;
-  - `TriggerDisabled` disables one.
-- **`Scene.enable_trigger(trigger, false)`** (`src/Engine/Scene.elm`) queues `disable_trigger`, which becomes `TriggerDisabled`. `true` is an error until re-enabling is decided.
+  - `SceneEnterFrom` arms the new scene (`game.triggers`) before its `enter` runs;
+  - the `updateTriggers` frame step runs after `applyChanges` and calls `_on_trigger` for each crossing.
+- **`Scene.enable_trigger(trigger, false)`** (`src/Engine/Script/Scene.elm`) disables it in the game at once. `true` is an error until re-enabling is decided.
 - **`_on_trigger`** in `Game/SystemHelpers.zak`, mirrored in `tests/Test/Engine/DefineHelpersFixture.elm`.
 - **Tests:** `tests/Test/Engine/Trigger.elm`.
 - **Scaling zones are still thrown away:** `scalingCodec` (`src/Engine/Scene.elm`) keeps only the base curve.

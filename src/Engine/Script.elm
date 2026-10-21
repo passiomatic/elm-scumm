@@ -1,16 +1,17 @@
-module Engine.Script exposing (Game, init, actorArg, sceneArg, actor, gameActor, updateActor, actorSize)
+module Engine.Script exposing (Game, init, actorArg, sceneArg, actor, gameActor, gameScene, updateActor, actorSize)
 
 {-| The scripting layer's base: the game the scripts act on, and what every
 native shares, as TWP's `squtil.h` is for its `actorlib.cpp`,
 `roomlib.cpp` and the rest (`sqactor`, `sqroom`).
 
 The natives sit above every domain module, one module per Zak namespace
-(`Engine.Script.Actor`, `Engine.Script.Thread`, and the global natives'
-`Engine.Script.System` to come), so each can use the actors, scenes, camera, triggers and sounds
-together. The domain modules (`Engine.Actor`, `Engine.Scene`, ...) keep
-what an actor or a scene does; this module only turns a script's
-arguments into what they stand for, and finds what the game holds
-(`design/TWP-like Model.md`).
+(`Engine.Script.Actor`, `Engine.Script.Scene`, `Engine.Script.Thread`,
+and the global natives' `Engine.Script.System`), so each can use the
+actors, scenes, camera, triggers and sounds together. The domain modules
+(`Engine.Actor`, `Engine.Scene`, ...) keep what an actor or a scene does;
+this module only turns a script's arguments into what they stand for
+(`actorArg`, `sceneArg`), and finds what the game holds for them
+(`gameActor`, `gameScene`) (`design/TWP-like Model.md`).
 
 What scripts never touch stays in `Main`'s own model: the UI (hover text,
 inventory row, verb menu, dragging), the console's logs, and the loaded
@@ -23,11 +24,11 @@ import Dict exposing (Dict)
 import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Camera exposing (Camera)
-import Engine.Scene exposing (Scene)
+import Engine.Scene as Scene exposing (Scene)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
 import Engine.Sound as Sound
 import Engine.Trigger as Trigger exposing (Triggers)
-import List.Zipper exposing (Zipper)
+import List.Zipper as Zipper exposing (Zipper)
 import Random
 import Time exposing (Posix)
 import Zak exposing (Problem(..), Value, World)
@@ -124,6 +125,21 @@ gameActor world value =
             (\id ->
                 actor id (Zak.game world)
                     |> Result.fromMaybe (Problem ("the game has no actor with id " ++ String.fromInt id))
+            )
+
+
+{-| A script's argument as the scene the game holds for it, or an error:
+for anything but a scene table (`sceneArg`), and for a scene the game
+doesn't have, such as an object, whose `_id` is no scene's.
+-}
+gameScene : World Game -> Value -> Result Problem Scene
+gameScene world value =
+    sceneArg world value
+        |> Result.andThen
+            (\id ->
+                Scene.find id (Zak.game world).scenes
+                    |> Maybe.map Zipper.current
+                    |> Result.fromMaybe (Problem ("the game has no scene with id " ++ String.fromInt id))
             )
 
 

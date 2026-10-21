@@ -13,6 +13,7 @@ import Engine.Direction exposing (Direction(..))
 import Engine.Script.System as ScriptSystem
 import Engine.Pathfinding as Pathfinding
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
+import Engine.SceneFx as SceneFx
 import Engine.Sound as Sound
 import Engine.Walkbox exposing (Walkbox)
 import Engine.Rect as Rect exposing (Rect)
@@ -25,9 +26,10 @@ import Test.Engine.BankFixture as BankFixture
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (hostEffects)
 import WebGL
-import Zak exposing (Error, LogLevel(..), Problem(..), Value(..), World)
+import Zak exposing (Effect(..), Error, LogLevel(..), Problem(..), Value(..), World)
 import Engine.Script exposing (Game)
 import Engine.Script.Actor as ScriptActor
+import Engine.Script.Scene as ScriptScene
 
 
 {-| A scene using every key the scene files have, written exactly as the
@@ -220,10 +222,10 @@ decode input =
 
 {-| A fresh world seeded with `Engine.Script.System.natives` (`_create_actor`/
 `_register_global`, needed by `define_scene`'s own Zak body),
-`Engine.Actor.natives` (`say_line`, so an `enter`/`exit` body can actually
-queue an effect), and `Engine.Scene.natives` (`Scene.enter_from`/
-`Scene.current`/`Scene.transition`, the natives actually under test
-below) -- used by the `runEnter`/`runExit` tests below. `define_scene`/`define_object` themselves
+`Engine.Script.Actor.natives` (`say_line`, so an `enter`/`exit` body can
+actually change something), and `Engine.Script.Scene.natives`
+(`Scene.enter_from`/`Scene.current`/`Scene.transition`, the natives
+actually under test below) -- used by the `runEnter`/`runExit` tests below. `define_scene`/`define_object` themselves
 are real Zak source now (`Game/SystemHelpers.zak`), imported here via
 `DefineHelpersFixture`'s hand-synced mirror (`elm-test` can't fetch the
 real file the way `Main.elm` does).
@@ -245,15 +247,82 @@ on real `Problem` cases (`UndefinedName`/`TypeError`/`Problem`/
 `WrongArgCount`), not just the happy path `runWithState` itself covers.
 -}
 runWithStateResult : String -> Result Problem ( Value, World Game )
-runWithStateResult source =
+runWithStateResult =
+    runPrepared identity
+
+
+{-| `runWithStateResult`, in a world `prepare` changed first: the player in
+another scene (`DefineHelpersFixture.inScene`, `beforeAnyScene`), or a
+scene with a light (`withLamp`).
+-}
+runPrepared : (World Game -> World Game) -> String -> Result Problem ( Value, World Game )
+runPrepared prepare source =
     let
         state0 =
-            (Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
+            Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptScene.natives ++ Sound.natives)
+                |> DefineHelpersFixture.seedScenes
 
         state1 =
-            DefineHelpersFixture.loadHelpers state0
+            DefineHelpersFixture.loadHelpers state0 |> prepare
     in
     Zak.run source state1 |> Result.mapError Zak.errorProblem
+
+
+{-| The game before the first scene is entered: the player in `Scene.void`.
+-}
+beforeAnyScene : World Game -> World Game
+beforeAnyScene =
+    Zak.updateGame (\g -> { g | scenes = Zipper.singleton Scene.void })
+
+
+{-| The Diner (3) with one light, `2`, on.
+-}
+withLamp : World Game -> World Game
+withLamp =
+    let
+        lamp =
+            { id = 2
+            , position = Vec2 0 0
+            , color = Color.white
+            , innerRadius = 10
+            , outerRadius = 20
+            , flicker = Nothing
+            , clipping = Nothing
+            , on = True
+            }
+
+        lit scene =
+            if scene.id == 3 then
+                { scene | lighting = { ambient = Color.white, lights = [ lamp ] } }
+
+            else
+                scene
+    in
+    Zak.updateGame (\g -> { g | scenes = Zipper.map lit g.scenes })
+
+
+{-| The scene with this id, as the game holds it.
+-}
+sceneIn : Int -> World Game -> Maybe Scene
+sceneIn id world =
+    Scene.find id (Zak.game world).scenes |> Maybe.map Zipper.current
+
+
+{-| The warnings logged in `world`, in order.
+-}
+warnings : World Game -> List String
+warnings world =
+    Zak.takeEffects world
+        |> Tuple.first
+        |> List.filterMap
+            (\effect ->
+                case effect of
+                    Log LogWarning message ->
+                        Just message
+
+                    _ ->
+                        Nothing
+            )
 
 
 suite : Test
@@ -1007,25 +1076,23 @@ suite =
                         ]
                         ()
             ]
-        , test "Scene.current() returns whatever Scene.stampCurrent last stamped into _current_scene" <|
-            \_ ->
-                let
-                    state1 =
-                        (Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
-
-                    ( sceneTable, state2 ) =
-                        Zak.newTable [] state1
-
-                    scene =
-                        Scene.make "Diner" |> Scene.setZakBehavior sceneTable
-
-                    stampedState =
-                        Scene.stampCurrent scene state2
-                in
-                Zak.run "return Scene.current()" stampedState
-                    |> Result.map Tuple.first
-                    |> Expect.equal (Ok sceneTable)
-        , describe "Scene.enter_from(door) -- queues an enter_scene effect naming the live Actor.select-ed actor and the door's own id, bridged into Engine.WorldChange.SceneEnterFrom by Main.elm's own handler (out of reach at this native-dispatch layer -- see that handler's own tests/doc)" <|
+        , describe "Scene.current()"
+            [ test "is the table of the scene the player is in" <|
+                \_ ->
+                    runPrepared (DefineHelpersFixture.inScene 3) "let diner = define_scene(\"Diner\", {})\nreturn Scene.current() == diner"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok (Bool True))
+            , test "is nil in a scene no script defined" <|
+                \_ ->
+                    runWithStateResult "return Scene.current()"
+                        |> Result.map Tuple.first
+                        |> Expect.equal (Ok Nil)
+            , test "is an error before the first scene is entered" <|
+                \_ ->
+                    runPrepared beforeAnyScene "return Scene.current()"
+                        |> Expect.equal (Err (Problem "Scene.current: no scene has been entered yet"))
+            ]
+        , describe "Scene.enter_from(door) -- still queues an enter_scene effect naming the selected actor and the door's own id, bridged into Engine.WorldChange.SceneEnterFrom by Main.elm's own handler (out of reach at this native-dispatch layer -- see that handler's own tests/doc)" <|
             [ test "queues an enter_scene effect naming the live selected actor and the door's own id" <|
                 \_ ->
                     case
@@ -1052,13 +1119,6 @@ suite =
                                 |> Result.map Tuple.second
                                 |> Result.mapError Zak.errorProblem
 
-                        stampDiner world =
-                            case Zak.getGlobal "Diner" world of
-                                Just diner ->
-                                    Scene.stampCurrent (Scene.make "Diner" |> Scene.setZakBehavior diner) world
-
-                                Nothing ->
-                                    world
                     in
                     case
                         runWithStateResult
@@ -1076,7 +1136,7 @@ suite =
                             """
                             |> Result.andThen
                                 (\( ran, world ) ->
-                                    stampDiner world
+                                    DefineHelpersFixture.inScene 3 world
                                         |> runAs (Engine.sceneThreadsOwner 3) "Thread.start(function():\n    Thread.wait_for(10)\n    ran.scene = true\nend)"
                                         |> Result.andThen (runAs (Engine.actionThreadsOwner 1000) "Thread.start(function():\n    Thread.wait_for(10)\n    ran.action = true\nend)")
                                         |> Result.andThen (runAs (Engine.actionThreadsOwner 1000) "Scene.enter_from(door)")
@@ -1100,7 +1160,7 @@ suite =
                         let door = define_actor("MainStreetDoor", {})
                         return Scene.enter_from(door)
                         """
-                        |> Expect.equal (Err (UndefinedName "_current_actor"))
+                        |> Expect.equal (Err (Problem "Scene.enter_from: no actor is selected yet (Actor.select)"))
             , test "a door argument with no id field is a TypeError, not a crash" <|
                 \_ ->
                     case
@@ -1126,7 +1186,7 @@ suite =
                 -- `Diner` as the current scene (id 3), Delores selected,
                 -- and `ran` recording which threads finished.
                 setup =
-                    runWithStateResult
+                    runPrepared (DefineHelpersFixture.inScene 3)
                         """
                         let setup = function():
                             define_scene("Diner", {})
@@ -1139,15 +1199,6 @@ suite =
                         let ran = { value = false }
                         return ran
                         """
-                        |> Result.map
-                            (\( ran, world ) ->
-                                case Zak.getGlobal "Diner" world of
-                                    Just diner ->
-                                        ( ran, Scene.stampCurrent (Scene.make "Diner" |> Scene.setZakBehavior diner) world )
-
-                                    Nothing ->
-                                        ( ran, world )
-                            )
 
                 -- `source` run from a verb: as the actor's action.
                 runAsAction source world =
@@ -1195,39 +1246,28 @@ suite =
                         |> Result.map (\( ran, world ) -> ( ran, Scene.runExit (Scene.make "Diner" |> (\diner -> { diner | id = 3 })) world |> Tuple.second ))
                         |> Result.map (ranAfter 10)
                         |> Expect.equal (Ok (Just (Bool False)))
-            , test "fails with no current scene" <|
+            , test "fails before the first scene is entered" <|
                 \_ ->
-                    runWithStateResult "return Scene.start_thread(function(): return nil end)"
-                        |> Expect.equal (Err (UndefinedName "_current_scene"))
+                    runPrepared beforeAnyScene "return Scene.start_thread(function(): return nil end)"
+                        |> Expect.equal (Err (Problem "Scene.start_thread: no scene has been entered yet"))
             , test "wrong argument count" <|
                 \_ ->
                     runWithStateResult "return Scene.start_thread()"
                         |> Expect.equal (Err (WrongArgCount { expected = 1, got = 0 }))
             ]
-        , describe "Scene.transition(name, time) -- queues a start_fx effect naming a whole-screen scene effect and its duration, bridged into Engine.WorldChange.StartFx by Main.elm's own handler; fire-and-continue, a script waits out the duration itself via Thread.wait_for" <|
-            [ test "queues a start_fx effect for each real effect name" <|
+        , describe "Scene.transition(name, time) -- starts a whole-screen scene effect in the game; fire-and-continue, a script waits out the duration itself via Thread.wait_for" <|
+            [ test "starts each real effect name, the last one playing" <|
                 \_ ->
-                    case
-                        runWithStateResult
-                            """
-                            Scene.transition("blinds_down", 0.4)
-                            Scene.transition("blinds_up", 0.4)
-                            Scene.transition("fade_out", 1.0)
-                            Scene.transition("fade_in", 1.0)
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            (hostEffects state)
-                                |> Expect.equal
-                                    [ { name = "start_fx", args = [ String "blinds_down", Number 0.4 ] }
-                                    , { name = "start_fx", args = [ String "blinds_up", Number 0.4 ] }
-                                    , { name = "start_fx", args = [ String "fade_out", Number 1.0 ] }
-                                    , { name = "start_fx", args = [ String "fade_in", Number 1.0 ] }
-                                    ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    runWithStateResult
+                        """
+                        Scene.transition("blinds_down", 0.4)
+                        Scene.transition("blinds_up", 0.4)
+                        Scene.transition("fade_out", 1.0)
+                        Scene.transition("fade_in", 1.0)
+                        return nil
+                        """
+                        |> Result.map (\( _, state ) -> Just (Zak.game state).fx)
+                        |> Expect.equal (Ok (SceneFx.fromName "fade_in" 1.0))
             , test "an unknown effect name is a Problem, not a crash" <|
                 \_ ->
                     case runWithStateResult "return Scene.transition(\"sparkle\", 0.4)" of
@@ -1249,16 +1289,12 @@ suite =
                     runWithStateResult "return Scene.transition(\"blinds_down\")"
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
-        , describe "Scene.flash(color, time) -- queues a flash effect, bridged into Engine.WorldChange.StartFx" <|
-            [ test "queues a flash effect with the color and the time" <|
+        , describe "Scene.flash(color, time) -- flashes the screen, in the game" <|
+            [ test "flashes the color, fading back in the time" <|
                 \_ ->
-                    case runWithStateResult "Scene.flash(\"#80ffffff\", 0.5)\nreturn nil" of
-                        Ok ( _, state ) ->
-                            hostEffects state
-                                |> Expect.equal [ { name = "flash", args = [ String "#80ffffff", Number 0.5 ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    runWithStateResult "Scene.flash(\"#80ffffff\", 0.5)\nreturn nil"
+                        |> Result.map (\( _, state ) -> Just (Zak.game state).fx)
+                        |> Expect.equal (Ok (Color.Extra.parse "#80ffffff" |> Maybe.map (\color -> SceneFx.flash color 0.5)))
             , test "a color that isn't #rrggbb or #rrggbbaa is a Problem" <|
                 \_ ->
                     case runWithStateResult "return Scene.flash(\"white\", 0.25)" of
@@ -1296,30 +1332,21 @@ suite =
                     runWithStateResult "return Scene.flash(\"#ffffff\")"
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
-        , describe "Scene.set_ambient_light(scene, color) -- queues a set_ambient_light effect, bridged into Engine.WorldChange.SceneSetAmbientLight" <|
-            [ test "queues the effect with the scene's id and the color" <|
+        , describe "Scene.set_ambient_light(scene, color) -- changes the scene's ambient light in the game" <|
+            [ test "the scene's ambient light becomes the color" <|
                 \_ ->
-                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nScene.set_ambient_light(diner, \"#97b3a5\")\nreturn nil" of
-                        Ok ( _, state ) ->
-                            hostEffects state
-                                |> List.filter (\effect -> effect.name == "set_ambient_light")
-                                |> Expect.equal [ { name = "set_ambient_light", args = [ Number 3, String "#97b3a5" ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "an object of the scene isn't a scene: a TypeError" <|
+                    runWithStateResult "let diner = define_scene(\"Diner\", {})\nScene.set_ambient_light(diner, \"#97b3a5\")\nreturn nil"
+                        |> Result.map (\( _, state ) -> sceneIn 3 state |> Maybe.map (.lighting >> .ambient))
+                        |> Expect.equal (Ok (Just (Color.rgb255 0x97 0xB3 0xA5)))
+            , test "an object of the scene isn't a scene: an error" <|
                 \_ ->
-                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_ambient_light(diner.radio, \"#97b3a5\")" of
-                        Err (TypeError { expected }) ->
-                            Expect.equal "a scene table" expected
-
-                        other ->
-                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+                    runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_ambient_light(diner.radio, \"#97b3a5\")"
+                        |> Expect.equal (Err (Problem "the game has no scene with id 3001"))
             , test "a table with no id is a TypeError" <|
                 \_ ->
                     case runWithStateResult "return Scene.set_ambient_light({}, \"#97b3a5\")" of
                         Err (TypeError { expected }) ->
-                            Expect.equal "a scene table" expected
+                            Expect.equal "a scene table (with an id field)" expected
 
                         other ->
                             Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
@@ -1344,25 +1371,21 @@ suite =
                     runWithStateResult "return Scene.set_ambient_light(\"#97b3a5\")"
                         |> Expect.equal (Err (WrongArgCount { expected = 2, got = 1 }))
             ]
-        , describe "Scene.enable_light(scene, id, on) -- queues an enable_light effect, bridged into Engine.WorldChange.SceneEnableLight" <|
-            [ test "queues the effect with the scene's id, the light's id and the state" <|
+        , describe "Scene.enable_light(scene, id, on) -- switches one of the scene's lights in the game" <|
+            [ test "the light with that id turns off" <|
                 \_ ->
-                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nScene.enable_light(diner, 2, false)\nreturn nil" of
-                        Ok ( _, state ) ->
-                            hostEffects state
-                                |> List.filter (\effect -> effect.name == "enable_light")
-                                |> Expect.equal [ { name = "enable_light", args = [ Number 3, Number 2, Bool False ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "an object of the scene isn't a scene: a TypeError" <|
+                    runPrepared withLamp "let diner = define_scene(\"Diner\", {})\nScene.enable_light(diner, 2, false)\nreturn nil"
+                        |> Result.map (\( _, state ) -> sceneIn 3 state |> Maybe.map (.lighting >> .lights >> List.map .on))
+                        |> Expect.equal (Ok (Just [ False ]))
+            , test "an id the scene has no light for changes nothing" <|
                 \_ ->
-                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.enable_light(diner.radio, 2, true)" of
-                        Err (TypeError { expected }) ->
-                            Expect.equal "a scene table" expected
-
-                        other ->
-                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+                    runPrepared withLamp "let diner = define_scene(\"Diner\", {})\nScene.enable_light(diner, 5, false)\nreturn nil"
+                        |> Result.map (\( _, state ) -> sceneIn 3 state |> Maybe.map (.lighting >> .lights >> List.map .on))
+                        |> Expect.equal (Ok (Just [ True ]))
+            , test "an object of the scene isn't a scene: an error" <|
+                \_ ->
+                    runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.enable_light(diner.radio, 2, true)"
+                        |> Expect.equal (Err (Problem "the game has no scene with id 3001"))
             , test "a fractional or negative id is a Problem" <|
                 \_ ->
                     [ "1.5", "-1" ]
@@ -1397,25 +1420,16 @@ suite =
                     runWithStateResult "return Scene.enable_light(2, true)"
                         |> Expect.equal (Err (WrongArgCount { expected = 3, got = 2 }))
             ]
-        , describe "Scene.set_layer_visible(scene, layer, visible) -- queues a set_scene_layer_visible effect, bridged into Engine.WorldChange.SceneSetLayerVisible" <|
-            [ test "queues the effect with the scene's id, the layer number and the state" <|
+        , describe "Scene.set_layer_visible(scene, layer, visible) -- shows or hides one of the scene's layers in the game" <|
+            [ test "the layer is hidden, with a warning for a layer number the scene has none for" <|
                 \_ ->
-                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nScene.set_layer_visible(diner, -1, false)\nreturn nil" of
-                        Ok ( _, state ) ->
-                            hostEffects state
-                                |> List.filter (\effect -> effect.name == "set_scene_layer_visible")
-                                |> Expect.equal [ { name = "set_scene_layer_visible", args = [ Number 3, Number -1, Bool False ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "an object of the scene isn't a scene: a TypeError" <|
+                    runWithStateResult "let diner = define_scene(\"Diner\", {})\nScene.set_layer_visible(diner, -1, false)\nreturn nil"
+                        |> Result.map (\( _, state ) -> ( sceneIn 3 state |> Maybe.map (.hiddenLayers >> Set.toList), warnings state ))
+                        |> Expect.equal (Ok ( Just [ -1 ], [ "Scene.set_layer_visible: Diner has no layer -1 (its layers: 0)" ] ))
+            , test "an object of the scene isn't a scene: an error" <|
                 \_ ->
-                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_layer_visible(diner.radio, -1, true)" of
-                        Err (TypeError { expected }) ->
-                            Expect.equal "a scene table" expected
-
-                        other ->
-                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+                    runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_layer_visible(diner.radio, -1, true)"
+                        |> Expect.equal (Err (Problem "the game has no scene with id 3001"))
             , test "a fractional layer number is a Problem" <|
                 \_ ->
                     case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_layer_visible(diner, -1.5, true)" of
@@ -1497,25 +1511,16 @@ suite =
                         |> Expect.equal [ -2, 0 ]
              ]
             )
-        , describe "Scene.set_walkbox_visible(scene, name, visible) -- queues a set_scene_walkbox_visible effect, bridged into Engine.WorldChange.SceneSetWalkboxVisible" <|
-            [ test "queues the effect with the scene's id, the walkbox name and the state" <|
+        , describe "Scene.set_walkbox_visible(scene, name, visible) -- shows or hides one of the scene's walkboxes in the game" <|
+            [ test "the walkbox is hidden, with a warning for a name the scene has no walkbox for" <|
                 \_ ->
-                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nScene.set_walkbox_visible(diner, \"jail_door\", false)\nreturn nil" of
-                        Ok ( _, state ) ->
-                            hostEffects state
-                                |> List.filter (\effect -> effect.name == "set_scene_walkbox_visible")
-                                |> Expect.equal [ { name = "set_scene_walkbox_visible", args = [ Number 3, String "jail_door", Bool False ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
-            , test "an object of the scene isn't a scene: a TypeError" <|
+                    runWithStateResult "let diner = define_scene(\"Diner\", {})\nScene.set_walkbox_visible(diner, \"jail_door\", false)\nreturn nil"
+                        |> Result.map (\( _, state ) -> ( sceneIn 3 state |> Maybe.map (.hiddenWalkboxes >> Set.toList), warnings state ))
+                        |> Expect.equal (Ok ( Just [ "jail_door" ], [ "Scene.set_walkbox_visible: Diner has no walkbox named \"jail_door\" (none of its walkboxes has a name)" ] ))
+            , test "an object of the scene isn't a scene: an error" <|
                 \_ ->
-                    case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_walkbox_visible(diner.radio, \"jail_door\", true)" of
-                        Err (TypeError { expected }) ->
-                            Expect.equal "a scene table" expected
-
-                        other ->
-                            Expect.fail ("expected TypeError, got: " ++ Debug.toString other)
+                    runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_walkbox_visible(diner.radio, \"jail_door\", true)"
+                        |> Expect.equal (Err (Problem "the game has no scene with id 3001"))
             , test "a walkbox numbered instead of named is a TypeError" <|
                 \_ ->
                     case runWithStateResult "let diner = define_scene(\"Diner\", {})\nreturn Scene.set_walkbox_visible(diner, 2, true)" of

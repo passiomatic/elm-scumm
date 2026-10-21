@@ -46,6 +46,7 @@ natives =
                    , ( "set_visible", Zak.nativeFunction setVisible )
                    , ( "set_offset", Zak.nativeFunction setOffset )
                    , ( "select", Zak.nativeFunction select )
+                   , ( "current", Zak.nativeFunction current )
                    , ( "position", Zak.nativeFunction (onActor position) )
                    , ( "facing", Zak.nativeFunction (onActor facing) )
                    , ( "use_position", Zak.nativeFunction (onActor usePosition) )
@@ -537,22 +538,13 @@ offsetBy world objectValue pointValue time curve =
 
 
 {-| `Actor.select(actor)`: makes `actor` the one the player controls
-(`Game.currentActorId`), and the one `Actor.current()` gives back, the
-whole table, through the reserved global `_current_actor` until `Actor.current()`
-reads the game too (`design/TWP-like Model.md`, B.4).
+(`Game.currentActorId`), and the one `Actor.current()` gives back.
 -}
 select : List Value -> World Game -> Result Problem ( Value, World Game )
 select args world =
     case args of
         [ actorValue ] ->
-            actOn world
-                actorValue
-                (\actor ->
-                    world
-                        |> Zak.setGlobal "_current_actor" actorValue
-                        |> Zak.updateGame (\game -> { game | currentActorId = Just actor.id })
-                        |> Ok
-                )
+            actOn world actorValue (\actor -> Ok (Zak.updateGame (\game -> { game | currentActorId = Just actor.id }) world))
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })
@@ -591,6 +583,22 @@ onActor answer args world =
 
         _ ->
             Err (WrongArgCount { expected = 1, got = List.length args })
+
+
+{-| `Actor.current()`, TWP's `currentActor`: the table of the actor the
+player controls (`Actor.select`). An error before any actor is selected.
+-}
+current : List Value -> World Game -> Result Problem ( Value, World Game )
+current args world =
+    case args of
+        [] ->
+            (Zak.game world).currentActorId
+                |> Maybe.andThen (\id -> Script.actor id (Zak.game world))
+                |> Maybe.map (\actor -> ( Maybe.withDefault Nil actor.zakBehavior, world ))
+                |> Result.fromMaybe (Problem "Actor.current: no actor is selected yet (Actor.select)")
+
+        _ ->
+            Err (WrongArgCount { expected = 0, got = List.length args })
 
 
 {-| `Actor.position(actor)`: where the actor is in its scene, as a

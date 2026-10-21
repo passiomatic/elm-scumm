@@ -7,8 +7,10 @@ import Engine.Scene as Scene
 import List.Zipper as Zipper
 import Engine.Script.System as ScriptSystem
 import Expect
+import Set
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
+import Test.Engine.GameState exposing (lines, spoken)
 import Test.Engine.HostEffects exposing (hostEffects)
 import Zak exposing (Error, Problem(..), Value(..), World)
 import Engine.Script as Script exposing (Game)
@@ -30,7 +32,7 @@ worldWithDefineHelpers : World Game
 worldWithDefineHelpers =
     let
         state0 =
-            (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives) |> DefineHelpersFixture.seedScenes)
+            (Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives) |> DefineHelpersFixture.seedScenes)
     in
     DefineHelpersFixture.loadHelpers state0
 
@@ -114,14 +116,14 @@ suite =
                 \_ ->
                     run "return define_actor(\"Taylor\", 1)"
                         |> Expect.equal (Err (TypeError { expected = "Table", got = Number 1 }))
-            , test "puts the character in the game at once, with its table, then queues hide_default_layers' 11 set_layer_visible effects and set_hotspot, in that order -- set_hotspot gives every actor a real clickable region by default, matching the real _defineActor's own unconditional actorHotspot(...)/hideLayers() calls" <|
+            , test "puts the character in the game at once, with its table, its default layers hidden and its default hotspot, matching the real _defineActor's own unconditional actorHotspot(...)/hideLayers() calls, and queues nothing" <|
                 \_ ->
                     case runWithState "let a = define_actor(\"Taylor\", { health = 100 })\nreturn a" of
                         Ok ( a, state ) ->
-                            ( Script.actor 1000 (Zak.game state) |> Maybe.map (\actor -> ( actor.name, actor.zakBehavior == Just a ))
-                            , List.map .name (hostEffects state)
+                            ( Script.actor 1000 (Zak.game state) |> Maybe.map (\actor -> ( actor.name, actor.zakBehavior == Just a, actor.hotspot ))
+                            , hostEffects state
                             )
-                                |> Expect.equal ( Just ( "Taylor", True ), List.repeat 11 "set_layer_visible" ++ [ "set_hotspot" ] )
+                                |> Expect.equal ( Just ( "Taylor", True, { x = -18, y = -25, width = 36, height = 70 } ), [] )
 
                         Err err ->
                             Expect.fail ("expected success, got: " ++ Debug.toString err)
@@ -148,54 +150,23 @@ suite =
                         |> Expect.equal (Ok (String "mine"))
             , test "hide_default_layers is real and callable, matching its own real hidden-layer list" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let a = define_actor("Taylor", { health = 100 })
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state)
-                                |> List.map .args
-                                |> Expect.equal
-                                    ([ ( "foil_hat", False )
-                                     , ( "pirate_hat", False )
-                                     , ( "splash", False )
-                                     , ( "eyes_left", False )
-                                     , ( "eyes_right", False )
-                                     , ( "head1", True )
-                                     , ( "head2", False )
-                                     , ( "head3", False )
-                                     , ( "head4", False )
-                                     , ( "head5", False )
-                                     , ( "head6", False )
-                                     ]
-                                        |> List.map (\( layer, visible ) -> [ Number 1000, String layer, Bool visible ])
-                                    )
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    runWithState "let a = define_actor(\"Taylor\", { health = 100 })\nreturn nil"
+                        |> Result.map (\( _, state ) -> Script.actor 1000 (Zak.game state) |> Maybe.map .hiddenLayers)
+                        |> Expect.equal (Ok (Just (Set.fromList [ "foil_hat", "pirate_hat", "splash", "eyes_left", "eyes_right", "head2", "head3", "head4", "head5", "head6" ])))
             , test "an actor's own hide_default_layers override wins -- same override semantics as enter/talk_color" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let a = define_actor("Taylor", {
-                                hide_default_layers = function(self):
-                                    Actor.hide_layer(self, "only_this_one")
-                                    return nil
-                                end
-                            })
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            List.filter (\e -> e.name == "set_layer_visible") (hostEffects state)
-                                |> Expect.equal [ { name = "set_layer_visible", args = [ Number 1000, String "only_this_one", Bool False ] } ]
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    runWithState
+                        """
+                        let a = define_actor("Taylor", {
+                            hide_default_layers = function(self):
+                                Actor.hide_layer(self, "only_this_one")
+                                return nil
+                            end
+                        })
+                        return nil
+                        """
+                        |> Result.map (\( _, state ) -> Script.actor 1000 (Zak.game state) |> Maybe.map .hiddenLayers)
+                        |> Expect.equal (Ok (Just (Set.singleton "only_this_one")))
             , test "calls the actor's own init(self) once defined, before define_actor returns" <|
                 \_ ->
                     run """
@@ -217,26 +188,20 @@ suite =
                 \_ ->
                     run "let a = define_actor(\"Taylor\", { init = 100 })\nreturn a.init"
                         |> Expect.equal (Ok (Number 100))
-            , test "an effect init() itself queues (e.g. its own say_line) lands after set_hotspot, in call order" <|
+            , test "init() runs once the character is in the game, so what it does acts on it" <|
                 \_ ->
-                    case
-                        runWithState
-                            """
-                            let a = define_actor("Taylor", {
-                                init = function(self):
-                                    Actor.say_line(self, "Hello!")
-                                    return nil
-                                end
-                            })
-                            return nil
-                            """
-                    of
-                        Ok ( _, state ) ->
-                            List.map .name (hostEffects state)
-                                |> Expect.equal (List.repeat 11 "set_layer_visible" ++ [ "set_hotspot", "say_line" ])
-
-                        Err err ->
-                            Expect.fail ("expected success, got: " ++ Debug.toString err)
+                    runWithState
+                        """
+                        let a = define_actor("Taylor", {
+                            init = function(self):
+                                Actor.say_line(self, "Hello!")
+                                return nil
+                            end
+                        })
+                        return nil
+                        """
+                        |> Result.map (Tuple.second >> lines)
+                        |> Expect.equal (Ok [ ( 1000, "Hello!" ) ])
             , test "an error raised inside init() propagates out of the whole define_actor(...) call" <|
                 \_ ->
                     run """
@@ -433,9 +398,13 @@ suite =
                         |> Expect.equal (Ok (String "B"))
             , test "a second line given with once is said the first time only (say_line skips nil)" <|
                 \_ ->
-                    runWithState "let taylor = define_actor(\"Taylor\", {})\nlet look = function(): Actor.say_line(taylor, \"A\", once(\"look\", \"B\")) end\nlook()\nlook()\nreturn nil"
-                        |> Result.map (Tuple.second >> hostEffects >> List.filter (\effect -> effect.name == "say_line") >> List.map .args)
-                        |> Expect.equal (Ok [ [ Number 1000, String "A", String "B" ], [ Number 1000, String "A" ] ])
+                    let
+                        saidAfter looks =
+                            runWithState ("let taylor = define_actor(\"Taylor\", {})\nlet look = function(): Actor.say_line(taylor, \"A\", once(\"look\", \"B\")) end\n" ++ String.repeat looks "look()\n" ++ "return nil")
+                                |> Result.map (\( _, state ) -> Script.actor 1000 (Zak.game state) |> Maybe.map spoken)
+                    in
+                    ( saidAfter 1, saidAfter 2 )
+                        |> Expect.equal ( Ok (Just [ "A", "B" ]), Ok (Just [ "A" ]) )
             ]
         , describe "_attach_scene, from define_scene" <|
             let
@@ -444,7 +413,7 @@ suite =
 
                 defined =
                     worldWithDefineHelpers
-                        |> Zak.updateGame (\g -> { g | scenes = Zipper.singleton { diner | id = 3 }, actors = Dict.singleton 3001 (Actor.make 3001 "radio") })
+                        |> Zak.updateGame (\g -> { g | scenes = Zipper.singleton { diner | id = 3 }, actors = Dict.insert 3001 (Actor.make 3001 "radio") g.actors })
                         |> Zak.run "return define_scene(\"Diner\", { radio = define_object(\"radio\", { initial_state = \"on\" }) })"
                         |> Result.mapError Zak.errorProblem
             in

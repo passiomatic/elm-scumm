@@ -29,7 +29,7 @@ worldWithDefineHelpers : World Game
 worldWithDefineHelpers =
     let
         state0 =
-            (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives) |> DefineHelpersFixture.seedScenes)
+            (Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives) |> DefineHelpersFixture.seedScenes)
     in
     DefineHelpersFixture.loadHelpers state0
 
@@ -63,39 +63,13 @@ runWorldWithActor source =
     runWorld source
 
 
-{-| Every `WorldChange` `define_actor`'s own Zak source
-(`Game/ActorHelpers.zak`) unconditionally queues for a freshly-defined
-`"Taylor"`, before anything the script itself does --
-`hide_default_layers`'s 11 `ActorSetLayerVisible` calls (in its own real,
-authored order), then `ActorSetHotspot`. Factored out once rather than repeated inline across
-every end-to-end test below, all of which `define_actor("Taylor", ...)`
-first.
--}
-defineActorDefaults : Value -> List WorldChange
-defineActorDefaults _ =
-    List.map (\( layer, visible ) -> ActorSetLayerVisible 1000 layer visible)
-            [ ( "foil_hat", False )
-            , ( "pirate_hat", False )
-            , ( "splash", False )
-            , ( "eyes_left", False )
-            , ( "eyes_right", False )
-            , ( "head1", True )
-            , ( "head2", False )
-            , ( "head3", False )
-            , ( "head4", False )
-            , ( "head5", False )
-            , ( "head6", False )
-            ]
-        ++ [ ActorSetHotspot 1000 { x = -18, y = -25, width = 36, height = 70 } ]
-
-
 suite : Test
 suite =
     describe "Engine (ids in Zak, toWorldChange)"
         [ describe "startThread / startGlobalThread" <|
             let
                 world =
-                    Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives)
+                    Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives)
                         |> DefineHelpersFixture.seedScenes
                         |> DefineHelpersFixture.loadHelpers
                         |> (\loaded ->
@@ -208,23 +182,7 @@ suite =
                     Engine.actorId state value |> Expect.equal Nothing
             ]
         , describe "toWorldChange (pure -- a hand-built Effect, no script needed)" <|
-            [ test "set_visible" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "set_visible" [ Number 3002, Bool False ])
-                        |> Expect.equal (Just (ActorSetVisible 3002 False))
-            , test "say_line" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "say_line" [ Number 1000, String "Hi" ])
-                        |> Expect.equal (Just (ActorSay 1000 "Hi" []))
-            , test "say_line with several lines" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "say_line" [ Number 1000, String "One", String "Two", String "Three" ])
-                        |> Expect.equal (Just (ActorSay 1000 "One" [ "Two", "Three" ]))
-            , test "say_line with a non-string line" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "say_line" [ Number 1000, String "One", Number 2 ])
-                        |> Expect.equal Nothing
-            , test "walk_to_position" <|
+            [ test "walk_to_position" <|
                 \_ ->
                     Engine.toWorldChange (Effect "walk_to_position" [ Number 1000, Number 10, Number 20 ])
                         |> Expect.equal (Just (ActorWalkToPosition 1000 (Vector2.vec2 10 20) Nothing))
@@ -264,26 +222,10 @@ suite =
                 \_ ->
                     Engine.toWorldChange (Effect "set_scene_walkbox_visible" [ Number 6, String "jail_door", Bool False ])
                         |> Expect.equal (Just (SceneSetWalkboxVisible 6 "jail_door" False))
-            , test "shut_up" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "shut_up" [])
-                        |> Expect.equal (Just SilenceAllActors)
             , test "enter_scene" <|
                 \_ ->
                     Engine.toWorldChange (Effect "enter_scene" [ Number 1000, Number 3000 ])
                         |> Expect.equal (Just (SceneEnterFrom 1000 3000))
-            , test "play_animation, loop = False" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "play_animation" [ Number 1000, String "kick_back", Bool False ])
-                        |> Expect.equal (Just (ActorPlayAnimation 1000 "kick_back" False))
-            , test "play_animation, loop = True" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "play_animation" [ Number 1000, String "flip_coin_front", Bool True ])
-                        |> Expect.equal (Just (ActorPlayAnimation 1000 "flip_coin_front" True))
-            , test "select_actor" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "select_actor" [ Number 1000 ])
-                        |> Expect.equal (Just (SelectActor 1000))
             , test "place_at_position" <|
                 \_ ->
                     Engine.toWorldChange (Effect "place_at_position" [ Number 1000, Number 3, Number 10, Number 20 ])
@@ -292,29 +234,6 @@ suite =
                 \_ ->
                     Engine.toWorldChange (Effect "place_at_object" [ Number 1000, Number 3, Number 3002 ])
                         |> Expect.equal (Just (ActorPlaceAtObject 1000 3 3002))
-            , test "set_costume" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "set_costume" [ Number 1000, String "DeloresDancingAnimation" ])
-                        |> Expect.equal (Just (ActorSetCostume 1000 "DeloresDancingAnimation"))
-            , test "face" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "face" [ Number 1000, String "Back" ])
-                        |> Expect.equal (Just (ActorSetDirection 1000 Back))
-            , test "face with an unrecognized direction string is Nothing, not a crash -- the native's own validation already means this doesn't happen in practice" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "face" [ Number 1000, String "Sideways" ])
-                        |> Expect.equal Nothing
-            , test "lock_facing and unlock_facing" <|
-                \_ ->
-                    [ Engine.toWorldChange (Effect "lock_facing" [ Number 1000, String "Front" ])
-                    , Engine.toWorldChange (Effect "unlock_facing" [ Number 1000 ])
-                    , Engine.toWorldChange (Effect "lock_facing" [ Number 1000, String "Sideways" ])
-                    ]
-                        |> Expect.equal [ Just (ActorLockFacing 1000 (Just Front)), Just (ActorLockFacing 1000 Nothing), Nothing ]
-            , test "use_position: the actor, and the target its use place comes from" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "use_position" [ Number 1000, Number 3200 ])
-                        |> Expect.equal (Just (ActorSetUsePosition 1000 3200))
             , test "stop_walking" <|
                 \_ ->
                     Engine.toWorldChange (Effect "stop_walking" [ Number 1000 ])
@@ -323,29 +242,13 @@ suite =
                 \_ ->
                     Engine.toWorldChange (Effect "walk_forward" [ Number 1000, Number 50 ])
                         |> Expect.equal (Just (ActorWalkForward 1000 50))
-            , test "set_hotspot -- the two corners become a Rect, width/height computed from their difference" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "set_hotspot" [ Number 1000, Number -18, Number 0, Number 18, Number 70 ])
-                        |> Expect.equal (Just (ActorSetHotspot 1000 { x = -18, y = 0, width = 36, height = 70 }))
-            , test "set_offset" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "set_offset" [ Number 3005, Number -58, Number 0, Number 1.2, String "ease_in" ])
-                        |> Expect.equal (Just (ActorSetOffset 3005 (Vector2.vec2 -58 0) 1.2 Curve.EaseIn))
-            , test "set_offset with a curve it doesn't know is nothing" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "set_offset" [ Number 3005, Number -58, Number 0, Number 1.2, String "swing" ])
-                        |> Expect.equal Nothing
-            , test "set_layer_visible" <|
-                \_ ->
-                    Engine.toWorldChange (Effect "set_layer_visible" [ Number 1000, String "pirate_hat", Bool False ])
-                        |> Expect.equal (Just (ActorSetLayerVisible 1000 "pirate_hat" False))
             , test "an unrecognized name is Nothing, not an error -- nothing left running to raise one against" <|
                 \_ ->
                     Engine.toWorldChange (Effect "fly_to_the_moon" [])
                         |> Expect.equal Nothing
             , test "a recognized name with the wrong argument shape is also Nothing, not a crash" <|
                 \_ ->
-                    Engine.toWorldChange (Effect "say_line" [ Number 1000 ])
+                    Engine.toWorldChange (Effect "walk_to_position" [ Number 1000 ])
                         |> Expect.equal Nothing
             , test "a script's log line becomes a ScriptLog, keeping its level" <|
                 \_ ->
@@ -353,23 +256,7 @@ suite =
                         |> Expect.equal (Just (ScriptLog LogWarning "careful"))
             ]
         , describe "toWorldChange, end to end -- the one test that proves the whole bridge, not just its two halves in isolation" <|
-            [ test "Actor.say_line drains into an ActorSay WorldChange, alongside the create_actor effect define_actor already queues" <|
-                \_ ->
-                    let
-                        ( taylor, state ) =
-                            runWorldWithActor
-                                """
-                                let taylor = define_actor("Taylor", { health = 100 })
-                                Actor.say_line(taylor, "Hi there!")
-                                return taylor
-                                """
-
-                        ( effects, _ ) =
-                            Zak.takeEffects state
-                    in
-                    List.filterMap Engine.toWorldChange effects
-                        |> Expect.equal (defineActorDefaults taylor ++ [ ActorSay 1000 "Hi there!" [] ])
-            , test "Actor.walk_to drains into an ActorWalkToPosition WorldChange, alongside the create_actor effect define_actor already queues" <|
+            [ test "Actor.walk_to drains into an ActorWalkToPosition WorldChange, on its own: define_actor queues nothing" <|
                 \_ ->
                     let
                         ( taylor, state ) =
@@ -384,99 +271,8 @@ suite =
                             Zak.takeEffects state
                     in
                     List.filterMap Engine.toWorldChange effects
-                        |> Expect.equal (defineActorDefaults taylor ++ [ ActorWalkToPosition 1000 (Vector2.vec2 10 20) Nothing ])
-            , test "Actor.shut_up drains into a SilenceAllActors WorldChange" <|
-                \_ ->
-                    let
-                        ( _, state ) =
-                            runWorldWithActor "Actor.shut_up()\nreturn nil"
-
-                        ( effects, _ ) =
-                            Zak.takeEffects state
-                    in
-                    List.filterMap Engine.toWorldChange effects
-                        |> Expect.equal [ SilenceAllActors ]
-            , test "Actor.play_animation drains into an ActorPlayAnimation WorldChange, loop defaulting to False, alongside the create_actor effect define_actor already queues" <|
-                \_ ->
-                    let
-                        ( taylor, state ) =
-                            runWorldWithActor
-                                """
-                                let taylor = define_actor("Taylor", { health = 100 })
-                                Actor.play_animation(taylor, "kick_back")
-                                return taylor
-                                """
-
-                        ( effects, _ ) =
-                            Zak.takeEffects state
-                    in
-                    List.filterMap Engine.toWorldChange effects
-                        |> Expect.equal (defineActorDefaults taylor ++ [ ActorPlayAnimation 1000 "kick_back" False ])
-            , test "Actor.play_animation(actor, name, true) drains into an ActorPlayAnimation WorldChange, loop = True, alongside the create_actor effect define_actor already queues" <|
-                \_ ->
-                    let
-                        ( taylor, state ) =
-                            runWorldWithActor
-                                """
-                                let taylor = define_actor("Taylor", { health = 100 })
-                                Actor.play_animation(taylor, "flip_coin_front", true)
-                                return taylor
-                                """
-
-                        ( effects, _ ) =
-                            Zak.takeEffects state
-                    in
-                    List.filterMap Engine.toWorldChange effects
-                        |> Expect.equal (defineActorDefaults taylor ++ [ ActorPlayAnimation 1000 "flip_coin_front" True ])
-            , test "Actor.set_costume drains into an ActorSetCostume WorldChange, alongside the create_actor effect define_actor already queues" <|
-                \_ ->
-                    let
-                        ( taylor, state ) =
-                            runWorldWithActor
-                                """
-                                let taylor = define_actor("Taylor", { health = 100 })
-                                Actor.set_costume(taylor, "DeloresDancingAnimation")
-                                return taylor
-                                """
-
-                        ( effects, _ ) =
-                            Zak.takeEffects state
-                    in
-                    List.filterMap Engine.toWorldChange effects
-                        |> Expect.equal (defineActorDefaults taylor ++ [ ActorSetCostume 1000 "DeloresDancingAnimation" ])
-            , test "Actor.face drains into an ActorSetDirection WorldChange, alongside the create_actor effect define_actor already queues" <|
-                \_ ->
-                    let
-                        ( taylor, state ) =
-                            runWorldWithActor
-                                """
-                                let taylor = define_actor("Taylor", { health = 100 })
-                                Actor.face(taylor, "Back")
-                                return taylor
-                                """
-
-                        ( effects, _ ) =
-                            Zak.takeEffects state
-                    in
-                    List.filterMap Engine.toWorldChange effects
-                        |> Expect.equal (defineActorDefaults taylor ++ [ ActorSetDirection 1000 Back ])
-            , test "Actor.set_use_position drains into an ActorSetUsePosition WorldChange, alongside the create_actor effect define_actor already queues" <|
-                \_ ->
-                    let
-                        ( taylor, state ) =
-                            runWorldWithActor
-                                """
-                                let taylor = define_actor("Taylor", { health = 100 })
-                                Actor.set_use_position(taylor, { _id = 3200 })
-                                return taylor
-                                """
-
-                        ( effects, _ ) =
-                            Zak.takeEffects state
-                    in
-                    List.filterMap Engine.toWorldChange effects
-                        |> Expect.equal (defineActorDefaults taylor ++ [ ActorSetUsePosition 1000 3200 ])
-            , test "Actor.stop_walking drains into an ActorStopWalking WorldChange, alongside the create_actor effect define_actor already queues" <|
+                        |> Expect.equal ([ ActorWalkToPosition 1000 (Vector2.vec2 10 20) Nothing ])
+            , test "Actor.stop_walking drains into an ActorStopWalking WorldChange, on its own: define_actor queues nothing" <|
                 \_ ->
                     let
                         ( taylor, state ) =
@@ -491,8 +287,8 @@ suite =
                             Zak.takeEffects state
                     in
                     List.filterMap Engine.toWorldChange effects
-                        |> Expect.equal (defineActorDefaults taylor ++ [ ActorStopWalking 1000 ])
-            , test "Actor.walk_forward drains into an ActorWalkForward WorldChange, alongside the create_actor effect define_actor already queues" <|
+                        |> Expect.equal ([ ActorStopWalking 1000 ])
+            , test "Actor.walk_forward drains into an ActorWalkForward WorldChange, on its own: define_actor queues nothing" <|
                 \_ ->
                     let
                         ( taylor, state ) =
@@ -507,24 +303,8 @@ suite =
                             Zak.takeEffects state
                     in
                     List.filterMap Engine.toWorldChange effects
-                        |> Expect.equal (defineActorDefaults taylor ++ [ ActorWalkForward 1000 50 ])
-            , test "Actor.hide_layer drains into an ActorSetLayerVisible WorldChange, alongside the create_actor/hide_default_layers/set_hotspot effects define_actor already queues" <|
-                \_ ->
-                    let
-                        ( taylor, state ) =
-                            runWorldWithActor
-                                """
-                                let taylor = define_actor("Taylor", { health = 100 })
-                                Actor.hide_layer(taylor, "pirate_hat")
-                                return taylor
-                                """
-
-                        ( effects, _ ) =
-                            Zak.takeEffects state
-                    in
-                    List.filterMap Engine.toWorldChange effects
-                        |> Expect.equal (defineActorDefaults taylor ++ [ ActorSetLayerVisible 1000 "pirate_hat" False ])
-            , test "define_actor queues only its setters' changes: the character itself is in the game at once" <|
+                        |> Expect.equal ([ ActorWalkForward 1000 50 ])
+            , test "define_actor queues nothing: the character, its layers and its hotspot are in the game at once" <|
                 \_ ->
                     let
                         ( taylor, state ) =
@@ -534,8 +314,8 @@ suite =
                             Zak.takeEffects state
                     in
                     List.filterMap Engine.toWorldChange effects
-                        |> Expect.equal (defineActorDefaults taylor)
-            , test "Actor.place_at drains into an ActorPlaceAtPosition WorldChange, alongside the create_actor effect define_actor already queues" <|
+                        |> Expect.equal []
+            , test "Actor.place_at drains into an ActorPlaceAtPosition WorldChange, on its own: define_actor queues nothing" <|
                 \_ ->
                     let
                         ( taylor, state ) =
@@ -551,11 +331,6 @@ suite =
                             Zak.takeEffects state
                     in
                     List.filterMap Engine.toWorldChange effects
-                        |> Expect.equal
-                            (defineActorDefaults taylor
-                                -- define_scene adds the seeded Diner objects the script left out
-                                ++ [ ActorSetInteractive 3002 False, ActorSetInteractive 3000 False, ActorSetInteractive 3001 False ]
-                                ++ [ ActorPlaceAtPosition 1000 3 (Vector2.vec2 10 20) Nothing ]
-                            )
+                        |> Expect.equal [ ActorPlaceAtPosition 1000 3 (Vector2.vec2 10 20) Nothing ]
             ]
         ]

@@ -1759,7 +1759,7 @@ clickedOutsideMenu event model =
                                     model
 
                                   else
-                                    { model | pendingChanges = nothingHappens model }
+                                    nothingHappens model
                                 , Cmd.none
                                 )
 
@@ -1790,14 +1790,14 @@ clickedOutsideMenu event model =
 {-| The reply to a left click on a JSON-only object (no `define_object`,
 so no Zak table to hand `_on_object_clicked`).
 -}
-nothingHappens : PlayingModel -> List WorldChange
+nothingHappens : PlayingModel -> PlayingModel
 nothingHappens model =
     case (game model).currentActorId of
         Just actorId ->
-            [ ActorSay actorId "Nothing happens." [] ]
+            updateGame (Script.updateActor actorId (\actor -> Motor.say (Actor.talkColor model.world actor) "Nothing happens." [] actor)) model
 
         Nothing ->
-            []
+            model
 
 
 {-| Opens the verb pop-up for `table` (a scene object's or an inventory
@@ -2021,13 +2021,6 @@ applyChangesHelp changes model =
     case changes of
         change :: rest ->
             case change of
-                ActorSay actorId text queued ->
-                    let
-                        newActors =
-                            updateActor actorId (\actor -> Motor.say (Actor.talkColor model.world actor) text queued actor) (game model).actors
-                    in
-                    applyChangesHelp rest (updateGame (\g -> { g | actors = newActors }) model)
-
                 ActorWalkToPosition actorId target facing ->
                     let
                         walker =
@@ -2116,25 +2109,6 @@ applyChangesHelp changes model =
                         Nothing ->
                             applyChangesHelp rest model
 
-                ActorSetHotspot actorId rect ->
-                    applyChangesHelp rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setHotspot rect) g.actors }) model)
-
-                ActorSetLayerVisible actorId layer visible ->
-                    applyChangesHelp rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setLayerVisible layer visible) g.actors }) model)
-
-                ActorSetIgnoresWalkboxes actorId ignoresWalkboxes ->
-                    applyChangesHelp rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setIgnoresWalkboxes ignoresWalkboxes) g.actors }) model)
-
-                ActorSetInteractive actorId interactive ->
-                    applyChangesHelp rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setInteractive interactive) g.actors }) model)
-
-                ActorSetVisible actorId visible ->
-                    applyChangesHelp rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setVisible visible) g.actors }) model)
-
-                ActorSetOffset actorId offset time curve ->
-                    -- A time of 0 sets it at once (`Motor.slide`).
-                    applyChangesHelp rest (updateGame (\g -> { g | actors = updateActor actorId (Motor.slide offset time curve) g.actors }) model)
-
                 TriggerDisabled triggerId ->
                     applyChangesHelp rest (updateGame (\g -> { g | triggers = Trigger.disable triggerId g.triggers }) model)
 
@@ -2211,8 +2185,8 @@ applyChangesHelp changes model =
                                                         |> Maybe.map (Script.actorSize model.world)
                                                         |> Maybe.withDefault (Vector2.vec2 0 0)
 
-                                                newActors =
-                                                    updateActor actorId (Actor.placeIntoScene size arrival.position (Direction.opposite arrival.facing) sceneId) (game model).actors
+                                                place =
+                                                    Actor.placeIntoScene size arrival.position (Direction.opposite arrival.facing) sceneId
 
                                                 -- Queue changes found in scene "exit" and "enter" scripts.
                                                 -- The old scene's threads already stopped when
@@ -2226,12 +2200,24 @@ applyChangesHelp changes model =
                                                 -- room before calling it: its scripts read the game
                                                 -- (the Diner's `move_flame` reads its spots'
                                                 -- `Actor.position`). The flags still stamped too: at
-                                                -- boot, no `tickZak` has stamped anything yet.
-                                                ( enterChanges, world2 ) =
+                                                -- boot, no `tickZak` has stamped anything yet. On the
+                                                -- game as `exit` left it, which may have changed its
+                                                -- actors and scenes.
+                                                entering =
                                                     world1
-                                                        |> Zak.updateGame (\g -> { g | camera = newCamera, scenes = newScenes, actors = newActors })
+                                                        |> Zak.updateGame
+                                                            (\g ->
+                                                                { g
+                                                                    | camera = newCamera
+                                                                    , scenes = Scene.find sceneId g.scenes |> Maybe.withDefault newScenes
+                                                                    , actors = updateActor actorId place g.actors
+                                                                }
+                                                            )
+
+                                                ( enterChanges, world2 ) =
+                                                    entering
                                                         |> Scene.stampCurrent scene
-                                                        |> Actor.refreshLiveState newActors
+                                                        |> Actor.refreshLiveState (Zak.game entering).actors
                                                         |> Scene.runEnter scene
 
                                                 nextChanges =
@@ -2260,7 +2246,7 @@ applyChangesHelp changes model =
                                                                     -- DeloresDev arms them before `room.enter()`: an
                                                                     -- `enter` that disables one wins. The old scene's go
                                                                     -- without a leave, as in TWP.
-                                                                    , triggers = Trigger.arm world2 scene newActors
+                                                                    , triggers = Trigger.arm world2 scene g.actors
                                                                 }
                                                             )
                                                             world2
@@ -2276,47 +2262,6 @@ applyChangesHelp changes model =
                                 Nothing ->
                                     -- Stop consuming changes and just show an error
                                     { model | pendingChanges = [ ScriptError ("Door " ++ door.name ++ " is not in scene") ] }
-
-                ActorPlayAnimation actorId animationName loop ->
-                    let
-                        newActors =
-                            updateActor actorId (Actor.setAnimation animationName (Animation.Playing { startTime = (game model).lastFrameTime, loop = loop })) (game model).actors
-                    in
-                    -- Fire-and-continue, same as ActorSay/ActorWalkToPosition --
-                    -- Actor.play_animation/loop_animation have no
-                    -- blocking argument at the Zak level at all.
-                    applyChangesHelp rest (updateGame (\g -> { g | actors = newActors }) model)
-
-                ActorSetState actorId state instant ->
-                    let
-                        playback =
-                            if instant then
-                                Animation.Settled
-
-                            else
-                                Animation.Playing { startTime = (game model).lastFrameTime, loop = False }
-
-                        -- A state its art has no animation for shows
-                        -- nothing: most likely a typo (`design/Objects.md`).
-                        warnings =
-                            Dict.get actorId (game model).actors
-                                |> Maybe.andThen (Actor.stateWarning (game model).scenes state)
-                                |> Maybe.map (\warning -> [ ScriptLog LogWarning ("Actor.set_state: " ++ warning) ])
-                                |> Maybe.withDefault []
-                    in
-                    -- Fire-and-continue, like ActorPlayAnimation. Applies
-                    -- to an object in any scene (all of them are actors from
-                    -- load time), so a door's pair can change while unseen.
-                    applyChangesHelp (warnings ++ rest) (updateGame (\g -> { g | actors = updateActor actorId (Actor.setState state playback) g.actors }) model)
-
-                SelectActor actorId ->
-                    -- `Actor.select`'s own Elm-side half -- the
-                    -- Zak-side half (`_current_actor`, readable via
-                    -- `Actor.current()`) is already live by the time
-                    -- this drains, via `Zak.setGlobal` inside
-                    -- the native itself. This is what replaces the old,
-                    -- hardcoded `Engine.Actor.heroId` constant.
-                    applyChangesHelp rest (updateGame (\g -> { g | currentActorId = Just actorId }) model)
 
                 ActorPlaceAtPosition actorId sceneId pos facing ->
                     let
@@ -2344,53 +2289,11 @@ applyChangesHelp changes model =
                         Nothing ->
                             applyChangesHelp rest model
 
-                ActorSetCostume actorId name ->
-                    let
-                        newActors =
-                            updateActor actorId (Actor.setCostume name) (game model).actors
-                    in
-                    -- Fire-and-continue, same as ActorPlayAnimation --
-                    -- Actor.set_costume has no blocking argument at the
-                    -- Zak level either. No fetch to trigger here any
-                    -- more, either -- every costume `name` could ever
-                    -- name is already `Loaded` in `model.costumes`
-                    -- (see `LoadingModel`), so this is a pure state change.
-                    applyChangesHelp rest (updateGame (\g -> { g | actors = newActors }) model)
-
-                ActorSetUsePosition actorId targetId ->
-                    -- Copied here, from the live target, as a place that
-                    -- stays put while the actor walks.
-                    case Actor.get targetId (game model).actors of
-                        Just target ->
-                            let
-                                place =
-                                    Actor.resolveUsePlace (Script.actorSize model.world target) target
-                            in
-                            applyChangesHelp rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setUsePlace (Actor.Fixed place)) g.actors }) model)
-
-                        Nothing ->
-                            applyChangesHelp rest model
-
-                ActorLockFacing actorId lock ->
-                    applyChangesHelp rest (updateGame (\g -> { g | actors = updateActor actorId (Actor.setFacingLock lock) g.actors }) model)
-
-                ActorSetDirection actorId direction ->
-                    let
-                        newActors =
-                            updateActor actorId (Actor.setDirection direction) (game model).actors
-                    in
-                    applyChangesHelp rest (updateGame (\g -> { g | actors = newActors }) model)
-
                 ScriptError message ->
                     applyChangesHelp rest (logError message model)
 
                 ScriptLog level message ->
                     applyChangesHelp rest (logMessage level message model)
-
-                SilenceAllActors ->
-                    applyChangesHelp
-                        rest
-                        (updateGame (\g -> { g | actors = Dict.map (\_ -> Motor.silence) g.actors }) model)
 
                 StartFx fx ->
                     applyChangesHelp rest (setFx fx model)

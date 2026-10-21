@@ -85,7 +85,6 @@ import WebGL.Texture exposing (Texture)
 import Zak exposing (Problem(..), Value(..), World)
 
 
-
 -- CONSTANTS
 
 
@@ -172,7 +171,6 @@ talkingHeads =
 mouthBeatMs : Int
 mouthBeatMs =
     110
-
 
 
 -- TYPES
@@ -777,30 +775,25 @@ shownDirection actor =
     Maybe.withDefault actor.direction actor.facingLock
 
 
-
 -- SCRIPT
 
 
-{-| Stamps on every actor's table the flags that `Actor.is_walking`,
-`is_talking`, `is_animating` and `state` read: `_is_walking`,
-`_is_talking`, `_is_animating` and `_state`. An actor with no table is
-skipped.
+{-| Stamps on every actor's table the flag `Actor.is_walking` reads,
+`_is_walking`. An actor with no table is skipped.
 
-These four stay stamped while the actions that change them still queue
-an effect (`actionNatives`): the action writes the flag it will produce
-right away (`expectLiveState`), so a script sees its own action at once,
-before the effect is applied. Each goes once its action changes the game
-directly (`design/TWP-like Model.md`, B.4). The other questions read the
-game (`Engine.Script.Actor`).
+It stays stamped while the walks still queue an effect (`actionNatives`):
+a walk writes the flag it will produce right away (`expectLiveState`), so
+a script sees its own walk at once, before the effect is applied. It goes
+once the walks change the game directly (`design/TWP-like Model.md`,
+B.4). The other questions read the game (`Engine.Script.Actor`).
 -}
 refreshLiveState : Dict ActorId Actor -> World game -> World game
 refreshLiveState actors state =
     Dict.foldl (\_ actor state_ -> stampActor actor state_) state actors
 
 
-{-| Sets one of `stampActor`'s flags (`_is_walking`, `_is_talking`,
-`_is_animating`) on `actorValue` right away, to what the effect a native
-just queued will make it.
+{-| Sets `stampActor`'s flag (`_is_walking`) on `actorValue` right away, to
+what the effect a walk native just queued will make it.
 
 Effects are applied at the start of the next frame, and the flags are
 only refreshed after that, so without this a script reading
@@ -822,13 +815,9 @@ stampActor actor state =
         Just ((Table _) as table) ->
             state
                 |> Zak.setField "_is_walking" (Bool (Motor.isWalking actor)) table
-                |> Zak.setField "_is_talking" (Bool (Motor.isTalking actor)) table
-                |> Zak.setField "_is_animating" (Bool (isAnimating actor)) table
-                |> Zak.setField "_state" (actor.state |> Maybe.map String |> Maybe.withDefault Nil) table
 
         _ ->
             state
-
 
 
 -- COSTUME
@@ -875,8 +864,7 @@ defaultCostumeName world actor =
             )
 
 
-{-| Sets `actor.currentCostume` -- `Actor.set_costume`'s own effect
-application (`Main.elm`'s `applyChangesHelp`, `ActorSetCostume`).
+{-| Sets `actor.currentCostume` (`Actor.set_costume`).
 -}
 setCostume : String -> Actor -> Actor
 setCostume name actor =
@@ -972,8 +960,9 @@ being the animation it showed at `before`. `animations` are its own, as
 for `settleIfFinished`.
 
 An animation that replaced another since `before` fires as a fresh
-start, never on the first frame it shows: one just played starts at
-`before` (`Main`'s `ActorPlayAnimation`), so it counts from its own
+start, never on the first frame it shows: one just played starts at the
+time of the frame that played it (`Actor.play_animation`, from
+`lastFrameTime`), no earlier than `before`, so it counts from its own
 start; the stand and walk loops run on the shared clock
 (`Animation.looping`), long started, so one that just came in fires from
 its next frame on.
@@ -1162,7 +1151,6 @@ toEntity projectionMatrix camera ambientColor time costumeAssets scale pivot act
             Animation.resolve direction current.name costumeAssets.animations
                 |> Maybe.map (\animation -> visibleLayers time actor (Animation.layers animation) |> List.filterMap (layerSprite animation))
                 |> Maybe.withDefault []
-
 
 
 -- QUERY/GET
@@ -1371,141 +1359,29 @@ angleToFacing degrees =
         Right
 
 
-
-
 -- ZAK NATIVES ("Actor.*" actions)
 
 
-{-| The `Actor.*` natives that act: each queues one effect
-(`Zak.emitEffect`) and returns, and `Main` applies it at the start of the
-next frame (`Engine.toWorldChange`, `applyChanges`). `Engine.Script.Actor`
-puts them in the `Actor` table, next to the questions that read the game,
-until they move up there one by one (`design/TWP-like Model.md`, B.4).
+{-| The `Actor.*` natives that still queue an effect (`Zak.emitEffect`):
+the walks and `place_at`, which `Main` applies at the start of the next
+frame (`Engine.toWorldChange`, `applyChanges`), and the questions that
+read what they stamp (`is_walking`) or set (`current`).
+`Engine.Script.Actor` puts them in the `Actor` table, next to the natives
+that act on the game, until they move up there too
+(`design/TWP-like Model.md`, B.4).
 
 The tables a script passes in are read with `Zak.getField` and
 `Engine.actorId`.
 -}
 actionNatives : List ( String, Zak.Native game )
 actionNatives =
-    [ ( "say_line", Zak.nativeFunction sayLineNative )
-    , ( "shut_up", Zak.nativeFunction shutUp )
-    , ( "walk_to", Zak.nativeFunction walkToNative )
-    , ( "play_animation", Zak.nativeFunction playAnimation )
-    , ( "set_state", Zak.nativeFunction setStateNative )
-    , ( "state", Zak.nativeExpression "function(object): return Table.get_default(object, \"_state\", nil) end" )
+    [ ( "walk_to", Zak.nativeFunction walkToNative )
     , ( "place_at", Zak.nativeFunction placeAtNative )
-    , ( "set_costume", Zak.nativeFunction setCostumeNative )
-    , ( "face", Zak.nativeFunction faceNative )
-    , ( "lock_facing", Zak.nativeFunction lockFacingNative )
-    , ( "unlock_facing", Zak.nativeFunction unlockFacingNative )
-    , ( "set_use_position", Zak.nativeFunction setUsePositionNative )
     , ( "stop_walking", Zak.nativeFunction stopWalkingNative )
     , ( "walk_forward", Zak.nativeFunction walkForwardNative )
-    , ( "set_hotspot", Zak.nativeFunction setHotspotNative )
-    , ( "hide_layer", Zak.nativeFunction hideLayerNative )
-    , ( "show_layer", Zak.nativeFunction showLayerNative )
-    , ( "use_walkbox_set", Zak.nativeFunction useWalkboxSetNative )
-    , ( "set_interactive", Zak.nativeFunction setInteractiveNative )
-    , ( "set_visible", Zak.nativeFunction setVisibleNative )
-    , ( "set_offset", Zak.nativeFunction setOffsetNative )
     , ( "is_walking", Zak.nativeExpression "function(actor): return actor._is_walking end" )
-    , ( "is_talking", Zak.nativeExpression "function(actor): return actor._is_talking end" )
-    , ( "is_animating", Zak.nativeExpression "function(actor): return actor._is_animating end" )
-    , ( "select", Zak.nativeFunction selectNative )
     , ( "current", Zak.nativeFunction (Engine.reservedGlobal "_current_actor") )
     ]
-
-
-{-| `Actor.say_line(actor, line, ...)` — queues a `"say_line"` effect naming
-`actor`'s id and its lines, said one after the other (TWP's
-`sayLine(actor, text, ...)`). A `nil` line is skipped, as DeloresDev's
-`sayLine` does, and with no lines left nothing is queued. The lines can
-also come as one array (`Actor.say_line(actor, ["One", "Two"])`), as
-TWP's `sayOrMumbleLine` takes them (`actorlib.cpp`). When something
-is queued, `actor._is_talking` turns `true` at once (`expectLiveState`).
-`actor` must
-already be a table with an `id` field (i.e. one `define_actor` produced) —
-`Engine.actorId` is what actually checks this; nothing here inspects
-the table's shape beyond that one field. Actor first, matching
-`Array`/`Table`'s own "structure first" convention (`Array.get(array,
-index)`, `Table.set(table, key, value)`).
--}
-sayLineNative : List Value -> World game -> Result Problem ( Value, World game )
-sayLineNative args world =
-    case args of
-        actorValue :: ((_ :: _) as lineValues) ->
-            case ( Engine.actorId world actorValue, sayLineTexts (sayLineValues world lineValues) ) of
-                ( Nothing, _ ) ->
-                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
-
-                ( Just _, Err other ) ->
-                    Err (TypeError { expected = "String or nil", got = other })
-
-                ( Just _, Ok [] ) ->
-                    Ok ( Nil, world )
-
-                ( Just actorId, Ok texts ) ->
-                    Ok
-                        ( Nil
-                        , world
-                            |> Zak.emitEffect "say_line" (Engine.idValue actorId :: List.map String texts)
-                            |> expectLiveState "_is_talking" True actorValue
-                        )
-
-        _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
-
-
-{-| The lines `say_line` was given: an array's items when the first one is
-an array, as TWP reads them, otherwise the arguments themselves.
--}
-sayLineValues : World game -> List Value -> List Value
-sayLineValues world values =
-    case values of
-        ((Array _) as lines) :: _ ->
-            Zak.items lines world |> Maybe.withDefault []
-
-        _ ->
-            values
-
-
-{-| `say_line`'s lines with the `nil`s dropped, or the first value that is
-neither a string nor `nil`.
--}
-sayLineTexts : List Value -> Result Value (List String)
-sayLineTexts values =
-    List.foldr
-        (\value result ->
-            case value of
-                String text ->
-                    Result.map ((::) text) result
-
-                Nil ->
-                    result
-
-                other ->
-                    Err other
-        )
-        (Ok [])
-        values
-
-
-{-| `Actor.shut_up()` — queues a `"shut_up"` effect with no arguments;
-stops every actor talking, matching the reference engine's own no-arg
-`sayLine()` overload. Not a case of a missing default argument (Zak does
-have real default-argument support now, `function(a, b=1): ... end`) —
-there's simply no "current actor" concept for a defaulted argument to
-resolve to (see `sayLine(text)`'s own gap, below), so this stays its own
-function regardless.
--}
-shutUp : List Value -> World game -> Result Problem ( Value, World game )
-shutUp args world =
-    case args of
-        [] ->
-            Ok ( Nil, Zak.emitEffect "shut_up" [] world )
-
-        _ ->
-            Err (WrongArgCount { expected = 0, got = List.length args })
 
 
 {-| `Actor.walk_to(actor, target[, direction])`, DeloresDev's
@@ -1586,268 +1462,9 @@ walkToPositionEffect state actorValue actorId targetValue extra =
             Err (TypeError { expected = "a { x, y } position, or an object or actor table (a direction only goes with a position)", got = targetValue })
 
 
-{-| `Actor.play_animation(actor, animation, loop=false)` — queues a
-`"play_animation"` effect naming `actor`'s id, the raw `animation` name
-as given, and whether it loops. Not resolved here -- `animation` is only
-matched against the actor's own real costume data (exact name first,
-else direction-suffixed, see `Engine.Animation.resolve`) once it's actually
-applied, at render time (`Actor.toEntity`), since that's the only place
-the costume's own animation list is in scope.
-
-**Unifies what used to be two separate functions**, `play_animation`/
-`loop_animation` — `loop` used to have no way to default, since Zak had
-no default-argument mechanism at all when this was first split; now
-that it does (`function(a, b=1): ... end`), one function with an
-omittable trailing argument is
-the natural shape, matching the real reference signature directly
-(`playAnimation(actor,animation[,loop])`, `design/Actor Functions.md`).
-That said, `loop=false` here isn't literally Zak's own default-argument
-syntax — that mechanism only applies to functions written in Zak. A
-`Zak.nativeFunction` like this one gets no such help: it receives
-exactly the arguments the script passed — so the *same calling convention* (omit the trailing argument, get
-a sensible default) is implemented here by simply accepting both a
-2- and 3-element argument list directly, in Elm.
--}
-playAnimation : List Value -> World game -> Result Problem ( Value, World game )
-playAnimation args world =
-    case args of
-        [ actorValue, String name ] ->
-            playAnimationEffect world actorValue name False
-
-        [ actorValue, String name, Bool loop ] ->
-            playAnimationEffect world actorValue name loop
-
-        [ _, String _, other ] ->
-            Err (TypeError { expected = "Bool", got = other })
-
-        [ _, other ] ->
-            Err (TypeError { expected = "String", got = other })
-
-        [ _, other, _ ] ->
-            Err (TypeError { expected = "String", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 3, got = List.length args })
-
-
-playAnimationEffect : World game -> Value -> String -> Bool -> Result Problem ( Value, World game )
-playAnimationEffect state actorValue name loop =
-    case Engine.actorId state actorValue of
-        Just actorId ->
-            Ok
-                ( Nil
-                , state
-                    |> Zak.emitEffect "play_animation" [ Engine.idValue actorId, String name, Bool loop ]
-                    |> expectLiveState "_is_animating" (name /= "stand") actorValue
-                )
-
-        Nothing ->
-            Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
-
-
-{-| `Actor.set_costume(actor, costume)` — queues a `"set_costume"` effect
-naming `actor`'s id and the new costume name, mirroring `playAnimation`'s
-own shape (actor first — a live, verb-execution-time call, matching real
-`actorCostume`'s own 3 call sites: swap to a special costume for a
-scripted sequence, swap back afterward, both via this same native).
-`Main.elm`'s `applyChangesHelp` (`ActorSetCostume`) is what actually sets
-`actor.currentCostume`, the same "queue an effect, never touch the game
-directly" shape every other native in this section follows.
--}
-setCostumeNative : List Value -> World game -> Result Problem ( Value, World game )
-setCostumeNative args world =
-    case args of
-        [ actorValue, String name ] ->
-            case Engine.actorId world actorValue of
-                Just actorId ->
-                    Ok ( Nil, Zak.emitEffect "set_costume" [ Engine.idValue actorId, String name ] world )
-
-                Nothing ->
-                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
-
-        [ _, other ] ->
-            Err (TypeError { expected = "String", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
-
-
-{-| `Actor.face(actor, direction)` — queues a `"face"` effect naming
-`actor`'s id and the direction name, decoded via `Engine.Direction.
-fromString` (see this module's own doc on the real, reusable Direction
-encoding this reuses). An instant facing change -- folds together what
-DeloresDev's real API splits into two functions, `actorFace` (instant)
-and `actorTurnTo` (the same change animated "over 2 frames"): not worth
-a new tweening motor for a ~33ms difference, and both are otherwise
-identical (see `design/Actor Functions.md`). Also stands in for both
-functions' real `pos|object|actor` target forms -- genuinely used in
-real content (`actorTurnTo(delores, lenore)`, another actor;
-`actorFace(actor, objectUseDir(...))`, an object) but blocked on the
-same "how does a native resolve a polymorphic pos\|object\|actor target"
-question `walk_to`'s own `target` already has open -- direction-only for
-now, the same "smallest real slice" scope `walk_to` itself already
-follows.
-
-`Main.elm`'s `applyChangesHelp` (`ActorSetDirection`) is what actually
-sets `actor.direction` -- reusing a `WorldChange` that already exists and
-is already fully wired, since `Engine.Actor.runScript`'s own "face the
-target before running a verb" logic already produces one today; this
-native is the first thing that lets a script produce one *directly*.
--}
-faceNative : List Value -> World game -> Result Problem ( Value, World game )
-faceNative args world =
-    case args of
-        [ actorValue, String dirString ] ->
-            case ( Engine.actorId world actorValue, Direction.fromString dirString ) of
-                ( Just actorId, Just _ ) ->
-                    Ok ( Nil, Zak.emitEffect "face" [ Engine.idValue actorId, String dirString ] world )
-
-                ( Nothing, _ ) ->
-                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
-
-                ( _, Nothing ) ->
-                    Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = String dirString })
-
-        [ _, other ] ->
-            Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
-
-
-{-| `Actor.lock_facing(actor, direction)`, DeloresDev's
-`actorLockFacing(actor, dir)`: from now on the actor is shown facing
-`direction` (`"Front"`/`"Right"`/`"Back"`/`"Left"`, as `Actor.face`
-takes), whatever it does, until `Actor.unlock_facing`. Its real direction
-keeps changing underneath (`shownDirection`). DeloresDev's set of
-directions (`ok_dirs` bits) isn't ported: every script locks to one.
--}
-lockFacingNative : List Value -> World game -> Result Problem ( Value, World game )
-lockFacingNative args world =
-    case args of
-        [ actorValue, String dirString ] ->
-            case ( Engine.actorId world actorValue, Direction.fromString dirString ) of
-                ( Just actorId, Just _ ) ->
-                    Ok ( Nil, Zak.emitEffect "lock_facing" [ Engine.idValue actorId, String dirString ] world )
-
-                ( Nothing, _ ) ->
-                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
-
-                ( _, Nothing ) ->
-                    Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = String dirString })
-
-        [ _, other ] ->
-            Err (TypeError { expected = "one of \"Front\"/\"Right\"/\"Back\"/\"Left\"", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
-
-
-{-| `Actor.unlock_facing(actor)`, DeloresDev's `actorLockFacing(actor, NO)`:
-the actor is shown facing its real direction again.
--}
-unlockFacingNative : List Value -> World game -> Result Problem ( Value, World game )
-unlockFacingNative args world =
-    case args of
-        [ actorValue ] ->
-            case Engine.actorId world actorValue of
-                Just actorId ->
-                    Ok ( Nil, Zak.emitEffect "unlock_facing" [ Engine.idValue actorId ] world )
-
-                Nothing ->
-                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
-
-        _ ->
-            Err (WrongArgCount { expected = 1, got = List.length args })
-
-
-{-| `Actor.set_use_position(actor, target)`, DeloresDev's
-`actorUsePos(actor, spot)`: where another actor stands to talk to `actor`,
-and which way it faces, copied from `target`'s own use place. `target` is
-usually a spot (`Diner.spotPlayerSandyTalk`), sometimes an object
-(PostOffice's `tape`). Queues `"use_position"` with the two ids; `Main`
-copies the place when it's applied, from the live target, as a `Fixed`
-use place: it stays put while `actor` walks, and a script sets it again
-when it puts `actor` in another scene, as DeloresDev's do.
-
-DeloresDev's optional third argument, a facing, isn't ported: no script
-passes it.
--}
-setUsePositionNative : List Value -> World game -> Result Problem ( Value, World game )
-setUsePositionNative args world =
-    case args of
-        [ actorValue, targetValue ] ->
-            case ( Engine.actorId world actorValue, Engine.actorId world targetValue ) of
-                ( Just actorId, Just targetId ) ->
-                    Ok ( Nil, Zak.emitEffect "use_position" [ Engine.idValue actorId, Engine.idValue targetId ] world )
-
-                ( Nothing, _ ) ->
-                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
-
-                ( _, Nothing ) ->
-                    Err (TypeError { expected = "a spot, an object or an actor (with an id field)", got = targetValue })
-
-        _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
-
-
-{-| `Actor.set_state(object, state, instant=false)`, DeloresDev's
-`objectState(object, state[, INSTANT])`: queues a `"set_state"` effect.
-Once applied (`Main.elm`, `ActorSetState`) the object's state label is
-`state`, and it plays the animation of the same name, or, with `instant`,
-shows that animation's last frame right away.
-
-The name isn't checked against the object's animations here: an unknown
-one draws nothing, with a console warning when the effect is applied
-(`stateWarning`).
-
-`Actor.state(object)` reads the new state at once, as DeloresDev's
-`objectState` sets it at once: a script that changes a state and then
-reads it, like the Bathroom's `adjustLights`, sees the change. The field
-is stamped right away (as `expectLiveState` does for the motion flags),
-and the engine stamps it again once the effect is applied.
--}
-setStateNative : List Value -> World game -> Result Problem ( Value, World game )
-setStateNative args world =
-    case args of
-        [ objectValue, String name ] ->
-            setStateEffect world objectValue name False
-
-        [ objectValue, String name, Bool instant ] ->
-            setStateEffect world objectValue name instant
-
-        [ _, String _, other ] ->
-            Err (TypeError { expected = "Bool", got = other })
-
-        [ _, other ] ->
-            Err (TypeError { expected = "String", got = other })
-
-        [ _, other, _ ] ->
-            Err (TypeError { expected = "String", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 3, got = List.length args })
-
-
-setStateEffect : World game -> Value -> String -> Bool -> Result Problem ( Value, World game )
-setStateEffect state objectValue name instant =
-    case Engine.actorId state objectValue of
-        Just actorId ->
-            Ok
-                ( Nil
-                , state
-                    |> Zak.emitEffect "set_state" [ Engine.idValue actorId, String name, Bool instant ]
-                    |> expectLiveState "_is_animating" (not instant) objectValue
-                    |> Zak.setField "_state" (String name) objectValue
-                )
-
-        Nothing ->
-            Err (TypeError { expected = "an actor table (with an id field)", got = objectValue })
-
-
 {-| `Actor.stop_walking(actor)` — queues a `"stop_walking"` effect naming
 `actor`'s id. `Main.elm`'s own handler ends its walk
-(`Engine.Motor.stopWalking`), the mirror of how `SilenceAllActors` stops
+(`Engine.Motor.stopWalking`), the mirror of how `Actor.shut_up` stops
 talking (`Engine.Motor.silence`).
 `actor._is_walking` turns `false` at once (`expectLiveState`).
 -}
@@ -1862,38 +1479,6 @@ stopWalkingNative args world =
                         , world
                             |> Zak.emitEffect "stop_walking" [ Engine.idValue actorId ]
                             |> expectLiveState "_is_walking" False actorValue
-                        )
-
-                Nothing ->
-                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
-
-        _ ->
-            Err (WrongArgCount { expected = 1, got = List.length args })
-
-
-{-| `Actor.select(actor)` — establishes `actor` as the live "current
-actor" selection, the Zak-settable replacement for what used to be a
-hardcoded `heroId` Elm constant. Dual-write: (a) binds the whole
-table into the reserved `_current_actor` global (`Zak.setGlobal`, as
-`Scene.stampCurrent` does for `_current_scene`) -- so
-`Actor.current()`/`Actor.current().name`/etc.
-resolve immediately, same "whole table, not just an id" convention), and
-(b) pushes a `"select_actor"` effect, decoded by
-`Engine.toWorldChange` into a `SelectActor` `WorldChange` --
-`Main.elm`'s `applyChangesHelp` is what actually lands this onto
-`PlayingModel.currentActorId`.
--}
-selectNative : List Value -> World game -> Result Problem ( Value, World game )
-selectNative args world =
-    case args of
-        [ actorValue ] ->
-            case Engine.actorId world actorValue of
-                Just actorId ->
-                    Ok
-                        ( Nil
-                        , world
-                            |> Zak.setGlobal "_current_actor" actorValue
-                            |> Zak.emitEffect "select_actor" [ Engine.idValue actorId ]
                         )
 
                 Nothing ->
@@ -1988,257 +1573,6 @@ placeAtNative args world =
 
         _ ->
             Err (WrongArgCount { expected = 3, got = List.length args })
-
-
-{-| `Actor.set_hotspot(actor, top_left, bottom_right)` — queues a
-`"set_hotspot"` effect naming `actor`'s id and its clickable region as two
-corners (matching the real reference's own `actorHotspot(actor,
-point(-18,0), point(18,70))`). Closes a real, live gap: `Actor.hotspot`/
-`setHotspot`/`absHotspot` already exist and are load-bearing for click
-detection, but only JSON-driven objects (`objectActor`'s own promotion)
-ever get a real hotspot stamped -- a Zak-`define_actor`'d actor is stuck
-at `Actor.make`'s `hotspot = Rect.zero` (i.e. unclickable)
-forever without this. `Engine.toWorldChange` is what actually turns
-the two corners into a `Rect`; this native just validates and forwards
-them, the same "decode, don't compute" shape `use_position` already
-follows for its own position argument.
--}
-setHotspotNative : List Value -> World game -> Result Problem ( Value, World game )
-setHotspotNative args world =
-    case args of
-        [ actorValue, topLeft, bottomRight ] ->
-            let
-                resolved =
-                    Maybe.map5 (\actorId x1 y1 x2 y2 -> { actorId = actorId, x1 = x1, y1 = y1, x2 = x2, y2 = y2 })
-                        (Engine.actorId world actorValue)
-                        (numberField world topLeft "x")
-                        (numberField world topLeft "y")
-                        (numberField world bottomRight "x")
-                        (numberField world bottomRight "y")
-            in
-            case resolved of
-                Just { actorId, x1, y1, x2, y2 } ->
-                    Ok ( Nil, Zak.emitEffect "set_hotspot" [ Engine.idValue actorId, Number x1, Number y1, Number x2, Number y2 ] world )
-
-                Nothing ->
-                    Err (TypeError { expected = "an actor table and two { x, y } corner tables", got = topLeft })
-
-        _ ->
-            Err (WrongArgCount { expected = 3, got = List.length args })
-
-
-{-| `Actor.hide_layer(actor, layer, state=true)` / `Actor.show_layer(actor,
-layer, state=true)` — real DeloresDev source confirms these are the same
-underlying "set this layer's visibility" primitive under two names, not
-independent operations: `IdleHelpers.dinky`'s `actorEyesLook` toggles
-`eyes_left`/`eyes_right` by flipping the same boolean (`YES`/`NO`) on the
-exact same `actorShowLayer(actor, layer, state)` call shape. `whenStateTrue`
-is what `state = true` (the default, when the third argument is omitted)
-means for *this* native — `True` for `show_layer` (omitted/`true` ->
-visible), `False` for `hide_layer` (omitted/`true` -> hidden); an explicit
-`state = false` always inverts it. One shared implementation rather than
-duplicating the 2-vs-3-argument dispatch twice; `hideLayerNative`/
-`showLayerNative` below just partially apply it.
-
-Same `[actor, layer]` / `[actor, layer, state]` dispatch shape
-`Actor.play_animation` already established, including its exact
-`WrongArgCount { expected = 3, ... }` fallback (the max arity) --
-`playAnimation`'s own doc explains why a `Zak.nativeFunction` needs this
-Elm-side arity handling instead of literal Zak default-argument syntax.
-
-Pushes a `"set_layer_visible"` effect naming `actor`'s id, `layer`, and
-the *resolved* `visible` boolean -- `Engine.toWorldChange` and
-everything downstream only ever needs the final outcome, not which name
-or which direction of `state` produced it.
--}
-layerVisibilityNative : Bool -> List Value -> World game -> Result Problem ( Value, World game )
-layerVisibilityNative whenStateTrue args world =
-    case args of
-        [ actorValue, String layer ] ->
-            layerVisibilityEffect world actorValue layer whenStateTrue
-
-        [ actorValue, String layer, Bool stateArg ] ->
-            layerVisibilityEffect world actorValue layer (stateArg == whenStateTrue)
-
-        [ _, other ] ->
-            Err (TypeError { expected = "String", got = other })
-
-        [ _, String _, other ] ->
-            Err (TypeError { expected = "Bool", got = other })
-
-        [ _, other, _ ] ->
-            Err (TypeError { expected = "String", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 3, got = List.length args })
-
-
-layerVisibilityEffect : World game -> Value -> String -> Bool -> Result Problem ( Value, World game )
-layerVisibilityEffect state actorValue layer visible =
-    case Engine.actorId state actorValue of
-        Just actorId ->
-            Ok ( Nil, Zak.emitEffect "set_layer_visible" [ Engine.idValue actorId, String layer, Bool visible ] state )
-
-        Nothing ->
-            Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
-
-
-hideLayerNative : List Value -> World game -> Result Problem ( Value, World game )
-hideLayerNative =
-    layerVisibilityNative False
-
-
-showLayerNative : List Value -> World game -> Result Problem ( Value, World game )
-showLayerNative =
-    layerVisibilityNative True
-
-
-{-| `Actor.use_walkbox_set(actor, useWalkboxes)` -- real DeloresDev source
-is `actorUseWalkboxSet(actor, set)` ("assigns which walkbox set an actor
-uses; `0` disables walkboxes"), but every one of its 4 real call sites
-(`DefineActors.dinky`) is `actorUseWalkboxSet(actor, NO)` -- no named-set
-form appears anywhere in the real corpus. Ships as the plain boolean
-real usage actually needs (`useWalkboxes = false` -> `actor.
-ignoresWalkboxes = true`) rather than a named-walkbox-set system nothing
-calls for -- same "build the shape real usage has, not the shape the
-ranking table's own signature implies" precedent every other native this
-session shipped already follows.
-
-Pushes the *resolved* `ignoresWalkboxes` boolean, not the raw argument --
-`Engine.toWorldChange`/`Engine.Boot.applyBootChange`/`Main.elm` only
-ever need the final outcome, same shape `layerVisibilityEffect` already
-establishes for `hide_layer`/`show_layer`.
--}
-useWalkboxSetNative : List Value -> World game -> Result Problem ( Value, World game )
-useWalkboxSetNative args world =
-    case args of
-        [ actorValue, Bool useWalkboxes ] ->
-            case Engine.actorId world actorValue of
-                Just actorId ->
-                    Ok ( Nil, Zak.emitEffect "set_ignores_walkboxes" [ Engine.idValue actorId, Bool (not useWalkboxes) ] world )
-
-                Nothing ->
-                    Err (TypeError { expected = "an actor table (with an id field)", got = actorValue })
-
-        [ _, other ] ->
-            Err (TypeError { expected = "Bool", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
-
-
-{-| `Actor.set_interactive(object, interactive)`, DeloresDev's
-`objectTouchable(object, state)`: whether the player can hover and click
-the object (`findAt` skips a non-interactive one). Read back with
-`Actor.is_interactive(object)`, a stamped field like `Actor.position`.
-
-Setting an object's state to `GONE` also makes it non-interactive
-(`setState`); this is how to make it interactive again.
--}
-setInteractiveNative : List Value -> World game -> Result Problem ( Value, World game )
-setInteractiveNative args world =
-    case args of
-        [ objectValue, Bool interactive ] ->
-            case Engine.actorId world objectValue of
-                Just actorId ->
-                    Ok ( Nil, Zak.emitEffect "set_interactive" [ Engine.idValue actorId, Bool interactive ] world )
-
-                Nothing ->
-                    Err (TypeError { expected = "an actor table (with an id field)", got = objectValue })
-
-        [ _, other ] ->
-            Err (TypeError { expected = "Bool", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
-
-
-{-| `Actor.set_visible(object, visible)`, TWP's node visibility, which
-both DeloresDev's `actorHidden(actor, state)` and `objectHidden(object,
-state)` set (`actorlib.cpp:286`, `objlib.cpp:401`), with the argument
-flipped: an actor or object that isn't visible isn't drawn and can't be
-touched (`findAt`). Its `interactive` flag stays as it was, so making it
-visible again makes it touchable again if it was before.
-
-Not ported: TWP's `actorHidden` also stops the camera following the actor
-it hides; no script hides the actor the camera follows. Nor is
-`objectHidden(object)`, the getter form: no script calls it.
--}
-setVisibleNative : List Value -> World game -> Result Problem ( Value, World game )
-setVisibleNative args world =
-    case args of
-        [ objectValue, Bool visible ] ->
-            case Engine.actorId world objectValue of
-                Just actorId ->
-                    Ok ( Nil, Zak.emitEffect "set_visible" [ Engine.idValue actorId, Bool visible ] world )
-
-                Nothing ->
-                    Err (TypeError { expected = "an actor table (with an id field)", got = objectValue })
-
-        [ _, other ] ->
-            Err (TypeError { expected = "Bool", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 2, got = List.length args })
-
-
-{-| `Actor.set_offset(object, { x, y }, time = 0, curve = LINEAR)`,
-DeloresDev's `objectOffset(object, point)` and `objectOffsetTo(object,
-point, time[, curve])`: shifts what's drawn of the object, its hotspot and
-its use position by `{ x, y }` from its position, which itself stays put
-(the `offset` field of `Engine.Actor`). Replaces any earlier offset;
-`{ x = 0, y = 0 }` puts it back. Works on characters too, as in TWP.
-
-With no `time` (or 0) the shift is at once, and stops a slide under way
-(`Engine.Motor.setOffset`). With a `time` in seconds, the offset slides
-there from wherever it is, along `curve`: `LINEAR`, `EASE_IN`, `EASE_OUT`
-or `EASE_INOUT` (`Game/Helpers.zak`, `Engine.Curve`). It doesn't wait: a
-script that needs the slide over waits `time` itself, as DeloresDev's
-scripts do with `breaktime`.
-
-Queues a `"set_offset"` effect with the id, the offset, the time and the
-curve's name.
--}
-setOffsetNative : List Value -> World game -> Result Problem ( Value, World game )
-setOffsetNative args world =
-    case args of
-        [ objectValue, pointValue ] ->
-            setOffsetEffect world objectValue pointValue 0 (Curve.toName Curve.Linear)
-
-        [ objectValue, pointValue, timeValue ] ->
-            setOffsetNative [ objectValue, pointValue, timeValue, String (Curve.toName Curve.Linear) ] world
-
-        [ objectValue, pointValue, Number time, String curveName ] ->
-            if time < 0 then
-                Err (Problem ("Actor.set_offset: a negative time: " ++ String.fromFloat time))
-
-            else if Curve.fromName curveName == Nothing then
-                Err (Problem ("Actor.set_offset: not a curve: \"" ++ curveName ++ "\" (use LINEAR, EASE_IN, EASE_OUT or EASE_INOUT)"))
-
-            else
-                setOffsetEffect world objectValue pointValue time curveName
-
-        [ _, _, Number _, other ] ->
-            Err (TypeError { expected = "a curve (LINEAR, EASE_IN, EASE_OUT or EASE_INOUT)", got = other })
-
-        [ _, _, other, _ ] ->
-            Err (TypeError { expected = "a time in seconds", got = other })
-
-        _ ->
-            Err (WrongArgCount { expected = 4, got = List.length args })
-
-
-setOffsetEffect : World game -> Value -> Value -> Float -> String -> Result Problem ( Value, World game )
-setOffsetEffect world objectValue pointValue time curveName =
-    case ( Engine.actorId world objectValue, numberField world pointValue "x", numberField world pointValue "y" ) of
-        ( Nothing, _, _ ) ->
-            Err (TypeError { expected = "an actor table (with an id field)", got = objectValue })
-
-        ( Just actorId, Just x, Just y ) ->
-            Ok ( Nil, Zak.emitEffect "set_offset" [ Engine.idValue actorId, Number x, Number y, Number time, String curveName ] world )
-
-        _ ->
-            Err (TypeError { expected = "an { x, y } offset", got = pointValue })
 
 
 numberField : World game -> Value -> String -> Maybe Float

@@ -25,7 +25,7 @@ import Test.Engine.BankFixture as BankFixture
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.HostEffects exposing (hostEffects)
 import WebGL
-import Zak exposing (Error, Problem(..), Value(..), World)
+import Zak exposing (Error, LogLevel(..), Problem(..), Value(..), World)
 import Engine.Script exposing (Game)
 import Engine.Script.Actor as ScriptActor
 
@@ -248,7 +248,7 @@ runWithStateResult : String -> Result Problem ( Value, World Game )
 runWithStateResult source =
     let
         state0 =
-            (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
+            (Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
 
         state1 =
             DefineHelpersFixture.loadHelpers state0
@@ -831,7 +831,7 @@ suite =
                                     enter = function(self, from_door):
                                         Thread.start(function(): Thread.wait_for(10) end)
                                         Thread.wait_for(1)
-                                        Actor.say_line(self, "Later.")
+                                        Debug.log("Later.")
                                         return nil
                                     end
                                 })
@@ -843,11 +843,11 @@ suite =
                         ( changes, entered ) =
                             Scene.runEnter scene state
 
-                        said world =
-                            hostEffects world |> List.filter (\effect -> effect.name == "say_line") |> List.length
+                        logged world =
+                            Zak.takeEffects world |> Tuple.first |> List.filter ((==) (Zak.Log LogPrint "Later.")) |> List.length
                     in
-                    ( ( List.member (ActorSay 3 "Later." []) changes, Zak.threadCount entered )
-                    , ( Zak.hasThreads (Engine.sceneThreadsOwner 3) entered, said (Tuple.second (Zak.tick 1 entered)) )
+                    ( ( List.member (ScriptLog LogPrint "Later.") changes, Zak.threadCount entered )
+                    , ( Zak.hasThreads (Engine.sceneThreadsOwner 3) entered, logged (Tuple.second (Zak.tick 1 entered)) )
                     )
                         |> Expect.equal ( ( False, 2 ), ( True, 1 ) )
             , test "entering starts the scene's music and ambience, global; entering another with the same music leaves it, and one with no ambience stops it" <|
@@ -943,7 +943,7 @@ suite =
                                 """
                                 return define_scene("Diner", {
                                     enter = function(self, from_door):
-                                        Actor.say_line(self, "Something smells delicious.")
+                                        Debug.log("Something smells delicious.")
                                         return nil
                                     end
                                 })
@@ -956,15 +956,8 @@ suite =
                         ( changes, _ ) =
                             Scene.runEnter scene state
                     in
-                    -- The first three are define_scene's own, for the seeded Diner
-                    -- objects the script left out.
                     changes
-                        |> Expect.equal
-                            [ ActorSetInteractive 3002 False
-                            , ActorSetInteractive 3000 False
-                            , ActorSetInteractive 3001 False
-                            , ActorSay 3 "Something smells delicious." []
-                            ]
+                        |> Expect.equal [ ScriptLog LogPrint "Something smells delicious." ]
             , test "a zakBehavior that doesn't define exit changes nothing, not an error" <|
                 \_ ->
                     let
@@ -1018,7 +1011,7 @@ suite =
             \_ ->
                 let
                     state1 =
-                        (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
+                        (Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives ++ Sound.natives) |> DefineHelpersFixture.seedScenes)
 
                     ( sceneTable, state2 ) =
                         Zak.newTable [] state1

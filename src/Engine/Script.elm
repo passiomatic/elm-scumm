@@ -1,4 +1,4 @@
-module Engine.Script exposing (Game, init, actorArg, sceneArg, actor, gameActor, actorSize)
+module Engine.Script exposing (Game, init, actorArg, sceneArg, actor, gameActor, updateActor, actorSize)
 
 {-| The scripting layer's base: the game the scripts act on, and what every
 native shares, as TWP's `squtil.h` is for its `actorlib.cpp`,
@@ -104,6 +104,13 @@ sceneArg world value =
 actor : ActorId -> Game -> Maybe Actor
 actor id game =
     Dict.get id game.actors
+
+
+{-| The game with `f` applied to the actor with this id, if it has it.
+-}
+updateActor : ActorId -> (Actor -> Actor) -> Game -> Game
+updateActor id f game =
+    { game | actors = Dict.update id (Maybe.map f) game.actors }
 
 
 {-| A script's argument as the actor the game holds for it, or an error:

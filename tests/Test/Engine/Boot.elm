@@ -15,14 +15,14 @@ import List.Zipper as Zipper exposing (Zipper)
 import Set
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
+import Test.Engine.GameState exposing (lines)
 import Zak exposing (Error, Problem(..), Value(..), World)
 import Engine.Script exposing (Game)
 import Engine.Script.Actor as ScriptActor
 
 
 {-| `Engine.Boot.run` doesn't apply the `WorldChange`s a `.zak` boot chain
-queues (`ActorPlaceAtPosition`/`ActorSetHotspot`/
-`ActorSetLayerVisible`/`ActorSetIgnoresWalkboxes`) itself -- that's
+queues (`ActorPlaceAtPosition`) itself -- that's
 `Main.elm`'s own `applyChangesHelp`'s job, the exact same function live
 gameplay already uses (see `Engine.Boot`'s own doc for why the module
 used to keep its own separate copy of this, and why that was a real,
@@ -74,18 +74,6 @@ applyTestChange change actors =
 
                 Nothing ->
                     actors
-
-        ActorSetHotspot actorId rect ->
-            Dict.update actorId (Maybe.map (Actor.setHotspot rect)) actors
-
-        ActorSetLayerVisible actorId layer visible ->
-            Dict.update actorId (Maybe.map (Actor.setLayerVisible layer visible)) actors
-
-        ActorSetIgnoresWalkboxes actorId ignoresWalkboxes ->
-            Dict.update actorId (Maybe.map (Actor.setIgnoresWalkboxes ignoresWalkboxes)) actors
-
-        ActorSetInteractive actorId interactive ->
-            Dict.update actorId (Maybe.map (Actor.setInteractive interactive)) actors
 
         _ ->
             actors
@@ -190,7 +178,7 @@ scene's own other fields).
 freshWorld actors =
     let
         state =
-            (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Sound.natives ++ Boot.natives testSources) |> DefineHelpersFixture.seedScenes)
+            (Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ Sound.natives ++ Boot.natives testSources) |> DefineHelpersFixture.seedScenes)
     in
     bootInto testSources actors dinerScenes state
 
@@ -206,13 +194,14 @@ dinerScenes =
     Zipper.singleton { diner | id = 3 }
 
 
-{-| `Boot.run` on `world`, its game holding `actors` and `scenes` first:
-the changes `main()` queued, and the actors, scenes and world after it.
+{-| `Boot.run` on `world`, its game holding `actors` (over the scene
+data's objects, `DefineHelpersFixture.testGame`) and `scenes` first: the
+changes `main()` queued, and the actors, scenes and world after it.
 -}
 bootInto : Dict String String -> Dict ActorId Actor -> Zipper Scene -> World Game -> Result BootError { changes : List WorldChange, actors : Dict ActorId Actor, scenes : Zipper Scene, state : World Game }
 bootInto sources actors scenes world =
     world
-        |> Zak.updateGame (\g -> { g | actors = actors, scenes = scenes })
+        |> Zak.updateGame (\g -> { g | actors = Dict.union actors g.actors, scenes = scenes })
         |> Boot.run sources
         |> Result.map (\( changes, booted ) -> { changes = changes, actors = (Zak.game booted).actors, scenes = (Zak.game booted).scenes, state = booted })
 
@@ -289,7 +278,7 @@ suite =
                                 result.state
                         in
                         Expect.all
-                            [ \_ -> Dict.size newActors |> Expect.equal 3
+                            [ \_ -> Dict.keys newActors |> List.filter Engine.isCharacter |> Expect.equal [ 1000, 1001 ]
                             , \_ -> Dict.get 3998 newActors |> Maybe.map .zakBehavior |> Expect.equal (Just Nothing)
                             , \_ -> Dict.get 1000 newActors |> Maybe.andThen .zakBehavior |> Maybe.andThen (Engine.actorId newState) |> Expect.equal (Just 1000)
                             , \_ -> Dict.get 1001 newActors |> Maybe.andThen .zakBehavior |> Maybe.andThen (Engine.actorId newState) |> Expect.equal (Just 1001)
@@ -361,7 +350,7 @@ suite =
 
                     Err err ->
                         Expect.fail ("boot failed: " ++ Debug.toString err)
-        , test "calling the Diner scene's enter hook via Scene.runEnter queues a say_line effect" <|
+        , test "calling the Diner scene's enter hook via Scene.runEnter makes the Sheriff talk" <|
             \_ ->
                 let
                     actors =
@@ -373,20 +362,11 @@ suite =
                             diner =
                                 Zipper.current result.scenes
 
-                            ( sayLineChanges, _ ) =
+                            ( _, entered ) =
                                 Scene.runEnter diner result.state
                         in
-                        sayLineChanges
-                            |> List.any
-                                (\change ->
-                                    case change of
-                                        ActorSay _ "Something smells delicious." _ ->
-                                            True
-
-                                        _ ->
-                                            False
-                                )
-                            |> Expect.equal True
+                        lines entered
+                            |> Expect.equal [ ( 1001, "Something smells delicious." ) ]
 
                     Err err ->
                         Expect.fail ("boot failed: " ++ Debug.toString err)
@@ -529,7 +509,7 @@ suite =
                             ]
 
                     state =
-                        Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Sound.natives ++ Boot.natives hotDogSources) |> DefineHelpersFixture.seedScenes
+                        Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ Sound.natives ++ Boot.natives hotDogSources) |> DefineHelpersFixture.seedScenes
 
                     hotDogSources =
                         Dict.insert "Scenes/Diner.zak"
@@ -619,7 +599,7 @@ suite =
                             )
 
                     state =
-                        (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                        (Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
 
                     scenes =
                         dinerScenes
@@ -650,7 +630,7 @@ suite =
         , describe "include/main -- the load model that replaced the old, order-sensitive sourceUrls list" <|
             [ test "every game native resolves: a world built with the same natives as Main.initPlaying queues no log, so no native expression is broken" <|
                 \_ ->
-                    Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives ++ Boot.natives testSources)
+                    Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives ++ Boot.natives testSources)
                         |> Zak.takeEffects
                         |> Tuple.first
                         |> Expect.equal []
@@ -661,7 +641,7 @@ suite =
                             Dict.singleton "Boot.zak" "let x = 1"
 
                         state =
-                            (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
 
                         scenes =
                             dinerScenes
@@ -676,7 +656,7 @@ suite =
                 \_ ->
                     let
                         state =
-                            (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Boot.natives Dict.empty) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ Boot.natives Dict.empty) |> DefineHelpersFixture.seedScenes)
 
                         scenes =
                             dinerScenes
@@ -694,7 +674,7 @@ suite =
                                 """
 
                         state =
-                            (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
 
                         scenes =
                             dinerScenes
@@ -720,7 +700,7 @@ suite =
                                 """
 
                         state =
-                            Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes
+                            Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes
 
                         logged change =
                             case change of
@@ -760,7 +740,7 @@ suite =
                                 )
 
                         state =
-                            (Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
+                            (Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ Boot.natives sources) |> DefineHelpersFixture.seedScenes)
 
                         scenes =
                             dinerScenes

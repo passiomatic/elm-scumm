@@ -1,4 +1,4 @@
-module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, emptyGame, helpersSource, inventoryHelpersSource, loadHelpers, seedScenes, soundHelpersSource, soundsSource, systemHelpersSource)
+module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, inventoryHelpersSource, loadHelpers, seedScenes, soundHelpersSource, soundsSource, systemHelpersSource, testGame)
 
 {-| Hand-synced mirrors of `Game/ActorHelpers.zak`/`Game/SystemHelpers.zak`/
 `Game/Helpers.zak`'s own functional Zak code -- same shape as
@@ -44,7 +44,8 @@ Zak code (not their comments).
 
 
 import Dict
-import Engine
+import Engine exposing (ActorId, SceneId)
+import Engine.Actor as Actor
 import Engine.Boot as Boot
 import Engine.Camera as Camera
 import Engine.Scene as Scene
@@ -53,14 +54,24 @@ import List.Zipper as Zipper
 import Zak exposing (World)
 
 
-{-| The game a test world starts with: one placeholder scene, no actors,
-no costumes.
-The `Actor.*` questions read the actors in it, so a test that asks them
-puts its actors there first.
+{-| The game a test world starts with: one placeholder scene, the objects
+the scene data lists (`seedScenes`), each in its scene, as the game holds
+every scene's objects before any script runs, and no characters or
+costumes. The `Actor.*` natives act on the actors in it, so a test that
+needs others puts them there first.
 -}
-emptyGame : Game
-emptyGame =
-    Script.init (Zipper.singleton (Scene.make "TestScene")) (Camera.init 320 180 320 180) Dict.empty
+testGame : Game
+testGame =
+    let
+        game =
+            Script.init (Zipper.singleton (Scene.make "TestScene")) (Camera.init 320 180 320 180) Dict.empty
+
+        objects =
+            sceneData
+                |> List.concatMap (\scene -> List.map (\( name, id ) -> ( id, Actor.make id name |> Actor.setScene scene.id )) scene.objects)
+                |> Dict.fromList
+    in
+    { game | actors = objects }
 
 
 {-| `world` with the helper sources run into it, in `Boot.zak`'s
@@ -91,13 +102,17 @@ actually define are listed.
 -}
 seedScenes : World game -> World game
 seedScenes =
-    Boot.seedSceneData
-        [ { name = "AStreet", id = 1, objects = [] }
-        , { name = "Bank", id = 2, objects = [ ( "radio", 3100 ) ] }
-        , { name = "Diner", id = 3, objects = [ ( "hotDog1", 3000 ), ( "radio", 3001 ), ( "daveSpot1", 3002 ) ] }
-        , { name = "MainStreet", id = 4, objects = [ ( "fireHydrantTrigger", 3200 ), ( "gasOffTrigger", 3201 ), ( "cricketsArea1", 3202 ), ( "fireHydrant", 3203 ) ] }
-        , { name = "TestScene", id = 5, objects = [] }
-        ]
+    Boot.seedSceneData sceneData
+
+
+sceneData : List { name : String, id : SceneId, objects : List ( String, ActorId ) }
+sceneData =
+    [ { name = "AStreet", id = 1, objects = [] }
+    , { name = "Bank", id = 2, objects = [ ( "radio", 3100 ) ] }
+    , { name = "Diner", id = 3, objects = [ ( "hotDog1", 3000 ), ( "radio", 3001 ), ( "daveSpot1", 3002 ) ] }
+    , { name = "MainStreet", id = 4, objects = [ ( "fireHydrantTrigger", 3200 ), ( "gasOffTrigger", 3201 ), ( "cricketsArea1", 3202 ), ( "fireHydrant", 3203 ) ] }
+    , { name = "TestScene", id = 5, objects = [] }
+    ]
 
 
 actorHelpersSource : String

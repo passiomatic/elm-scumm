@@ -26,6 +26,7 @@ import Engine.Trigger as Trigger exposing (Crossing(..), Triggers)
 import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
+import Test.Engine.GameState exposing (lines)
 import Test.Engine.HostEffects exposing (HostEffect, hostEffects)
 import Zak exposing (Effect(..), Problem, Value(..), World)
 import Engine.Script exposing (Game)
@@ -71,7 +72,7 @@ run : String -> Result Problem ( Value, World Game )
 run source =
     let
         loaded =
-            Zak.init DefineHelpersFixture.emptyGame (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives)
+            Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ Scene.natives)
                 |> DefineHelpersFixture.seedScenes
                 |> DefineHelpersFixture.loadHelpers
     in
@@ -79,12 +80,13 @@ run source =
         |> Result.mapError Zak.errorProblem
 
 
-{-| The effects `source` queued, leaving out the ones the setup queues.
+{-| The `disable_trigger` effects `source` queued, and who says what in the
+game after it.
 -}
-effectsOf : String -> Result Problem (List HostEffect)
+effectsOf : String -> Result Problem ( List HostEffect, List ( Int, String ) )
 effectsOf source =
     run source
-        |> Result.map (Tuple.second >> hostEffects >> List.filter (\effect -> List.member effect.name [ "say_line", "disable_trigger" ]))
+        |> Result.map (\( _, state ) -> ( hostEffects state |> List.filter (\effect -> effect.name == "disable_trigger"), lines state ))
 
 
 world : World Game
@@ -205,7 +207,7 @@ suite =
             [ test "false queues disable_trigger, which becomes TriggerDisabled" <|
                 \_ ->
                     effectsOf "Scene.enable_trigger(MainStreet.gasOffTrigger, false)"
-                        |> Expect.equal (Ok [ { name = "disable_trigger", args = [ Number 3201 ] } ])
+                        |> Expect.equal (Ok ( [ { name = "disable_trigger", args = [ Number 3201 ] } ], [] ))
             , test "disable_trigger becomes TriggerDisabled" <|
                 \_ ->
                     Engine.toWorldChange (Effect "disable_trigger" [ Number 3201 ])
@@ -223,40 +225,25 @@ suite =
             [ test "entering runs trigger_enter with the trigger as self; a once trigger is disabled first" <|
                 \_ ->
                     effectsOf "_on_trigger(MainStreet.fireHydrantTrigger, Delores, true)"
-                        |> Expect.equal
-                            (Ok
-                                [ { name = "disable_trigger", args = [ Number 3200 ] }
-                                , { name = "say_line", args = [ Number 1000, String "fireHydrantTrigger" ] }
-                                ]
-                            )
+                        |> Expect.equal (Ok ( [ { name = "disable_trigger", args = [ Number 3200 ] } ], [ ( 1000, "fireHydrantTrigger" ) ] ))
             , test "a missing callback does nothing" <|
                 \_ ->
                     effectsOf "_on_trigger(MainStreet.gasOffTrigger, Delores, true)"
-                        |> Expect.equal (Ok [])
+                        |> Expect.equal (Ok ( [], [] ))
             , test "run as a thread, as the engine does, trigger_leave can wait: nothing is said until the wait ends" <|
                 \_ ->
                     let
-                        isSay change =
-                            case change of
-                                ActorSay _ _ _ ->
-                                    True
-
-                                _ ->
-                                    False
-
                         trigger =
                             Zak.getGlobal "MainStreet" world |> Maybe.andThen (\scene -> Zak.getField "gasOffTrigger" scene world)
                     in
                     case ( trigger, Zak.getGlobal "Delores" world ) of
                         ( Just triggerValue, Just delores ) ->
                             let
-                                ( changes, started ) =
+                                ( _, started ) =
                                     Engine.startGlobalThread (Engine.sceneThreadsOwner mainStreetId) "_on_trigger" [ triggerValue, delores, Bool False ] world
                             in
-                            ( List.filter isSay changes
-                            , Zak.tick 1 started |> Tuple.second |> hostEffects |> List.filter (\effect -> effect.name == "say_line")
-                            )
-                                |> Expect.equal ( [], [ { name = "say_line", args = [ Number 1000, String "Gas off." ] } ] )
+                            ( lines started, Zak.tick 1 started |> Tuple.second |> lines )
+                                |> Expect.equal ( [], [ ( 1000, "Gas off." ) ] )
 
                         _ ->
                             Expect.fail "setup failed"

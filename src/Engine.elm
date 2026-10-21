@@ -31,19 +31,16 @@ module Engine exposing
 globals, the effects natives queue, turned into `WorldChange`s
 (`toWorldChange`), and calling into Zak (`call`, `callGlobal`,
 `queryGlobal`). Every engine module can import it: it imports none of
-them but `Direction`, `Rect` and `SceneFx`. The actors and scenes
+them but `Direction` and `SceneFx`. The actors and scenes
 themselves are `Engine.Actor` and `Engine.Scene`.
 -}
 
 import AltMath.Vector2 as Vector2 exposing (Vec2)
 import Color exposing (Color)
 import Color.Extra
-import Engine.Curve as Curve exposing (Curve)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
-import Engine.Rect exposing (Rect)
 import Zak exposing (Effect(..), LogLevel, Problem(..), Value(..), World)
-
 
 
 -- IDS
@@ -83,7 +80,6 @@ isCharacter id =
 isObject : ActorId -> Bool
 isObject id =
     id >= firstObjectId
-
 
 
 {-| A scene's engine id: a number, allocated when the scenes load (from
@@ -156,7 +152,6 @@ isInputLocked =
     Zak.hasThreads inputOffThreadsOwner
 
 
-
 -- IDS IN ZAK
 
 
@@ -226,34 +221,19 @@ reservedGlobal name args world =
             Err (WrongArgCount { expected = 0, got = List.length args })
 
 
-
 -- WORLD
 
 
 {-| A rendering or world change triggered by actor verb logic.
 -}
 type WorldChange
-    = ActorSay ActorId String (List String)
-    | ActorWalkToPosition ActorId Vec2 (Maybe Direction)
+    = ActorWalkToPosition ActorId Vec2 (Maybe Direction)
     | ActorWalkToObject ActorId ActorId
-    | ActorSetDirection ActorId Direction
-    | ActorLockFacing ActorId (Maybe Direction)
-    | ActorPlayAnimation ActorId String Bool
-    | ActorSetState ActorId String Bool
     | SceneEnterFrom ActorId ActorId
-    | SelectActor ActorId
     | ActorPlaceAtPosition ActorId SceneId Vec2 (Maybe Direction)
     | ActorPlaceAtObject ActorId SceneId ActorId
-    | ActorSetCostume ActorId String
-    | ActorSetUsePosition ActorId ActorId
     | ActorStopWalking ActorId
     | ActorWalkForward ActorId Float
-    | ActorSetHotspot ActorId Rect
-    | ActorSetLayerVisible ActorId String Bool
-    | ActorSetIgnoresWalkboxes ActorId Bool
-    | ActorSetInteractive ActorId Bool
-    | ActorSetVisible ActorId Bool
-    | ActorSetOffset ActorId Vec2 Float Curve
     | TriggerDisabled ActorId
     | SceneSetAmbientLight SceneId Color
     | SceneEnableLight SceneId Int Bool
@@ -262,7 +242,6 @@ type WorldChange
     | ScriptError String
     | ScriptLog LogLevel String
     | StartFx SceneFx
-    | SilenceAllActors
     | SoundPlay { handle : Int, event : String, global : Bool, attachedTo : Maybe ActorId }
     | SoundStop Int
     | SoundFinish Int
@@ -298,9 +277,6 @@ its name and `args`.
 hostChange : String -> List Value -> Maybe WorldChange
 hostChange effectName args =
     case ( effectName, args ) of
-        ( "say_line", (Number id) :: (String text) :: queued ) ->
-            Maybe.map (ActorSay (round id) text) (strings queued)
-
         ( "walk_to_position", [ Number id, Number x, Number y ] ) ->
             Just (ActorWalkToPosition (round id) (Vector2.vec2 x y) Nothing)
 
@@ -310,62 +286,17 @@ hostChange effectName args =
         ( "walk_to_object", [ Number id, Number targetId ] ) ->
             Just (ActorWalkToObject (round id) (round targetId))
 
-        ( "shut_up", [] ) ->
-            Just SilenceAllActors
-
-        ( "play_animation", [ Number id, String name, Bool loop ] ) ->
-            Just (ActorPlayAnimation (round id) name loop)
-
-        ( "set_state", [ Number id, String state, Bool instant ] ) ->
-            Just (ActorSetState (round id) state instant)
-
-        ( "select_actor", [ Number id ] ) ->
-            Just (SelectActor (round id))
-
         ( "place_at_position", [ Number subjectId, Number destinationId, Number x, Number y ] ) ->
             Just (ActorPlaceAtPosition (round subjectId) (round destinationId) (Vector2.vec2 x y) Nothing)
 
         ( "place_at_object", [ Number subjectId, Number destinationId, Number targetId ] ) ->
             Just (ActorPlaceAtObject (round subjectId) (round destinationId) (round targetId))
 
-        ( "set_costume", [ Number id, String name ] ) ->
-            Just (ActorSetCostume (round id) name)
-
-        ( "lock_facing", [ Number id, String dirString ] ) ->
-            Direction.fromString dirString |> Maybe.map (Just >> ActorLockFacing (round id))
-
-        ( "unlock_facing", [ Number id ] ) ->
-            Just (ActorLockFacing (round id) Nothing)
-
-        ( "face", [ Number id, String dirString ] ) ->
-            Direction.fromString dirString |> Maybe.map (ActorSetDirection (round id))
-
-        ( "use_position", [ Number id, Number targetId ] ) ->
-            Just (ActorSetUsePosition (round id) (round targetId))
-
         ( "stop_walking", [ Number id ] ) ->
             Just (ActorStopWalking (round id))
 
         ( "walk_forward", [ Number id, Number distance ] ) ->
             Just (ActorWalkForward (round id) distance)
-
-        ( "set_hotspot", [ Number id, Number x1, Number y1, Number x2, Number y2 ] ) ->
-            Just (ActorSetHotspot (round id) { x = x1, y = y1, width = x2 - x1, height = y2 - y1 })
-
-        ( "set_layer_visible", [ Number id, String layer, Bool visible ] ) ->
-            Just (ActorSetLayerVisible (round id) layer visible)
-
-        ( "set_ignores_walkboxes", [ Number id, Bool ignoresWalkboxes ] ) ->
-            Just (ActorSetIgnoresWalkboxes (round id) ignoresWalkboxes)
-
-        ( "set_interactive", [ Number id, Bool interactive ] ) ->
-            Just (ActorSetInteractive (round id) interactive)
-
-        ( "set_visible", [ Number id, Bool visible ] ) ->
-            Just (ActorSetVisible (round id) visible)
-
-        ( "set_offset", [ Number id, Number x, Number y, Number time, String curveName ] ) ->
-            Curve.fromName curveName |> Maybe.map (ActorSetOffset (round id) (Vector2.vec2 x y) time)
 
         ( "disable_trigger", [ Number id ] ) ->
             Just (TriggerDisabled (round id))
@@ -404,24 +335,6 @@ hostChange effectName args =
             Just (SoundFinish (round handle))
         _ ->
             Nothing
-
-
-{-| `Just` the texts if every value is a string.
--}
-strings : List Value -> Maybe (List String)
-strings values =
-    List.foldr
-        (\value result ->
-            case value of
-                String text ->
-                    Maybe.map ((::) text) result
-
-                _ ->
-                    Nothing
-        )
-        (Just [])
-        values
-
 
 
 -- CALLING ZAK

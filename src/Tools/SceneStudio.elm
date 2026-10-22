@@ -17,7 +17,7 @@ often too large to see the whole scene at once, so the picker lets you
 zoom back out.
 
 Edits are saved by downloading the scene ("Download scene",
-`viewDownloadSceneButton`) and putting the file back in `Game/Scenes/`.
+`viewDownloadSceneButton`) and putting the file back in `Delores/Scenes/`.
 
 Run via
 
@@ -75,7 +75,7 @@ and reveals the rest.
 
 **A `background`/layer `name` can be _several_ frame names, tiled
 left-to-right into one wider image — a real need, confirmed against
-`Game/AStreet.wimpy` itself, not a hypothetical.** `AStreet`'s own
+`Delores/AStreet.wimpy` itself, not a hypothetical.** `AStreet`'s own
 `background` is `["background_left", "background_right"]`, and its
 `foreground` layer is `["foreground_left", "foreground_right"]` too
 (`Bank.json` never needed more than one frame per layer, but
@@ -152,6 +152,7 @@ import Html.Events exposing (on, onCheck, onInput, preventDefaultOn)
 import Http
 import Json.Decode as Decode
 import List.Extra
+import Manifest
 import Phosphor
 import Set exposing (Set)
 import Svg
@@ -207,7 +208,7 @@ main =
 see `scene-studio.html`. This tool's first port: nothing else here
 needed to reach outside the Elm runtime before. Only the _name_ is
 persisted, not its content, because on the next startup that name is
-looked up fresh under `Game/` (see `init`'s own flags handling) --
+looked up fresh under `Delores/` (see `init`'s own flags handling) --
 this only ever remembers one of the checked-in scenes, not an
 arbitrary dropped file from elsewhere on disk (a browser can't re-open
 a path it was never given a persistent handle to).
@@ -293,7 +294,7 @@ zoomLevels =
 out of `localStorage` before starting the Elm app -- the last scene
 file name saved by `saveLastSceneFileName`, or `Nothing` if there
 isn't one yet (first run, or `localStorage` cleared). When present, it
-names one of the checked-in files under `Game/`, so it's fetched
+names one of the checked-in files under `Delores/`, so it's fetched
 over `Http` exactly the way this tool used to always fetch
 `AStreet.json`; any failure there (missing/renamed/moved file, bad
 JSON) just falls back to the ordinary blank slate rather than showing
@@ -325,7 +326,7 @@ init lastSceneFileName =
         Just fileName ->
             ( { model | scene = Loading, sceneFileName = Just fileName }
             , Http.get
-                { url = "./Game/Scenes/" ++ fileName
+                { url = "./" ++ Manifest.baseFolder ++ "/Scenes/" ++ fileName
                 , expect = Http.expectJson GotRememberedScene (Codec.decoder Scene.codec)
                 }
             )
@@ -343,7 +344,7 @@ known instead of unconditionally at startup.
 fetchSpriteSheetCmd : Scene -> Cmd Msg
 fetchSpriteSheetCmd scene =
     Http.get
-        { url = "./Game/SpriteSheets/" ++ scene.sheet ++ ".json"
+        { url = "./" ++ Manifest.baseFolder ++ "/SpriteSheets/" ++ scene.sheet ++ ".json"
         , expect = Http.expectJson GotSpriteSheet (Codec.decoder SpriteSheet.codec)
         }
 
@@ -1840,7 +1841,7 @@ viewScene zoom selectedObjectName hiddenLayerZOrders ambientLightEnabled lightsV
     let
         imageUrl : String
         imageUrl =
-            "./Game/SpriteSheets/" ++ sheet.image
+            "./" ++ Manifest.baseFolder ++ "/SpriteSheets/" ++ sheet.image
 
         visibleLayers : List LayerEntry
         visibleLayers =

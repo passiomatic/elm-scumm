@@ -229,7 +229,7 @@ decode input =
 actually change something), and `Engine.Natives.Scene.natives`
 (`Scene.enter_from`/`Scene.current`/`Scene.transition`, the natives
 actually under test below) -- used by the `runEnter`/`runExit` tests below. `define_scene`/`define_object` themselves
-are real Zak source now (`Game/SystemHelpers.zak`), imported here via
+are real Zak source now (`Delores/SystemHelpers.zak`), imported here via
 `DefineHelpersFixture`'s hand-synced mirror (`elm-test` can't fetch the
 real file the way `Main.elm` does).
 -}
@@ -732,7 +732,7 @@ suite =
                     decode (withLights """, "lights": [ { "id": 0 } ]""")
                         |> Expect.err
             ]
-        , describe "codec: decodes a real, trimmed slice of Game/Bank.json (BankFixture -- see its own doc), lights and all" <|
+        , describe "codec: decodes a real, trimmed slice of Delores/Bank.json (BankFixture -- see its own doc), lights and all" <|
             [ test "decodes successfully" <|
                 \_ ->
                     decode BankFixture.json

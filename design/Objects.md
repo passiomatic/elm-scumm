@@ -4,7 +4,7 @@ How a scene object is drawn and clicked: the rules to follow when writing a game
 
 ## Where objects come from
 
-Every entry in a scene's file (`Game/Scenes/<Scene>.json`, converted from DeloresDev's `.wimpy` by `scripts/convert_wimpy.py`) becomes an object, numbered from 3000 in file order (`Engine.Actor.objectActors`), whether or not a script mentions it. Its `kind` comes from the file:
+Every entry in a scene's file (`Delores/Scenes/<Scene>.json`, converted from DeloresDev's `.wimpy` by `scripts/convert_wimpy.py`) becomes an object, numbered from 3000 in file order (`Engine.Actor.objectActors`), whether or not a script mentions it. Its `kind` comes from the file:
 
 | Kind | What it is | Drawn | Clickable |
 |---|---|---|---|
@@ -13,7 +13,7 @@ Every entry in a scene's file (`Game/Scenes/<Scene>.json`, converted from Delore
 | `Spot` | a named position, for walking and placing | never (no art) | never |
 | `Trigger` | a zone that fires when an actor walks in or out | never (no art) | never |
 
-A script defines an object with `define_object` inside its scene's `define_scene`. One no script defines still gets a table (`MainStreet.fireHydrant`, `Diner.daveSpot1`), so scripts can reach it (`_add_undefined_object`, `Game/SystemHelpers.zak`).
+A script defines an object with `define_object` inside its scene's `define_scene`. One no script defines still gets a table (`MainStreet.fireHydrant`, `Diner.daveSpot1`), so scripts can reach it (`_add_undefined_object`, `Delores/SystemHelpers.zak`).
 
 ## Drawing
 

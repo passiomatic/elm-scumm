@@ -87,7 +87,7 @@ import Zak exposing (Problem(..), Value(..), World)
 {-| Where a character's feet are on its costume, as a ratio of the frame
 size: centered horizontally, on the art's ground line. Every character's
 frames are 64x100 and drawn standing on row 95, with 5 empty rows below
-the shoes (`Game/SpriteSheets/Delores.json`, `Dave.json`, `Sandy.json`,
+the shoes (`Delores/SpriteSheets/Delores.json`, `Dave.json`, `Sandy.json`,
 `Coroner.json`: the lowest drawn row of every stand/walk frame is 94, 95
 for a right-facing stand). That's 45px below the frame's center, where
 DeloresDev draws the feet (measured against an in-game screenshot, to
@@ -398,7 +398,7 @@ setZakBehavior value actor =
 
 
 {-| A character entering the scene `sceneId`, the current one: calls the
-Zak global `_on_enter_actor(self)` (`Game/SystemHelpers.zak`, DeloresDev's
+Zak global `_on_enter_actor(self)` (`Delores/SystemHelpers.zak`, DeloresDev's
 `_enterActor`), which starts its blinking. It runs as a thread the scene
 owns (`Engine.sceneThreadsOwner`), so what it starts stops when the scene
 is left, and starts again on the next entry. Objects belong to their
@@ -433,7 +433,7 @@ setAnimation =
 {-| DeloresDev's `objectState`: records `state` and shows the animation
 of the same name (`setAnimation`). `Settled` for its `INSTANT` form.
 
-`"gone"` (`GONE` in `Game/Helpers.zak`) also makes the object
+`"gone"` (`GONE` in `Delores/Helpers.zak`) also makes the object
 non-interactive, as in DeloresDev and TWP ("Once an object is set to
 GONE, if you want to make it visible and touchable again, you have to
 set both", `engines/twp/objlib.cpp`). One-way: another state doesn't
@@ -596,7 +596,7 @@ at the very back (`y = 0`) keys under every object whose own authored
 this -- `Diner`'s own real range is `44-168`, well under its `180`
 height); an actor at the very front (`y = sceneHeight`) keys at `1000`,
 at or above every real (positive-`zOrder`) object, with no such bound.
-Verified against `Game/Diner.json`'s own real numbers (`sceneHeight =
+Verified against `Delores/Diner.json`'s own real numbers (`sceneHeight =
 180`): `kitchen`'s `zOrder = 74` (key `926`) -- an actor at `y = 104`
 (Dave's own authored spot) keys `924`, under it (occluded, correct
 against the real game's own reference rendering); an actor at `y = 150`
@@ -954,7 +954,7 @@ paired with each one's own original index (needed for z-order --
 filtered out here). A layer draws unless it's named in `actor.
 hiddenLayers` -- `Actor.hide_layer`/`Actor.show_layer`'s whole reason to
 exist, the `blink` layer included, which the scripts show and hide
-(`start_blinking`, `Game/ActorHelpers.zak`). And while the actor talks,
+(`start_blinking`, `Delores/ActorHelpers.zak`). And while the actor talks,
 the mouth: of the
 head layers (`headLayerNames`), only `talkingHead`'s draws, whatever
 `hiddenLayers` says, since the scripts hide every head but `head1`.

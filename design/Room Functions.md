@@ -47,7 +47,7 @@ This page's first pass ranked by raw usage alone, on the assumption "nothing her
 
 ### Already built — just needs a thin Zak-native wrapper (cheap)
 
-- **`defineRoom`** — **done.** `define_scene` (`Game/SystemHelpers.zak`, with the `_attach_scene` native) *is* this (renamed to match the `Room`→`Scene` terminology switch). No longer a gap at all; drop it from any future build-order list.
+- **`defineRoom`** — **done.** `define_scene` (`Delores/SystemHelpers.zak`, with the `_attach_scene` native) *is* this (renamed to match the `Room`→`Scene` terminology switch). No longer a gap at all; drop it from any future build-order list.
 - **`enterRoom`** — the hard part (finding the target scene, positioning the camera off a door, loading its assets) is real, working engine code: `Main.elm`'s `ChangeRoom` `WorldChange` handler (`Main.elm:~1202`), already exercised by `World.elm`'s own boot sequence (`ChangeRoom Actor.heroId "MainStreetDoor"`). What's missing is only the Zak-facing native — nothing in `Engine.Actor`/`Engine.Natives` constructs a `ChangeRoom` from script code today, so a `.zak` room/door script still can't actually switch rooms itself. Cheap: wrap the existing mechanism.
 - **`roomToScreen` / `screenToRoom`** — both directions of the math already exist (`Main.elm`'s `toRoomPoint`, and a `toScreen` helper — currently a `let`-local closure inside the debug-overlay rendering code, would need promoting to a real function first). Cheap wrapper work once `toScreen` is pulled out to somewhere callable.
 - **`findRoom`** — `Engine.Scene.find` already exists and is already used internally (the same `ChangeRoom` handler). Cheap wrapper.

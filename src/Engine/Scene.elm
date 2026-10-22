@@ -28,7 +28,7 @@ module Engine.Scene exposing
 
 {-| A scene's _geometry_ — background, layers, scene bounds, walkboxes —
 decoded from a `.wimpy`-derived JSON asset (see `design/Engine
-Implementation.md`'s "Geometry vs. behavior" split, and `Game/Bank.json`
+Implementation.md`'s "Geometry vs. behavior" split, and `Delores/Bank.json`
 for a real, complete example ported from DeloresDev's own `Bank.wimpy`).
 "Scene" rather than "Room": a more general term, not tied to
 indoor/room-shaped spaces specifically.
@@ -231,7 +231,7 @@ type alias Scene =
 {-| `background`/`name` are lists, not a single frame name, because a
 background or layer can genuinely be *several* frame names tiled
 edge-to-edge into one wider image — confirmed against real data, not
-speculative: `Game/AStreet.wimpy`'s own `background` is
+speculative: `Delores/AStreet.wimpy`'s own `background` is
 `["background_left", "background_right"]`, and its `foreground` layer
 is `["foreground_left", "foreground_right"]` too. Checked directly in
 `SpriteSheets/AStreet.json`: `background_left`'s `sourceSize.width` is
@@ -254,7 +254,7 @@ type alias LayerEntry =
 `.wimpy`'s own real classification, not invented: `design/DeloresDev
 Engine Overview.md`'s synthesized data-model table names this exact set
 — _"Room object (hotspot/prop/spot/trigger)"_ (`Overview.md:369`) — and
-`Game/Bank.wimpy`/`Bank.json` has real, concrete examples of each
+`Delores/Bank.wimpy`/`Bank.json` has real, concrete examples of each
 (`bankTellerSpot`/`jumpSpot` are `spot: 1`; `bankTeller`/`bankDesk`/
 `leatherChair` are `prop: 1`; most others are the default `Default` case).
 
@@ -302,7 +302,7 @@ describes each as mutually exclusive rather than combinable:
     programmatically"_ (`Overview.md:90-92`), no rendering at all.
 
 **Which position-ish fields each kind actually carries, verified by
-cross-tabulating all 44 objects in `Game/Bank.json` against their
+cross-tabulating all 44 objects in `Delores/Bank.json` against their
 real fields** (not assumed from the prose above alone):
 
     Kind      position  usePosition  hotspot  useDirection  zOrder
@@ -647,7 +647,7 @@ setZakBehavior value scene =
 
 
 {-| Enters this scene: calls the Zak global `_on_enter_scene(self,
-from_door)` (`Game/SystemHelpers.zak`, DeloresDev's `_enterRoom`), which
+from_door)` (`Delores/SystemHelpers.zak`, DeloresDev's `_enterRoom`), which
 starts the scene's music and ambience and then runs its own `enter` hook,
 if it has one. `from_door` is always `nil` for now. It runs as a thread
 the scene owns (`Engine.sceneThreadsOwner`), so `enter` can wait, and what

@@ -2,7 +2,7 @@ module Test.Engine.Trigger exposing (suite)
 
 {-| Triggers (`design/Triggers.md`): arming and crossing detection
 (`Engine.Trigger`), the `Scene.disable_trigger` native, and the Zak-side
-dispatch (`_on_trigger`, `Game/SystemHelpers.zak`).
+dispatch (`_on_trigger`, `Delores/SystemHelpers.zak`).
 
 The scene is a small stand-in for MainStreet, with the object ids
 `DefineHelpersFixture.seedScenes` gives it, and the player in it:

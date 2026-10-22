@@ -5,7 +5,7 @@
 #  copy anymore. This is now the *one* file `run` runs
 #  directly -- every other real `.zak` file (Helpers/Diner/AStreet/
 #  MainStreet) is pulled in by this file's own `include(...)` calls below,
-#  each one keyed by its real path relative to Game/ (not by an external
+#  each one keyed by its real path relative to Delores/ (not by an external
 #  Elm list -- `Engine.Boot`'s own doc has the full reasoning for the
 #  switch), so a subfolder file's include always names its own folder,
 #  e.g. `include("Scenes/Diner.zak")`.

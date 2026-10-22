@@ -5,7 +5,7 @@ How this engine saves and restores a game in the browser's `localStorage`. Delor
 **Sources:**
 - TWP (`engines/twp` in ScummVM, master as of 2026-10-22), fetched with `gh`: `savegame.{h,cpp}`, `twp.cpp`, `syslib.cpp`, `callback.cpp`, `ggpack.cpp`, `object.cpp`, `resmanager.{h,cpp}`.
 - TWP game scripts, `../Thimbleweed Park Game Data/Extracted`: `Boot.nut`, `Globals.nut`, `DefineActors.nut`, and the rooms' `postLoad`s.
-- This engine: `../elm-zak/src/Zak.elm`, `../elm-zak/src/Zak/Internal/{Runtime,Interpreter}.elm`, `src/Engine/Game.elm`, `src/Engine/{Actor,Scene,Trigger}.elm`, `src/Main.elm`, `src/Engine/SaveGame.elm`, `Game/*.zak`.
+- This engine: `../elm-zak/src/Zak.elm`, `../elm-zak/src/Zak/Internal/{Runtime,Interpreter}.elm`, `src/Engine/Game.elm`, `src/Engine/{Actor,Scene,Trigger}.elm`, `src/Main.elm`, `src/Engine/SaveGame.elm`, `Delores/*.zak`.
 
 Points marked *(inferred)* are readings of the code, not something stated in it.
 
@@ -64,7 +64,7 @@ Saves survive script edits and Pages deploys. A save holds values, not heap ids,
 
 ### The save file
 
-One JSON object, under a key per game, so that `Game/` and `ManiacMansion/` don't overwrite each other's saves:
+One JSON object, under a key per game, so that `Delores/` and `ManiacMansion/` don't overwrite each other's saves:
 
 ```json
 {

@@ -1,7 +1,7 @@
 module Test.Engine.BankFixture exposing (json)
 
 
-{-| A trimmed-down slice of the real Game/Bank.json -- 5 real objects
+{-| A trimmed-down slice of the real Delores/Bank.json -- 5 real objects
 (wallClock/flyerHolder/bankRope/triggerTest/bankTellerSpot, one of each
 ObjectKind except a second Default, copied verbatim), 1 of the real 5
 lights, and shortened (but still real-prefix, not fabricated) walkbox

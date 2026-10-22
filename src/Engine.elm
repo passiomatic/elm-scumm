@@ -202,7 +202,7 @@ call fnValue args world =
 
 
 {-| `call` on a global function, looked up by `name`: the engine-called
-`_on_*` entry points of `Game/SystemHelpers.zak` (`_on_object_clicked`,
+`_on_*` entry points of `Delores/SystemHelpers.zak` (`_on_object_clicked`,
 `_on_actor_arrived`, `_on_trigger`, ...). A missing global is logged as an
 error (e.g. `SystemHelpers.zak` not included by `Boot.zak`), not a crash.
 -}
@@ -249,7 +249,7 @@ logError =
 
 
 {-| Calls a Zak global and hands back its **return value**, which `call`
-and `callGlobal` throw away: for queries like `Game/SystemHelpers.zak`'s
+and `callGlobal` throw away: for queries like `Delores/SystemHelpers.zak`'s
 `_create_hover_name`, whose answer is a string. The caller decides what to keep of the returned world;
 for hover, only the logs it queued.
 

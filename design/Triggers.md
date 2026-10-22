@@ -10,7 +10,7 @@ Triggers are invisible zones in a room that run script code when the selected ac
 
   DeloresDev's engine source isn't public, so its side comes from the scripts, docs and data. Most of the HTML docs are one line of markup, so they're cited by file and entry, not line.
 - TWP (`engines/twp` in ScummVM, master as of 2026-10-07), fetched with `gh`: `roomlib.cpp`, `twp.cpp`, `actorlib.cpp`, `object.{h,cpp}`, `room.{h,cpp}`.
-- This engine: `src/Engine/Scene.elm`, `src/Engine/Actor.elm`, `src/Main.elm`, `Game/SystemHelpers.zak`, `Game/Scenes/*.json`.
+- This engine: `src/Engine/Scene.elm`, `src/Engine/Actor.elm`, `src/Main.elm`, `Delores/SystemHelpers.zak`, `Delores/Scenes/*.json`.
 
 Points marked *(inferred)* are readings of the code or scripts, not something stated in them.
 
@@ -111,7 +111,7 @@ Counted over `Scripts/` in DeloresDev:
 
 **Phases 1 and 2 are implemented** (2026-10-07):
 - **Phase 1:** arming, crossing detection, `Scene.enable_trigger` and `_on_trigger`.
-- **Phase 2:** MainStreet's `fireHydrantTrigger` and `gasOffTrigger` (`Game/Scenes/MainStreet.zak`), plus a minimal `fireHydrant` (name, look-at, `smell_count`). Checked in game:
+- **Phase 2:** MainStreet's `fireHydrantTrigger` and `gasOffTrigger` (`Delores/Scenes/MainStreet.zak`), plus a minimal `fireHydrant` (name, look-at, `smell_count`). Checked in game:
   - leaving the gas zone westward from the Diner door fires `trigger_leave` once;
   - walking into the hydrant zone says the smell line once; re-entering fires `trigger_enter` again but says nothing, since `smell_count` is 1.
 
@@ -120,13 +120,13 @@ Counted over `Scripts/` in DeloresDev:
 - **Data:**
   - `scripts/convert_wimpy.py` writes trigger objects as `kind: "Trigger"`, with their hotspot (`Engine.Scene.ObjectKind`);
   - `Actor.objectActor` (`src/Engine/Actor.elm`) turns them into object-actors that aren't interactive, so `Actor.absHotspot` works on them;
-  - `_add_undefined_object` (`Game/SystemHelpers.zak`) gives each one a Zak table, when the script doesn't define it.
+  - `_add_undefined_object` (`Delores/SystemHelpers.zak`) gives each one a Zak table, when the script doesn't define it.
 - **`Engine.Trigger`** (`src/Engine/Trigger.elm`): the `Triggers` type, `arm`, `disable` and `update`.
 - **`Main`:**
   - `SceneEnterFrom` arms the new scene (`game.triggers`) before its `enter` runs;
   - the `updateTriggers` frame step runs after `applyChanges` and calls `_on_trigger` for each crossing.
 - **`Scene.disable_trigger(trigger)`** (`src/Engine/Natives/Scene.elm`) disables it in the game at once. There's no `enable_trigger` until re-enabling is decided.
-- **`_on_trigger`** in `Game/SystemHelpers.zak`, mirrored in `tests/Test/Engine/DefineHelpersFixture.elm`.
+- **`_on_trigger`** in `Delores/SystemHelpers.zak`, mirrored in `tests/Test/Engine/DefineHelpersFixture.elm`.
 - **Tests:** `tests/Test/Engine/Trigger.elm`.
 - **Scaling zones are still thrown away:** `scalingCodec` (`src/Engine/Scene.elm`) keeps only the base curve.
 
@@ -146,7 +146,7 @@ gasOffTrigger = define_object("gasOffTrigger", {
 
 - **Arming is automatic, as in DeloresDev.** Entering a room arms every `Trigger`-kind object whose table has `trigger_enter` or `trigger_leave`. There's no `add_trigger` native, because no content calls one.
 - **New native `Scene.enable_trigger(trigger, on)`.** `false` becomes a `WorldChange` (`TriggerDisabled ActorId`). `true` is an error for now, because what re-enabling does is deferred (see "Decisions"): the proposal is to reset the trigger to "not inside", so it fires enter again if the actor is standing in it, which differs from TWP, where `enableTrigger` leaves `_triggerActive` alone.
-- **New global `_on_trigger(trigger, actor, entered)`** in `Game/SystemHelpers.zak`. The engine calls it the way it calls `_on_actor_arrived`. It ports `_triggerCallback`:
+- **New global `_on_trigger(trigger, actor, entered)`** in `Delores/SystemHelpers.zak`. The engine calls it the way it calls `_on_actor_arrived`. It ports `_triggerCallback`:
   - when the trigger has `once`, it calls `Scene.enable_trigger(trigger, false)`;
   - it runs `trigger_enter` or `trigger_leave` inside `Thread.start`. That makes it a local thread, as in TWP: the body can wait, and the thread is stopped on a room change.
 - **Dropped,** because nothing ported or planned uses them: `any_actor`, `trigger_on`, the combined `trigger(actor, state)` form, `addTrigger`'s `code` argument, and `removeTrigger`.

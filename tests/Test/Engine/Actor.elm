@@ -42,7 +42,7 @@ under test) and `Engine.Natives.System.natives` (`_create_actor`/
 `initialWorld`/`runIncremental`, not `run`, since these tests need to
 inspect the queued effects (`Zak.takeEffects`) afterward, not just a script's own return
 value. `define_actor` itself is real Zak source now
-(`Game/ActorHelpers.zak`), imported here via `DefineHelpersFixture`'s
+(`Delores/ActorHelpers.zak`), imported here via `DefineHelpersFixture`'s
 hand-synced mirror (`elm-test` can't fetch the real file the way
 `Main.elm` does) -- needed to build a fake actor argument for
 `say_line`/`walk_to`.
@@ -505,7 +505,7 @@ suite =
                     runWithState "let fireball = define_object(\"fireball\", {})\nfireball._id = 3002\nreturn Actor.set_offset(fireball)"
                         |> Expect.equal (Err (WrongArgCount { expected = 4, got = 1 }))
             ]
-        , describe "Doors: define_object with is_door = true (Game/SystemHelpers.zak's _base_door, ported from _initObject's door_verbs and exitRoomFromDoor)" <|
+        , describe "Doors: define_object with is_door = true (Delores/SystemHelpers.zak's _base_door, ported from _initObject's door_verbs and exitRoomFromDoor)" <|
             let
                 -- Two paired doors and a selected actor. A test that
                 -- needs one open sets its state at once
@@ -1378,7 +1378,7 @@ suite =
                 \_ ->
                     Actor.actorZOrder 180 150 |> Expect.greaterThan (Actor.objectZOrder 74)
             ]
-        , describe "_create_hover_name(object) (Game/SystemHelpers.zak, ported from SystemHelpers.dinky -- the hover text / cursor sentence)" <|
+        , describe "_create_hover_name(object) (Delores/SystemHelpers.zak, ported from SystemHelpers.dinky -- the hover text / cursor sentence)" <|
             let
                 hover body =
                     runWithState body |> Result.map Tuple.first
@@ -1455,7 +1455,7 @@ suite =
                         """
                         |> Expect.equal (Ok (String "sign"))
             ]
-        , describe "_default_verb(object) (Game/SystemHelpers.zak -- registerVerbs' fallback chain, then _clickedDownAt's checks)" <|
+        , describe "_default_verb(object) (Delores/SystemHelpers.zak -- registerVerbs' fallback chain, then _clickedDownAt's checks)" <|
             let
                 defaultVerb fields =
                     runWithState ("return _default_verb(" ++ fields ++ ")") |> Result.map Tuple.first
@@ -1497,7 +1497,7 @@ suite =
                     defaultVerb ("{ " ++ verb "verb_look_at" ++ ", can_look_at = function(self, noun2): return false end }")
                         |> Expect.equal (Ok Nil)
             ]
-        , describe "_verbs_for(object) (Game/SystemHelpers.zak -- the verb pop-up's rows, real openVerbsFor)" <|
+        , describe "_verbs_for(object) (Delores/SystemHelpers.zak -- the verb pop-up's rows, real openVerbsFor)" <|
             let
                 -- Each row as "verb=label", joined with "|", so a whole
                 -- menu compares as one string.
@@ -1533,7 +1533,7 @@ suite =
                     rows "{ name = \"thing\", verb_look_at = \"not a function\", verb_use_desc = \"Enter Diner\" }"
                         |> Expect.equal (Ok (String ""))
             ]
-        , describe "Inventory (Game/InventoryHelpers.zak, ported from InventoryHelpers.dinky -- items are plain Zak tables, owned per actor)" <|
+        , describe "Inventory (Delores/InventoryHelpers.zak, ported from InventoryHelpers.dinky -- items are plain Zak tables, owned per actor)" <|
             let
                 run body =
                     runWithState body |> Result.map Tuple.first
@@ -1704,7 +1704,7 @@ suite =
 {-| A promoted scene object as `Engine.Actor.objectActor` builds it:
 `index` is its place in the scene JSON's `objects` (its id is
 `Engine.firstObjectId + index`), `zsort` its authored `zOrder`. Values in
-the `findAt` tests are copied from `Game/Scenes/*.json`.
+the `findAt` tests are copied from `Delores/Scenes/*.json`.
 -}
 sceneObject : Int -> String -> ( Float, Float ) -> Rect -> Int -> Actor
 sceneObject index name ( x, y ) hotspot zsort =

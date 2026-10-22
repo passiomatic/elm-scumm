@@ -47,8 +47,8 @@ freshWorld =
 mirrors `Test.Engine.Actor`'s own `runWithState` helper. `define_actor`/
 `define_scene`/`define_object`, and the click → walk → verb-dispatch
 orchestration (`exec_sentence`/`_on_actor_arrived`/`_call_verb`) are all
-real Zak source now (`Game/ActorHelpers.zak`/`SystemHelpers.zak`,
-`Game/Helpers.zak`'s own `point`), imported here via
+real Zak source now (`Delores/ActorHelpers.zak`/`SystemHelpers.zak`,
+`Delores/Helpers.zak`'s own `point`), imported here via
 `DefineHelpersFixture`'s own hand-synced mirror (`elm-test` can't fetch
 the real files the way `Main.elm` does).
 -}
@@ -181,7 +181,7 @@ checkVerbs fields =
 
 checkVerbsSuite : Test
 checkVerbsSuite =
-    describe "_check_verbs (Game/SystemHelpers.zak: real registerVerbs' warnings)"
+    describe "_check_verbs (Delores/SystemHelpers.zak: real registerVerbs' warnings)"
         [ test "a verb missing from master_verb_list, like DeloresDev's own spelling, is flagged" <|
             \_ ->
                 checkVerbs "{ default_verb = \"verb_lookat\", verb_lookat = function(self): return nil end }"
@@ -329,7 +329,7 @@ drop extra item target =
 
 useWithSuite : Test
 useWithSuite =
-    describe "two-object verbs (Game/SystemHelpers.zak: _drag_sentence / _on_item_dropped)"
+    describe "two-object verbs (Delores/SystemHelpers.zak: _drag_sentence / _on_item_dropped)"
         [ test "_drag_sentence: an item whose verb accepts the target owns the sentence, labeled from the verb's template" <|
             \_ ->
                 dragSentence "camera" "taylor"
@@ -456,7 +456,7 @@ useWithSuite =
 
 runScriptSuite : Test
 runScriptSuite =
-    describe "click → walk → react orchestration (Game/SystemHelpers.zak: exec_sentence / _on_actor_arrived / _call_verb)"
+    describe "click → walk → react orchestration (Delores/SystemHelpers.zak: exec_sentence / _on_actor_arrived / _call_verb)"
         [ test "_call_verb runs the matching verb function directly, with self = the target (not the acting actor)" <|
             \_ ->
                 let
@@ -1105,7 +1105,7 @@ walkboxPathfindingSuite =
 
 
 {-| Exercises `Actor.anchor`'s default (the feet, 45px below the center)
-against a real costume size (`Game/SpriteSheets/Delores.json`'s own, uniform
+against a real costume size (`Delores/SpriteSheets/Delores.json`'s own, uniform
 across all 414 frames: `64x100`) -- confirms the math worked out in the
 anchor-rename plan: a walk/click target lands the actor's *feet*, not its
 sprite-center, and `(0,0)` (no costume) stays a no-op, matching this
@@ -1511,7 +1511,7 @@ object fields =
 
 reachSuite : Test
 reachSuite =
-    describe "The reach before a verb (Game/SystemHelpers.zak: _reach_for / actor_quick_reach, real _callVerb + actorQuickReach)"
+    describe "The reach before a verb (Delores/SystemHelpers.zak: _reach_for / actor_quick_reach, real _callVerb + actorQuickReach)"
         [ test "a reach verb on an object with reach = REACH_LOW plays reach_low, then stand after REACH_TIME" <|
             \_ ->
                 reachAnimations (object "{ reach = REACH_LOW, verb_pick_up = function(self): return nil end }") "verb_pick_up"

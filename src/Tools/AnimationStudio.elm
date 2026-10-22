@@ -60,6 +60,7 @@ import Html.Events exposing (onCheck, onClick, onInput, preventDefaultOn)
 import Http
 import Json.Decode as Decode
 import List.Extra
+import Manifest
 import Phosphor
 import Task
 import Time
@@ -207,7 +208,7 @@ init lastAnimationFileName =
         Just fileName ->
             ( { model | costume = Loading }
             , Http.get
-                { url = "./Game/Costumes/" ++ fileName
+                { url = "./" ++ Manifest.baseFolder ++ "/Costumes/" ++ fileName
                 , expect = Http.expectJson GotRememberedCostume (Codec.decoder Animation.codec)
                 }
             )
@@ -224,7 +225,7 @@ startup.
 fetchSpriteSheetCmd : Costume -> Cmd Msg
 fetchSpriteSheetCmd costume =
     Http.get
-        { url = "./Game/SpriteSheets/" ++ costume.sheet ++ ".json"
+        { url = "./" ++ Manifest.baseFolder ++ "/SpriteSheets/" ++ costume.sheet ++ ".json"
         , expect = Http.expectJson GotSpriteSheet (Codec.decoder SpriteSheet.codec)
         }
 
@@ -823,7 +824,7 @@ viewCharacter sheet animation frameOf zoom =
                     , style "transform-origin" "top left"
                     , style "image-rendering" "pixelated"
                     ]
-                    (List.map (\( geometry, offset ) -> viewLayer ("./Game/SpriteSheets/" ++ sheet.image) geometry offset) layers)
+                    (List.map (\( geometry, offset ) -> viewLayer ("./" ++ Manifest.baseFolder ++ "/SpriteSheets/" ++ sheet.image) geometry offset) layers)
                 ]
 
 
@@ -1015,7 +1016,7 @@ viewThumbnail sheet isCurrent picked frameName =
                     [ style "width" (px geometry.frame.width)
                     , style "height" (px geometry.frame.height)
                     , style "transform" ("scale(" ++ String.fromFloat scale ++ ")")
-                    , style "background-image" ("url(\"./Game/SpriteSheets/" ++ sheet.image ++ "\")")
+                    , style "background-image" ("url(\"./" ++ Manifest.baseFolder ++ "/SpriteSheets/" ++ sheet.image ++ "\")")
                     , style "background-repeat" "no-repeat"
                     , style "background-position" (px -geometry.frame.x ++ " " ++ px -geometry.frame.y)
                     , style "image-rendering" "pixelated"

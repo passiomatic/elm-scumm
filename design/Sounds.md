@@ -11,7 +11,7 @@ How DeloresDev and TWP handle audio, what the Dinky scripts actually use, and th
 
   DeloresDev's engine source isn't public, so its side comes from the scripts, docs and data.
 - TWP (`engines/twp` in ScummVM, master as of 2026-10-13), fetched with `gh`: `soundlib.cpp`, `audio.{h,cpp}`, `syslib.cpp`, `object.cpp`, `scenegraph.cpp`, `motor.cpp`, `lip.cpp`, `twp.cpp`, `resmanager.{h,cpp}`, `savegame.cpp`.
-- This engine: `src/Engine/Animation.elm` (`triggers` already decoded), `Game/**/*.zak` (the commented-out calls).
+- This engine: `src/Engine/Animation.elm` (`triggers` already decoded), `Delores/**/*.zak` (the commented-out calls).
 
 Usage counts are `grep -w` over DeloresDev's `Scripts/`. Points marked *(inferred)* are readings of the code or scripts, not something stated in them. Points marked *(unverified)* still need checking.
 
@@ -104,7 +104,7 @@ Opening the pause or options screen pauses the `music`, `effects` and `voice` gr
 ### Timing dependencies
 
 - `breakwhilesound(uid)`: flush then wait (`Rooms/Bathroom.dinky:78-89`), `breakwhilesound(playSoundAt(SOUNDID(groan), delores))` (`Rooms/Alleyway.dinky:215`), also `Inventory.dinky:57`, `Yacks/Sandy.yack:129`, `Yacks/Lenore.yack:167`.
-- `while (isSoundPlaying(sid)) { actorQuickReach(...); breaktime(0.5, 0.75) }`: the sound's length paces an animation loop (`Rooms/MainStreet.dinky:138-147`, `Rooms/Alleyway.dinky:230-234`, `Rooms/PostOffice.dinky:165`). Our `Game/Scenes/PostOffice.zak` port fakes this with a fixed count.
+- `while (isSoundPlaying(sid)) { actorQuickReach(...); breaktime(0.5, 0.75) }`: the sound's length paces an animation loop (`Rooms/MainStreet.dinky:138-147`, `Rooms/Alleyway.dinky:230-234`, `Rooms/PostOffice.dinky:165`). Our `Delores/Scenes/PostOffice.zak` port fakes this with a fixed count.
 
 ### The FMOD project (our audio source)
 
@@ -181,7 +181,7 @@ Evidence for how an engine without FMOD covers the same ground. The ScummVM port
 
 The starting point; the [roadmap](#roadmap) has what's been done since.
 
-- No audio at all. Sound calls in `Game/` are commented out with `-- not ported: no audio yet`: `playSound`, `playSoundAt`, `breakwhilesound`, `isSoundPlaying`, `door_sound`, `music_pool`, `ambient_sound`, `footstep_sound`, `jibber_sid`, `triggerSound`.
+- No audio at all. Sound calls in `Delores/` are commented out with `-- not ported: no audio yet`: `playSound`, `playSoundAt`, `breakwhilesound`, `isSoundPlaying`, `door_sound`, `music_pool`, `ambient_sound`, `footstep_sound`, `jibber_sid`, `triggerSound`.
 - `Animation.Layer.triggers` is decoded and saved, but nothing fires it.
 - Native names in Zak would follow our own conventions (e.g. a `Sound` module) rather than Dinky's; that's for the API design step.
 
@@ -342,7 +342,7 @@ Work happens on the `audio` branch. Each phase ends with a commit and a stop for
 
 ### Phase 1: asset pipeline (done)
 
-`scripts/convert_sounds.py` (run with `make sounds`; `DELORESDEV` defaults to `../DeloresDev`) bakes the FMOD project into `Game/Sounds/`:
+`scripts/convert_sounds.py` (run with `make sounds`; `DELORESDEV` defaults to `../DeloresDev`) bakes the FMOD project into `Delores/Sounds/`:
 - `Sounds.json`, the event table: per event path, its group, positional flag, gain in dB, and variants. Each variant has its MP3 file, exact sample count, duration, and loop points or `null`.
 - 188 MP3s for 99 events, 39 MB, under folders that mirror the event paths (`objects/doors/door_open.mp3`; variants get `-1`, `-2`…).
 
@@ -479,8 +479,8 @@ Until then, natives couldn't reach the game: they queued `sound_play`, `sound_st
 - **The boot asks for `Time.now` once everything has loaded** (`ReadyToPlay`), and `lastFrameTime` starts there. So a sound the boot scripts start gets a real start time; before, `lastFrameTime` began at the Unix epoch. The same time seeds Zak's and the sounds' random generators, which replaced the separate `GotRandomSeed` request (one time request in all). A JS flag (`Date.now()` at page load) was considered and rejected: it's the page-load time, off by however long loading takes, so boot-started sounds would begin that far into their files.
 
 **Zak content:**
-- **`Game/Sounds.zak`** ports `DefineSounds.dinky`: `const Sounds = { door_open = Sound.define(...), ... }`, with names in snake_case. It has 96 of the 110 definitions: the 14 `jibber_*` talk-blips are left out, since their audio isn't in the source project and they'd only warn at every boot. `Boot.zak` includes it right after `Helpers.zak`, as `Boot.dinky:19` imports it early.
-- **`Thread.wait_while_sound(sound)`** in `Game/SystemHelpers.zak` is `breakwhilesound`.
+- **`Delores/Sounds.zak`** ports `DefineSounds.dinky`: `const Sounds = { door_open = Sound.define(...), ... }`, with names in snake_case. It has 96 of the 110 definitions: the 14 `jibber_*` talk-blips are left out, since their audio isn't in the source project and they'd only warn at every boot. `Boot.zak` includes it right after `Helpers.zak`, as `Boot.dinky:19` imports it early.
+- **`Thread.wait_while_sound(sound)`** in `Delores/SystemHelpers.zak` is `breakwhilesound`.
 - **PostOffice's mailbox break** is ported as the end-to-end check: `let sid = Sound.play(Sounds.break_mailbox)` and `while Sound.is_playing(sid):`, replacing the fixed three reaches.
 
 **The debug keys are gone.**
@@ -498,7 +498,7 @@ Checks:
 
 **Local sounds stop on scene exit.** The scene change in `Main` calls `Sound.stopLocal` before the old scene's `exit` runs, as DeloresDev's `_exitRoom` calls `stopLocalSounds()` (`SystemHelpers.dinky:396`). It's an engine rule, not a script call (decided 2026-10-14), so no scene change can skip it. What `exit` and `enter` start plays on, and so does anything started with `play_global`.
 
-**Animation frame triggers call `_on_animation_trigger(actor, name)`** in Zak (`Game/SystemHelpers.zak`), DeloresDev's `_triggerSound`:
+**Animation frame triggers call `_on_animation_trigger(actor, name)`** in Zak (`Delores/SystemHelpers.zak`), DeloresDev's `_triggerSound`:
 - `"step"` plays the actor's `footstep_sound` at the actor; `nil` means none (DeloresDev's Ending sets it to 0);
 - any other name goes to the actor's `trigger_sound(self, name)`, which ignores the names it doesn't know (`@1`, `@soundEyeDrop`: no DeloresDev script handles them either).
 
@@ -512,7 +512,7 @@ The name follows `_on_trigger` and `_on_actor_arrived` (decided 2026-10-14); "an
 
 **A flat animation's own `triggers` are decoded too** (`Animation.triggers`). Only `DeloresVomitAnimation`'s `vomit_right` has any (`liquid_spill`). The converter used to keep their `NULL`s as strings, unlike a layer's; now it writes `null` for both.
 
-**Actors (`Game/Actors.zak`):**
+**Actors (`Delores/Actors.zak`):**
 - `footstep_sound`: `footstep_normal` for Delores and George, `footstep_ransome` for Ransome. Willie's walk has only `@1`, so he walks silently, as in DeloresDev.
 - `trigger_sound`: Delores's eight non-positional sounds (`low_boom`, `liquid_spill`, `kick_can` and the dance ones), and `coin_flip` for the Sheriff and the Coroner and `mail_package` for George, both played at the actor. They're all ported now, even for actors not in a scene yet (decided 2026-10-14).
 
@@ -532,8 +532,8 @@ Checks:
 Planned and decided 2026-10-14: music and ambience through a scene-entry hook, then the system sounds (doors, pickup, interface beeps), then the commented-out calls in ported code, one commit per file. Sounds whose code isn't ported yet stay with their features: the neon and Diner sign loops (light switching), the valve and hydrant scrapes (loosen and tighten), the radio's `water_pour` and `kscum_music`, the letter's `mailbox_drop`.
 
 **Music and ambience (done).**
-- **`_on_enter_scene(scene, from_door)`** (`Game/SystemHelpers.zak`) is DeloresDev's `_enterRoom` stage 2. `Engine.Scene.runEnter` now calls it instead of the scene's `enter`. It starts the scene's `music_pool` and `ambient_sound`, stops the ambience if the scene has none, then runs `enter`, in the same scene-owned thread. Future entry logic (closeups, `enter_at_time`) goes there too.
-- **`Game/SoundHelpers.zak`** ports `startMusicPool`, `startAmbient` and `stopAmbient`, and the five pools. Both play global, so the town music and a shared ambience carry on across scenes. The rest of `SoundHelpers.dinky` (`playMusic`, `playRoomMusic` ducking, the suspend flags) comes with the scenes that use it (decided 2026-10-14).
+- **`_on_enter_scene(scene, from_door)`** (`Delores/SystemHelpers.zak`) is DeloresDev's `_enterRoom` stage 2. `Engine.Scene.runEnter` now calls it instead of the scene's `enter`. It starts the scene's `music_pool` and `ambient_sound`, stops the ambience if the scene has none, then runs `enter`, in the same scene-owned thread. Future entry logic (closeups, `enter_at_time`) goes there too.
+- **`Delores/SoundHelpers.zak`** ports `startMusicPool`, `startAmbient` and `stopAmbient`, and the five pools. Both play global, so the town music and a shared ambience carry on across scenes. The rest of `SoundHelpers.dinky` (`playMusic`, `playRoomMusic` ducking, the suspend flags) comes with the scenes that use it (decided 2026-10-14).
 - The five ported scenes set `music_pool = "town"`; the Diner and PostOffice use `ambient_inside`, the streets `ambient_town`.
 - Checked in Chromium: the town music starts once its file has loaded on demand, and keeps playing from the Diner to MainStreet; the inside ambience stops there and the town one starts.
 
@@ -553,7 +553,7 @@ Planned and decided 2026-10-14: music and ambience through a scene-entry hook, t
 - **Alleyway:** `flicker_fluorescent` each time the neon flickers on, and the valve's `groan`, waited on (`Thread.wait_while_sound`).
 - **MainStreet:** the hydrant's `water_dripping` loop on entry while it leaks, `water_fill_glass`, and `quiet_glitch` in the green hydrant's flashback.
 - **Inventory:** the camera's `take_photo`, `toss_trash` at the trash, and drinking from the glass: `drinking`, waited on before the 5.5 s pause (DeloresDev does both), then `vomit`. The vomit's `liquid_spill` plays through the animation trigger (phase 5).
-- No `-- not ported: no audio yet` is left in `Game/`. The puzzle chart's photo node no longer misses its sound.
+- No `-- not ported: no audio yet` is left in `Delores/`. The puzzle chart's photo node no longer misses its sound.
 
 **The music starts at 25% volume** (`Sound.defaultMusicVolume`, decided 2026-10-14): at full volume it covered everything else. It's the `music` group's mix volume, which DeloresDev's options slider sets, so a slider would replace it; `paused` follows it, as there. The FMOD project's music bus is at 0 dB, and DeloresDev's default mix is in its engine. Checked in Chromium: `music/town` reaches `elm-audio` at 0.287 (0.25 × its +1.2 dB gain).
 

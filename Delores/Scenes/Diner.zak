@@ -212,7 +212,7 @@ let Diner = define_scene("Diner", {
 
     # Real `door_verbs = YES`/`to_door = @MainStreet.dinerDoor`
     # (Diner.dinky:217-225): open, close and use come from `is_door`
-    # (Game/SystemHelpers.zak's `_base_door`).
+    # (Delores/SystemHelpers.zak's `_base_door`).
     MainStreetDoor = define_object("MainStreetDoor", {
         name = "door",
         photo_name = "the Diner door",

@@ -1,7 +1,7 @@
 module Engine.Natives.System exposing (natives)
 
 {-| The engine's global natives, as TWP's `syslib.cpp`: `time()`, and the
-semi-private ones `Game/ActorHelpers.zak` and `Game/SystemHelpers.zak`
+semi-private ones `Delores/ActorHelpers.zak` and `Delores/SystemHelpers.zak`
 build on (`_create_actor`, `_attach_scene`, `_register_global`). A
 leading underscore marks a name scripts aren't meant to call themselves:
 `define_actor` and `define_scene` are the entry points.
@@ -59,7 +59,7 @@ time args world =
 {-| `_create_actor(name, table)`, TWP's `createActor`: puts a new
 character in the game, with `table` as its own, stamps its id (`_id`) and
 name (`_key`) on the table, and binds `name` as a global. `define_actor`
-(`Game/ActorHelpers.zak`) calls it before anything else it does to the
+(`Delores/ActorHelpers.zak`) calls it before anything else it does to the
 character. Gives the table back.
 -}
 createActor : List Value -> World Game -> Result Problem ( Value, World Game )

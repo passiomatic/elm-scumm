@@ -24,7 +24,7 @@ import Engine.Natives.Scene as SceneNatives
 
 
 {-| `define_actor`/`define_scene`/`define_object` are real Zak source now
-(`Game/ActorHelpers.zak`/`SystemHelpers.zak`), fetched like any other
+(`Delores/ActorHelpers.zak`/`SystemHelpers.zak`), fetched like any other
 `.zak` file -- every synthetic `sources`/`testSources` dict below that
 calls them needs these two entries too (via `DefineHelpersFixture`'s own
 hand-synced mirror, since `elm-test` can't fetch the real files the way
@@ -49,13 +49,13 @@ booting shouldn't depend on the real
 game's actual dialogue, just on there being a `$Hero`/`Sheriff` actor and
 a `Diner` scene shaped the way the assertions below expect.
 
-Keyed by relative-to-`Game/` path, matching `Manifest.sources`' own
+Keyed by relative-to-`Delores/` path, matching `Manifest.sources`' own
 convention -- `"Boot.zak"` is the one `Boot.run` actually runs;
 it `include`s `"Scenes/Diner.zak"` itself (proving both the same
 cross-file "later file sees an earlier file's globals" property the
 old, external `sourceUrls` list used to guarantee externally, *and*
 that a subfolder file's own include call names its real path, matching
-`Game/Boot.zak`'s own real `include("Scenes/Diner.zak")`), and defines
+`Delores/Boot.zak`'s own real `include("Scenes/Diner.zak")`), and defines
 the now-required `main`.
 
 `define_actor`/`define_scene` bind their own result into the global frame

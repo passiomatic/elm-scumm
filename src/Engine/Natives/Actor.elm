@@ -518,7 +518,7 @@ its use position by `{ x, y }` from its position, which itself stays put
 With no `time` (or 0) the shift is at once, and stops a slide under way.
 With a `time` in seconds, the offset slides there from wherever it is,
 along `curve`: `LINEAR`, `EASE_IN`, `EASE_OUT` or `EASE_INOUT`
-(`Game/Helpers.zak`, `easing`), `Engine.Motor.slide`. It doesn't
+(`Delores/Helpers.zak`, `easing`), `Engine.Motor.slide`. It doesn't
 wait: a script that needs the slide over waits `time` itself, as
 DeloresDev's scripts do with `breaktime`.
 -}
@@ -554,7 +554,7 @@ setOffset args world =
 
 
 {-| A slide's curve from its name in scripts (`LINEAR`, `EASE_IN`,
-`EASE_OUT`, `EASE_INOUT` in `Game/Helpers.zak`), or `Nothing` for any
+`EASE_OUT`, `EASE_INOUT` in `Delores/Helpers.zak`), or `Nothing` for any
 other name. These are DeloresDev's interpolation constants
 (`Defines.dinky`):
 

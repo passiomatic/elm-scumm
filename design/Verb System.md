@@ -7,13 +7,13 @@ How DeloresDev's verb system works, where this engine's own verb pipeline stands
 ## Current engine status
 
 - **The hover text (cursor sentence) is built in Zak** (phase 1, done):
-  - On every `MouseMoved`, `Main.createHoverText` calls `_create_hover_name(object)` (DeloresDev's exact signature) in `Game/SystemHelpers.zak` through `Engine.queryGlobal`, for a room object or an inventory item alike, and shows the returned string in `hoverText`, drawn at the mouse by `Engine.Ui.HoverText.view` (DeloresDev's `createHoverText`/`positionHoverText`).
+  - On every `MouseMoved`, `Main.createHoverText` calls `_create_hover_name(object)` (DeloresDev's exact signature) in `Delores/SystemHelpers.zak` through `Engine.queryGlobal`, for a room object or an inventory item alike, and shows the returned string in `hoverText`, drawn at the mouse by `Engine.Ui.HoverText.view` (DeloresDev's `createHoverText`/`positionHoverText`).
   - `_create_hover_name` follows DeloresDev's rule: no `name` → nothing; a default verb the object doesn't have, or whose `can_*` says no → nothing; `<verb>_desc` replaces the sentence; otherwise `master_verb_names[verb] + " " + name`. `name` can be a function (`get_value`).
   - `_replace_object_item` (the `$NOUN1$/$NOUN2$` template filler) labels a drag's sentence (below). The old click-to-arm "Use X with" path is gone.
   - Content now carries DeloresDev's names: "door" + `verb_use_desc` "Leave the Diner"/"Enter Diner", "hot dog", "radio", "menu", "fireballs". Dave has a placeholder `verb_talk_to` until Yack.
   - The call is read-only: its returned state is dropped, except for `Debug.log*` output. An error is logged on every mouse move, on purpose.
   - `Verb.line`/`Verb.name` are gone; the labels live in `master_verb_names`. `Actor.name` isn't shown on screen anymore (the say line dropped its "Name: " prefix); SaveGame still reads it.
-- **The default verb is resolved in Zak**, by `_default_verb(object)` (`Game/SystemHelpers.zak`). Hover and left-click both use it, so they always agree:
+- **The default verb is resolved in Zak**, by `_default_verb(object)` (`Delores/SystemHelpers.zak`). Hover and left-click both use it, so they always agree:
   - It uses `default_verb`, or else the first verb the object has from `registerVerbs`' chain (VH:238-261): `verb_look_at`, `verb_examine`, `verb_read`, `verb_look_at_far`, `verb_instant`, `verb_walk_to`.
   - Then it applies `_clickedDownAt`'s checks (SH:997): the object must have that verb as a function, and its `can_*` must say yes. Otherwise it returns `nil`.
   - It's resolved on every call, not stamped at definition time as `registerVerbs` does.
@@ -27,13 +27,13 @@ How DeloresDev's verb system works, where this engine's own verb pipeline stands
   - **Reach:** `_call_verb` plays a reach first (`_reach_for` → `actor_quick_reach`, SH:777-793 and ActorHelpers:83-120): `reach_low/med/high` from the object's `reach` field (default `REACH_MED`), for `REACH_TIME = 0.25` in its own thread, then `stand`. Skipped for `verb_no_reach` verbs, inventory items, a walking actor and `REACH_NONE` (`0` here, since Zak can't tell a `nil` field from a missing one). `reach_tid`/`actorStopReach` aren't ported. `_call_verb` now takes the acting actor, like the real `_callVerb(actor, …)`.
   - JSON-only objects with no `define_object` reply "Nothing happens." to a left click without walking, and open no pop-up (`Main.clickedOutsideMenu`).
 - **Two-object verbs, by drag-and-drop** (DeloresDev's `dragInventory`, UI:204-270):
-  - While an item is dragged, its icon follows the mouse, and the hover text is the label of the sentence a drop would run, asked on every move from `_drag_sentence(item, target)` (`Game/SystemHelpers.zak`). The target is another item, else the room object or actor under the mouse.
+  - While an item is dragged, its icon follows the mouse, and the hover text is the label of the sentence a drop would run, asked on every move from `_drag_sentence(item, target)` (`Delores/SystemHelpers.zak`). The target is another item, else the room object or actor under the mouse.
   - `_drag_sentence` tries each verb of `verb_use_with_list` in order, on the target first, then on the item. The owner needs a `can_*` that accepts the other noun (`_can_use_with`); a missing one means no. It returns `{ verb, noun1, noun2, label }`, with the owner as `noun1`, or `nil`.
   - Dropping calls `_on_item_dropped(item, target)`, which runs that sentence through `exec_sentence`, as a new action. A drop that makes no sentence does nothing, and the current action carries on.
   - `exec_sentence` walks to whichever noun is in the room, and `_on_actor_arrived` checks the distance to it. `_call_verb` re-checks the pair, since things can change during the walk, and runs `noun1.verb(noun1, noun2)`.
   - Unlike DeloresDev, the sentence is found in one place only, with one rule, and nothing is remembered between two mouse moves, so there's no stale drop target.
   - **Authoring convention:** a label template fills `$NOUN1$` with the verb's owner, so it reads right only when the verb sits on its usual side: "Give to $NOUN2$" on the item, "Show $NOUN1$ the $NOUN2$" on the person.
-  - First use: the camera's `verb_take_photo` (`Game/Items.zak`), a minimal port of `takePhoto`.
+  - First use: the camera's `verb_take_photo` (`Delores/Items.zak`), a minimal port of `takePhoto`.
 - **`verb_no_walk_to`** (look at far, take photo, instant, dance) doesn't walk: `exec_sentence` turns the actor toward the noun in the room (`_face_toward`, TWP's `getFacingToFaceTo`, which doesn't see an object's `Actor.set_offset`) and runs the verb.
 - **Gaps in the current pipeline:**
   - `_call_verb` doesn't check `can_*` yet; left-click and hover do, through `_default_verb`. The name `can_<base>` was decided in `design/Engine Implementation.md`.
@@ -186,5 +186,5 @@ The "Verbs" section of `design/Engine Implementation.md` is partly out of date a
 - It describes `Engine.Verb` as a closed 8-variant type. Verbs are plain strings now, and Elm names none of them (`src/Verb.elm` and `Engine.VerbId` are gone).
 - It lists `Actor.use_position(actor, position, direction)` as a setter. The setter is now `set_use_position`; `use_position` is the getter.
 - It refers to `_x`/`_y`. Those are now `_position`, adjusted for the anchor.
-- It says the distance-gated reach check has "zero trace". It now exists in `Game/SystemHelpers.zak`.
+- It says the distance-gated reach check has "zero trace". It now exists in `Delores/SystemHelpers.zak`.
 - It records the `verb_lookat` vs `verb_look_at` naming as open. The code settled on underscored names (`verb_look_at`).

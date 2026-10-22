@@ -78,7 +78,7 @@ all =
 
 
 {-| Where the Diner door puts Delores on MainStreet: `dinerDoor`'s position
-plus its use position, in `Game/Scenes/MainStreet.json`.
+plus its use position, in `Delores/Scenes/MainStreet.json`.
 -}
 mainStreetDinerDoor : Vec2
 mainStreetDinerDoor =
@@ -86,7 +86,7 @@ mainStreetDinerDoor =
 
 
 {-| Where MainStreet's door puts Delores in the Diner: `MainStreetDoor`'s
-position plus its use position, in `Game/Scenes/Diner.json`.
+position plus its use position, in `Delores/Scenes/Diner.json`.
 -}
 dinerDoor : Vec2
 dinerDoor =

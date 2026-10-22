@@ -34,7 +34,7 @@ DeloresDev draws all its text with `createTextImage(font, text, flags)`. That re
   - `ALIGN_LEFT|800`: left-aligned, wrapped at 800 px;
   - at screen point (290, 580), black, rotated −3.5°, with nearest-neighbor filtering (`imageFilter(image, 1)`).
 - **Two glyphs come from sprites** rather than the font: `fontAddImage(NOTE_FONT, "●", UI_SHEET+":text_rarrow", …)` and `"✓"` → `text_checkmark_big` (`Boot.dinky:122-123`). Both sprites are in DeloresDev's `GameSheet`, which we haven't copied.
-- The story state itself is already ported as `Game/Note.zak` (`design/Stories.md`). Today the assignment's `verb_read` is a stand-in: Delores reads the list out.
+- The story state itself is already ported as `Delores/Note.zak` (`design/Stories.md`). Today the assignment's `verb_read` is a stand-in: Delores reads the list out.
 
 ### Book (`Book.dinky:38-61`)
 

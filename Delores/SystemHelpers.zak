@@ -458,10 +458,10 @@ end
 #  Naming alone is easy to miss mid-file, so every `_on_*` function's own
 #  doc comment also leads with a grep-able `# ENGINE-CALLED --` line
 #  naming exactly which Elm call site invokes it and stating that nothing
-#  in Game/*.zak should call it directly -- `grep -rn "ENGINE-CALLED"
-#  Game/*.zak` lists every engine-fired entry point in the whole game
+#  in Delores/*.zak should call it directly -- `grep -rn "ENGINE-CALLED"
+#  Delores/*.zak` lists every engine-fired entry point in the whole game
 #  source. Any new `_on_*` function added later (here or in another
-#  Game/*.zak file) should lead with the same tag.
+#  Delores/*.zak file) should lead with the same tag.
 #
 #  Scope, deliberately narrower than the real reference for now: no
 #  `okverb_*`/`preverb_*` gating in `_call_verb` for a one-object verb (a
@@ -867,7 +867,7 @@ end
 
 # ENGINE-CALLED -- Main.elm invokes this directly (`callZak
 # "_on_object_clicked" [...]`, from `MouseClicked`), for a scene object or
-# an inventory item alike; nothing in Game/*.zak should call it. See this
+# an inventory item alike; nothing in Delores/*.zak should call it. See this
 # file's own header for the `_on_` naming convention every such entry
 # point follows.
 #
@@ -1083,7 +1083,7 @@ end
 
 # ENGINE-CALLED -- Main.elm invokes this directly (`callZak
 # "_on_actor_arrived" [...]`), when an actor's walk ends, a walk to where
-# it already stood included (the next frame); nothing in Game/*.zak should
+# it already stood included (the next frame); nothing in Delores/*.zak should
 # call it. See this
 # file's own header for the `_on_` naming convention every such entry
 # point follows.

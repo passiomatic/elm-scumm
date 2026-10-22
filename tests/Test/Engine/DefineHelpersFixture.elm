@@ -1,7 +1,7 @@
 module Test.Engine.DefineHelpersFixture exposing (actorHelpersSource, helpersSource, inScene, inventoryHelpersSource, loadHelpers, seedScenes, soundHelpersSource, soundTable, soundsSource, systemHelpersSource, testGame)
 
-{-| Hand-synced mirrors of `Game/ActorHelpers.zak`/`Game/SystemHelpers.zak`/
-`Game/Helpers.zak`'s own functional Zak code -- same shape as
+{-| Hand-synced mirrors of `Delores/ActorHelpers.zak`/`Delores/SystemHelpers.zak`/
+`Delores/Helpers.zak`'s own functional Zak code -- same shape as
 `Test.Engine.BankFixture.json` (a real file's content, kept here as a
 plain string since `elm-test` can't fetch/read the real `.zak` files at
 test time the way `Main.elm`'s own `Engine.Assets.fetchText` does).
@@ -9,7 +9,7 @@ Doc-comment prose from the real files (the anchor-math hotspot
 derivation, the `Bank.zak` naming divergences, the flattening/
 default-verb open questions) isn't reproduced here -- tests only need the
 functional behavior, not the design story; see the real files for that.
-`helpersSource` mirrors all of `Game/Helpers.zak`'s functional code
+`helpersSource` mirrors all of `Delores/Helpers.zak`'s functional code
 (`error`/`print`/`point`, the direction and `FX_*` constants) -- import
 it before `systemHelpersSource`, the same order `Boot.zak` uses, since
 `SystemHelpers.zak` calls into it (`exec_sentence`'s `point`). The `is_*`
@@ -23,17 +23,17 @@ runs these sources explicitly instead, via `loadHelpers`, mirroring
 exactly how `Boot.zak` itself pulls them in for real. `systemHelpersSource` also carries the click →
 walk → verb-dispatch orchestration (`exec_sentence`/`_on_actor_arrived`/
 `_call_verb`) that used to be Elm-side (`Engine.Actor.runScript`/
-`resolvePendingVerb`/`dispatchVerb`) before it moved into `Game/
+`resolvePendingVerb`/`dispatchVerb`) before it moved into `Delores/
 SystemHelpers.zak` for real.
 
-`soundHelpersSource` mirrors `Game/SoundHelpers.zak`, which
-`_on_enter_scene` calls; `soundsSource` stands in for `Game/Sounds.zak`
+`soundHelpersSource` mirrors `Delores/SoundHelpers.zak`, which
+`_on_enter_scene` calls; `soundsSource` stands in for `Delores/Sounds.zak`
 ahead of it (see its own doc). Entering a scene stops the ambience and
 opening a door and picking up an item play a sound, so a test that does
 any of these needs
 `Engine.Natives.Sound.natives` in its world.
 
-`inventoryHelpersSource` mirrors `Game/InventoryHelpers.zak` -- import it
+`inventoryHelpersSource` mirrors `Delores/InventoryHelpers.zak` -- import it
 after `systemHelpersSource`, like `Boot.zak` does: `exec_sentence` calls
 its `in_inventory`.
 
@@ -239,7 +239,7 @@ actorHelpersSource =
     """
 
 
-{-| Stands in for `Game/Sounds.zak`: only the ids the other sources read,
+{-| Stands in for `Delores/Sounds.zak`: only the ids the other sources read,
 as the plain paths `Sound.define` returns, so loading the helpers needs
 no `Sound` natives.
 -}

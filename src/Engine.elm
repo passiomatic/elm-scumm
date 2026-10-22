@@ -16,6 +16,7 @@ module Engine exposing
     , isInputLocked
     , sceneThreadsOwner
     , startGlobalThread
+    , startFieldThread
     , startThread
     , queryGlobal
     , queryField
@@ -241,6 +242,26 @@ startGlobalThread owner name args world =
 
         Nothing ->
             logError ("Undefined Zak global: " ++ name) world
+
+
+{-| `startThread` on a function the game keeps in a field of one of its
+global tables, such as `Inventory.on_drop`, as `queryField` does for
+`queryGlobal`. No global `tableName` changes nothing: the game doesn't
+have that part. A table without the field is logged as an error.
+-}
+startFieldThread : Zak.ThreadOwner -> String -> String -> List Value -> World game -> World game
+startFieldThread owner tableName fieldName args world =
+    case Zak.getGlobal tableName world of
+        Just table ->
+            case Zak.getField fieldName table world of
+                Just fnValue ->
+                    startThread owner fnValue args world
+
+                Nothing ->
+                    logError ("Undefined Zak field: " ++ tableName ++ "." ++ fieldName) world
+
+        Nothing ->
+            world
 
 
 logError : String -> World game -> World game

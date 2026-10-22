@@ -7,11 +7,11 @@ To the engine, an inventory is a view: a function that, given an actor, says whi
 ## What the engine needs
 
 1. **A sprite sheet called `Inventory`**: `SpriteSheets/Inventory.json` and `SpriteSheets/Inventory.png` in the game folder, holding every item's icon as a named frame. The JSON is a [TexturePacker](https://www.codeandweb.com/texturepacker) sprite sheet, exported in its "JSON (Hash)" format: a `frames` table, keyed by frame name, each frame with its `frame`, `spriteSourceSize`, and `sourceSize`, plus a `meta` table naming the `image`.
-2. **A global table `Inventory`** with a `view` function (below).
+2. **A global table `Inventory`** with a `view` function, and `on_drag` and `on_drop` functions for dragging items (below).
 
-Both are optional. A game without either one has no inventory row, and no error: the engine simply never asks. An `Inventory` table without a `view` function, though, is a mistake, and the engine logs it.
+Both are optional. A game without either one has no inventory row, and no error: the engine simply never asks. An `Inventory` table without one of these functions, though, is a mistake, and the engine logs it when it needs that function.
 
-Clicking and dragging items goes through the same input hooks as clicking scene objects: see [Input](Input.md).
+Pointing at and clicking items goes through the same input hooks as scene objects: see [Input](Input.md).
 
 ## Inventory.view(actor)
 
@@ -34,7 +34,35 @@ The engine calls it once per frame, as soon as an actor has been selected, so a 
 
 It's a query: whatever it changes is thrown away once it returns, apart from what it logs with `Debug.log`. Keep it quick, since it runs every frame. An entry that isn't an `{ item, icon }` table with a string `icon` is skipped, and so is one whose `icon` the sprite sheet doesn't have. An error inside it is logged every frame until it's fixed, and the row stays empty meanwhile.
 
-`Inventory` is an ordinary table: the engine only reads its `view`, so the game is free to keep its own inventory functions on it too.
+## Inventory.on_drag(item, target)
+
+Asked on every mouse move while the player drags `item` over `target`: another item, a scene object, or an actor (never `item` itself). Returns the text to show, such as `"Use key with door"`, or `nil` when dropping `item` on `target` would do nothing. While it returns `nil`, letting go does nothing.
+
+Like `view`, it's a query: whatever it changes is thrown away once it returns, apart from what it logs with `Debug.log`.
+
+## Inventory.on_drop(item, target)
+
+The player dropped `item` on `target`. Only called when `on_drag(item, target)` gave some text. It runs as the player's new action: whatever the player's actor was doing stops, as for a click.
+
+```
+const Inventory = {
+    view = function(actor): ... end,
+    on_drag = function(item, target):
+        if item == key and target == door:
+            return "Use key with door"
+        end
+        return nil
+    end,
+    on_drop = function(item, target):
+        Actor.walk_to(Actor.current(), target)
+        Thread.wait_while_walking(Actor.current())
+        Actor.set_state(target, "open")
+        return nil
+    end
+}
+```
+
+`Inventory` is an ordinary table: the engine only reads `view`, `on_drag` and `on_drop`, so the game is free to keep its own inventory functions on it too.
 
 ## Items
 

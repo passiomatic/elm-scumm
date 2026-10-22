@@ -288,7 +288,7 @@ useWith extra =
     }
 
 
-{-| `_drag_sentence(item, target)`'s verb, the key of its `noun1`, and its
+{-| `_drop_sentence(item, target)`'s verb, the key of its `noun1`, and its
 label, or `Nothing` for no sentence.
 -}
 dragSentence : String -> String -> Maybe ( String, String, String )
@@ -300,7 +300,7 @@ dragSentence item target =
         field name sentence world =
             Zak.getField name sentence world
     in
-    case Engine.queryGlobal "_drag_sentence" [ ctx.value item, ctx.value target ] ctx.world of
+    case Engine.queryGlobal "_drop_sentence" [ ctx.value item, ctx.value target ] ctx.world of
         Ok ( Table sentence, world ) ->
             case ( Zak.getField "verb" (Table sentence) world, Zak.getField "noun1" (Table sentence) world |> Maybe.andThen (\noun1 -> field "_key" noun1 world), Zak.getField "label" (Table sentence) world ) of
                 ( Just (String verb), Just (String owner), Just (String label) ) ->
@@ -313,8 +313,21 @@ dragSentence item target =
             Nothing
 
 
-{-| Drops `item` on `target` (`_on_item_dropped`) and gives back the
-changes and the world.
+{-| What `Inventory.on_drag(item, target)` gives back.
+-}
+onDrag : String -> String -> Maybe Value
+onDrag item target =
+    let
+        ctx =
+            useWith ""
+    in
+    Engine.queryField "Inventory" "on_drag" [ ctx.value item, ctx.value target ] ctx.world
+        |> Maybe.andThen Result.toMaybe
+        |> Maybe.map Tuple.first
+
+
+{-| Drops `item` on `target` (`Inventory.on_drop`, as a thread, as the
+engine runs it) and gives back the errors logged and the world.
 -}
 drop : String -> String -> String -> ( List String, World Game, { world : World Game, value : String -> Value, actors : Dict ActorId Actor } )
 drop extra item target =
@@ -322,36 +335,42 @@ drop extra item target =
         ctx =
             useWith extra
 
-        ( changes, world ) =
-            callGlobal "_on_item_dropped" [ ctx.value item, ctx.value target ] (context ctx.world ctx.actors)
+        world =
+            ctx.world
+                |> Zak.updateGame (\g -> { g | actors = Dict.union ctx.actors g.actors })
+                |> Engine.startFieldThread Engine.gameThreadsOwner "Inventory" "on_drop" [ ctx.value item, ctx.value target ]
     in
-    ( changes, world, ctx )
+    ( logged LogError world, world, ctx )
 
 
 useWithSuite : Test
 useWithSuite =
-    describe "two-object verbs (Delores/SystemHelpers.zak: _drag_sentence / _on_item_dropped)"
-        [ test "_drag_sentence: an item whose verb accepts the target owns the sentence, labeled from the verb's template" <|
+    describe "two-object verbs (Delores: _drop_sentence, Inventory.on_drag / on_drop)"
+        [ test "_drop_sentence: an item whose verb accepts the target owns the sentence, labeled from the verb's template" <|
             \_ ->
                 dragSentence "camera" "taylor"
                     |> Expect.equal (Just ( "verb_take_photo", "camera", "Take photo of Taylor" ))
-        , test "_drag_sentence: the target is tried before the item, for the same verb" <|
+        , test "_drop_sentence: the target is tried before the item, for the same verb" <|
             \_ ->
                 dragSentence "bottle" "taylor"
                     |> Maybe.map (\( verb, owner, _ ) -> ( verb, owner ))
                     |> Expect.equal (Just ( "verb_give_to", "Taylor" ))
-        , test "_drag_sentence: verbs are tried in verb_use_with_list order (give to before toss)" <|
+        , test "_drop_sentence: verbs are tried in verb_use_with_list order (give to before toss)" <|
             \_ ->
                 -- Taylor refuses the camera's give_to: only the bottle's toss fits the assignment.
                 ( dragSentence "bottle" "taylor" |> Maybe.map (\( verb, _, _ ) -> verb), dragSentence "bottle" "assignment" |> Maybe.map (\( verb, _, _ ) -> verb) )
                     |> Expect.equal ( Just "verb_give_to", Just "verb_toss" )
-        , test "_drag_sentence: a verb with no can_* never fits, and a can_* that refuses doesn't either" <|
+        , test "_drop_sentence: a verb with no can_* never fits, and a can_* that refuses doesn't either" <|
             \_ ->
                 -- Onto the bottle, the marker could be dropped in (no can_drop_in) or tossed
                 -- (refused); the camera refuses the marker (no_photo).
                 ( dragSentence "marker" "bottle", dragSentence "camera" "marker" )
                     |> Expect.equal ( Nothing, Nothing )
-        , test "_on_item_dropped, an item onto a character: walks to the character, the item's verb pending with the item as noun1" <|
+        , test "Inventory.on_drag: the text of what the drop would do, or nil when it would do nothing" <|
+            \_ ->
+                ( onDrag "camera" "taylor", onDrag "camera" "marker" )
+                    |> Expect.equal ( Just (String "Take photo of Taylor"), Just Nil )
+        , test "Inventory.on_drop, an item onto a character: walks to the character, the item's verb pending with the item as noun1" <|
             \_ ->
                 let
                     -- Taylor has no give_to of his own: only the bottle's fits.
@@ -363,7 +382,7 @@ useWithSuite =
                 in
                 ( walkTarget 1000 world, ( exec "verb", exec "noun1", exec "walk_to" ) )
                     |> Expect.equal ( Just (vec2 90 20), ( Just (String "verb_give_to"), Just (ctx.value "bottle"), Just (ctx.value "taylor") ) )
-        , test "_on_item_dropped: the target runs the verb whenever it has one, even when only the item's can_* accepted (DeloresDev's dragInventory: the camera on Chuckie)" <|
+        , test "Inventory.on_drop: the target runs the verb whenever it has one, even when only the item's can_* accepted (DeloresDev's dragInventory: the camera on Chuckie)" <|
             \_ ->
                 let
                     -- Taylor refuses the bottle, the bottle accepts Taylor: the sentence is
@@ -376,7 +395,7 @@ useWithSuite =
                 in
                 ( exec "noun1", exec "noun2" )
                     |> Expect.equal ( Just (ctx.value "taylor"), Just (ctx.value "bottle") )
-        , test "_on_item_dropped: a target with the verb and no can_* runs it, as real _callVerb allows (Chuckie's own take_photo)" <|
+        , test "Inventory.on_drop: a target with the verb and no can_* runs it, as real _callVerb allows (Chuckie's own take_photo)" <|
             \_ ->
                 let
                     ( changes, world, _ ) =
@@ -384,7 +403,7 @@ useWithSuite =
                 in
                 ( changes, directionOf 1000 world, lines world )
                     |> Expect.equal ( [], Just Right, [ ( 1001, "No pictures!" ) ] )
-        , test "_on_item_dropped, a verb_no_walk_to verb: no walk, the actor turns to the noun in the scene and the verb runs" <|
+        , test "Inventory.on_drop, a verb_no_walk_to verb: no walk, the actor turns to the noun in the scene and the verb runs" <|
             \_ ->
                 let
                     ( changes, world, _ ) =
@@ -392,14 +411,14 @@ useWithSuite =
                 in
                 ( changes, directionOf 1000 world, lines world )
                     |> Expect.equal ( [], Just Right, [ ( 1000, "Click." ) ] )
-        , test "_on_item_dropped, two items: runs right away, no walk" <|
+        , test "Inventory.on_drop, two items: runs right away, no walk" <|
             \_ ->
                 let
                     ( changes, world, _ ) =
                         drop "bottle.verb_toss = function(self, noun2): Actor.say_line(Actor.current(), \"Gone.\") end" "bottle" "assignment"
                 in
                 ( changes, lines world ) |> Expect.equal ( [], [ ( 1000, "Gone." ) ] )
-        , test "_on_item_dropped with no sentence does nothing" <|
+        , test "Inventory.on_drop with no sentence does nothing" <|
             \_ ->
                 let
                     ( changes, world, ctx ) =

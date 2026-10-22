@@ -910,31 +910,30 @@ dropTarget dragged event model =
             sceneTableAt event model
 
 
-{-| The label of the sentence dropping `item` on `target` would run
-(`Delores/SystemHelpers.zak`'s `_drag_sentence`), or `Nothing` when they make
-none. Read-only, like the hover text: only the logs it queued are kept.
-The sentence is a table the query made, so its label is read from the
-query's own world, before that's dropped.
+{-| What dropping `item` on `target` would do, as the game's
+`Inventory.on_drag(item, target)` says it ("Give the dime to Dave"), or
+`Nothing` when the drop would do nothing. Read-only, like the hover text:
+only the logs it queued are kept. A game with no `Inventory` has no
+inventory to drag from, so nothing to say.
 -}
 dragLabel : Value -> Value -> PlayingModel -> ( Maybe String, PlayingModel )
 dragLabel item target model =
-    case Engine.queryGlobal "_drag_sentence" [ item, target ] model.world of
-        Ok ( sentence, state ) ->
-            ( case Zak.getField "label" sentence state of
-                Just (String label) ->
-                    Just label
+    case Engine.queryField "Inventory" "on_drag" [ item, target ] model.world of
+        Just (Ok ( String label, state )) ->
+            ( Just label, keepLogs state model )
 
-                _ ->
-                    Nothing
-            , keepLogs state model
-            )
+        Just (Ok ( _, state )) ->
+            ( Nothing, keepLogs state model )
 
-        Err message ->
+        Just (Err message) ->
             ( Nothing, logError message model )
 
+        Nothing ->
+            ( Nothing, model )
 
-{-| The hover text while `item` is dragged over `target`: the label of the
-sentence a drop would run ("Take photo of Dave"), or none. Asked again on
+
+{-| The hover text while `item` is dragged over `target`: what a drop would
+do ("Take photo of Dave"), or none. Asked again on
 every mouse move, with nothing remembered between two moves, unlike
 DeloresDev's `last_drag_obj`, which can leave a stale target.
 -}
@@ -952,9 +951,10 @@ dragHoverText item target position model =
             { queried | hoverText = label |> Maybe.map (\text -> { text = text, position = position, target = hoverTarget model.world table text }) }
 
 
-{-| Drops `item` on `target`: a new sentence, run by `_on_item_dropped`,
-when the two make one; otherwise nothing, and the current action carries
-on.
+{-| Drops `item` on `target`: the game's `Inventory.on_drop(item, target)`
+runs as the selected actor's new action, when `Inventory.on_drag` said
+the drop does something; otherwise nothing, and the current action
+carries on.
 -}
 dropItem : Value -> Maybe Value -> PlayingModel -> PlayingModel
 dropItem item target model =
@@ -969,7 +969,7 @@ dropItem item target model =
                     dropped =
                         cancelAction queried
                 in
-                callZak (selectedAction dropped) "_on_item_dropped" [ item, table ] dropped
+                { dropped | world = Engine.startFieldThread (selectedAction dropped) "Inventory" "on_drop" [ item, table ] dropped.world }
 
             else
                 queried

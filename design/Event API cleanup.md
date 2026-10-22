@@ -1,6 +1,6 @@
 # Event API cleanup: what the engine calls in the game
 
-The engine calls into the game's Zak code in several places: the `_on_*` globals, `_create_hover_name`, `_verbs_for`, `_drag_sentence`, `Inventory.view`, `main()` and the scenes' own `enter`/`exit`. They grew one at a time, each named and called its own way. This page groups them by how the engine uses them, so each group can get one consistent shape. Its first step, entering and leaving a scene the same way, is done.
+The engine calls into the game's Zak code in several places: the `_on_*` globals, `_create_hover_name`, `_verbs_for`, the `Inventory` table, `main()` and the scenes' own `enter`/`exit`. They grew one at a time, each named and called its own way. This page groups them by how the engine uses them, so each group can get one consistent shape. Two steps are done: entering and leaving a scene the same way, and naming the drag and drop of an item as one thing.
 
 Natives were cleaned up before this (2026-10-22): defining a character or a scene is `Actor.define` and `Scene.define`, not underscored system functions.
 
@@ -16,7 +16,7 @@ The engine first stops the selected actor's current action (`cancelAction`), the
 |---|---|---|---|
 | `_on_object_clicked` | left click on a scene object or inventory item | object | picks the default verb, walks there, runs it |
 | `_on_verb_chosen` | a verb picked in the pop-up | object, verb | the same, with the chosen verb |
-| `_on_item_dropped` | an item dropped where `_drag_sentence` gave a label | item, target | finds the two-object sentence again and runs it |
+| `Inventory.on_drop` | an item dropped where `Inventory.on_drag` gave text | item, target | finds the two-object sentence again and runs it |
 
 ### 2. UI questions: fill in the engine's widgets
 
@@ -26,7 +26,7 @@ Plain calls, not threads. The engine keeps the answer and throws away every othe
 |---|---|---|---|
 | `_create_hover_name` | on every mouse move over something | object | text, or `nil` |
 | `_verbs_for` | when the pop-up opens | object | a list of `{ verb, label }` |
-| `_drag_sentence` | on every move while dragging | item, target | a table, of which the engine reads only `label`, or `nil` |
+| `Inventory.on_drag` | on every move while dragging | item, target | text, or `nil` |
 | `Inventory.view` | every frame | actor | a list of `{ item, icon }`. A missing `Inventory` table is allowed (no inventory row); the others log an error if missing |
 
 ### 3. World events: something happened during play
@@ -86,6 +86,19 @@ That suggests two separate designs instead of one handler table:
 **Checked.**
 - Tests cover the order (the scene's own hook first, then the game's), an error in `enter`, threads started by `_on_exit_scene`, and a game that defines neither.
 - Live in Chromium: the door from the Diner to MainStreet works, and the console shows only the known Chuckie warning.
+
+## Step 2: drag and drop as one thing (done, 2026-10-22)
+
+**The problem.** `_drag_sentence(item, target)` and `_on_item_dropped(item, target)` are the two phases of one action, dragging an item and letting go, but their names didn't say so: two different nouns ("sentence", "item"), and nothing marked the first as happening during the drag. `_drag_sentence` also returned a whole sentence, `{ verb, noun1, noun2, label }`, of which the engine read only `label`.
+
+**What changed.**
+- Both moved into the `Inventory` table, next to `view`: every drag starts from an inventory slot, so the inventory row's whole contract is now one table.
+- They're named as events of the drag: `Inventory.on_drag(item, target)` while dragging, `Inventory.on_drop(item, target)` on release.
+- `on_drag` returns the text to show, or `nil`, like `_create_hover_name`. It's the one `on_` handler whose answer the engine reads, and it's a query: what it changes is thrown away.
+- The engine calls `on_drop` only when `on_drag` gave text, as the selected actor's new action, as before (`Engine.startFieldThread`, the thread counterpart of `queryField`).
+- A game with no `Inventory` table has nothing to drag, so no error. An `Inventory` without `on_drag` or `on_drop` is logged as an error when the engine needs one.
+- Delores keeps the sentence building as its own helper, `_drop_sentence` (`SystemHelpers.zak`); both handlers use it (`InventoryHelpers.zak`).
+- The guide moved the two entries from `guide/Input.md` to `guide/Inventory.md`.
 
 ## Open
 

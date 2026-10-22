@@ -924,12 +924,10 @@ let _use_with_sentence = function(verb, noun1, noun2):
     return { verb = verb, noun1 = noun1, noun2 = noun2, label = label }
 end
 
-# ENGINE-CALLED -- Main.elm asks this while an inventory `item` is dragged
-# over `target` (another item, a scene object or an actor), and shows the
-# returned `label` as the hover text. Read-only, like `_create_hover_name`.
-#
-# The two-object verb `item` and `target` make, as `{ verb, noun1, noun2,
-# label }`, or `nil` when they make none: the first verb of
+# The sentence dropping an inventory `item` on `target` (another item, a
+# scene object or an actor) runs, for `Inventory.on_drag`/`on_drop`
+# (InventoryHelpers.zak): the two-object verb they make, as `{ verb,
+# noun1, noun2, label }`, or `nil` when they make none: the first verb of
 # `verb_use_with_list` that `target` runs with `item`, or else that `item`
 # runs with `target` (`_can_use_with`).
 #
@@ -938,7 +936,7 @@ end
 # whenever it has one: the camera on Chuckie reads "Take photo of
 # Chuckie" (the camera's `can_take_photo`), and runs Chuckie's own
 # `verb_take_photo`, which refuses until he gets a present.
-let _drag_sentence = function(item, target):
+let _drop_sentence = function(item, target):
     for verb in verb_use_with_list:
         let sentence = nil
         if _can_use_with(target, verb, item):
@@ -955,18 +953,6 @@ let _drag_sentence = function(item, target):
             end
             return sentence
         end
-    end
-    return nil
-end
-
-# ENGINE-CALLED -- Main.elm invokes this (`callZak "_on_item_dropped"
-# [...]`) when a dragged inventory `item` is dropped on `target`: the
-# drag's sentence (`_drag_sentence`), if they make one, runs like any
-# other (`exec_sentence`).
-let _on_item_dropped = function(item, target):
-    let sentence = _drag_sentence(item, target)
-    if sentence != nil:
-        exec_sentence(sentence.verb, sentence.noun1, sentence.noun2)
     end
     return nil
 end
@@ -1170,8 +1156,8 @@ end
 # runs a two-object verb when it has it and has no `can_*`, or one
 # that accepts `noun2`: looser than the drag's `_can_use_with`, since
 # `noun1` may be a target that has the verb without a `can_*` (Chuckie
-# with the camera, `_drag_sentence`). Real `_callVerb` also tries `noun2`;
-# here `_drag_sentence` already put the one that runs first. `self` in every verb body is the object,
+# with the camera, `_drop_sentence`). Real `_callVerb` also tries `noun2`;
+# here `_drop_sentence` already put the one that runs first. `self` in every verb body is the object,
 # never the acting actor -- matches this project's own already-shipped
 # convention (`verb_look_at = function(self): ...`, `self` = the clicked
 # object), itself a deliberate divergence from real Squirrel's own

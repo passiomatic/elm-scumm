@@ -877,7 +877,7 @@ systemHelpersSource =
         return { verb = verb, noun1 = noun1, noun2 = noun2, label = label }
     end
 
-    let _drag_sentence = function(item, target):
+    let _drop_sentence = function(item, target):
         for verb in verb_use_with_list:
             let sentence = nil
             if _can_use_with(target, verb, item):
@@ -894,14 +894,6 @@ systemHelpersSource =
                 end
                 return sentence
             end
-        end
-        return nil
-    end
-
-    let _on_item_dropped = function(item, target):
-        let sentence = _drag_sentence(item, target)
-        if sentence != nil:
-            exec_sentence(sentence.verb, sentence.noun1, sentence.noun2)
         end
         return nil
     end
@@ -1103,6 +1095,20 @@ inventoryHelpersSource =
             return Array.map(get_inventory(actor), function(item):
                 return { item = item, icon = get_value(item, item.icon) }
             end)
+        end,
+        on_drag = function(item, target):
+            let sentence = _drop_sentence(item, target)
+            if sentence == nil:
+                return nil
+            end
+            return sentence.label
+        end,
+        on_drop = function(item, target):
+            let sentence = _drop_sentence(item, target)
+            if sentence != nil:
+                exec_sentence(sentence.verb, sentence.noun1, sentence.noun2)
+            end
+            return nil
         end
     }
     

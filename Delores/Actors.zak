@@ -358,7 +358,7 @@ let define_all_actors = function():
 
         # Real `VERB(takephoto)`: no photo before he gets a present
         # (`gave_toy`, the Ransome candy). The camera dropped on him runs
-        # this one, not the camera's (`_drag_sentence`).
+        # this one, not the camera's (`_drop_sentence`).
         verb_take_photo = function(self, noun2):
             if not self.gave_toy:
                 Actor.say_line(self, once("Chuckie.take_photo", "Not so fast Aunt Delores."), "Gotta give me a present if you want to take my picture.")

@@ -1,17 +1,10 @@
-module Engine.Script exposing (Game, init, actorArg, sceneArg, actor, gameActor, gameScene, sceneOf, updateActor, actorSize)
+module Engine.Game exposing (Game, init, actor, updateActor, sceneOf, actorSize)
 
-{-| The scripting layer's base: the game the scripts act on, and what every
-native shares, as TWP's `squtil.h` is for its `actorlib.cpp`,
-`roomlib.cpp` and the rest (`sqactor`, `sqroom`).
-
-The natives sit above every domain module, one module per Zak namespace
-(`Engine.Script.Actor`, `Engine.Script.Scene`, `Engine.Script.Thread`,
-and the global natives' `Engine.Script.System`), so each can use the
-actors, scenes, camera, triggers and sounds together. The domain modules
-(`Engine.Actor`, `Engine.Scene`, ...) keep what an actor or a scene does;
-this module only turns a script's arguments into what they stand for
-(`actorArg`, `sceneArg`), and finds what the game holds for them
-(`gameActor`, `gameScene`) (`design/TWP-like Model.md`).
+{-| The game the scripts act on: the actors, the scenes, the camera, the
+triggers, the effects and the sounds. Zak's world carries it (`Zak.World
+Game`), so a native (`Engine.Natives.*`) can read and change it while a
+script runs, and `Main` reads it to draw and play the game
+(`design/TWP-like Model.md`).
 
 What scripts never touch stays in `Main`'s own model: the UI (hover text,
 inventory row, verb menu, dragging), the console's logs, and the loaded
@@ -21,7 +14,7 @@ assets.
 
 import AltMath.Vector2 exposing (Vec2, vec2)
 import Dict exposing (Dict)
-import Engine exposing (ActorId, SceneId)
+import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Camera exposing (Camera)
 import Engine.Scene as Scene exposing (Scene)
@@ -31,7 +24,7 @@ import Engine.Trigger as Trigger exposing (Triggers)
 import List.Zipper as Zipper exposing (Zipper)
 import Random
 import Time exposing (Posix)
-import Zak exposing (Problem(..), Value, World)
+import Zak exposing (World)
 
 
 {-| The game the scripts act on, which Zak's world carries (`Zak.World
@@ -86,24 +79,6 @@ init scenes camera costumeSizes =
     }
 
 
-{-| A script's argument as the actor it stands for: the table's `_id`, or
-the error every native gives for anything else (TWP's `sqactor`).
--}
-actorArg : World game -> Value -> Result Problem ActorId
-actorArg world value =
-    Engine.actorId world value
-        |> Result.fromMaybe (TypeError { expected = "an actor table (with an id field)", got = value })
-
-
-{-| A script's argument as the scene it stands for: the table's `_id`, or
-the error every native gives for anything else (TWP's `sqroom`).
--}
-sceneArg : World game -> Value -> Result Problem SceneId
-sceneArg world value =
-    Engine.sceneId world value
-        |> Result.fromMaybe (TypeError { expected = "a scene table (with an id field)", got = value })
-
-
 {-| The actor with this id, if the game has it.
 -}
 actor : ActorId -> Game -> Maybe Actor
@@ -116,35 +91,6 @@ actor id game =
 updateActor : ActorId -> (Actor -> Actor) -> Game -> Game
 updateActor id f game =
     { game | actors = Dict.update id (Maybe.map f) game.actors }
-
-
-{-| A script's argument as the actor the game holds for it, or an error:
-for anything but an actor table (`actorArg`), and for an actor the game
-doesn't have, as TWP's natives fail when `sqactor` finds none.
--}
-gameActor : World Game -> Value -> Result Problem Actor
-gameActor world value =
-    actorArg world value
-        |> Result.andThen
-            (\id ->
-                actor id (Zak.game world)
-                    |> Result.fromMaybe (Problem ("the game has no actor with id " ++ String.fromInt id))
-            )
-
-
-{-| A script's argument as the scene the game holds for it, or an error:
-for anything but a scene table (`sceneArg`), and for a scene the game
-doesn't have, such as an object, whose `_id` is no scene's.
--}
-gameScene : World Game -> Value -> Result Problem Scene
-gameScene world value =
-    sceneArg world value
-        |> Result.andThen
-            (\id ->
-                Scene.find id (Zak.game world).scenes
-                    |> Maybe.map Zipper.current
-                    |> Result.fromMaybe (Problem ("the game has no scene with id " ++ String.fromInt id))
-            )
 
 
 {-| The scene `subject` is in, or the current one for an actor in none:

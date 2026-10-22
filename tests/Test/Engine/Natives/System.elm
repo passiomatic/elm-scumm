@@ -1,12 +1,12 @@
-module Test.Engine.Script.System exposing (suite)
+module Test.Engine.Natives.System exposing (suite)
 
 import Dict
 import Engine
 import Engine.Actor as Actor
+import Engine.Game as Game exposing (Game)
+import Engine.Natives.Actor as ActorNatives
+import Engine.Natives.System as SystemNatives
 import Engine.Scene as Scene
-import Engine.Script as Script exposing (Game)
-import Engine.Script.Actor as ScriptActor
-import Engine.Script.System as ScriptSystem
 import Expect
 import List.Zipper as Zipper
 import Set
@@ -22,9 +22,9 @@ import Zak exposing (Error, Problem(..), Value(..), World)
 here via `DefineHelpersFixture.loadHelpers`, mirroring exactly how `Boot.zak`
 itself pulls them in for real, using `DefineHelpersFixture`'s own
 hand-synced mirror of that Zak source (`elm-test` can't fetch the real
-files the way `Main.elm` does). Still seeded with `Engine.Script.System.natives`
+files the way `Main.elm` does). Still seeded with `Engine.Natives.System.natives`
 (`_create_actor`, `_attach_scene`, `_register_global`, ...) and
-`Engine.Script.Actor.natives` -- `define_actor`'s own Zak body calls
+`Engine.Natives.Actor.natives` -- `define_actor`'s own Zak body calls
 `Actor.set_hotspot`/`_create_actor`, so both must be in scope before the
 import even runs.
 -}
@@ -32,7 +32,7 @@ worldWithDefineHelpers : World Game
 worldWithDefineHelpers =
     let
         state0 =
-            Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives) |> DefineHelpersFixture.seedScenes
+            Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives) |> DefineHelpersFixture.seedScenes
     in
     DefineHelpersFixture.loadHelpers state0
 
@@ -61,7 +61,7 @@ runWithState source =
 
 suite : Test
 suite =
-    describe "Engine.Script.System"
+    describe "Engine.Natives.System"
         [ describe "define_actor" <|
             [ test "stamps an engine id (characters from 1000) as _id, and the name as _key" <|
                 \_ ->
@@ -119,7 +119,7 @@ suite =
                 \_ ->
                     case runWithState "let a = define_actor(\"Taylor\", { health = 100 })\nreturn a" of
                         Ok ( a, state ) ->
-                            ( Script.actor 1000 (Zak.game state) |> Maybe.map (\actor -> ( actor.name, actor.zakBehavior == Just a, actor.hotspot ))
+                            ( Game.actor 1000 (Zak.game state) |> Maybe.map (\actor -> ( actor.name, actor.zakBehavior == Just a, actor.hotspot ))
                             , hostEffects state
                             )
                                 |> Expect.equal ( Just ( "Taylor", True, { x = -18, y = -25, width = 36, height = 70 } ), [] )
@@ -150,7 +150,7 @@ suite =
             , test "hide_default_layers is real and callable, matching its own real hidden-layer list" <|
                 \_ ->
                     runWithState "let a = define_actor(\"Taylor\", { health = 100 })\nreturn nil"
-                        |> Result.map (\( _, state ) -> Script.actor 1000 (Zak.game state) |> Maybe.map .hiddenLayers)
+                        |> Result.map (\( _, state ) -> Game.actor 1000 (Zak.game state) |> Maybe.map .hiddenLayers)
                         |> Expect.equal (Ok (Just (Set.fromList [ "foil_hat", "pirate_hat", "splash", "eyes_left", "eyes_right", "head2", "head3", "head4", "head5", "head6" ])))
             , test "an actor's own hide_default_layers override wins -- same override semantics as enter/talk_color" <|
                 \_ ->
@@ -164,7 +164,7 @@ suite =
                         })
                         return nil
                         """
-                        |> Result.map (\( _, state ) -> Script.actor 1000 (Zak.game state) |> Maybe.map .hiddenLayers)
+                        |> Result.map (\( _, state ) -> Game.actor 1000 (Zak.game state) |> Maybe.map .hiddenLayers)
                         |> Expect.equal (Ok (Just (Set.singleton "only_this_one")))
             , test "calls the actor's own init(self) once defined, before define_actor returns" <|
                 \_ ->
@@ -333,7 +333,7 @@ suite =
                     let
                         saidAfter looks =
                             runWithState ("let taylor = define_actor(\"Taylor\", {})\nlet look = function(): Actor.say_line(taylor, \"A\", once(\"look\", \"B\")) end\n" ++ String.repeat looks "look()\n" ++ "return nil")
-                                |> Result.map (\( _, state ) -> Script.actor 1000 (Zak.game state) |> Maybe.map spoken)
+                                |> Result.map (\( _, state ) -> Game.actor 1000 (Zak.game state) |> Maybe.map spoken)
                     in
                     ( saidAfter 1, saidAfter 2 )
                         |> Expect.equal ( Ok (Just [ "A", "B" ]), Ok (Just [ "A" ]) )
@@ -359,7 +359,7 @@ suite =
                     defined
                         |> Result.map
                             (\( table, world ) ->
-                                Script.actor 3001 (Zak.game world)
+                                Game.actor 3001 (Zak.game world)
                                     |> Maybe.map (\radio -> ( radio.zakBehavior == Zak.getField "radio" table world, radio.state ))
                             )
                         |> Expect.equal (Ok (Just ( True, Just "on" )))

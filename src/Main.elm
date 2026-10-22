@@ -11,20 +11,20 @@ import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation exposing (Costume)
 import Engine.Assets as Assets exposing (LoadStatus)
 import Engine.Boot as Boot
+import Engine.Camera as Camera exposing (Camera)
 import Engine.Direction as Direction exposing (Direction(..))
-import Engine.Script as Script exposing (Game)
-import Engine.Script.Actor as ScriptActor
-import Engine.Script.Scene as ScriptScene
-import Engine.Script.Sound as ScriptSound
-import Engine.Script.System as ScriptSystem
-import Engine.Script.Thread as ScriptThread
+import Engine.Game as Game exposing (Game)
 import Engine.Lighting as Lighting
 import Engine.Motor as Motor
+import Engine.Natives.Actor as ActorNatives
+import Engine.Natives.Scene as SceneNatives
+import Engine.Natives.Sound as SoundNatives
+import Engine.Natives.System as SystemNatives
+import Engine.Natives.Thread as ThreadNatives
 import Engine.Scene as Scene exposing (Scene)
+import Engine.SceneFx as SceneFx
 import Engine.Sound as Sound exposing (SoundTable)
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
-import Engine.SceneFx as SceneFx
-import Engine.Camera as Camera exposing (Camera)
 import Engine.Trigger as Trigger exposing (Triggers)
 import Engine.Ui.DebugOverlay as DebugOverlay
 import Engine.Ui.Drag as Drag exposing (Drag)
@@ -119,7 +119,7 @@ type alias PlayingModel =
     , optionsOpen : Bool
 
     -- The scripts' world, which carries the game they act on: the
-    -- actors, the scenes, the camera, the sounds playing (`Engine.Script`,
+    -- actors, the scenes, the camera, the sounds playing (`Engine.Game`,
     -- read with `game`, changed with `updateGame`).
     , world : World Game
 
@@ -129,7 +129,7 @@ type alias PlayingModel =
 
     -- Rendering assets for every scene/costume in `Manifest`, all loaded
     -- upfront (see `LoadingModel`) before `Playing` is ever reached. The
-    -- scenes themselves are the game's (`Engine.Script`). `costumes` is keyed by
+    -- scenes themselves are the game's (`Engine.Game`). `costumes` is keyed by
     -- costume name (e.g. `"DeloresAnimation"`), but
     -- `spriteSheets`/`textures` are keyed by *sheet name*
     -- (`Scene.sheet` / `Costume.sheet`)
@@ -150,7 +150,7 @@ type alias PlayingModel =
     }
 
 
-{-| The game the scripts act on, which the world carries (`Engine.Script`).
+{-| The game the scripts act on, which the world carries (`Engine.Game`).
 -}
 game : PlayingModel -> Game
 game model =
@@ -339,7 +339,7 @@ fully `Loaded`.
 
 No save data is fetched at boot -- `Actor.objectActors` (scene
 geometry) plus whatever `Engine.Boot.run` creates by running Zak (real,
-scripted actors like Delores/Coroner -- see `Engine.Script.System`'s
+scripted actors like Delores/Coroner -- see `Engine.Natives.System`'s
 `_create_actor`) together build every actor
 `PlayingModel` starts with; there's no hand-authored `World.actors` list
 at all anymore. Loading a save (`Engine.SaveGame`) isn't wired in yet
@@ -423,7 +423,7 @@ buildScenes scenes =
 
 
 {-| Every costume's size in pixels, by name: its sprite sheet's
-(`Script.actorSize`).
+(`Game.actorSize`).
 -}
 costumeSizes : Dict String SpriteSheet -> Dict String Costume -> Dict String Vec2
 costumeSizes spriteSheets costumes =
@@ -448,10 +448,10 @@ initPlaying scenes spriteSheetData textures costumes sourceTexts =
         -- starts in: the first `Scene.enter_from` (from the boot scripts,
         -- run in `startPlaying`) builds the real one.
         initialGame =
-            Script.init (buildScenes scenes) (Camera.init Scene.void) (costumeSizes spriteSheetData costumes)
+            Game.init (buildScenes scenes) (Camera.init Scene.void) (costumeSizes spriteSheetData costumes)
 
         world =
-            Zak.init initialGame (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptScene.natives ++ ScriptSound.natives ++ ScriptThread.natives ++ Boot.natives sourceTexts)
+            Zak.init initialGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives ++ ThreadNatives.natives ++ Boot.natives sourceTexts)
                 |> Zak.setThreadOwner Engine.gameThreadsOwner
     in
     { hoverText = Nothing
@@ -1482,7 +1482,7 @@ playingUpdate msg model =
                                 Just _ ->
                                     let
                                         size =
-                                            Script.actorSize accum.world updatedActor
+                                            Game.actorSize accum.world updatedActor
 
                                         y =
                                             (Actor.absAnchor size updatedActor).y
@@ -1519,7 +1519,7 @@ playingUpdate msg model =
                         |> updateTriggers
                         |> fireAnimationTriggers (game model).lastFrameTime time (game model).actors
                         |> settleAnimations time
-                        |> updateGame (Camera.update dt (Script.actorSize model.world))
+                        |> updateGame (Camera.update dt (Game.actorSize model.world))
                         |> tickZak dt
                         |> dropInteractionsWhileLocked
                         |> refreshInventory
@@ -1760,7 +1760,7 @@ clickedOutsideMenu event model =
 
 
 {-| The selected actor walks to `point` on the floor, through the
-walkboxes of its scene (`Script.sceneOf`), unless it's already there.
+walkboxes of its scene (`Game.sceneOf`), unless it's already there.
 Nobody selected yet, nobody walks.
 -}
 walkHero : Vec2 -> PlayingModel -> PlayingModel
@@ -1769,13 +1769,13 @@ walkHero point model =
         Just hero ->
             let
                 size =
-                    Script.actorSize model.world hero
+                    Game.actorSize model.world hero
             in
             if Actor.isCloseTo size point hero then
                 model
 
             else
-                updateGame (Script.updateActor hero.id (Actor.walkTo size (Script.sceneOf (game model) hero).walkRegions point Nothing)) model
+                updateGame (Game.updateActor hero.id (Actor.walkTo size (Game.sceneOf (game model) hero).walkRegions point Nothing)) model
 
         Nothing ->
             model
@@ -1788,7 +1788,7 @@ nothingHappens : PlayingModel -> PlayingModel
 nothingHappens model =
     case (game model).currentActorId of
         Just actorId ->
-            updateGame (Script.updateActor actorId (\actor -> Motor.say (Actor.talkColor model.world actor) "Nothing happens." [] actor)) model
+            updateGame (Game.updateActor actorId (\actor -> Motor.say (Actor.talkColor model.world actor) "Nothing happens." [] actor)) model
 
         Nothing ->
             model
@@ -1852,7 +1852,7 @@ updateTriggers model =
             if actor.sceneId == Just scene.id then
                 let
                     ( crossings, triggers ) =
-                        Trigger.update (Actor.absAnchor (Script.actorSize model.world actor) actor) (game model).actors (game model).triggers
+                        Trigger.update (Actor.absAnchor (Game.actorSize model.world actor) actor) (game model).actors (game model).triggers
                 in
                 List.foldl (callTrigger actor) (updateGame (\g -> { g | triggers = triggers }) model) crossings
 
@@ -2129,7 +2129,7 @@ actorEntities projectionMatrix camera model sceneAssets actor =
         Just costumeAssets ->
             let
                 size =
-                    Script.actorSize model.world actor
+                    Game.actorSize model.world actor
 
                 pivot =
                     Actor.absAnchor size actor
@@ -2278,7 +2278,7 @@ sceneView model =
             , viewSayLines model
             , if model.showDebugOverlay then
                 DebugOverlay.view
-                    { scaling = scaling, translation = Camera.translation (game model).camera, actorSize = Script.actorSize model.world }
+                    { scaling = scaling, translation = Camera.translation (game model).camera, actorSize = Game.actorSize model.world }
                     scene
                     (List.filter .visible (Actor.actorsInScene (Just scene.id) (game model).actors))
 

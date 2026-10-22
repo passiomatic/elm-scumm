@@ -1,4 +1,4 @@
-module Engine.Script.Thread exposing (natives)
+module Engine.Natives.Thread exposing (natives)
 
 {-| What the engine adds to Zak's own `Thread`, next to `Thread.wait_for`:
 waits on what only the engine knows, and `Thread.with_input_off`. What
@@ -7,8 +7,9 @@ waits is the thread, not the actor, so they're `Thread.*`.
 
 import Engine
 import Engine.Actor as Actor exposing (Actor)
+import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
-import Engine.Script as Script exposing (Game)
+import Engine.Natives.Shared as Shared
 import Zak exposing (Problem(..), Value, World)
 
 
@@ -41,11 +42,11 @@ waitWhile isBusy =
         (\args world ->
             case args of
                 [ actor ] ->
-                    Script.actorArg world actor
+                    Shared.actorArg world actor
                         |> Result.map
                             (\id ->
                                 ( \w ->
-                                    Script.actor id (Zak.game w)
+                                    Game.actor id (Zak.game w)
                                         |> Maybe.map isBusy
                                         |> Maybe.withDefault False
                                 , world

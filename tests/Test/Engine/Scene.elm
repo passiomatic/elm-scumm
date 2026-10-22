@@ -6,19 +6,20 @@ import Color.Extra
 import Codec
 import Dict
 import Engine
+import Engine.Game as Game exposing (Game)
 import List.Zipper as Zipper
 import Engine.Actor as EngineActor
 import Engine.Animation exposing (Animation, Content(..))
+import Engine.Camera as Camera
 import Engine.Direction exposing (Direction(..))
-import Engine.Script.System as ScriptSystem
+import Engine.Natives.Sound as SoundNatives
+import Engine.Natives.System as SystemNatives
 import Engine.Pathfinding as Pathfinding
+import Engine.Rect as Rect exposing (Rect)
 import Engine.Scene as Scene exposing (LayerEntry, ObjectEntry, ObjectKind(..), Scene)
 import Engine.SceneFx as SceneFx
-import Engine.Camera as Camera
 import Engine.Sound as Sound
-import Engine.Script.Sound as ScriptSound
 import Engine.Walkbox exposing (Walkbox)
-import Engine.Rect as Rect exposing (Rect)
 import Expect
 import Json.Decode
 import Json.Encode
@@ -30,9 +31,8 @@ import Test.Engine.HostEffects exposing (hostEffects)
 import Time
 import WebGL
 import Zak exposing (Effect(..), Error, LogLevel(..), Problem(..), Value(..), World)
-import Engine.Script as Script exposing (Game)
-import Engine.Script.Actor as ScriptActor
-import Engine.Script.Scene as ScriptScene
+import Engine.Natives.Actor as ActorNatives
+import Engine.Natives.Scene as SceneNatives
 
 
 {-| A scene using every key the scene files have, written exactly as the
@@ -223,10 +223,10 @@ decode input =
         |> Result.mapError Json.Decode.errorToString
 
 
-{-| A fresh world seeded with `Engine.Script.System.natives` (`_create_actor`/
+{-| A fresh world seeded with `Engine.Natives.System.natives` (`_create_actor`/
 `_register_global`, needed by `define_scene`'s own Zak body),
-`Engine.Script.Actor.natives` (`say_line`, so an `enter`/`exit` body can
-actually change something), and `Engine.Script.Scene.natives`
+`Engine.Natives.Actor.natives` (`say_line`, so an `enter`/`exit` body can
+actually change something), and `Engine.Natives.Scene.natives`
 (`Scene.enter_from`/`Scene.current`/`Scene.transition`, the natives
 actually under test below) -- used by the `runEnter`/`runExit` tests below. `define_scene`/`define_object` themselves
 are real Zak source now (`Game/SystemHelpers.zak`), imported here via
@@ -262,7 +262,7 @@ runPrepared : (World Game -> World Game) -> String -> Result Problem ( Value, Wo
 runPrepared prepare source =
     let
         state0 =
-            Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptScene.natives ++ ScriptSound.natives)
+            Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
                 |> DefineHelpersFixture.seedScenes
 
         state1 =
@@ -1163,7 +1163,7 @@ suite =
                                     bank =
                                         Zipper.current game.scenes
                                 in
-                                ( Script.actor 1000 game |> Maybe.map (\hero -> ( hero.sceneId, hero.position, hero.direction ))
+                                ( Game.actor 1000 game |> Maybe.map (\hero -> ( hero.sceneId, hero.position, hero.direction ))
                                 , bank.id
                                 , game.camera == (Camera.init bank |> Camera.at (vec2 120 60) |> Camera.follow 1000)
                                 )

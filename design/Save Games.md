@@ -5,7 +5,7 @@ How this engine saves and restores a game in the browser's `localStorage`. Delor
 **Sources:**
 - TWP (`engines/twp` in ScummVM, master as of 2026-10-22), fetched with `gh`: `savegame.{h,cpp}`, `twp.cpp`, `syslib.cpp`, `callback.cpp`, `ggpack.cpp`, `object.cpp`, `resmanager.{h,cpp}`.
 - TWP game scripts, `../Thimbleweed Park Game Data/Extracted`: `Boot.nut`, `Globals.nut`, `DefineActors.nut`, and the rooms' `postLoad`s.
-- This engine: `../elm-zak/src/Zak.elm`, `../elm-zak/src/Zak/Internal/{Runtime,Interpreter}.elm`, `src/Engine/Script.elm`, `src/Engine/{Actor,Scene,Trigger}.elm`, `src/Main.elm`, `src/Engine/SaveGame.elm`, `Game/*.zak`.
+- This engine: `../elm-zak/src/Zak.elm`, `../elm-zak/src/Zak/Internal/{Runtime,Interpreter}.elm`, `src/Engine/Game.elm`, `src/Engine/{Actor,Scene,Trigger}.elm`, `src/Main.elm`, `src/Engine/SaveGame.elm`, `Game/*.zak`.
 
 Points marked *(inferred)* are readings of the code, not something stated in it.
 
@@ -18,7 +18,7 @@ Points marked *(inferred)* are readings of the code, not something stated in it.
 
 ## What a game is made of
 
-`World Game` holds almost everything. Zak's world carries the engine's `Game` (`Engine.Script.Game`): the actors, the scenes (a zipper focused on the current scene), `currentActorId`, the camera, the triggers, the sounds and `gameTime`. Outside it, in `Main.PlayingModel`, are only the UI (hover text, verb menu, drag, inventory row), the console's logs and the loaded assets. None of that is saved.
+`World Game` holds almost everything. Zak's world carries the engine's `Game` (`Engine.Game.Game`): the actors, the scenes (a zipper focused on the current scene), `currentActorId`, the camera, the triggers, the sounds and `gameTime`. Outside it, in `Main.PlayingModel`, are only the UI (hover text, verb menu, drag, inventory row), the console's logs and the loaded assets. None of that is saved.
 
 ### Why the world can't be dumped as it is
 

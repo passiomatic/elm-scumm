@@ -31,7 +31,7 @@
 #      headers), not something this file's own move needs to reconcile.
 #
 #  `define_scene` calls the two things that genuinely can't be Zak, both
-#  natives in `Engine.Script.System`: `_attach_scene`, which hands the scene
+#  natives in `Engine.Natives.System`: `_attach_scene`, which hands the scene
 #  and its objects to the engine (`Diner`/`AStreet`/`MainStreet` already
 #  exist as real `Scene` records, loaded from JSON, before any Zak code ever
 #  runs -- this doesn't *create* anything, unlike `define_actor`'s own

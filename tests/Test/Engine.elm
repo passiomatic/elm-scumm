@@ -2,20 +2,20 @@ module Test.Engine exposing (suite)
 
 import AltMath.Vector2 as Vector2
 import Engine
+import Engine.Game exposing (Game)
 import Test.Engine.GameState exposing (logged)
 import Engine.Actor as Actor
 import Engine.Curve as Curve
 import Engine.Direction exposing (Direction(..))
-import Engine.Script.System as ScriptSystem
+import Engine.Natives.System as SystemNatives
 import Expect
 import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Zak exposing (Effect(..), LogLevel(..), Value(..), World)
-import Engine.Script exposing (Game)
-import Engine.Script.Actor as ScriptActor
+import Engine.Natives.Actor as ActorNatives
 
 
-{-| A fresh world seeded with `Engine.Script.System.natives` (`_create_actor`/
+{-| A fresh world seeded with `Engine.Natives.System.natives` (`_create_actor`/
 `_register_global`) and `Engine.Actor.natives` (`define_actor`'s own Zak
 source calls `Actor.set_hotspot` -- even a bare `define_actor(...)` call
 needs the `Actor` namespace in scope), with `define_actor`/`define_scene`/
@@ -28,7 +28,7 @@ worldWithDefineHelpers : World Game
 worldWithDefineHelpers =
     let
         state0 =
-            (Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives) |> DefineHelpersFixture.seedScenes)
+            (Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives) |> DefineHelpersFixture.seedScenes)
     in
     DefineHelpersFixture.loadHelpers state0
 
@@ -65,7 +65,7 @@ suite =
         [ describe "startThread / startGlobalThread" <|
             let
                 world =
-                    Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives)
+                    Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives)
                         |> DefineHelpersFixture.seedScenes
                         |> DefineHelpersFixture.loadHelpers
                         |> (\loaded ->

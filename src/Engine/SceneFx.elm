@@ -21,7 +21,7 @@ itself reads unambiguously as "an effect over an entire rendered scene"
 rather than some more general effects concept.
 
 Script-triggered only, via `Scene.transition(name, time)` and
-`Scene.flash(color, time)` (`Engine.Script.Scene`) -- nothing
+`Scene.flash(color, time)` (`Engine.Natives.Scene`) -- nothing
 here fires automatically any more (`Scene.enter_from` used to start a
 blinds-up effect on every scene change
 unconditionally; real DeloresDev/`engines/twp` both confirm ordinary
@@ -112,7 +112,7 @@ effect, `time` threaded straight through as its own `duration`: the
 `_up`/`_in` ones reveal the screen (`direction` -1), the `_down`/`_out`
 ones cover it (`direction` 1). `Nothing` for anything else -- the single
 place effect-name knowledge lives, which `Scene.transition`
-(`Engine.Script.Scene`) starts the effect from.
+(`Engine.Natives.Scene`) starts the effect from.
 -}
 fromName : String -> Float -> Maybe SceneFx
 fromName name time =

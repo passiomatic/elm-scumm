@@ -37,7 +37,7 @@ from DeloresDev's FMOD project. Each event (keyed by its FMOD path,
 `"event:/objects/doors/door_open"`) is already baked into finished MP3s:
 the engine never sees FMOD's timelines, only what to play.
 
-Scripts reach it through the `Sound` natives (`Engine.Script.Sound`).
+Scripts reach it through the `Sound` natives (`Engine.Natives.Sound`).
 
 `Sounds` is what's playing, as data: which variant of which event, since
 when, from where in the file, looping or not. Whether a sound is still

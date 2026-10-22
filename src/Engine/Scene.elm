@@ -144,7 +144,7 @@ to decode from directly.
 here.** That design (`BoundObject`/`bind`) was replaced by
 `Engine.Actor.objectActors`, which builds a real `Actor` per object
 instead of a separate bridge type — `define_scene` then attaches each
-`define_object` it holds to its object by id (`Engine.Script.System`'s
+`define_object` it holds to its object by id (`Engine.Natives.System`'s
 `_attach_scene`).
 
 -}
@@ -154,15 +154,15 @@ import AltMath.Vector2.Extra as Vector2
 import Codec exposing (Codec)
 import Color exposing (Color)
 import Color.Extra
+import Engine exposing (SceneId)
 import Engine.Animation as Animation exposing (Animation)
 import Engine.Direction as Direction exposing (Direction)
 import Engine.Helpers
 import Engine.Lighting as Lighting exposing (Lighting)
 import Engine.Pathfinding as Pathfinding
-import Engine exposing (SceneId)
-import Engine.Walkbox exposing (Walkbox)
-import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
 import Engine.Rect as Rect exposing (Rect)
+import Engine.SpriteSheet as SpriteSheet exposing (FrameGeometry, SpriteSheet)
+import Engine.Walkbox exposing (Walkbox)
 import Json.Decode as Decode
 import Set exposing (Set)
 import List.Zipper as Zipper exposing (Zipper)
@@ -432,7 +432,7 @@ they default here exactly as `make` does (no-op closures, no attached
 Zak table), the same two-step shape `Actor.make`/`Actor.setZakBehavior`
 already follow: real behavior arrives later via `setZakBehavior` once a
 `define_scene` table for this same scene has been run and matched by id
-(`Engine.Script.System`'s `_attach_scene`).
+(`Engine.Natives.System`'s `_attach_scene`).
 -}
 codec : Codec Scene
 codec =

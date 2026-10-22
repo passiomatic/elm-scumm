@@ -1,4 +1,4 @@
-module Engine.Script.Sound exposing (natives)
+module Engine.Natives.Sound exposing (natives)
 
 {-| The `Sound` namespace, as TWP's `soundlib.cpp`: playing, stopping and
 asking about sounds, on what the game plays (`Game.sounds`), from its
@@ -10,7 +10,8 @@ it has none when it loaded.
 
 -}
 
-import Engine.Script as Script exposing (Game)
+import Engine.Game as Game exposing (Game)
+import Engine.Natives.Shared as Shared
 import Engine.Sound as Sound exposing (Handle)
 import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
 
@@ -81,7 +82,7 @@ playAt : List Value -> World Game -> Result Problem ( Value, World Game )
 playAt args world =
     case args of
         [ String path, actorValue ] ->
-            Script.gameActor world actorValue
+            Shared.gameActor world actorValue
                 |> Result.map (\actor -> start path False (Just actor.id) world)
 
         [ other, _ ] ->

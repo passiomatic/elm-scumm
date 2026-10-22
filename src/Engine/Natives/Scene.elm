@@ -1,10 +1,10 @@
-module Engine.Script.Scene exposing (natives)
+module Engine.Natives.Scene exposing (natives)
 
 {-| The `Scene` namespace, as TWP's `roomlib.cpp`: what a script does to a
 scene, and what it asks about the one the player is in, both on the scenes
 in the game, the scene change (`enter_from`) included.
 
-A scene argument must be a scene the game has (`Script.gameScene`).
+A scene argument must be a scene the game has (`Shared.gameScene`).
 
 -}
 
@@ -14,9 +14,10 @@ import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Camera as Camera
 import Engine.Direction as Direction
+import Engine.Game as Game exposing (Game)
+import Engine.Natives.Shared as Shared
 import Engine.Scene as Scene exposing (Scene)
 import Engine.SceneFx as SceneFx exposing (SceneFx)
-import Engine.Script as Script exposing (Game)
 import Engine.Sound as Sound
 import Engine.Trigger as Trigger
 import List.Zipper as Zipper exposing (Zipper)
@@ -143,7 +144,7 @@ doorArg : World Game -> Value -> Result Problem Actor
 doorArg world value =
     case Engine.actorId world value of
         Just _ ->
-            Script.gameActor world value
+            Shared.gameActor world value
 
         Nothing ->
             Err (TypeError { expected = "a door table (with an id field)", got = value })
@@ -165,13 +166,13 @@ changeScene actorId door sceneId world =
             Zak.game exited
 
         through =
-            Script.actor door.id game |> Maybe.withDefault door
+            Game.actor door.id game |> Maybe.withDefault door
 
         arrival =
-            Actor.resolveUsePlace (Script.actorSize exited through) through
+            Actor.resolveUsePlace (Game.actorSize exited through) through
 
         place actor =
-            Actor.placeIntoScene (Script.actorSize exited actor) arrival.position (Direction.opposite arrival.facing) sceneId actor
+            Actor.placeIntoScene (Game.actorSize exited actor) arrival.position (Direction.opposite arrival.facing) sceneId actor
     in
     case Scene.find sceneId game.scenes of
         Just scenes ->
@@ -319,7 +320,7 @@ disableTrigger : List Value -> World Game -> Result Problem ( Value, World Game 
 disableTrigger args world =
     case args of
         [ triggerValue ] ->
-            Script.gameActor world triggerValue
+            Shared.gameActor world triggerValue
                 |> Result.map
                     (\trigger ->
                         ( Nil, Zak.updateGame (\game -> { game | triggers = Trigger.disable trigger.id game.triggers }) world )
@@ -343,7 +344,7 @@ setAmbientLight : List Value -> World Game -> Result Problem ( Value, World Game
 setAmbientLight args world =
     case args of
         [ sceneValue, String color ] ->
-            Script.gameScene world sceneValue
+            Shared.gameScene world sceneValue
                 |> Result.andThen
                     (\scene ->
                         case Color.Extra.parse color of
@@ -375,7 +376,7 @@ setLightEnabled : String -> List Value -> World Game -> Result Problem ( Value, 
 setLightEnabled native args world =
     case args of
         [ sceneValue, Number lightId, Bool on ] ->
-            Script.gameScene world sceneValue
+            Shared.gameScene world sceneValue
                 |> Result.andThen
                     (\scene ->
                         if lightId < 0 || lightId /= toFloat (round lightId) then
@@ -412,7 +413,7 @@ setLayerVisible : String -> List Value -> World Game -> Result Problem ( Value, 
 setLayerVisible native args world =
     case args of
         [ sceneValue, Number layer, Bool visible ] ->
-            Script.gameScene world sceneValue
+            Shared.gameScene world sceneValue
                 |> Result.andThen
                     (\scene ->
                         if layer /= toFloat (round layer) then
@@ -455,7 +456,7 @@ setWalkboxVisible : String -> List Value -> World Game -> Result Problem ( Value
 setWalkboxVisible native args world =
     case args of
         [ sceneValue, String name, Bool visible ] ->
-            Script.gameScene world sceneValue
+            Shared.gameScene world sceneValue
                 |> Result.map
                     (\scene ->
                         world

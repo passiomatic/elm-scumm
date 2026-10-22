@@ -1,11 +1,11 @@
-module Engine.Script.Actor exposing (natives)
+module Engine.Natives.Actor exposing (natives)
 
 {-| The `Actor` namespace, as TWP's `actorlib.cpp`: what a script does to
 an actor, and what it asks about one, both on the actor in the game.
 
 Every native takes the actor first, as `Array`/`Table` take the structure
 first (`Array.get(array, index)`), and fails on anything but an actor the
-game has (`Script.gameActor`).
+game has (`Shared.gameActor`).
 
 -}
 
@@ -17,9 +17,10 @@ import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation
 import Engine.Curve as Curve
 import Engine.Direction as Direction exposing (Direction)
+import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
+import Engine.Natives.Shared as Shared
 import Engine.Rect as Rect
-import Engine.Script as Script exposing (Game)
 import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
 
 
@@ -76,7 +77,7 @@ it changed, and the native gives back `nil`.
 -}
 actOn : World Game -> Value -> (Actor -> Result Problem (World Game)) -> Result Problem ( Value, World Game )
 actOn world value act =
-    Script.gameActor world value
+    Shared.gameActor world value
         |> Result.andThen act
         |> Result.map (Tuple.pair Nil)
 
@@ -85,7 +86,7 @@ actOn world value act =
 -}
 update : Actor -> (Actor -> Actor) -> World Game -> World Game
 update actor f =
-    Zak.updateGame (Script.updateActor actor.id f)
+    Zak.updateGame (Game.updateActor actor.id f)
 
 
 {-| `Actor.say_line(actor, line, ...)`, TWP's `sayLine(actor, text, ...)`:
@@ -260,7 +261,7 @@ setStateOf world objectValue name instant =
 
 
 {-| `Actor.set_costume(actor, costume)`, DeloresDev's `actorCostume`: the
-actor wears `costume` from now on, its size included (`Script.actorSize`).
+actor wears `costume` from now on, its size included (`Game.actorSize`).
 Every real use swaps to a special costume for a scripted sequence and back.
 -}
 setCostume : List Value -> World Game -> Result Problem ( Value, World Game )
@@ -354,9 +355,9 @@ setUsePosition args world =
             actOn world
                 actorValue
                 (\actor ->
-                    case Script.gameActor world targetValue of
+                    case Shared.gameActor world targetValue of
                         Ok target ->
-                            Ok (update actor (Actor.setUsePlace (Actor.Fixed (Actor.resolveUsePlace (Script.actorSize world target) target))) world)
+                            Ok (update actor (Actor.setUsePlace (Actor.Fixed (Actor.resolveUsePlace (Game.actorSize world target) target))) world)
 
                         Err (TypeError _) ->
                             Err (TypeError { expected = "a spot, an object or an actor (with an id field)", got = targetValue })
@@ -598,7 +599,7 @@ numberField world value name =
 
 {-| `Actor.walk_to(actor, target[, direction])`, DeloresDev's
 `actorWalkTo(actor, pos|object|actor[, dir])`, through the walkboxes of the
-walker's scene (`Actor.walkTo`, `Script.sceneOf`):
+walker's scene (`Actor.walkTo`, `Game.sceneOf`):
 
   - `target` an object or another actor (any table with an `_id`, one the
     game has): to the object's use position, or just short of the actor,
@@ -623,12 +624,12 @@ walkTo args world =
                 (\walker ->
                     case Engine.actorId world targetValue of
                         Just _ ->
-                            Script.gameActor world targetValue
+                            Shared.gameActor world targetValue
                                 |> Result.map
                                     (\target ->
                                         let
                                             destination =
-                                                Actor.approach (feet world walker) (Script.actorSize world target) target
+                                                Actor.approach (feet world walker) (Game.actorSize world target) target
                                         in
                                         walk walker destination.position destination.facing world
                                     )
@@ -671,7 +672,7 @@ up, then turning to `ending`, if any.
 -}
 walk : Actor -> Vec2 -> Maybe Direction -> World Game -> World Game
 walk walker destination ending world =
-    update walker (Actor.walkTo (Script.actorSize world walker) (Script.sceneOf (Zak.game world) walker).walkRegions destination ending) world
+    update walker (Actor.walkTo (Game.actorSize world walker) (Game.sceneOf (Zak.game world) walker).walkRegions destination ending) world
 
 
 {-| `Actor.walk_forward(actor, distance)`, DeloresDev's
@@ -734,7 +735,7 @@ placeAt args world =
             actOn world
                 actorValue
                 (\subject ->
-                    Script.sceneArg world sceneValue
+                    Shared.sceneArg world sceneValue
                         |> Result.andThen
                             (\sceneId ->
                                 placeTarget world sceneId targetValue
@@ -743,7 +744,7 @@ placeAt args world =
                                             update subject
                                                 (\placed ->
                                                     Motor.stopWalking placed
-                                                        |> Actor.placeIntoScene (Script.actorSize world placed) spot (Maybe.withDefault placed.direction turn) sceneId
+                                                        |> Actor.placeIntoScene (Game.actorSize world placed) spot (Maybe.withDefault placed.direction turn) sceneId
                                                 )
                                                 world
                                         )
@@ -765,12 +766,12 @@ placeTarget world sceneId value =
                 Err (TypeError { expected = "an object or spot of that same scene", got = value })
 
             else
-                Script.gameActor world value
+                Shared.gameActor world value
                     |> Result.map
                         (\target ->
                             let
                                 use =
-                                    Actor.resolveUsePlace (Script.actorSize world target) target
+                                    Actor.resolveUsePlace (Game.actorSize world target) target
                             in
                             ( use.position, Just use.facing )
                         )
@@ -786,13 +787,13 @@ placeTarget world sceneId value =
 
 
 {-| A native on one actor, answered from the actor the game holds for it
-(`Script.gameActor`).
+(`Shared.gameActor`).
 -}
 onActor : (Actor -> World Game -> ( Value, World Game )) -> List Value -> World Game -> Result Problem ( Value, World Game )
 onActor answer args world =
     case args of
         [ value ] ->
-            Script.gameActor world value
+            Shared.gameActor world value
                 |> Result.map (\actor -> answer actor world)
 
         _ ->
@@ -807,7 +808,7 @@ current args world =
     case args of
         [] ->
             (Zak.game world).currentActorId
-                |> Maybe.andThen (\id -> Script.actor id (Zak.game world))
+                |> Maybe.andThen (\id -> Game.actor id (Zak.game world))
                 |> Maybe.map (\actor -> ( Maybe.withDefault Nil actor.zakBehavior, world ))
                 |> Result.fromMaybe (Problem "Actor.current: no actor is selected yet (Actor.select)")
 
@@ -845,7 +846,7 @@ usePosition : Actor -> World Game -> ( Value, World Game )
 usePosition actor world =
     let
         use =
-            Actor.resolveUsePlace (Script.actorSize world actor) actor
+            Actor.resolveUsePlace (Game.actorSize world actor) actor
     in
     Zak.newTable
         [ ( "x", Number use.position.x )
@@ -903,8 +904,8 @@ inScene args world =
     case args of
         [ actorValue, sceneValue ] ->
             Result.map2 (\actor sceneId -> ( Bool (actor.sceneId == Just sceneId), world ))
-                (Script.gameActor world actorValue)
-                (Script.sceneArg world sceneValue)
+                (Shared.gameActor world actorValue)
+                (Shared.sceneArg world sceneValue)
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
@@ -932,8 +933,8 @@ inTrigger args world =
                     in
                     ( Bool (sameScene && Rect.isPointInside (feet world actor) (Actor.absHotspot trigger)), world )
                 )
-                (Script.gameActor world actorValue)
-                (Script.gameActor world triggerValue)
+                (Shared.gameActor world actorValue)
+                (Shared.gameActor world triggerValue)
 
         _ ->
             Err (WrongArgCount { expected = 2, got = List.length args })
@@ -944,4 +945,4 @@ costume's size), an object's own position, since it has no costume.
 -}
 feet : World Game -> Actor -> Vec2
 feet world actor =
-    Actor.absAnchor (Script.actorSize world actor) actor
+    Actor.absAnchor (Game.actorSize world actor) actor

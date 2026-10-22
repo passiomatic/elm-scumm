@@ -457,7 +457,7 @@ Checks:
 
 ### Phase 4: Zak natives (done)
 
-**The `Sound` natives** live in `Engine.Script.Sound` (`Engine.Sound.natives` until 2026-10-21). The set is only what scripts need now; the rest comes when a later phase needs it (decided 2026-10-14):
+**The `Sound` natives** live in `Engine.Natives.Sound` (`Engine.Sound.natives` until 2026-10-21). The set is only what scripts need now; the rest comes when a later phase needs it (decided 2026-10-14):
 
 | Zak | DeloresDev |
 |---|---|

@@ -9,8 +9,8 @@ import Dict
 import Engine exposing (ActorId)
 import Engine.Actor exposing (Actor)
 import Engine.Direction exposing (Direction)
+import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
-import Engine.Script as Script exposing (Game)
 import Zak exposing (Effect(..), LogLevel, World)
 
 
@@ -28,21 +28,21 @@ of its route, `Motor.walkRoute`), or `Nothing` when it isn't walking.
 -}
 walkTarget : ActorId -> World Game -> Maybe Vec2
 walkTarget id world =
-    Script.actor id (Zak.game world) |> Maybe.andThen (Motor.walkRoute >> List.reverse >> List.head)
+    Game.actor id (Zak.game world) |> Maybe.andThen (Motor.walkRoute >> List.reverse >> List.head)
 
 
 {-| Which way the actor with this id faces in the game.
 -}
 directionOf : ActorId -> World Game -> Maybe Direction
 directionOf id world =
-    Script.actor id (Zak.game world) |> Maybe.map .direction
+    Game.actor id (Zak.game world) |> Maybe.map .direction
 
 
 {-| The animation the actor with this id plays in the game.
 -}
 animationOf : ActorId -> World Game -> Maybe String
 animationOf id world =
-    Script.actor id (Zak.game world) |> Maybe.andThen .animation |> Maybe.map .name
+    Game.actor id (Zak.game world) |> Maybe.andThen .animation |> Maybe.map .name
 
 
 {-| Every line the actor says, in order: what it says now, then each queued

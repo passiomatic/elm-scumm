@@ -2,8 +2,8 @@ module Test.Engine.Sound exposing (suite)
 
 import Codec
 import Dict
-import Engine.Script exposing (Game)
-import Engine.Script.Sound as ScriptSound
+import Engine.Game exposing (Game)
+import Engine.Natives.Sound as SoundNatives
 import Engine.Sound as Sound exposing (Group(..), SoundTable, Sounds)
 import Expect
 import Random
@@ -286,7 +286,7 @@ runIn withTable prepare source =
                         else
                             Nothing
                 }
-                ScriptSound.natives
+                SoundNatives.natives
     in
     Zak.run source (prepare world) |> Result.mapError Zak.errorProblem
 
@@ -325,10 +325,10 @@ playsAt seconds handle world =
 
 nativesSuite : Test
 nativesSuite =
-    describe "natives (Engine.Script.Sound)"
+    describe "natives (Engine.Natives.Sound)"
         [ test "every native sets up cleanly" <|
             \_ ->
-                Zak.init DefineHelpersFixture.testGame ScriptSound.natives
+                Zak.init DefineHelpersFixture.testGame SoundNatives.natives
                     |> Zak.takeEffects
                     |> Tuple.first
                     |> Expect.equal []

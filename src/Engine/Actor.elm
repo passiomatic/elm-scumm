@@ -50,7 +50,7 @@ everything about it: its parts (its `Engine.Motor.Motors`, the
 `Engine.Animation.Current` it shows), where it walks to (`walkTo`,
 `approach`; walking and talking themselves are `Engine.Motor`'s), where it
 is and how it's drawn (`toEntity`), and the actors in a scene
-(`actorsInScene`). Its `Actor.*` natives are `Engine.Script.Actor`'s.
+(`actorsInScene`). Its `Actor.*` natives are `Engine.Natives.Actor`'s.
 
 The ids it's keyed by are `Engine`'s.
 -}
@@ -66,10 +66,10 @@ import Engine.Curve as Curve
 import Engine.Direction as Direction exposing (Direction(..))
 import Engine.Motor as Motor
 import Engine.Pathfinding as Pathfinding
+import Engine.Rect as Rect exposing (Rect)
 import Engine.Scene as Scene exposing (ObjectEntry, Scene)
 import Engine.Sprite as Sprite
 import Engine.SpriteSheet as SpriteSheet exposing (SpriteSheet)
-import Engine.Rect as Rect exposing (Rect)
 import List.Extra
 import List.Zipper as Zipper exposing (Zipper)
 import Math.Matrix4 exposing (Mat4)
@@ -545,7 +545,7 @@ walk-to spots, ...) were rendered by `Engine.Scene`'s own WebGL pipeline
 but didn't exist as `Actor`s at all: not clickable (`findAt` only ever
 sees `model.actors`), not walkable-to, not Zak-scriptable. Once these are
 in the game *before* the boot scripts run, `define_scene` attaches each
-`define_object` it holds to its object by id (`Engine.Script.System`'s
+`define_object` it holds to its object by id (`Engine.Natives.System`'s
 `_attach_scene`). Replaces the old, never-wired-in `Engine.Scene.BoundObject`/`bind`
 design with a real `Actor` directly, rather than a separate bridge type.
 
@@ -1272,7 +1272,7 @@ approach walkerFeet targetSize target =
 Where `walk_to` takes an actor to an object, where `place_at` puts one
 at a spot (TWP's `actorAt(actor, spot)`), where a door puts the actor
 coming through it, and what `Actor.use_position` reads
-(`Engine.Script.Actor`).
+(`Engine.Natives.Actor`).
 -}
 resolveUsePlace : Vec2 -> Actor -> Place
 resolveUsePlace targetSize target =

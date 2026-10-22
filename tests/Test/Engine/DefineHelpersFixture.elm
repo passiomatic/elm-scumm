@@ -17,7 +17,7 @@ type checks (`_create_hover_name`'s `is_function`, ...) come from Zak's
 own stdlib now.
 
 Every test that used to get `define_actor`/`define_scene`/`define_object`
-"for free" via `Dict.union Engine.Script.System.natives ...` (back when they
+"for free" via `Dict.union Engine.Natives.System.natives ...` (back when they
 were `Zak.nativeExpression` entries seeded unconditionally into frame `0`) now
 runs these sources explicitly instead, via `loadHelpers`, mirroring
 exactly how `Boot.zak` itself pulls them in for real. `systemHelpersSource` also carries the click →
@@ -31,7 +31,7 @@ SystemHelpers.zak` for real.
 ahead of it (see its own doc). Entering a scene stops the ambience and
 opening a door and picking up an item play a sound, so a test that does
 any of these needs
-`Engine.Script.Sound.natives` in its world.
+`Engine.Natives.Sound.natives` in its world.
 
 `inventoryHelpersSource` mirrors `Game/InventoryHelpers.zak` -- import it
 after `systemHelpersSource`, like `Boot.zak` does: `exec_sentence` calls
@@ -49,8 +49,8 @@ import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor
 import Engine.Boot as Boot
 import Engine.Camera as Camera
+import Engine.Game as Game exposing (Game)
 import Engine.Scene as Scene exposing (Scene)
-import Engine.Script as Script exposing (Game)
 import Engine.Sound as Sound
 import List.Zipper as Zipper exposing (Zipper)
 import Zak exposing (World)
@@ -73,7 +73,7 @@ testGame =
             { made | id = data.id }
 
         game =
-            Script.init (scenes (List.map scene sceneData)) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty
+            Game.init (scenes (List.map scene sceneData)) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty
 
         objects =
             sceneData

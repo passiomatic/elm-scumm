@@ -1,6 +1,6 @@
 module Engine.SaveGame exposing (SaveGame, apply, capture, decode, encode)
 
-{-| A saved game's engine side: what scripts change in `Engine.Script.Game`
+{-| A saved game's engine side: what scripts change in `Engine.Game.Game`
 that the boot doesn't build again (`design/Save Games.md`). The Zak side,
 and entering the saved scene, come later.
 
@@ -25,11 +25,11 @@ import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor exposing (Actor, Place, UsePlace(..))
 import Engine.Animation exposing (Playback(..))
 import Engine.Direction as Direction exposing (Direction)
+import Engine.Game exposing (Game)
 import Engine.Lighting as Lighting
 import Engine.Motor as Motor
 import Engine.Rect as Rect exposing (Rect)
 import Engine.Scene as Scene exposing (Scene)
-import Engine.Script exposing (Game)
 import Json.Decode as Decode
 import List.Zipper as Zipper
 import Set exposing (Set)

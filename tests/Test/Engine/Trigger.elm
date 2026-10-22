@@ -19,7 +19,8 @@ import AltMath.Vector2 exposing (Vec2, vec2)
 import Dict exposing (Dict)
 import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
-import Engine.Script.System as ScriptSystem
+import Engine.Game exposing (Game)
+import Engine.Natives.System as SystemNatives
 import Engine.Rect exposing (Rect)
 import Engine.Scene as Scene exposing (ObjectEntry, ObjectKind(..), Scene)
 import Engine.Trigger as Trigger exposing (Crossing(..), Triggers)
@@ -28,11 +29,10 @@ import Test exposing (Test, describe, test)
 import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Test.Engine.GameState exposing (lines)
 import Zak exposing (Problem(..), Value(..), World)
-import Engine.Script exposing (Game)
-import Engine.Script.Actor as ScriptActor
-import Engine.Script.Scene as ScriptScene
+import Engine.Natives.Actor as ActorNatives
+import Engine.Natives.Scene as SceneNatives
+import Engine.Natives.Sound as SoundNatives
 import Engine.Sound as Sound
-import Engine.Script.Sound as ScriptSound
 import List.Zipper as Zipper
 
 
@@ -76,7 +76,7 @@ world : World Game
 world =
     let
         loaded =
-            Zak.init DefineHelpersFixture.testGame (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptScene.natives ++ ScriptSound.natives)
+            Zak.init DefineHelpersFixture.testGame (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
                 |> DefineHelpersFixture.seedScenes
                 |> DefineHelpersFixture.loadHelpers
                 |> DefineHelpersFixture.inScene mainStreetId

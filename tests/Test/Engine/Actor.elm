@@ -4,15 +4,16 @@ import AltMath.Vector2 exposing (Vec2, vec2)
 import Color
 import Dict
 import Engine
-import Engine.Rect exposing (Rect)
 import Engine.Actor as Actor exposing (Actor)
-import Engine.Motor as Motor
 import Engine.Animation as Animation exposing (Animation, Content(..), Layer, Playback(..))
 import Engine.Direction exposing (Direction(..))
-import Engine.Script.System as ScriptSystem
+import Engine.Game as Game exposing (Game)
+import Engine.Motor as Motor
+import Engine.Natives.Sound as SoundNatives
+import Engine.Natives.System as SystemNatives
+import Engine.Rect exposing (Rect)
 import Engine.Scene as Scene
 import Engine.Sound as Sound
-import Engine.Script.Sound as ScriptSound
 import Expect
 import List.Zipper as Zipper
 import Set
@@ -21,10 +22,9 @@ import Test.Engine.DefineHelpersFixture as DefineHelpersFixture
 import Time
 import Test.Engine.HostEffects exposing (HostEffect, hostEffects)
 import Zak exposing (Error, Problem(..), Value(..), World)
-import Engine.Script as Script exposing (Game)
 import Test.Engine.GameState exposing (lines, spoken, walkTarget)
-import Engine.Script.Actor as ScriptActor
-import Engine.Script.Scene as ScriptScene
+import Engine.Natives.Actor as ActorNatives
+import Engine.Natives.Scene as SceneNatives
 
 
 {-| A minimal `Layer` for `visibleLayers` tests -- only `name` varies per
@@ -37,7 +37,7 @@ testLayer name =
 
 
 {-| A fresh world seeded with both `Engine.Actor.natives` (the natives
-under test) and `Engine.Script.System.natives` (`_create_actor`/
+under test) and `Engine.Natives.System.natives` (`_create_actor`/
 `_register_global`, needed by `define_actor`'s own Zak body) -- via
 `initialWorld`/`runIncremental`, not `run`, since these tests need to
 inspect the queued effects (`Zak.takeEffects`) afterward, not just a script's own return
@@ -49,7 +49,7 @@ hand-synced mirror (`elm-test` can't fetch the real file the way
 -}
 runWithState : String -> Result Problem ( Value, World Game )
 runWithState =
-    runWithNatives (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptSound.natives)
+    runWithNatives (SystemNatives.natives ++ ActorNatives.natives ++ SoundNatives.natives)
 
 
 {-| `runWithState` plus the `Scene.*` and `Sound.*` natives, for the door
@@ -58,7 +58,7 @@ closing play a sound).
 -}
 runWithScene : String -> Result Problem ( Value, World Game )
 runWithScene =
-    runWithNatives (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptScene.natives ++ ScriptSound.natives)
+    runWithNatives (SystemNatives.natives ++ ActorNatives.natives ++ SceneNatives.natives ++ SoundNatives.natives)
 
 
 {-| The objects the door and exit tests make by stamping their `_id`s by
@@ -87,7 +87,7 @@ taylorAfter source =
 objectAfter : Int -> String -> Result Problem (Maybe Actor)
 objectAfter id source =
     runWithState (source ++ "\nreturn nil")
-        |> Result.map (\( _, world ) -> Script.actor id (Zak.game world))
+        |> Result.map (\( _, world ) -> Game.actor id (Zak.game world))
 
 
 {-| Where Taylor (1000) walks to after `source`, and where she stands and
@@ -100,7 +100,7 @@ walkAfter source =
         |> Result.map
             (\( _, world ) ->
                 ( walkTarget 1000 world
-                , Script.actor 1000 (Zak.game world)
+                , Game.actor 1000 (Zak.game world)
                     |> Maybe.map (Motor.update 100 >> Tuple.second >> (\arrived -> ( arrived.position, arrived.direction )))
                 )
             )
@@ -143,7 +143,7 @@ playing world =
 
 suite : Test
 suite =
-    describe "The Actor.* natives (Engine.Script.Actor): the walks and place_at still queue an Effect, the rest act on the game at once; every native is actor-first, matching Array/Table's own \"structure first\" convention)" <|
+    describe "The Actor.* natives (Engine.Natives.Actor): the walks and place_at still queue an Effect, the rest act on the game at once; every native is actor-first, matching Array/Table's own \"structure first\" convention)" <|
         [ describe "Actor.say_line(actor, text)" <|
             [ test "makes the actor say the line, at once" <|
                 \_ ->
@@ -519,10 +519,10 @@ suite =
                     playing
 
                 sceneOf id state =
-                    Script.actor id (Zak.game state) |> Maybe.andThen .sceneId
+                    Game.actor id (Zak.game state) |> Maybe.andThen .sceneId
 
                 stateOf id state =
-                    Script.actor id (Zak.game state) |> Maybe.andThen .state
+                    Game.actor id (Zak.game state) |> Maybe.andThen .state
 
                 returns body =
                     run body |> Result.map Tuple.first
@@ -605,7 +605,7 @@ suite =
                         Ok ( value, state ) ->
                             -- The pair is at (0, 0), its use direction Right: she arrives
                             -- there facing Left, and steps 4 px that way.
-                            ( value, Script.actor 3011 (Zak.game state) |> Maybe.andThen .animation, ( sceneOf 1000 state, walkTarget 1000 state ) )
+                            ( value, Game.actor 3011 (Zak.game state) |> Maybe.andThen .animation, ( sceneOf 1000 state, walkTarget 1000 state ) )
                                 |> Expect.equal
                                     ( String "verb_open"
                                     , Just { name = "open", playback = Settled }
@@ -1763,7 +1763,7 @@ placeAfter source =
         |> Result.map
             (\( value, world ) ->
                 ( value
-                , Script.actor 1000 (Zak.game world) |> Maybe.map (\taylor -> ( taylor.sceneId, taylor.position, taylor.direction ))
+                , Game.actor 1000 (Zak.game world) |> Maybe.map (\taylor -> ( taylor.sceneId, taylor.position, taylor.direction ))
                 )
             )
 

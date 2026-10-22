@@ -7,11 +7,11 @@ import Engine.Actor as Actor exposing (UsePlace(..))
 import Engine.Animation exposing (Playback(..))
 import Engine.Camera as Camera
 import Engine.Direction exposing (Direction(..))
+import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
 import Engine.Pathfinding as Pathfinding
 import Engine.SaveGame as SaveGame
 import Engine.Scene as Scene exposing (Scene)
-import Engine.Script as Script exposing (Game)
 import Expect
 import List.Zipper as Zipper
 import Set
@@ -53,7 +53,7 @@ booted =
                 |> (\made -> { made | walkRegions = Pathfinding.regions made.walkboxes })
 
         game =
-            Script.init (Zipper.fromCons Scene.void [ diner, scene 2 "Street" ]) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty
+            Game.init (Zipper.fromCons Scene.void [ diner, scene 2 "Street" ]) (Camera.init { pixelScale = 4, size = vec2 320 180 }) Dict.empty
     in
     { game
         | actors =

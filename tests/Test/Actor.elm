@@ -7,18 +7,18 @@ import Dict exposing (Dict)
 import Engine exposing (ActorId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation
+import Engine.Camera as Camera
 import Engine.Curve as Curve
 import Engine.Direction exposing (Direction(..))
+import Engine.Game as Game exposing (Game)
 import Engine.Motor as Motor
-import Engine.Script.System as ScriptSystem
+import Engine.Natives.Actor as ActorNatives
+import Engine.Natives.Sound as SoundNatives
+import Engine.Natives.System as SystemNatives
+import Engine.Natives.Thread as ThreadNatives
 import Engine.Pathfinding as Pathfinding
-import Engine.Camera as Camera
-import Engine.Script as Script exposing (Game)
-import Engine.Script.Actor as ScriptActor
-import Engine.Script.Thread as ScriptThread
 import Engine.Scene as Scene exposing (Scene)
 import Engine.Sound as Sound
-import Engine.Script.Sound as ScriptSound
 import Engine.Walkbox as Walkbox
 import Expect
 import List.Zipper as Zipper exposing (Zipper)
@@ -36,11 +36,11 @@ carrying a game with one placeholder scene and no actors yet.
 freshWorld : World Game
 freshWorld =
     Zak.init DefineHelpersFixture.testGame
-        (ScriptSystem.natives ++ ScriptActor.natives ++ ScriptSound.natives ++ ScriptThread.natives)
+        (SystemNatives.natives ++ ActorNatives.natives ++ SoundNatives.natives ++ ThreadNatives.natives)
         |> DefineHelpersFixture.seedScenes
 
 
-{-| A fresh world seeded with both `Engine.Script.System.natives` (`_create_actor`/
+{-| A fresh world seeded with both `Engine.Natives.System.natives` (`_create_actor`/
 `_register_global`, the two raw-heap primitives `define_actor`/
 `define_scene` still need) and `Engine.Actor.natives` (`say_line`/
 `shut_up`/`walk_to`, so a verb body can actually queue an effect) --
@@ -94,7 +94,7 @@ callGlobal name args ctx =
 
 
 {-| `world` with `actors` as its game's actors: what the `Actor.*`
-questions read (`Engine.Script.Actor`).
+questions read (`Engine.Natives.Actor`).
 -}
 withActors : List Actor -> World Game -> World Game
 withActors actors =
@@ -1159,7 +1159,7 @@ anchorSuite =
 {-| The `Actor.*` questions: `position`, `facing`, `in_scene`,
 `use_position`, `is_interactive`, `is_walking`, `is_talking`,
 `is_animating` and `state` read the actor in the game
-(`Engine.Script.Actor`).
+(`Engine.Natives.Actor`).
 -}
 queryStateSuite : Test
 queryStateSuite =
@@ -1492,7 +1492,7 @@ reachAnimations setup verb =
             Zak.tick 0.25 dispatched
 
         animation world =
-            Script.actor 1000 (Zak.game world) |> Maybe.andThen .animation
+            Game.actor 1000 (Zak.game world) |> Maybe.andThen .animation
 
         changedTo before after =
             if animation after /= before then
@@ -1568,7 +1568,7 @@ reachSuite =
                 in
                 Expect.all
                     [ \_ ->
-                        Script.actor 1001 (Zak.game pickedUp)
+                        Game.actor 1001 (Zak.game pickedUp)
                             |> Maybe.andThen .state
                             |> Expect.equal (Just "gone")
                     , \_ ->
@@ -1589,7 +1589,7 @@ tickWith actors dt world =
 
 
 {-| `Thread.wait_while_walking`, `wait_while_talking` and
-`wait_while_animating` (`Engine.Script.Thread`): their conditions read the
+`wait_while_animating` (`Engine.Natives.Thread`): their conditions read the
 actors in the game (`tickWith`).
 -}
 actorWaitsSuite : Test

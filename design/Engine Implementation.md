@@ -217,8 +217,8 @@ Every actor, a character or a room object, lives in one flat `Dict ActorId Actor
   - Main seeds a `_scenes` global (`Engine.Boot.seedRooms`: `{ Diner = { id, objects = { star1 = 3000, … } } }`).
   - `define_scene` stamps the room's `_id`, and each nested `define_object`'s `_id`/`_scene_id`, from it. That's TWP's `defineRoom`. It warns about a room or object key it has no data for.
   - `define_object` only sets `_key`.
-  - `Engine.Script.System` provides an empty `_scenes` default, which the seed shadows.
-- **Attachment**, as each definition runs: a character through `_create_actor`, a room and its objects through `_attach_scene`, which `define_scene` calls, by their numeric `_id`s (`Engine.Script.System`).
+  - `Engine.Natives.System` provides an empty `_scenes` default, which the seed shadows.
+- **Attachment**, as each definition runs: a character through `_create_actor`, a room and its objects through `_attach_scene`, which `define_scene` calls, by their numeric `_id`s (`Engine.Natives.System`).
 - **The inventory is keyed by `actor._key`**, as in DeloresDev.
 - Not done: TWP's numeric room *range* (not needed with separate namespaces); lights, sounds and threads ids.
 
@@ -312,8 +312,8 @@ Still open, for whichever lands first:
 | `Actor.walk_forward(actor, distance)` | Walks `actor` `distance` pixels in its current facing direction — see "Resolving live state at apply-time, not push-time" below for why this one is structured differently from every native above it. |
 | `Actor.set_hotspot(actor, top_left, bottom_right)` | Sets `actor`'s clickable region, as two corners (matching the real `actorHotspot(actor, point(-18,0), point(18,70))`). Closed a real, live bug found while porting `_defineActor` (see "`define_actor` / `define_scene`" above): only JSON-driven objects ever got a real hotspot stamped, so a `define_actor`'d actor (Delores, Coroner) was stuck at `Actor.make`'s `hotspot = Rect.zero` — unclickable — forever. `define_actor` itself now auto-applies a default via this same native, unconditionally, matching the real function's own behavior. |
 | `Actor.hide_layer(actor, layer, state=true)` / `Actor.show_layer(actor, layer, state=true)` | Toggles a named costume-rig layer's visibility. Confirmed real: the same underlying "set visibility" primitive under two names (`IdleHelpers.dinky`'s `actorEyesLook`, flipping the same boolean on the same call shape for both) — shipped as one shared Elm implementation, `whenStateTrue : Bool` picking what the omitted-`state` default means per name. See "Costume: one concept, shared by every kind of Actor" and `design/Actor Functions.md`'s own build-order entry for the full `visibleLayers`/`hiddenLayers` mechanism this unlocks. |
-| `Actor.is_walking(actor)` / `Actor.is_talking(actor)` | Whether `actor` currently has an active `Walking`/`Talking` motor. `is_talking` reads the actor in the game (`Engine.Script.Actor`); `is_walking` still reads `_is_walking`, the reserved field `Engine.Actor.refreshLiveState` stamps onto every actor's own table right before dispatch — see "Query functions with no live-state read capability" below for the full mechanism. |
-| `Actor.position(actor)` | `actor`'s room position, as a new `{ x, y }` table: the anchor-adjusted "feet" point of the actor in the game (`Engine.Script.Actor`). |
+| `Actor.is_walking(actor)` / `Actor.is_talking(actor)` | Whether `actor` currently has an active `Walking`/`Talking` motor. `is_talking` reads the actor in the game (`Engine.Natives.Actor`); `is_walking` still reads `_is_walking`, the reserved field `Engine.Actor.refreshLiveState` stamps onto every actor's own table right before dispatch — see "Query functions with no live-state read capability" below for the full mechanism. |
+| `Actor.position(actor)` | `actor`'s room position, as a new `{ x, y }` table: the anchor-adjusted "feet" point of the actor in the game (`Engine.Natives.Actor`). |
 | `Actor.facing(actor)` | `actor`'s current facing direction, as a string (`"Front"`/`"Right"`/`"Back"`/`"Left"`), read from the actor in the game through the same `Direction.name`/`fromString` bridge `face`/`use_position` already established. |
 | `Actor.in_scene(actor, room)` | Whether the actor in the game is in the scene with `room`'s own `_id`. Explicit-`room` form only — the real reference's own omitted-`room` form resolves to `currentRoom`, a separate, deferred global. |
 | `Actor.in_trigger(actor, trigger)` | Whether `actor`'s feet are inside `trigger`'s hotspot (where it is in the scene, offset included), both read from the game, by `Rect.isPointInside`, as the trigger callbacks test it. Any actor, any trigger, armed or not (TWP's `actorInTrigger`); `false` when the two are in different scenes. An Elm native, so the edge rule stays `Rect`'s. |
@@ -334,7 +334,7 @@ Still open, for whichever lands first:
 
 - **The clock is every frame's `dt`, added up** (`Main`'s `gameTime`), the same seconds `Zak.tick` gets. So it agrees with the waits: a `Thread.wait_for(10)` started at `t` and "`time()` is past `t + 10`" run out on the same frame. It stops when the game does: a background tab gets no frames, and a long gap counts as one clamped `dt` (1/15 s). The wall clock since boot would run ahead of every wait after either.
 - **It starts at 0** when `main()` runs and, like DeloresDev's, isn't saved: it's the time since the game was last started.
-- **How a script reads it.** `time` is an engine native (`Engine.Script.System`) returning the game's `gameTime`, which `Main` advances at the start of every frame, before Zak's threads resume. A click handled between two frames sees the last frame's time.
+- **How a script reads it.** `time` is an engine native (`Engine.Natives.System`) returning the game's `gameTime`, which `Main` advances at the start of every frame, before Zak's threads resume. A click handled between two frames sees the last frame's time.
 - **A bare global, not a table's field.** The engine's other natives live in tables (`Actor.`, `Scene.`, `Sound.`), but a `Game` table with `time` alone in it would be empty ceremony, and DeloresDev's own `gametime()` is global too.
 
 ## World loading

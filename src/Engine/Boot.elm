@@ -10,7 +10,7 @@ module Engine.Boot exposing
 {-| Runs the real `.zak` boot chain, fetched over HTTP and handed in by the
 caller (see `Main.elm`'s `LoadingModel.sources`/`Engine.Assets.fetchText`,
 built from `Manifest.sources`) once, at boot, into one shared world. What
-it defines reaches the game as it's defined (`Engine.Script.System`'s
+it defines reaches the game as it's defined (`Engine.Natives.System`'s
 `_create_actor` and `_attach_scene`).
 
 **Load order lives in the scripts themselves, not an Elm list.** Real

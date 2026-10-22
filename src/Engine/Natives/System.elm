@@ -1,4 +1,4 @@
-module Engine.Script.System exposing (natives)
+module Engine.Natives.System exposing (natives)
 
 {-| The engine's global natives, as TWP's `syslib.cpp`: `time()`, and the
 semi-private ones `Game/ActorHelpers.zak` and `Game/SystemHelpers.zak`
@@ -18,8 +18,9 @@ import Dict
 import Engine exposing (ActorId, SceneId)
 import Engine.Actor as Actor exposing (Actor)
 import Engine.Animation as Animation
+import Engine.Game as Game exposing (Game)
+import Engine.Natives.Shared as Shared
 import Engine.Scene as Scene exposing (Scene)
-import Engine.Script as Script exposing (Game)
 import List.Zipper as Zipper exposing (Zipper)
 import Zak exposing (LogLevel(..), Problem(..), Value(..), World)
 
@@ -111,7 +112,7 @@ attachScene : List Value -> World Game -> Result Problem ( Value, World Game )
 attachScene args world =
     case args of
         [ table ] ->
-            Script.sceneArg world table
+            Shared.sceneArg world table
                 |> Result.map (\sceneId -> ( Nil, attach sceneId table world ))
 
         _ ->
@@ -128,7 +129,7 @@ attach sceneId table world =
                 |> List.filter (\value -> Zak.getField "_scene_id" value world == Just (Engine.idValue sceneId))
 
         attachObject value w =
-            case Script.actorArg w value |> Result.toMaybe |> Maybe.andThen (\id -> Script.actor id (Zak.game w)) of
+            case Shared.actorArg w value |> Result.toMaybe |> Maybe.andThen (\id -> Game.actor id (Zak.game w)) of
                 Just actor ->
                     let
                         ( attached, warning ) =

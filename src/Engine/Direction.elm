@@ -39,7 +39,7 @@ to *name* a direction the same way this engine already represents
 each Zak-facing native inventing its own string convention. `Nothing` for
 anything that isn't one of the four real names, matching this project's
 established "structural presence, no crash" precedent for a native's own
-validation to turn into a real `TypeError` (see `Engine.Script.Actor`'s `face`)
+validation to turn into a real `TypeError` (see `Engine.Natives.Actor`'s `face`)
 rather than silently accepting garbage. `fromString (name d) == Just d`
 for every `d` in `directions` -- a real, tested round-trip property, not
 just an implementation detail.

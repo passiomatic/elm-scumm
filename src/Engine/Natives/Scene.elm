@@ -261,19 +261,20 @@ It all happens before the script's next line, as in TWP's `enterRoom`
 
   - every sound not started as global stops, as DeloresDev's `_exitRoom`
     does before the old scene's `exit` (`stopLocalSounds()`);
-  - the old scene's `exit` runs, and its threads stop, those `exit`
-    started included (`Scene.runExit`);
+  - the old scene's `exit` runs, then the game's `_on_exit_scene`, and
+    the scene's threads stop, those the two started included
+    (`Scene.runExit`);
   - the door's scene becomes the current one, the actor stands at the
     door, the camera snaps onto her and follows her, as TWP's `follow`
     does on a scene change, and the scene's triggers are armed, before its
     `enter`, as DeloresDev arms them: an `enter` that disables one wins.
     The old scene's go without a leave, as in TWP;
-  - the new scene's `enter` starts, as a thread the scene owns
-    (`Scene.runEnter`), then each of its characters enters, in id order,
+  - the new scene's `enter` starts, then the game's `_on_enter_scene`,
+    as threads the scene owns (`Scene.runEnter`), then each of its characters enters, in id order,
     and starts blinking (`Actor.runEnter`), as DeloresDev's
     `_enterActor` runs after the room's `enter`.
 
-An error in `exit` or `enter` is logged, and the change goes on. Nobody
+An error in any of these is logged, and the change goes on. Nobody
 selected, or a door the game doesn't have or that's in no scene, is an
 error here.
 

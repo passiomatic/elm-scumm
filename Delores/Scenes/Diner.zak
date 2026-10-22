@@ -56,7 +56,9 @@
 #      (crazy fireballs, Dave shouting) -- see `animate_fireball`.
 #
 #  Only `enter`/`exit` are defined on the scene itself -- Scene.runEnter/
-#  runExit call them; a scene without one does nothing on entry or exit.
+#  runExit call them, before the game's own `_on_enter_scene`/
+#  `_on_exit_scene`; a scene without one does nothing of its own on entry
+#  or exit.
 #
 #  Wired into the live game via Engine.Boot -- this file is fetched for
 #  real (Engine.Assets.fetchText, per Engine.Boot.sourceUrls), not a

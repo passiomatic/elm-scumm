@@ -993,7 +993,7 @@ systemHelpersSource =
         return nil
     end
 
-    let _on_enter_scene = function(scene, from_door):
+    let _on_enter_scene = function(scene):
         let pool = Table.get_default(scene, "music_pool", nil)
         if pool != nil:
             start_music_pool(pool)
@@ -1003,10 +1003,6 @@ systemHelpersSource =
             start_ambient(ambient)
         else:
             stop_ambient()
-        end
-        let enter = Table.get_default(scene, "enter", nil)
-        if enter != nil:
-            enter(scene, from_door)
         end
         return nil
     end

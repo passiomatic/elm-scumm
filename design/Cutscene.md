@@ -249,7 +249,7 @@ One phase at a time, with a review after each.
 | Entry point | Owner |
 |---|---|
 | `main()` (`Engine.Boot.callMain`) | `gameThreadsOwner` (`"game"`) |
-| a scene's `enter` (`Scene.runEnter`) | `sceneThreadsOwner id` (`"scene:4"`) |
+| a scene's `enter` and the game's `_on_enter_scene` (`Scene.runEnter`) | `sceneThreadsOwner id` (`"scene:4"`) |
 | `_on_object_clicked`, `_on_verb_chosen`, `_on_actor_arrived` (the sentence and its verb) | `actionThreadsOwner id` (`"action:1000"`) |
 | `_on_trigger` | the current scene |
 | the body of `Thread.with_input_off(body)` | `inputOffThreadsOwner` (`"input_off"`) |
@@ -259,7 +259,7 @@ One phase at a time, with a review after each.
 **Actor waits:** `Thread.wait_while_walking(actor)`, `Thread.wait_while_talking(actor)` and `Thread.wait_while_animating(actor)`, engine natives added to Zak's `Thread` on host waits (`Engine.Natives.Thread`), as TWP's `breakwhile*` do: each gives back a condition reading the actor in the game Zak's world carries; an actor the game doesn't have ends the wait. They're first checked on the next frame, after the effects queued before them are applied. The last waits until the actor's animation settles: a non-looping one once played through (`Engine.Actor.settleIfFinished`, run by `Main` each frame), a looping one never. `Thread.wait_while_sound(sound)` is still a Zak helper (`Delores/SystemHelpers.zak`), on `Sound.is_playing`.
 - They work right after `say_line`, `walk_to`, `set_state` or `play_animation`: `say_line`, `set_state` and `play_animation` change the game at once, and `Actor.is_talking`, `Actor.state` and `Actor.is_animating` read it (`Engine.Natives.Actor`); `walk_to` starts the walk at once too, and `Actor.is_walking` reads it. `Actor.position` reads the game, so it follows a `place_at` at once.
 
-**Room change:** `Scene.enter_from(door)` runs the old scene's `exit` and then stops the old scene's threads (`Scene.runExit`, from `src/Engine/Natives/Scene.elm`), so a thread started in `exit` dies with its scene too, before the new scene's `enter` starts.
+**Room change:** `Scene.enter_from(door)` runs the old scene's `exit` and the game's `_on_exit_scene`, then stops the old scene's threads (`Scene.runExit`, from `src/Engine/Natives/Scene.elm`), so a thread started in `exit` dies with its scene too, before the new scene's `enter` starts.
 - **Survivors:** the door's verb belongs to the actor's action, not the scene, so it carries on (DeloresDev's `exitRoomFromDoor`). The door autoclose it starts right after belongs to the new scene (`Scene.start_thread`).
 - **A new sentence or a clicked walk** stops the selected actor's action (`Main.cancelAction`); a script's own walk doesn't.
 

@@ -1090,12 +1090,16 @@ suite =
                             queuedBy (Scene.runExit scene) state
                     in
                     changes |> Expect.equal []
-            , test "an enter body raising an error is logged, and state is left as it was before the call" <|
+            , test "an enter raising an error is logged, and the game is still told" <|
                 \_ ->
                     let
                         ( value, state ) =
                             runWithState
                                 """
+                                _on_enter_scene = function(scene):
+                                    Debug.log("Entered.")
+                                    return nil
+                                end
                                 return define_scene("Diner", {
                                     enter = function(self, from_door): return this_name_is_undefined end
                                 })
@@ -1104,21 +1108,94 @@ suite =
                         scene =
                             Scene.make "Diner"
                                 |> Scene.setZakBehavior value
-
-                        ( changes, newState ) =
-                            queuedBy (Scene.runEnter scene) state
                     in
-                    Expect.all
-                        [ \_ ->
-                            case changes of
-                                [ Log LogError message ] ->
-                                    String.contains "is not defined" message |> Expect.equal True
+                    case queuedBy (Scene.runEnter scene) state |> Tuple.first of
+                        [ Log LogError message, Log LogPrint "Entered." ] ->
+                            String.contains "is not defined" message |> Expect.equal True
 
-                                other ->
-                                    Expect.fail ("expected a single logged error, got: " ++ Debug.toString other)
-                        , \_ -> newState |> Expect.equal (Zak.takeEffects state |> Tuple.second)
-                        ]
-                        ()
+                        other ->
+                            Expect.fail ("expected the error, then the game's line, got: " ++ Debug.toString other)
+            , test "the scene's own enter and exit run first, then the game's _on_enter_scene and _on_exit_scene" <|
+                \_ ->
+                    let
+                        ( value, state ) =
+                            runWithState
+                                """
+                                _on_enter_scene = function(scene):
+                                    Debug.log(String.format("Game: entered %s.", [scene.name]))
+                                    return nil
+                                end
+                                let _on_exit_scene = function(scene):
+                                    Debug.log(String.format("Game: left %s.", [scene.name]))
+                                    return nil
+                                end
+                                return define_scene("Diner", {
+                                    name = "Diner",
+                                    enter = function(self, from_door):
+                                        Debug.log("Diner: enter.")
+                                        return nil
+                                    end,
+                                    exit = function(self):
+                                        Debug.log("Diner: exit.")
+                                        return nil
+                                    end
+                                })
+                                """
+
+                        scene =
+                            Scene.make "Diner" |> Scene.setZakBehavior value
+                    in
+                    ( Tuple.first (queuedBy (Scene.runEnter scene) state), Tuple.first (queuedBy (Scene.runExit scene) state) )
+                        |> Expect.equal
+                            ( [ Log LogPrint "Diner: enter.", Log LogPrint "Game: entered Diner." ]
+                            , [ Log LogPrint "Diner: exit.", Log LogPrint "Game: left Diner." ]
+                            )
+            , test "runExit stops the threads _on_exit_scene starts too" <|
+                \_ ->
+                    let
+                        ( value, state ) =
+                            runWithState
+                                """
+                                let _on_exit_scene = function(scene):
+                                    Thread.start(function(): Thread.wait_for(10) end)
+                                    return nil
+                                end
+                                return define_scene("Diner", {})
+                                """
+
+                        scene =
+                            Scene.make "Diner" |> Scene.setZakBehavior value |> (\diner -> { diner | id = 3 })
+                    in
+                    Zak.threadCount (Scene.runExit scene state)
+                        |> Expect.equal 0
+            , test "a game that defines neither _on_enter_scene nor _on_exit_scene still runs the scene's own, with nothing logged" <|
+                \_ ->
+                    case
+                        Zak.run
+                            """
+                            return {
+                                enter = function(self, from_door):
+                                    Debug.log("Enter.")
+                                    return nil
+                                end,
+                                exit = function(self):
+                                    Debug.log("Exit.")
+                                    return nil
+                                end
+                            }
+                            """
+                            (Zak.init DefineHelpersFixture.testGame [])
+                    of
+                        Ok ( value, state ) ->
+                            let
+                                scene =
+                                    Scene.make "Diner" |> Scene.setZakBehavior value
+                            in
+                            ( Tuple.first (queuedBy (Scene.runEnter scene) state), Tuple.first (queuedBy (Scene.runExit scene) state) )
+                                |> Expect.equal ( [ Log LogPrint "Enter." ], [ Log LogPrint "Exit." ] )
+
+                        Err error ->
+                            Expect.fail (Debug.toString error)
             ]
         , describe "Scene.current()"
             [ test "is the table of the scene the player is in" <|

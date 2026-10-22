@@ -171,7 +171,7 @@ import Math.Vector2 as V2
 import WebGL exposing (Entity, Mesh, Shader)
 import WebGL.Settings.Blend as Blend
 import WebGL.Texture as Texture exposing (Texture)
-import Zak exposing (LogLevel(..), Value(..), World)
+import Zak exposing (Value(..), World)
 
 
 {-| A scene's scaling curve: its calibration points, sorted by `y` (scene
@@ -637,87 +637,93 @@ defaultHeight =
 
 
 {-| Attaches the Zak table `define_scene` returned for this scene, the same
-role `Actor.setZakBehavior` plays for actors -- `runEnter` hands it to
-`_on_enter_scene`, which runs its `"enter"`, and `runExit` tries its
-`"exit"`.
+role `Actor.setZakBehavior` plays for actors -- `runEnter` and `runExit`
+call its `"enter"` and `"exit"`.
 -}
 setZakBehavior : Value -> Scene -> Scene
 setZakBehavior value scene =
     { scene | zakBehavior = Just value }
 
 
-{-| Enters this scene: calls the Zak global `_on_enter_scene(self,
-from_door)` (`Delores/SystemHelpers.zak`, DeloresDev's `_enterRoom`), which
-starts the scene's music and ambience and then runs its own `enter` hook,
-if it has one. `from_door` is always `nil` for now. It runs as a thread
-the scene owns (`Engine.sceneThreadsOwner`), so `enter` can wait, and what
-it starts (Dave's cooking, the Alleyway neon) is the scene's and stops
-when the scene is left. A scene with no Zak table changes nothing.
+{-| Enters this scene, as TWP's `enterRoom` (`engines/twp/twp.cpp:1651-1665`):
+runs the scene's own `enter(self, from_door)`, if it has one, then tells the
+game, with the global `_on_enter_scene(self)` if the game defines one
+(TWP's `enteredRoom`). In Delores it starts the scene's music and
+ambience. `from_door` is always `nil` for now.
+
+Both run as threads the scene owns (`Engine.sceneThreadsOwner`), so they
+can wait, and what they start (Dave's cooking, the Alleyway neon) is the
+scene's and stops when the scene is left. A scene with no Zak table
+changes nothing.
 
 What it queues stays queued, in order with the caller's own effects:
 `Scene.enter_from` calls this from inside a script. An error is logged,
-and the world is left as it was.
+and the world is left as that step found it.
 -}
 runEnter : Scene -> World game -> World game
 runEnter scene world =
-    case ( scene.zakBehavior, Zak.getGlobal "_on_enter_scene" world ) of
-        ( Just selfValue, Just fnValue ) ->
-            case Zak.startThread (Engine.sceneThreadsOwner scene.id) fnValue [ selfValue, Nil ] world of
-                Ok ( _, entered ) ->
-                    entered
+    case scene.zakBehavior of
+        Just selfValue ->
+            world
+                |> runHook "enter" [ selfValue, Nil ] scene
+                |> notifyGame "_on_enter_scene" selfValue scene
 
-                Err error ->
-                    Zak.log LogError (Zak.errorToString "" error) world
-
-        ( Just _, Nothing ) ->
-            Zak.log LogError "Undefined Zak global: _on_enter_scene" world
-
-        ( Nothing, _ ) ->
+        Nothing ->
             world
 
 
-{-| Leaves this scene: runs its `exit` hook, if any, as `exit(self)`
-(Dinky's `exit()`), then stops every thread the scene owns -- those
-`exit` started too. `exit` runs as one of the scene's threads, so it ends
-at its first wait: the scene it belongs to is going away. Silently, though,
-where a wait in a plain call is an error: an open issue
-(`design/TWP-like Model.md`, "Open questions").
+{-| Leaves this scene, as TWP's `enterRoom` leaves the old one
+(`engines/twp/twp.cpp:1699-1723`): runs the scene's own `exit(self)`, if
+it has one, then tells the game, with the global `_on_exit_scene(self)`
+if the game defines one (TWP's `exitedRoom`), then stops every thread the
+scene owns -- those the two started too.
+
+Both run as the scene's threads, so they end at their first wait: the
+scene they belong to is going away. Silently, though, where a wait in a
+plain call is an error: an open issue (`design/TWP-like Model.md`, "Open
+questions").
 
 What it queues stays queued, as for `runEnter`. An error is logged, and
 the scene's threads stop all the same.
 -}
 runExit : Scene -> World game -> World game
 runExit scene world =
-    let
-        owner =
-            Engine.sceneThreadsOwner scene.id
+    case scene.zakBehavior of
+        Just selfValue ->
+            world
+                |> runHook "exit" [ selfValue ] scene
+                |> notifyGame "_on_exit_scene" selfValue scene
+                |> Zak.stopThreads (Engine.sceneThreadsOwner scene.id)
 
-        exited =
-            case zakHook "exit" scene world of
-                Just ( selfValue, fnValue ) ->
-                    case Zak.startThread owner fnValue [ selfValue ] world of
-                        Ok ( _, world1 ) ->
-                            world1
-
-                        Err error ->
-                            Zak.log LogError (Zak.errorToString "" error) world
-
-                Nothing ->
-                    world
-    in
-    Zak.stopThreads owner exited
+        Nothing ->
+            Zak.stopThreads (Engine.sceneThreadsOwner scene.id) world
 
 
-{-| This scene's Zak table and its hook named `fieldName`, if it has both.
+{-| Starts the scene's own hook named `fieldName`, if its table has one,
+as a thread the scene owns.
 -}
-zakHook : String -> Scene -> World game -> Maybe ( Value, Value )
-zakHook fieldName scene world =
-    scene.zakBehavior
-        |> Maybe.andThen
-            (\selfValue ->
-                Zak.getField fieldName selfValue world
-                    |> Maybe.map (\fnValue -> ( selfValue, fnValue ))
-            )
+runHook : String -> List Value -> Scene -> World game -> World game
+runHook fieldName args scene world =
+    case scene.zakBehavior |> Maybe.andThen (\selfValue -> Zak.getField fieldName selfValue world) of
+        Just fnValue ->
+            Engine.startThread (Engine.sceneThreadsOwner scene.id) fnValue args world
+
+        Nothing ->
+            world
+
+
+{-| Starts the game's global `name` on the scene's table, if the game
+defines it, as a thread the scene owns: a game with nothing to do on
+every scene change leaves it out.
+-}
+notifyGame : String -> Value -> Scene -> World game -> World game
+notifyGame name selfValue scene world =
+    case Zak.getGlobal name world of
+        Just fnValue ->
+            Engine.startThread (Engine.sceneThreadsOwner scene.id) fnValue [ selfValue ] world
+
+        Nothing ->
+            world
 
 
 find : SceneId -> Zipper Scene -> Maybe (Zipper Scene)

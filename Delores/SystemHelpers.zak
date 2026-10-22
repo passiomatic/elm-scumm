@@ -1109,12 +1109,14 @@ let _on_trigger = function(trigger, actor, entered):
 end
 
 # ENGINE-CALLED -- `Scene.enter_from` invokes this when a scene is
-# entered, as a thread the scene owns, so `enter` can wait and what it
-# starts stops when the scene is left. Real `_enterRoom`'s stage 2
+# entered, right after the scene's own `enter(self, from_door)`, as a
+# thread the scene owns, so what it starts stops when the scene is left
+# (TWP's `enteredRoom`). Real `_enterRoom`'s stage 2
 # (`SystemHelpers.dinky:362-369`): the scene's `music_pool` and
-# `ambient_sound` start (SoundHelpers.zak), a scene with no ambience
-# stops the current one, and then its own `enter(self, from_door)` runs.
-let _on_enter_scene = function(scene, from_door):
+# `ambient_sound` start (SoundHelpers.zak), and a scene with no ambience
+# stops the current one. Delores has nothing to do on every exit, so it
+# defines no `_on_exit_scene`.
+let _on_enter_scene = function(scene):
     let pool = Table.get_default(scene, "music_pool", nil)
     if pool != nil:
         start_music_pool(pool)
@@ -1124,10 +1126,6 @@ let _on_enter_scene = function(scene, from_door):
         start_ambient(ambient)
     else:
         stop_ambient()
-    end
-    let enter = Table.get_default(scene, "enter", nil)
-    if enter != nil:
-        enter(scene, from_door)
     end
     return nil
 end

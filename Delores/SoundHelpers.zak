@@ -2,7 +2,7 @@
 #
 #  Music and ambience: DeloresDev's `SoundHelpers.dinky`. A scene names
 #  its `music_pool` and `ambient_sound`, and `_on_enter_scene`
-#  (SystemHelpers.zak) starts them on entry, before the scene's `enter`.
+#  (SystemHelpers.zak) starts them on entry, after the scene's `enter`.
 #  Both play global, so they carry on across scenes: entering one with
 #  the same pool or ambience leaves it playing, and a scene with no
 #  `music_pool` leaves the music alone.

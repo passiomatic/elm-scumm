@@ -55,8 +55,7 @@ toString value =
 {-| Accepts both `#rrggbb` and `#rrggbbaa` (a leading `#` is required
 either way) — alpha defaults to fully opaque (`1.0`) when the shorter,
 6-digit form is given. An unparseable string (wrong length, non-hex
-characters) decodes to black, matching the original `SaveGame.elm`
-behavior (`Result.withDefault 0`) rather than failing outright — needed
+characters) decodes to black rather than failing outright — needed
 anyway since it's the total `String -> Color` half of `codec`, which has
 no failure path of its own.
 -}

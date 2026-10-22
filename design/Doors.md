@@ -80,7 +80,6 @@ Here every thread has an owner (`design/Cutscene.md`). A scene owns its `enter` 
 
 - `reach`. (`no_animation` doorways are done: the CoronersOffice's door, the only one, stays in its `default` state and is always used, never opened; `_base_door` in `Game/SystemHelpers.zak`.)
 - Sounds: there's no audio engine.
-- **Saves don't keep object state** (`SaveGame.ActorState` has no `state`): a door left open comes back closed.
 - **The hover text isn't cleared on a room change**: the last sentence stays until the mouse moves (DeloresDev clears it through `_cancleAllHovers`).
 - `verb_ok_*` isn't checked on click yet (Verb phase 2), and no verb menu (`verb_use_text` "Enter"/"Leave").
 

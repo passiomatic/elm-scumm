@@ -339,9 +339,8 @@ geometry) plus whatever `Engine.Boot.run` creates by running Zak (real,
 scripted actors like Delores/Coroner -- see `Engine.Script.System`'s
 `_create_actor`) together build every actor
 `PlayingModel` starts with; there's no hand-authored `World.actors` list
-at all anymore. `SaveGame.elm` itself stays, unused for now, real
-scaffolding for a future actual save/load feature rather than removed
-outright.
+at all anymore. Loading a save (`Engine.SaveGame`) isn't wired in yet
+(`design/Save Games.md`).
 -}
 type alias LoadingModel =
     { loaded : Int

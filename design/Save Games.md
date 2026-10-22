@@ -1,11 +1,11 @@
 # Save Games
 
-How this engine saves and restores a game in the browser's `localStorage`. DeloresDev has no save games, so this is designed from scratch, with TWP as the only reference. The first part covers what has to be saved and why the Zak world can't just be dumped. The second part is the design: TWP's approach, adapted ("option A"). The last part is the order of work. Nothing is implemented yet.
+How this engine saves and restores a game in the browser's `localStorage`. DeloresDev has no save games, so this is designed from scratch, with TWP as the only reference. The first part covers what has to be saved and why the Zak world can't just be dumped. The second part is the design: TWP's approach, adapted ("option A"). The last part is the order of work. Phase 1, the engine data, is done; the rest isn't yet.
 
 **Sources:**
 - TWP (`engines/twp` in ScummVM, master as of 2026-10-22), fetched with `gh`: `savegame.{h,cpp}`, `twp.cpp`, `syslib.cpp`, `callback.cpp`, `ggpack.cpp`, `object.cpp`, `resmanager.{h,cpp}`.
 - TWP game scripts, `../Thimbleweed Park Game Data/Extracted`: `Boot.nut`, `Globals.nut`, `DefineActors.nut`, and the rooms' `postLoad`s.
-- This engine: `../elm-zak/src/Zak.elm`, `../elm-zak/src/Zak/Internal/{Runtime,Interpreter}.elm`, `src/Engine/Script.elm`, `src/Engine/{Actor,Scene,Trigger}.elm`, `src/Main.elm`, `src/SaveGame.elm`, `Game/*.zak`.
+- This engine: `../elm-zak/src/Zak.elm`, `../elm-zak/src/Zak/Internal/{Runtime,Interpreter}.elm`, `src/Engine/Script.elm`, `src/Engine/{Actor,Scene,Trigger}.elm`, `src/Main.elm`, `src/Engine/SaveGame.elm`, `Game/*.zak`.
 
 Points marked *(inferred)* are readings of the code, not something stated in it.
 
@@ -72,13 +72,13 @@ One JSON object, under a key per game, so that `Game/` and `ManiacMansion/` don'
   "savedAt": 1792662000000,
   "gameTime": 812.4,
   "scene": "Bathroom",
-  "actor": "delores",
-  "actors": { "delores": { "position": [140, 52], "direction": "Left", "...": "..." } },
+  "actor": "Delores",
+  "characters": { "Delores": { "scene": "Bathroom", "actor": { "position": { "x": 140, "y": 52 }, "direction": "Left", "...": "..." } } },
   "objects": { "Bathroom": { "lightswitch": { "state": "on", "...": "..." } } },
   "scenes": { "Bathroom": { "hiddenLayers": [], "hiddenWalkboxes": [], "ambient": "#ffffffff", "lights": { "1": true } } },
   "zak": {
     "hired_lenore_state": 1,
-    "_inventory": { "delores": [ { "$ref": ["Items", "glass"] } ] },
+    "_inventory": { "Delores": [ { "$ref": ["Items", "glass"] } ] },
     "Bathroom": { "has_power": true, "tried_switch": true }
   }
 }
@@ -92,20 +92,23 @@ One JSON object, under a key per game, so that `Game/` and `ManiacMansion/` don'
 Everything is keyed by **name, never by engine id**. Ids depend on scene name order and on object order in the scene files (`Main.startPlaying`), so they shift when a scene is added.
 
 - **Characters** are keyed by their name (`_key`, `Actor.name`).
-- **Objects** are keyed by the scene they're loaded from, plus their name. The id ↔ (scene, name) mapping is the one `Boot.seedScenes` already builds (`_scenes`), so `Actor` needs no new field.
+- **Objects** are keyed by their scene (`sceneId`) plus their name. No scene file has two objects with the same name.
+  - Only characters move between scenes in today's scripts (`Actor.place_at` is only ever called on characters), so an object's scene is the one it's loaded from.
+  - **Known limit:** a script that moves an object to another scene would have its save look for it in the wrong scene.
 - **Scenes** are keyed by `Scene.name`.
 
 **What's saved:**
 
 | Where | Fields |
 |---|---|
-| Each actor and object | `position`, `direction`, `facingLock`, `sceneId` (as a scene name), `visible`, `interactive`, `hotspot` (`Actor.set_hotspot`), `state`, `currentCostume`, `hiddenLayers`, `usePlace` when `Fixed`, `offset`, `ignoresWalkboxes`, `useLighting` |
+| Each character and object | `position`, `direction`, `facingLock`, `visible`, `interactive`, `hotspot` (`Actor.set_hotspot`), `state`, `currentCostume`, `hiddenLayers`, `usePlace` when `Fixed`, `offset`, `ignoresWalkboxes`, `useLighting` |
+| Each character, too | `sceneId`, as a scene name |
 | Each scene | `hiddenLayers`, `hiddenWalkboxes`, `lighting.ambient`, which lights are on |
 | The game | current scene, `currentActorId` (as a name), `gameTime` |
 | Yacks (once yacks exist) | the once-flags; see "Yacks" below |
 
 **Not saved**, because the boot or the scene entry rebuilds it:
-- `motors` (an interrupted walk just stops), animation progress, `zOrder`, `zakBehavior`;
+- `motors` and `fastWalk` (an interrupted walk just stops), animation progress, `zOrder`, `zakBehavior`;
 - `walkRegions`, rebuilt from `hiddenWalkboxes`;
 - the camera, which centers on the actor;
 - `triggers`, rearmed on every entry (`Trigger.arm`). This also means `Scene.disable_trigger` doesn't survive leaving the scene today, which looks like a separate bug;
@@ -113,7 +116,7 @@ Everything is keyed by **name, never by engine id**. Ids depend on scene name or
 - `soundTable` and `costumeSizes`, which are assets;
 - `lastFrameTime`.
 
-**Loading** applies each saved entry onto the actor or scene the boot created, as `applyState` does today. An actor or object the save doesn't mention keeps its booted state. A name the game no longer has is logged as a warning and skipped, as TWP does for a missing object or room (`savegame.cpp:186-206`).
+**Loading** (`Engine.SaveGame.apply`) lays each saved entry over the actor or scene the boot created. An object's state is set first, as `Actor.set_state` sets it, then the other fields, so a saved `interactive` wins over what a `"gone"` state turns off. An actor or object the save doesn't mention keeps its booted state. A name the game no longer has is logged as a warning and skipped, as TWP does for a missing object or room (`savegame.cpp:186-206`).
 
 ### Zak side: data reachable from the globals
 
@@ -176,16 +179,6 @@ Yacks aren't built yet (`design/Yack.md`), but a save must keep what they rememb
 
 `Note.save_game` in the scripts is not this. It's DeloresDev's "completed stories" private preference (`design/Stories.md`), a separate store that outlives a new game.
 
-### What the old `SaveGame.elm` gets wrong
-
-- It keys actors by numeric id, which shifts.
-- It skips any actor with no scene.
-- It saves nothing from Zak.
-- It holds a scene name but no current actor.
-- It has a `thumbnailUrl` nothing fills.
-
-What stays is the elm-codec setup and the `Vec2`, `Direction` and `Rect` codecs it reuses, plus the "overlay onto the booted actor" shape of `applyState`.
-
 ## Open decisions
 
 1. **Boot without a new game.** `main()` currently defines everything and also starts a new game:
@@ -205,16 +198,24 @@ What stays is the elm-codec setup and the `Vec2`, `Direction` and `Rect` codecs 
    - *Proposal:* the first option.
 5. **Sound handles kept in Zak** (`_music_sid`, `_ambient_sid`, `_room_music_sid`, `SoundHelpers.zak`) point at sounds that don't exist after a load. *Proposal:* `post_load` (or the scene's `enter`) resets them. Check each one in phase 5.
 6. **Yack once-flag keys.** Proposed: dialog name, text id, mode and actor, with label plus position as the fallback (see "Yacks"). It's decided together with the yack runtime.
+
 ## Order of work
 
 Each phase ends with a review stop. On the feature branch, each phase is committed when it's done.
 
-1. **`Engine.SaveGame`, engine data only.**
-   - Move the module and drop what's outdated.
-   - Add the envelope (`format`, `savedAt`, `gameTime`, scene, actor) and the actor, object and scene codecs, keyed by name.
-   - Add `apply`, which overlays them onto a booted `Game`.
-   - Add unit tests: round trip, a missing actor, a renamed object.
-   - No Zak data and no wiring yet.
+1. **`Engine.SaveGame`, engine data only. Done.**
+   - `src/SaveGame.elm` became `Engine.SaveGame`. Its id-keyed actors, its skipping of actors with no scene, and its unused `thumbnailUrl` are gone.
+   - It exposes `capture`, `apply` (which returns warnings), `encode` and `decode` (which refuses another `format`). `SaveGame` is opaque.
+   - `Scene.setHiddenWalkboxes` now holds the walk-region rebuild, which `Scene.setWalkboxVisible` uses too.
+   - Tests (`tests/Test/Engine/SaveGame.elm`):
+     - a played game comes back exactly;
+     - `star1` in two scenes;
+     - `"gone"` but interactive;
+     - walk regions rebuilt;
+     - warnings for unknown names;
+     - another format refused;
+     - a save without the optional fields.
+   - Nothing in `Main` calls it yet.
 2. **Zak data.**
    - Add `Zak.newArray` and `Zak.setItems` to elm-zak, with tests.
    - Add the breadth-first walk and the two-pass merge in `Engine.SaveGame`.

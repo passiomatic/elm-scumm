@@ -19,6 +19,7 @@ module Engine.Scene exposing
     , setLayerVisible
     , layerWarning
     , shownLayerMeshes
+    , setHiddenWalkboxes
     , setWalkboxVisible
     , walkboxWarning
     , setZakBehavior
@@ -33,7 +34,7 @@ for a real, complete example ported from DeloresDev's own `Bank.wimpy`).
 indoor/room-shaped spaces specifically.
 
 Uses `miniBill/elm-codec` (`Codec.object`/`Codec.field`/`Codec.buildObject`),
-matching this codebase's own established convention — see `SaveGame.elm`
+matching this codebase's own established convention — see `Engine.SaveGame`
 and `Rect.codec`/`AltMath.Vector2.Extra.codec` — rather than
 introducing a second, parallel `Json.Decode`-based style.
 
@@ -93,7 +94,7 @@ over:**
     `Engine.Scene.parseScaling`/`scaleAt` are already split between "the
     type" and "this module's own operations over it."
   - **Resolved:** `size` (renamed from `roomSize`, JSON key included)
-    decodes via the same `AltMath.Vector2.Extra.codec` `SaveGame.elm`/
+    decodes via the same `AltMath.Vector2.Extra.codec` `Engine.SaveGame`/
     `Engine.Geometry` already use for every other `Vec2` in this codebase —
     a JSON _object_ (`{"x": ..., "y": ...}`), not a `[x, y]` array.
     `Bank.json` was changed to match (originally ported from `.wimpy`'s
@@ -207,8 +208,8 @@ type alias Scene =
 
     {- The shown walkboxes' regions and visibility graphs
        (`Engine.Pathfinding.regions`), for every walk in this scene to
-       reuse. Built when the scene loads, and again only when a script
-       hides or shows a walkbox (`setWalkboxVisible`).
+       reuse. Built when the scene loads, and again only when its hidden
+       walkboxes change (`setHiddenWalkboxes`).
     -}
     , walkRegions : List Pathfinding.Region
     , zakBehavior : Maybe Value
@@ -730,7 +731,7 @@ find id scenes =
 {-| The scene `id`'s ambient light becomes `color`, until a script changes
 it again (`Scene.set_ambient_light`). It isn't reset when the scene is
 entered again, as in TWP, whose rooms keep what `setAmbientLight` set; the
-scene's file only gives its first value. Not kept by saves.
+scene's file only gives its first value. Saves keep it (`Engine.SaveGame`).
 -}
 setAmbientLight : SceneId -> Color -> Zipper Scene -> Zipper Scene
 setAmbientLight id color =
@@ -740,7 +741,7 @@ setAmbientLight id color =
 {-| The scene `id`'s light `lightId` turns on or off
 (`Scene.enable_light`, `Lighting.enableLight`), until a script switches it
 again. Like the ambient, it isn't reset when the scene is entered again,
-and saves don't keep it.
+and saves keep it.
 -}
 enableLight : SceneId -> Int -> Bool -> Zipper Scene -> Zipper Scene
 enableLight id lightId on =
@@ -754,7 +755,7 @@ updateLighting id update =
 
 {-| The scene `id`'s layer `layer` shows or hides (`Scene.set_layer_visible`)
 until a script switches it again. Like the lights, it isn't reset when the
-scene is entered again, and saves don't keep it.
+scene is entered again, and saves keep it.
 -}
 setLayerVisible : SceneId -> Int -> Bool -> Zipper Scene -> Zipper Scene
 setLayerVisible id layer visible =
@@ -794,31 +795,38 @@ layerWarning layer scene =
 (`Scene.set_walkbox_visible`) until a script switches it again, and its
 walk regions are rebuilt from the shown walkboxes, as TWP rebuilds its
 merged walkbox polygon. Walks already under way keep their path, as in
-TWP. Setting what's already set rebuilds nothing, so an `enter` that hides
-the same walkboxes on every visit costs nothing. Like the layers, it isn't
-reset when the scene is entered again, and saves don't keep it.
+TWP. Like the layers, it isn't reset when the scene is entered again;
+saves keep it (`Engine.SaveGame`).
 -}
 setWalkboxVisible : SceneId -> String -> Bool -> Zipper Scene -> Zipper Scene
 setWalkboxVisible id name visible =
     updateScene id
         (\scene ->
-            let
-                hidden =
-                    if visible then
-                        Set.remove name scene.hiddenWalkboxes
+            setHiddenWalkboxes
+                (if visible then
+                    Set.remove name scene.hiddenWalkboxes
 
-                    else
-                        Set.insert name scene.hiddenWalkboxes
-            in
-            if hidden == scene.hiddenWalkboxes then
+                 else
+                    Set.insert name scene.hiddenWalkboxes
+                )
                 scene
-
-            else
-                { scene
-                    | hiddenWalkboxes = hidden
-                    , walkRegions = Pathfinding.regions (Engine.Walkbox.visible hidden scene.walkboxes)
-                }
         )
+
+
+{-| `scene` with exactly the walkboxes `hidden` hidden, and its walk regions
+rebuilt from the others. Hiding what's already hidden rebuilds nothing, so
+an `enter` that hides the same walkboxes on every visit costs nothing.
+-}
+setHiddenWalkboxes : Set String -> Scene -> Scene
+setHiddenWalkboxes hidden scene =
+    if hidden == scene.hiddenWalkboxes then
+        scene
+
+    else
+        { scene
+            | hiddenWalkboxes = hidden
+            , walkRegions = Pathfinding.regions (Engine.Walkbox.visible hidden scene.walkboxes)
+        }
 
 
 {-| A warning for a walkbox name `scene` has none called: most walkboxes
